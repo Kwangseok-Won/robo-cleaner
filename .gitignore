@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Test and simulation output
+.pytest_cache/
+MUJOCO_LOG.TXT
+logs/*
+!logs/.gitkeep
