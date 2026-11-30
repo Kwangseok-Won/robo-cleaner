@@ -1,5 +1,5 @@
 [project]
-name = "robo-cleanar"
+name = "robo-cleaner"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-robo-cleanar = "robo_cleanar:main"
+robo-cleaner = "robo_cleaner:main"
 
 [dependency-groups]
 dev = [
