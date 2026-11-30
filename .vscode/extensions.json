@@ -1,0 +1,19 @@
+{
+    "recommendations": [
+        "edwinhuish.better-comments-next",
+        "dotenv.dotenv-vscode",
+        "editorconfig.editorconfig",
+        "usernamehw.errorlens",
+        "eamodio.gitlens",
+        "oderwat.indent-rainbow",
+        "ninoseki.vscode-mogami",
+        "cardinal90.multi-cursor-case-preserve",
+        "christian-kohler.path-intellisense",
+        "esbenp.prettier-vscode",
+        "charliermarsh.ruff",
+        "sonarsource.sonarlint-vscode",
+        "tombi-toml.tombi",
+        "astral-sh.ty",
+        "pflannery.vscode-versionlens"
+    ]
+}
