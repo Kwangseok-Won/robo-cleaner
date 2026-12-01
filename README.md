@@ -44,6 +44,8 @@ MuJoCo + ROS 2 를 사용할 계획이므로, 모듈을 ROS 2 노드로 옮기�
 | 4 | docs/scene.md, scenes/*.xml과 스크린샷, docs/architecture.md | [scene.md](docs/scene.md), `scenes/desk_v0.xml`, `docs/img/scene_v0.png`, [architecture.md](docs/architecture.md) |
 | 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), [concept.md](docs/concept.md), [env.md](docs/env.md), register.md |
 
+교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
+
 ## 문제에서 개념까지 이어지는 줄
 
 문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
