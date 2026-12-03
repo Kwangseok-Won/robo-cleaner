@@ -1,0 +1,132 @@
+<!--
+  Scene v0 of the robo-cleaner project (step 1: an arm that tidies a desk). A draft written for the
+  learner on 2026-11-30 and rebuilt on the SO-101 on 2026-12-01. Edit it.
+
+  What it holds (docs/scene.md is the table this file follows, docs/platform.md has the numbers of the arm):
+    - a desk whose top is at z = 0.40
+    - the SO-101 arm of MuJoCo Menagerie (robotstudio_so101, entry so101.xml), attached at the
+      arm_mount frame. This file holds no copy of the model. It reads the model from the folder
+      .menagerie/ that scripts/fetch_model.py fills (uv run python scripts/fetch_model.py)
+    - five blocks of 0.1 kg (two red, two green, one blue) and two open bins fixed to the desk
+    - a camera looking straight down (top) and a camera for screenshots (overview). The arm brings
+      its own camera (wrist_cam)
+
+  Names that come from the arm model (the prefix is empty, so they are the names Menagerie uses):
+    joints and actuators  shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper
+    site                  gripperframe (between the jaws), baseframe
+    camera                wrist_cam
+  Loading prints one warning about the empty prefix. It concerns saving the model, not running it.
+
+  What was run on 2026-12-01 (MuJoCo 4.0.1, mujoco-menagerie 2026.11.4, Python 3.14.10 and 3.15.2, Windows 11):
+    - scripts/check_scene.py: every line passed
+    - scripts/render_scene.py: wrote docs/img/scene_v0.png and docs/img/scene_v0_top.png
+    - scripts/measure_arm.py and scripts/pick_place.py: see docs/platform.md
+    - in the ROS 2 container of the course (Python 3.14.4, with MuJoCo 3.17.0 and with 4.0.1):
+      scripts/check_scene.py, every line passed. ros2/check_step2.sh and ros2/check_step3.sh
+      ran the simulator node on this scene (docs/architecture.md)
+  What was not run: the viewer (python -m mujoco.viewer).
+
+  Units: m, kg, rad, s.
+-->
+<mujoco model="desk_tidy_v0">
+  <!-- The same values as so101.xml of the arm model. An attached model does not bring its options. -->
+  <option timestep="0.005" integrator="implicitfast" cone="elliptic" impratio="10" iterations="10" ls_iterations="20"/>
+
+  <visual>
+    <global offwidth="960" offheight="720"/>
+    <headlight diffuse="0.45 0.45 0.45" ambient="0.25 0.25 0.25" specular="0 0 0"/>
+  </visual>
+
+  <asset>
+    <!-- The folder name ends with the first 16 characters of the model's git tree id (oid). -->
+    <model name="so101" file="../.menagerie/models/robotstudio_so101-8b739c94709abfe1/so101.xml"/>
+    <texture type="skybox" builtin="gradient" rgb1="0.95 0.95 1" rgb2="0.6 0.7 0.8" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.25 0.3 0.35" rgb2="0.75 0.75 0.75" width="256" height="256"/>
+    <material name="floor_material" texture="grid" texrepeat="8 8"/>
+  </asset>
+
+  <default>
+    <default class="block">
+      <geom type="box" mass="0.1" friction="0.5 0.005 0.0001"/>
+    </default>
+    <default class="bin">
+      <geom type="box" rgba="0.82 0.82 0.85 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0.4 -0.3 2.2" dir="-0.1 0.1 -1" specular="0.1 0.1 0.1"/>
+    <camera name="top" pos="0.12 0 1.05" fovy="50"/>
+    <camera name="overview" pos="0.74 0.26 0.9" xyaxes="-0.376 0.926 0.000 -0.514 -0.209 0.832" fovy="45"/>
+
+    <geom name="floor" type="plane" size="2 2 0.1" material="floor_material"/>
+    <geom name="desk" type="box" pos="0.35 0 0.2" size="0.45 0.5 0.2" rgba="0.75 0.6 0.45 1"/>
+
+    <!-- Arm: the origin of its base body sits on the desk top, as the base sits on the floor in the
+         model's own scene.xml. The pan axis is 0.0388 in front of that origin. -->
+    <frame name="arm_mount" pos="0 0 0.4">
+      <attach model="so101" body="base" prefix=""/>
+    </frame>
+
+    <!-- Bins: a floor plate and four walls, fixed to the desk. Inside 0.11 x 0.11, wall height 0.03. -->
+    <body name="bin_red" pos="0.07 -0.17 0.4" childclass="bin">
+      <geom name="bin_red_floor" pos="0 0 0.0025" size="0.055 0.055 0.0025" rgba="0.9 0.6 0.6 1"/>
+      <geom pos="0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="-0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="0 0.0575 0.015" size="0.055 0.0025 0.015"/>
+      <geom pos="0 -0.0575 0.015" size="0.055 0.0025 0.015"/>
+    </body>
+    <body name="bin_green" pos="0.07 0.17 0.4" childclass="bin">
+      <geom name="bin_green_floor" pos="0 0 0.0025" size="0.055 0.055 0.0025" rgba="0.6 0.9 0.6 1"/>
+      <geom pos="0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="-0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="0 0.0575 0.015" size="0.055 0.0025 0.015"/>
+      <geom pos="0 -0.0575 0.015" size="0.055 0.0025 0.015"/>
+    </body>
+
+    <!-- Blocks. A MuJoCo box size is the half size: the red block of 0.06 x 0.04 x 0.04 has size 0.03 0.02 0.02. -->
+    <body name="block_red_0" pos="0.185 0.165 0.42" quat="0.9914449 0 0 0.1305262" childclass="block">
+      <freejoint/>
+      <geom name="block_red_0" size="0.03 0.02 0.02" rgba="0.85 0.12 0.1 1"/>
+    </body>
+    <body name="block_green_0" pos="0.165 0.055 0.425" quat="0.9659258 0 0 -0.2588190" childclass="block">
+      <freejoint/>
+      <geom name="block_green_0" size="0.025 0.0175 0.025" rgba="0.15 0.65 0.2 1"/>
+    </body>
+    <body name="block_red_1" pos="0.165 -0.055 0.42" quat="0.8660254 0 0 0.5" childclass="block">
+      <freejoint/>
+      <geom name="block_red_1" size="0.03 0.02 0.02" rgba="0.85 0.12 0.1 1"/>
+    </body>
+    <body name="block_green_1" pos="0.185 -0.165 0.425" quat="0.7071068 0 0 0.7071068" childclass="block">
+      <freejoint/>
+      <geom name="block_green_1" size="0.025 0.0175 0.025" rgba="0.15 0.65 0.2 1"/>
+    </body>
+    <body name="block_blue_0" pos="0.26 0 0.415" quat="0.9848078 0 0 0.1736482" childclass="block">
+      <freejoint/>
+      <geom name="block_blue_0" size="0.025 0.025 0.015" rgba="0.15 0.35 0.85 1"/>
+    </body>
+  </worldbody>
+
+  <keyframe>
+    <!-- qpos: 6 joints of the arm (pan, lift, elbow, wrist_flex, wrist_roll, gripper), then 5 blocks x (x y z qw qx qy qz).
+         ctrl: the same 6 joints. -->
+    <!-- standby: the arm is folded over its base, gripper up, so that the top camera sees the blocks and the bins. -->
+    <key name="standby"
+         qpos="0 -1.74 1.57 -1.65 1.57 0
+               0.185 0.165 0.42 0.9914449 0 0 0.1305262
+               0.165 0.055 0.425 0.9659258 0 0 -0.2588190
+               0.165 -0.055 0.42 0.8660254 0 0 0.5
+               0.185 -0.165 0.425 0.7071068 0 0 0.7071068
+               0.26 0 0.415 0.9848078 0 0 0.1736482"
+         ctrl="0 -1.74 1.57 -1.65 1.57 0"/>
+    <!-- ready: jaws pointing down and open, gripper frame 0.065 above the desk, 0.18 in front of the pan axis. -->
+    <key name="ready"
+         qpos="0 -0.22 0.32 1.47 0 1.0
+               0.185 0.165 0.42 0.9914449 0 0 0.1305262
+               0.165 0.055 0.425 0.9659258 0 0 -0.2588190
+               0.165 -0.055 0.42 0.8660254 0 0 0.5
+               0.185 -0.165 0.425 0.7071068 0 0 0.7071068
+               0.26 0 0.415 0.9848078 0 0 0.1736482"
+         ctrl="0 -0.22 0.32 1.47 0 1.0"/>
+  </keyframe>
+</mujoco>

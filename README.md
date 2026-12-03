@@ -1,6 +1,8 @@
 # robo-cleaner: 책상 정리 로봇팔
 
-**초안입니다.** 프로젝트 1일차의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 미리 써 둔 것입니다.
+ROS 2의 처음 세 스텝을 수업의 컨테이너에서 돌려 보고 그 결과를 더했습니다.
+
+프로젝트 1일차부터 4일차까지의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 써 둔 것입니다.
 
 ## 무엇을 만드나
 
@@ -14,9 +16,14 @@ MuJoCo로 시뮬레이션합니다.
 
 ## 이 초안이 정한 범위
 
-1단계(책상 위 팔의 집고 놓기)만 끝까지 풀어 썼습니다. 바퀴, 신발장, 심부름, 빨래는 [docs/roadmap.md](docs/roadmap.md)에 윤곽으로 두었고, 1단계의 설계가 그 단계들을 막지 않게 인터페이스를 골랐습니다. 이유는 셋입니다. 수업이 아직 집게와 주행을 다루지 않았고, 교안이 한 가지 작업의 숫자를 요구하며, 학습자에게 시간이 적습니다. 이 범위는 학습자가 바꿀 수 있습니다.
+개발 단계 1만 끝까지 풀어 썼습니다
+- 책상 위에 Robot Arm을 배치하여 Pick and Place.
 
-MuJoCo + ROS 2 를 사용할 계획이므로, 모듈을 ROS 2 노드로 옮기는 표를 [docs/architecture.md](docs/architecture.md)에 따로 두었습니다. 그 표는 실행하지 않은 설계입니다.
+MuJoCo + ROS 2 를 사용합니다.
+
+[docs/architecture.md](docs/architecture.md)에 ROS 2 노드 설계를 서술해 놓았습니다.
+
+설계의 처음 세 스텝을 컨테이너에서 노드 둘(`simulator`, `arm`의 첫 판)을 통해 실행했습니다.
 
 ## 폴더
 
@@ -24,14 +31,14 @@ MuJoCo + ROS 2 를 사용할 계획이므로, 모듈을 ROS 2 노드로 옮기�
 
 | 폴더 | 들어 있는 것 |
 | --- | --- |
-| `scenes/` | MuJoCo 장면 XML. `desk_v0.xml`(4일차 장면 v0) |
-| `src/` | 로봇 프로그램. 패키지 `robo_cleaner`(지금은 인사말을 찍는 `main()`뿐입니다)와 판정 함수 `judge.py`가 있습니다. `judge.py`는 3일차 교안이 `src/judge.py`로 내라고 해서 패키지 옆에 한 파일로 두었습니다 |
-| `tests/` | 테스트. `test_judge.py`(3일차 판정 테스트) |
+| `scenes/` | MuJoCo 장면 XML. `desk_v0.xml`(4일차 Scene v0). 팔은 `.menagerie/`에 받은 SO-101 모델을 붙여 읽습니다 |
+| `src/` | 로봇 프로그램. 패키지 `robo_cleaner`(인사말을 찍는 `main()`)와 판정 함수 `judge.py`가 있습니다. `judge.py`는 3일차 교안이 `src/judge.py`로 내라고 해서 패키지 옆에 한 파일로 두었습니다 |
+| `tests/` | 테스트. `test_judge.py`(3일차 판정 테스트 9개) |
 | `docs/` | 산출물 문서 |
 | `logs/` | 실행 기록(05 스테이지부터). 지금은 비어 있습니다 |
-| `scripts/` | 확인 코드. |
+| `.menagerie/` | 받은 로봇 모델. 커밋하지 않습니다(`.gitignore`) |
 
-* 프로젝트 이름은 robo-cleaner이고 Python 3.15 이상, MuJoCo 4.0.1 이상, numpy 2.5.5 이상을 씁니다.
+* 프로젝트 이름은 robo-cleaner이고 Python 3.14 이상, MuJoCo 4.0.1 이상, mujoco-menagerie 2026.11.4 이상, numpy 2.5.5 이상을 씁니다.
 * 개발 도구는 pytest와 ruff입니다.
 * 린트 규칙은 `pyproject.toml`의 `[tool.ruff.lint]`에 있습니다.
 * 테스트가 `src/judge.py`를 찾도록 `[tool.pytest.ini_options]`에 `pythonpath = ["src"]`를 두었습니다.
@@ -62,7 +69,11 @@ MuJoCo + ROS 2 를 사용할 계획이므로, 모듈을 ROS 2 노드로 옮기�
 | (여러 episode의 기록) | R-06 | T-07 | ⑨ | | F-10 | |
 | "그대로 둡니다" | R-07 | T-08 | ②, ⑧ | S-05 | F-01, F-02, F-07 | |
 
-괄호 안의 말은 문제 정의서에 글자 그대로는 없는 것입니다. 개념 설계는 R-01, R-03, R-05로 형태 후보 셋을 비교했고, 책상 위 고정 6축 팔을 골랐습니다.
+(실패해도 episode를 끝냄), (안전), (여러 episode의 기록)은 문제 정의서에 글자 그대로는 없는 것입니다.
+
+개념 설계는 R-01, R-03, R-05로 형태 후보 셋을 비교했고, 책상 위에 고정한 SO-101(관절 5개와 그리퍼)을 골랐습니다.
+
+인터페이스 ①부터 ⑨까지는 architecture.md에서 ROS 2의 토픽, 서비스, 액션으로 이어집니다.
 
 ## 처음 한 번
 
@@ -73,12 +84,16 @@ uv sync
 uv run robo-cleaner
 uv run pytest -q tests
 uv run ruff check .
+uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 ```
 
-`uv sync`부터 `uv run ruff check .`까지는 2026-11-30에 Windows 11, CPython 3.15.2, MuJoCo 4.0.1에서 돌려 보았습니다(`git clone`은 빼고, 폴더를 복사해서 했습니다).
+`uv sync`부터 `uv run ruff check .`까지는 Windows 11, MuJoCo 4.0.1에서 돌려 보았습니다. 파이썬은 CPython 3.14.10과 3.15.2 두 가지로 했고 출력이 같았습니다.
 
 ## 아직 없는 것
 
-- 로봇을 움직이는 코드가 없습니다. 인식, 상태 기계, 이동은 04 Development 스테이지의 일입니다.
-- 장면 v0의 집게는 자리 표시입니다. 집기를 시험하지 않았습니다.
+- 프로젝트의 제어기가 없습니다. 인식, 상태 기계, 이동은 04 Development 스테이지의 일입니다.
+- ROS 2 노드는 둘뿐입니다.
+  - `simulator`와 `arm`의 첫 버전이 컨테이너에서 실행됩니다.
+    - [docs/architecture.md](docs/architecture.md)의 "처음 세 스텝"
+  - `MoveArm` 액션과 인식, 상태 기계, 판정, 기록의 노드는 없습니다.
 - D04(요구사항 추적표)와 D05(계획·WBS·위험 목록)는 쓰지 않았습니다. 1일차 교안 3쪽은 둘을 5일차 몫으로 적었지만, 5일차 교안 3쪽과 5일차 교안 8쪽은 위험 목록을 8일차에, 시험 목록과 상세 WBS를 9일차에 둡니다.
