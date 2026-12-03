@@ -1,0 +1,79 @@
+# D07 장면 구성표: 책상 정리 로봇팔
+
+D07 · 장면 구성표 · 시뮬레이션 작성 · 검토 · 상태 초안 · v0.1 · 파일 scenes/desk_v0.xml
+
+**초안입니다.**
+
+양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다. 
+
+길이는 m, 질량은 kg입니다.
+
+팔에 관한 숫자의 출처는 [platform.md](platform.md)입니다.
+
+## 구성표
+
+| 항목 | 내용 |
+| --- | --- |
+| 로봇 모델 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)(`robotstudio_so101`의 `so101.xml`).<br />관절 5개와 집게 1개입니다.<br />Scene 파일은 모델의 사본을 담지 않고 경로로 붙여 읽습니다 |
+| 작업 물체 | 0.1 kg 짜리<br />빨강 2개: 6×4×4cm<br />초록 2개: 5×3.5×5cm<br />파랑 1개: 5×5×3cm<br /> 빨강과 초록은 정리할 물건이고,<br />파랑은 정리 규칙에 없는 물건입니다 |
+| 고정물 | 책상(윗면 높이 0.40m, 90×100cm)<br />정리 수납장 2개(안쪽 11×11cm, 벽 높이 3cm, 빨강용과 초록용) |
+| 센서 | 위 카메라 `top`(RGB·깊이, 책상을 수직으로 내려다봄)<br />손목 카메라 `wrist_cam`(모델의 것)<br />관절의 각도와 속도<br />구동기의 힘.<br />손가락 접촉 센서는 없습니다 |
+| 무작위로 바꿀 값 | 블록의 위치와 방향(-90부터 90도까지)<br />위치의 구간은 회전축에서 0.13 - 0.225m<br />앞에서 좌우 50도 안, 서로 0.10 m 이상입니다(잠정) |
+| 플랫폼 결정 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)로 정했습니다 |
+
+수납장은 위가 열린 낮은 상자입니다. Scene 파일과 코드에서는 `bin_red`, `bin_green`이라는 이름입니다.
+
+## 모델 받기
+
+장면은 팔을 `.menagerie/` 폴더에서 읽습니다. 이 폴더는 커밋하지 않습니다.
+
+저장소를 받은 뒤 한 번 아래 명령으로 채웁니다. 네트워크가 필요한 것은 이때뿐입니다.
+
+```bash
+uv run python scripts/fetch_model.py
+```
+
+## 확인 코드 기대값
+
+블록은 5개이고 질량의 합은 0.5 kg입니다
+
+MuJoCo 상자의 size는 반크기입니다
+
+6×4×4cm 블록은 `size="0.03 0.02 0.02"`입니다.
+
+4일차 교안 15쪽의 확인 코드를 이 장면에 맞게 고치면 출력은 `5 0.5`입니다.
+
+```python
+import mujoco
+
+m = mujoco.MjModel.from_xml_path("scenes/desk_v0.xml")
+blocks = [m.body(i).name for i in range(m.nbody) if m.body(i).name.startswith("block_")]
+print(len(blocks), round(sum(m.body(n).mass[0] for n in blocks), 3))
+```
+
+## 장면 그림
+
+![장면 v0. 책상 위에 노란색 SO-101 팔이 집게를 아래로 벌리고 있고, 둘레에 블록 다섯 개와 정리 수납장 두 개가 있습니다.](img/scene_v0.png)
+
+![위 카메라가 본 장면 v0. 팔을 받침 위로 접은 대기 자세라서 블록 다섯 개와 수납장 두 개가 가려지지 않습니다.](img/scene_v0_top.png)
+
+두 그림은 `scripts/render_scene.py`로 그렸습니다.
+
+첫째는 준비 자세(`ready`)이고 둘째는 대기 자세(`standby`)입니다.
+
+```bash
+uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
+```
+
+## 장면을 고칠 때의 요청문
+
+장면을 에이전트에게 맡길 때는 이 구성표를 그대로 줍니다(4일차 교안 15쪽). 예를 들어 연필꽂이를 더할 때의 요청문입니다.
+
+```text
+[맥락] docs/scene.md 와 scenes/desk_v0.xml 을 먼저 읽어.
+[할 일] docs/scene.md 구성표대로 연필꽂이 1개를 scenes/desk_v0.xml 에 넣어.
+[조건] 이름은 pen_holder, 단위는 m·kg. 다른 물체의 이름과 위치는 바꾸지 마. 팔을 붙이는 줄(model, attach)과 option 줄도 바꾸지 마.
+[완료 기준] uv run python scripts/check_scene.py 가 '5 0.5'를 출력하고 모든 줄이 PASS.
+```
+
+오류가 나면 오류 메시지 전체를 그대로 붙여 다시 요청합니다.

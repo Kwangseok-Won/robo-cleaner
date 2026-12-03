@@ -1,0 +1,82 @@
+"""Render scene v0 to a PNG file without opening the viewer.
+
+A draft written for the learner on 2026-11-30. Edit it. The scene was rebuilt on the
+SO-101 on 2026-12-01, and the two pictures were drawn again.
+
+Usage (from the repository root):
+    uv run python scripts/render_scene.py
+    uv run python scripts/render_scene.py --key standby --camera top --out <file>
+    (add --width 640 --height 480 for the size of the second picture below)
+
+The picture is written with the standard library only (zlib and struct), so the
+project needs no image package. The deck asks for a screenshot of the viewer.
+This file is a second way to get a picture of the same scene.
+
+The scene reads the arm from the folder .menagerie/ (scripts/fetch_model.py). Loading
+prints one warning about an empty prefix on the error stream.
+
+What was run on 2026-12-01: this script with MuJoCo 4.0.1 on Windows 11, under
+Python 3.14.10 and Python 3.15.2. It wrote docs/img/scene_v0.png (keyframe ready,
+camera overview) and docs/img/scene_v0_top.png (keyframe standby, camera top).
+The top picture was the same file in every run. The overview picture was not: in
+twelve runs, up to 16 pixels on the arm differed by one level of one colour. So do
+not compare the pictures by checksum.
+"""
+
+import argparse
+import struct
+import zlib
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def png_chunk(kind: bytes, payload: bytes) -> bytes:
+    """One PNG chunk: length, kind, payload, checksum."""
+    body = kind + payload
+    return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body))
+
+
+def write_png(path: Path, image: np.ndarray) -> None:
+    """Write an (height, width, 3) uint8 array as an RGB PNG file."""
+    height, width, _ = image.shape
+    rows = b"".join(b"\x00" + image[row].tobytes() for row in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    chunks = [
+        png_chunk(b"IHDR", header),
+        png_chunk(b"IDAT", zlib.compress(rows, 9)),
+        png_chunk(b"IEND", b""),
+    ]
+    path.write_bytes(PNG_SIGNATURE + b"".join(chunks))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Render one keyframe to a PNG file.")
+    parser.add_argument("--scene", default=str(ROOT / "scenes" / "desk_v0.xml"))
+    parser.add_argument("--key", default="ready", help="keyframe name")
+    parser.add_argument("--camera", default="overview", help="camera name")
+    parser.add_argument("--out", default=str(ROOT / "docs" / "img" / "scene_v0.png"))
+    parser.add_argument("--width", type=int, default=960)
+    parser.add_argument("--height", type=int, default=720)
+    args = parser.parse_args()
+
+    model = mujoco.MjModel.from_xml_path(args.scene)
+    data = mujoco.MjData(model)
+    mujoco.mj_resetDataKeyframe(model, data, model.key(args.key).id)
+    mujoco.mj_forward(model, data)
+    with mujoco.Renderer(model, args.height, args.width) as renderer:
+        renderer.update_scene(data, camera=args.camera)
+        image = renderer.render()
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_png(out, image)
+    size = f"{args.width} x {args.height}"
+    print(f"wrote {out.name}: {size}, keyframe {args.key}, camera {args.camera}")
+
+
+if __name__ == "__main__":
+    main()
