@@ -14,3 +14,6 @@ wheels/
 MUJOCO_LOG.TXT
 logs/*
 !logs/.gitkeep
+
+# Model files of MuJoCo Menagerie, fetched by scripts/fetch_model.py
+.menagerie/

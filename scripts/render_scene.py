@@ -1,8 +1,5 @@
 """Render scene v0 to a PNG file without opening the viewer.
 
-A draft written for the learner on 2026-11-30. Edit it. The scene was rebuilt on the
-SO-101 on 2026-12-01, and the two pictures were drawn again.
-
 Usage (from the repository root):
     uv run python scripts/render_scene.py
     uv run python scripts/render_scene.py --key standby --camera top --out <file>
@@ -21,6 +18,12 @@ camera overview) and docs/img/scene_v0_top.png (keyframe standby, camera top).
 The top picture was the same file in every run. The overview picture was not: in
 twelve runs, up to 16 pixels on the arm differed by one level of one colour. So do
 not compare the pictures by checksum.
+
+What was run on 2026-12-07: this script with MuJoCo 4.1.0 on Windows 11, under
+Python 3.15.2. It drew both pictures into another folder. They show the same scene
+as the committed files, but pixels differ, most of them by one or two levels. 1,143
+pixels of the overview picture and 654 of the top picture differ by more than ten
+levels (at most 94 and 66), mostly on the edges of the arm.
 """
 
 import argparse

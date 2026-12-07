@@ -6,7 +6,8 @@ readme = "README.md"
 requires-python = ">=3.15"
 authors = [{ name = "Kwangseok-Won", email = "kngskwon@gmail.com" }]
 dependencies = [
-  "mujoco>=4.0.1",
+  "mujoco>=4.1.0",
+  "mujoco-menagerie>=2026.11.4",
   "numpy>=2.5.5",
 ]
 
