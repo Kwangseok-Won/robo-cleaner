@@ -1,0 +1,7 @@
+<mujoco model="2R motor">
+  <include file="links.xml"/>
+  <actuator>
+    <motor joint="shoulder" gear="1" ctrlrange="-2 2"/>
+    <motor joint="elbow" gear="1" ctrlrange="-2 2"/>
+  </actuator>
+</mujoco>
