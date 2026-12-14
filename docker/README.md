@@ -10,10 +10,24 @@
 
 ## 2. 처음 실행
 
-이미 이 버전을 받았다면 저장소 루트에서 마지막 명령만 실행하세요. 아래 명령은 Docker 배포 브랜치를 새로 받습니다.
+### 방법 A · 미리 빌드된 이미지로 시작하기
+
+Linux x86-64용 [v1 릴리스](https://github.com/Kwangseok-Won/robo-cleaner/releases/tag/docker-lyrical-v1)에서 `robo-cleaner-lyrical.tar.gz`와 `robo-cleaner-lyrical.tar.gz.sha256`을 같은 폴더에 저장합니다. 압축 파일은 약 585 MiB입니다. 아래 명령을 그 폴더에서 순서대로 실행하세요. 해시가 일치해야 다음 단계로 넘어갑니다. `docker load`는 기존에 같은 이름과 태그가 있으면 새 이미지에 태그를 연결합니다.
 
 ```bash
-git clone --branch codex/docker-distribution https://github.com/Kwangseok-Won/robo-cleaner.git
+sha256sum -c robo-cleaner-lyrical.tar.gz.sha256 &&
+docker load -i robo-cleaner-lyrical.tar.gz &&
+docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+```
+
+위 검사는 소스 저장소가 없어도 동작합니다. 이어서 코드를 수정하려면 아래 명령으로 같은 버전의 저장소를 받으세요. 이미 설치한 이미지를 재사용합니다.
+
+### 방법 B · 저장소 코드로 시작하기
+
+이미 이 버전을 받았다면 저장소 루트에서 마지막 명령만 실행하세요. 아래 명령은 배포 태그를 새로 받습니다. 작업 내용을 커밋할 때는 먼저 작업 브랜치를 만드세요.
+
+```bash
+git clone --branch docker-lyrical-v1 https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 bash scripts/docker.sh check
 ```
