@@ -2,6 +2,19 @@
 
 프로젝트 1일차부터 4일차까지의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 써 둔 것입니다.
 
+## Docker로 시작하기
+
+WSL2 또는 Linux에서 Docker를 실행한 뒤 이 저장소의 루트에서 다음 명령을 사용합니다.
+처음 한 번은 ROS 2 Lyrical, Python 3.15, MuJoCo와 SO-101 모델을 포함한 이미지를 빌드합니다.
+
+```bash
+bash scripts/docker.sh check
+bash scripts/docker.sh
+```
+
+검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 두 번째 명령은 컨테이너의 셸을 엽니다.
+[설치, 오프라인 실행, 장면 그림 저장과 문제 해결](docker/README.md)을 참고하세요.
+
 ## 무엇을 만드나
 
 책상 위에 놓인 로봇팔이 흩어진 물건을 종류별 수납장에 집어 넣습니다.
@@ -38,7 +51,7 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | `tests/` | 테스트. `test_judge.py`(3일차 판정 테스트 9개) |
 | `docs/` | 산출물 문서 |
 | `logs/` | 실행 기록(05 스테이지부터). 지금은 비어 있습니다 |
-| `scripts/` | 확인 코드와 도구.<br />`fetch_model.py`: 장면이 읽는 SO-101 모델을 `.menagerie/`에 받습니다.<br />`check_scene.py`: 4일차 교안 15쪽의 확인 코드를 넓힌 것입니다. 장면을 [docs/scene.md](docs/scene.md)의 구성표와 견줍니다.<br />`render_scene.py`: `docs/img/`의 장면 그림을 그립니다.<br />`docker.sh`: WSL2에서 ROS 2 이미지 `python-book-ros:lyrical-sys`로 컨테이너를 띄웁니다. 실행한 폴더를 `/src`에 붙이고, 네트워크는 끊습니다 |
+| `scripts/` | 확인 코드와 도구.<br />`fetch_model.py`: 장면이 읽는 SO-101 모델을 `.menagerie/`에 받습니다.<br />`check_scene.py`: 4일차 교안 15쪽의 확인 코드를 넓힌 것입니다. 장면을 [docs/scene.md](docs/scene.md)의 구성표와 견줍니다.<br />`render_scene.py`: `docs/img/`의 장면 그림을 그립니다.<br />`docker.sh`: `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다. 실행 중에는 네트워크를 끊습니다 |
 | `.menagerie/` | 받은 로봇 모델. 커밋하지 않습니다(`.gitignore`) |
 
 * 프로젝트 이름은 robo-cleaner이고 Python 3.15 이상, MuJoCo 4.1.0 이상, mujoco-menagerie 2026.11.4 이상, numpy 2.5.5 이상을 씁니다.

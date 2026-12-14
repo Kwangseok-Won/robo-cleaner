@@ -1,0 +1,5 @@
+#!/bin/sh
+# ROS 2 exports its Python 3.14 packages, including a pytest plugin.
+# Keep them out of processes that run in the project's Python 3.15 environment.
+unset PYTHONPATH
+exec /usr/local/libexec/uv "$@"
