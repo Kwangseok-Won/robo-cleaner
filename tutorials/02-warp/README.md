@@ -52,6 +52,8 @@ sh tutorials/check.sh cuda
 
 `nvidia-smi`가 경로에서 발견되지 않으면 WSL에서 `/usr/lib/wsl/lib/nvidia-smi`도 확인해 보세요. Warp가 출력한 장치 목록이 `[]`이면 CUDA 경로를 실행할 수 없습니다. 실습 중인 터미널에서 GPU가 보이는지와 드라이버 버전을 확인하세요. 이때 `cuda` 검사는 오류로 끝납니다. **GPU 실행 성공 기준은 `PASS device=cuda:0 graph=True`와 종료 코드 0입니다.** 이 문서를 작성한 클라우드에서는 CPU 경로와 GPU 부재 시의 오류 처리까지 확인했습니다.
 
+로컬에서 계산한 결과를 클라우드와 비교하려면 [결과 파일 저장과 연동 방법](local-cloud.md)을 참고하세요.
+
 ## 4. 처리량을 측정하고 결과를 해석하세요
 
 GPU 검사가 통과한 뒤 같은 조건에서 아래 두 명령을 각각 세 번 실행해 `world_steps/s`의 중앙값을 비교해 보세요.

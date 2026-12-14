@@ -1,30 +1,35 @@
 #!/bin/sh
-# 루트에서 sh tutorials/check.sh [01|02|03|04|cuda|all]
+# 루트에서 sh tutorials/check.sh [01|model|02|03|04|cuda|all]
 set -eu
 cd "$(dirname "$0")/.."
 unset PYTHONOPTIMIZE
 
 # A fresh checkout has no .menagerie. Chapters 03 and 04 do not need the arm.
 case "${1:-all}" in
-    all|01|02|cuda) uv run --locked python scripts/fetch_model.py ;;
+    all|01|model|02|cuda) uv run --locked python scripts/fetch_model.py ;;
 esac
 
 check_chapter() {
     echo "== $1 =="
     case "$1" in
         01) uv run --locked python tutorials/01-mujoco/step.py ;;
+        model)
+            uv run --locked python tutorials/01-mujoco/swing.py
+            uv run --locked python tutorials/01-mujoco/inspect_scene.py
+            uv run --project tutorials --locked python tutorials/01-mujoco/convert.py
+            ;;
         02) uv run --project tutorials --locked python tutorials/02-warp/batch.py --device cpu ;;
         03) uv run --project tutorials --locked python tutorials/03-gymnasium/rollout.py ;;
         04) uv run --project tutorials/04-robotics --locked python tutorials/04-robotics/reach.py ;;
         cuda) uv run --project tutorials --locked python tutorials/02-warp/batch.py --device cuda:0 ;;
-        *) echo "usage: sh tutorials/check.sh [01|02|03|04|cuda|all]" >&2; exit 2 ;;
+        *) echo "usage: sh tutorials/check.sh [01|model|02|03|04|cuda|all]" >&2; exit 2 ;;
     esac
     echo "PASS $1"
 }
 
 case "${1:-all}" in
     all)
-        for chapter in 01 02 03 04; do check_chapter "$chapter"; done
+        for chapter in 01 model 02 03 04; do check_chapter "$chapter"; done
         echo "CPU 실습 완료. GPU 확인은 sh tutorials/check.sh cuda 로 따로 실행하세요."
         ;;
     *) check_chapter "$1" ;;
