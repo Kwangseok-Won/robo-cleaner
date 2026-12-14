@@ -12,6 +12,7 @@
 | --- | --- | --- | --- |
 | `01-mujoco/` | `step.py` | `sh tutorials/check.sh 01` | 0.1초 후 공과 블록의 높이 |
 | `01-mujoco/` 모델링 | `swing.py`, `inspect_scene.py`, `convert.py` | `sh tutorials/check.sh model` | 진자 좌표, 접촉력, URDF 왕복 결과 |
+| `01-control/` | `track.py`, 세 XML, `replay.html` | `sh tutorials/check.sh control` | 2,001개 목표점 복원, 서보와 PD 일치, PID 최종 오차 |
 | `02-warp/` | `batch.py` | `sh tutorials/check.sh 02` | 모든 월드의 시계, 블록 오차, 오버플로 |
 | `02-warp/` GPU 검증 | 같은 파일 | `sh tutorials/check.sh cuda` | 실제 장치, 그래프, 드라이버 및 처리량 기록 |
 | `03-gymnasium/` | `rollout.py` | `sh tutorials/check.sh 03` | 시간 제한과 각도 초과를 각각 재현 |
