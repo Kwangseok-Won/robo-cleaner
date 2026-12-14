@@ -1,0 +1,52 @@
+"""가상 Fetch 로봇의 손끝을 목표 지점으로 이동합니다."""
+
+import gymnasium as gym
+import gymnasium_robotics
+import numpy as np
+
+gym.register_envs(gymnasium_robotics)
+
+
+def reach(gain: float) -> bool:
+    with gym.make("FetchReach-v4") as env:
+        obs, _ = env.reset(seed=7)
+        assert env.observation_space.contains(obs)
+        first_hit = None
+        total = 0.0
+        print(f"gain={gain} target={obs['desired_goal'].round(3)}")
+
+        for step in range(1, env.spec.max_episode_steps + 1):
+            # 목표까지 남은 거리에 비례해 명령을 정하고, 각 축의 범위를 지킵니다.
+            error = obs["desired_goal"] - obs["achieved_goal"]
+            action = np.zeros(4, dtype=np.float32)
+            action[:3] = np.clip(gain * error, -1, 1)
+            assert env.action_space.contains(action)
+
+            obs, reward, terminated, truncated, info = env.step(action)
+            assert env.observation_space.contains(obs)
+            actual, target = obs["achieved_goal"], obs["desired_goal"]
+            distance = np.linalg.norm(target - actual)
+            success = bool(info["is_success"])
+            assert np.isfinite(distance)
+            assert success == (distance < 0.05)
+            assert reward == env.unwrapped.compute_reward(actual, target, info)
+            total += reward
+
+            if success and first_hit is None:
+                first_hit = step
+            if step in (1, first_hit) or terminated or truncated:
+                print(
+                    f"  step={step} distance={distance:.4f} m "
+                    f"reward={int(reward)} {success=}"
+                )
+            if terminated or truncated:
+                print(f"  {first_hit=} total={total:.0f} {terminated=} {truncated=}")
+                assert truncated and not terminated and step == 50
+                return success
+        raise RuntimeError("시간 제한에 도달했지만 종료 신호가 없습니다.")
+
+
+if __name__ == "__main__":
+    stationary = reach(gain=0)
+    controlled = reach(gain=15)
+    assert not stationary and controlled

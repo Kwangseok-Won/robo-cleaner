@@ -21,6 +21,11 @@ MuJoCo + ROS 2 를 사용합니다.
 
 [docs/architecture.md](docs/architecture.md)에 ROS 2 노드 설계를 서술해 놓았습니다.
 
+## MuJoCo 자습서
+
+[자습서 목차와 설치 방법](tutorials/README.md)에서 시작하세요. 자유 낙하부터 SO-101 장면의 병렬 시뮬레이션, Gymnasium의 종료 조건, Fetch 로봇의 목표 도달까지 네 장을 CPU에서 실행할 수 있습니다.
+로컬 NVIDIA GPU로 실습하려면 [2장의 CUDA 실행 방법](tutorials/02-warp/README.md)을 참고하세요.
+
 ## 다른 에이전트와 이어서 작업하기
 
 Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)에서 같은 지침을 불러옵니다. 다른 도구에서도 저장소 루트의 `AGENTS.md`를 먼저 읽으면 됩니다.
