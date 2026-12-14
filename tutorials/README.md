@@ -9,6 +9,10 @@
 | [03 · Gymnasium](03-gymnasium/README.md) | 막대가 서 있는데도 게임이 끝날 수 있을까요? | 관측, 행동, 보상, 두 종료 신호 |
 | [04 · Gymnasium-Robotics](04-robotics/README.md) | 손끝과 목표 사이의 거리로 다음 행동을 정할 수 있을까요? | 목표 좌표, 성공 판정, 첫 성공 시점 |
 
+**모델을 직접 작성하려면** [MJCF 작성법](01-mujoco/mjcf.md), [태그·속성 사전](01-mujoco/reference.md), [URDF 양방향 변환](01-mujoco/urdf.md), [Python API와 라이브러리](01-mujoco/api.md), [VS Code 설정](01-mujoco/editors.md)을 참고하세요.
+
+**로컬 GPU와 클라우드를 함께 쓴다면** [장치와 파일을 연결하는 방법](02-warp/local-cloud.md)에서 결과 JSON을 만들어 전달할 수 있습니다.
+
 ## 첫 실행
 
 Linux 또는 WSL 2 터미널에서 [robo-cleaner](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`을 열고 **저장소 루트**에서 실행하세요. Docker 배포 태그 `docker-lyrical-v1`은 자습서가 추가되기 전 버전입니다. 실습은 Linux에서 검증했습니다.
@@ -38,7 +42,7 @@ uv sync --project tutorials/04-robotics --locked
 | 실습 | uv가 선택하는 디렉터리 | 주요 버전 |
 | --- | --- | --- |
 | 01, 원본 장면 검사 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
-| 02, 03 | `tutorials/` | Python 3.14, MuJoCo 4.1.0, MJWarp 4.1.0, Warp 1.20.1, Gymnasium 1.4.0 |
+| 01의 URDF 변환, 02, 03 | `tutorials/` | Python 3.14, MuJoCo 4.1.0, MJWarp 4.1.0, Warp 1.20.1, Gymnasium 1.4.0, mjcf-to-urdf 0.1.1 |
 | 04 | `tutorials/04-robotics/` | Python 3.13, MuJoCo 3.3.7, Gymnasium 1.4.0, Gymnasium-Robotics 1.4.2 |
 
 `--project`가 각 장의 가상 환경을 고릅니다. `--locked`는 설치 중 잠금 파일이 바뀌어야 하면 중단합니다. 4장은 [FetchReach 초기화 호환성 문제](04-robotics/README.md) 때문에 별도로 구성했습니다. 프로젝트 루트의 패키지 버전은 그대로 유지됩니다.
@@ -49,7 +53,7 @@ uv sync --project tutorials/04-robotics --locked
 sh tutorials/check.sh
 ```
 
-`PASS 01`부터 `PASS 04`까지 보이면 CPU 실습이 끝난 것입니다. 1장과 2장을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
+`PASS 01`, `PASS model`, `PASS 02`, `PASS 03`, `PASS 04`가 보이면 CPU 실습이 끝난 것입니다. 1장과 2장을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
 
 1~2장은 이 저장소의 SO-101 장면을 쓰고 3~4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 마지막 장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 실제 물건 정리 시험이나 강화학습 훈련 결과를 뜻하지 않습니다.
 

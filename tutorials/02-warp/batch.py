@@ -1,6 +1,9 @@
 """SO-101 책상 장면을 여러 월드에서 실행하고 기본 MuJoCo와 비교합니다."""
 
 import argparse
+import hashlib
+import json
+from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
@@ -42,6 +45,7 @@ def check(model, reference, data, worlds, steps):
     if not error_mm <= 1.0:
         raise RuntimeError(f"Block position error: {error_mm:.4f} mm")
     print(f"t={reference.time:.3f} s  max_block_error={error_mm:.4f} mm  overflow=0")
+    return float(error_mm)
 
 
 def simulate(worlds, steps, use_graph):
@@ -75,12 +79,30 @@ def simulate(worlds, steps, use_graph):
     wp.synchronize_device()
     elapsed = perf_counter() - start
 
-    check(model, initial, data, worlds, steps)
+    error_mm = check(model, initial, data, worlds, steps)
     print(
         f"PASS device={data.qpos.device} graph={graph is not None} "
         f"qpos={data.qpos.shape} steps={steps} "
         f"world_steps/s={worlds * steps / elapsed:.1f}"
     )
+
+    return {
+        "device": str(data.qpos.device),
+        "device_name": data.qpos.device.name,
+        "cuda_driver_api": wp.get_cuda_driver_version()
+        if data.qpos.device.is_cuda
+        else None,
+        "graph": graph is not None,
+        "worlds": worlds,
+        "steps": steps,
+        "world_steps_per_second": worlds * steps / elapsed,
+        "max_block_error_mm": error_mm,
+        "overflow": 0,
+        "scene_sha256": hashlib.sha256(SCENE.read_bytes()).hexdigest(),
+        "versions": {
+            name: version(name) for name in ("mujoco", "mujoco-warp", "warp-lang")
+        },
+    }
 
 
 def main():
@@ -89,7 +111,12 @@ def main():
     parser.add_argument("--worlds", type=int, default=2)
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--no-graph", action="store_true")
+    parser.add_argument(
+        "--report", type=Path, help="검사에 성공하면 새 JSON 파일에 저장"
+    )
     args = parser.parse_args()
+    if args.report and args.report.exists():
+        parser.error("결과 파일이 이미 있습니다. 새 경로를 지정하세요.")
     if args.worlds < 1 or args.steps < 1:
         parser.error("--worlds와 --steps는 양의 정수여야 합니다.")
 
@@ -101,7 +128,11 @@ def main():
         use_graph = wp.get_device().is_cuda and not args.no_graph
         if use_graph and not wp.is_conditional_graph_supported():
             parser.error("조건부 그래프 미지원. --no-graph를 써 보세요.")
-        simulate(args.worlds, args.steps, use_graph)
+        report = simulate(args.worlds, args.steps, use_graph)
+    if args.report:
+        with args.report.open("x", encoding="utf-8") as out:
+            json.dump(report, out, indent=2, allow_nan=False)
+            out.write("\n")
 
 
 if __name__ == "__main__":
