@@ -44,8 +44,16 @@ ARM_JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wris
 GRIPPER_JOINT = "gripper"
 GRIPPER_SITE = "gripperframe"
 
-EXPECTED_BLOCKS = 5
-EXPECTED_MASS_KG = 0.5
+EXPECTED_BLOCKS = {
+    "block_red_0",
+    "block_red_1",
+    "block_green_0",
+    "block_green_1",
+    "block_blue_0",
+}
+EXPECTED_CAMERAS = {"top", "overview", "wrist_cam"}
+EXPECTED_KEYFRAMES = {"ready", "standby"}
+BLOCK_MASS_KG = 0.1
 EXPECTED_ACTUATORS = 6
 SETTLE_S = 1.0
 MAX_DRIFT_M = 0.001
@@ -134,18 +142,21 @@ def check_bins(model: mujoco.MjModel) -> list[Result]:
 
 
 def contact_pairs(model: mujoco.MjModel, data: mujoco.MjData) -> set[tuple[str, str]]:
-    """Pairs of body names that touch now (the world body is called world)."""
+    """Name the desk separately from the other geoms in the world body."""
     pairs = set()
+    desk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "desk")
     for contact in data.contact[: data.ncon]:
-        first = model.body(model.geom_bodyid[contact.geom1]).name
-        second = model.body(model.geom_bodyid[contact.geom2]).name
-        pairs.add(tuple(sorted((first, second))))
+        names = [
+            "desk" if geom == desk else model.body(model.geom_bodyid[geom]).name
+            for geom in (contact.geom1, contact.geom2)
+        ]
+        pairs.add(tuple(sorted(names)))
     return pairs
 
 
 def is_block_on_desk(pair: tuple[str, str]) -> bool:
     """True for the one kind of contact the scene expects: a block on the desk."""
-    return pair[1] == "world" and pair[0].startswith("block_")
+    return pair[1] == "desk" and pair[0].startswith("block_")
 
 
 def check_state(
@@ -166,21 +177,26 @@ def check_state(
         mujoco.mj_resetDataKeyframe(model, data, key)
     mujoco.mj_forward(model, data)
 
-    start = {block: data.body(block).xpos.copy() for block in blocks}
-    gaps = [np.linalg.norm(start[block] - model.body(block).pos) for block in blocks]
-    gap_mm = float(max(gaps)) * 1000
+    block_ids = [model.body(block).id for block in blocks]
+    start = data.xpos[block_ids].copy()
+    gaps = np.linalg.norm(start - model.body_pos[block_ids], axis=1)
+    gap_mm = float(gaps.max()) * 1000
     frame_start = data.site(GRIPPER_SITE).xpos.copy()
-
+    drift_mm = frame_mm = 0.0
+    contacts = contact_pairs(model, data)
     for _ in range(round(SETTLE_S / model.opt.timestep)):
         mujoco.mj_step(model, data)
+        # Refresh derived positions and contacts for the just-completed step.
+        mujoco.mj_forward(model, data)
+        moves = np.linalg.norm(data.xpos[block_ids] - start, axis=1)
+        drift_mm = max(drift_mm, float(moves.max()) * 1000)
+        frame_move = np.linalg.norm(data.site(GRIPPER_SITE).xpos - frame_start)
+        frame_mm = max(frame_mm, float(frame_move) * 1000)
+        contacts.update(contact_pairs(model, data))
 
-    moves = [np.linalg.norm(data.body(block).xpos - start[block]) for block in blocks]
-    drift_mm = float(max(moves)) * 1000
-    frame_move = np.linalg.norm(data.site(GRIPPER_SITE).xpos - frame_start)
-    frame_mm = float(frame_move) * 1000
     pairs = contact_pairs(model, data)
     resting = {pair[0] for pair in pairs if is_block_on_desk(pair)}
-    other = sorted(pair for pair in pairs if not is_block_on_desk(pair))
+    other = sorted(pair for pair in contacts if not is_block_on_desk(pair))
     lowest = min(float(data.body(block).xpos[2]) for block in blocks)
     frame = "({:.3f}, {:.3f}, {:.3f})".format(*frame_start)
     limit_mm = MAX_DRIFT_M * 1000
@@ -210,30 +226,32 @@ def main() -> int:
     # A syntax error in the scene file stops here with a message.
     model = mujoco.MjModel.from_xml_path(str(scene))
     blocks = block_names(model)
-    total_mass = round(sum(float(model.body(block).mass[0]) for block in blocks), 3)
-    print(len(blocks), total_mass)
+    masses = [float(model.body(block).mass[0]) for block in blocks]
+    print(len(blocks), round(sum(masses), 3))
 
     joints = [model.joint(i).name for i in range(model.njnt)]
     cameras = [model.camera(i).name for i in range(model.ncam)]
     sites = [model.site(i).name for i in range(model.nsite)]
-    count, actuators = len(blocks), model.nu
-    mass_ok = abs(total_mass - EXPECTED_MASS_KG) < 1e-6
+    keyframes = [model.key(i).name for i in range(model.nkey)]
+    actuators = model.nu
+    mass_ok = bool(masses) and np.allclose(masses, BLOCK_MASS_KG, rtol=0, atol=1e-6)
     arm_ok = all(name in joints for name in ARM_JOINTS)
     results: list[Result] = [
-        (count == EXPECTED_BLOCKS, f"{count} blocks, expected {EXPECTED_BLOCKS}"),
-        (mass_ok, f"total block mass {total_mass} kg, expected {EXPECTED_MASS_KG}"),
+        (set(blocks) == EXPECTED_BLOCKS, f"blocks {blocks}"),
+        (mass_ok, f"block masses {masses} kg, expected {BLOCK_MASS_KG} kg each"),
         (arm_ok, f"arm joints {list(ARM_JOINTS)}"),
         (GRIPPER_JOINT in joints, f"gripper joint {GRIPPER_JOINT}"),
         (actuators == EXPECTED_ACTUATORS, f"{actuators} actuators"),
         (GRIPPER_SITE in sites, f"sites {sites}"),
-        ("top" in cameras, f"cameras {cameras}"),
-        (model.nkey >= 1, f"{model.nkey} keyframes"),
+        (EXPECTED_CAMERAS.issubset(cameras), f"cameras {cameras}"),
+        (EXPECTED_KEYFRAMES.issubset(keyframes), f"keyframes {keyframes}"),
         check_arm_files(arm_xml.parent),
         *check_arm_copy(model, mujoco.MjModel.from_xml_path(str(arm_xml))),
         *check_bins(model),
     ]
-    for key in [None, *range(model.nkey)]:
-        results.extend(check_state(model, key, blocks))
+    if blocks:
+        for key in [None, *range(model.nkey)]:
+            results.extend(check_state(model, key, blocks))
 
     for passed, text in results:
         print("PASS" if passed else "FAIL", text)

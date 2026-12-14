@@ -1,0 +1,35 @@
+# robo-cleaner 작업 지침
+
+## 작업 시작
+
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 4일차까지의 구현 범위는 판정 함수와 MuJoCo 장면입니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
+- 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
+
+## 변경과 검증
+
+- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01~R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
+- 장면을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
+- 저장소 루트에서 Python 3.15와 uv를 사용합니다.
+
+```bash
+uv sync --locked
+uv run --locked pytest -q tests
+uv run --locked ruff check .
+uv run --locked python scripts/fetch_model.py
+uv run --locked python scripts/check_scene.py
+```
+
+장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01~T-08과 구분해 기록합니다.
+
+## 인수인계
+
+다음 에이전트가 다른 환경에서 이어갈 수 있도록 공유 브랜치에 올린 마지막 커밋을 기준으로 PR에 아래 내용을 남깁니다. 명령은 저장소 루트 기준으로 적습니다.
+
+```text
+브랜치 / 커밋 SHA / PR 주소
+이번 작업의 목표와 관련 D·R·T 번호
+바꾼 파일과 결정한 이유
+실행한 명령과 결과 / 실패 또는 미실시 항목
+남은 문제와 다음에 할 일
+```
