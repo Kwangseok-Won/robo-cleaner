@@ -6,6 +6,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 초안 | v0.1 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | 개인 | 개인 | 초안 | v0.1 | [charter.md](charter.md) | 없음 |
+| D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 초안 | v0.1 | [requirements.md](requirements.md) | R-01~R-07 |
+| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md](architecture.md) | R-01~R-07 |
+| D07 | 장면 구성표 | Scene Specification | 03 | 시뮬레이션 | 미정 | 초안 | v0.1 | [scene.md](scene.md), [desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
+| D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md의 안전 개념](architecture.md#d08-안전-개념) | R-02, R-03, R-05, R-07 |
+
+4일차까지 작성한 초안을 적었습니다. D04와 D05는 후속 산출물입니다.
 
 ## 읽는 법
 
