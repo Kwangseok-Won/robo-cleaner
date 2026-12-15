@@ -1,5 +1,35 @@
 #!/bin/sh
 # ROS 2 exports its Python 3.14 packages, including a pytest plugin.
-# Keep them out of processes that run in the project's Python 3.15 environment.
+# Keep them out of the project interpreters.
 unset PYTHONPATH
+
+# Every uv project has its own environment in the image, never a .venv in the
+# checkout. Find the project the way uv does: start at --project or else at the
+# current directory, then take the nearest pyproject.toml upwards.
+# --directory and UV_PROJECT are not followed.
+start=.
+value_follows=
+for arg do
+    if [ -n "$value_follows" ]; then
+        start=$arg
+        break
+    fi
+    case $arg in
+        --project) value_follows=1 ;;
+        --project=*) start=${arg#--project=}; break ;;
+        --) break ;;
+    esac
+done
+project=$(CDPATH= cd -- "$start" 2>/dev/null && pwd -P)
+while [ -n "$project" ] && [ ! -f "$project/pyproject.toml" ]; do
+    project=${project%/*}
+done
+export UV_PROJECT_ENVIRONMENT="/opt/robo-cleaner/envs$project/.venv"
+
+# Syncing is off at run time, so uv cannot create an environment that is missing.
+if [ -n "$project" ] && [ -n "${UV_NO_SYNC:-}" ] && [ ! -d "$UV_PROJECT_ENVIRONMENT" ]; then
+    echo "uv: the image has no environment for the project in $project." \
+        "Run scripts/docker.sh build on the host." >&2
+    exit 2
+fi
 exec /usr/local/libexec/uv "$@"
