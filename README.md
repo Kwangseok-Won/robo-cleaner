@@ -16,6 +16,10 @@ bash scripts/docker.sh
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 두 번째 명령은 컨테이너의 셸을 엽니다.
 [설치, 오프라인 실행, 장면 그림 저장과 문제 해결](docker/README.md)을 참고하세요.
 
+[자습서](tutorials/README.md)의 CPU 실습은 `bash scripts/docker.sh sh tutorials/check.sh`로 확인합니다.
+미리 빌드한 v1 이미지에는 자습서 환경이 없습니다. `bash scripts/docker.sh build`로 이 버전의 이미지를 먼저 빌드합니다.
+[컨테이너에서 자습서를 실행하는 방법](docker/README.md#4-자습서-실행)에 걸리는 시간과 제외 범위를 적었습니다.
+
 ## 무엇을 만드나
 
 책상 위에 놓인 로봇팔이 흩어진 물건을 종류별 수납장에 집어 넣습니다.
