@@ -3,7 +3,11 @@
 set -euo pipefail
 cd /src
 # docker/prepare.sh recorded the files that the image was built from (docker/inputs.list).
-list=$(tr -d '\r' < docker/inputs.list | grep -Ev '^[[:space:]]*(#|$)')
+list=$(tr -d '\r' < docker/inputs.list | { grep -Ev '^[[:space:]]*(#|$)' || true; })
+if [[ -z $list ]]; then
+    echo "docker/inputs.list names no files." >&2
+    exit 1
+fi
 mapfile -t inputs <<< "$list"
 sha256sum "${inputs[@]}" | diff - /opt/robo-cleaner/inputs.sha256 >&2 || {
     echo "The image was built from other files (< checkout, > image)." \

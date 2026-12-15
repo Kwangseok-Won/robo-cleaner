@@ -19,6 +19,10 @@ uv run --no-sync python scripts/fetch_model.py
 # Any user may read the image's copy of the checkout and the model.
 chmod -R a+rX .
 # docker/check.sh compares this list with the checkout to find a stale image.
-list=$(tr -d '\r' < docker/inputs.list | grep -Ev '^[[:space:]]*(#|$)')
+list=$(tr -d '\r' < docker/inputs.list | { grep -Ev '^[[:space:]]*(#|$)' || true; })
+if [[ -z $list ]]; then
+    echo "docker/inputs.list names no files." >&2
+    exit 1
+fi
 mapfile -t inputs <<< "$list"
 sha256sum "${inputs[@]}" > /opt/robo-cleaner/inputs.sha256
