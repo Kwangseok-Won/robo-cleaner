@@ -1,4 +1,4 @@
-"""SO-101 책상 장면을 여러 월드에서 실행하고 기본 MuJoCo와 비교합니다."""
+"""Run the SO-101 desk scene in several worlds and compare it with plain MuJoCo."""
 
 import argparse
 import hashlib
@@ -16,7 +16,7 @@ SCENE = Path(__file__).resolve().parents[2] / "scenes" / "desk_v0.xml"
 
 
 def check(model, reference, data, worlds, steps):
-    """모든 월드의 시간, 유한성, 오버플로, 블록 중심의 최종 오차를 검사합니다."""
+    """Check time, finiteness, overflow and final block-centre error in every world."""
     mujoco.mj_step(model, reference, nstep=steps)
     overflow = data.overflow.numpy()
     if np.any(overflow):
@@ -27,7 +27,7 @@ def check(model, reference, data, worlds, steps):
         raise RuntimeError(f"Unexpected shape: {qpos.shape}")
     if not np.isfinite(qpos).all() or not np.isfinite(data.qvel.numpy()).all():
         raise RuntimeError("Non-finite position or velocity")
-    # MJWarp 시계는 float32를 누적합니다. 긴 실행에서 생기는 반올림도 맞춥니다.
+    # The MJWarp clock accumulates float32. Reproduce its rounding over long runs.
     clock = np.float32(0)
     dt = np.float32(model.opt.timestep)
     for _ in range(steps):
@@ -35,7 +35,7 @@ def check(model, reference, data, worlds, steps):
     np.testing.assert_allclose(data.time.numpy(), clock, atol=1e-7)
     np.testing.assert_allclose(reference.time, steps * model.opt.timestep)
 
-    # 이 장면에서 자유 관절은 블록 5개입니다. 각 qpos의 앞 세 값은 x,y,z입니다.
+    # The free joints here are the five blocks. Each joint's qpos starts with x, y, z.
     joints = np.flatnonzero(model.jnt_type == int(mujoco.mjtJoint.mjJNT_FREE))
     if len(joints) != 5:
         raise RuntimeError("Expected five free blocks in desk_v0.xml")
@@ -67,7 +67,7 @@ def simulate(worlds, steps, use_graph):
         wp.capture_launch(graph)
         wp.synchronize_device()
 
-    # 그래프가 참조하는 배열을 유지한 채 예열 후 준비 자세로 되돌립니다.
+    # After warmup, reset to the ready pose but keep the arrays the graph refers to.
     mjw.reset_data_keyframe(device_model, data, model.key("ready").id)
     wp.synchronize_device()
     start = perf_counter()
@@ -112,22 +112,22 @@ def main():
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--no-graph", action="store_true")
     parser.add_argument(
-        "--report", type=Path, help="검사에 성공하면 새 JSON 파일에 저장"
+        "--report", type=Path, help="write a new JSON file when the check passes"
     )
     args = parser.parse_args()
     if args.report and args.report.exists():
-        parser.error("결과 파일이 이미 있습니다. 새 경로를 지정하세요.")
+        parser.error("The report file already exists. Choose a new path.")
     if args.worlds < 1 or args.steps < 1:
-        parser.error("--worlds와 --steps는 양의 정수여야 합니다.")
+        parser.error("--worlds and --steps must be positive integers.")
 
     wp.config.log_level = wp.LOG_WARNING
     wp.init()
     if args.device == "cuda:0" and not wp.get_cuda_devices():
-        parser.error("CUDA 장치가 없습니다. CPU 실습은 --device cpu로 실행하세요.")
+        parser.error("No CUDA device found. Run the CPU lab with --device cpu.")
     with wp.ScopedDevice(args.device):
         use_graph = wp.get_device().is_cuda and not args.no_graph
         if use_graph and not wp.is_conditional_graph_supported():
-            parser.error("조건부 그래프 미지원. --no-graph를 써 보세요.")
+            parser.error("Conditional graphs are not supported. Try --no-graph.")
         report = simulate(args.worlds, args.steps, use_graph)
     if args.report:
         with args.report.open("x", encoding="utf-8") as out:

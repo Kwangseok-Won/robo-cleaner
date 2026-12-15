@@ -1,4 +1,4 @@
-"""같은 카트와 막대에 같은 제어값을 주고, 시간 제한만 바꿉니다."""
+"""Apply the same actions to the same cart and pole, changing only the time limit."""
 
 import argparse
 
@@ -30,12 +30,16 @@ def rollout(limit: int) -> tuple[bool, bool]:
                 np.testing.assert_allclose(sim.data.time, step * sim.dt)
                 print(f"  {total=} {terminated=} {truncated=}")
                 return terminated, truncated
-        raise RuntimeError("시간 제한에 도달했지만 종료 신호가 없습니다.")
+        raise RuntimeError(
+            "The time limit was reached, but neither terminated nor truncated was true."
+        )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, help="한 판에서 허용할 행동 수")
+    parser.add_argument(
+        "--limit", type=int, help="number of actions allowed in one episode"
+    )
     args = parser.parse_args()
     if args.limit is None:
         short = rollout(2)
@@ -44,4 +48,4 @@ if __name__ == "__main__":
     elif args.limit > 0:
         rollout(args.limit)
     else:
-        parser.error("--limit에는 양의 정수를 입력하세요.")
+        parser.error("--limit must be a positive integer.")

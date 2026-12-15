@@ -154,6 +154,6 @@ $('chart').onclick=e=>{
   const point=new DOMPoint(e.clientX,e.clientY).matrixTransform($('chart').getScreenCTM().inverse());
   pause(); show(last*(point.x-X(0))/(X(duration)-X(0)));
 };
-show(last/duration); // 목표가 멈추는 1초 시점을 먼저 보여 줍니다.
+show(last/duration); // Start at t = 1 s, where the target stops.
 </script>
 </html>

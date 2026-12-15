@@ -1,4 +1,4 @@
-"""desk_v0에서 상태 배열, 손끝 자코비안, 파란 블록의 접촉력을 확인합니다."""
+"""Inspect state arrays, tip Jacobian and the blue block's contact force in desk_v0."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def inspect_state(m: mj.MjModel, d: mj.MjData) -> None:
     print(f"nq={m.nq} nv={m.nv} nu={m.nu} nsensor={m.nsensor}")
     np.testing.assert_equal((m.nq, m.nv, m.nu, m.nsensor), (41, 36, 6, 0))
 
-    # 이름이 없는 자유 관절은 물체의 첫 관절 번호로 찾습니다.
+    # An unnamed free joint is found through the first joint index of its body.
     joint_id = int(m.body(BLOCK).jntadr[0])
     q = int(m.jnt_qposadr[joint_id])
     v = int(m.jnt_dofadr[joint_id])
@@ -33,7 +33,7 @@ def check_jacobian(m: mj.MjModel, d: mj.MjData) -> None:
     mj.mj_jacSite(m, d, jac, None, m.site(TIP).id)
     column = int(m.joint("shoulder_pan").dofadr[0])
 
-    # 별도 데이터에서 어깨만 조금 돌리고 손끝 좌표의 변화를 확인합니다.
+    # Rotate only the shoulder slightly in separate data and check the tip displacement.
     trial = mj.MjData(m)
     trial.qpos[:] = d.qpos
     delta = 1e-6

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 루트에서 sh tutorials/check.sh [01|model|control|02|03|04|cuda|all]
+# From the repository root: sh tutorials/check.sh [01|model|control|02|03|04|cuda|all]
 set -eu
 cd "$(dirname "$0")/.."
 unset PYTHONOPTIMIZE
@@ -31,7 +31,7 @@ check_chapter() {
 case "${1:-all}" in
     all)
         for chapter in 01 model control 02 03 04; do check_chapter "$chapter"; done
-        echo "CPU 실습 완료. GPU 확인은 sh tutorials/check.sh cuda 로 따로 실행하세요."
+        echo "CPU labs done. Run the GPU check separately: sh tutorials/check.sh cuda"
         ;;
     *) check_chapter "$1" ;;
 esac
