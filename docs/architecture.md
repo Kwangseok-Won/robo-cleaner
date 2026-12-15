@@ -15,13 +15,13 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 
 - 센서 → 인식: ① 컬러·깊이 사진
 - 인식(Perception) → 상태 기계: ② 물건 목록
-- 상태 기계 → 이동·그리퍼: ③ 손끝 목표·그리퍼 커맨드
+- 상태 기계 → 이동·그리퍼: ③ 작업 목표 또는 촬영 대기 자세 복귀
 - 이동·그리퍼 → 상태 기계: ④ 도착·잡았는지
 - 이동·그리퍼 → MuJoCo 장면: ⑤ 관절 커맨드
 - MuJoCo 장면 → 센서: ⑥ 영상·관절 상태·시각
-- 센서 → 이동·그리퍼: ⑦ 관절 각도·그리퍼 관절의 위치와 힘
+- 센서 → 이동·그리퍼: ⑦ 관절 각도·그리퍼 관절의 위치와 토크(torque)
 - 상태 기계 → 판정: ⑧ 종료 요청과 집기 상태. 시뮬레이터 → 판정: ⑧ 블록의 실제 위치
-- 모든 모듈 → 로그: ⑨ 상태·이벤트
+- 모든 모듈 → 로그: ⑨ 선택·재시도 이력, 상태·이벤트, 판정 결과
 
 | 모듈 | 맡는 일 | 코어(ROS 2 없이 도는 파이썬) | 감싸는 노드 | 지금 있는 것 |
 | --- | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 
 위치는 월드 좌표계 기준입니다.
 
-단위는 길이 m, 각도 rad, 시간 s, 힘 N·m입니다.
+단위는 길이 m, 각도 rad, 시간 s, 토크 N·m입니다.
 
 이 표는 모듈 사이의 약속이고, ROS 2의 이름과 타입은 다음 절에 있습니다.
 
@@ -50,13 +50,13 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 | ④ | 이동·그리퍼 → 상태 기계 | 도착 여부, 잡았는지 | 남은 거리 m, True/False | 이동이나 집기가 끝날 때 | R-04 |
 | ⑤ | 이동·그리퍼 → MuJoCo | joint 커맨드 | data.ctrl. 팔 5개 rad, 그리퍼 1개 rad | 매 제어 주기 | R-05 |
 | ⑥ | MuJoCo → 센서 | 영상, joint 상태, 시뮬레이션 시각 | RGB 배열, 깊이 m, rad, rad/s, N·m, s | 매 주기. 영상은 다시 볼 때만 | R-01 |
-| ⑦ | 센서 → 이동·그리퍼 | joint 각도, 그리퍼 joint의 위치와 힘 | rad, N·m | 매 제어 주기 | R-04, R-05 |
+| ⑦ | 센서 → 이동·그리퍼 | joint 각도, 그리퍼 joint의 위치와 토크 | rad, N·m | 매 제어 주기 | R-04, R-05 |
 | ⑧ | 시뮬레이터 → 판정 | 블록 5개의 실제 위치와 시각 | m, s | 초기화 직후와 매 물리 스텝 | R-01, R-02, R-07 |
 | ⑧ | 상태 기계 → 판정 | 종료 시각과 집게에 남은 물건 이름 | 시뮬레이션 시각, 문자열 | episode가 끝날 때 | R-01, R-03 |
 | ⑨ | 모든 모듈 → 로그 | 선택·재시도 이력, 상태·이벤트, 판정 결과 | JSON 한 줄 | 이벤트마다 | R-04, R-06, R-07 |
 
 - ⑤의 joint 커맨드는 팔 5개와 그리퍼 1개이고 모두 rad입니다. 이름은 `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`, `gripper`입니다.
-- ④와 ⑦의 "잡았는지"는 그리퍼 joint의 위치와 힘으로 봅니다.<br />SO-101에는 손가락 접촉 센서가 없습니다. Threshold는 테스트해서 정합니다.
+- ④와 ⑦의 "잡았는지"는 그리퍼 joint의 위치와 토크로 봅니다.<br />SO-101에는 손가락 접촉 센서가 없습니다. Threshold는 테스트해서 정합니다.
 - 제어 주기는 0.02초(잠정)로 잡았습니다. 모델의 시간 간격 0.005초의 네 스텝입니다.<br />[교재 원고 7.10절](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/07-hardware.md#710-작은-컴퓨터-무엇을-어디서-돌릴까)은 SO-101에 50 Hz 안팎으로 목표를 보낸다고 적습니다. 사진 크기는 아직 정하지 않았습니다.
 
 ## ROS 2 설계
@@ -69,7 +69,7 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 
 | 노드 | 감싸는 모듈 | 하는 일 | 수업 코드의 본보기 | 지금 |
 | --- | --- | --- | --- | --- |
-| `simulator` | 센서, MuJoCo 장면 | MuJoCo의 모델과 데이터를 혼자 가집니다.<br />joint 커맨드를 받아 제어 주기만큼 진행하고, 시각과 joint 상태를 알립니다.<br />요청을 받으면 사진을 찍어 보냅니다.<br />블록의 진짜 위치도 알립니다 | `시뮬레이터노드.py`(노드 이름도 `simulator`) | 설계만 있습니다 |
+| `simulator` | 센서, MuJoCo 장면 | MuJoCo의 데이터(`MjData`)를 혼자 가지고 `mj_step`도 혼자 부릅니다.<br />joint 커맨드를 받아 제어 주기만큼 진행하고, 시각과 joint 상태를 알립니다.<br />요청을 받으면 사진을 찍어 보냅니다.<br />블록의 진짜 위치도 알립니다 | `시뮬레이터노드.py`(노드 이름도 `simulator`) | 설계만 있습니다 |
 | `perception` | 인식 | 사진을 받아 물건 목록을 보냅니다.<br />받은 사진의 시각을 그대로 적습니다 | `센서노드.py`(받은 머리말을 그대로 복사해 보냅니다) | 설계만 있습니다 |
 | `task` | 상태 기계 | 물건 목록을 받아 다음 손끝 목표를 액션으로 보냅니다.<br />episode의 시간 한도를 봅니다 | `판단노드.py`(판단 자리), `이동클라이언트.py`(액션 클라이언트) | 설계만 있습니다 |
 | `arm` | 이동·그리퍼 | 액션 서버입니다.<br />손끝 목표를 받아 joint 커맨드를 매 주기 보내고, 남은 거리를 중간에 알리고, 끝나면 결과를 돌려줍니다 | `이동서버.py`(액션 서버, 목표 검사, 취소) | 설계만 있습니다 |
@@ -98,7 +98,7 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 | ② | `objects` | 토픽 | `vision_msgs/msg/Detection3DArray` | `perception` → `task` | 틀만 있습니다.<br />`센서노드.py`. 이 타입은 수업 코드에 없습니다 |
 | ③, ④ | `move_arm` | 액션 | `robo_cleaner_interfaces/action/MoveArm`(새로 만듭니다) | `task`(클라이언트) → `arm`(서버) | 있습니다.<br />`인터페이스패키지.sh`의 `MoveTo.action`, `이동서버.py`, `이동클라이언트.py`, `b19_action.sh` |
 | ⑧ | `/tf`의 `world` → `truth/<블록 이름>` | tf2 변환 | `tf2_msgs/msg/TFMessage`(안에 `geometry_msgs/msg/TransformStamped`) | `simulator` → `episode_judge` | 틀만 있습니다.<br />6장 27차시의 동적 변환과 `tf도구.py`의 `변환` |
-| ⑧ | `judge_episode` | 서비스 | `robo_cleaner_interfaces/srv/JudgeEpisode`(설계) | `task` → `episode_judge` | 서비스 호출은 `모터서버.py` 참고 |
+| ⑧ | `judge_episode` | 서비스 | `robo_cleaner_interfaces/srv/JudgeEpisode`(설계) | `task` → `episode_judge` | 서비스 호출은 `모터스위치.py`, 서버는 `모터서버.py` 참고 |
 | ⑨ | `episode_result` | 토픽 | `std_msgs/msg/String`(JSON 한 줄) | `episode_judge` → `logger` | 틀만 있습니다.<br />5장 20차시의 발행과 구독 |
 | ⑨ | `/rosout` | 토픽 | `rcl_interfaces/msg/Log` | 모든 노드 → `logger`, 녹화기 | 있습니다.<br />`로그노드.py`, `b25_record.sh`, `녹화보기.py` |
 
@@ -106,7 +106,7 @@ D06·D08 · 시뮬레이션 작성 · 개발 · QA · 상태 초안 · v0.1 · �
 
 - **표준 타입을 먼저 썼습니다.** 작업 목표와 종료 판정에는 각각 `MoveArm`과 `JudgeEpisode`를 설계했습니다.
 - **`judge_episode`.** 요청에 종료 시각 `builtin_interfaces/Time end_stamp`와 집게에 남은 물건 `string held_object`를 담습니다. `task`가 선택한 이름과 `arm`의 마지막 `holding` 결과를 사용하고 빈손이면 빈 문자열을 보냅니다. 응답 `bool success`와 `string message`에는 판정 처리 완료 여부와 사유를 담습니다. 한 판의 성공 여부는 `episode_result`에 기록합니다.
-- **`joint_states`.** 관절 이름 여섯은 6장 28차시의 SO-101 표와 같습니다.<br />`position`은 rad, `velocity`는 rad/s, `effort`는 구동기의 힘(N·m)입니다. 코어는 `effort`에 MuJoCo의 `data.actuator_force`를 넣습니다.<br />머리말의 시각은 시뮬레이션 시각입니다.
+- **`joint_states`.** 관절 이름 여섯은 6장 28차시의 SO-101 표와 같습니다.<br />`position`은 rad, `velocity`는 rad/s, `effort`는 구동기의 토크(N·m)입니다. 코어는 `effort`에 MuJoCo의 `data.actuator_force`를 넣습니다.<br />머리말의 시각은 시뮬레이션 시각입니다.
 - **`joint_command`.** 관절 이름, 목표 각도, 시각이 한 메시지에 들어 있어서 `joint_states`와 같은 타입을 골랐습니다.<br />`simulator`는 명령의 이름 여섯이 맞는지 봅니다. 이름이 하나라도 다르면 오류를 기록하고 그 명령을 쓰지 않습니다.<br />궤적을 보내는 표준 타입은 `trajectory_msgs/msg/JointTrajectory`입니다. 수업 저장소의 `ros/Dockerfile.sys`는 "팔 제어 메시지"로 `control_msgs` 패키지를 깝니다. 그 안의 `control_msgs/msg/JointCommand`도 joint 커맨드에 맞는 꼴이지만 기본 이미지에는 없습니다. `MoveArm`을 만들 때 다시 봅니다.
 - **`objects`.** 물건마다 종류, 포즈, 크기가 필요합니다.<br />수업 저장소의 `ros/Dockerfile`(커밋 `df29467`)은 `vision_msgs`와 `cv_bridge`를 깝니다. 이미지가 예전 Dockerfile로 만든 것이면 없을 수 있습니다. 그때는 이미지를 다시 만들거나, 종류마다 토픽 하나씩 `geometry_msgs/msg/PoseArray`로 보냅니다.
 - **`capture`.** 위 카메라는 팔이 대기 자세일 때만 책상을 가리지 않고 봅니다. 그래서 사진은 상태 기계가 요청할 때만 찍습니다.
@@ -155,7 +155,7 @@ SO-101은 관절이 5개라서 손끝이 아래를 보는 자세에서는 위치
 ### 정하지 못한 것
 
 - 사진의 크기와 인코딩, `Detection3DArray`의 어느 칸에 무엇을 넣을지.
-- "잡았는지"의 Threshold(그리퍼 joint의 위치와 힘).
+- "잡았는지"의 Threshold(그리퍼 joint의 위치와 토크).
 - joint 커맨드의 속도 한계(S-02).
 - 무작위 배치를 누가 하는지. 지금은 `simulator`가 씨앗을 받아 하는 것으로 잡았습니다.
 - 여러 episode를 잇달아 돌리는 방법. episode마다 launch를 다시 띄우는 것이 가장 단순합니다.

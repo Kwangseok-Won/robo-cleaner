@@ -20,7 +20,7 @@ uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 ```
 
-장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01~T-08과 구분해 기록합니다.
+장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01~T-08과 구분해 기록합니다.
 
 ## 인수인계
 
