@@ -31,7 +31,7 @@ check_chapter() {
 case "${1:-all}" in
     all)
         for chapter in 01 model control 02 03 04; do check_chapter "$chapter"; done
-        echo "CPU labs done. Run the GPU check separately with sh tutorials/check.sh cuda."
+        echo "CPU labs done. Run the GPU check separately: sh tutorials/check.sh cuda"
         ;;
     *) check_chapter "$1" ;;
 esac

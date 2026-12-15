@@ -16,7 +16,7 @@ SCENE = Path(__file__).resolve().parents[2] / "scenes" / "desk_v0.xml"
 
 
 def check(model, reference, data, worlds, steps):
-    """Check time, finiteness, overflow and the final block error in every world."""
+    """Check time, finiteness, overflow and final block-centre error in every world."""
     mujoco.mj_step(model, reference, nstep=steps)
     overflow = data.overflow.numpy()
     if np.any(overflow):
@@ -35,7 +35,7 @@ def check(model, reference, data, worlds, steps):
     np.testing.assert_allclose(data.time.numpy(), clock, atol=1e-7)
     np.testing.assert_allclose(reference.time, steps * model.opt.timestep)
 
-    # The free joints in this scene are the five blocks. Each qpos starts with x, y, z.
+    # The free joints here are the five blocks. Each joint's qpos starts with x, y, z.
     joints = np.flatnonzero(model.jnt_type == int(mujoco.mjtJoint.mjJNT_FREE))
     if len(joints) != 5:
         raise RuntimeError("Expected five free blocks in desk_v0.xml")

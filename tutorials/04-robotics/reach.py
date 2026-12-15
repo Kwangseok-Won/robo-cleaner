@@ -43,7 +43,9 @@ def reach(gain: float) -> bool:
                 print(f"  {first_hit=} total={total:.0f} {terminated=} {truncated=}")
                 assert truncated and not terminated and step == 50
                 return success
-        raise RuntimeError("The time limit was reached without a termination signal.")
+        raise RuntimeError(
+            "The time limit was reached, but neither terminated nor truncated was true."
+        )
 
 
 if __name__ == "__main__":

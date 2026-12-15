@@ -1,4 +1,4 @@
-"""Inspect state arrays, the tip Jacobian and a block contact force in desk_v0."""
+"""Inspect state arrays, tip Jacobian and the blue block's contact force in desk_v0."""
 
 from pathlib import Path
 
@@ -33,7 +33,7 @@ def check_jacobian(m: mj.MjModel, d: mj.MjData) -> None:
     mj.mj_jacSite(m, d, jac, None, m.site(TIP).id)
     column = int(m.joint("shoulder_pan").dofadr[0])
 
-    # Rotate only the shoulder slightly in separate data and compare the tip motion.
+    # Rotate only the shoulder slightly in separate data and check the tip displacement.
     trial = mj.MjData(m)
     trial.qpos[:] = d.qpos
     delta = 1e-6

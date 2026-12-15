@@ -1,4 +1,4 @@
-"""Compare the tip error of a position servo, motor PD and PID on a planar 2R arm."""
+"""Compare tip errors of a position servo, motor PD and motor PID on a planar 2R arm."""
 
 import argparse
 import json
@@ -23,7 +23,7 @@ def target(t: float) -> np.ndarray:
 
 
 def inverse(x: float, y: float) -> tuple[float, float]:
-    """Pick the elbow-positive solution. Joint limits are checked separately."""
+    """Pick the solution with elbow angle >= 0. Joint limits are checked separately."""
     c = (x * x + y * y - L1 * L1 - L2 * L2) / (2 * L1 * L2)
     if abs(c) > 1 + 1e-12:
         raise ValueError("The point is out of reach for these link lengths.")
@@ -35,7 +35,7 @@ def inverse(x: float, y: float) -> tuple[float, float]:
 
 
 def simulate(model, goals, *, ki=None):
-    """ki=None uses the built-in servo, 0 the motor PD, a positive value the PID."""
+    """ki=None uses the built-in servo, ki=0 the motor PD, ki>0 the motor PID."""
     data = mj.MjData(model)
     data.qpos[:] = goals[0]
     data.qfrc_applied[:] = LOAD

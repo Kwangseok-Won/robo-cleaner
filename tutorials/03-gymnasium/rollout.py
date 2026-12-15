@@ -30,7 +30,9 @@ def rollout(limit: int) -> tuple[bool, bool]:
                 np.testing.assert_allclose(sim.data.time, step * sim.dt)
                 print(f"  {total=} {terminated=} {truncated=}")
                 return terminated, truncated
-        raise RuntimeError("The time limit was reached without a termination signal.")
+        raise RuntimeError(
+            "The time limit was reached, but neither terminated nor truncated was true."
+        )
 
 
 if __name__ == "__main__":

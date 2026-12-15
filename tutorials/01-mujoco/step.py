@@ -1,4 +1,4 @@
-"""Compare the height of a free-falling ball and a resting block over the same time."""
+"""Compare heights of a free-falling ball and a block on the desk over the same time."""
 
 import argparse
 import math
