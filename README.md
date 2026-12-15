@@ -5,8 +5,9 @@
 ## Docker로 시작하기
 
 WSL2 또는 Linux에서 Docker를 실행한 뒤 이 저장소의 루트에서 다음 명령을 사용합니다.
-이미지가 없으면 ROS 2 Lyrical, Python 3.15, MuJoCo와 SO-101 모델을 포함한 이미지를 빌드합니다.
-Linux x86-64에서는 [미리 빌드한 이미지와 체크섬](https://github.com/Kwangseok-Won/robo-cleaner/releases/tag/docker-lyrical-v1)을 받아 [설치](docker/README.md)하면 빌드를 건너뛸 수 있습니다.
+이미지가 없으면 ROS 2 Lyrical, Python 3.15, MuJoCo, SO-101 모델과 자습서 환경을 포함한 이미지를 빌드합니다.
+Linux x86-64용 [v1 이미지와 체크섬](https://github.com/Kwangseok-Won/robo-cleaner/releases/tag/docker-lyrical-v1)은 배포 태그 `docker-lyrical-v1`의 저장소와 짝입니다. 그 버전에서는 이미지를 받아 [설치](docker/README.md)하면 빌드를 건너뛸 수 있습니다.
+v1 이미지에는 자습서 환경이 없습니다. 이 버전의 저장소에서는 `bash scripts/docker.sh build`로 이미지를 빌드합니다.
 
 ```bash
 bash scripts/docker.sh check
@@ -17,7 +18,6 @@ bash scripts/docker.sh
 [설치, 오프라인 실행, 장면 그림 저장과 문제 해결](docker/README.md)을 참고하세요.
 
 [자습서](tutorials/README.md)의 CPU 실습은 `bash scripts/docker.sh sh tutorials/check.sh`로 확인합니다.
-미리 빌드한 v1 이미지에는 자습서 환경이 없습니다. `bash scripts/docker.sh build`로 이 버전의 이미지를 먼저 빌드합니다.
 [컨테이너에서 자습서를 실행하는 방법](docker/README.md#4-자습서-실행)에 걸리는 시간과 제외 범위를 적었습니다.
 
 ## 무엇을 만드나
