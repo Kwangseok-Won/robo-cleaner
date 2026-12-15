@@ -29,7 +29,7 @@ t=0.500 s drift=0.108 mm normal=0.981 N
 | 초기화하기 | `mj.mj_resetData(m, d)`, `mj.mj_resetDataKeyframe(m, d, m.key("ready").id)` | 각각 기본 상태와 저장된 준비 자세로 `d`를 되돌립니다. |
 | 좌표와 센서값 갱신하기 | `mj.mj_forward(m, d)` | 시간은 그대로 두고 현재 상태로 파생값을 계산합니다. 초기화나 `qpos` 직접 변경 뒤에 호출하세요. |
 | 시간 진행하기 | `mj.mj_step(m, d, nstep=100)` | 100스텝 진행합니다. 마지막 자세의 좌표를 읽을 때 `mj_forward`로 다시 맞춥니다. |
-| 질량과 실제 위치 찾기 | `m.body("block_blue_0").mass[0]`, `d.body("block_blue_0").xpos` | 모델의 질량(kg)과 현재 세계 좌표(m)입니다. `m.body(...).pos`는 모델에서 부모 기준으로 정의한 값입니다. |
+| 질량과 실제 위치 찾기 | `m.body("block_blue_0").mass[0]`, `d.body("block_blue_0").xpos` | 모델의 질량(kg)과 현재 월드 좌표(m)입니다. `m.body(...).pos`는 모델에서 부모 기준으로 정의한 값입니다. |
 | 제어 입력 찾기 | `d.ctrl[m.actuator("shoulder_lift").id]` | SO-101의 위치 제어기는 목표 각도(rad)를 받습니다. 현재 각도는 `d.joint("shoulder_lift").qpos[0]`으로 따로 확인합니다. |
 
 ### 왜 위치와 속도의 배열 길이가 다를까요?
