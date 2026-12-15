@@ -5,7 +5,7 @@
 ## Docker로 시작하기
 
 WSL2 또는 Linux에서 Docker를 실행한 뒤 이 저장소의 루트에서 다음 명령을 사용합니다.
-이미지가 없으면 ROS 2 Lyrical, Python 3.15, MuJoCo, SO-101 모델과 자습서 환경을 포함한 이미지를 빌드합니다.
+이미지가 없으면 ROS 2 Lyrical, Python 3.15, MuJoCo, SO-101 모델과 자습서(tutorial) 환경을 포함한 이미지를 빌드합니다.
 Linux x86-64용 [v1 이미지와 체크섬](https://github.com/Kwangseok-Won/robo-cleaner/releases/tag/docker-lyrical-v1)은 배포 태그 `docker-lyrical-v1`의 저장소와 짝입니다. 그 버전에서는 이미지를 받아 [설치](docker/README.md)하면 빌드를 건너뛸 수 있습니다.
 v1 이미지에는 자습서 환경이 없습니다. 이 버전의 저장소에서는 `bash scripts/docker.sh build`로 이미지를 빌드합니다.
 
