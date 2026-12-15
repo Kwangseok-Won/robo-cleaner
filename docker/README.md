@@ -78,7 +78,7 @@ bash scripts/docker.sh sh tutorials/check.sh
 **`PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`가 모두 나오면 통과입니다.** 출력되는 수치는 같은 컴퓨터의 호스트에서 실행한 결과와 같습니다. 2장의 `world_steps/s`는 측정값이라 실행할 때마다 달라집니다.
 
 - 호스트에서 쓰는 명령 앞에 `bash scripts/docker.sh`를 붙입니다. 한 장만 확인할 때는 `bash scripts/docker.sh sh tutorials/check.sh 03`처럼 번호를 붙입니다. `bash scripts/docker.sh`로 연 셸에서는 [자습서](../tutorials/README.md)의 `uv run` 명령을 그대로 입력합니다.
-- 이미지에는 uv 프로젝트 세 개의 가상 환경이 따로 들어 있습니다. 프로젝트와 버전은 [자습서의 표](../tutorials/README.md#다음-장-준비)와 같습니다. [uv 실행 파일](uv)이 `--project` 값 또는 현재 디렉터리에서 가장 가까운 `pyproject.toml`을 보고 환경을 고릅니다. 환경은 이미지에 준비되어 있으므로 자습서 준비 단계의 `uv sync`는 건너뜁니다.
+- 이미지에는 uv 프로젝트 세 개의 가상 환경이 따로 들어 있습니다. 프로젝트와 버전은 [자습서의 표](../tutorials/README.md#다음-장-준비)와 같습니다. [uv 실행 파일](uv)이 `--project`와 `--directory` 값 또는 현재 디렉터리에서 가장 가까운 `pyproject.toml`을 보고 환경을 고릅니다. 프로젝트 밖에서는 uv의 기본 동작을 그대로 둡니다. 환경은 이미지에 준비되어 있으므로 자습서 준비 단계의 `uv sync`는 건너뜁니다.
 - `tutorials/` 환경의 Python 3.14는 uv가 따로 내려받은 것입니다. ROS가 쓰는 Ubuntu의 Python 3.14와 섞이지 않습니다.
 - 전체 검사는 4코어 가상 머신에서 약 40초가 걸렸습니다. 그중 약 30초는 2장에서 Warp가 CPU용 커널(kernel)을 컴파일하는 시간입니다. 컴파일 결과는 컨테이너의 홈 디렉터리에 저장되고 컨테이너와 함께 사라집니다. 2장을 여러 번 실행할 때는 셸을 열어 둔 채 반복합니다. 같은 셸에서 2장을 다시 실행하면 약 4초가 걸렸습니다.
 - GPU와 CUDA는 검증 범위에 포함되지 않습니다. 실행 스크립트가 GPU를 컨테이너에 전달하지 않으므로 `sh tutorials/check.sh cuda`는 오류로 끝납니다. GPU 실습은 [2장의 안내](../tutorials/02-warp/README.md)대로 Docker 밖에서 진행합니다.
