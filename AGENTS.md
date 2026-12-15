@@ -10,7 +10,7 @@
 
 - [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01~R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - 장면을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
-- 기능 표를 바꾸면 [기능 분해서](docs/functions.md)의 검토 표와 "기능을 맡는 곳" 표, [기능 블록도](docs/img/function_blocks.svg), README의 "기능" 칸을 함께 대조합니다.
+- 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서, README의 설명, [재생 화면](tutorials/01-control/replay.html)처럼 화면에 보이는 학습용 글은 한국어로 둡니다.
 - 저장소 루트에서 Python 3.15와 uv를 사용합니다. 패키지 버전과 실행 환경은 [개발 환경 명세](docs/env.md)에서 확인합니다.
 

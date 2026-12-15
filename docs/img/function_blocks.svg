@@ -8,7 +8,7 @@
 <text x="20" y="32" font-size="17" font-weight="700">기능 블록도</text>
 <text x="128" y="32" font-size="13" fill="#486581">칸은 기능(종류 · 근거 요구사항), 실선은 순서, 점선은 실패했을 때 가는 곳, 아래 줄은 늘 함께 도는 기능입니다.</text>
 
-<!-- row 1: F-01 to F-04 -->
+<!-- boxes: F-01 to F-10 and the end box -->
 <g stroke-width="1.5">
 <rect x="20" y="62" width="210" height="70" rx="8" fill="#e3f2f0" stroke="#0f766e"/>
 <rect x="260" y="62" width="210" height="70" rx="8" fill="#e3f2f0" stroke="#0f766e"/>
