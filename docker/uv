@@ -1,5 +1,58 @@
 #!/bin/sh
 # ROS 2 exports its Python 3.14 packages, including a pytest plugin.
-# Keep them out of processes that run in the project's Python 3.15 environment.
+# Keep them out of the project interpreters.
 unset PYTHONPATH
+
+# Every uv project has its own environment in the image, never a .venv in the
+# checkout. Find the project the way uv does: start at --project, which is
+# relative to --directory, or else at --directory or the current directory, then
+# take the nearest pyproject.toml upwards. UV_PROJECT stands for --project.
+# The first value of each option counts.
+directory=.
+project_dir=${UV_PROJECT:-}
+have_directory=
+have_project=
+value_for=
+for arg do
+    if [ -n "$value_for" ]; then
+        if [ "$value_for" = project ]; then
+            project_dir=$arg
+        else
+            directory=$arg
+        fi
+        value_for=
+        continue
+    fi
+    case $arg in
+        --project)
+            if [ -z "$have_project" ]; then value_for=project; have_project=1; fi ;;
+        --project=*)
+            if [ -z "$have_project" ]; then project_dir=${arg#--project=}; have_project=1; fi ;;
+        --directory)
+            if [ -z "$have_directory" ]; then value_for=directory; have_directory=1; fi ;;
+        --directory=*)
+            if [ -z "$have_directory" ]; then directory=${arg#--directory=}; have_directory=1; fi ;;
+        --) break ;;
+    esac
+done
+case $project_dir in
+    '') start=$directory ;;
+    /*) start=$project_dir ;;
+    *) start=$directory/$project_dir ;;
+esac
+project=$(CDPATH= cd -- "$start" 2>/dev/null && pwd -P)
+while [ -n "$project" ] && [ ! -f "$project/pyproject.toml" ]; do
+    project=${project%/*}
+done
+
+# Outside a project, uv keeps its own defaults.
+if [ -n "$project" ]; then
+    export UV_PROJECT_ENVIRONMENT="/opt/robo-cleaner/envs$project/.venv"
+    # Syncing is off at run time, so uv cannot create an environment that is missing.
+    if [ -n "${UV_NO_SYNC:-}" ] && [ ! -d "$UV_PROJECT_ENVIRONMENT" ]; then
+        echo "uv: the image has no environment for the project in $project." \
+            "Run scripts/docker.sh build on the host." >&2
+        exit 2
+    fi
+fi
 exec /usr/local/libexec/uv "$@"

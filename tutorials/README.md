@@ -16,7 +16,7 @@
 
 ## 첫 실행
 
-Linux 또는 WSL 2 터미널에서 [robo-cleaner](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`을 열고 **저장소 루트**에서 실행하세요. Docker 배포 태그 `docker-lyrical-v1`은 자습서가 추가되기 전 버전입니다. 실습은 Linux에서 검증했습니다.
+Linux 또는 WSL 2 터미널에서 [robo-cleaner](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`을 열고 **저장소 루트**에서 실행하세요. Docker 배포 태그 `docker-lyrical-v1`과 그 이미지는 자습서가 추가되기 전 버전입니다. Docker에서 실습하려면 이 버전에서 `bash scripts/docker.sh build`로 이미지를 빌드한 뒤 [컨테이너에서 자습서를 실행하는 방법](../docker/README.md#4-자습서-실행)을 따릅니다. 실습은 Linux에서 검증했습니다.
 
 1. `uv --version`으로 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 있는지 확인하세요. uv가 파이썬과 패키지를 프로젝트별 폴더에 준비합니다. 첫 설치와 로봇 모델 다운로드에는 인터넷이 필요합니다.
 2. 아래 명령을 한 줄씩 실행합니다. 첫 줄은 정해진 버전을 설치하고, 둘째 줄은 SO-101을 내려받아 무결성을 검사합니다. 셋째 줄이 첫 실습입니다.

@@ -1,0 +1,16 @@
+# Files the image is built from. docker/prepare.sh hashes them during the build,
+# and docker/check.sh hashes the same files in the checkout and compares the lists.
+# A change to any of them means the image must be built again.
+pyproject.toml
+uv.lock
+.python-version
+tutorials/pyproject.toml
+tutorials/uv.lock
+tutorials/.python-version
+tutorials/04-robotics/pyproject.toml
+tutorials/04-robotics/uv.lock
+tutorials/04-robotics/.python-version
+docker/Dockerfile
+docker/Dockerfile.dockerignore
+docker/prepare.sh
+docker/uv
