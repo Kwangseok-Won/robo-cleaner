@@ -1,4 +1,4 @@
-"""예제 진자를 MJCF → URDF → MJCF로 옮기고 운동학을 확인합니다."""
+"""Convert the example pendulum MJCF -> URDF -> MJCF and check its kinematics."""
 
 import argparse
 import tempfile
@@ -13,17 +13,17 @@ SOURCE = Path(__file__).with_name("pendulum.xml")
 
 
 def export_pendulum(target: Path) -> None:
-    """MuJoCo 모터의 토크 한계는 유지하고 예제용 속도 한계를 추가합니다."""
+    """Keep the torque limit of the MuJoCo motor and add an example velocity limit."""
     robot = ET.fromstring(mjcf_file_to_urdf(SOURCE))
     joint = robot.find("./joint[@name='pivot']")
     if joint is None or joint.get("type") != "revolute":
-        raise ValueError("pivot 회전 관절을 찾을 수 없습니다.")
+        raise ValueError("The revolute joint 'pivot' was not found.")
     limit = joint.find("limit")
     if limit is None or "effort" not in limit.attrib:
-        raise ValueError("URDF에 토크 한계가 없습니다.")
-    # 원본에는 속도 한계가 없습니다. 이 값은 예제에서 별도로 정했습니다.
+        raise ValueError("The URDF has no effort limit.")
+    # The source has no velocity limit. This value is chosen for the example.
     limit.set("velocity", "2.0")
-    # 이 버전의 변환기는 관절 감쇠를 내보내지 않습니다.
+    # This converter version does not export joint damping.
     model = mujoco.MjModel.from_xml_path(str(SOURCE))
     damping = model.dof_damping[model.joint("pivot").dofadr[0]]
     ET.SubElement(joint, "dynamics", damping=str(damping))
@@ -33,7 +33,7 @@ def export_pendulum(target: Path) -> None:
 
 
 def import_urdf(source: Path, target: Path) -> None:
-    """URDF의 고정 링크를 보존하고 컴파일한 MJCF를 새 경로에 저장합니다."""
+    """Keep the fixed links of the URDF and save the compiled MJCF to a new path."""
     spec = mujoco.MjSpec.from_file(str(source))
     spec.compiler.fusestatic = False
     spec.compile()
@@ -45,7 +45,7 @@ def check_pendulum(target: Path) -> None:
     original = mujoco.MjModel.from_xml_path(str(SOURCE))
     restored = mujoco.MjModel.from_xml_path(str(target))
     if (restored.nq, restored.nv) != (1, 1):
-        raise ValueError("예상한 자유도와 다릅니다.")
+        raise ValueError("Unexpected number of degrees of freedom.")
     for field in ("jnt_axis", "jnt_range", "dof_damping", "body_mass", "body_ipos"):
         np.testing.assert_allclose(getattr(restored, field), getattr(original, field))
     np.testing.assert_allclose(
@@ -68,14 +68,14 @@ def check_pendulum(target: Path) -> None:
 
     counts = (restored.nu, restored.nsensor, restored.nsite, restored.nkey)
     if counts != (0, 0, 0, 0):
-        raise ValueError(f"변환 결과를 다시 확인하세요. {counts=}")
+        raise ValueError(f"Check the conversion result again. {counts=}")
     print("PASS pivot, mass, damping, inertia and bar pose at 3 angles")
     print("motor, sensor, site, keyframe: 1 each -> 0 each")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, help="결과를 보관할 새 디렉터리")
+    parser.add_argument("--out", type=Path, help="new directory to keep the results")
     out = parser.parse_args().out
     if out:
         out.mkdir(parents=True, exist_ok=False)

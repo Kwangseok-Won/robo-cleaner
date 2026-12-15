@@ -1,4 +1,4 @@
-"""평면 2R 팔에서 위치 서보, 모터 PD, 모터 PID의 손끝 오차를 비교합니다."""
+"""Compare the tip error of a position servo, motor PD and PID on a planar 2R arm."""
 
 import argparse
 import json
@@ -10,23 +10,23 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 L1, L2 = 0.24, 0.16  # m
-KP, KD = 14.0, 0.85  # servo.xml과 같은 이득
+KP, KD = 14.0, 0.85  # same gains as servo.xml
 DEFAULT_KI = 24.0
-LOAD = np.array([0.18, -0.10])  # 두 관절에 계속 걸리는 외부 토크 (N·m)
+LOAD = np.array([0.18, -0.10])  # constant external torque on both joints (N·m)
 
 
 def target(t: float) -> np.ndarray:
-    """첫 1초에 직선을 따라 움직이고 이후에는 도착점을 유지합니다."""
+    """Move along a straight line for the first second, then hold the end point."""
     u = min(t, 1.0)
     s = u * u * (3 - 2 * u)
     return np.array([0.30 - 0.18 * s, 0.10 + 0.20 * s])
 
 
 def inverse(x: float, y: float) -> tuple[float, float]:
-    """팔꿈치 각도가 양수인 해를 선택합니다. 관절 한계는 별도로 검사합니다."""
+    """Pick the elbow-positive solution. Joint limits are checked separately."""
     c = (x * x + y * y - L1 * L1 - L2 * L2) / (2 * L1 * L2)
     if abs(c) > 1 + 1e-12:
-        raise ValueError("링크 길이로 닿지 않는 점입니다.")
+        raise ValueError("The point is out of reach for these link lengths.")
     elbow = math.acos(max(-1, min(1, c)))
     shoulder = math.atan2(y, x) - math.atan2(
         L2 * math.sin(elbow), L1 + L2 * math.cos(elbow)
@@ -35,7 +35,7 @@ def inverse(x: float, y: float) -> tuple[float, float]:
 
 
 def simulate(model, goals, *, ki=None):
-    """ki=None은 내장 서보, 0은 모터 PD, 양수는 모터 PID를 사용합니다."""
+    """ki=None uses the built-in servo, 0 the motor PD, a positive value the PID."""
     data = mj.MjData(model)
     data.qpos[:] = goals[0]
     data.qfrc_applied[:] = LOAD
@@ -43,7 +43,7 @@ def simulate(model, goals, *, ki=None):
     angles = np.empty_like(goals)
     tips = np.empty_like(goals)
     for i, goal in enumerate(goals):
-        # 현재 시각의 목표와 실제 자세를 먼저 짝짓고 다음 스텝으로 갑니다.
+        # Pair the goal and the actual pose at the current time before stepping.
         mj.mj_forward(model, data)
         angles[i] = data.qpos
         tips[i] = data.site("tip").xpos[:2]
@@ -56,7 +56,7 @@ def simulate(model, goals, *, ki=None):
             torque = KP * error + ki * integral - KD * data.qvel
             low, high = model.actuator_ctrlrange.T
             data.ctrl[:] = np.clip(torque, low, high)
-            # 토크가 한계에 걸렸을 때 그 방향으로 더 누적하지 않습니다.
+            # Anti-windup: stop integrating in the direction of a saturated torque.
             allow = (torque - data.ctrl) * error <= 0
             integral[allow] += error[allow] * model.opt.timestep
         mj.mj_step(model, data)
@@ -66,13 +66,18 @@ def simulate(model, goals, *, ki=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ki", type=float, default=DEFAULT_KI, help="모터 적분 이득")
-    parser.add_argument("--html", type=Path, help="인터넷 없이 재생할 새 HTML 경로")
+    parser.add_argument(
+        "--ki",
+        type=float,
+        default=DEFAULT_KI,
+        help="integral gain of the motor controller",
+    )
+    parser.add_argument("--html", type=Path, help="new HTML path for offline replay")
     args = parser.parse_args()
     if not math.isfinite(args.ki) or args.ki < 0:
-        parser.error("--ki에는 0 이상의 유한한 수를 입력하세요.")
+        parser.error("--ki must be a finite number greater than or equal to 0.")
     if args.html and args.html.exists():
-        parser.error("재생 파일이 이미 있습니다. 새 경로를 지정하세요.")
+        parser.error("The replay file already exists. Choose a new path.")
     servo = mj.MjModel.from_xml_path(str(HERE / "servo.xml"))
     motor = mj.MjModel.from_xml_path(str(HERE / "motor.xml"))
     np.testing.assert_allclose([servo.opt.timestep, motor.opt.timestep], 0.002)
@@ -81,15 +86,15 @@ def main():
     goals = np.array([inverse(x, y) for x, y in targets])
     low, high = servo.jnt_range.T
     if np.any((goals < low) | (goals > high)):
-        raise ValueError("목표 각도가 관절 범위를 벗어났습니다.")
-    # 역기구학으로 구한 각도를 실제 MJCF에 넣어 목표 경로를 복원합니다.
+        raise ValueError("A goal angle is outside the joint range.")
+    # Feed the inverse kinematics angles to the MJCF model to recover the target path.
     probe = mj.MjData(servo)
     for q, xy in zip(goals, targets, strict=True):
         probe.qpos[:] = q
         mj.mj_forward(servo, probe)
         if np.linalg.norm(probe.site("tip").xpos[:2] - xy) > 1e-9:
             raise ValueError(
-                "목표점과 손끝이 다릅니다. 링크 길이와 회전축을 확인하세요."
+                "Tip and target differ. Check the link lengths and joint axes."
             )
 
     servo_q, servo_xy = simulate(servo, goals)
@@ -103,14 +108,14 @@ def main():
     for name, xy in [("servo", servo_xy), ("motor PD", pd_xy), ("motor PID", pid_xy)]:
         mm = 1000 * np.linalg.norm(xy - targets, axis=1)
         if not np.isfinite(mm).all():
-            raise ValueError(f"{name} 결과에 유효하지 않은 좌표가 있습니다.")
+            raise ValueError(f"The {name} result contains non-finite coordinates.")
         print(
             f"{name:9}  peak={mm.max():.3f} mm  "
             f"t=1s {mm[500]:.3f} mm  final={mm[-1]:.3f} mm"
         )
 
     if args.html:
-        # 5스텝(0.01초)마다 한 프레임을 내보냅니다.
+        # Export one frame every 5 steps (0.01 s).
         rows = np.column_stack([times, targets, servo_q, pid_q])[::5]
         trace = json.dumps(rows.round(10).tolist(), allow_nan=False)
         template = (HERE / "replay.html").read_text(encoding="utf-8")

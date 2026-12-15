@@ -1,4 +1,4 @@
-"""같은 시간 동안 자유 낙하하는 공과 책상 위 블록의 높이를 비교합니다."""
+"""Compare the height of a free-falling ball and a resting block over the same time."""
 
 import argparse
 import math
@@ -32,12 +32,12 @@ def observe(
     for _ in range(steps):
         mujoco.mj_step(model, data)
 
-    # 갱신된 관절 상태에서 물체의 세계 좌표를 다시 계산합니다.
+    # Recompute the world position of the body from the updated joint state.
     mujoco.mj_forward(model, data)
     end = float(data.body(body).xpos[2])
     print(f"{body}: t={data.time:.3f} s, z={start:.5f} -> {end:.5f} m")
     if not math.isclose(data.time, steps * model.opt.timestep):
-        raise RuntimeError("시뮬레이션 시간과 스텝 수를 확인하세요.")
+        raise RuntimeError("Check the simulation time and the number of steps.")
     return start, end
 
 
@@ -49,12 +49,14 @@ def main() -> None:
     ball = mujoco.MjModel.from_xml_string(BALL)
     start, end = observe(ball, "ball", steps)
     if not 0 < end < start:
-        raise RuntimeError("공의 초기 위치와 중력을 확인하세요.")
+        raise RuntimeError("Check the initial position of the ball and gravity.")
 
     desk = mujoco.MjModel.from_xml_path(str(SCENE))
     start, end = observe(desk, "block_blue_0", steps, "ready")
     if not math.isclose(start, 0.415) or not math.isclose(end, start, abs_tol=0.001):
-        raise RuntimeError("파란 블록의 초기 높이 또는 최종 높이 변화가 예상 밖입니다.")
+        raise RuntimeError(
+            "The initial height or the height change of the blue block is unexpected."
+        )
 
 
 if __name__ == "__main__":
