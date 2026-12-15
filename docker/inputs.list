@@ -11,5 +11,6 @@ tutorials/04-robotics/pyproject.toml
 tutorials/04-robotics/uv.lock
 tutorials/04-robotics/.python-version
 docker/Dockerfile
+docker/Dockerfile.dockerignore
 docker/prepare.sh
 docker/uv

@@ -13,6 +13,7 @@
 !tests/test_judge.py
 !docker/check.sh
 !docker/Dockerfile
+!docker/Dockerfile.dockerignore
 !docker/inputs.list
 !docker/LICENSE.python-book
 !docker/prepare.sh
