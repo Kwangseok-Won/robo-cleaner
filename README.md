@@ -1,6 +1,6 @@
 # robo-cleaner: 책상 정리 로봇팔
 
-프로젝트 1일차부터 4일차까지의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 써 둔 것입니다.
+프로젝트 1일차부터 5일차까지의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 써 둔 것입니다.
 
 ## Docker로 시작하기
 
@@ -77,24 +77,27 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | 2 | docs/problem.md | [problem.md](docs/problem.md) |
 | 3 | docs/requirements.md, tests/test_judge.py, src/judge.py | [requirements.md](docs/requirements.md), `tests/test_judge.py`, `src/judge.py` |
 | 4 | docs/scene.md, scenes/*.xml과 스크린샷, docs/architecture.md | [scene.md](docs/scene.md), `scenes/desk_v0.xml`, `docs/img/scene_v0.png`, `docs/img/scene_v0_top.png`, [architecture.md](docs/architecture.md) |
+| 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), `docs/img/function_blocks.svg`, [concept.md](docs/concept.md), [env.md](docs/env.md), [register.md](docs/register.md) |
 
 교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
 
 ## 문제에서 개념까지 이어지는 줄
 
-문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S입니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
+문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
 
-| D01 문제 정의서의 말 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 |
-| --- | --- | --- | --- | --- |
-| "종류에 맞는 수납장에" | R-01 | T-01, T-02 | ①, ②, ③, ⑥, ⑧ | |
-| "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 |
-| "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 |
-| (실패해도 episode를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | |
-| (안전) | R-05 | T-06 | ⑤, ⑦ | S-01, S-03 |
-| (여러 episode의 기록) | R-06 | T-07 | ⑨ | |
-| "그대로 둡니다" | R-07 | T-08 | ②, ⑧, ⑨ | S-05 |
+| D01 문제 정의서의 말 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 개념 설계의 기준 |
+| --- | --- | --- | --- | --- | --- | --- |
+| "종류에 맞는 수납장에" | R-01 | T-01, T-02 | ①, ②, ③, ⑥, ⑧ | | F-01, F-02, F-04, F-06, F-07 | 기준으로 썼습니다 |
+| "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 | F-04, F-05, F-07 | |
+| "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 | F-03, F-05, F-07 | 기준으로 썼습니다 |
+| (실패해도 episode를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
+| (안전) | R-05 | T-06 | ⑤, ⑦ | S-01, S-03 | F-09 | 기준으로 썼습니다 |
+| (여러 episode의 기록) | R-06 | T-07 | ⑨ | | F-10 | |
+| "그대로 둡니다" | R-07 | T-08 | ②, ⑧, ⑨ | S-05 | F-01, F-02, F-07 | |
 
 (실패해도 episode를 끝냄), (안전), (여러 episode의 기록)은 문제 정의서에 글자 그대로는 없는 것입니다.
+
+개념 설계는 R-01, R-03, R-05로 형태 후보 셋을 비교했고, 책상 위에 고정한 SO-101(관절 5개와 그리퍼)을 골랐습니다.
 
 인터페이스 ①부터 ⑨까지는 architecture.md에서 ROS 2의 토픽, 서비스, 액션으로 이어집니다.
 
@@ -116,7 +119,7 @@ uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 
 ## 장면 그림
 
-`docs/img/`의 그림 두 장은 `scripts/render_scene.py`로 그렸습니다. 아래 명령은 두 그림을 다시 그려 덮어씁니다.
+`docs/img/`의 장면 그림 두 장(`scene_v0.png`, `scene_v0_top.png`)은 `scripts/render_scene.py`로 그렸습니다. 아래 명령은 두 그림을 다시 그려 덮어씁니다.
 
 ```bash
 uv run python scripts/render_scene.py
@@ -130,4 +133,6 @@ uv run python scripts/render_scene.py --key standby --camera top --width 640 --h
 - 프로젝트의 제어기가 없습니다. 인식, 상태 기계, 이동은 04 Development 스테이지의 일입니다.
 - ROS 2 노드는 없습니다.
   - 노드는 [docs/architecture.md](docs/architecture.md)에 설계만 있습니다.
+- 5일차 교안 21쪽의 요청 예가 말하는 `docs/functions.png`는 없습니다. 기능 블록도는 SVG 파일 `docs/img/function_blocks.svg`로 그렸습니다.
+- 과정의 개발 환경 표를 아직 확인하지 못했습니다. [docs/env.md](docs/env.md)에는 5일차 교안 22쪽의 예시문과 이 저장소의 값을 나란히 적었습니다.
 - D04(요구사항 추적표)와 D05(계획·WBS·위험 목록)는 쓰지 않았습니다. 1일차 교안 3쪽은 둘을 5일차 몫으로 적었지만, 5일차 교안 3쪽과 5일차 교안 8쪽은 위험 목록을 8일차에, 시험 목록과 상세 WBS를 9일차에 둡니다.
