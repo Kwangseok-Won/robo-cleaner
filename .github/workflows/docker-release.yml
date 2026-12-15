@@ -1,0 +1,45 @@
+name: Release ROS 2 Docker image
+on:
+  push:
+    tags: ['docker-lyrical-v[0-9]*']
+
+permissions:
+  contents: write
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build and test without runtime network access
+        run: |
+          bash scripts/docker.sh build
+          bash scripts/docker.sh check
+          docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+      - name: Package the tested image
+        shell: bash
+        run: |
+          docker image save robo-cleaner:lyrical | gzip -1 > robo-cleaner-lyrical.tar.gz
+          sha256sum robo-cleaner-lyrical.tar.gz > robo-cleaner-lyrical.tar.gz.sha256
+      - name: Publish the image and SHA-256 checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          아래 이미지와 체크섬 파일을 내려받아 같은 폴더에서 실행하세요. Linux x86-64 또는 WSL 2의 Linux 컨테이너를 사용합니다.
+          ```bash
+          sha256sum -c robo-cleaner-lyrical.tar.gz.sha256
+          docker load -i robo-cleaner-lyrical.tar.gz
+          docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+          ```
+          마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 정상입니다.
+          NOTES
+          echo >> "$RUNNER_TEMP/notes.md"
+          echo "[저장소 코드로 실행하는 방법]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docker/README.md)" >> "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "ROS 2 Lyrical + MuJoCo ($GITHUB_REF_NAME, Linux amd64)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            robo-cleaner-lyrical.tar.gz robo-cleaner-lyrical.tar.gz.sha256

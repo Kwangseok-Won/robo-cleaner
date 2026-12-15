@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run inside the image via scripts/docker.sh check.
+set -euo pipefail
+cd /src
+sha256sum --check --quiet /opt/robo-cleaner/inputs.sha256 || {
+    echo "Run scripts/docker.sh build on the host." >&2
+    exit 1
+}
+test "$ROS_DISTRO" = lyrical
+for package in robot_state_publisher joint_state_publisher tf2_ros_py xacro urdfdom_py; do
+    ros2 pkg prefix "$package"
+done
+python3 - <<'PY'
+import sys
+import numpy
+import rclpy
+import scipy
+import tf2_ros
+
+with rclpy.init():
+    node = rclpy.create_node("robo_cleaner_smoke")
+    print("ROS 2 Lyrical", sys.version.split()[0], node.get_name())
+    node.destroy_node()
+PY
+uv run --locked robo-cleaner
+uv run --locked pytest -q tests
+uv run --locked ruff check .
+uv run --locked python scripts/fetch_model.py
+uv run --locked python scripts/check_scene.py
+uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png
+test -s /tmp/robo-cleaner.png
+echo "PASS ROS 2 + MuJoCo"

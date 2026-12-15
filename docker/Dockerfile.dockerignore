@@ -1,0 +1,16 @@
+**
+!.python-version
+!.gitignore
+!pyproject.toml
+!uv.lock
+!README.md
+!src/judge.py
+!src/robo_cleaner/__init__.py
+!scripts/fetch_model.py
+!scripts/check_scene.py
+!scripts/render_scene.py
+!scenes/desk_v0.xml
+!tests/test_judge.py
+!docker/check.sh
+!docker/LICENSE.python-book
+!docker/uv
