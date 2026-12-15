@@ -2,7 +2,7 @@
 
 ## 작업 시작
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 4일차까지의 구현 범위는 판정 함수와 MuJoCo 장면입니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 5일차까지의 구현 범위는 판정 함수와 MuJoCo 장면입니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -10,8 +10,9 @@
 
 - [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01~R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - 장면을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
+- 기능 표를 바꾸면 [기능 분해서](docs/functions.md)의 검토 표와 "기능을 맡는 곳" 표, [기능 블록도](docs/img/function_blocks.svg), README의 "기능" 칸을 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서, README의 설명, [재생 화면](tutorials/01-control/replay.html)처럼 화면에 보이는 학습용 글은 한국어로 둡니다.
-- 저장소 루트에서 Python 3.15와 uv를 사용합니다.
+- 저장소 루트에서 Python 3.15와 uv를 사용합니다. 패키지 버전과 실행 환경은 [개발 환경 명세](docs/env.md)에서 확인합니다.
 
 ```bash
 uv sync --locked
