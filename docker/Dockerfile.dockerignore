@@ -12,6 +12,8 @@
 !scenes/desk_v0.xml
 !tests/test_judge.py
 !docker/check.sh
+!docker/Dockerfile
+!docker/inputs.list
 !docker/LICENSE.python-book
 !docker/prepare.sh
 !docker/uv

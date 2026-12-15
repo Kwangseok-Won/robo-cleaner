@@ -2,9 +2,9 @@
 # Run inside the image via scripts/docker.sh check.
 set -euo pipefail
 cd /src
-# docker/prepare.sh recorded the files that the image was built from.
-sha256sum {.,tutorials,tutorials/04-robotics}/{pyproject.toml,uv.lock,.python-version} \
-    | diff - /opt/robo-cleaner/inputs.sha256 >&2 || {
+# docker/prepare.sh recorded the files that the image was built from (docker/inputs.list).
+mapfile -t inputs < <(grep -v '^#' docker/inputs.list)
+sha256sum "${inputs[@]}" | diff - /opt/robo-cleaner/inputs.sha256 >&2 || {
     echo "The image was built from other files (< checkout, > image)." \
         "Run scripts/docker.sh build on the host." >&2
     exit 1

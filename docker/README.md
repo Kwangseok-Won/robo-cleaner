@@ -116,7 +116,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | --- | --- |
 | Docker 데몬에 연결할 수 없음 | Docker Desktop 또는 Docker Engine이 실행 중인지, 현재 배포판의 WSL Integration이 켜졌는지 확인합니다. |
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
-| 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | 체크아웃과 이미지의 Python 설치 파일이 다릅니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
+| 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | 이미지를 만든 파일과 체크아웃의 파일이 다릅니다. 비교하는 파일은 [목록](inputs.list)에 있습니다. uv 설정 파일과 Docker 파일입니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
 | 자습서에서 `Using incompatible environment` 경고와 `ModuleNotFoundError` | 자습서 환경이 없는 v1 이미지입니다. `bash scripts/docker.sh build`로 이 버전의 이미지를 빌드합니다. |
 | `uv: the image has no environment for the project` | 이미지를 빌드할 때 준비하지 않은 uv 프로젝트입니다. 새 프로젝트는 [빌드 허용 목록](Dockerfile.dockerignore), [준비 스크립트](prepare.sh), [검사 스크립트](check.sh)에 추가한 뒤 다시 빌드합니다. 저장소를 `/src` 밖의 경로에 연결했을 때도 나타납니다. 이때는 [실행 스크립트](../scripts/docker.sh)를 사용합니다. |
 | 모델이 안 보임 | 저장소를 직접 `/src`에 연결하면 이미지 안의 모델이 가려집니다. 전용 볼륨을 연결하는 [실행 스크립트](../scripts/docker.sh)를 사용하세요. |

@@ -19,5 +19,5 @@ uv run --no-sync python scripts/fetch_model.py
 # Any user may read the image's copy of the checkout and the model.
 chmod -R a+rX .
 # docker/check.sh compares this list with the checkout to find a stale image.
-sha256sum {.,tutorials,tutorials/04-robotics}/{pyproject.toml,uv.lock,.python-version} \
-    > /opt/robo-cleaner/inputs.sha256
+mapfile -t inputs < <(grep -v '^#' docker/inputs.list)
+sha256sum "${inputs[@]}" > /opt/robo-cleaner/inputs.sha256

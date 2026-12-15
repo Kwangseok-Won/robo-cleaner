@@ -2,8 +2,14 @@ name: Check ROS 2 Docker image
 on:
   pull_request:
     paths:
+      # Everything the image is built from or the two checks run.
       - docker/**
-      - scripts/docker.sh
+      - scripts/**
+      - src/**
+      - tests/**
+      - scenes/**
+      - tutorials/**/*.py
+      - tutorials/**/*.xml
       - pyproject.toml
       - uv.lock
       - .python-version
