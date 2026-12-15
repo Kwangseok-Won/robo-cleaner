@@ -1,0 +1,38 @@
+name: Check ROS 2 Docker image
+on:
+  pull_request:
+    paths:
+      - docker/**
+      - scripts/docker.sh
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - tutorials/pyproject.toml
+      - tutorials/uv.lock
+      - tutorials/.python-version
+      - tutorials/04-robotics/pyproject.toml
+      - tutorials/04-robotics/uv.lock
+      - tutorials/04-robotics/.python-version
+      - tutorials/check.sh
+      - .github/workflows/docker-check.yml
+      - .github/workflows/docker-release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # A fresh runner has no layer cache, so every line of docker/Dockerfile runs.
+      - name: Build and test without runtime network access
+        run: |
+          bash scripts/docker.sh build
+          bash scripts/docker.sh check
+          bash scripts/docker.sh sh tutorials/check.sh
+          docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+          docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh

@@ -18,7 +18,9 @@ jobs:
         run: |
           bash scripts/docker.sh build
           bash scripts/docker.sh check
+          bash scripts/docker.sh sh tutorials/check.sh
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+          docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh
       - name: Package the tested image
         shell: bash
         run: |
