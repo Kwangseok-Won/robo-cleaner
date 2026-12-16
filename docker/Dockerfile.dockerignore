@@ -28,6 +28,7 @@
 !tutorials/01-mujoco/convert.py
 !tutorials/01-mujoco/pendulum.xml
 !tutorials/01-control/track.py
+!tutorials/01-control/replay.html
 !tutorials/01-control/links.xml
 !tutorials/01-control/motor.xml
 !tutorials/01-control/servo.xml

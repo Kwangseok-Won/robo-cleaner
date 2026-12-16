@@ -21,7 +21,7 @@ chmod -R a+rX .
 # docker/check.sh compares this list with the checkout to find a stale image.
 list=$(tr -d '\r' < docker/inputs.list | { grep -Ev '^[[:space:]]*(#|$)' || true; })
 if [[ -z $list ]]; then
-    echo "docker/inputs.list names no files." >&2
+    echo "docker/inputs.list contains no file paths." >&2
     exit 1
 fi
 mapfile -t inputs <<< "$list"
