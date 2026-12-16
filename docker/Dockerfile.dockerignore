@@ -8,6 +8,10 @@
 !src/robo_cleaner/__init__.py
 !scripts/fetch_model.py
 !scripts/check_scene.py
+!scripts/check_reach.py
+!scripts/pick_poc.py
+!scripts/check_drive.py
+!scripts/check_sensors.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
 !tests/test_judge.py
