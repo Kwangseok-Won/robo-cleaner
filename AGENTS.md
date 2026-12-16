@@ -8,7 +8,7 @@
 
 ## 변경과 검증
 
-- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01~R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
+- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - 장면을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서, README의 설명, [재생 화면](tutorials/01-control/replay.html)처럼 화면에 보이는 학습용 글은 한국어로 둡니다.
@@ -22,7 +22,7 @@ uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 ```
 
-장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01~T-08과 구분해 기록합니다.
+장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
 ## 인수인계
 
@@ -41,3 +41,5 @@ uv run --locked python scripts/check_scene.py
 - 한국어 문서에서 world frame은 월드 좌표계, world coordinates는 월드 좌표로 씁니다. 이 좌표계를 가리키는 세계 기준, 세계 원점, 세계 축도 월드 기준, 월드 원점, 월드 축으로 씁니다. 현실 세계처럼 일상의 뜻으로 쓰는 세계는 그대로 둡니다.
 - point cloud는 한국어 문서에서도 Point Cloud로 씁니다. 점구름, 점 구름, 포인트 클라우드로 옮기지 않습니다. 영어 문장과 코드에서는 point cloud로 씁니다.
 - 자료의 원제, 직접 인용, 화면과 패키지 이름은 원래 표기를 지킵니다.
+- 문서와 GitHub 이슈·PR에서 범위는 R-01–R-03, 6–9일차처럼 en dash(–)로 쓰거나 ‘부터’, ‘까지’로 풉니다. 물결표가 한 문단에 두 번 나오면 GitHub에서 취소선으로 보일 수 있습니다.
+- 이 저장소에서는 수치와 단위 기호를 붙여 써도 됩니다(예: 20mm, 0.225m, 2.94N·m). 기존 표기와 인용은 불필요하게 바꾸지 않습니다.

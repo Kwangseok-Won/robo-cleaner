@@ -6,11 +6,11 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 초안 | v0.1 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | 개인 | 개인 | 초안 | v0.1 | [charter.md](charter.md) | 없음 |
-| D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 초안 | v0.1 | [requirements.md](requirements.md) | R-01~R-07 |
-| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md](architecture.md) | R-01~R-07 |
+| D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 초안 | v0.2 | [requirements.md](requirements.md) | R-01–R-07 |
+| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md](architecture.md) | R-01–R-07 |
 | D07 | 장면 구성표 | Scene Specification | 03 | 시뮬레이션 | 미정 | 초안 | v0.1 | [scene.md](scene.md), [desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md의 안전 개념](architecture.md#d08-안전-개념) | R-02, R-03, R-05, R-07 |
-| 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.2 | [functions.md](functions.md), [function_blocks.svg](img/function_blocks.svg) | R-01~R-07 |
+| 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.2 | [functions.md](functions.md), [function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.1 | [concept.md](concept.md) | R-01, R-03, R-05 |
 | 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 미정 | 작성 | v0.1 | [env.md](env.md) | 없음 |
 
@@ -25,7 +25,7 @@
 - D01, D02, D03도 고칠 것이 남아 초안으로 둡니다. 5일차 교안 8쪽은 1주차가 끝난 때의 상태를 D02 승인, D01 검토, D03 검토로 적습니다. 고칠 것을 다 고치면 D01과 D03은 검토로, D02는 검토를 거쳐 승인으로 올립니다. 문서 머리말의 상태와 버전도 맞춥니다.
 - 5일차 문서 셋은 기능 분해서와 개념 설계서 예시문의 머리말을 따라 상태를 작성으로 적었습니다(5일차 교안 13쪽, 5일차 교안 17쪽).
 - 문서를 고치면 버전을 올립니다(예: v0.1 → v0.2). 상태가 초안에서 다른 상태로 바뀔 때도 버전을 올립니다.
-- 문서마다 맨 위에 같은 머리말을 붙입니다. 1일차 교안 14쪽의 예: "D03 · 요구사항 명세 · 작성 김PM · 검토 박QA · 상태 검토 · v0.3 · 관련 R-01~R-06 / T-01~T-07"
+- 문서마다 맨 위에 같은 머리말을 붙입니다. 1일차 교안 14쪽의 예: "D03 · 요구사항 명세 · 작성 김PM · 검토 박QA · 상태 검토 · v0.3 · 관련 R-01–R-06 / T-01–T-07"
 
 ## 저장소 주소
 

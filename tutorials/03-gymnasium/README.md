@@ -23,7 +23,7 @@ uv run --project tutorials --locked python tutorials/03-gymnasium/rollout.py
 2. `obs, info = env.reset(seed=7)`로 한 판을 시작합니다. 관측값 `obs`에는 카트 위치(m),
    막대 각도(rad), 카트 속도(m/s), 막대 각속도(rad/s)가 이 순서로 담깁니다.
    `obs[1]`이 0에 가까울수록 막대가 똑바로 서 있습니다.
-3. `env.action_space.sample()`은 −3~3 사이의 제어값 한 개를 길이 1의 배열로
+3. `env.action_space.sample()`은 −3–3 사이의 제어값 한 개를 길이 1의 배열로
    뽑습니다. 초기 상태와 행동을 모두 재현하려고 행동 공간에도 `seed(7)`을 줍니다.
    `contains()`로 행동과 관측이 각 공간의 크기, 자료형, 범위에 맞는지 검사합니다.
 4. `obs, reward, terminated, truncated, info = env.step(action)`으로 행동을
