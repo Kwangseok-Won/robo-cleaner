@@ -1,6 +1,6 @@
 # robo-cleaner: 책상 정리 로봇팔
 
-프로젝트 1일차부터 5일차까지의 산출물을 이 프로젝트(robo-cleaner)에 맞춰 써 둔 것입니다.
+MuJoCo에서 SO-101이 [빨강 블록 한 개를 집어 옮기는 실험](docs/mechanism.md)을 확인했습니다. 1–9일차 [산출물 목록](docs/register.md)과 [개발 기록](dev_log.md)에 실험과 설계의 진행 상황을 정리했습니다.
 
 ## Docker로 시작하기
 
@@ -71,13 +71,17 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 
 ## 문서와 일차
 
-| 일차 | 교안이 내라는 것 | 이 저장소의 파일 |
+| 일차 | 해당 일차의 산출물 | 이 저장소의 파일 |
 | --- | --- | --- |
 | 1 | docs/charter.md, docs/register.md, 저장소 주소 | [charter.md](docs/charter.md), [register.md](docs/register.md). 저장소 주소는 register.md의 맨 아래 |
 | 2 | docs/problem.md | [problem.md](docs/problem.md) |
 | 3 | docs/requirements.md, tests/test_judge.py, src/judge.py | [requirements.md](docs/requirements.md), `tests/test_judge.py`, `src/judge.py` |
-| 4 | docs/scene.md, scenes/*.xml과 스크린샷, docs/architecture.md | [scene.md](docs/scene.md), `scenes/desk_v0.xml`, `docs/img/scene_v0.png`, `docs/img/scene_v0_top.png`, [architecture.md](docs/architecture.md) |
-| 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), `docs/img/function_blocks.svg`, [concept.md](docs/concept.md), [env.md](docs/env.md), [register.md](docs/register.md) |
+| 4 | docs/scene.md, scenes/*.xml과 스크린샷, docs/architecture.md | [장면 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md), `scenes/desk_v0.xml`, `docs/img/scene_v0.png`, `docs/img/scene_v0_top.png`, [구조와 안전 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) |
+| 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), `docs/img/function_blocks.svg`, [concept.md](docs/concept.md), [env.md](docs/env.md), [당시 목록](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/register.md) |
+| 6 | 기구 설계, D07 배치 조건 | [도달 검사와 집기 실험](docs/mechanism.md), [장면 v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
+| 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensor.md), [장면 v0.3](docs/scene.md) |
+| 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/motion.md), [위험과 대책](docs/risk.md) |
+| 9 | D06 개정, D04 시험 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [시험과 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
 
 교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
 
@@ -91,9 +95,9 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 | F-04, F-05, F-07 | |
 | "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 | F-03, F-05, F-07 | 기준으로 썼습니다 |
 | (실패해도 episode를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
-| (안전) | R-05 | T-06 | ⑤, ⑦ | S-01, S-03 | F-09 | 기준으로 썼습니다 |
-| (여러 episode의 기록) | R-06 | T-07 | ⑨ | | F-10 | |
-| "그대로 둡니다" | R-07 | T-08 | ②, ⑧, ⑨ | S-05 | F-01, F-02, F-07 | |
+| (안전) | R-05 | T-06 | ③, ④, ⑤, ⑦, ⑧ | S-01, S-03 | F-09 | 기준으로 썼습니다 |
+| (여러 episode의 기록) | R-06 | T-07 | ⑧, ⑨ | | F-10 | |
+| "그대로 둡니다" | R-07 | T-08 | ②, ③, ⑧, ⑨ | S-05 | F-01, F-02, F-07 | |
 
 (실패해도 episode를 끝냄), (안전), (여러 episode의 기록)은 문제 정의서에 글자 그대로는 없는 것입니다.
 
@@ -117,6 +121,15 @@ uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 
 `uv sync`부터 `uv run python scripts/check_scene.py`까지는 Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 돌려 보았습니다. `check_scene.py`는 `5 0.5`와 PASS 31줄을 찍었습니다.
 
+장면을 준비했다면 6–7일차 실험을 화면 없이 실행할 수 있습니다. [시험 목록](docs/tests.md)에 각 명령으로 확인하는 범위를 적었습니다.
+
+```bash
+uv run --locked python scripts/check_reach.py
+uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/check_sensors.py
+```
+
 ## 장면 그림
 
 `docs/img/`의 장면 그림 두 장(`scene_v0.png`, `scene_v0_top.png`)은 `scripts/render_scene.py`로 그렸습니다. 아래 명령은 두 그림을 다시 그려 덮어씁니다.
@@ -130,9 +143,9 @@ uv run python scripts/render_scene.py --key standby --camera top --width 640 --h
 
 ## 아직 없는 것
 
-- 프로젝트의 제어기가 없습니다. 인식, 상태 기계, 이동은 04 Development 스테이지의 일입니다.
+- 카메라로 물건을 찾아 네 대상을 차례로 옮기는 제어기는 아직 없습니다. 한 블록 실험은 위치를 미리 알고 시작합니다.
 - ROS 2 노드는 없습니다.
   - 노드는 [docs/architecture.md](docs/architecture.md)에 설계만 있습니다.
 - 5일차 교안 21쪽의 요청 예가 말하는 `docs/functions.png`는 없습니다. 기능 블록도는 SVG 파일 `docs/img/function_blocks.svg`로 그렸습니다.
 - 과정의 개발 환경 표를 아직 확인하지 못했습니다. [docs/env.md](docs/env.md)에는 5일차 교안 22쪽의 예시문과 이 저장소의 값을 나란히 적었습니다.
-- D04(요구사항 추적표)와 D05(계획·WBS·위험 목록)는 쓰지 않았습니다. 1일차 교안 3쪽은 둘을 5일차 몫으로 적었지만, 5일차 교안 3쪽과 5일차 교안 8쪽은 위험 목록을 8일차에, 시험 목록과 상세 WBS를 9일차에 둡니다.
+- [요구사항 시험](docs/requirements.md#테스트) T-01–T-08은 미실시입니다.

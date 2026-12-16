@@ -10,7 +10,7 @@
 
 교안은 후보 고르기, 요구사항 기준의 예/아니오/불확실, 선택과 이유 한 문장, 생긴 위험을 직접 쓰라고 합니다(5일차 교안 11쪽). 에이전트에게 초안을 받아도 되는 것은 후보별 장단점 조사뿐입니다.
 
-[D03 요구사항 명세](requirements.md) · [D07 장면 구성표](scene.md) · [기능 분해](functions.md)
+[D03 요구사항 명세](requirements.md) · [D07 장면 구성표](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md) · [기능 분해](functions.md)
 
 ## 형태 후보 비교
 

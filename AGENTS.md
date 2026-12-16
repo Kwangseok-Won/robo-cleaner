@@ -2,7 +2,7 @@
 
 ## 작업 시작
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 5일차까지의 구현 범위는 판정 함수와 MuJoCo 장면입니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 9일차까지 판정 함수, MuJoCo 장면과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -20,6 +20,10 @@ uv run --locked pytest -q tests
 uv run --locked ruff check .
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
+uv run --locked python scripts/check_reach.py
+uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/check_sensors.py
 ```
 
 장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
@@ -35,6 +39,11 @@ uv run --locked python scripts/check_scene.py
 실행한 명령과 결과 / 실패 또는 미실시 항목
 남은 문제와 다음에 할 일
 ```
+
+## 일차와 버전
+
+- 일차별 문서에는 당시의 근거, 판단, 앞으로 확인할 일을 구분해서 씁니다. 뒤에 얻은 실험 결과는 해당 일차 문서와 [개발 기록](dev_log.md)에 둡니다. 앞 문서를 개정할 때는 기준 일차와 원안 링크를 남깁니다.
+- 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), README의 일차별 링크를 함께 확인합니다.
 
 ## 문서의 용어
 
