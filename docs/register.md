@@ -11,7 +11,7 @@
 | D07 | 장면 구성표 | Scene Specification | 03 | 시뮬레이션 | 미정 | 초안 | v0.1 | [scene.md](scene.md), [desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [architecture.md의 안전 개념](architecture.md#d08-안전-개념) | R-02, R-03, R-05, R-07 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.2 | [functions.md](functions.md), [function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
-| 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.1 | [concept.md](concept.md) | R-01, R-03, R-05 |
+| 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.2 | [concept.md](concept.md) | R-01, R-03, R-05 |
 | 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 미정 | 작성 | v0.1 | [env.md](env.md) | 없음 |
 
 5일차까지 작성한 문서를 적었습니다. D04와 D05는 후속 산출물입니다.
