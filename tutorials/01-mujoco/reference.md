@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | `<body>` | `name`, `pos`, `quat`, `childclass` | 강체입니다. 부모에 대한 위치와 방향을 지정합니다. 관절이 없으면 부모에 고정됩니다. `childclass`는 하위 요소의 기본 클래스를 선택합니다. |
 | `<frame>` | `name`, `pos` | 자식들을 함께 배치하는 좌표계입니다. `arm_mount`는 팔을 z축으로 0.4 m 올립니다. 컴파일할 때 변환이 자식에 반영되며 별도 강체가 생기지 않습니다. |
-| `<joint>` | `name`, `class`, `type`, `axis`, `limited`, `range` | 두 강체 사이의 움직임을 정합니다. `hinge`는 현재 강체 좌표계의 `axis` 주위로 회전합니다. `limited`는 제한 사용 여부이고, 진자의 `range="-1 1"`은 −1~1 rad입니다. |
+| `<joint>` | `name`, `class`, `type`, `axis`, `limited`, `range` | 두 강체 사이의 움직임을 정합니다. `hinge`는 현재 강체 좌표계의 `axis` 주위로 회전합니다. `limited`는 제한 사용 여부이고, 진자의 `range="-1 1"`은 −1–1 rad입니다. |
 | `<joint>` | `damping`, `frictionloss`, `armature` | 회전 관절에서 각각 속도에 비례하는 저항 계수(N·m·s/rad), 건마찰 토크 한도(N·m), 회전자 등으로 인한 추가 관성(kg·m²)입니다. |
 | `<freejoint>` | — | 블록이 세 방향으로 이동하고 자유롭게 회전합니다. 위치 3개와 쿼터니언 4개를 저장하지만 속도는 선속도 3개와 각속도 3개입니다. |
 | `<inertial>` | `pos`, `mass`, `fullinertia` | 강체 좌표계에서 본 질량중심, 질량, 질량중심 기준 관성행렬(kg·m²)입니다. 대칭행렬의 여섯 값을 `Ixx Iyy Izz Ixy Ixz Iyz` 순서로 씁니다. |
@@ -39,7 +39,7 @@
 | --- | --- | --- |
 | `<geom>` | `name`, `class`, `type`, `size`, `mesh` | 강체에 붙이는 형상입니다. `class`로 기본값을 선택하고 `type`으로 모양을 고릅니다. `type="mesh"`일 때 `mesh`는 등록한 메시 이름입니다. |
 | `<geom>` | `pos`, `quat`, `euler` | 소속 강체에 대한 형상의 위치와 방향입니다. 진자의 막대 중심은 회전축에서 아래쪽으로 0.1 m 떨어져 있습니다. |
-| `<geom>` | `mass`, `material`, `rgba`, `group` | `mass`는 강체 관성을 형상에서 추정할 때 쓰입니다. `material`은 재질 이름, `rgba`는 빨강·초록·파랑·불투명도(0~1)입니다. `group`은 표시 분류와 관성 추정 시 형상 선택에 쓰입니다. |
+| `<geom>` | `mass`, `material`, `rgba`, `group` | `mass`는 강체 관성을 형상에서 추정할 때 쓰입니다. `material`은 재질 이름, `rgba`는 빨강·초록·파랑·불투명도(0–1)입니다. `group`은 표시 분류와 관성 추정 시 형상 선택에 쓰입니다. |
 | `<geom>` | `contype`, `conaffinity` | 자동 충돌 후보를 거르는 비트 마스크입니다. 한쪽의 `contype`과 다른 쪽의 `conaffinity`에 공통 비트가 있으면 이 필터를 통과합니다. 반대 방향도 검사합니다. 팔의 외형용 `visual` 클래스는 둘 다 0입니다. |
 | `<geom>` | `condim`, `friction` | 접촉 차원과 마찰값입니다. `condim` 1은 법선 힘만, 3은 미끄럼 마찰까지, 4는 비틀림까지, 6은 구름 마찰까지 다룹니다. `friction`의 세 값은 미끄럼, 비틀림, 구름 순서입니다. |
 | `<geom>` | `priority`, `solref` | 접촉하는 두 형상에서 물성값을 결합할 때의 우선순위와 제약 반응 설정입니다. 집게의 양수 표기 `solref="0.01 1"`은 시간상수 0.01초와 감쇠비 1을 뜻합니다. |

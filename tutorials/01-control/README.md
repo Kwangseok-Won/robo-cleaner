@@ -119,10 +119,10 @@ Will C. Forte가 2025년 2월 11일 Rutgers N2E Robotics Club에서 진행한 [�
 
 | 발표 자료 | 여기서 따라 할 부분 |
 | --- | --- |
-| 14~16쪽 · 자유도와 실습 1 | 2절에서 부모·자식 링크와 관절축 읽기 |
-| 17~21쪽 · PID 개요와 실습 2~3 | 2절의 두 뷰어에서 각도와 토크 입력 비교 |
-| 22~24쪽 · Python과 실습 4~6 | 4~5절에서 내장 위치 서보와 파이썬 모터 PD·PID 비교 |
-| 25~28쪽 · 손끝 좌표와 역기구학 | 3절의 `inverse()`로 좌표에서 관절각 구하기 |
+| 14–16쪽 · 자유도와 실습 1 | 2절에서 부모·자식 링크와 관절축 읽기 |
+| 17–21쪽 · PID 개요와 실습 2–3 | 2절의 두 뷰어에서 각도와 토크 입력 비교 |
+| 22–24쪽 · Python과 실습 4–6 | 4–5절에서 내장 위치 서보와 파이썬 모터 PD·PID 비교 |
+| 25–28쪽 · 손끝 좌표와 역기구학 | 3절의 `inverse()`로 좌표에서 관절각 구하기 |
 
 원본 [실습 안내](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop/tree/da5cf87f22b4f92078d82d068b3f38b2472a918a/exercises)는 일부 작성 중입니다. 여기서는 별도의 모델과 코드를 작성해 같은 목표 경로에서 비교합니다. 원본을 따로 실행할 때는 [위치 제어 스크립트](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop/blob/da5cf87f22b4f92078d82d068b3f38b2472a918a/reference/position_PID.py)가 찾는 XML 이름을 실제 파일명 `2R_robotic_arm_motor_position.xml`과 맞추세요. 또한 `compiler angle="radian"`이면 `range="-180 180"`의 단위도 rad입니다. ±180도를 의도한다면 ±π에 해당하는 수치를 씁니다.
 

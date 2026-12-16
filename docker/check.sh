@@ -35,6 +35,10 @@ uv run --locked pytest -q tests
 uv run --locked ruff check --no-cache .
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
+uv run --locked python scripts/check_reach.py
+uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png
 test -s /tmp/robo-cleaner.png
 echo "PASS ROS 2 + MuJoCo"

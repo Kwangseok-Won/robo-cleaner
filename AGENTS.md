@@ -2,13 +2,13 @@
 
 ## 작업 시작
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 5일차까지의 구현 범위는 판정 함수와 MuJoCo 장면입니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 시험 기준](docs/requirements.md)을 확인합니다. 9일차까지 판정 함수, MuJoCo 장면과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
 ## 변경과 검증
 
-- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01~R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
+- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - 장면을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서, README의 설명, [재생 화면](tutorials/01-control/replay.html)처럼 화면에 보이는 학습용 글은 한국어로 둡니다.
@@ -20,9 +20,13 @@ uv run --locked pytest -q tests
 uv run --locked ruff check .
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
+uv run --locked python scripts/check_reach.py
+uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/check_sensors.py
 ```
 
-장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01~T-08과 구분해 기록합니다.
+장면 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 장면 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
 ## 인수인계
 
@@ -36,8 +40,15 @@ uv run --locked python scripts/check_scene.py
 남은 문제와 다음에 할 일
 ```
 
+## 일차와 버전
+
+- 일차별 문서에는 당시의 근거, 판단, 앞으로 확인할 일을 구분해서 씁니다. 뒤에 얻은 실험 결과는 해당 일차 문서와 [개발 기록](dev_log.md)에 둡니다. 앞 문서를 개정할 때는 기준 일차와 원안 링크를 남깁니다.
+- 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), README의 일차별 링크를 함께 확인합니다.
+
 ## 문서의 용어
 
 - 한국어 문서에서 world frame은 월드 좌표계, world coordinates는 월드 좌표로 씁니다. 이 좌표계를 가리키는 세계 기준, 세계 원점, 세계 축도 월드 기준, 월드 원점, 월드 축으로 씁니다. 현실 세계처럼 일상의 뜻으로 쓰는 세계는 그대로 둡니다.
 - point cloud는 한국어 문서에서도 Point Cloud로 씁니다. 점구름, 점 구름, 포인트 클라우드로 옮기지 않습니다. 영어 문장과 코드에서는 point cloud로 씁니다.
 - 자료의 원제, 직접 인용, 화면과 패키지 이름은 원래 표기를 지킵니다.
+- 문서와 GitHub 이슈·PR에서 범위는 R-01–R-03, 6–9일차처럼 en dash(–)로 쓰거나 ‘부터’, ‘까지’로 풉니다. 물결표가 한 문단에 두 번 나오면 GitHub에서 취소선으로 보일 수 있습니다.
+- 이 저장소에서는 수치와 단위 기호를 붙여 써도 됩니다(예: 20mm, 0.225m, 2.94N·m). 기존 표기와 인용은 불필요하게 바꾸지 않습니다.
