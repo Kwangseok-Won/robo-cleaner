@@ -6,7 +6,7 @@
 </defs>
 <rect x="0.5" y="0.5" width="999" height="539" rx="10" fill="#fbfbfa" stroke="#c8ced6"/>
 <text x="20" y="32" font-size="17" font-weight="700">기능 블록도</text>
-<text x="128" y="32" font-size="13" fill="#486581">칸은 기능(종류 · 근거 요구사항), 실선은 순서, 점선은 실패했을 때 가는 곳, 아래 줄은 늘 함께 도는 기능입니다.</text>
+<text x="128" y="32" font-size="13" fill="#486581">F 번호가 있는 칸은 기능(종류 · 근거 요구사항)을, ‘끝’ 칸은 episode 종료를 뜻합니다. 실선은 순서, 점선은 실패 시 경로, 아래 줄은 늘 함께 도는 기능입니다.</text>
 
 <!-- boxes: F-01 to F-10 and the end box -->
 <g stroke-width="1.5">

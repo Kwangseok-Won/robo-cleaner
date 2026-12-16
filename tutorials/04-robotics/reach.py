@@ -15,7 +15,8 @@ def reach(gain: float) -> bool:
         total = 0.0
         print(f"gain={gain} target={obs['desired_goal'].round(3)}")
 
-        for step in range(1, env.spec.max_episode_steps + 1):
+        horizon = env.spec.max_episode_steps
+        for step in range(1, horizon + 1):
             # Command proportional to the remaining error, clipped to each axis range.
             error = obs["desired_goal"] - obs["achieved_goal"]
             action = np.zeros(4, dtype=np.float32)
@@ -41,7 +42,7 @@ def reach(gain: float) -> bool:
                 )
             if terminated or truncated:
                 print(f"  {first_hit=} total={total:.0f} {terminated=} {truncated=}")
-                assert truncated and not terminated and step == 50
+                assert truncated and not terminated and step == horizon
                 return success
         raise RuntimeError(
             "The time limit was reached, but neither terminated nor truncated was true."

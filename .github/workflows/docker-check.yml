@@ -11,6 +11,7 @@ on:
       - scenes/**
       - tutorials/**/*.py
       - tutorials/**/*.xml
+      - tutorials/01-control/replay.html
       - pyproject.toml
       - uv.lock
       - .python-version
@@ -46,3 +47,7 @@ jobs:
           bash scripts/docker.sh sh tutorials/check.sh
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
           docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh
+          docker run --rm --network none robo-cleaner:lyrical bash -ec '
+            uv run --locked python tutorials/01-control/track.py --html /tmp/replay/arm.html
+            test -s /tmp/replay/arm.html
+          '

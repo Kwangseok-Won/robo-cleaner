@@ -5,7 +5,7 @@ cd /src
 # docker/prepare.sh recorded the files that the image was built from (docker/inputs.list).
 list=$(tr -d '\r' < docker/inputs.list | { grep -Ev '^[[:space:]]*(#|$)' || true; })
 if [[ -z $list ]]; then
-    echo "docker/inputs.list names no files." >&2
+    echo "docker/inputs.list contains no file paths." >&2
     exit 1
 fi
 mapfile -t inputs <<< "$list"
@@ -32,7 +32,7 @@ with rclpy.init():
 PY
 uv run --locked robo-cleaner
 uv run --locked pytest -q tests
-uv run --locked ruff check .
+uv run --locked ruff check --no-cache .
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png

@@ -141,10 +141,14 @@ def check_bins(model: mujoco.MjModel) -> list[Result]:
     return results
 
 
-def contact_pairs(model: mujoco.MjModel, data: mujoco.MjData) -> set[tuple[str, str]]:
-    """Name the desk separately from the other geoms in the world body."""
+def contact_pairs(
+    model: mujoco.MjModel, data: mujoco.MjData, desk: int
+) -> set[tuple[str, str]]:
+    """Return a set of sorted body-name pairs currently in contact.
+
+    Label the desk geom separately from the other geoms in the world body.
+    """
     pairs = set()
-    desk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "desk")
     for contact in data.contact[: data.ncon]:
         names = [
             "desk" if geom == desk else model.body(model.geom_bodyid[geom]).name
@@ -160,7 +164,7 @@ def is_block_on_desk(pair: tuple[str, str]) -> bool:
 
 
 def check_state(
-    model: mujoco.MjModel, key: int | None, blocks: list[str]
+    model: mujoco.MjModel, key: int | None, blocks: list[str], desk: int
 ) -> list[Result]:
     """Start from one state, run SETTLE_S of simulated time, look at the result.
 
@@ -183,7 +187,7 @@ def check_state(
     gap_mm = float(gaps.max()) * 1000
     frame_start = data.site(GRIPPER_SITE).xpos.copy()
     drift_mm = frame_mm = 0.0
-    contacts = contact_pairs(model, data)
+    contacts = contact_pairs(model, data, desk)
     for _ in range(round(SETTLE_S / model.opt.timestep)):
         mujoco.mj_step(model, data)
         # Refresh derived positions and contacts for the just-completed step.
@@ -192,9 +196,9 @@ def check_state(
         drift_mm = max(drift_mm, float(moves.max()) * 1000)
         frame_move = np.linalg.norm(data.site(GRIPPER_SITE).xpos - frame_start)
         frame_mm = max(frame_mm, float(frame_move) * 1000)
-        contacts.update(contact_pairs(model, data))
+        contacts.update(contact_pairs(model, data, desk))
 
-    pairs = contact_pairs(model, data)
+    pairs = contact_pairs(model, data, desk)
     resting = {pair[0] for pair in pairs if is_block_on_desk(pair)}
     other = sorted(pair for pair in contacts if not is_block_on_desk(pair))
     lowest = min(float(data.body(block).xpos[2]) for block in blocks)
@@ -249,9 +253,12 @@ def main() -> int:
         *check_arm_copy(model, mujoco.MjModel.from_xml_path(str(arm_xml))),
         *check_bins(model),
     ]
-    if blocks:
+    desk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "desk")
+    if desk < 0:
+        results.append((False, "missing geom named 'desk', skipping settling checks"))
+    elif blocks:
         for key in [None, *range(model.nkey)]:
-            results.extend(check_state(model, key, blocks))
+            results.extend(check_state(model, key, blocks, desk))
 
     for passed, text in results:
         print("PASS" if passed else "FAIL", text)

@@ -120,8 +120,12 @@ def main():
         trace = json.dumps(rows.round(10).tolist(), allow_nan=False)
         template = (HERE / "replay.html").read_text(encoding="utf-8")
         template = template.replace("__KI__", f"{args.ki:g}")
-        with args.html.open("x", encoding="utf-8") as output:
-            output.write(template.replace("__TRACE_JSON__", trace))
+        try:
+            args.html.parent.mkdir(parents=True, exist_ok=True)
+            with args.html.open("x", encoding="utf-8") as output:
+                output.write(template.replace("__TRACE_JSON__", trace))
+        except OSError as error:
+            parser.error(f"Cannot save the replay: {error}")
         print(args.html)
 
 
