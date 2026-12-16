@@ -1,6 +1,6 @@
 # D06 시스템 구조 · 책상 정리 로봇팔
 
-D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 초안 · v0.3 · 관련 R-01–R-07
+D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 초안 · v0.4 · 관련 R-01–R-07
 
 [4일차 원안 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [요구사항 D03](requirements.md) · [시험 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](motion.md) · [안전 개념 D08](risk.md)
 
@@ -143,7 +143,7 @@ flowchart LR
 
 작업 목표가 영역 밖에 있거나 역기구학(Inverse Kinematics)의 답이 없거나 [두 방향의 경로](motion.md#어느-변을-잡을까)가 모두 막히면 거절합니다. 수업의 `이동서버.py`가 5 m보다 먼 목표를 거절하는 자리입니다.
 
-재촬영할 때는 빈손으로 `standby=true`를 보냅니다. `arm`은 장면의 `standby` 키프레임에서 관절 목표 여섯 개만 읽어 집게가 위를 보는 자세로 이동합니다. 복귀를 포함한 모든 이동에서 매 제어 주기마다 손끝의 월드 좌표를 기록하고 R-05의 높이와 반지름을 검사합니다(T-06). `task`는 도착을 확인한 뒤 `capture`를 요청합니다. 판 도중에 장면 전체를 키프레임으로 초기화하면 옮겨 놓은 블록까지 원위치로 돌아갑니다.
+재촬영할 때는 빈손으로 `standby=true`를 보냅니다. `arm`은 장면의 `standby` 키프레임에서 관절 목표 여섯 개만 읽어 집게가 위를 보는 자세로 이동합니다. 복귀를 포함한 모든 이동에서 매 제어 주기마다 손끝의 월드 좌표를 기록하고 [R-05](requirements.md)의 높이·반경·상판 경계를 검사합니다(T-06). `task`는 도착을 확인한 뒤 `capture`를 요청합니다. 판 도중에 장면 전체를 키프레임으로 초기화하면 옮겨 놓은 블록까지 원위치로 돌아갑니다.
 
 SO-101은 집게를 제외한 팔 관절이 5개라서 손끝이 아래를 보는 자세에서는 위치와 yaw만 정할 수 있습니다. `wrist_roll`이 한 바퀴를 다 돌지 못하므로 `arm`은 ③의 턱 방향과 여기서 π rad 돌린 방향 중 가능한 쪽을 고릅니다.
 
@@ -188,7 +188,7 @@ SO-101은 집게를 제외한 팔 관절이 5개라서 손끝이 아래를 보�
 
 ## D08 안전 개념
 
-[S-01–S-05의 감시와 중단 기준](risk.md)은 8일차에 D08 v0.2로 분리했습니다. [4일차 안전 개념 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md#d08-안전-개념)에서 정한 내용 중 S-04의 정지 위치와 S-05의 파랑 보호 방법은 개정판에서 바뀌었습니다. 초판은 S-01·S-02를 예시문 A에서, S-03을 예시문 B에서, S-04를 [교재 원고 21.1절](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#211-요구사항과-설계)에서 가져왔습니다.
+[S-01–S-05의 감시와 중단 기준](risk.md)은 8일차에 분리했습니다. [4일차 안전 개념 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md#d08-안전-개념)에서 정한 내용 중 S-04의 정지 위치와 S-05의 파랑 보호 방법은 개정판에서 바뀌었습니다. 초판은 S-01·S-02를 예시문 A에서, S-03을 예시문 B에서, S-04를 [교재 원고 21.1절](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#211-요구사항과-설계)에서 가져왔습니다.
 
 ## 뒤 단계를 막지 않으려고 고른 것
 

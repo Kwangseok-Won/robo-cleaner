@@ -1,6 +1,6 @@
 # 개념 설계: 책상 정리 로봇팔
 
-03 Design ② · PM 작성 · 팀 전원 검토 · 상태 작성 · v0.2
+03 Design ② · PM 작성 · 팀 전원 검토 · 상태 작성 · v0.3
 
 **5일차에 형태를 고를 때의 판단입니다.** 당시에는 물건의 수평 거리와 기존 자료를 비교했습니다. 아래의 실험 일정은 이 시점의 계획입니다.
 
@@ -10,7 +10,7 @@
 
 교안은 후보 고르기, 요구사항 기준의 예/아니오/불확실, 선택과 이유 한 문장, 생긴 위험을 직접 쓰라고 합니다(5일차 교안 11쪽). 에이전트에게 초안을 받아도 되는 것은 후보별 장단점 조사뿐입니다.
 
-[D03 요구사항 명세](requirements.md) · [D07 장면 구성표](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md) · [기능 분해](functions.md)
+[당시 D03 요구사항 명세](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/requirements.md) · [D07 장면 구성표](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md) · [기능 분해](functions.md)
 
 ## 형태 후보 비교
 

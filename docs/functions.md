@@ -1,6 +1,6 @@
 # 기능 분해: 책상 정리 로봇팔
 
-03 Design ① · PM 작성 · QA 검토 · 상태 작성 · v0.3 · 근거 D03 요구사항
+03 Design ① · PM 작성 · QA 검토 · 상태 작성 · v0.4 · 근거 D03 요구사항
 
 **5일차 기준입니다.** 이 흐름은 당시 D06과 D08의 초안을 바탕으로 그렸습니다.
 
@@ -10,7 +10,7 @@
 
 교안은 기능 이름, 종류, 연결된 요구사항, 순서, 실패하면 가는 곳을 직접 정하라고 합니다(5일차 교안 11쪽). 에이전트에게 맡겨도 되는 것은 빠진 요구사항 찾기와 기능 블록도(functional block diagram) 그리기입니다.
 
-[D03 요구사항 명세](requirements.md) · [D06 시스템 구조](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)
+[당시 D03 요구사항 명세](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/requirements.md) · [D06 시스템 구조](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)
 
 ## 기능 표
 

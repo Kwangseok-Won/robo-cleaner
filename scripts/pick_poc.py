@@ -12,12 +12,45 @@ from check_scene import GRIPPER_SITE as TIP
 BLOCK = "block_red_1"
 JAWS = {"gripper", "moving_jaw_so101_v1"}
 PAN = np.array([0.0388, 0.0])  # D03 workspace origin, metres
+DESK_MIN = np.array([-0.10, -0.50])
+DESK_MAX = np.array([0.80, 0.50])
+DESK_TOP = 0.40
 OPEN, CLOSED = 0.50, 0.34  # empirical commands for the 40 mm side, radians
 PERIOD = 0.02  # D06 provisional control cycle, seconds
 
 
 def in_workspace(xyz):
-    return xyz[2] >= 0.4 and np.linalg.norm(xyz[:2] - PAN) <= 0.30
+    """R-05: intersect the closed cylinder with the area over the desk."""
+    xy = np.asarray(xyz[:2])
+    return bool(
+        np.isfinite(xyz).all()
+        and xyz[2] >= DESK_TOP
+        and (xy >= DESK_MIN).all()
+        and (xy <= DESK_MAX).all()
+        and np.linalg.norm(xy - PAN) <= 0.30
+    )
+
+
+def check_workspace(model, data):
+    """Match D03 to the scene and probe each active boundary independently."""
+    desk = model.geom("desk")
+    np.testing.assert_equal(desk.type[0], int(mj.mjtGeom.mjGEOM_BOX))
+    np.testing.assert_allclose(data.geom("desk").xmat.reshape(3, 3), np.eye(3))
+    center = data.geom("desk").xpos
+    np.testing.assert_allclose(center[:2] - desk.size[:2], DESK_MIN)
+    np.testing.assert_allclose(center[:2] + desk.size[:2], DESK_MAX)
+    np.testing.assert_allclose(center[2] + desk.size[2], DESK_TOP)
+    cases = [
+        ([-0.10, 0, 0.40], True),
+        ([-0.20, 0, 0.40], False),  # Inside the cylinder, behind the desk.
+        ([0.0388, 0.30, 0.40], True),
+        ([0.0388, 0.301, 0.40], False),
+        ([0.0388, 0, 0.399], False),
+    ]
+    for point, expected in cases:
+        if in_workspace(point) != expected:
+            raise RuntimeError(f"Unexpected R-05 result for {point}")
+    print("PASS R-05 desk, radius and height probes")
 
 
 def waypoint(model, xyz, yaw, gap):
@@ -109,12 +142,13 @@ def main():
         np.testing.assert_equal(joint.qposadr[0], i)
         np.testing.assert_equal(joint.dofadr[0], i)
         np.testing.assert_equal(model.actuator_trnid[i, 0], joint.id)
-    targets = plan(model)
     steps = round(PERIOD / model.opt.timestep)
     np.testing.assert_allclose(steps * model.opt.timestep, PERIOD)
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
     mj.mj_forward(model, data)
+    check_workspace(model, data)
+    targets = plan(model)
     tip = data.site(TIP).xpos
     block = data.geom(BLOCK)
     size = model.geom(BLOCK).size
@@ -141,7 +175,7 @@ def main():
             for _ in range(steps):
                 mj.mj_step(model, data)
                 mj.mj_forward(model, data)
-                if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < 0.40:
+                if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < DESK_TOP:
                     raise RuntimeError(
                         f"Workspace violation or fall at {data.time:.3f} s"
                     )
