@@ -1,10 +1,10 @@
 # 구동과 전원 검토 · 책상 정리 로봇팔
 
-03 Design · 7일차 · 시뮬레이션 작성 · 검토 미정 · 상태 초안 · v0.1 · 관련 R-01, R-05
+03 Design ④ · 7일차 · 시뮬레이션 작성 · 검토 미정 · 상태 초안 · v0.2 · 관련 R-01, R-03, R-05
 
-[요구사항 D03](requirements.md) · [4일차 시스템 구조 D06](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [장면 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py)
+[요구사항 D03](requirements.md) · [4일차 시스템 구조 D06](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [장면 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
 
-**SO-101은 책상에 고정하고, 모델의 구동 설정을 유지합니다.** 블록 한 개를 손끝에 매단 것으로 계산하면, 비교한 세 자세에서 어깨의 정적 토크에 두 배를 적용해도 모델 한계 안에 있습니다. 전원 용량과 실제 부품의 연속 운전 가능 여부는 미정입니다. 실물 제작은 D03의 범위 밖입니다.
+**SO-101은 책상에 고정하고, 모델의 구동 설정을 유지합니다.** 블록 한 개를 손끝에 매단 것으로 계산하면, 수평 비교 자세에서 어깨가 받는 정적 토크는 1.3123N·m입니다. 두 배를 적용해도 모델의 한계 안에 있습니다. 전원 용량과 실제 부품의 연속 운전 가능 여부는 미정입니다. 실물 제작은 D03의 범위 밖입니다.
 
 ## 어깨가 블록 하나를 버틸 수 있나
 
@@ -13,6 +13,7 @@
 ```sh
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/pick_poc.py
 ```
 
 [장면](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다. [D06의 ⑤와 ⑦](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
@@ -26,7 +27,26 @@ uv run --locked python scripts/check_drive.py
 - 장면의 빨강 블록 한 개 질량은 0.1kg입니다. 무게중심이 `gripperframe`에 있다고 가정해 0.981N의 하중을 더했습니다. 실제로 잡는 동안의 접촉력은 이 계산에 들어가지 않습니다.
 - 정지한 팔의 중력 보상 토크(`qfrc_bias`)에 손끝 하중을 관절 토크로 환산한 값(`JᵀF`, F는 하중을 버티는 위쪽 힘)을 더했습니다. 어깨축에서 팔 각 부분과 블록의 무게중심까지 거리로 구한 모멘트(moment)와 대조했습니다. 표의 토크는 절댓값입니다. 두 배는 비교용 가정이고, 반올림은 계산을 마친 뒤 했습니다.
 - 수평 자세에서는 어깨·팔꿈치·손목의 회전축 중심을 같은 높이에 둡니다. 손끝은 R-05의 잠정 반경 0.30m 밖이므로 작업 목표로 쓰지 않습니다. 코드는 자세별로 정적 계산만 합니다.
-- `PASS`는 이 세 자세의 어깨 토크 비교 결과입니다. 모든 자세의 최댓값, 가속·마찰·충격을 포함한 토크, 집기 성공(R-01), 작업 영역 감시(R-05)는 별도 확인이 필요합니다.
+
+## 어느 관절에 토크가 많이 필요한가
+
+[도달 검사](../scripts/check_reach.py)의 21곳에서 손목 관절각을 0°로 두었습니다. 블록 5곳은 두 높이, 수납장 2곳은 한 높이, 배치 구간의 표본 14곳은 세 높이입니다. 모두 54자세입니다. 파랑 위치도 비교에 넣었습니다. 각 자세에서 0.1kg을 손끝에 달았다고 가정합니다. 턱이 물체에 닿을 때의 힘은 제외합니다.
+
+| 팔 관절 | 54자세 중 최대(N·m) | 수평 비교(N·m) | 큰 값의 2배(N·m) |
+| --- | ---: | ---: | ---: |
+| 몸통 `shoulder_pan` | 0.0000 | 0.0000 | 0.0000 |
+| 어깨 `shoulder_lift` | 0.7195 | 1.3123 | 2.6247 |
+| 팔꿈치 `elbow_flex` | 0.5036 | 0.7722 | 1.5444 |
+| 손목 굽힘 `wrist_flex` | 0.0175 | 0.2861 | 0.5722 |
+| 손목 회전 `wrist_roll` | 0.0000 | 0.0060 | 0.0120 |
+
+몸통은 수직축을 돌기 때문에 중력 토크가 0입니다. 움직이기 시작하거나 멈출 때는 토크가 필요합니다. 집게가 물건을 쥐는 데 필요한 토크는 이 표에서 구할 수 없습니다. `check_drive.py`의 `PASS`는 정적 비교 결과입니다. 충돌과 가속, 마찰을 포함한 동작은 별도로 확인합니다.
+
+## 움직일 때도 여유가 있나
+
+[한 블록 실험](../scripts/pick_poc.py)에서는 물건 위까지 1초, 수납장 위까지 수평 이동에 1.2초를 배정했습니다. [D03](requirements.md)의 잠정 예산은 각각 7초, 9초입니다. 전체 동작 중 관절별 각속도의 절댓값은 손목 굽힘에서 가장 컸습니다(1.5034rad/s). 이 값으로 운반 중 안전한 속도를 정할 수는 없습니다.
+
+**접근 중 팔 네 축과 집게가 동시에 토크 한계에 닿았습니다.** 0.005초마다 `mj_step` 직후, 다음 상태의 토크를 다시 계산하기 전에 `data.actuator_force`를 읽었습니다. 1,160스텝 중 23스텝에서 5축이 각각 +2.94N·m 또는 −2.94N·m에 닿았습니다. 처음 5축이 함께 한계에 닿았을 때는 손목 회전만 제외됐습니다. 실물의 전류나 모터가 멈춘 시간은 이 결과로 알 수 없습니다.
 
 ## 받침을 고정하는 이유
 
@@ -41,23 +61,18 @@ uv run --locked python scripts/check_drive.py
 
 장면의 받침은 월드에 고정되어 있어 기울어지지 않습니다. 위 계산은 지지 조건을 가정한 결과입니다.
 
-## 전원 수치가 다른 이유
+## 실물 서보와 전원
 
-[원 프로젝트의 서보 안내](https://github.com/TheRobotStudio/SO-ARM100/blob/141aea7bcac2744d92998e30268c413202a56f96/README.md#L74-L75)는 STS3215 12V판의 정지 토크(stall torque)를 30kgf·cm(약 2.94N·m), 7.4V판을 6V에서 측정한 값을 16.5kgf·cm(약 1.62N·m)로 적습니다. 이 문서에서 비교 기준은 모델과 수치가 가까운 12V판입니다. 정지 토크를 계속 낼 수 있는 토크로 간주할 수 없습니다. 인계 자료의 7.4V판 1.91N·m는 같은 전압에서 비교할 제조사 자료를 확인하지 못해 판정에 쓰지 않았습니다.
+모델의 한계와 비교할 후보는 STS3215 12V판입니다. [원 프로젝트의 안내](https://github.com/TheRobotStudio/SO-ARM100/blob/141aea7bcac2744d92998e30268c413202a56f96/README.md#L74-L75)와 [수업 노트의 사양표](https://github.com/Kwangseok-Won/machine-learning/blob/cfa1653ed5bad624b007cf0d9eb95e3adb4b017d/self-study/robotics/ch7/notes.md#L234-L244)를 대조했습니다.
 
-- 원 프로젝트가 안내한 12V판의 전원은 **12V·5A 이상**입니다. [교재 원고 7장](https://github.com/playideas/python-book/blob/ef89393f254f7315fe31dcdd8f7fc12eabe488b8/manuscript-vol3/chapters/07-hardware.md#L1195)도 같은 값을 인용합니다.
-- 인계 자료의 **16.2A**는 여섯 축에 균등 배분하면 축당 2.7A에 해당합니다. 원래 계산에 쓴 서보별 전류, 동시 부하와 여유 계수는 확인되지 않았습니다. [교재의 정지 전류 예제](https://github.com/playideas/python-book/blob/ef89393f254f7315fe31dcdd8f7fc12eabe488b8/manuscript-vol3/chapters/07-hardware.md#L61-L91)는 계산 연습용입니다.
-- MuJoCo의 구동기 토크만으로 소비 전류를 결정할 수 없습니다. 실물 검토 시에는 정확한 서보 형번별 연속·정지 전류, 동시 기동 시 최대 전류와 전압 강하, 제어 보드와 배선의 허용 전류를 확인해야 합니다.
+- 12V에서 정지 토크(stall torque)는 30kgf·cm(약 2.94N·m)입니다. 7.4V판은 6V에서 약 1.62N·m, 7.4V에서 약 1.91N·m입니다. 같은 판도 전압에 따라 값이 달라집니다.
+- [수업 노트의 정격 토크](https://github.com/Kwangseok-Won/machine-learning/blob/cfa1653ed5bad624b007cf0d9eb95e3adb4b017d/self-study/robotics/ch6/notes.md#L1215-L1226) 6.5kgf·cm(약 0.64N·m)는 7.4V판을 6V에서 잰 값입니다. 12V판의 연속 운전 가능 여부는 미정입니다.
 
-## 개략 부품표
+| 12V 전원 비교 | 전류와 전력 | 뜻 |
+| --- | --- | --- |
+| 원 프로젝트의 안내 | 5A 이상, 5A에서 60W | [교재 원고 7장](https://github.com/playideas/python-book/blob/ef89393f254f7315fe31dcdd8f7fc12eabe488b8/manuscript-vol3/chapters/07-hardware.md#L1195)에서도 인용합니다. |
+| 수업 노트의 정지 전류 합 | 2.7A × 6 = 16.2A, 194.4W | 여섯 서보가 모두 막혔다고 가정한 계산입니다. 카메라와 제어 PC의 전력은 포함하지 않습니다. |
 
-[원 프로젝트의 팔 한 대용 부품표](https://github.com/TheRobotStudio/SO-ARM100/blob/141aea7bcac2744d92998e30268c413202a56f96/README.md#L94-L104)와 D07을 기준으로 작성한 부품표(bill of materials, BOM)입니다. 원 부품표는 7.4V판 구성이므로 12V판의 단가나 부품 호환성은 추정하지 않았습니다.
+실물로 옮길 때는 제어 PC에서 USB로 보드에 명령을 보내고, 보드에 서보 여섯 개를 연결하는 구성을 검토합니다. 모터 전원과 제어 PC 전원은 분리하는 안입니다. 모터 전원을 끊으면 팔이 처지거나 물건을 놓칠 수 있습니다. 시뮬레이션에서 자세를 유지하는 정지 명령만으로 실물의 비상 정지를 검증할 수 없습니다.
 
-| 항목 | 수량 | 근거와 미정 사항 |
-| --- | ---: | --- |
-| SO-101 기구부와 그리퍼 | 1세트 | D07의 Menagerie 모델. 실물 출력물·체결재 상세 수량 미정 |
-| STS3215 계열 위치 서보 | 6개 | 팔 5축과 그리퍼 1축. 12V판은 비교 후보 |
-| 모터 제어 보드, USB 케이블 | 보드 1개, 케이블 1개 사용 | 원 부품표의 USB 케이블은 2개 묶음. 전원 호환성 미확인 |
-| 서보용 전원 | 1개 | 후보 전압 12V, 정격 전류 미정 |
-| 책상 고정용 클램프 | 2개 | 원 부품표 기준. 고정점과 허용 모멘트 미확인 |
-| 위 카메라와 손목 카메라 | 각 1대 | D07의 가상 센서. 실물 형번, 거치대와 전원 미정 |
+**전원 용량은 아직 정하지 않았습니다.** 정확한 형번별 정격과 정지 전류를 제조사 자료에서 확인해야 합니다. 동시에 기동할 때의 전류와 전압 강하, 보드와 배선의 허용 전류, 전원이 끊길 때의 낙하 방지도 확인해야 합니다.

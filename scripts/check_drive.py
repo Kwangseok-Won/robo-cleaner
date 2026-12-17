@@ -4,6 +4,8 @@ from pathlib import Path
 
 import mujoco as mj
 import numpy as np
+from check_reach import DownwardArm, reach_targets
+from check_scene import ARM_JOINTS
 
 SCENE = Path(__file__).resolve().parents[1] / "scenes" / "desk_v0.xml"
 FACTOR = 2.0  # Design assumption for comparison, not a measured safety factor.
@@ -43,6 +45,38 @@ def front_edge(model: mj.MjModel, data: mj.MjData) -> float:
     return float(data.geom_xpos[geom, 0] + (vertices @ x_axis).max())
 
 
+def arm_load(model, data, payload):
+    """Return joint torques compensating gravity for a tip point load."""
+    jac = np.zeros((3, model.nv))
+    mj.mj_jacSite(model, data, jac, None, model.site("gripperframe").id)
+    return data.qfrc_bias + payload * -model.opt.gravity[2] * jac[2]
+
+
+def check_targets(model, payload, horizontal_load):
+    """Compare all day 6 target heights and the horizontal reference posture."""
+    arm = DownwardArm(model)
+    targets = reach_targets(arm)
+    np.testing.assert_equal(len(targets), 21)
+    loads = []
+    for name, (xy, heights) in targets.items():
+        for z in heights:
+            if not arm.reaches(xy, z):
+                raise ValueError(f"Unreachable target {name} at {z} m.")
+            loads.append(np.abs(arm_load(model, arm.data, payload)[arm.dofs]))
+    peak = np.max(loads, axis=0)
+    print(f"Static comparison: {len(targets)} sites, {len(loads)} poses (N m)")
+    for i, name in enumerate(ARM_JOINTS):
+        actuator = model.actuator(name)
+        np.testing.assert_equal(actuator.trnid[0], model.joint(name).id)
+        np.testing.assert_allclose(actuator.gear[0], 1)
+        low, high = actuator.forcerange
+        flat = abs(horizontal_load[arm.dofs[i]])
+        demand = FACTOR * max(peak[i], flat)
+        print(f"  {name}: peak={peak[i]:.4f} flat={flat:.4f} x{FACTOR:g}={demand:.4f}")
+        if not actuator.forcelimited[0] or not demand <= min(-low, high):
+            raise ValueError(f"{name}: invalid or exceeded model torque limit.")
+
+
 def main() -> None:
     model = mj.MjModel.from_xml_path(str(SCENE))
     data = mj.MjData(model)
@@ -67,10 +101,11 @@ def main() -> None:
 
         # Add a point load at the gripper site. The scene blocks stay on the desk.
         tip = data.site("gripperframe").xpos
-        jac = np.zeros((3, model.nv))
-        mj.mj_jacSite(model, data, jac, None, model.site("gripperframe").id)
+        torques = arm_load(model, data, payload)
         unloaded = data.qfrc_bias[dof]
-        loaded = unloaded + payload * g * jac[2, dof]
+        loaded = torques[dof]
+        if name == "horizontal":
+            check_targets(model, payload, torques)
         # Independent check from the two gravity moments about the shoulder axis.
         shoulder = data.joint("shoulder_lift")
         distal_mass = model.body("upper_arm").subtreemass[0]
@@ -97,7 +132,7 @@ def main() -> None:
         )
         if not np.isfinite([demand, overhang, tipping]).all() or demand > limit:
             raise ValueError(f"{name}: invalid load or shoulder torque over limit.")
-    print("PASS static shoulder comparison for three poses")
+    print("PASS static shoulder comparison for three poses and arm target loads")
 
 
 if __name__ == "__main__":

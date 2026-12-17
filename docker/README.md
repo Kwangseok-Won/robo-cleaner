@@ -36,7 +36,7 @@ bash scripts/docker.sh check
 
 **마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 프로젝트 CLI, 판정 테스트 9개, Ruff, SO-101 파일 검증, 장면 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. `empty prefix` 경고는 현재 장면의 알려진 경고입니다. 실제 물건 정리 시험과 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
-현재 `main`에서 6–7일차 검사까지 실행하려면 배포 태그 대신 `main`의 저장소 루트에서 아래 명령을 실행하세요. 기존 로컬 이미지의 같은 태그를 새 빌드에 연결합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라](../docs/sensor.md) 검사도 네트워크 없이 실행됩니다.
+현재 `main`에서 6–7일차 검사까지 실행하려면 배포 태그 대신 `main`의 저장소 루트에서 아래 명령을 실행하세요. 기존 로컬 이미지의 같은 태그를 새 빌드에 연결합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라](../docs/sensors.md) 검사도 네트워크 없이 실행됩니다.
 
 ```bash
 bash scripts/docker.sh build
