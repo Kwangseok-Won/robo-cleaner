@@ -26,7 +26,7 @@ uv run --project tutorials --locked python tutorials/02-warp/batch.py \
   --device cuda:0 --worlds 2 --steps 20 --report logs/cuda.json
 ```
 
-`PASS device=cuda:0 graph=True`와 종료 코드 0을 확인하세요. `logs/cuda.json`에는 장치 종류와 모델명, CUDA 드라이버 API 버전, 패키지 버전, 월드 수, 스텝 수, 처리량, 최대 위치 오차, 오버플로와 장면 XML의 SHA-256이 들어갑니다. `cuda_driver_api`는 CUDA API 버전이며 Windows의 드라이버 제품 버전은 `nvidia-smi`에서 확인합니다. 장면 해시는 외부 메시 파일을 포함하지 않으므로 모델 검증도 실행합니다.
+`PASS device=cuda:0 graph=True`와 종료 코드 0을 확인하세요. `logs/cuda.json`에는 장치 종류와 모델명, CUDA 드라이버 API 버전, 패키지 버전, 월드 수, 스텝 수, 처리량, 최대 위치 오차, 오버플로와 Scene XML의 SHA-256이 들어갑니다. `cuda_driver_api`는 CUDA API 버전이며 Windows의 드라이버 제품 버전은 `nvidia-smi`에서 확인합니다. Scene 해시는 외부 메시 파일을 포함하지 않으므로 모델 검증도 실행합니다.
 
 같은 경로가 있으면 덮어쓰지 않습니다. 다음 실험에는 다른 파일명을 사용하세요. `logs/`는 Git에서 무시되므로 `git push`로 자동 공유되지 않습니다. 작업 트리에 수정 사항이 있으면 커밋 해시만으로 그 코드를 재현할 수 없습니다.
 

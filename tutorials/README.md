@@ -29,7 +29,7 @@ uv run --locked python scripts/fetch_model.py
 uv run --locked python tutorials/01-mujoco/step.py
 ```
 
-공의 높이가 약 0.449 m, 파란 블록이 약 0.415 m로 나오면 [1장](01-mujoco/README.md)에서 계산 과정을 읽어 보세요. 장면을 그림으로 보려면 [기준 이미지](../docs/img/scene_v0.png)를 열거나 Linux에서 다음 명령으로 새 그림을 만드세요.
+공의 높이가 약 0.449 m, 파란 블록이 약 0.415 m로 나오면 [1장](01-mujoco/README.md)에서 계산 과정을 읽어 보세요. Scene을 그림으로 보려면 [기준 이미지](../docs/img/scene_v0.png)를 열거나 Linux에서 다음 명령으로 새 그림을 만드세요.
 
 ```sh
 MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png
@@ -44,7 +44,7 @@ uv sync --project tutorials/04-robotics --locked
 
 | 실습 | uv가 선택하는 디렉터리 | 주요 버전 |
 | --- | --- | --- |
-| 01, 두 관절 제어 실습, 원본 장면 검사 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
+| 01, 두 관절 제어 실습, 원본 Scene 검사 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
 | 01의 URDF 변환, 02, 03 | `tutorials/` | Python 3.14, MuJoCo 4.1.0, MJWarp 4.1.0, Warp 1.20.1, Gymnasium 1.4.0, mjcf-to-urdf 0.1.1 |
 | 04 | `tutorials/04-robotics/` | Python 3.13, MuJoCo 3.3.7, Gymnasium 1.4.0, Gymnasium-Robotics 1.4.2 |
 
@@ -58,6 +58,6 @@ sh tutorials/check.sh
 
 `PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`가 보이면 CPU 실습이 끝난 것입니다. 1장과 2장을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
 
-1–2장의 책상 실습은 이 저장소의 SO-101 장면을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 마지막 장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
+1–2장의 책상 실습은 이 저장소의 SO-101 Scene을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 마지막 장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
 
 내용을 수정하거나 다른 에이전트에게 넘길 때는 [작업 분담과 검증 방법](HANDOFF.md)을 참고하세요.

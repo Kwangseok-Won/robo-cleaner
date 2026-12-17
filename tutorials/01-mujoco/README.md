@@ -27,11 +27,11 @@ block_blue_0: t=0.100 s, z=0.41500 -> 0.41490 m
 
 **진자 다음에는** [두 관절 로봇팔 제어 실습](../01-control/README.md)에서 목표 좌표를 관절각으로 바꾸고 위치 서보와 모터 PID의 움직임을 브라우저에서 비교할 수 있습니다.
 
-저장소 루트에서 `sh tutorials/check.sh model`을 실행하면 진자, 책상 장면의 상태와 힘, URDF 왕복 변환을 한 번에 검사합니다. 첫 실행에는 인터넷이 필요합니다.
+저장소 루트에서 `sh tutorials/check.sh model`을 실행하면 진자, 책상 Scene의 상태와 힘, URDF 왕복 변환을 한 번에 검사합니다. 첫 실행에는 인터넷이 필요합니다.
 
-## 1. 장면을 읽어 보기
+## 1. Scene을 읽어 보기
 
-[step.py](step.py)의 `BALL`은 MuJoCo의 장면 기술 형식인 MJCF로 쓴 XML입니다. 공을 정의하는 부분을 먼저 읽어 보세요.
+[step.py](step.py)의 `BALL`은 MuJoCo의 Scene 기술 형식인 MJCF로 쓴 XML입니다. 공을 정의하는 부분을 먼저 읽어 보세요.
 
 ```xml
 <body name="ball" pos="0 0 0.5">
@@ -42,13 +42,13 @@ block_blue_0: t=0.100 s, z=0.41500 -> 0.41490 m
 
 - `body`는 물체입니다. 여기서 시작 좌표 `(x, y, z)`는 미터 단위로 `(0, 0, 0.5)`입니다.
 - `freejoint`는 세 축으로 이동하고 회전할 수 있게 합니다. 이 예에서 이 줄을 빼면 공은 공간에 고정됩니다.
-- `geom`은 모양과 충돌 범위를 정합니다. 이 공의 반지름은 2 cm, 질량은 100 g입니다. 공 장면에는 바닥을 두지 않았습니다.
+- `geom`은 모양과 충돌 범위를 정합니다. 이 공의 반지름은 2 cm, 질량은 100 g입니다. 공 Scene에는 바닥을 두지 않았습니다.
 
 [desk_v0.xml](../../scenes/desk_v0.xml)에서 `block_blue_0`을 찾아보세요. 상자의 `size`는 각 변 길이의 절반입니다. 책상 윗면이 0.40 m이고 블록 높이의 절반이 0.015 m라서 시작 높이가 0.415 m입니다.
 
 ## 2. 시간을 진행하고 높이 읽기
 
-`MjModel`에는 장면에서 읽은 모양, 질량, 시간 간격 등이 들어 있습니다. `MjData`는 매 순간 바뀌는 위치와 속도, 시간 등을 담습니다. 책상 장면에서는 `mj_resetDataKeyframe`으로 저장해 둔 준비 자세(`ready`)를 불러옵니다.
+`MjModel`에는 Scene에서 읽은 모양, 질량, 시간 간격 등이 들어 있습니다. `MjData`는 매 순간 바뀌는 위치와 속도, 시간 등을 담습니다. 책상 Scene에서는 `mj_resetDataKeyframe`으로 저장해 둔 준비 자세(`ready`)를 불러옵니다.
 
 [step.py](step.py)의 `observe`에서 다음 부분을 따라가 보세요.
 
@@ -60,9 +60,9 @@ mujoco.mj_forward(model, data)
 end = float(data.body(body).xpos[2])
 ```
 
-1. `mj_step`을 한 번 호출하면 이 두 장면에서는 0.005초가 흐릅니다. 20번이면 0.1초입니다.
+1. `mj_step`을 한 번 호출하면 이 두 Scene에서는 0.005초가 흐릅니다. 20번이면 0.1초입니다.
 2. `mj_forward`는 시간을 더 진행하지 않고 현재 상태에 맞춰 물체 좌표 등 파생값을 갱신합니다.
-3. `xpos`는 장면 전체의 기준 좌표계에서 본 물체의 위치입니다. 파이썬은 0부터 세므로 `[2]`가 세 번째 값인 높이입니다.
+3. `xpos`는 Scene 전체의 기준 좌표계에서 본 물체의 위치입니다. 파이썬은 0부터 세므로 `[2]`가 세 번째 값인 높이입니다.
 
 ## 3. 직접 확인하기
 
@@ -76,4 +76,4 @@ uv run --locked python tutorials/01-mujoco/step.py --steps 40
 
 팔을 붙일 때 나오는 `empty prefix` 경고는 모델을 다시 저장할 때의 주의 사항입니다. 팔 파일을 찾을 수 없다는 오류가 나면 `uv run --locked python scripts/fetch_model.py`를 실행하세요.
 
-[공식 Python 문서](https://mujoco.readthedocs.io/en/stable/python.html) · [장면 구성표](../../docs/scene.md) · [다음 장에서 여러 장면을 병렬로 계산하기](../02-warp/README.md)
+[공식 Python 문서](https://mujoco.readthedocs.io/en/stable/python.html) · [Scene 구성표](../../docs/scene.md) · [다음 장에서 여러 Scene을 병렬로 계산하기](../02-warp/README.md)

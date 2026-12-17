@@ -1,6 +1,6 @@
 # D02 팀 차터: 책상 정리 로봇팔
 
-D02 · 팀 차터 · 상태 작성 · v0.4
+D02 · 팀 차터 · 상태 작성 · v0.5
 
 양식은 1일차 교안 11쪽의 예시문(로봇 A)을 따랐습니다. 교안은 차터를 반 쪽에 쓰라고 합니다.
 
@@ -19,10 +19,10 @@ SO101 로봇 팔이 도달할 수 있는 영역에, 흩어진 물건을 종류�
 
 ## 플랫폼 결정
 
-교재에서 사용한 6-DoF 예제 팔에 평행 집게(parallel gripper)를 달아놓은 책상 정리 과제를 기반으로 [개조](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기)합니다.
-  * [15장](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)
+교재에서 사용한 6-DoF 예제 팔에 평행 집게(parallel gripper)를 달아놓은 책상 정리 과제를 기반으로 [개조](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기)합니다.
+  * [15장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)
 
-- 근거: [교재 원고 21장](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md)이 같은 일을 이 팔로 합니다. [원고 21.7절](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#217-평가-여러-판으로-재기)은 시뮬레이션을 20회 실행해 블록 80개를 모두 정리했다고 적고 있습니다.
+- 근거: [교재 원고 21장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md)이 같은 일을 이 팔로 합니다. [원고 21.7절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#217-평가-여러-판으로-재기)은 시뮬레이션을 20회 실행해 블록 80개를 모두 정리했다고 적고 있습니다.
 
 ## 역할
 

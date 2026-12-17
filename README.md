@@ -15,7 +15,7 @@ bash scripts/docker.sh
 ```
 
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 두 번째 명령은 컨테이너의 셸을 엽니다.
-[설치, 오프라인 실행, 장면 그림 저장과 문제 해결](docker/README.md)을 참고하세요.
+[설치, 오프라인 실행, Scene 그림 저장과 문제 해결](docker/README.md)을 참고하세요.
 
 [자습서](tutorials/README.md)의 CPU 실습은 `bash scripts/docker.sh sh tutorials/check.sh`로 확인합니다.
 [컨테이너에서 자습서를 실행하는 방법](docker/README.md#4-자습서-실행)에 걸리는 시간과 제외 범위를 적었습니다.
@@ -43,7 +43,7 @@ MuJoCo + ROS 2 를 사용합니다.
 
 `tutorials/`는 혼자 코드를 실행하고 결과를 확인하는 개인 실습용입니다.
 
-[자습서 목차와 설치 방법](tutorials/README.md)에서 시작하세요. 자유 낙하부터 SO-101 장면의 병렬 시뮬레이션, Gymnasium의 종료 조건, Fetch 로봇의 목표 도달까지 CPU에서 실습할 수 있습니다.
+[자습서 목차와 설치 방법](tutorials/README.md)에서 시작하세요. 자유 낙하부터 SO-101 Scene의 병렬 시뮬레이션, Gymnasium의 종료 조건, Fetch 로봇의 목표 도달까지 CPU에서 실습할 수 있습니다.
 로컬 NVIDIA GPU로 실습하려면 [2장의 CUDA 실행 방법](tutorials/02-warp/README.md)을 참고하세요.
 
 ## 다른 에이전트와 이어서 작업하기
@@ -73,14 +73,14 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 
 | 폴더 | 들어 있는 것 |
 | --- | --- |
-| [scenes/](scenes/) | MuJoCo 장면 XML<br />[desk_v0.xml](scenes/desk_v0.xml) (4일차 Scene v0)<br />팔은 `.menagerie/`에 받은 SO-101 모델을 붙여 읽습니다. |
+| [scenes/](scenes/) | MuJoCo Scene XML<br />[desk_v0.xml](scenes/desk_v0.xml) (4일차 Scene v0)<br />팔은 `.menagerie/`에 받은 SO-101 모델을 붙여 읽습니다. |
 | [src/](src/) | [robo_cleaner](src/robo_cleaner/) 패키지와 [judge.py](src/judge.py) 가 있습니다.<br />3일차 교안의 제출 경로에 맞춰 판정 함수는 패키지 옆에 두었습니다. |
 | [tests/](tests/) | [test_judge.py](tests/test_judge.py) 에 3일차 판정 테스트가 9개 있습니다. [test_sync_main.py](tests/test_sync_main.py) 는 임시 저장소에서 로컬 동기화를 확인합니다. |
 | [docs/](docs/) | [일차별 산출물](docs/register.md) |
 | [docs/img/](docs/img/) | [Scene v0](docs/img/scene_v0.png), [위 카메라 영상](docs/img/scene_v0_top.png), [기능 블록도](docs/img/function_blocks.svg) |
-| [static/](static/) | [팀 차터](docs/charter.md#참고한-교안), [산출물 목록](docs/register.md#참고한-교안), [문제 정의](docs/problem.md#참고한-교안), [요구사항](docs/requirements.md#참고한-교안), [장면 구성표](docs/scene.md#참고한-교안) 에서 참고한 교안 그림 |
+| [static/](static/) | [팀 차터](docs/charter.md#참고한-교안), [산출물 목록](docs/register.md#참고한-교안), [문제 정의](docs/problem.md#참고한-교안), [요구사항](docs/requirements.md#참고한-교안), [Scene 구성표](docs/scene.md#참고한-교안) 에서 참고한 교안 그림 |
 | [logs/](logs/) | 05 스테이지부터 실행 기록을 남깁니다. |
-| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />장면을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li><li>[sync_main.py](scripts/sync_main.py) 로컬 Codex가 병합된 변경을 받습니다.</li></ul> |
+| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />Scene을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li><li>[sync_main.py](scripts/sync_main.py) 로컬 Codex가 병합된 변경을 받습니다.</li></ul> |
 | `.menagerie/` | 받은 로봇 모델은 [.gitignore](.gitignore) 로 제외합니다. |
 
 * [pyproject.toml](pyproject.toml) 에서 Python 3.15 이상, MuJoCo 4.1.0 이상, mujoco-menagerie 2026.11.4 이상, [NumPy](https://numpy.org/) 2.5.5 이상을 지정했습니다.
@@ -95,10 +95,10 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | 1 | docs/charter.md<br />docs/register.md<br />저장소 주소 | [charter.md](docs/charter.md)<br />[register.md](docs/register.md)<br />[Repository 주소](docs/register.md#repository) |
 | 2 | docs/problem.md | [problem.md](docs/problem.md) |
 | 3 | docs/requirements.md<br />tests/test_judge.py<br />src/judge.py | [requirements.md](docs/requirements.md)<br />[test_judge.py](tests/test_judge.py)<br />[judge.py](src/judge.py) |
-| 4 | docs/scene.md<br />scenes/*.xml과 스크린샷<br />docs/architecture.md | [장면 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md)<br />[desk_v0.xml](scenes/desk_v0.xml), [scene_v0.png](docs/img/scene_v0.png), [scene_v0_top.png](docs/img/scene_v0_top.png)<br />[구조와 안전 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) |
+| 4 | docs/scene.md<br />scenes/*.xml과 스크린샷<br />docs/architecture.md | [Scene 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/scene.md)<br />[desk_v0.xml](scenes/desk_v0.xml), [scene_v0.png](docs/img/scene_v0.png), [scene_v0_top.png](docs/img/scene_v0_top.png)<br />[구조와 안전 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) |
 | 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), [기능 블록도](docs/img/function_blocks.svg), [concept.md](docs/concept.md), [env.md](docs/env.md), [당시 목록](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/register.md) |
-| 6 | 기구 설계, D07 배치 조건 | [도달·간섭 검사와 집기 실험](docs/mechanism.md), [도달 확인 그림](docs/img/reach.png), [장면 v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
-| 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensors.md), [부품표](docs/bom.md), [장면 구성표](docs/scene.md), [당시 장면 v0.3](https://github.com/Kwangseok-Won/robo-cleaner/blob/40e4f7aeb50eb1f951e01bf768a9596e8e1d5bb7/docs/scene.md) |
+| 6 | 기구 설계, D07 배치 조건 | [도달·간섭 검사와 집기 실험](docs/mechanism.md), [도달 확인 그림](docs/img/reach.png), [Scene v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
+| 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensors.md), [부품표](docs/bom.md), [Scene 구성표](docs/scene.md), [당시 Scene v0.3](https://github.com/Kwangseok-Won/robo-cleaner/blob/40e4f7aeb50eb1f951e01bf768a9596e8e1d5bb7/docs/scene.md) |
 | 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/behavior.md), [위험과 대책](docs/risk.md), [프로젝트 위험 목록](docs/plan.md) |
 | 9 | D06 개정, D04 테스트 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [모듈과 함수](docs/software.md), [테스트와 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
 
@@ -142,7 +142,7 @@ uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 
 * [출력값 `5 0.5`](docs/scene.md#확인-코드-기대값) 는 블록 5개와 질량의 합 0.5kg을 뜻합니다.
 
-장면을 준비했다면 6–7일차 실험을 화면 없이 실행할 수 있습니다. [테스트 목록](docs/tests.md)에 각 명령으로 확인하는 범위를 적었습니다.
+Scene을 준비했다면 6–7일차 실험을 화면 없이 실행할 수 있습니다. [테스트 목록](docs/tests.md)에 각 명령으로 확인하는 범위를 적었습니다.
 
 ```bash
 uv run --locked python scripts/check_reach.py
@@ -152,7 +152,7 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 ```
 
-## 장면 그림
+## Scene 그림
 
 [Scene v0](docs/img/scene_v0.png) 와 [위 카메라 영상](docs/img/scene_v0_top.png) 은 [scripts/render_scene.py](scripts/render_scene.py) 로 그렸습니다. 아래 명령은 두 그림을 다시 그려 덮어씁니다.
 
@@ -161,7 +161,7 @@ uv run python scripts/render_scene.py
 uv run python scripts/render_scene.py --key standby --camera top --width 640 --height 480 --out docs/img/scene_v0_top.png
 ```
 
-다시 그리면 같은 장면이라도 화소 값이 조금 달라질 수 있습니다.
+다시 그리면 같은 Scene이라도 화소 값이 조금 달라질 수 있습니다.
 
 ## 아직 없는 것
 

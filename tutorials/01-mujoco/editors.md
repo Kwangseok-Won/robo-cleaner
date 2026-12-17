@@ -14,7 +14,7 @@
 
 ## 2. MJCF 스키마 연결
 
-저장소 루트를 열면 [작업 영역 설정](../../.vscode/settings.json) 이 적용됩니다. XML 확장을 설치했다면 [진자](pendulum.xml) 와 [책상 장면](../../scenes/desk_v0.xml) 에서 바로 자동완성을 확인하세요.
+저장소 루트를 열면 [작업 영역 설정](../../.vscode/settings.json) 이 적용됩니다. XML 확장을 설치했다면 [진자](pendulum.xml) 와 [책상 Scene](../../scenes/desk_v0.xml) 에서 바로 자동완성을 확인하세요.
 
 | 설정 | 적용 대상 | 역할 |
 | --- | --- | --- |
