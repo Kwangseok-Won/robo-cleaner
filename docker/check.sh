@@ -36,6 +36,7 @@ uv run --locked ruff check --no-cache .
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py
+uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py

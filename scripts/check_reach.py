@@ -5,7 +5,7 @@ downward gripper pose on the ready branch, not collisions, paths or grasps.
 """
 
 import math
-from itertools import combinations
+from itertools import combinations, product
 
 import mujoco as mj
 import numpy as np
@@ -113,6 +113,45 @@ def ray(angle):
     return np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
 
 
+def reach_targets(arm):
+    """Return the 21 independent sites and their heights from the initial pose."""
+    data = arm.data
+    blocks = {name: data.body(name).xpos.copy() for name in sorted(EXPECTED_BLOCKS)}
+    targets = {b: (xyz[:2], (xyz[2], HOVER)) for b, xyz in blocks.items()}
+    for name in EXPECTED_BINS:
+        targets[name] = (data.body(name).xpos[:2].copy(), (HOVER,))
+    # The inner arc omits +/-40 and +/-50 degrees due to bin clearance.
+    for radius, angles in [
+        (INNER, [-30, -20, -10, 0, 10, 20, 30]),
+        (OUTER, [-50, -40, -20, 0, 20, 40, 50]),
+    ]:
+        for angle in angles:
+            xy = arm.axis + radius * ray(angle)
+            targets[f"r={radius:.3f} a={angle:+d}"] = (xy, (0.420, 0.425, HOVER))
+    return targets
+
+
+def check_layout_limits(arm, bins):
+    """Distinguish reach-only landmarks from valid block placements."""
+    for name in EXPECTED_BINS:
+        floor = arm.model.geom(f"{name}_floor")
+        center = arm.data.geom(floor.id).xpos[:2].copy()
+        for signs in product((-1, 1), repeat=2):
+            xy = center + floor.size[:2] * signs
+            if not arm.reaches(xy, HOVER):
+                raise RuntimeError(f"Unreachable floor corner at {xy} for {name}")
+    print("Checked eight bin floor corners at hover height (no reserve required)")
+    for angle in (-50, 50):
+        xy = arm.axis + INNER * ray(angle)
+        distance = gap(xy, bins)
+        if not (arm.reaches(xy, HOVER) and distance < WALL_GAP):
+            raise RuntimeError("Expected reachable but obstructed inner arc ends.")
+        print(f"Excluded r=130 mm a={angle:+d}: bin gap={distance * 1000:.2f} mm")
+
+    if arm.reaches(arm.axis + np.array([0.5, 0]), HOVER):
+        raise RuntimeError("Unexpected solution at r=500 mm.")
+
+
 def main() -> int:
     model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
     arm = DownwardArm(model)
@@ -140,17 +179,8 @@ def main() -> int:
     distance = gap(arm.axis + r * direction, bins)
     print(f"Edge -50 deg at r={r:.6f} m: bin gap={1000 * distance:.3f} mm")
 
-    targets = {b: (xyz[:2], (xyz[2], HOVER)) for b, xyz in blocks.items()}
-    for name in EXPECTED_BINS:
-        targets[name] = (data.body(name).xpos[:2].copy(), (HOVER,))
-    # The inner arc omits +/-40 and +/-50 degrees due to bin clearance.
-    for radius, angles in [
-        (INNER, [-30, -20, -10, 0, 10, 20, 30]),
-        (OUTER, [-50, -40, -20, 0, 20, 40, 50]),
-    ]:
-        for angle in angles:
-            xy = arm.axis + radius * ray(angle)
-            targets[f"r={radius:.3f} a={angle:+d}"] = (xy, (0.420, 0.425, HOVER))
+    targets = reach_targets(arm)
+    check_layout_limits(arm, bins)
 
     for z, deg in [(0.425, 0), (HOVER, 0), (HOVER, 60), (0.48, 0), (0.48, 60)]:
         inner, outer = arm.span(z, math.radians(deg))
@@ -174,6 +204,7 @@ def main() -> int:
         print(
             "PASS" if ok else "FAIL",
             f"{name:15} r={radius:.4f} m {room=} {pose=} {reserve=}",
+            f"xy=({xy[0]:.6f}, {xy[1]:.6f}) m",
         )
 
     print(f"Downward reach at roll=0: {passed}/{len(targets)}")

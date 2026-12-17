@@ -9,6 +9,7 @@
 !scripts/fetch_model.py
 !scripts/check_scene.py
 !scripts/check_reach.py
+!scripts/check_jaw_clearance.py
 !scripts/pick_poc.py
 !scripts/check_drive.py
 !scripts/check_sensors.py
