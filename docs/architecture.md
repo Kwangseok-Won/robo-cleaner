@@ -1,6 +1,6 @@
 # D06 시스템 구조 · 책상 정리 로봇팔
 
-D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.7 · 관련 R-01–R-07
+D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.8 · 관련 R-01–R-07
 
 [4일차 원안 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [요구사항 D03](requirements.md) · [소프트웨어 구조](software.md) · [테스트 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](behavior.md) · [안전 개념 D08](risk.md)
 
@@ -14,6 +14,10 @@ D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 �
 ## 관계도
 
 그림의 번호는 아래 [인터페이스 표](#인터페이스-표)와 같습니다. 양쪽에 화살표가 있으면 요청과 응답을 함께 표시한 것입니다. ③은 `task`가 보내는 목표이고 ④는 `arm`이 돌려주는 결과입니다. ⑧의 실제 좌표는 판정기만 받습니다.
+
+<table>
+<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/architecture.png">관계도 PNG 열기</a></th></tr>
+<tr><td>
 
 ```mermaid
 flowchart TD
@@ -33,6 +37,13 @@ flowchart TD
     judge -->|"⑨ 한 에피소드의 결과"| logger["logger"]
     events["각 모듈"] -->|"⑨ 사건·사유"| logger
 ```
+
+</td><td>
+
+[![시뮬레이터, 인식, 상태 머신, 팔, 판정기와 기록 노드가 주고받는 값과 방향(①–⑨)](img/architecture.png)](img/architecture.png)
+
+</td></tr>
+</table>
 
 ①에서 `task`는 팔이 빈손으로 대기 자세에 도착했는지 확인한 뒤 `simulator`에 `capture`를 요청합니다. `simulator`는 처리 여부와 사유를 `task`에 응답하고, 사진은 별도 토픽으로 `perception`에 보냅니다. 영상을 받는 `perception`이 컬러·깊이·카메라 정보의 시각이 모두 같은지 검사합니다. 하나라도 빠지거나 시각이 어긋나면 오류를 기록하고 그 촬영의 ② 목록을 발행하지 않습니다. 정상 목록에는 촬영 시각을 그대로 붙입니다. 물건이 하나도 보이지 않아도 빈 목록을 발행합니다. 한 번에 한 건만 요청하고, `task`는 성공 응답과 새 목록을 모두 받은 뒤 선택합니다. 앞선 촬영의 목록이나 시각이 서로 다른 영상은 쓰지 않습니다.
 
