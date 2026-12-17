@@ -6,6 +6,7 @@ import mujoco as mj
 import numpy as np
 from check_reach import DownwardArm, reach_targets
 from check_scene import ARM_JOINTS
+from numpy.typing import NDArray
 
 SCENE = Path(__file__).resolve().parents[1] / "scenes" / "desk_v0.xml"
 FACTOR = 2.0  # Design assumption for comparison, not a measured safety factor.
@@ -45,14 +46,16 @@ def front_edge(model: mj.MjModel, data: mj.MjData) -> float:
     return float(data.geom_xpos[geom, 0] + (vertices @ x_axis).max())
 
 
-def arm_load(model, data, payload):
+def arm_load(model: mj.MjModel, data: mj.MjData, payload: float) -> NDArray[np.float64]:
     """Return joint torques compensating gravity for a tip point load."""
     jac = np.zeros((3, model.nv))
     mj.mj_jacSite(model, data, jac, None, model.site("gripperframe").id)
     return data.qfrc_bias + payload * -model.opt.gravity[2] * jac[2]
 
 
-def check_targets(model, payload, horizontal_load):
+def check_targets(
+    model: mj.MjModel, payload: float, horizontal_load: NDArray[np.float64]
+) -> None:
     """Compare all day 6 target heights and the horizontal reference posture."""
     arm = DownwardArm(model)
     targets = reach_targets(arm)
