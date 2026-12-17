@@ -17,7 +17,7 @@
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.4 | [functions.md](functions.md), [function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.3 | [concept.md](concept.md) | R-01, R-03, R-05 |
 | 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 미정 | 작성 | v0.1 | [env.md](env.md) | 없음 |
-| 없음 | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.2 | [mechanism.md](mechanism.md), [도달 확인 그림](img/reach.png) | R-01, R-02, R-03, R-05, R-07 |
+| 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.2 | [mechanism.md](mechanism.md), [도달 확인 그림](img/reach.png) | R-01, R-02, R-03, R-05, R-07 |
 | 없음 | 구동과 전원 검토, 부품표 | Drives, Power and BOM | 03 | 시뮬레이션 | 미정 | 초안 | v0.1 | [drive.md](drive.md) | R-01, R-05 |
 | 없음 | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.1 | [sensor.md](sensor.md) | R-01–R-07 |
 | 없음 | 동작 설계 | Motion Design | 03 | 시뮬레이션 | 개발·QA | 초안 | v0.1 | [motion.md](motion.md) | R-01–R-07 |
