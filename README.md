@@ -61,6 +61,7 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | [tests/](tests/) | [test_judge.py](tests/test_judge.py) 에 3일차 판정 테스트가 9개 있습니다. |
 | [docs/](docs/) | [일차별 산출물](docs/register.md) |
 | [docs/img/](docs/img/) | [Scene v0](docs/img/scene_v0.png), [위 카메라 영상](docs/img/scene_v0_top.png), [기능 블록도](docs/img/function_blocks.svg) |
+| [static/](static/) | [팀 차터](docs/charter.md#참고한-교안), [산출물 목록](docs/register.md#참고한-교안), [문제 정의](docs/problem.md#참고한-교안), [요구사항](docs/requirements.md#참고한-교안), [장면 구성표](docs/scene.md#참고한-교안) 에서 참고한 교안 그림 |
 | [logs/](logs/) | 05 스테이지부터 실행 기록을 남깁니다. |
 | [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />장면을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li></ul> |
 | `.menagerie/` | 받은 로봇 모델은 [.gitignore](.gitignore) 로 제외합니다. |
