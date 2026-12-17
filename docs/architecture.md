@@ -13,25 +13,23 @@
 
 ## 관계도
 
-그림의 번호는 아래 [인터페이스 표](#인터페이스-표)와 같습니다. ⑧의 실제 좌표는 판정기만 받습니다.
+그림의 번호는 아래 [인터페이스 표](#인터페이스-표)와 같습니다. 양쪽에 화살표가 있으면 요청과 응답을 함께 표시한 것입니다. ③은 `task`가 보내는 목표이고 ④는 `arm`이 돌려주는 결과입니다. ⑧의 실제 좌표는 판정기만 받습니다.
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph simulator
-        scene["desk_v0.xml · SO-101"] -->|"⑥ 영상·관절 상태·시각"| sensor["top 카메라 · 관절 상태"]
+        scene["SO-101"] -->|"⑥ 상태"| sensor["카메라·관절"]
     end
-    task["task · 상태 머신"] -->|"① capture 요청"| sensor
-    sensor -->|"① 촬영 처리 결과"| task
-    sensor -->|"① 같은 시각의 컬러·깊이·카메라 정보"| perception["perception"]
+    task["task"] -->|"① 촬영 요청"| sensor
+    sensor -->|"① 촬영 응답"| task
+    sensor -->|"① 영상"| perception["perception"]
     perception -->|"② 물건 목록"| task
-    task -->|"③ 작업 목표·복귀·중단"| arm["arm · 경로 검사와 매 주기 감시"]
-    arm -->|"④ 남은 거리·이동 결과·집기 상태"| task
+    task <-->|"③ 목표·④ 결과"| arm["arm"]
     arm -->|"⑤ 관절 명령"| scene
-    sensor -->|"⑦ 관절 각도·각속도·토크"| arm
-    scene -->|"⑧ 초기·매 물리 스텝의 실제 위치"| judge["episode_judge"]
-    scene -->|"⑧ 명령 단절 시 정지 알림"| task
-    task -->|"⑧ 종료 요청·집기 기록"| judge
-    judge -->|"⑧ 처리 결과"| task
+    sensor -->|"⑦ 관절 상태"| arm
+    scene -->|"⑧ 판정 표본"| judge["episode_judge"]
+    scene -->|"⑧ 정지 알림"| task
+    task <-->|"⑧ 종료 요청·응답"| judge
     judge -->|"⑨ 한 판의 결과"| logger["logger"]
     events["각 모듈"] -->|"⑨ 사건·사유"| logger
 ```
