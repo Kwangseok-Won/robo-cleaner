@@ -1,6 +1,6 @@
 # 부품표 · 책상 정리 로봇팔
 
-03 Design ⑥ · 7일차 · PM 작성 · 검토 미정 · 상태 초안 · v0.1 · 관련 R-01, R-05, R-07
+03 Design ⑥ · 7일차 · PM 작성 · 검토 미정 · 상태 작성 · v0.2 · 관련 R-01, R-05, R-07
 
 부품표(bill of materials, BOM)는 [장면 D07](scene.md)과 [구동·전원 검토](drive.md), [센서 설계](sensors.md)를 연결합니다. 7일차 교안 19쪽의 다섯 칸을 따랐습니다. 팔 한 대를 기준으로 합니다.
 
@@ -13,7 +13,7 @@
 | 책상 고정용 클램프 | 고정점과 허용 모멘트 미정 | 2개 | 받침을 월드에 고정 | [고정 근거](drive.md#받침을-고정하는-이유), [원 부품표](https://github.com/TheRobotStudio/SO-ARM100/blob/141aea7bcac2744d92998e30268c413202a56f96/README.md#L94-L104) |
 | 위 카메라 | 세로 화각 50°, 640 × 480픽셀 후보 | 1대 | `top` | [센서](sensors.md) |
 | 손목 카메라 | 세로 화각 61°, 보조 후보 | 1대 | `wrist_cam` | [센서](sensors.md) |
-| 시험용 블록 | 각 0.1kg, 빨강 2개와 초록 2개, 파랑 1개 | 5개 | `block_red_*`, `block_green_*`, `block_blue_0` | [장면](scene.md#구성표) |
+| 테스트용 블록 | 각 0.1kg, 빨강 2개와 초록 2개, 파랑 1개 | 5개 | `block_red_*`, `block_green_*`, `block_blue_0` | [장면](scene.md#구성표) |
 | 수납장 | 안쪽 11 × 11cm, 벽 높이 3cm | 2개 | `bin_red`, `bin_green` | [장면](scene.md#구성표) |
 | 책상 | 윗면 90 × 100cm, 높이 0.40m | 1개 | `desk` | [장면](scene.md#구성표) |
 

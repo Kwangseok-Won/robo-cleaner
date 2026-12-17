@@ -1,6 +1,6 @@
 # 센서 설계 · 언제 찍고 무엇을 읽을까
 
-03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.2 · 관련 R-01–R-07
+03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.3 · 관련 R-01–R-07
 
 [요구사항 D03](requirements.md) · [4일차 시스템 구조 D06·안전 개념 D08](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [장면 D07](scene.md) · [기능 분해](functions.md) · [부품표](bom.md)
 
@@ -49,4 +49,4 @@ uv run --locked python scripts/check_sensors.py
 
 [검사 코드](../scripts/check_sensors.py)는 두 시작 자세에서 각 윗면이 화면 안에 들어오는지 검사합니다. 윗면에 해당하는 픽셀 중심마다 [광선 검사](https://mujoco.readthedocs.io/en/4.1.0/APIreference/APIfunctions.html#mj-multiray)를 실행합니다. 표의 비율은 그중 광선이 해당 물체에 먼저 닿는 비율입니다. 빈 수납장 안쪽 바닥은 자체 벽에 가려 두 자세에서 각각 96.59% 보입니다.
 
-확인 그림은 [대기 자세의 위 카메라 영상](img/scene_v0_top.png)입니다. 손목 카메라의 시야는 아직 검증하지 않았습니다. 무작위 배치, 물건을 놓은 뒤의 가림, 색 구분과 깊이 잡음에 따른 실제 인식 오차는 별도 시험이 필요합니다. T-01부터 T-08까지의 결과에는 포함하지 않습니다.
+확인 그림은 [대기 자세의 위 카메라 영상](img/scene_v0_top.png)입니다. 손목 카메라의 시야는 아직 검증하지 않았습니다. 무작위 배치, 물건을 놓은 뒤의 가림, 색 구분과 깊이 잡음에 따른 실제 인식 오차는 별도 테스트가 필요합니다. T-01부터 T-08까지의 결과에는 포함하지 않습니다.

@@ -1,6 +1,6 @@
 # 기구 설계 · 어느 자리에서 블록을 들어 올릴 수 있나
 
-03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.2 · 관련 R-01, R-02, R-03, R-05, R-07
+03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.3 · 관련 R-01, R-02, R-03, R-05, R-07
 
 [개념 설계](concept.md) · [6일차 장면 구성표 D07](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) · [요구사항 D03](requirements.md)
 
@@ -117,4 +117,4 @@ uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 ```
 
-이 결과만으로 카메라로 찾은 네 물건을 연달아 정리할 수 있는지와 한 판에 걸리는 시간은 알 수 없습니다. T-01–T-08은 미실시입니다.
+이 결과만으로 카메라로 찾은 네 물건을 연달아 정리할 수 있는지와 한 에피소드에 걸리는 시간은 알 수 없습니다. T-01–T-08은 미실시입니다.
