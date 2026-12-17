@@ -166,6 +166,13 @@ def main():
     min_z = tip[2]
     clearance = np.inf
     held = 0
+    # Count clamped torques for each integration step, including the gripper.
+    limits = model.actuator_forcerange
+    np.testing.assert_equal(model.actuator_forcelimited, 1)
+    simultaneous = np.zeros(model.nu + 1, dtype=int)
+    peak_speed = np.zeros(model.nu)
+    peak_axes = []
+    peak_stage = None
     for stage, duration, goal in targets:
         start = data.ctrl.copy()
         cycles = round(duration / PERIOD)
@@ -174,6 +181,17 @@ def main():
             data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
             for _ in range(steps):
                 mj.mj_step(model, data)
+                # With implicitfast, read the applied torques before mj_forward
+                # recomputes them for the next state.
+                saturated = np.any(data.actuator_force[:, None] == limits, axis=1)
+                count = int(saturated.sum())
+                simultaneous[count] += 1
+                if count > len(peak_axes):
+                    peak_stage = stage
+                    peak_axes = [
+                        model.actuator(i).name for i in np.flatnonzero(saturated)
+                    ]
+                peak_speed = np.maximum(peak_speed, np.abs(data.qvel[: model.nu]))
                 mj.mj_forward(model, data)
                 if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < DESK_TOP:
                     raise RuntimeError(
@@ -204,6 +222,12 @@ def main():
         velocity[3:]
     ) * np.linalg.norm(size)
     drift = np.linalg.norm(blue - blue_start)
+    print(f"Peak joint speeds (rad/s): {peak_speed.round(4)}")
+    print(
+        f"Peak simultaneous torque limits: {len(peak_axes)} axes, "
+        f"{simultaneous[len(peak_axes)]}/{simultaneous.sum()} steps, "
+        f"first in {peak_stage}: {', '.join(peak_axes)}"
+    )
     print(f"carry: {held} steps with both jaws, above wall {clearance * 1000:.2f} mm")
     print(f"tip: min z={min_z:.5f} m, max r={max_r:.5f} m")
     print(f"blue drift={drift * 1000:.3f} mm, red speed bound={speed:.2e} m/s")
