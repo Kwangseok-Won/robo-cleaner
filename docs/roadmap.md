@@ -20,7 +20,7 @@
 
 | 단계 | 희망 구현 | 더해지는 것 | 필요한 것 |
 | --- | --- | --- | --- |
-| 1 | "책상 위에 robot arm을 놔두고 있으면 자동으로 물건 정리 (Pick and Place)" | 물건 찾기, 집고 놓기, 상태 기계, 판정 | 3장 기구학, 4장 MuJoCo. 교재 9장 비전. [원고 15장 매니퓰레이션](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)과 [21장 책상 정리](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md) |
+| 1 | "책상 위에 robot arm을 놔두고 있으면 자동으로 물건 정리 (Pick and Place)" | 물건 찾기, 집고 놓기, 상태 머신, 판정 | 3장 기구학, 4장 MuJoCo. 교재 9장 비전. [원고 15장 매니퓰레이션](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)과 [21장 책상 정리](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md) |
 | 2 | "바퀴 장착 (3륜, 4륜, 무한궤도 등), 바퀴가 끼어서 움직이지 못 하면 robot arm으로 지형 극복 - 벽 밀기 등" | 이동 바닥, 주행, 끼임 알아차리기, 팔로 밀어 벗어나기 | [원고 14장 내비게이션](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md). [14.1절이 차동 구동](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#141-차동-구동-바퀴-두-개로-움직이는-법)을, [14.7절이 막혔을 때의 복구 행동](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#147-막혔을-때-도착-판정과-복구-행동)을 다룹니다. 4장 18차시의 팔로 상자 밀기 |
 | 3-1 | "집에 풀어놓으면 자동으로 신발장 정리" | 집 안 지도와 위치 찾기, 바닥의 물건 집기, 선반에 놓기 | [원고 11장 SLAM](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/11-slam.md), [13장 경로 계획](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/13-path-planning.md), [14장 내비게이션](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md). 예시안 C(바닥 물건 줍기)와 예시안 A(선반에 놓기) |
 | 3-2 | "심부름 기능 - 리모컨을 사람에게 가져다 주는 task 등" | 사람 찾기, 물건 건네기, 말로 받은 지시 알아듣기 | 교재 10장 사람 자세. [원고 19장](https://github.com/playideas/python-book/blob/main/manuscript-vol3/chapters/19-foundation-models.md) 언어 지시(수업 전) |
@@ -29,7 +29,7 @@
 ## 1단계에서 미리 해 둔 것
 
 - 물건 위치를 월드 좌표계 기준으로 주고받습니다. 받침이 움직여도 인터페이스가 그대로입니다.
-- 상태 기계는 작업 목표와 대기 자세 복귀를 요청하고, 팔 관절 각도 계산은 `arm`에 맡깁니다.
+- 상태 머신은 작업 목표와 대기 자세 복귀를 요청하고, 팔 관절 각도 계산은 `arm`에 맡깁니다.
 - 이동 바닥의 자리를 속도 명령(`cmd_vel`)으로 남겨 두었습니다.
 - 팔을 편 채로는 이동하지 않는다는 규칙을 2단계 몫으로 적어 두었습니다.
 
