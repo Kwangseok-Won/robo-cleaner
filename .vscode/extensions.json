@@ -10,11 +10,11 @@
         "cardinal90.multi-cursor-case-preserve",
         "christian-kohler.path-intellisense",
         "esbenp.prettier-vscode",
-        "redhat.vscode-xml",
         "charliermarsh.ruff",
         "sonarsource.sonarlint-vscode",
         "tombi-toml.tombi",
         "astral-sh.ty",
-        "pflannery.vscode-versionlens"
+        "pflannery.vscode-versionlens",
+        "redhat.vscode-xml"
     ]
 }
