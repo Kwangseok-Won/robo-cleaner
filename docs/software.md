@@ -1,8 +1,8 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 9일차 · 개발 작성 · 팀 전원 검토 · 상태 초안 · v0.1 · 관련 R-01–R-07
+03 Design ⑦⑨ · D06 갱신 · 9일차 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-01–R-07
 
-[시스템 구조](architecture.md) · [전이표](behavior.md#전이표) · [시험 목록](tests.md) · [개발 기준](wbs.md#개발-기준)
+[시스템 구조](architecture.md) · [전이표](behavior.md#전이표) · [테스트 목록](tests.md) · [개발 기준](wbs.md#개발-기준)
 
 **카메라 영상 → 인식 → 상태 머신 → 이동·그리퍼 → MuJoCo → 관절 상태 → 이동·그리퍼** 순으로 한 동작을 만듭니다. 이동 결과는 상태 머신으로 돌아옵니다. 판정기는 이 흐름 밖에서 블록의 실제 좌표를 받습니다.
 
@@ -12,26 +12,26 @@
 
 | 맡은 일 | 파일과 함수 | 입력 → 출력 | 근거 |
 | --- | --- | --- | --- |
-| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 판 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 장면](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
+| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 에피소드 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 장면](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
 | 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상, 깊이(m), 카메라 정보 | [센서 설계](sensors.md) |
 | 인식과 추적 | `perception.py`<br />`detect(frame, camera_pose)`<br />`track(previous, detections)` | ① 영상·카메라 정보와 자세 → 색, 중심과 크기(m), 긴 변의 방향(rad)<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [D08](risk.md) |
 | 상태 머신 | `fsm.py`<br />`next_state(state, history, observation, elapsed)` | 현재 상태·시도 이력, ① 응답·② 목록·④ 결과·⑧ 정지 알림·⑧ 종료 응답(처리 여부와 사유) 중 도착한 관측, 경과 시간(s)과 응답 대기 시간 초과 여부 → 다음 상태, 갱신한 이력, 촬영·작업·복귀·정지·종료 중 필요한 동작과 ⑨ 사건 | [동작 설계](behavior.md) |
-| 경로 선택 | `arm.py`<br />`plan(goal, objects, joints)` | ③ 추적 이름·목표 위치(m)·턱 방향과 집게 각(rad) 또는 복귀 지시, 주변 물건 목록, ⑦ 관절 상태 → 관절 경로(rad) 또는 거절 사유 | [기구 설계](mechanism.md) · [턱 방향](behavior.md#어느-변을-잡을까) |
+| 경로 선택 | `arm.py`<br />`plan(goal, objects, joints)` | ③ 작업 목표와 주변 물건 목록 또는 복귀 지시, ⑦ 관절 상태 → 관절 경로(rad) 또는 거절 사유<br />작업 목표에는 추적 이름, 목표 위치(m), 턱 방향과 집게 각(rad), 놓을 때의 손끝 위치(m)와 턱 방향(rad)을 담습니다. | [기구 설계](mechanism.md) · [턱 방향](behavior.md#어느-변을-잡을까) |
 | 이동과 집기 | `arm.py`<br />`control(path, joints, limits)` | 경로, ⑦ 관절 상태와 속도 한계(rad/s) → ⑤ 시각(s)과 목표각(rad), ④ 남은 거리(m)·도착 여부·집기 상태와 중단 사유 | [구동 검토](drive.md) · [센서 설계](sensors.md) |
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 대기·정지 판정 | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
-| 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 실제 중심(m)과 회전(단위 쿼터니언) → 해당 판의 표본과 낙하 이력 갱신<br />판 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
+| 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 실제 중심(m)과 회전(단위 쿼터니언) → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
 | Must 판정 | [src/judge.py](../src/judge.py)<br />`judge_episode(targets, placed, dropped, elapsed_s)` | 정리 규칙과 실제 배치, 낙하한 블록 수와 경과 시간(s) → R-01부터 R-03까지 모두 만족하면 `True` | [D03 판정 함수](requirements.md#판정-함수) |
-| 기록 | `logger.py`<br />`write_event(event)`<br />`write_result(result)` | ⑨ 판 번호·시각(s)·사건 → JSON 한 줄<br />판 번호와 결과 → `logs/results.csv`에 판마다 한 행 | [D03 R-06](requirements.md#테스트) |
+| 기록 | `logger.py`<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·시각(s)·사건 → JSON 한 줄<br />에피소드 번호와 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) |
 
-## 한 판에서 지킬 약속
+## 한 에피소드에서 지킬 약속
 
-- `simulator`만 [desk_v0.xml](../scenes/desk_v0.xml)의 시뮬레이션 데이터(`MjData`)를 가지고 `mj_step`을 부릅니다. `reset`은 판을 시작할 때만 부릅니다. 재촬영할 때는 빈손으로 대기 자세로 돌아갑니다.
+- `simulator`만 [desk_v0.xml](../scenes/desk_v0.xml)의 시뮬레이션 데이터(`MjData`)를 가지고 `mj_step`을 부릅니다. `reset`은 에피소드를 시작할 때만 부릅니다. 재촬영할 때는 빈손으로 대기 자세로 돌아갑니다.
 - `advance`는 한 제어 주기(잠정 0.02초)를 물리 스텝(0.005초) 네 번으로 나눕니다. 매 스텝의 ⑧ 표본은 판정기로만 보냅니다. ⑦ 관절 상태에는 시각, 관절각(rad), 각속도(rad/s), 구동기 토크(N·m)가 있습니다.
 - `arm`은 경로를 정할 때와 매 제어 주기에 작업 영역을 검사합니다. 이동 도중 정지 요청을 받으면 경로 진행을 멈추고 집게 상태를 유지합니다. `simulator`는 올바른 명령이 오지 않으면 벽시계로 재전송 시점과 중단 시점을 확인합니다. `task`는 [전이표의 중단 조건](behavior.md#전이표)을 일반 전이보다 먼저 봅니다.
-- 사진의 시각이 맞지 않으면 목록을 보내지 않습니다. 정상 사진에서 물건을 못 찾으면 빈 목록을 보냅니다. 집기 상태도 쥠, 빈손, 불명을 구분합니다. 집기 판별 문턱과 속도 한계는 [남은 검토 항목](architecture.md#정하지-못한-것)입니다.
+- 사진의 시각이 맞지 않으면 목록을 보내지 않습니다. 정상 사진에서 물건을 못 찾으면 빈 목록을 보냅니다. 물건을 찾고도 식별하지 못하면 [②의 물건 목록](architecture.md#인터페이스-표)에서 그 물건의 추적 이름만 비웁니다. 집기 상태도 쥠, 빈손, 불명을 구분합니다. 집기 판별 문턱과 속도 한계는 [남은 검토 항목](architecture.md#정하지-못한-것)입니다.
 - `FINISH`에서 `next_state`는 ⑧의 `success=true`를 받으면 종료 처리를 마칩니다. `success=false`나 응답 대기 시간 초과 시 이력에 재전송 여부를 확인합니다. 같은 종료 요청을 한 번만 재전송하고, 다시 실패하면 ⑨에 처리 오류를 남기고 끝냅니다. [종료 요청 처리](architecture.md#판정과-기록이-듣는-법) 중에는 새 이동이나 물리 스텝을 요구하지 않습니다.
 - 모듈은 표에 정한 값만 주고받습니다. 함수 설명(docstring)에 입출력, 단위와 근거를 씁니다. 좌표는 월드 좌표계 기준입니다.
 
 ## 누가 검토하나
 
-팀에서 함수 이름과 입출력을 정하고, QA가 [단위·전이 시험](tests.md)을 먼저 씁니다. 개발 담당은 함수 이름·인자와 단위가 표와 일치하는지 확인합니다. 9일차에는 빈 함수 틀까지 검토할 수 있습니다. 실제 구현과 시험 결과는 [개발 계획](wbs.md)에 따라 따로 기록합니다.
+팀에서 함수 이름과 입출력을 정하고, QA가 [단위·전이 테스트](tests.md)을 먼저 씁니다. 개발 담당은 함수 이름·인자와 단위가 표와 일치하는지 확인합니다. 9일차에는 빈 함수 틀까지 검토할 수 있습니다. 실제 구현과 테스트 결과는 [개발 계획](wbs.md)에 따라 따로 기록합니다.

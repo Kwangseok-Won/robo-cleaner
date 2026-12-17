@@ -30,7 +30,7 @@ MuJoCo로 시뮬레이션합니다.
 
 구상한 여러 단계 가운데 1단계입니다.
 
-## 이 초안이 정한 범위
+## 1단계 범위
 
 개발 단계 1만 끝까지 풀어 썼습니다
 - 책상 위에 Robot Arm을 배치하여 Pick and Place.
@@ -40,6 +40,8 @@ MuJoCo + ROS 2 를 사용합니다.
 [docs/architecture.md](docs/architecture.md) 에 ROS 2 노드 설계를 서술해 놓았습니다.
 
 ## MuJoCo 자습서
+
+`tutorials/`는 혼자 코드를 실행하고 결과를 확인하는 개인 실습용입니다.
 
 [자습서 목차와 설치 방법](tutorials/README.md)에서 시작하세요. 자유 낙하부터 SO-101 장면의 병렬 시뮬레이션, Gymnasium의 종료 조건, Fetch 로봇의 목표 도달까지 CPU에서 실습할 수 있습니다.
 로컬 NVIDIA GPU로 실습하려면 [2장의 CUDA 실행 방법](tutorials/02-warp/README.md)을 참고하세요.
@@ -98,25 +100,25 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | 6 | 기구 설계, D07 배치 조건 | [도달·간섭 검사와 집기 실험](docs/mechanism.md), [도달 확인 그림](docs/img/reach.png), [장면 v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
 | 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensors.md), [부품표](docs/bom.md), [장면 구성표](docs/scene.md), [당시 장면 v0.3](https://github.com/Kwangseok-Won/robo-cleaner/blob/40e4f7aeb50eb1f951e01bf768a9596e8e1d5bb7/docs/scene.md) |
 | 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/behavior.md), [위험과 대책](docs/risk.md), [프로젝트 위험 목록](docs/plan.md) |
-| 9 | D06 개정, D04 시험 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [모듈과 함수](docs/software.md), [시험과 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
+| 9 | D06 개정, D04 테스트 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [모듈과 함수](docs/software.md), [테스트와 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
 
 교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
 
 ## 문제에서 개념까지 이어지는 줄
 
-문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 같은 S 번호라도 D08은 안전 항목, D04는 상태 전이 시험을 가리킵니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
+문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 같은 S 번호라도 D08은 안전 항목, D04는 상태 전이 테스트를 가리킵니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
 
 | D01 문제 정의서의 말 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 개념 설계의 기준 |
 | --- | --- | --- | --- | --- | --- | --- |
 | "종류에 맞는 수납장에" | R-01 | T-01, T-02 | ①, ②, ③, ⑥, ⑧ | | F-01, F-02, F-04, F-06, F-07 | 기준으로 썼습니다 |
 | "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 | F-04, F-05, F-07 | |
 | "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 | F-03, F-05, F-07 | 기준으로 썼습니다 |
-| (실패해도 episode를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
+| (실패해도 에피소드를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
 | (안전) | R-05 | T-06 | ③, ④, ⑤, ⑦, ⑧ | S-01, S-03 | F-09 | 기준으로 썼습니다 |
-| (여러 episode의 기록) | R-06 | T-07 | ⑧, ⑨ | | F-10 | |
+| (여러 에피소드의 기록) | R-06 | T-07 | ⑧, ⑨ | | F-10 | |
 | "그대로 둡니다" | R-07 | T-08 | ②, ③, ⑧, ⑨ | S-05 | F-01, F-02, F-07 | |
 
-(실패해도 episode를 끝냄), (안전), (여러 episode의 기록)은 문제 정의서에 글자 그대로는 없는 것입니다.
+(실패해도 에피소드를 끝냄), (안전), (여러 에피소드의 기록)은 문제 정의서에 글자 그대로는 없는 것입니다.
 
 개념 설계는 R-01, R-03, R-05로 형태 후보 셋을 비교했고, 책상 위에 고정한 SO-101(관절 5개와 그리퍼)을 골랐습니다.
 
@@ -140,7 +142,7 @@ uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 
 * [출력값 `5 0.5`](docs/scene.md#확인-코드-기대값) 는 블록 5개와 질량의 합 0.5kg을 뜻합니다.
 
-장면을 준비했다면 6–7일차 실험을 화면 없이 실행할 수 있습니다. [시험 목록](docs/tests.md)에 각 명령으로 확인하는 범위를 적었습니다.
+장면을 준비했다면 6–7일차 실험을 화면 없이 실행할 수 있습니다. [테스트 목록](docs/tests.md)에 각 명령으로 확인하는 범위를 적었습니다.
 
 ```bash
 uv run --locked python scripts/check_reach.py
@@ -168,4 +170,4 @@ uv run python scripts/render_scene.py --key standby --camera top --width 640 --h
   - 노드는 [docs/architecture.md](docs/architecture.md)에 설계만 있습니다.
 - 5일차 교안 21쪽의 요청 예가 말하는 `docs/functions.png`는 없습니다. 기능 블록도는 SVG 파일 `docs/img/function_blocks.svg`로 그렸습니다.
 - 과정의 개발 환경 표를 아직 확인하지 못했습니다. [docs/env.md](docs/env.md)에는 5일차 교안 22쪽의 예시문과 이 저장소의 값을 나란히 적었습니다.
-- [요구사항 시험](docs/requirements.md#테스트) T-01–T-08은 미실시입니다.
+- [요구사항 테스트](docs/requirements.md#테스트) T-01–T-08은 미실시입니다.

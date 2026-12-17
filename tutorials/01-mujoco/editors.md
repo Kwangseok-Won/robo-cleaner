@@ -12,27 +12,29 @@
 
 선택 사항으로 [Robot Preview: URDF, Xacro & MJCF](https://marketplace.visualstudio.com/items?itemName=chenyuting3077.robot-preview-urdf-mjcf)를 설치하면 모델을 3D로 볼 수 있습니다. 이 확장은 URDF 요소와 속성의 자동완성도 지원합니다. MJCF 자동완성은 다음 단계에서 설정하세요.
 
-## 2. MuJoCo 4.1.0 스키마 연결
+## 2. MJCF 스키마 연결
 
 저장소 루트를 열면 [작업 영역 설정](../../.vscode/settings.json) 이 적용됩니다. XML 확장을 설치했다면 [진자](pendulum.xml) 와 [책상 장면](../../scenes/desk_v0.xml) 에서 바로 자동완성을 확인하세요.
 
 | 설정 | 적용 대상 | 역할 |
 | --- | --- | --- |
 | `files.associations` | `*.mjcf`, `*.urdf` | XML 모드로 엽니다. |
-| `xml.fileAssociations` | `pendulum.xml`, `desk_v0.xml` | [MuJoCo 4.1.0의 공식 스키마](https://github.com/google-deepmind/mujoco/blob/4.1.0/src/xml/generated/mjcf.xsd) 로 태그와 속성을 제안하고 검사합니다. |
+| `xml.fileAssociations` | `pendulum.xml`, `desk_v0.xml` | [MuJoCo의 `main` 브랜치에 있는 XSD](https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd) 로 태그와 속성을 제안하고 검사합니다. |
+
+편집기가 참조하는 XSD는 `main` 브랜치가 갱신되면 달라질 수 있습니다. 이 장의 실습에는 [루트의 잠금 파일](../../uv.lock) 에 지정한 MuJoCo 4.1.0을 씁니다. 편집기가 제안한 속성을 설치된 버전에서도 쓸 수 있는지는 아래 3절의 명령으로 확인하세요.
 
 새 MJCF 파일을 만들었다면 `Ctrl+Shift+P`에서 `Preferences: Open Workspace Settings (JSON)`을 실행하세요. `xml.fileAssociations` 배열에 새 항목을 추가하고 `pattern`에 파일명을 적습니다. 예를 들어 `arm.xml`을 연결하려면 마지막 항목 뒤에 쉼표를 찍고 아래 내용을 넣습니다.
 
 ```json
 {
   "pattern": "arm.xml",
-  "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
+  "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd"
 }
 ```
 
 `*.xml` 전체에 MJCF 스키마를 연결하면 ROS의 `package.xml`에도 잘못된 경고가 생깁니다. URDF는 XML 모드로 열고 MJCF 스키마는 연결하지 않습니다.
 
-**오프라인 환경**에서는 인터넷이 되는 곳에서 같은 버전의 XSD를 받아 편집기가 실행되는 컴퓨터에 저장하세요. 예를 들어 WSL의 `/home/me/schemas/mjcf.xsd`에 두었다면 각 항목의 `systemId`를 `file:///home/me/schemas/mjcf.xsd`로 바꿉니다. 이 방법은 외부 스키마 다운로드가 차단된 경우에도 쓸 수 있습니다.
+**오프라인에서 실습하려면** 위 링크에서 XSD를 미리 받아 XML 확장이 실행되는 컴퓨터에 저장하세요. 예를 들어 WSL의 `/home/me/schemas/mjcf.xsd`에 두었다면 각 항목의 `systemId`를 `file:///home/me/schemas/mjcf.xsd`로 바꿉니다. 이 방법은 외부 스키마 다운로드가 차단된 경우에도 쓸 수 있습니다.
 
 ## 3. 직접 확인하기
 
