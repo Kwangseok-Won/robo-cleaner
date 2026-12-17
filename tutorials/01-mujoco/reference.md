@@ -70,10 +70,10 @@
 
 | 태그 | 속성 | 읽는 법 |
 | --- | --- | --- |
-| `<visual>` | — | 장면 전체의 렌더링 설정을 묶습니다. 팔의 `class="visual"`은 별도로 정의한 클래스 이름입니다. |
+| `<visual>` | — | Scene 전체의 렌더링 설정을 묶습니다. 팔의 `class="visual"`은 별도로 정의한 클래스 이름입니다. |
 | `<global>` | `offwidth`, `offheight` | 화면 밖에서 그림을 그릴 OpenGL 버퍼의 폭과 높이입니다. 책상은 960 × 720 픽셀입니다. |
 | `<headlight>` | `ambient`, `diffuse`, `specular` | 카메라를 따라다니는 빛의 주변광, 확산광, 반사광 성분입니다. 각 값은 RGB 세 수입니다. |
-| `<light>` | `pos`, `dir`, `specular` | 장면에 배치한 광원의 위치, 빛을 비출 방향, 반사광 색상입니다. |
+| `<light>` | `pos`, `dir`, `specular` | Scene에 배치한 광원의 위치, 빛을 비출 방향, 반사광 색상입니다. |
 | `<camera>` | `name`, `mode`, `pos`, `quat`, `xyaxes`, `fovy` | `fixed`는 부모 강체에 고정됩니다. 손목이 움직이면 `wrist_cam`도 따라갑니다. 방향은 쿼터니언 또는 오른쪽과 위쪽 축 벡터 두 개로 지정하며 카메라는 로컬 −z축을 봅니다. 예제의 원근 카메라에서 수직 화각 `fovy`는 항상 도(°)입니다. |
 | `<scale>` | `contactwidth`, `contactheight`, `forcewidth` | 접촉점 표시 원기둥의 반지름과 높이, 힘 화살표 반지름을 정합니다. 평균 강체 크기에 곱할 표시 배율입니다. |
 | `<scale>` | `framelength`, `framewidth`, `camera` | 좌표축의 길이와 반지름, 카메라 모형의 표시 배율입니다. 카메라 화각이나 충돌 크기는 바뀌지 않습니다. |

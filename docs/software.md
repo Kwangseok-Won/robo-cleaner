@@ -1,6 +1,6 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 9일차 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-01–R-07
+03 Design ⑦⑨ · D06 갱신 · 9일차 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v0.3 · 관련 R-01–R-07
 
 [시스템 구조](architecture.md) · [전이표](behavior.md#전이표) · [테스트 목록](tests.md) · [개발 기준](wbs.md#개발-기준)
 
@@ -12,7 +12,7 @@
 
 | 맡은 일 | 파일과 함수 | 입력 → 출력 | 근거 |
 | --- | --- | --- | --- |
-| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 에피소드 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 장면](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
+| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 에피소드 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 Scene](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
 | 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상, 깊이(m), 카메라 정보 | [센서 설계](sensors.md) |
 | 인식과 추적 | `perception.py`<br />`detect(frame, camera_pose)`<br />`track(previous, detections)` | ① 영상·카메라 정보와 자세 → 색, 중심과 크기(m), 긴 변의 방향(rad)<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [D08](risk.md) |
 | 상태 머신 | `fsm.py`<br />`next_state(state, history, observation, elapsed)` | 현재 상태·시도 이력, ① 응답·② 목록·④ 결과·⑧ 정지 알림·⑧ 종료 응답(처리 여부와 사유) 중 도착한 관측, 경과 시간(s)과 응답 대기 시간 초과 여부 → 다음 상태, 갱신한 이력, 촬영·작업·복귀·정지·종료 중 필요한 동작과 ⑨ 사건 | [동작 설계](behavior.md) |

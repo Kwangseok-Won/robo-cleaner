@@ -1,6 +1,6 @@
 # Codex와 Claude Code가 한 장씩 이어 쓰는 법
 
-작업 단위는 **디렉터리 하나**입니다. 예제와 설명을 함께 바꾸고 장별 명령으로 결과를 확인합니다. 같은 저장소에서 모델과 기준 장면을 공유하므로 복사본마다 서로 다른 버전을 관리할 필요가 없습니다.
+작업 단위는 **디렉터리 하나**입니다. 예제와 설명을 함께 바꾸고 장별 명령으로 결과를 확인합니다. 같은 저장소에서 모델과 기준 Scene을 공유하므로 복사본마다 서로 다른 버전을 관리할 필요가 없습니다.
 
 ## 작업 시작
 
@@ -24,7 +24,7 @@
 
 ```text
 작업 기준  <브랜치> / <전체 SHA> / <PR 또는 미공유 변경 경로>
-대상       tutorials/02-warp/{README.md,batch.py} · D07의 ready 장면
+대상       tutorials/02-warp/{README.md,batch.py} · D07의 ready Scene
 검증       sh tutorials/check.sh 02 · CPU 2월드 × 20스텝 · 최종 오차 약 0.245 mm
 미검증     CUDA 장치 없음
 다음 작업  GPU에서 sh tutorials/check.sh cuda 실행, 장치와 그래프 사용 여부 확인
@@ -40,4 +40,4 @@ uv run --locked python scripts/check_scene.py
 sh tutorials/check.sh
 ```
 
-장면 검사는 첫 줄 `5 0.5`와 31개 PASS를 확인합니다. GPU에서는 CUDA 검사를 따로 실행합니다. 패키지 버전이나 환경 ID가 바뀌면 해당 장의 실제 출력과 공식 문서를 다시 대조하세요. CPU 실습, GPU 측정, 프로젝트의 T-01–T-08은 별도 결과로 남깁니다.
+Scene 검사는 첫 줄 `5 0.5`와 31개 PASS를 확인합니다. GPU에서는 CUDA 검사를 따로 실행합니다. 패키지 버전이나 환경 ID가 바뀌면 해당 장의 실제 출력과 공식 문서를 다시 대조하세요. CPU 실습, GPU 측정, 프로젝트의 T-01–T-08은 별도 결과로 남깁니다.

@@ -1,6 +1,6 @@
 # 책상 정리 로봇팔 개발 기록
 
-9일차 기준 · 상태 작성 · v0.11
+9일차 기준 · 상태 작성 · v0.12
 
 [산출물 목록](docs/register.md) · [테스트 기록과 남은 테스트](docs/tests.md)
 
@@ -8,7 +8,7 @@
 
 ## 5일차까지의 기준
 
-- [기능 분해](docs/functions.md) v0.6과 [개념 설계](docs/concept.md) v0.5는 당시의 설계와 일정만 담습니다. 손끝이 닿을지 수평 거리로 비교한 단계였습니다. 기능 블록도에서 끝을 뜻하는 흰색 알약 모양은 이미 [PR #12](https://github.com/Kwangseok-Won/robo-cleaner/pull/12)에 반영됐습니다.
+- [기능 분해](docs/functions.md) v0.7과 [개념 설계](docs/concept.md) v0.6은 당시의 설계와 일정만 담습니다. 손끝이 닿을지 수평 거리로 비교한 단계였습니다. 기능 블록도에서 끝을 뜻하는 흰색 알약 모양은 이미 [PR #12](https://github.com/Kwangseok-Won/robo-cleaner/pull/12)에 반영됐습니다.
 - 5일차 문서에서 참조하는 [당시 D03](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/requirements.md)은 높이와 반경으로 작업 영역을 설명했습니다. 문서와 PR의 범위 표기는 GitHub에서 취소선이 생기지 않도록 정리했습니다.
 
 ## 6일차 · 어느 위치에서 집을 수 있나
@@ -32,8 +32,8 @@
 
 - [D06 v0.4](https://github.com/Kwangseok-Won/robo-cleaner/blob/525afc183121aab66c76931b0eeae057c309a2d1/docs/architecture.md)에 판정용 실제 좌표와 제어용 카메라 관측을 구분했습니다. 집기 상태가 불분명하면 판정 불가로 기록합니다. 파랑을 다른 색으로 잘못 알아본 선택도 확인하려고 촬영 시각의 실제 위치와 대조하도록 설계를 보완했습니다.
 - [D06 v0.7](https://github.com/Kwangseok-Won/robo-cleaner/blob/e9958624d1967ee417879961cc899f78d9a061c1/docs/architecture.md)의 인터페이스를 [모듈과 함수](docs/software.md)에 연결했습니다. 물건을 놓치는 순간 손끝이 작업 영역을 벗어나면 먼저 정지합니다.
-- [D04 v0.5](docs/tests.md)에서 기존 U01과 부분 실험 S01–S05의 기록을 따로 두었습니다. 8일차 전이 22행에 테스트 번호를 붙였습니다. 한 행에 중단 사유가 여럿이면 사유마다 따로 테스트합니다. 전이 테스트는 모두 미실시입니다.
-- [D05](docs/wbs.md)에서 먼저 할 일은 모듈 입출력을 대조하고 단위·전이 테스트를 쓰는 일입니다. 그 뒤 W01에서 장면과 시각을 다룹니다. 통합·요구사항·여러 에피소드 비교 테스트와 실물 테스트는 하지 않았습니다.
+- [D04 v0.5](https://github.com/Kwangseok-Won/robo-cleaner/blob/728c5fa4c2ee99796a99b5c43d4184fc60df5d43/docs/tests.md)에서 기존 U01과 부분 실험 S01–S05의 기록을 따로 두었습니다. 8일차 전이 22행에 테스트 번호를 붙였습니다. 한 행에 중단 사유가 여럿이면 사유마다 따로 테스트합니다. 전이 테스트는 모두 미실시입니다.
+- [D05](docs/wbs.md)에서 먼저 할 일은 모듈 입출력을 대조하고 단위·전이 테스트를 쓰는 일입니다. 그 뒤 W01에서 Scene과 시각을 다룹니다. 통합·요구사항·여러 에피소드 비교 테스트와 실물 테스트는 하지 않았습니다.
 - 과정에서 확인할 사항은 별도 D 번호 부여 여부, 환경 표의 양식, 모델을 참조하는 제출 방식, 그림 형식, 개발 기록의 제출 위치입니다. 현재는 원본 모델을 참조하고, 개발 기록은 루트에, 위험 목록은 `docs/plan.md`에, 상세 계획은 `docs/wbs.md`에 둡니다.
 
 ## 9일차 문서 대조
@@ -41,6 +41,7 @@
 - [개정 전 목록](https://github.com/Kwangseok-Won/robo-cleaner/blob/a2dd3cc445d41de053b4ddcc569b2253f1d62eae/docs/register.md)에서 v0.2 이상인 산출물 10개에 초안 표시가 남아 있었습니다. 고친 문서의 상태와 버전을 [목록](docs/register.md)과 [개발 기준](docs/wbs.md#개발-기준)에 맞췄습니다. 개정 전 문서는 각 일차의 근거로 남겼습니다.
 - [D06](docs/architecture.md)의 ②에서 빈 목록과 식별 실패를 구분했습니다. ③은 접근 전에 운반 경로까지 검사할 수 있도록 놓을 자세를 함께 보냅니다. ⑧에서 종료 요청을 다시 보낼 때도 에피소드 번호는 같습니다. [D04](docs/tests.md)에서 코어와 ROS 2로 확인할 조건을 나눴습니다. 모두 설계 단계입니다.
 - [시스템 관계도](docs/architecture.md#관계도)와 [상태 머신 그림](docs/behavior.md#상태-머신-그림)을 Mermaid가 지원되지 않는 환경에서도 볼 수 있도록 원본 옆에 PNG를 놓았습니다. 그림을 고칠 때는 해당 Mermaid 블록에서 PNG를 다시 만듭니다.
+- [Scene 구성표](docs/scene.md)와 관련 문서의 표기를 Scene으로 맞췄습니다. 교재 원고와 예제는 [python-book](https://github.com/Kwangseok-Won/python-book)에서, 서보 사양과 부품표는 [SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100/blob/main/README.md)에서 확인했습니다.
 
 ## 검토에서 바꾼 기준
 
