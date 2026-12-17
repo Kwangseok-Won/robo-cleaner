@@ -1,0 +1,19 @@
+{
+    "cSpell.words": [
+        "Roborock"
+    ],
+    "files.associations": {
+        "*.mjcf": "xml",
+        "*.urdf": "xml"
+    },
+    "xml.fileAssociations": [
+        {
+            "pattern": "desk_v0.xml",
+            "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
+        },
+        {
+            "pattern": "pendulum.xml",
+            "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
+        }
+    ]
+}
