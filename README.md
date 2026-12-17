@@ -81,7 +81,7 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | 5 | docs/functions.md, docs/concept.md, docs/env.md, docs/register.md | [functions.md](docs/functions.md), [기능 블록도](docs/img/function_blocks.svg), [concept.md](docs/concept.md), [env.md](docs/env.md), [당시 목록](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/register.md) |
 | 6 | 기구 설계, D07 배치 조건 | [도달·간섭 검사와 집기 실험](docs/mechanism.md), [도달 확인 그림](docs/img/reach.png), [장면 v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
 | 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensors.md), [부품표](docs/bom.md), [장면 구성표](docs/scene.md), [당시 장면 v0.3](https://github.com/Kwangseok-Won/robo-cleaner/blob/40e4f7aeb50eb1f951e01bf768a9596e8e1d5bb7/docs/scene.md) |
-| 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/motion.md), [위험과 대책](docs/risk.md) |
+| 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/behavior.md), [위험과 대책](docs/risk.md), [프로젝트 위험 목록](docs/plan.md) |
 | 9 | D06 개정, D04 시험 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [시험과 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
 
 교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
