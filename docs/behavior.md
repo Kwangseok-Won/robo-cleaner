@@ -82,7 +82,7 @@ flowchart TD
 ```
 
 ```mermaid
-flowchart TD
+flowchart LR
     SCAN[찾기] -. 14 .-> STOP[정지]
     SELECT[선택] -. 15 .-> STOP
     APPROACH[접근] -. 16 .-> STOP
