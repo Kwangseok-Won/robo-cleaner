@@ -1,6 +1,6 @@
 # 책상 정리 로봇팔 개발 기록
 
-9일차 기준 · 상태 작성 · v0.8
+9일차 기준 · 상태 작성 · v0.9
 
 [산출물 목록](docs/register.md) · [시험 기록과 남은 시험](docs/tests.md)
 
@@ -8,7 +8,7 @@
 
 ## 5일차까지의 기준
 
-- [기능 분해](docs/functions.md) v0.4와 [개념 설계](docs/concept.md) v0.3은 당시의 설계와 일정만 담습니다. 손끝이 닿을지 수평 거리로 비교한 단계였습니다. 기능 블록도에서 끝을 뜻하는 흰색 알약 모양은 이미 [PR #12](https://github.com/Kwangseok-Won/robo-cleaner/pull/12)에 반영됐습니다.
+- [기능 분해](docs/functions.md) v0.5와 [개념 설계](docs/concept.md) v0.4는 당시의 설계와 일정만 담습니다. 손끝이 닿을지 수평 거리로 비교한 단계였습니다. 기능 블록도에서 끝을 뜻하는 흰색 알약 모양은 이미 [PR #12](https://github.com/Kwangseok-Won/robo-cleaner/pull/12)에 반영됐습니다.
 - 5일차 문서에서 참조하는 [당시 D03](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/requirements.md)은 높이와 반경으로 작업 영역을 설명했습니다. 문서와 PR의 범위 표기는 GitHub에서 취소선이 생기지 않도록 정리했습니다.
 
 ## 6일차 · 어느 위치에서 집을 수 있나
