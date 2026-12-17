@@ -14,34 +14,29 @@
 
 ## 2. MuJoCo 4.1.0 스키마 연결
 
-`Ctrl+Shift+P`에서 `Preferences: Open Workspace Settings (JSON)`을 실행하고 아래 설정을 추가하세요. 기존 설정이 있으면 그 안에 키를 합치고, 이미 `xml.fileAssociations`가 있다면 배열에 항목만 추가하세요.
+저장소 루트를 열면 [작업 영역 설정](../../.vscode/settings.json) 이 적용됩니다. XML 확장을 설치했다면 [진자](pendulum.xml) 와 [책상 장면](../../scenes/desk_v0.xml) 에서 바로 자동완성을 확인하세요.
+
+| 설정 | 적용 대상 | 역할 |
+| --- | --- | --- |
+| `files.associations` | `*.mjcf`, `*.urdf` | XML 모드로 엽니다. |
+| `xml.fileAssociations` | `pendulum.xml`, `desk_v0.xml` | [MuJoCo 4.1.0의 공식 스키마](https://github.com/google-deepmind/mujoco/blob/4.1.0/src/xml/generated/mjcf.xsd) 로 태그와 속성을 제안하고 검사합니다. |
+
+새 MJCF 파일을 만들었다면 `Ctrl+Shift+P`에서 `Preferences: Open Workspace Settings (JSON)`을 실행하세요. `xml.fileAssociations` 배열에 새 항목을 추가하고 `pattern`에 파일명을 적습니다. 예를 들어 `arm.xml`을 연결하려면 마지막 항목 뒤에 쉼표를 찍고 아래 내용을 넣습니다.
 
 ```json
 {
-  "files.associations": {
-    "*.mjcf": "xml",
-    "*.urdf": "xml"
-  },
-  "xml.fileAssociations": [
-    {
-      "pattern": "pendulum.xml",
-      "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
-    },
-    {
-      "pattern": "desk_v0.xml",
-      "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
-    }
-  ]
+  "pattern": "arm.xml",
+  "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/4.1.0/src/xml/generated/mjcf.xsd"
 }
 ```
 
-`files.associations`는 파일을 어떤 언어로 열지 정합니다. `xml.fileAssociations`는 [MuJoCo 공식 스키마](https://github.com/google-deepmind/mujoco/blob/4.1.0/src/xml/generated/mjcf.xsd)를 적용할 파일을 고릅니다. 새 MJCF 파일은 항목을 하나 더 만들어 `pattern`에 파일명을 넣으세요. `*.xml` 전체에 MJCF 스키마를 연결하면 ROS의 `package.xml`에도 잘못된 경고가 생깁니다.
+`*.xml` 전체에 MJCF 스키마를 연결하면 ROS의 `package.xml`에도 잘못된 경고가 생깁니다. URDF는 XML 모드로 열고 MJCF 스키마는 연결하지 않습니다.
 
-**오프라인 환경**에서는 인터넷이 되는 곳에서 같은 버전의 XSD를 받아 편집기가 실행되는 컴퓨터에 저장하세요. 예를 들어 WSL의 `/home/me/schemas/mjcf.xsd`에 두었다면 위 두 `systemId`를 `file:///home/me/schemas/mjcf.xsd`로 바꿉니다. 이 방법은 외부 스키마 다운로드가 차단된 경우에도 쓸 수 있습니다.
+**오프라인 환경**에서는 인터넷이 되는 곳에서 같은 버전의 XSD를 받아 편집기가 실행되는 컴퓨터에 저장하세요. 예를 들어 WSL의 `/home/me/schemas/mjcf.xsd`에 두었다면 각 항목의 `systemId`를 `file:///home/me/schemas/mjcf.xsd`로 바꿉니다. 이 방법은 외부 스키마 다운로드가 차단된 경우에도 쓸 수 있습니다.
 
 ## 3. 직접 확인하기
 
-1. 설정을 저장하고 `pendulum.xml`을 다시 엽니다. `<joint name="pivot" ... />`의 `/>` 직전에 공백과 `arm`을 입력하고 `Ctrl+Space`를 누르세요. 후보에서 `armature`를 찾아봅니다.
+1. `pendulum.xml`을 엽니다. `<joint name="pivot" ... />`의 `/>` 직전에 공백과 `arm`을 입력하고 `Ctrl+Space`를 누르세요. 후보에서 `armature`를 찾아봅니다.
 2. 입력을 취소하고 `damping`을 잠시 `dampng`으로 바꿔 보세요. `Ctrl+Shift+M`으로 문제 패널에서 허용되지 않는 속성이라는 진단을 확인한 뒤 원래대로 되돌립니다.
 3. 자동완성이 안 되면 XML 모드, 확장이 실행되는 위치, XSD 경로를 확인하세요. 확장을 설치할 수 없어도 아래 명령으로 모델을 검사할 수 있습니다.
 
