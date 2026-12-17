@@ -1,0 +1,18 @@
+{
+    "description": "Check the opted-in local main branch for merged changes.",
+    "hooks": {
+        "SessionStart": [
+            {
+                "matcher": "^(startup|resume)$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "git -c \"alias.robo-sync=!if test -f .git/robo-cleaner-sync.py; then uv run --offline --no-project --no-config --python 3.15 python -I .git/robo-cleaner-sync.py; fi\" robo-sync",
+                        "timeout": 45,
+                        "statusMessage": "Checking robo-cleaner main"
+                    }
+                ]
+            }
+        ]
+    }
+}

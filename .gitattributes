@@ -1,8 +1,2 @@
-*.sh text eol=lf
-docker/Dockerfile text eol=lf
-docker/uv text eol=lf
-docker/inputs.list text eol=lf
-docker/Dockerfile.dockerignore text eol=lf
-pyproject.toml text eol=lf
-uv.lock text eol=lf
-.python-version text eol=lf
+* text=auto eol=lf
+*.png binary -eol

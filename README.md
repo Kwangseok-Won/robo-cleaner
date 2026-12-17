@@ -50,6 +50,21 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 
 진행 중인 작업은 브랜치에 커밋해 GitHub에 올리고 PR 본문이나 댓글에 [인수인계 양식](AGENTS.md#인수인계)을 남깁니다. 다음 에이전트에게 PR 주소와 커밋 SHA를 전달합니다. 병합 후에는 최신 `main`에서 이어갑니다.
 
+### 로컬 Codex로 병합된 변경 받기
+
+클라우드 환경을 게시하면 새 클라우드 작업에서 그 설정을 쓸 수 있습니다. 노트북의 작업 폴더는 GitHub의 `main`을 통해 갱신합니다. 대화 내역과 커밋하지 않은 파일은 전송하지 않습니다.
+
+1. Git, uv, Python 3.15가 있는 노트북에서 편집한 파일을 저장합니다. HTTPS로 복제한 저장소 루트를 VS Code의 로컬 Codex나 Codex CLI에서 엽니다.
+2. 아래 문장을 한 번 보냅니다.
+
+   > 기존 작업을 보존하면서 main을 origin/main까지 fast-forward로만 갱신해 줘. 새 AGENTS.md를 다시 읽고 로컬 동기화를 설정한 뒤 LF와 Git 상태를 확인해 줘.
+
+3. 다음 실행 때 Codex CLI의 `/hooks`에서 이 저장소의 [SessionStart 명령](.codex/hooks.json)을 확인하고 신뢰할지 선택합니다. [Codex 훅 안내](https://developers.openai.com/codex/hooks/)에 따라 명령이 바뀌면 다시 검토합니다. 같은 메뉴에서 끌 수 있습니다.
+
+훅을 허용하면 로컬 세션을 시작하거나 재개할 때 병합된 커밋을 받습니다. 훅을 지원하지 않는 VS Code 확장에서는 로컬 Codex에 ‘작업 전에 동기화해 줘’라고 요청하면 [설치한 사본](AGENTS.md#로컬-동기화)을 사용합니다. 편집한 추적 파일, 로컬 전용 커밋, 새 파일과 겹치는 경로가 있으면 갱신을 건너뜁니다. 작업 브랜치도 그대로 둡니다.
+
+텍스트는 Git과 편집기에서 LF로 저장합니다. 처음 설정할 때 기존 CRLF 파일은 줄바꿈을 바꾼 결과가 Git에 저장된 내용과 같을 때만 변환합니다. PNG와 미추적 파일은 변환 대상에서 제외합니다.
+
 ## 폴더
 
 1일차 교안 15쪽의 뼈대를 따랐습니다.
@@ -58,12 +73,12 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | --- | --- |
 | [scenes/](scenes/) | MuJoCo 장면 XML<br />[desk_v0.xml](scenes/desk_v0.xml) (4일차 Scene v0)<br />팔은 `.menagerie/`에 받은 SO-101 모델을 붙여 읽습니다. |
 | [src/](src/) | [robo_cleaner](src/robo_cleaner/) 패키지와 [judge.py](src/judge.py) 가 있습니다.<br />3일차 교안의 제출 경로에 맞춰 판정 함수는 패키지 옆에 두었습니다. |
-| [tests/](tests/) | [test_judge.py](tests/test_judge.py) 에 3일차 판정 테스트가 9개 있습니다. |
+| [tests/](tests/) | [test_judge.py](tests/test_judge.py) 에 3일차 판정 테스트가 9개 있습니다. [test_sync_main.py](tests/test_sync_main.py) 는 임시 저장소에서 로컬 동기화를 확인합니다. |
 | [docs/](docs/) | [일차별 산출물](docs/register.md) |
 | [docs/img/](docs/img/) | [Scene v0](docs/img/scene_v0.png), [위 카메라 영상](docs/img/scene_v0_top.png), [기능 블록도](docs/img/function_blocks.svg) |
 | [static/](static/) | [팀 차터](docs/charter.md#참고한-교안), [산출물 목록](docs/register.md#참고한-교안), [문제 정의](docs/problem.md#참고한-교안), [요구사항](docs/requirements.md#참고한-교안), [장면 구성표](docs/scene.md#참고한-교안) 에서 참고한 교안 그림 |
 | [logs/](logs/) | 05 스테이지부터 실행 기록을 남깁니다. |
-| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />장면을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li></ul> |
+| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />장면을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li><li>[sync_main.py](scripts/sync_main.py) 로컬 Codex가 병합된 변경을 받습니다.</li></ul> |
 | `.menagerie/` | 받은 로봇 모델은 [.gitignore](.gitignore) 로 제외합니다. |
 
 * [pyproject.toml](pyproject.toml) 에서 Python 3.15 이상, MuJoCo 4.1.0 이상, mujoco-menagerie 2026.11.4 이상, [NumPy](https://numpy.org/) 2.5.5 이상을 지정했습니다.

@@ -30,6 +30,7 @@ def export_pendulum(target: Path) -> None:
     ET.indent(robot)
     with target.open("xb") as out:
         ET.ElementTree(robot).write(out, encoding="utf-8", xml_declaration=False)
+        out.write(b"\n")
 
 
 def import_urdf(source: Path, target: Path) -> None:
@@ -37,7 +38,7 @@ def import_urdf(source: Path, target: Path) -> None:
     spec = mujoco.MjSpec.from_file(str(source))
     spec.compiler.fusestatic = False
     spec.compile()
-    with target.open("x", encoding="utf-8") as out:
+    with target.open("x", encoding="utf-8", newline="\n") as out:
         out.write(spec.to_xml())
 
 
