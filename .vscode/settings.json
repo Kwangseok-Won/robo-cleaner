@@ -1,0 +1,12 @@
+{
+    "files.associations": {
+        "*.mjcf": "xml",
+        "*.urdf": "xml"
+    },
+    "xml.fileAssociations": [
+        {
+        "pattern": "desk_v0.xml",
+        "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/refs/heads/main/src/xml/generated/mjcf.xsd"
+        }
+    ]
+}
