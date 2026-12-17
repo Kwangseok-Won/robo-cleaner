@@ -1,6 +1,6 @@
 # 동작 설계 · 빨간 블록을 한 번 놓치면 어디로 돌아갈까
 
-03 Design ⑧ · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.3 · 관련 R-01–R-07
+03 Design ⑧ · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.4 · 관련 R-01–R-07
 
 [8일차 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0f3e148b631d56df8c1c5abb305dfb1b05f1dccc/docs/motion.md) · [요구사항 D03](requirements.md) · [기능 분해](functions.md) · [4일차 시스템 구조 D06](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [위험성 평가 D08](risk.md)
 
@@ -64,6 +64,10 @@
 
 화살표 번호는 전이표의 행입니다. 실선은 정상 순서, 점선은 실패·복구와 정지입니다. 같은 상태를 두 그림에 나눠 표시했습니다. 첫 그림은 13개, 둘째 그림은 9개입니다.
 
+<table>
+<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/behavior_flow.png">정상 동작과 재시도 PNG 열기</a></th></tr>
+<tr><td>
+
 ```mermaid
 flowchart TD
     SCAN[찾기] -->|01| SELECT[선택]
@@ -81,6 +85,17 @@ flowchart TD
     RETRY -. 13 .-> CHECK
 ```
 
+</td><td>
+
+[![전이 01–13. 찾기부터 놓기와 확인까지의 순서와 집기·운반 실패 뒤 재시도 경로](img/behavior_flow.png)](img/behavior_flow.png)
+
+</td></tr>
+</table>
+
+<table>
+<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/behavior_stop.png">정지와 판정 PNG 열기</a></th></tr>
+<tr><td>
+
 ```mermaid
 flowchart LR
     SCAN[찾기] -. 14 .-> STOP[정지]
@@ -94,6 +109,13 @@ flowchart LR
     STOP -->|22| FINISH([판정])
     style STOP fill:#202a34,color:#fff
 ```
+
+</td><td>
+
+[![전이 14–22. 여덟 상태에서 정지한 뒤 판정으로 넘어가는 경로](img/behavior_stop.png)](img/behavior_stop.png)
+
+</td></tr>
+</table>
 
 ## 어느 변을 잡을까
 
