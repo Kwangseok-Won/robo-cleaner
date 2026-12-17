@@ -127,3 +127,13 @@ def test_refuse_unsafe_update(clones, case):
         assert (local / "incoming").read_bytes() == b"keep\n"
     if case in ("dirty", "staged"):
         assert (local / "note.md").read_bytes() == b"editing\n"
+
+
+def test_reject_alternate_index(clones, monkeypatch):
+    local, _ = clones
+    alternate = local / ".git/other-index"
+    shutil.copyfile(local / ".git/index", alternate)
+    before = git(local, "rev-parse", "HEAD")
+    monkeypatch.setenv("GIT_INDEX_FILE", str(alternate))
+    assert b"skipped" in invoke(local, HELPER)
+    assert git(local, "rev-parse", "HEAD") == before

@@ -32,6 +32,18 @@ def git(*args, timeout=None):
 
 
 def ready():
+    if any(
+        key in os.environ
+        for key in (
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        )
+    ):
+        return False
     if not Path(".git").is_dir() or any(Path(".git", op).exists() for op in OPERATIONS):
         return False
     if git("symbolic-ref", "-q", "HEAD").strip() != b"refs/heads/main":
@@ -41,8 +53,8 @@ def ready():
         != REMOTE.encode()
     ):
         return False
-    url = git("config", "--get", "remote.origin.url").decode().strip().lower()
-    if url.removesuffix(".git") != PROJECT:
+    urls = git("config", "--get-all", "remote.origin.url").decode().splitlines()
+    if len(urls) != 1 or urls[0].lower().removesuffix(".git") != PROJECT:
         return False
     # Reject hidden changes (assume-unchanged or skip-worktree) and sparse trees.
     return all(
