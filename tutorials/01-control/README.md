@@ -115,9 +115,9 @@ uv run --locked python tutorials/01-control/track.py --ki 12 --html logs/arm-12.
 
 ## 워크숍과 나란히 공부하기
 
-Will C. Forte가 2025년 2월 11일 Rutgers N2E Robotics Club에서 진행한 [워크숍 저장소](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop)와 [녹화 영상](https://www.youtube.com/watch?v=h3W5pSzrWO8)을 함께 볼 수 있습니다. 아래 쪽수는 [발표 PDF](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop/blob/da5cf87f22b4f92078d82d068b3f38b2472a918a/docs/mujoco_intro_workshop.pdf) 기준입니다.
+Will C. Forte가 2025년 2월 11일 Rutgers N2E Robotics Club에서 진행한 [워크숍 저장소](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop)와 [녹화 영상](https://www.youtube.com/watch?v=h3W5pSzrWO8)을 함께 볼 수 있습니다. 아래 쪽수는 [워크숍 PDF](https://github.com/willcforte/Introduction-to-MuJoCo-Workshop/blob/da5cf87f22b4f92078d82d068b3f38b2472a918a/docs/mujoco_intro_workshop.pdf) 기준입니다.
 
-| 발표 자료 | 여기서 따라 할 부분 |
+| 워크숍 자료 | 여기서 따라 할 부분 |
 | --- | --- |
 | 14–16쪽 · 자유도와 실습 1 | 2절에서 부모·자식 링크와 관절축 읽기 |
 | 17–21쪽 · PID 개요와 실습 2–3 | 2절의 두 뷰어에서 각도와 토크 입력 비교 |

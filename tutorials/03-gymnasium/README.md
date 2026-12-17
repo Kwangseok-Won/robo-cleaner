@@ -4,7 +4,8 @@
 
 카트를 좌우로 움직여 막대를 똑바로 세우는 과제입니다. Gymnasium의 환경은
 물리 계산에 **허용할 행동, 보상, 종료 조건**을 더합니다. 여기서는 학습 전에
-무작위로 카트를 움직여 한 판의 흐름부터 살펴봅니다. 이 환경은 기본 MuJoCo를
+무작위로 카트를 움직여 한 에피소드(episode)의 흐름을 살펴봅니다. 에피소드는
+환경을 초기화한 뒤 종료 신호가 올 때까지의 과정입니다. 이 환경은 기본 MuJoCo를
 사용하며 앞 장의 MJWarp 설정이 자동으로 이어지지는 않습니다.
 
 ## 실행
@@ -16,11 +17,11 @@
 uv run --project tutorials --locked python tutorials/03-gymnasium/rollout.py
 ```
 
-## 한 판을 따라가기
+## 한 에피소드를 따라가기
 
 1. `gym.make("InvertedPendulum-v5", ...)`로 환경을 만듭니다. `with` 블록을
    벗어나면 `close()`가 호출됩니다.
-2. `obs, info = env.reset(seed=7)`로 한 판을 시작합니다. 관측값 `obs`에는 카트 위치(m),
+2. `obs, info = env.reset(seed=7)`로 한 에피소드를 시작합니다. 관측값 `obs`에는 카트 위치(m),
    막대 각도(rad), 카트 속도(m/s), 막대 각속도(rad/s)가 이 순서로 담깁니다.
    `obs[1]`이 0에 가까울수록 막대가 똑바로 서 있습니다.
 3. `env.action_space.sample()`은 −3–3 사이의 제어값 한 개를 길이 1의 배열로
@@ -29,11 +30,11 @@ uv run --project tutorials --locked python tutorials/03-gymnasium/rollout.py
 4. `obs, reward, terminated, truncated, info = env.step(action)`으로 행동을
    적용하고 결과를 받습니다. 기본 설정에서는 0.02초짜리 물리 계산을 두 번 하므로
    한 행동에 시뮬레이션 시간이 0.04초 흐릅니다. 코드에서 이 시간도 확인합니다.
-5. 두 종료 신호 중 하나라도 참이면 멈춥니다. 다음 판은 `reset()`부터 시작합니다.
+5. 두 종료 신호 중 하나라도 참이면 멈춥니다. 다음 에피소드는 `reset()`부터 시작합니다.
 
 ## 출력으로 확인하기
 
-시간 제한만 바꾼 두 판의 처음 두 행동과 각도가 같은지 확인하세요.
+시간 제한만 바꾼 두 에피소드에서 처음 두 번의 행동과 막대 각도가 같은지 확인하세요.
 
 | 제한(행동 수) | 멈춘 시점 | 보상 합계 | `terminated` | `truncated` | 이유 |
 | --- | --- | --- | --- | --- | --- |
