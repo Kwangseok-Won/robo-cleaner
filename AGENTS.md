@@ -6,6 +6,13 @@
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
+## 로컬 동기화
+
+- 사용자가 로컬 동기화 설정을 요청하면 저장소 루트의 `main`과 `origin/main`을 확인합니다. 추적 파일이 깨끗하고 로컬 전용 커밋이 없을 때만 `git merge --ff-only --no-autostash --no-overwrite-ignore origin/main`으로 갱신합니다. [설치 코드](scripts/sync_main.py)와 [훅](.codex/hooks.json)을 검토하고 `uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install`을 실행합니다.
+- 설치할 때 LF로 변환한 파일 수를 확인합니다. `git ls-files --eol`의 텍스트에 `w/crlf` 또는 `w/mixed`가 남았는지, `git status -sb`와 `git rev-list --left-right --count HEAD...origin/main`이 예상과 맞는지 보고합니다. 훅 신뢰 여부는 사용자가 선택합니다.
+- 훅을 지원하지 않는 환경에서 사용자가 작업 전 동기화를 요청했고 `.git/robo-cleaner-sync.py`가 있다면 `uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S .git/robo-cleaner-sync.py`로 한 번 확인합니다. 동기화를 원하지 않거나 읽기만 요청한 경우에는 실행하지 않습니다.
+- 설치한 사본은 브랜치를 바꿔도 그대로입니다. 교체나 제거는 사용자가 요청할 때만 합니다. 갱신을 건너뛰면 원인을 확인합니다. 동기화를 위해 작업을 강제로 덮어쓰거나 stash를 만들거나 적용하지 않습니다.
+
 ## 변경과 검증
 
 - [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.

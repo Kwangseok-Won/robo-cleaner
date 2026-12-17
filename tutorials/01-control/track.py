@@ -122,7 +122,7 @@ def main():
         template = template.replace("__KI__", f"{args.ki:g}")
         try:
             args.html.parent.mkdir(parents=True, exist_ok=True)
-            with args.html.open("x", encoding="utf-8") as output:
+            with args.html.open("x", encoding="utf-8", newline="\n") as output:
                 output.write(template.replace("__TRACE_JSON__", trace))
         except OSError as error:
             parser.error(f"Cannot save the replay: {error}")

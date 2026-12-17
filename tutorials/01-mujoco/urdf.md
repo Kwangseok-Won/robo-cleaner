@@ -60,7 +60,7 @@ dst = src.with_name("imported.xml")
 spec = mj.MjSpec.from_file(str(src))
 spec.compiler.fusestatic = False
 spec.compile()
-with dst.open("x", encoding="utf-8") as file:
+with dst.open("x", encoding="utf-8", newline="\n") as file:
     file.write(spec.to_xml())
 model = mj.MjModel.from_xml_path(str(dst))
 print(model.njnt, model.nu, model.joint("pivot").range)

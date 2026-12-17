@@ -130,7 +130,7 @@ def main():
             parser.error("Conditional graphs are not supported. Try --no-graph.")
         report = simulate(args.worlds, args.steps, use_graph)
     if args.report:
-        with args.report.open("x", encoding="utf-8") as out:
+        with args.report.open("x", encoding="utf-8", newline="\n") as out:
             json.dump(report, out, indent=2, allow_nan=False)
             out.write("\n")
 
