@@ -82,13 +82,13 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 | 6 | 기구 설계, D07 배치 조건 | [도달·간섭 검사와 집기 실험](docs/mechanism.md), [도달 확인 그림](docs/img/reach.png), [장면 v0.2](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) |
 | 7 | 구동·전원과 부품표, 센서, D07 개정 | [구동](docs/drive.md), [센서](docs/sensors.md), [부품표](docs/bom.md), [장면 구성표](docs/scene.md), [당시 장면 v0.3](https://github.com/Kwangseok-Won/robo-cleaner/blob/40e4f7aeb50eb1f951e01bf768a9596e8e1d5bb7/docs/scene.md) |
 | 8 | 동작 설계, D08 안전 개념, 위험 목록 | [상태 전이와 시간](docs/behavior.md), [위험과 대책](docs/risk.md), [프로젝트 위험 목록](docs/plan.md) |
-| 9 | D06 개정, D04 시험 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [시험과 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
+| 9 | D06 개정, D04 시험 목록, D05 개발 계획 | [시스템 구조](docs/architecture.md), [모듈과 함수](docs/software.md), [시험과 추적표](docs/tests.md), [작업 순서와 완료 기준](docs/wbs.md) |
 
 교안에 없는 문서가 있습니다. [roadmap.md](docs/roadmap.md)는 뒤 단계의 윤곽입니다.
 
 ## 문제에서 개념까지 이어지는 줄
 
-문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
+문서들은 번호로 이어집니다. 요구사항은 R, 확인 테스트는 T, 인터페이스는 원 번호, 안전 개념은 S, 기능은 F입니다. 같은 S 번호라도 D08은 안전 항목, D04는 상태 전이 시험을 가리킵니다. 한 줄을 고치면 같은 줄의 다른 칸도 봅니다.
 
 | D01 문제 정의서의 말 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 개념 설계의 기준 |
 | --- | --- | --- | --- | --- | --- | --- |
