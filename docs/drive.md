@@ -16,7 +16,7 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/pick_poc.py
 ```
 
-[장면](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다. [D06의 ⑤와 ⑦](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
+[Scene](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다. [D06의 ⑤와 ⑦](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
 
 | 자세 | 회전축에서 손끝까지 수평 거리 | 빈 팔 | 블록 한 개 포함 | 하중 포함 값의 2배 | 한계까지 남은 값 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -24,7 +24,7 @@ uv run --locked python scripts/pick_poc.py
 | 준비 `ready` | 0.1800m | 0.3552N·m | 0.5020N·m | 1.0040N·m | 1.9360N·m |
 | 수평 비교 `horizontal` | 0.4406m | 0.9099N·m | 1.3123N·m | 2.6247N·m | 0.3153N·m |
 
-- 장면의 빨강 블록 한 개 질량은 0.1kg입니다. 무게중심이 `gripperframe`에 있다고 가정해 0.981N의 하중을 더했습니다. 실제로 잡는 동안의 접촉력은 이 계산에 들어가지 않습니다.
+- Scene의 빨강 블록 한 개 질량은 0.1kg입니다. 무게중심이 `gripperframe`에 있다고 가정해 0.981N의 하중을 더했습니다. 실제로 잡는 동안의 접촉력은 이 계산에 들어가지 않습니다.
 - 정지한 팔의 중력 보상 토크(`qfrc_bias`)에 손끝 하중을 관절 토크로 환산한 값(`JᵀF`, F는 하중을 버티는 위쪽 힘)을 더했습니다. 어깨축에서 팔 각 부분과 블록의 무게중심까지 거리로 구한 모멘트(moment)와 대조했습니다. 표의 토크는 절댓값입니다. 두 배는 비교용 가정이고, 반올림은 계산을 마친 뒤 했습니다.
 - 수평 자세에서는 어깨·팔꿈치·손목의 회전축 중심을 같은 높이에 둡니다. 손끝은 R-05의 잠정 반경 0.30m 밖이므로 작업 목표로 쓰지 않습니다. 코드는 자세별로 정적 계산만 합니다.
 
@@ -59,7 +59,7 @@ uv run --locked python scripts/pick_poc.py
 ≈ 1.2663 N·m
 ```
 
-장면의 받침은 월드에 고정되어 있어 기울어지지 않습니다. 위 계산은 지지 조건을 가정한 결과입니다.
+Scene의 받침은 월드에 고정되어 있어 기울어지지 않습니다. 위 계산은 지지 조건을 가정한 결과입니다.
 
 ## 실물 서보와 전원
 
