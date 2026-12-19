@@ -104,3 +104,5 @@ PY
 | 좌표가 한 스텝 늦음 | 마지막 스텝 뒤 `mj_forward`로 파생값을 갱신합니다. |
 
 더 읽기 · [공식 모델 작성법](https://mujoco.readthedocs.io/en/4.1.0/modeling.html) · [예제에 사용한 태그와 속성](reference.md) · [URDF로 옮기기](urdf.md) · [Python에서 읽고 제어하기](api.md)
+
+[5장의 심화 실습](../05-dynamics/README.md)에서는 이 진자의 끝점 좌표를 직접 구하고, 막대를 0.5rad에 붙들어 둘 토크를 계산합니다.

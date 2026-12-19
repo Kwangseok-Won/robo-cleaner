@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<robot name="pendulum">
+  <link name="base">
+    <visual>
+      <origin xyz="0 0.041 0.35"/>
+      <geometry>
+        <box size="0.06 0.06 0.04"/>
+      </geometry>
+      <material name="gray">
+        <color rgba="0.7 0.7 0.7 1"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="pivot" type="revolute">
+    <parent link="base"/>
+    <child link="arm"/>
+    <origin xyz="0 0 0.35"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1" upper="1" effort="0.2" velocity="2.0"/>
+    <dynamics damping="0.02"/>
+  </joint>
+
+  <link name="arm">
+    <visual>
+      <origin xyz="0 0 -0.1"/>
+      <geometry>
+        <box size="0.02 0.02 0.2"/>
+      </geometry>
+      <material name="blue">
+        <color rgba="0.2 0.5 0.9 1"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="tip_fixed" type="fixed">
+    <parent link="arm"/>
+    <child link="tip"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+
+  <link name="tip">
+    <visual>
+      <geometry>
+        <sphere radius="0.01"/>
+      </geometry>
+      <material name="orange">
+        <color rgba="1 0.45 0.05 1"/>
+      </material>
+    </visual>
+  </link>
+</robot>

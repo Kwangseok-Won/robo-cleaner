@@ -43,3 +43,5 @@
 !tutorials/04-robotics/pyproject.toml
 !tutorials/04-robotics/uv.lock
 !tutorials/04-robotics/reach.py
+!tutorials/05-dynamics/lab.py
+!tutorials/05-camera/project.py

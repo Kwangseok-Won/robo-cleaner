@@ -69,3 +69,5 @@ action[:3] = np.clip(gain * error, -1, 1)
 이 저장소의 SO-101로 물건을 수납했는지는 [별도 요구사항](../../docs/requirements.md)으로 평가합니다.
 
 공식 자료 · [Gymnasium-Robotics 설치 및 목표 관측 API](https://pypi.org/project/gymnasium-robotics/#user-content-installation) · [Fetch Reach 환경](https://robotics.farama.org/envs/fetch/reach/)
+
+[다음 장 · 진자를 제어하기](../05-dynamics/README.md)에서는 목표 각도와 실제 각도의 차이를 줄이고, 중력을 보상하면 결과가 어떻게 달라지는지 확인합니다.

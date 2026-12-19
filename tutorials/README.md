@@ -1,8 +1,8 @@
-# MuJoCo 첫 실습부터 로봇 손끝 제어까지
+# MuJoCo · Gazebo · RViz2 자습서
 
-이 자습서는 혼자 코드를 실행하고 결과를 확인하며 MuJoCo를 익히도록 구성했습니다.
+코드를 실행하기 전에 결과를 예상해 보고, 출력과 비교하며 혼자 실습합니다.
 
-**공 하나를 떨어뜨리는 실험**에서 출발해 **로봇의 손끝을 목표까지 움직이는 프로그램**을 완성합니다. 파이썬의 변수, 함수, 반복문을 읽을 수 있다면 시작할 수 있습니다. 모든 실습은 시뮬레이션에서 진행하며 실제 로봇은 필요 없습니다.
+**공 하나를 떨어뜨리는 실험**에서 출발해 **로봇의 손끝을 목표까지 움직이는 프로그램**을 완성합니다. 이어서 20cm 진자를 MuJoCo에서 제어하고 Gazebo에서 움직인 뒤 RViz2로 자세를 확인합니다. 파이썬의 변수, 함수, 반복문을 읽을 수 있다면 시작할 수 있습니다. 모든 실습은 시뮬레이션에서 진행하며 실제 로봇은 필요 없습니다.
 
 | 순서 | 실습 질문 | 실행하면서 볼 값 |
 | --- | --- | --- |
@@ -11,14 +11,37 @@
 | [02 · MJWarp와 CUDA](02-warp/README.md) | SO-101 책상을 2개, 64개로 늘리면 어떻게 될까요? | 월드 수, 위치 오차, 초당 처리량 |
 | [03 · Gymnasium](03-gymnasium/README.md) | 막대가 서 있는데도 에피소드가 끝날 수 있을까요? | 관측, 행동, 보상, 두 종료 신호 |
 | [04 · Gymnasium-Robotics](04-robotics/README.md) | 손끝과 목표 사이의 거리로 다음 행동을 정할 수 있을까요? | 목표 좌표, 성공 판정, 첫 성공 시점 |
+| [05 · MuJoCo 동역학](05-dynamics/README.md) | 관절이 0.9rad까지 돌아가면 그 자세를 유지할 수도 있을까요? | 센서 갱신 시점, 토크 한계, 중력 보상 전후의 오차 |
+| [05 선택 실습 · SO-101 카메라](05-camera/README.md) | 블록 윗면을 책상 높이로 계산하면 몇 mm 어긋날까요? | 픽셀과 월드 좌표, 높이 오차와 가려짐 |
+| [06 · Gazebo](06-gazebo/README.md) | 목표 각도를 바꾸고 250스텝만 진행하면 어디까지 갈까요? | SDF, 시뮬레이션 시계, 실제 관절각 |
+| [07 · RViz2](07-rviz/README.md) | 각도를 0.5rad로 바꾸면 끝점이 어느 쪽으로 움직일까요? | URDF, 관절 상태, 좌표계 변환(TF) |
+| [08 · Gazebo와 RViz2 연결](08-bridge/README.md) | 보낸 각도와 화면에 보이는 자세가 일치할까요? | 명령, 관절각, 시계, 끝점 좌표 |
 
 **모델을 직접 작성하려면** [MJCF 작성법](01-mujoco/mjcf.md), [태그·속성 사전](01-mujoco/reference.md), [URDF 양방향 변환](01-mujoco/urdf.md), [Python API와 라이브러리](01-mujoco/api.md), [VS Code 설정](01-mujoco/editors.md)을 참고하세요.
 
 **로컬 GPU와 클라우드를 함께 쓴다면** [장치와 파일을 연결하는 방법](02-warp/local-cloud.md)에서 결과 JSON을 만들어 전달할 수 있습니다.
 
+**파이썬 설치 전에도** [진자 계산기](05-dynamics/pendulum.html)를 내려받아 브라우저로 열면 각도에 따른 위치와 토크를 확인할 수 있습니다.
+
+**전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다.
+
+## 자습서 브랜치 받기
+
+기존 작업 폴더는 그대로 두고 Linux 또는 WSL 2에서 실습할 별도 폴더를 만듭니다. 처음 한 번만 실행하세요.
+
+```bash
+git clone --branch tutorials/robot-simulation https://github.com/Kwangseok-Won/robo-cleaner.git robo-cleaner-tutorials
+cd robo-cleaner-tutorials
+git status -sb
+```
+
+첫 줄에 `tutorials/robot-simulation...origin/tutorials/robot-simulation`이 보이면 준비됐습니다.
+이후 명령은 이 폴더의 **저장소 루트**에서 실행합니다. 다음에 같은 브랜치의 변경을 받으려면
+`git status -sb`에서 작업 파일 변경이 없는지 확인하고 `git pull --ff-only`를 실행합니다.
+
 ## 첫 실행
 
-Linux 또는 WSL 2 터미널에서 [robo-cleaner](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`을 열고 **저장소 루트**에서 실행하세요. Docker 배포 태그 `docker-lyrical-v1`과 그 이미지는 자습서가 추가되기 전 버전입니다. Docker에서 실습하려면 이 버전에서 `bash scripts/docker.sh build`로 이미지를 빌드한 뒤 [컨테이너에서 자습서를 실행하는 방법](../docker/README.md#4-자습서-실행)을 따릅니다. 실습은 Linux에서 검증했습니다.
+1–5장의 CPU 실습은 아래 순서로 준비합니다. Docker를 쓴다면 이 브랜치에서 [이미지를 빌드해 실행하는 방법](../docker/README.md#4-자습서-실행)을 따르세요. 배포 태그 `docker-lyrical-v1`의 이미지는 자습서가 추가되기 전 버전입니다.
 
 1. `uv --version`으로 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 있는지 확인하세요. uv가 파이썬과 패키지를 프로젝트별 폴더에 준비합니다. 첫 설치와 로봇 모델 다운로드에는 인터넷이 필요합니다.
 2. 아래 명령을 한 줄씩 실행합니다. 첫 줄은 정해진 버전을 설치하고, 둘째 줄은 SO-101을 내려받아 무결성을 검사합니다. 셋째 줄이 첫 실습입니다.
@@ -44,7 +67,7 @@ uv sync --project tutorials/04-robotics --locked
 
 | 실습 | uv가 선택하는 디렉터리 | 주요 버전 |
 | --- | --- | --- |
-| 01, 두 관절 제어 실습, 원본 Scene 검사 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
+| 01, 두 관절 제어 실습, 원본 Scene 검사, 05와 카메라 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
 | 01의 URDF 변환, 02, 03 | `tutorials/` | Python 3.14, MuJoCo 4.1.0, MJWarp 4.1.0, Warp 1.20.1, Gymnasium 1.4.0, mjcf-to-urdf 0.1.1 |
 | 04 | `tutorials/04-robotics/` | Python 3.13, MuJoCo 3.3.7, Gymnasium 1.4.0, Gymnasium-Robotics 1.4.2 |
 
@@ -56,8 +79,12 @@ uv sync --project tutorials/04-robotics --locked
 sh tutorials/check.sh
 ```
 
-`PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`가 보이면 CPU 실습이 끝난 것입니다. 1장과 2장을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
+`PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`, `PASS 05`, `PASS camera`가 보이면 CPU 실습이 끝난 것입니다. 1장과 2장, 5장 카메라 실습을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
 
-1–2장의 책상 실습은 이 저장소의 SO-101 Scene을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 마지막 장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
+1–2장의 책상 실습은 이 저장소의 SO-101 Scene을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 4장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
+
+6–8장은 [ROS 2 준비](ros2.md) 후 `bash tutorials/08-bridge/run.sh --check`로 확인합니다.
+화면 없이 Gazebo와 ROS 2를 연결하고 세 목표에서 관절각과 끝점 좌표를 검사합니다.
+[RViz2 화면](07-rviz/README.md)은 별도로 열어 확인합니다.
 
 내용을 수정하거나 다른 에이전트에게 넘길 때는 [작업 분담과 검증 방법](HANDOFF.md)을 참고하세요.
