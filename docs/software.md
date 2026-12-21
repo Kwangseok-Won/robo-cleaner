@@ -83,7 +83,7 @@ flowchart TD
     class samples,must,log result
 ```
 
-### 발표용 SVG
+### Downloadable SVG
 
 [![촬영한 영상으로 물건을 골라 팔을 움직이고 관절 상태를 다시 받는 흐름. 실제 블록 좌표는 판정 입력 집계로만 전달하며, 판정 결과는 사건 기록과 함께 로그에 남깁니다.](img/software_flow.svg)](img/software_flow.svg)
 
