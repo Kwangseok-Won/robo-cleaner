@@ -204,7 +204,8 @@ def test_windows_task(clones):
         xml = ElementTree.fromstring(data if b"\0" in data else data.decode("oem"))
         assert xml.findtext(".//{*}Interval") == "PT5M"
         assert xml.findtext(".//{*}LogonType") == "InteractiveToken"
-        assert xml.findtext(".//{*}RunLevel") == "LeastPrivilege"
+        # Task Scheduler omits the default RunLevel when exporting a task.
+        assert xml.findtext(".//{*}RunLevel", "LeastPrivilege") == "LeastPrivilege"
         assert xml.findtext(".//{*}WorkingDirectory") == str(local)
         assert worker.read_bytes() == (local / "scripts/sync_main.py").read_bytes()
         assert "Fast-forwarded" in log.read_text(encoding="utf-8")

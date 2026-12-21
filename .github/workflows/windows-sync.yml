@@ -22,4 +22,6 @@ jobs:
           TEST_WINDOWS_TASK: '1'
         run: |
           py -3.13 -m pip install uv==0.13.9
-          py -3.13 -m uv run --no-config --no-project --isolated --python 3.15 --with pytest==9.2.0 python -m pytest -q tests/test_sync_main.py
+          $uvBin = py -3.13 -c "import uv; print(uv.find_uv_bin())"
+          $env:Path = "$(Split-Path -Parent $uvBin);$env:Path"
+          uv run --no-config --no-project --isolated --python 3.15 --with pytest==9.2.0 python -m pytest -q tests/test_sync_main.py
