@@ -1,6 +1,6 @@
 # D05 개발 계획과 완료 기준
 
-D05 갱신 · 9일차 · PM 작성 · 검토 미정 · 상태 작성 · v0.8 · 관련 R-01–R-07 / T-01–T-08
+D05 갱신 · 9일차 · PM 작성 · 검토 미정 · 상태 작성 · v0.9 · 관련 R-01–R-07 / T-01–T-08
 
 [팀 차터](charter.md) · [테스트 목록](tests.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [동작 설계](behavior.md) · [위험 목록](plan.md)
 
@@ -48,8 +48,8 @@ W01부터 W10까지는 이 프로젝트의 선행 관계를 나타냅니다. 3.1
 | [문제 정의 D01](problem.md) · [팀 차터 D02](charter.md) | v0.5 · v0.5 | 정리 대상과 담당 역할 |
 | [요구사항 D03](requirements.md) | v0.8 | R-01부터 R-07까지의 요구와 T 판정 기준 |
 | [기능 분해](functions.md) · [개념 설계](concept.md) · [개발 환경](env.md) | v0.8 · v0.7 · v0.3 | 기능별 근거와 실행 환경 |
-| [Scene D07](scene.md) · [기구 설계](mechanism.md) | v0.9 · v0.5 | 배치, 손끝 기준점과 도달 거리 |
-| [구동](drive.md) · [센서](sensors.md) · [부품표](bom.md) | v0.5 · v0.5 · v0.3 | 관절 제한, 촬영 조건과 모델 사양 |
+| [Scene D07](scene.md) · [기구 설계](mechanism.md) | v0.10 · v0.6 | 배치, 손끝 기준점과 도달 거리 |
+| [구동](drive.md) · [센서](sensors.md) · [부품표](bom.md) | v0.6 · v0.5 · v0.3 | 관절 제한, 촬영 조건과 모델 사양 |
 | [동작](behavior.md) · [안전 D08](risk.md) | v0.6 · v0.6 | 전이표와 정지 조건 |
 | [시스템 구조 D06](architecture.md) · [소프트웨어 구조 D06](software.md) | v0.10 · v0.3 | 인터페이스와 함수 입출력 |
 | [테스트 목록 D04](tests.md) · [위험 목록 D05](plan.md) | v0.7 · v0.2 | 테스트 조건과 남은 위험 |

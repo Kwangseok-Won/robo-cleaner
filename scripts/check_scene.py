@@ -35,6 +35,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
+import mujoco_menagerie as mm
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,15 +82,16 @@ def arm_file(scene: Path) -> Path:
 def check_arm_files(folder: Path) -> Result:
     """Compare the arm model files with the digests recorded when they were fetched."""
     record = json.loads((folder / ".complete").read_text())
+    if record["oid"] != mm.get("robotstudio_so101").oid:
+        return False, "unexpected SO-101 version, run scripts/fetch_model.py again"
     changed = [
         name
         for name, digest in record["files"].items()
         if not (folder / name).is_file()
         or hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest
     ]
-    named = folder.name.endswith(record["oid"][:16])
     text = f"arm model {folder.name}: {len(record['files'])} files match their digests"
-    return (named and not changed, text if not changed else f"{text}: NOT {changed}")
+    return (not changed, text if not changed else f"{text}: NOT {changed}")
 
 
 def check_arm_copy(model: mujoco.MjModel, alone: mujoco.MjModel) -> list[Result]:

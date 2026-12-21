@@ -76,7 +76,7 @@ bash scripts/docker.sh uv run --locked python scripts/check_scene.py
 
 ## 4. 업데이트와 오프라인 전달
 
-코드 변경은 다음 실행에 반영됩니다. 저장소 루트의 `uv.lock`, `pyproject.toml`, `.python-version`이나 모델 버전 또는 Docker 설정을 바꾼 뒤에는 인터넷에 연결해 다시 빌드합니다. 실행 중에는 uv 자동 동기화와 네트워크를 끕니다.
+코드 변경은 다음 실행에 반영됩니다. [모델 설치 코드](../scripts/fetch_model.py), 모델 버전, uv 환경이나 Docker 설정을 바꾼 뒤에는 인터넷에 연결해 `bash scripts/docker.sh build`로 다시 빌드합니다. 실행 중에는 uv 자동 동기화와 네트워크를 끕니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -106,7 +106,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | --- | --- |
 | Docker 데몬에 연결할 수 없음 | Docker Desktop 또는 Docker Engine이 실행 중인지, 현재 배포판의 WSL Integration이 켜졌는지 확인합니다. |
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
-| 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | 이미지를 만든 파일과 체크아웃의 파일이 다릅니다. 비교하는 파일은 [목록](inputs.list)에 있습니다. uv 설정 파일과 Docker 파일입니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
+| 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | [빌드에 쓰는 파일](inputs.list)이 이미지를 만들 때와 달라졌습니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
 | 모델이 안 보임 | 저장소를 직접 `/src`에 연결하면 이미지 안의 모델이 가려집니다. 전용 볼륨을 연결하는 [실행 스크립트](../scripts/docker.sh)를 사용하세요. |
 | `rclpy` 또는 `mujoco` 가져오기 실패 | ROS 코드는 `python3`, 시뮬레이션 코드는 `uv run --locked python`으로 실행하는지 확인하세요. |
 
