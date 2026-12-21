@@ -5,15 +5,12 @@ cd /src
 if [[ -f /run/secrets/ca_bundle ]]; then
     export SSL_CERT_FILE=/run/secrets/ca_bundle
 fi
-# uv downloads an interpreter for every environment. Ubuntu's Python belongs to ROS.
+# Use a managed interpreter for the project. Ubuntu's Python belongs to ROS.
 # Leave no download cache in the image.
 export UV_PYTHON_PREFERENCE=only-managed UV_NO_CACHE=1
 
-# docker/uv keeps each project's environment under /opt/robo-cleaner/envs.
 install -m 755 docker/uv /usr/local/bin/uv
 uv sync --locked
-uv sync --project tutorials --locked
-uv sync --project tutorials/04-robotics --locked
 uv run --no-sync python scripts/fetch_model.py
 
 # Any user may read the image's copy of the checkout and the model.

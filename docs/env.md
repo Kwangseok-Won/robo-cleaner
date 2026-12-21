@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 개발 작성 · 검토 미정 · 상태 작성 · v0.2
+03 Design · 개발 작성 · 검토 미정 · 상태 작성 · v0.3
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다. 예시문의 머리말은 아래와 같습니다.
 
@@ -27,7 +27,7 @@
 - ROS 2 없이 도는 코어(core), 테스트, 확인 코드는 예시문과 같은 방식(uv)으로 돕니다.
 - ROS 2 노드(node)는 설계 단계입니다([D06 시스템 구조](architecture.md)).
 - ROS 2의 실행 환경은 Docker 이미지로 준비합니다([docker/README.md](../docker/README.md)). 이미지 안에서 ROS 2 Lyrical은 Ubuntu의 Python 3.14를 쓰고, 프로젝트는 별도의 Python 3.15 환경을 씁니다.
-- 지금 이미지에서 ROS 2의 파이썬 라이브러리 `rclpy`는 Ubuntu의 Python 3.14에만 있습니다. MuJoCo는 uv가 만든 환경(프로젝트와 자습서의 환경)에만 있습니다. D06의 `simulator` 노드는 ROS 2 노드이면서 `mj_step`을 부릅니다. 그래서 한 프로그램에서 둘을 함께 써야 합니다. D06이 `objects`에 쓰려는 `vision_msgs`도 이 이미지에는 없습니다. 노드를 만들기 전에 D06의 설계와 이 이미지의 차이를 어떻게 풀지 정합니다.
+- 지금 이미지에서 ROS 2의 파이썬 라이브러리 `rclpy`는 Ubuntu의 Python 3.14에만 있습니다. MuJoCo는 uv가 만든 프로젝트의 Python 3.15 환경에만 있습니다. D06의 `simulator` 노드는 ROS 2 노드이면서 `mj_step`을 부릅니다. 그래서 한 프로그램에서 둘을 함께 써야 합니다. D06이 `objects`에 쓰려는 `vision_msgs`도 이 이미지에는 없습니다. 노드를 만들기 전에 D06의 설계와 이 이미지의 차이를 어떻게 풀지 정합니다.
 
 ## 두 열이 다른 까닭
 
@@ -37,12 +37,6 @@
 - 4일차 교안 15쪽은 확인 코드를 MuJoCo 4.0.1에서 돌렸다고 적습니다.
 - 이 저장소의 `pyproject.toml`은 MuJoCo 4.1.0 이상, numpy 2.5.5 이상, mujoco-menagerie 2026.11.4 이상을 적습니다. `uv.lock`이 잠근 버전은 MuJoCo 4.1.0, numpy 2.5.5, mujoco-menagerie 2026.11.4입니다.
 - mujoco-menagerie는 로봇 모델을 처음 쓸 때 내려받는 패키지입니다. `scripts/fetch_model.py`가 SO-101 모델을 `.menagerie/`에 받습니다. 그리고 받은 파일을 내려받을 때 기록해 둔 해시값(digest)과 견줍니다.
-
-## 자습서의 환경
-
-[자습서](../tutorials/README.md)는 별도의 uv 프로젝트 둘을 더 씁니다. 버전은 [자습서 목차의 "다음 장 준비"](../tutorials/README.md#다음-장-준비)에 있습니다.
-
-프로젝트의 코드와 테스트는 위 표의 환경만 씁니다.
 
 ## 검토
 

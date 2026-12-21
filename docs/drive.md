@@ -1,8 +1,8 @@
 # 구동과 전원 검토 · 책상 정리 로봇팔
 
-03 Design ④ · 7일차 · 시뮬레이션 작성 · 검토 미정 · 상태 작성 · v0.4 · 관련 R-01, R-03, R-05
+03 Design ④ · 7일차 · 시뮬레이션 작성 · 검토 미정 · 상태 작성 · v0.5 · 관련 R-01, R-03, R-05
 
-[요구사항 D03](requirements.md) · [4일차 시스템 구조 D06](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [Scene 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
+[요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
 
 **SO-101은 책상에 고정하고, 모델의 구동 설정을 유지합니다.** 블록 한 개를 손끝에 매단 것으로 계산하면, 수평 비교 자세에서 어깨가 받는 정적 토크는 1.3123N·m입니다. 두 배를 적용해도 모델의 한계 안에 있습니다. 전원 용량과 실제 부품의 연속 운전 가능 여부는 미정입니다. 실물 제작은 D03의 범위 밖입니다.
 
@@ -16,7 +16,7 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/pick_poc.py
 ```
 
-[Scene](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다. [D06의 ⑤와 ⑦](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
+[Scene](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다. [D06의 ⑤와 ⑦](architecture.md#인터페이스-표)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
 
 | 자세 | 회전축에서 손끝까지 수평 거리 | 빈 팔 | 블록 한 개 포함 | 하중 포함 값의 2배 | 한계까지 남은 값 |
 | --- | ---: | ---: | ---: | ---: | ---: |

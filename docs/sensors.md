@@ -1,8 +1,8 @@
 # 센서 설계 · 언제 찍고 무엇을 읽을까
 
-03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.4 · 관련 R-01–R-07
+03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.5 · 관련 R-01–R-07
 
-[요구사항 D03](requirements.md) · [4일차 시스템 구조 D06·안전 개념 D08](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [Scene D07](scene.md) · [기능 분해](functions.md) · [부품표](bom.md)
+[요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene D07](scene.md) · [기능 분해](functions.md) · [부품표](bom.md)
 
 [위 카메라 사진](img/scene_v0_top.png)과 같은 **640 × 480픽셀**을 첫 후보로 삼습니다. 고정 배치에서 팔을 접으면 블록 다섯 개의 윗면이 모두 보입니다. 팔을 펼친 준비 자세에서는 파란 블록 윗면이 9%도 보이지 않습니다. 그래서 물건을 찾거나 결과를 확인할 때 빈손으로 대기 자세에 돌아온 뒤 촬영합니다.
 

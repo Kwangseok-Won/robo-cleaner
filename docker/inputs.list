@@ -4,12 +4,6 @@
 pyproject.toml
 uv.lock
 .python-version
-tutorials/pyproject.toml
-tutorials/uv.lock
-tutorials/.python-version
-tutorials/04-robotics/pyproject.toml
-tutorials/04-robotics/uv.lock
-tutorials/04-robotics/.python-version
 docker/Dockerfile
 docker/Dockerfile.dockerignore
 docker/prepare.sh
