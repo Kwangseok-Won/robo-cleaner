@@ -1,8 +1,8 @@
 # 동작 설계 · 빨간 블록을 한 번 놓치면 어디로 돌아갈까
 
-03 Design ⑧ · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.5 · 관련 R-01–R-07
+03 Design ⑧ · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.6 · 관련 R-01–R-07
 
-[8일차 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0f3e148b631d56df8c1c5abb305dfb1b05f1dccc/docs/motion.md) · [요구사항 D03](requirements.md) · [기능 분해](functions.md) · [4일차 시스템 구조 D06](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [위험성 평가 D08](risk.md)
+[요구사항 D03](requirements.md) · [기능 분해](functions.md) · [시스템 구조 D06](architecture.md) · [위험성 평가 D08](risk.md)
 
 **첫 실패 뒤에는 빈손으로 물러나 같은 블록을 다시 찾습니다.** 블록이 밀렸다면 처음 찍은 위치에서 집게를 닫아도 잡히지 않습니다. 두 번째로 실패하면 사유를 남기고 그 블록을 이번 에피소드의 후보에서 뺍니다.
 

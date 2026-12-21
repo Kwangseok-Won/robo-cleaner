@@ -1,8 +1,8 @@
 # D06 시스템 구조 · 책상 정리 로봇팔
 
-D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.9 · 관련 R-01–R-07
+D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.10 · 관련 R-01–R-07
 
-[4일차 원안 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md) · [요구사항 D03](requirements.md) · [소프트웨어 구조](software.md) · [테스트 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](behavior.md) · [안전 개념 D08](risk.md)
+[요구사항 D03](requirements.md) · [소프트웨어 구조](software.md) · [테스트 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](behavior.md) · [안전 개념 D08](risk.md)
 
 **물건을 고를 때는 사진을 쓰고, 한 에피소드의 결과를 판정할 때는 Scene의 실제 좌표를 씁니다.** [Scene](../scenes/desk_v0.xml), [알려진 좌표에서 한 블록을 옮긴 실험](../scripts/pick_poc.py), [판정 함수](../src/judge.py)는 이미 있습니다. 카메라로 물건을 골라 한 에피소드를 끝내는 제어기와 ROS 2 노드 여섯 개는 설계 단계입니다.
 
@@ -199,7 +199,10 @@ SO-101은 집게를 제외한 팔 관절이 5개라서 손끝이 아래를 보�
 
 ## D08 안전 개념
 
-[S-01–S-05의 감시와 중단 기준](risk.md)은 8일차에 분리했습니다. [4일차 안전 개념 v0.1](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md#d08-안전-개념)에서 정한 내용 중 S-04의 정지 위치와 S-05의 파랑 보호 방법은 개정판에서 바뀌었습니다. 초판은 S-01·S-02를 예시문 A에서, S-03을 예시문 B에서, S-04를 [교재 원고 21.1절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#211-요구사항과-설계)에서 가져왔습니다.
+4일차에는 S-01·S-02를 예시문 A에서, S-03을 예시문 B에서, S-04를 [교재 원고 21.1절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#211-요구사항과-설계)에서 가져왔습니다.
+
+- 4일차에는 촬영 오류나 시간 초과가 생기면 대기 자세에서 멈추기로 했습니다(S-04). 파란 블록은 시작과 끝의 중심 거리가 5mm 이하인지 확인하기로 했습니다(S-05).
+- 8일차에 [감시와 중단 기준](risk.md)을 따로 정리했습니다. 운반 중 시간이 다 되면 현재 자세와 집게 상태를 유지합니다. 파란 블록은 이동 전에 경로와 겹치는지도 확인합니다.
 
 ## 뒤 단계를 막지 않으려고 고른 것
 
