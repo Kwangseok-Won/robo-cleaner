@@ -199,7 +199,9 @@ def test_windows_task(clones):
         pytest.skip("Requires a GitHub-hosted Windows runner")
     invoke(local, "scripts/sync_main.py", "--install-task")
     try:
-        xml = ElementTree.fromstring(task("/Query", "/XML"))
+        data = task("/Query", "/XML")
+        # schtasks can emit console code-page text with a UTF-16 declaration.
+        xml = ElementTree.fromstring(data if b"\0" in data else data.decode("oem"))
         assert xml.findtext(".//{*}Interval") == "PT5M"
         assert xml.findtext(".//{*}LogonType") == "InteractiveToken"
         assert xml.findtext(".//{*}RunLevel") == "LeastPrivilege"

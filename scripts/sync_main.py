@@ -172,8 +172,6 @@ def sync(install, scheduled=False):
         git("merge-base", "--is-ancestor", before, target)
     except subprocess.CalledProcessError:
         return "Local commits or diverged history. Fast-forward unavailable."
-    if not ready() or git("rev-parse", "HEAD").decode().strip() != before:
-        return "Checkout changed during fetch."
     if scheduled:
         if git("diff", "--cached", "--name-only", "-z"):
             return "Staged changes found."
@@ -187,6 +185,8 @@ def sync(install, scheduled=False):
         return "Tracked changes found during fetch."
     if incoming_conflict(target):
         return "Incoming path would overlap a local file or directory."
+    if not ready() or git("rev-parse", "HEAD").decode().strip() != before:
+        return "Checkout changed during sync."
     git(
         "merge",
         "--ff-only",
