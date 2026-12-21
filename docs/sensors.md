@@ -1,6 +1,6 @@
 # 센서 설계 · 언제 찍고 무엇을 읽을까
 
-03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.7 · 관련 R-01–R-07
+03 Design ⑤ · 7일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 검토 · v0.8 · 관련 R-01–R-07
 
 [요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene D07](scene.md) · [기능 분해](functions.md) · [부품표](bom.md)
 

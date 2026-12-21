@@ -1,6 +1,6 @@
 # 부품표 · 책상 정리 로봇팔
 
-03 Design ⑥ · 7일차 · PM 작성 · 검토 미정 · 상태 작성 · v0.4 · 관련 R-01, R-05, R-07
+03 Design ⑥ · 7일차 · PM 작성 · 개인 검토 · 상태 검토 · v0.5 · 관련 R-01, R-05, R-07
 
 부품표(bill of materials, BOM)는 [Scene D07](scene.md)과 [구동·전원 검토](drive.md), [센서 설계](sensors.md)를 연결합니다.
 
