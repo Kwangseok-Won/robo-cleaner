@@ -1,5 +1,8 @@
 # robo-cleaner 작업 지침
 
+Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서 같은 지침을 불러옵니다.
+다른 에이전트도 저장소 루트의 `AGENTS.md`부터 확인합니다.
+
 ## 작업 시작
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 9일차까지 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
@@ -8,11 +11,70 @@
 
 ## 로컬 동기화
 
-- Windows에서 Codex 실행과 관계없이 자동 동기화를 요청하면 [예약 작업 안내](README.md#windows에서-병합된-변경-자동으로-받기)를 따릅니다. 대상 복제본 안에서만 `--install-task`로 등록합니다. 다른 작업이나 기존 설치본은 덮어쓰지 않습니다. `.git/robo-cleaner-sync.log`와 `git status -sb`를 확인합니다. 예약 작업은 원격에서 바뀌지 않은 파일의 스테이징 전 편집을 보존하며 fast-forward할 수 있습니다.
-- 사용자가 로컬 Codex를 열 때만 동기화하도록 요청하면 저장소 루트의 `main`과 `origin/main`을 확인합니다. 추적 파일이 깨끗하고 로컬 전용 커밋이 없을 때만 `git merge --ff-only --no-autostash --no-overwrite-ignore origin/main`으로 갱신합니다. [설치 코드](scripts/sync_main.py)와 [훅](.codex/hooks.json)을 검토하고 `uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install`을 실행합니다.
-- 설치할 때 LF로 변환한 파일 수를 확인합니다. `git ls-files --eol`의 텍스트에 `w/crlf` 또는 `w/mixed`가 남았는지, `git status -sb`와 `git rev-list --left-right --count HEAD...origin/main`이 예상과 맞는지 보고합니다. 훅 신뢰 여부는 사용자가 선택합니다.
-- 훅을 지원하지 않는 환경에서 사용자가 작업 전 동기화를 요청했고 `.git/robo-cleaner-sync.py`가 있다면 `uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S .git/robo-cleaner-sync.py`로 한 번 확인합니다. 동기화를 원하지 않거나 읽기만 요청한 경우에는 실행하지 않습니다.
-- 설치한 사본은 브랜치를 바꿔도 그대로입니다. 교체나 제거는 사용자가 요청할 때만 합니다. 갱신을 건너뛰면 원인을 확인합니다. 동기화를 위해 작업을 강제로 덮어쓰거나 stash를 만들거나 적용하지 않습니다.
+노트북은 GitHub의 `main`에서 병합된 커밋을 받습니다.
+클라우드 환경을 게시해도 노트북에 예약 작업이 설치되지는 않습니다.
+동기화 도구는 로컬 편집이나 대화 내역을 올리지 않습니다.
+
+- 사용자가 요청한 복제본과 동기화 방식만 설정합니다. 읽기만 요청한 경우에는 실행하지 않습니다.
+- Git, uv, Python 3.15를 사용합니다. HTTPS로 복제한 저장소 루트에서 `main`이 `origin/main`을 추적하는지 확인합니다.
+- [설치 코드](scripts/sync_main.py)와 [동기화 테스트](tests/test_sync_main.py)를 검토합니다. 설치한 사본은 자동으로 교체되지 않습니다.
+- 로컬 파일을 강제로 덮어쓰지 않습니다. 자동 커밋, push, reset, stash 생성과 적용은 하지 않습니다.
+- 두 방식 모두 다른 브랜치, 로컬 전용 커밋, 스테이징한 변경, 진행 중인 병합, 새 경로 충돌이 있으면 갱신을 보류합니다.
+- Git은 편집기의 미저장 내용을 감지하지 못합니다. 파일을 저장하고 오래 걸리는 편집은 작업 브랜치에서 진행합니다.
+
+### Windows에서 병합된 변경 자동으로 받기
+
+사용자가 로그인한 동안 5분마다 확인합니다. Codex나 VS Code를 닫아도 됩니다.
+노트북이 꺼져 있거나 오프라인이면 연결이 복구된 뒤 다음 실행에서 받습니다.
+
+1. 대상 복제본의 PowerShell에서 다음 명령을 한 번 실행합니다.
+
+   ```powershell
+   uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install-task
+   ```
+
+2. `robo-cleaner-main-sync` 작업이 현재 사용자 권한으로 등록됩니다. 기존 작업과 다른 설치본은 덮어쓰지 않습니다.
+3. 등록 직후 첫 실행 결과와 `git status -sb`를 확인합니다. 이후에는 `.git/robo-cleaner-scheduled.py` 사본을 실행합니다.
+
+원격과 서로 다른 파일을 편집했다면 스테이징 전 변경을 유지한 채 fast-forward합니다.
+같은 파일을 양쪽에서 수정했다면 겹침이 해소될 때까지 기다립니다.
+
+| 작업 | 방법 |
+| --- | --- |
+| 최근 실행 결과 | `Get-Content .git/robo-cleaner-sync.log`로 마지막 실행 시각과 결과를 봅니다. |
+| `Local sync skipped`가 반복될 때 | `git status -sb`와 `git log --oneline origin/main..HEAD`로 원인을 확인합니다. |
+| 중지·재개 | 작업 스케줄러 라이브러리에서 `robo-cleaner-main-sync`의 사용 여부를 바꿉니다. |
+| 제거 | 사용자가 요청하면 작업을 삭제하고 `.git/robo-cleaner-scheduled.py`와 `.git/robo-cleaner-sync.log`만 지웁니다. |
+
+설치 코드를 교체하거나 Git, Python, 복제본 경로를 바꿀 때는 사용자의 요청에 따라 제거 후 다시 등록합니다.
+
+### 로컬 Codex를 열 때만 받기
+
+Windows 예약 작업을 사용한다면 이 설정은 생략합니다.
+이미 설치한 [SessionStart 훅](.codex/hooks.json)은 Codex CLI의 `/hooks`에서 끌 수 있습니다.
+
+로컬 Codex에 전달할 요청 예시입니다.
+
+> 기존 작업을 보존하면서 main을 origin/main까지 fast-forward로만 갱신해 줘. 새 AGENTS.md를 다시 읽고 세션 시작 훅을 설정한 뒤 LF와 Git 상태를 확인해 줘.
+
+1. 추적 파일이 깨끗하고 로컬 전용 커밋이 없을 때만 아래 명령을 실행합니다. 설치 전에 갱신된 지침과 훅을 다시 검토합니다.
+
+   ```bash
+   git merge --ff-only --no-autostash --no-overwrite-ignore origin/main
+   uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install
+   ```
+
+2. `git ls-files --eol`에서 `w/crlf`와 `w/mixed`가 남았는지 확인합니다. LF 변환 수와 `git status -sb`, `git rev-list --left-right --count HEAD...origin/main` 결과를 보고합니다.
+3. 다음 실행 때 사용자가 `/hooks`에서 신뢰 여부를 선택합니다. 명령이 바뀌면 [Codex 훅 안내](https://developers.openai.com/codex/hooks/)에 따라 다시 검토합니다.
+
+훅은 시작·재개 시 실행합니다. 추적 파일을 하나라도 편집 중이면 갱신을 보류합니다.
+설치 시 CRLF를 LF로 바꾼 결과가 Git에 저장된 내용과 같아야 변환합니다. PNG와 미추적 파일은 제외합니다.
+
+훅을 지원하지 않는 환경에서 사용자가 작업 전 동기화를 요청한 경우 설치된 사본을 한 번 실행합니다.
+
+```bash
+uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S .git/robo-cleaner-sync.py
+```
 
 ## 변경과 검증
 
@@ -40,7 +102,8 @@ Scene 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. 
 
 ## 인수인계
 
-다음 에이전트가 다른 환경에서 이어갈 수 있도록 공유 브랜치에 올린 마지막 커밋을 기준으로 PR에 아래 내용을 남깁니다. 명령은 저장소 루트 기준으로 적습니다.
+진행 중인 작업은 브랜치에 커밋해 GitHub에 올립니다. 마지막 커밋 기준으로 아래 내용을 PR 본문이나 댓글에 적습니다.
+명령은 저장소 루트 기준입니다. 다음 에이전트에게 PR 주소와 커밋 SHA를 전달합니다. 병합 후에는 최신 `main`에서 이어갑니다.
 
 ```text
 브랜치 / 커밋 SHA / PR 주소
@@ -55,6 +118,12 @@ Scene 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. 
 - 작성한 일차와 개정한 내용을 구분합니다. 뒤에 얻은 실험 결과는 실험한 일차의 문서에 적습니다. 기준을 바꾼 이유는 [개발 기록](dev_log.md)에 남깁니다. 프로젝트 문서는 현재 파일로 가는 상대 링크를 씁니다.
 - 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), README의 일차별 링크를 함께 확인합니다.
 - v0.1 이후 개정본에는 초안 표시를 남기지 않습니다. 검토나 승인을 받기 전까지 상태는 작성입니다. [개발 기준](docs/wbs.md#개발-기준)의 버전도 산출물 목록과 맞춥니다.
+
+## README 작성
+
+- 발표와 자습에 필요한 목표, Scene, 실험 결과, 실행 방법을 짧게 씁니다.
+- 실험으로 확인한 결과와 설계 단계의 기능을 구분합니다. 긴 표와 보충 설명은 접거나 상세 문서로 연결합니다.
+- 에이전트 설정, 동기화, 인수인계는 `AGENTS.md`에서 관리합니다.
 
 ## 문서의 용어
 
