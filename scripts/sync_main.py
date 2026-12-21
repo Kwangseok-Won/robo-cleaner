@@ -1,12 +1,21 @@
-"""Opt-in local Codex synchronization. Run from the root of a normal clone."""
+"""Opt-in local synchronization. Run from the root of a normal clone."""
 
 import argparse
+import csv
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 INSTALLED = Path(".git/robo-cleaner-sync.py")
+WORKER = Path(".git/robo-cleaner-scheduled.py")
+LOG = Path(".git/robo-cleaner-sync.log")
+TASK = "robo-cleaner-main-sync"
+GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
 OPERATIONS = (
@@ -23,7 +32,8 @@ OPERATIONS = (
 
 def git(*args, timeout=None):
     return subprocess.check_output(
-        ["git", "--no-optional-locks", *args],
+        [GIT, "--no-optional-locks", *args],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         stdin=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         timeout=timeout,
@@ -121,7 +131,7 @@ def incoming_conflict(target):
     return False
 
 
-def sync(install):
+def sync(install, scheduled=False):
     if not ready():
         return "Requires the main checkout tracking this project's HTTPS origin/main."
     if install:
@@ -132,7 +142,7 @@ def sync(install):
         if source != git("show", "HEAD:scripts/sync_main.py"):
             return "Review local changes to the installer first."
         normalize()
-    if tracked_changes():
+    if not scheduled and tracked_changes():
         return "Tracked changes found."
     if install:
         if INSTALLED.exists() and INSTALLED.read_bytes() != source:
@@ -156,15 +166,27 @@ def sync(install):
     )
     target = git("rev-parse", REMOTE).decode().strip()
     if before == target:
-        print("Local main is current.")
+        report(f"Local main is current at {before[:12]}.", scheduled)
         return None
-    git("merge-base", "--is-ancestor", before, target)
-    if not ready() or git("rev-parse", "HEAD").decode().strip() != before:
-        return "Checkout changed during fetch."
-    if tracked_changes():
+    try:
+        git("merge-base", "--is-ancestor", before, target)
+    except subprocess.CalledProcessError:
+        return "Local commits or diverged history. Fast-forward unavailable."
+    if scheduled:
+        if git("diff", "--cached", "--name-only", "-z"):
+            return "Staged changes found."
+        # Git also checks the index and worktree during the actual fast-forward.
+        dirty = git("diff", "--name-only", "-z").split(b"\0")
+        if dirty != [b""]:
+            incoming = git("diff", "--no-renames", "--name-only", "-z", before, target)
+            if set(dirty[:-1]).intersection(incoming.split(b"\0")):
+                return "Local edits overlap incoming changes."
+    elif tracked_changes():
         return "Tracked changes found during fetch."
     if incoming_conflict(target):
         return "Incoming path would overlap a local file or directory."
+    if not ready() or git("rev-parse", "HEAD").decode().strip() != before:
+        return "Checkout changed during sync."
     git(
         "merge",
         "--ff-only",
@@ -174,18 +196,113 @@ def sync(install):
         "--no-stat",
         target,
     )
-    print(f"Fast-forwarded local main to {target[:12]}.")
+    report(f"Fast-forwarded local main to {target[:12]}.", scheduled)
     return None
+
+
+def report(message, scheduled):
+    if scheduled:
+        # pythonw has no console. Keep only the last attempt, without file names.
+        line = f"{datetime.now().isoformat(timespec='seconds')} {message}\n"
+        LOG.write_text(line, encoding="utf-8")
+    else:
+        print(message)
+
+
+def task_xml(root, pythonw, git_exe, sid):
+    start = (datetime.now() + timedelta(minutes=1)).isoformat(timespec="seconds")
+    args = subprocess.list2cmdline(
+        ["-I", "-S", str(root / WORKER), "--scheduled", git_exe]
+    )
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <TimeTrigger>
+      <Repetition><Interval>PT5M</Interval></Repetition>
+      <StartBoundary>{start}</StartBoundary>
+    </TimeTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Owner">
+      <UserId>{escape(sid)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+  </Settings>
+  <Actions Context="Owner">
+    <Exec>
+      <Command>{escape(str(pythonw))}</Command>
+      <Arguments>{escape(args)}</Arguments>
+      <WorkingDirectory>{escape(str(root))}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+"""
+
+
+def install_task():
+    if sys.platform != "win32":
+        sys.exit("Run --install-task on the Windows computer holding the clone.")
+    if not ready():
+        sys.exit(
+            "Run from the main checkout tracking this project's HTTPS origin/main."
+        )
+    # uv run --isolated uses a temporary environment. Pin its base interpreter.
+    pythonw = Path(sys.base_prefix) / "pythonw.exe"
+    if not pythonw.is_file():
+        sys.exit("The Python installation must include pythonw.exe.")
+    system = Path(os.environ["SYSTEMROOT"]) / "System32"
+    identity = subprocess.check_output(
+        [system / "whoami.exe", "/user", "/fo", "csv", "/nh"]
+    )
+    sid = next(csv.reader([identity.decode("ascii", "replace")]))[-1]
+    source = Path(__file__).read_bytes()
+    if WORKER.exists():
+        if WORKER.is_symlink() or WORKER.read_bytes() != source:
+            sys.exit("Review the existing scheduled helper before replacing it.")
+    else:
+        with WORKER.open("xb") as out:
+            out.write(source)
+    with tempfile.TemporaryDirectory() as temp:
+        xml = Path(temp) / "task.xml"
+        xml.write_text(task_xml(Path.cwd(), pythonw, GIT, sid), encoding="utf-16")
+        # No /F: do not replace an existing task, even for another clone.
+        subprocess.run(
+            [system / "schtasks.exe", "/Create", "/TN", TASK, "/XML", xml],
+            stdin=subprocess.DEVNULL,
+            check=True,
+        )
+    print(f"Registered {TASK} for {Path.cwd()}.")
+    subprocess.run([sys.executable, "-I", "-S", WORKER, "--scheduled", GIT], check=True)
+    print(LOG.read_text(encoding="utf-8").strip())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--install", action="store_true", help="Migrate LF and opt in.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--install", action="store_true", help="Migrate LF and opt in.")
+    mode.add_argument(
+        "--install-task", action="store_true", help="Schedule on Windows."
+    )
+    mode.add_argument("--scheduled", nargs="?", const="git", metavar="GIT")
     options = parser.parse_args()
+    if options.install_task:
+        os.environ["NODEFAULTCURRENTDIRECTORYINEXEPATH"] = "1"
+        GIT = shutil.which("git") or sys.exit("Git for Windows is required.")
+        install_task()
+        sys.exit(0)
+    if options.scheduled:
+        GIT = options.scheduled
     try:
-        reason = sync(options.install)
+        reason = sync(options.install, bool(options.scheduled))
     except OSError, subprocess.SubprocessError, UnicodeError:
         reason = "Check Git status, connectivity and fast-forward eligibility."
     if reason:
-        print("Local sync skipped.", reason)
+        report("Local sync skipped. " + reason, bool(options.scheduled))
         sys.exit(1 if options.install else 0)

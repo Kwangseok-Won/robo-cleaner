@@ -1,0 +1,27 @@
+name: Check Windows main sync
+on:
+  pull_request:
+    paths:
+      - scripts/sync_main.py
+      - tests/test_sync_main.py
+      - .github/workflows/windows-sync.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows-sync:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Test the scheduled helper against temporary local clones
+        env:
+          TEST_WINDOWS_TASK: '1'
+        run: |
+          py -3.13 -m pip install uv==0.13.9
+          $uvBin = py -3.13 -c "import uv; print(uv.find_uv_bin())"
+          $env:Path = "$(Split-Path -Parent $uvBin);$env:Path"
+          uv run --no-config --no-project --isolated --python 3.15 --with pytest==9.2.0 python -m pytest -q tests/test_sync_main.py

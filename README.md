@@ -75,7 +75,7 @@ MuJoCo + ROS 2 를 사용합니다.
 | [docs/img/](docs/img/) | [Scene v0](docs/img/scene_v0.png), [위 카메라 영상](docs/img/scene_v0_top.png), [기능 블록도](docs/img/function_blocks.svg) |
 | [static/](static/) | [팀 차터](docs/charter.md#참고한-교안), [산출물 목록](docs/register.md#참고한-교안), [문제 정의](docs/problem.md#참고한-교안), [요구사항](docs/requirements.md#참고한-교안), [Scene 구성표](docs/scene.md#참고한-교안) 에서 참고한 교안 그림 |
 | [logs/](logs/) | 05 스테이지부터 실행 기록을 남깁니다. |
-| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />Scene을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li><li>[sync_main.py](scripts/sync_main.py) 로컬 Codex가 병합된 변경을 받습니다.</li></ul> |
+| [scripts/](scripts/) | 확인 도구 및 코드<ul><li>[fetch_model.py](scripts/fetch_model.py) Scene에서 읽을 SO-101 모델을 `.menagerie/`에 받습니다.</li><li>[check_scene.py](scripts/check_scene.py) 4일차 교안 15쪽의 확인 코드를 확장했습니다.<br />Scene을 [구성표](docs/scene.md) 와 견줍니다.</li><li>[render_scene.py](scripts/render_scene.py) [Scene 그림](docs/img/) 을 그립니다.</li><li>[check_reach.py](scripts/check_reach.py) 손끝이 목표 21곳에 닿는지 확인합니다.</li><li>[check_jaw_clearance.py](scripts/check_jaw_clearance.py) 턱 방향에 따른 카메라 받침과 위팔의 간섭을 확인합니다.</li><li>[pick_poc.py](scripts/pick_poc.py) 위치를 아는 빨강 블록 하나를 집어 옮깁니다.</li><li>[check_drive.py](scripts/check_drive.py) 목표 21곳의 정적 토크와 수평 자세의 토크를 비교합니다.</li><li>[check_sensors.py](scripts/check_sensors.py) 준비 자세와 대기 자세에서 각 블록의 윗면이 얼마나 보이는지 비교합니다.</li><li>[docker.sh](scripts/docker.sh) `robo-cleaner:lyrical` 이미지를 빌드하고 저장소를 `/src`에 연결합니다.<br />실행 중에는 네트워크를 끊습니다.</li><li>[sync_main.py](scripts/sync_main.py) [Windows 예약 작업](#windows에서-병합된-변경-자동으로-받기) 또는 로컬 Codex로 병합된 변경을 받습니다.</li></ul> |
 | `.menagerie/` | 받은 로봇 모델은 [.gitignore](.gitignore) 로 제외합니다. |
 
 * [pyproject.toml](pyproject.toml) 에서 Python 3.15 이상, MuJoCo 4.1.0 이상, mujoco-menagerie 2026.11.4 이상, [NumPy](https://numpy.org/) 2.5.5 이상을 지정했습니다.
@@ -156,7 +156,33 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 
 진행 중인 작업은 브랜치에 커밋해 GitHub에 올리고 PR 본문이나 댓글에 [인수인계 양식](AGENTS.md#인수인계)을 남깁니다. 다음 에이전트에게 PR 주소와 커밋 SHA를 전달합니다. 병합 후에는 최신 `main`에서 이어갑니다.
 
-### 로컬 Codex로 병합된 변경 받기
+### Windows에서 병합된 변경 자동으로 받기
+
+Windows 작업 스케줄러에 한 번 등록하면 **로그인 중 5분마다** GitHub의 `main`을 확인합니다. 노트북이 꺼져 있거나 오프라인이면 다시 연결된 뒤 다음 실행에서 받습니다. Codex와 VS Code를 닫아도 됩니다.
+
+Git for Windows와 uv가 필요합니다. 이 저장소를 HTTPS로 복제한 폴더에서 `main`이 `origin/main`을 추적하는지 확인합니다. [동기화 코드](scripts/sync_main.py)를 검토한 뒤 그 폴더의 PowerShell에서 한 번 실행합니다.
+
+```powershell
+uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install-task
+```
+
+설치한 폴더 하나에만 적용합니다. 등록 직후 한 번 실행하고, 이후에는 `.git/robo-cleaner-scheduled.py`에 저장한 사본을 현재 사용자 권한으로 실행합니다. 원격에서 새 코드를 받아도 이 사본은 바뀌지 않습니다.
+
+| 작업 중인 상태 | 처리 |
+| --- | --- |
+| `main`에서 원격과 다른 파일을 편집하고 아직 스테이징하지 않음 | 저장한 편집을 유지한 채 앞으로만 갱신합니다(fast-forward). |
+| 같은 파일을 양쪽에서 변경했거나 새 파일이 로컬 경로와 겹침 | 파일을 덮어쓰지 않습니다. 겹침이 해소되면 다음 실행에서 다시 시도합니다. |
+| 스테이징한 변경, 로컬 전용 커밋, 진행 중인 병합 또는 다른 브랜치 | 작업 중인 파일과 커밋을 유지합니다. 다시 갱신할 수 있을 때까지 기다립니다. |
+
+로컬에서 자동으로 커밋하거나 push하지 않습니다. 편집기에서 아직 저장하지 않은 내용은 Git이 볼 수 없습니다. 오래 편집할 때는 작업 브랜치를 사용하세요.
+
+- **결과 확인**은 `Get-Content .git/robo-cleaner-sync.log`로 합니다. 마지막 실행 시각과 결과 한 줄이 남습니다. `Local sync skipped`가 계속 나오면 `git status -sb`와 `git log --oneline origin/main..HEAD`로 보류 사유를 확인합니다.
+- **일시 중지·재개**는 작업 스케줄러 라이브러리에서 `robo-cleaner-main-sync`를 찾아 사용 안 함 또는 사용을 선택합니다.
+- **제거**하려면 해당 작업을 삭제한 뒤 `.git/robo-cleaner-scheduled.py`와 `.git/robo-cleaner-sync.log`만 지웁니다. 설치 코드를 바꾸거나 Python 또는 Git 설치 경로를 바꾼 경우에도 제거한 뒤 다시 등록합니다.
+
+### 로컬 Codex를 열 때만 받기
+
+Windows 예약 작업을 쓴다면 이 설정은 생략합니다. 이미 아래 훅을 사용한다면 Codex CLI의 `/hooks`에서 이 저장소의 동기화 훅을 꺼도 됩니다.
 
 클라우드 환경을 게시하면 새 클라우드 작업에서 그 설정을 쓸 수 있습니다. 노트북의 작업 폴더는 GitHub의 `main`을 통해 갱신합니다. 대화 내역과 커밋하지 않은 파일은 전송하지 않습니다.
 
