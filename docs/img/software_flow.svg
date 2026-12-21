@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="920" viewBox="0 0 1560 920" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">책상 정리 로봇팔의 소프트웨어 구조</title>
+  <desc id="desc">촬영, 인식, 상태 머신, 경로 선택, 이동과 집기가 이어집니다. MuJoCo가 돌려준 관절 상태는 경로 선택과 이동에 씁니다. 블록의 실제 좌표는 판정기에만 전달합니다. 판정기가 Must 조건의 충족 여부를 확인하고 기록 모듈이 결과를 저장합니다.</desc>
+  <defs>
+    <style>
+      text { font-family: "Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; text-anchor:middle; fill:#193b40 }
+      .title { text-anchor:start; font-size:35px; font-weight:700 }
+      .meta { font-size:20px; font-weight:700; letter-spacing:1px; fill:#006b6e }
+      .label { font-size:23px; font-weight:700; fill:#056b6e }
+      .file { font-family:Consolas,"Liberation Mono",monospace; font-size:21px; font-weight:bold }
+      .func { font-family:Consolas,"Liberation Mono",monospace; font-size:19px; fill:#445968 }
+      .note { font-size:19px; fill:#455f68 }
+      .edge { font-size:19px; font-weight:700; fill:#046b6f }
+      .result { fill:#385796 }
+      .amber { fill:#824d08 }
+      .white { fill:#ffffff }
+      .line { fill:none; stroke:#09777a; stroke-width:3; stroke-linejoin:round; marker-end:url(#teal) }
+      .two { marker-start:url(#back) }
+      .log { stroke:#4965a0; stroke-dasharray:9 6; marker-end:url(#blue) }
+      .assess { stroke:#4965a0; marker-start:url(#bback); marker-end:url(#blue) }
+    </style>
+    <marker id="teal" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="11" refY="6" orient="auto"><path fill="#09777a" d="M0 0 12 6 0 12Z"/></marker>
+    <marker id="back" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="1" refY="6" orient="auto"><path fill="#09777a" d="M12 0 0 6 12 12Z"/></marker>
+    <marker id="blue" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="11" refY="6" orient="auto"><path fill="#4965a0" d="M0 0 12 6 0 12Z"/></marker>
+    <marker id="bback" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="1" refY="6" orient="auto"><path fill="#4965a0" d="M12 0 0 6 12 12Z"/></marker>
+  </defs>
+  <rect width="1560" height="920" fill="white"/>
+  <rect x="28" y="30" width="7" height="40" fill="#087878"/>
+  <text x="53" y="62" class="title">책상 정리 로봇팔의 소프트웨어 구조</text>
+  <text x="1330" y="58" class="meta">D06 / 9일차 설계 · ①–⑨ 인터페이스</text>
+  <path d="M28 91H1532" stroke="#c9dcdc" stroke-width="2"/>
+  <g transform="translate(146 190)">
+    <rect x="-118" y="0" width="236" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">촬영</text>
+    <text y="70" class="file">sim.py</text>
+    <text y="99" class="func">capture()</text>
+  </g>
+  <g transform="translate(460 190)">
+    <rect x="-118" y="0" width="236" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">인식과 추적</text>
+    <text y="70" class="file">perception.py</text>
+    <text y="99" class="func">detect() · track()</text>
+  </g>
+  <g transform="translate(774 190)">
+    <rect x="-118" y="0" width="236" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">상태 머신</text>
+    <text y="70" class="file">fsm.py</text>
+    <text y="99" class="func">next_state()</text>
+  </g>
+  <g transform="translate(1088 190)">
+    <rect x="-118" y="0" width="236" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">경로 선택</text>
+    <text y="70" class="file">arm.py</text>
+    <text y="99" class="func">plan()</text>
+  </g>
+  <g transform="translate(1402 190)">
+    <rect x="-126" y="0" width="252" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">이동과 집기</text>
+    <text y="70" class="file">arm.py</text>
+    <text y="99" class="func">control()</text>
+  </g>
+  <path class="line" d="M265 250H341"/>
+  <text x="303" y="236" class="edge">①</text>
+  <text x="303" y="279" class="edge">영상</text>
+  <path class="line" d="M579 250H655"/>
+  <text x="617" y="236" class="edge">②</text>
+  <text x="617" y="279" class="edge">목록</text>
+  <path class="line" d="M893 250H969"/>
+  <text x="931" y="236" class="edge">③</text>
+  <text x="931" y="279" class="edge">목표</text>
+  <path class="line" d="M1207 250H1275"/>
+  <text x="1241" y="236" class="edge">관절</text>
+  <text x="1241" y="279" class="edge">경로</text>
+  <path class="line two" d="M146 188V149H737V188"/>
+  <text x="441" y="137" class="edge">① 촬영 요청 · 응답</text>
+  <path class="line" d="M1402 188V149H818V188"/>
+  <text x="1110" y="137" class="edge">④ 진행 · 집기 결과</text>
+  <g transform="translate(1402 455)">
+    <rect x="-126" y="0" width="252" height="120" rx="8" fill="#193b40" stroke="#193b40" stroke-width="2"/>
+    <text y="34" class="label white">MuJoCo</text>
+    <text y="70" class="file white">sim.py</text>
+    <text y="99" class="func white">reset() · advance()</text>
+  </g>
+  <g transform="translate(1088 455)">
+    <rect x="-118" y="0" width="236" height="120" rx="8" fill="#f5fbfa" stroke="#8bb9b7" stroke-width="2"/>
+    <text y="34" class="label">관절 상태</text>
+    <text y="70" class="file">sim.py</text>
+    <text y="99" class="note">각도 · 각속도 · 토크</text>
+  </g>
+  <path class="line" d="M1445 311V453"/>
+  <text x="1485" y="368" class="edge">⑤</text>
+  <text x="1485" y="395" class="edge">목표각</text>
+  <path class="line" d="M1275 515H1207"/>
+  <text x="1241" y="501" class="edge">⑥</text>
+  <path class="line" d="M1088 454V312"/>
+  <path class="line" d="M1088 381H1330V312"/>
+  <text x="1208" y="367" class="edge">⑦ 관절 상태</text>
+  <circle cx="1088" cy="381" r="5" fill="#09777a"/>
+  <rect x="28" y="399" width="550" height="178" rx="8" fill="#fff7db" stroke="#c69236" stroke-width="2"/>
+  <path d="M49 456H557" stroke="#e1c27f" stroke-width="1.5"/>
+  <text x="122" y="437" class="label amber">안전 감시</text>
+  <text x="460" y="437" class="file amber">safety.py</text>
+  <text x="166" y="497" class="file amber">arm.py</text>
+  <text x="166" y="530" class="func amber">in_workspace()</text>
+  <text x="166" y="557" class="note amber">목표 · 매 주기 손끝 검사</text>
+  <text x="440" y="497" class="file amber">sim.py</text>
+  <text x="440" y="530" class="func amber">watchdog()</text>
+  <text x="440" y="557" class="note amber">명령 단절 감시</text>
+  <path d="M303 473V558" stroke="#e1c27f" stroke-width="1.5"/>
+  <path class="line" d="M1317 576V612H848V312"/>
+  <text x="1068" y="601" class="edge">⑧ 명령 단절 시 정지 알림</text>
+  <path class="line two" d="M728 312V726"/>
+  <text x="654" y="498" class="edge">⑧ 종료 요청</text>
+  <text x="654" y="525" class="edge">처리 응답</text>
+  <path class="line log" d="M1453 576V668H847V726"/>
+  <text x="1150" y="656" class="edge result">⑧ 블록의 실제 위치 · 회전</text>
+  <g transform="translate(382 728)">
+    <rect x="-148" y="0" width="296" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
+    <text y="28" class="label result">기록</text>
+    <text y="56" class="file result">logger.py</text>
+    <text y="82" class="func result">write_event()</text>
+    <text y="105" class="func result">write_result()</text>
+  </g>
+  <g transform="translate(788 728)">
+    <rect x="-149" y="0" width="298" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
+    <text y="34" class="label result">판정 입력 집계</text>
+    <text y="70" class="file result">episode_judge.py</text>
+    <text y="99" class="func result">observe() · finish()</text>
+  </g>
+  <g transform="translate(1354 728)">
+    <rect x="-174" y="0" width="348" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
+    <text y="34" class="label result">Must 판정</text>
+    <text y="70" class="file result">judge.py</text>
+    <text y="99" class="func result">judge_episode()</text>
+  </g>
+  <text x="90" y="797" class="label">각 모듈</text>
+  <path class="line log" d="M140 790H232"/>
+  <text x="186" y="776" class="edge result">⑨ 사건</text>
+  <path class="line log" d="M638 790H532"/>
+  <text x="585" y="776" class="edge result">⑨ 판정</text>
+  <text x="585" y="817" class="edge result">측정값</text>
+  <path class="line assess" d="M938 790H1178"/>
+  <text x="1058" y="775" class="edge result">판정 입력</text>
+  <text x="1058" y="819" class="edge result">R-01–R-03 충족 여부</text>
+  <text x="780" y="891" class="note">관절 상태는 팔 제어에 사용합니다. 블록의 실제 좌표는 판정기에만 보냅니다.</text>
+</svg>

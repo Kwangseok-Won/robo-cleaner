@@ -1,6 +1,6 @@
 # robo-cleaner: 책상 정리 로봇팔
 
-MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101) 로봇팔로 블록을 정리합니다.
+MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101) 로봇팔로 블록을 정리합니다.<br />
 빨간 블록과 초록 블록은 같은 색 수납장에 넣고, 파란 블록은 그대로 둡니다.
 
 **한 에피소드의 목표**는 120초 안에 대상 4개 중 3개 이상을 정리하는 것입니다. 낙하는 0회여야 합니다.
@@ -11,11 +11,14 @@ MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/muj
 
 ## 9일차까지의 시뮬레이션 결과
 
-- [빨간 블록 한 개](docs/mechanism.md)를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다. 블록 위치는 미리 지정했습니다.
+- [빨간 블록 한 개](docs/mechanism.md)를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다.
+  - 블록 위치는 미리 지정했습니다.
 - 손목 관절각 0°에서 손끝이 [목표 21곳](docs/img/reach.png)에 모두 닿았습니다.
-- 준비 자세에서는 파란 블록 윗면의 8.71%만 보였습니다. [대기 자세](docs/sensors.md#위-카메라의-시야와-가림)에서는 100% 보였습니다.
+- 준비 자세에서는 파란 블록 윗면의 8.71%만 보였습니다.
+  - [대기 자세](docs/sensors.md#위-카메라의-시야와-가림)에서는 100% 보였습니다.
 
 카메라로 블록을 찾아 차례로 옮기는 제어기와 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+
 [요구사항 테스트](docs/requirements.md#테스트) T-01–T-08은 아직 실행하지 않았습니다.
 
 ## 처음 한 번
@@ -32,6 +35,7 @@ uv run --locked python scripts/pick_poc.py
 ```
 
 [Scene 검사](scripts/check_scene.py)의 `5 0.5`는 블록 5개와 총질량 0.5kg을 뜻합니다.
+
 [집기 실험](scripts/pick_poc.py)이 성공하면 마지막 줄에 `PASS one-block mechanism check (known poses)`가 나옵니다.
 
 <details>
@@ -43,7 +47,9 @@ uv run --locked python scripts/render_scene.py --out overview.png
 uv run --locked python scripts/render_scene.py --key standby --camera top --width 640 --height 480 --out top.png
 ```
 
-첫 명령은 뷰어를 엽니다. 창을 닫고 [그림 저장 명령](scripts/render_scene.py)을 실행하면 저장소 루트에 PNG 두 장이 생깁니다.
+첫 명령은 뷰어를 엽니다.
+
+창을 닫고 [그림 저장 명령](scripts/render_scene.py)을 실행하면 저장소 루트에 PNG 두 장이 생깁니다.
 
 </details>
 
@@ -59,6 +65,7 @@ bash scripts/docker.sh
 ```
 
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 마지막 명령은 컨테이너 셸을 엽니다.
+
 [Docker 사용법](docker/README.md)에서 오프라인 실행 방법과 v1 이미지의 적용 범위를 확인하세요.
 
 </details>
@@ -67,6 +74,7 @@ bash scripts/docker.sh
 <summary>개발 환경과 부분 실험</summary>
 
 Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 Scene 검사 31개가 통과했습니다.
+
 [개발 환경 명세](docs/env.md)와 [패키지 설정](pyproject.toml)에서 버전을 확인할 수 있습니다.
 
 | 검사 | 확인할 내용 |
@@ -98,9 +106,9 @@ uv run --locked ruff check .
 | 4 | Scene과 구조 | [구성표](docs/scene.md) · [XML](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
 | 5 | 기능과 개념 | [기능 분해](docs/functions.md) · [블록도](docs/img/function_blocks.svg) · [개념 설계](docs/concept.md) · [개발 환경](docs/env.md) |
 | 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [모델 받기](docs/scene.md#모델-받기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
-| 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [위 카메라 영상](docs/img/scene_v0_top.png) |
+| 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
-| 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
+| 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
@@ -117,17 +125,22 @@ uv run --locked ruff check .
 | [static/](static/) | 교안에서 참고한 그림 |
 | [logs/](logs/) | 05 스테이지부터 남길 실행 기록 |
 
-- 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다. 과정의 개발 환경 표는 확인이 필요합니다.
-- 6일차 외부 모델은 [설치 코드](scripts/fetch_model.py)로 `.menagerie/models/`에 받습니다. 이 제출 방식은 과정에 확인해야 합니다.
+- 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다.
+  - 과정의 개발 환경 표는 확인이 필요합니다.
+- 6일차 외부 모델은 [설치 코드](scripts/fetch_model.py)로 `.menagerie/models/`에 받습니다.
+  - 이 제출 방식은 과정에 확인해야 합니다.
 - 7일차에는 4일차의 XML과 배치를 유지하고 Scene 구성표에 구동과 촬영 조건을 추가했습니다.
-- 9일차 모듈과 일정은 개발 계획입니다. [장기 구상](docs/roadmap.md)은 교안 밖의 아이디어입니다.
+- 9일차 모듈과 일정은 개발 계획입니다.
+  - [장기 구상](docs/roadmap.md)은 교안 밖의 아이디어입니다.
 
 </details>
 
 <details>
 <summary>요구사항과 테스트, 인터페이스, 기능의 대응 관계</summary>
 
-[인터페이스](docs/architecture.md#인터페이스-표)는 ①–⑨로 표시합니다. S 번호는 D08에서 안전 항목, D04에서 상태 전이 테스트를 가리킵니다.
+[인터페이스](docs/architecture.md#인터페이스-표)는 ①–⑨로 표시합니다.
+
+S 번호는 D08에서 안전 항목, D04에서 상태 전이 테스트를 가리킵니다.
 
 | 정리 조건 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 형태 비교 |
 | --- | --- | --- | --- | --- | --- | --- |
