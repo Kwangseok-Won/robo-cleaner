@@ -108,8 +108,8 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
 | 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | [빌드에 쓰는 파일](inputs.list)이 이미지를 만들 때와 달라졌습니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
 | 모델이 안 보임 | 저장소를 직접 `/src`에 연결하면 이미지 안의 모델이 가려집니다. 전용 볼륨을 연결하는 [실행 스크립트](../scripts/docker.sh)를 사용하세요. |
-| `rclpy` 또는 `mujoco` 가져오기 실패 | ROS 코드는 `python3`, 시뮬레이션 코드는 `uv run --locked python`으로 실행하는지 확인하세요. |
+| [`rclpy`](https://index.ros.org/p/rclpy/#rolling) 또는 `mujoco` 가져오기 실패 | ROS 코드는 `python3`, 시뮬레이션 코드는 `uv run --locked python`으로 실행하는지 확인하세요. |
 
 ## 구성 출처
 
-[교재의 ROS 예제](https://github.com/Kwangseok-Won/python-book/blob/ef89393f254f7315fe31dcdd8f7fc12eabe488b8/examples/vol3/ros/Dockerfile)와 [이 저장소의 잠금 파일](../uv.lock)을 기준으로 재구성했습니다. [교재 코드 라이선스](LICENSE.python-book)를 동봉합니다. [Dockerfile](Dockerfile)은 ROS와 uv의 기반 이미지를 다이제스트로 고정합니다. Ubuntu와 ROS의 추가 패키지는 빌드 시점의 저장소에서 받으므로 동일한 바이너리가 필요하면 이미지를 저장해 전달하세요.
+[교재의 ROS 예제](https://github.com/Kwangseok-Won/python-book/blob/main/examples/vol3/ros/Dockerfile)와 [이 저장소의 잠금 파일](../uv.lock)을 기준으로 재구성했습니다. [교재 코드 라이선스](LICENSE.python-book)를 동봉합니다. [Dockerfile](Dockerfile)은 ROS와 uv의 기반 이미지를 다이제스트로 고정합니다. Ubuntu와 ROS의 추가 패키지는 빌드 시점의 저장소에서 받으므로 동일한 바이너리가 필요하면 이미지를 저장해 전달하세요.
