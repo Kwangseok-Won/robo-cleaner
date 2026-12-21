@@ -1,6 +1,6 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 7일차 개정 · 시뮬레이션 작성 · 검토 미정 · 상태 작성 · v0.9 · 파일 scenes/desk_v0.xml
+D07 · Scene 구성표 · 7일차 개정 · 시뮬레이션 작성 · 검토 미정 · 상태 작성 · v0.10 · 파일 scenes/desk_v0.xml
 
 양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다. 6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 고정 배치와 Scene을 그린 두 그림은 그대로입니다.
 
@@ -30,12 +30,12 @@ Scene 파일의 길이는 m, 질량은 kg입니다. 구성표는 물체의 크�
 
 ## 모델 받기
 
-6일차 교안의 `models/`에 해당하는 외부 모델은 `.menagerie/models/`에 받습니다. [Scene XML](../scenes/desk_v0.xml)은 이곳의 `so101.xml`을 직접 읽습니다. 내려받은 모델은 커밋하지 않습니다.
+6일차 교안의 `models/`에 해당하는 외부 모델은 `.menagerie/models/`에 받습니다. [설치 코드](../scripts/fetch_model.py)가 모델 버전과 파일을 확인한 뒤 `robotstudio_so101`을 해당 버전의 폴더에 연결합니다. [Scene XML](../scenes/desk_v0.xml)은 항상 `../.menagerie/models/robotstudio_so101/so101.xml`을 읽습니다. 내려받은 모델과 폴더 연결은 커밋하지 않습니다.
 
-저장소를 받은 뒤 한 번 아래 명령으로 채웁니다. 네트워크가 필요한 것은 이때뿐입니다.
+처음 설치하거나 모델 버전을 바꾼 뒤 아래 명령을 실행합니다. 기존에 모델을 받은 경우에도 한 번 실행하면 다운로드 없이 폴더를 연결합니다. Windows에서 저장소를 옮긴 경우에도 다시 실행합니다.
 
 ```bash
-uv run python scripts/fetch_model.py
+uv run --locked python scripts/fetch_model.py
 ```
 
 ## 확인 코드 기대값

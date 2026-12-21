@@ -15,6 +15,7 @@
 !scripts/check_sensors.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
+!tests/test_fetch_model.py
 !tests/test_judge.py
 !docker/check.sh
 !docker/Dockerfile

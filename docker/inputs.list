@@ -4,6 +4,7 @@
 pyproject.toml
 uv.lock
 .python-version
+scripts/fetch_model.py
 docker/Dockerfile
 docker/Dockerfile.dockerignore
 docker/prepare.sh

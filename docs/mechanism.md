@@ -1,6 +1,6 @@
 # 기구 설계 · 어느 자리에서 블록을 들어 올릴 수 있나
 
-03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.5 · 관련 R-01, R-02, R-03, R-05, R-07
+03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.6 · 관련 R-01, R-02, R-03, R-05, R-07
 
 [개념 설계](concept.md) · [Scene 구성표 D07](scene.md) · [요구사항 D03](requirements.md)
 
@@ -8,7 +8,7 @@
 
 ## 어떤 팔과 기준점을 썼나
 
-[Scene](../scenes/desk_v0.xml)은 [Menagerie의 SO-101](https://github.com/google-deepmind/mujoco_menagerie/blob/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101/so101.xml)을 고정한 채 사용합니다. 별도 모델을 복사하지 않습니다. 팔의 다섯 관절로 손끝 위치와 방향을 정하고 여섯째 관절로 집게를 여닫습니다.
+[Scene](../scenes/desk_v0.xml)은 [Menagerie의 SO-101](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)을 고정한 채 사용합니다. 별도 모델을 복사하지 않습니다. 팔의 다섯 관절로 손끝 위치와 방향을 정하고 여섯째 관절로 집게를 여닫습니다.
 
 - 회전축은 모델의 `shoulder_pan`입니다. 아래 표의 반경은 이 축의 월드 좌표 (38.8353, 0)mm에서 잰 수평 거리입니다. R-05 검사에서는 D03이 정한 (38.8, 0)mm를 그대로 씁니다.
 - 손끝은 `gripperframe`입니다. 이 좌표계의 +x를 수직 아래로 향하게 합니다. 손목 관절각 `wrist_roll`과 월드 좌표계에서 턱이 벌어지는 방향(yaw)은 서로 다른 각입니다.

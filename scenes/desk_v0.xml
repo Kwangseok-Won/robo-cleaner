@@ -35,8 +35,7 @@
   </visual>
 
   <asset>
-    <!-- The folder name ends with the first 16 characters of the model's git tree id (oid). -->
-    <model name="so101" file="../.menagerie/models/robotstudio_so101-8b739c94709abfe1/so101.xml"/>
+    <model name="so101" file="../.menagerie/models/robotstudio_so101/so101.xml"/>
     <texture type="skybox" builtin="gradient" rgb1="0.95 0.95 1" rgb2="0.6 0.7 0.8" width="256" height="256"/>
     <texture name="grid" type="2d" builtin="checker" rgb1="0.25 0.3 0.35" rgb2="0.75 0.75 0.75" width="256" height="256"/>
     <material name="floor_material" texture="grid" texrepeat="8 8"/>
