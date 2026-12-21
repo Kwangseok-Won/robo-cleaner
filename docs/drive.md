@@ -1,6 +1,6 @@
 # 구동과 전원 검토 · 책상 정리 로봇팔
 
-03 Design ④ · 7일차 · 시뮬레이션 작성 · 검토 미정 · 상태 작성 · v0.7 · 관련 R-01, R-03, R-05
+03 Design ④ · 7일차 · 시뮬레이션 작성 · 개인 검토 · 상태 검토 · v0.8 · 관련 R-01, R-03, R-05
 
 [요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
 
