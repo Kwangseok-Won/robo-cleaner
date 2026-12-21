@@ -26,7 +26,7 @@ bash scripts/docker.sh
 
 MuJoCo로 시뮬레이션합니다.
 
-팔은 [MuJoCo Menagerie의 SO-101](https://github.com/google-deepmind/mujoco_menagerie/tree/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101) 이고, 프로그램은 ROS 2 노드로 나눕니다.
+팔은 [MuJoCo Menagerie의 SO-101](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101) 이고, 프로그램은 ROS 2 노드로 나눕니다.
 
 구상한 여러 단계 가운데 1단계입니다.
 
@@ -70,6 +70,8 @@ Codex는 [AGENTS.md](AGENTS.md)를 읽고, Claude Code는 [CLAUDE.md](CLAUDE.md)
 ## 폴더
 
 1일차 교안 15쪽의 뼈대를 따랐습니다.
+
+![1일차 교안 15쪽](static/day1-page15.png)
 
 | 폴더 | 들어 있는 것 |
 | --- | --- |
