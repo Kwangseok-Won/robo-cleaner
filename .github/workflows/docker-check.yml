@@ -2,29 +2,18 @@ name: Check ROS 2 Docker image
 on:
   pull_request:
     paths:
-      # Everything the image is built from or the two checks run,
+      # Everything the image is built from or the project checks run,
       # and the attributes that set the line endings of the checked-out files.
       - docker/**
       - scripts/**
       - src/**
       - tests/**
       - scenes/**
-      - tutorials/**/*.py
-      - tutorials/**/*.xml
-      - tutorials/01-control/replay.html
       - pyproject.toml
       - uv.lock
       - .python-version
       - README.md
       - .gitattributes
-      - tutorials/.gitattributes
-      - tutorials/pyproject.toml
-      - tutorials/uv.lock
-      - tutorials/.python-version
-      - tutorials/04-robotics/pyproject.toml
-      - tutorials/04-robotics/uv.lock
-      - tutorials/04-robotics/.python-version
-      - tutorials/check.sh
       - .github/workflows/docker-check.yml
       - .github/workflows/docker-release.yml
 
@@ -44,10 +33,4 @@ jobs:
         run: |
           bash scripts/docker.sh build
           bash scripts/docker.sh check
-          bash scripts/docker.sh sh tutorials/check.sh
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
-          docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh
-          docker run --rm --network none robo-cleaner:lyrical bash -ec '
-            uv run --locked python tutorials/01-control/track.py --html /tmp/replay/arm.html
-            test -s /tmp/replay/arm.html
-          '

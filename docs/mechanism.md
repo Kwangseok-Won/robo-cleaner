@@ -1,8 +1,8 @@
 # 기구 설계 · 어느 자리에서 블록을 들어 올릴 수 있나
 
-03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.4 · 관련 R-01, R-02, R-03, R-05, R-07
+03 Design ③ · 6일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.5 · 관련 R-01, R-02, R-03, R-05, R-07
 
-[개념 설계](concept.md) · [6일차 Scene 구성표 D07](https://github.com/Kwangseok-Won/robo-cleaner/blob/a82b9e60fb21b4d9b7619cd19a4948adf21cb382/docs/scene.md) · [요구사항 D03](requirements.md)
+[개념 설계](concept.md) · [Scene 구성표 D07](scene.md) · [요구사항 D03](requirements.md)
 
 **고정 배치에서 빨간 블록 한 개를 집어 빨강 수납장에 놓았습니다.** 손끝이 블록까지 닿아도 들어 올릴 때 높아지면 닿는 범위가 줄어듭니다. 그래서 블록의 중심 높이와 그 위에서 기다리는 높이를 따로 확인했습니다.
 

@@ -1,12 +1,12 @@
 # D08 위험성 평가 · 물건을 든 채로 시간이 다 되면
 
-D08 · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.5 · 관련 R-02, R-03, R-05, R-07
+D08 · 8일차 작성 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.6 · 관련 R-02, R-03, R-05, R-07
 
-[요구사항 D03](requirements.md) · [4일차 D08 초판](https://github.com/Kwangseok-Won/robo-cleaner/blob/0c6a30f74662e916e2e1a6865e8c7f9fb84ea61f/docs/architecture.md#d08-안전-개념) · [8일차 원안](https://github.com/Kwangseok-Won/robo-cleaner/blob/0f3e148b631d56df8c1c5abb305dfb1b05f1dccc/docs/risk.md) · [기능 분해](functions.md) · [동작 설계](behavior.md)
+[요구사항 D03](requirements.md) · [기능 분해](functions.md) · [동작 설계](behavior.md)
 
 **운반 중에 120초가 되면 그 자리에서 이동을 멈추고 집게를 그대로 둡니다.** 사진을 찍으려고 대기 자세로 돌아가면 물건을 쥔 채 팔을 한 번 더 움직이게 됩니다. 빈손으로 대기 자세에 도착한 뒤 촬영에 실패했다면 그 자세에서 멈춥니다.
 
-초판의 S-01–S-05를 유지하고 S-04의 정지 위치를 상황별로 나눴습니다. S-05에는 파란 블록을 밀기 전에 할 검사를 더했습니다. 아래는 MuJoCo에서 한 에피소드에 적용할 설계안입니다. ROS 2 노드와 감시 기능은 아직 구현하지 않았습니다.
+4일차의 S-01–S-05를 유지하고 S-04의 정지 위치를 상황별로 나눴습니다. S-05에는 파란 블록을 밀기 전에 할 검사를 더했습니다. 아래는 MuJoCo에서 한 에피소드에 적용할 설계안입니다. ROS 2 노드와 감시 기능은 아직 구현하지 않았습니다.
 
 ## 무엇을 먼저 막을까
 
@@ -28,7 +28,7 @@ D08 · 8일차 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 �
 
 ## 어느 상태에서 누가 막을까
 
-[8일차 원안의 S-01](https://github.com/Kwangseok-Won/robo-cleaner/blob/0f3e148b631d56df8c1c5abb305dfb1b05f1dccc/docs/risk.md#어느-상태에서-누가-막을까)은 높이와 반경을 검사했습니다. 아래 표에는 [후속 검토에서 추가한 상판 경계](https://github.com/Kwangseok-Won/robo-cleaner/pull/13#discussion_r4947652509)도 표시합니다.
+8일차에 S-01은 높이와 반경을 검사하도록 정했습니다. 9일차에 [R-05](requirements.md)에 상판 경계를 추가해 아래 표에도 반영했습니다.
 
 | 번호와 담당 | 검사와 제한 | 이상이 있을 때 |
 | --- | --- | --- |

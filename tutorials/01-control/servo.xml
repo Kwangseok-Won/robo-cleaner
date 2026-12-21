@@ -1,7 +1,0 @@
-<mujoco model="2R position">
-  <include file="links.xml"/>
-  <actuator>
-    <position joint="shoulder" kp="14" kv="0.85" ctrlrange="-2.5 2.5" forcerange="-2 2"/>
-    <position joint="elbow" kp="14" kv="0.85" ctrlrange="-2.5 2.5" forcerange="-2 2"/>
-  </actuator>
-</mujoco>
