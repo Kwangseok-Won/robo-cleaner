@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 개발 작성 · 검토 미정 · 상태 작성 · v0.4
+03 Design · 개발 작성 · 검토 미정 · 상태 작성 · v0.5
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -16,7 +16,7 @@
 
 | 항목 | 이 저장소 |
 | --- | --- |
-| 운영 체제 | Windows 11에서 돌려 보았습니다([README의 "처음 한 번"](../README.md#처음-한-번)).<br />Linux에서는 `--locked`를 붙인 [AGENTS.md](../AGENTS.md)의 명령으로 검사합니다 |
+| 운영 체제 | Windows 11에서 돌려 보았습니다([README의 "처음 한 번"](../README.md#처음-한-번)에 접어 둔 "개발 환경과 부분 실험").<br />Linux에서는 `--locked`를 붙인 [AGENTS.md](../AGENTS.md)의 명령으로 검사합니다 |
 | 파이썬 환경 | uv. Python 3.15입니다(`.python-version`).<br />`pyproject.toml`은 3.15 이상을 적습니다.<br />강의 예제(vol3)의 `pyproject.toml`과 다릅니다. |
 | 시뮬레이터 | MuJoCo 4.1.0입니다(`uv.lock`).<br />ROS 2 Lyrical을 씁니다. |
 | 주요 라이브러리 | numpy 2.5.5, mujoco-menagerie 2026.11.4입니다(`uv.lock`).<br />matplotlib과 scipy는 프로젝트의 uv 환경에 없습니다.<br />Docker 이미지에서 ROS 2가 쓰는 Python 3.14에는 numpy와 scipy가 들어 있습니다([docker/Dockerfile](../docker/Dockerfile), [docker/README.md](../docker/README.md)).<br />개발 도구는 pytest 9.2.0과 ruff 0.17.6입니다 |
@@ -44,7 +44,7 @@
 
 이 검토는 과정에서 준 표와 이 문서의 버전 숫자를 견주는 일로 봅니다.
 
-그때까지는 PC마다 아래 명령을 돌려 뒤의 두 숫자가 이 문서의 숫자와 같은지 봅니다.
+과정의 표를 확인할 때까지는 PC마다 아래 명령을 돌려 뒤의 두 숫자가 이 문서의 숫자와 같은지 봅니다.
 
 ```bash
 uv run --locked python -c "import sys, mujoco, numpy; print(sys.version.split()[0], mujoco.__version__, numpy.__version__)"
