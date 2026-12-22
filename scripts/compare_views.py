@@ -22,6 +22,7 @@ It draws pictures, so it needs a graphics context (see scripts/find_blocks.py).
 
 import argparse
 from collections import defaultdict
+from functools import partial
 from itertools import permutations
 
 import cv2
@@ -43,11 +44,11 @@ from find_blocks import (
     arm_in_picture,
     arm_model,
     camera_pose,
-    find_markers,
     find_outlines,
     fit_box,
     on_plane,
     print_marker,
+    take_view,
     turn_between,
 )
 
@@ -113,7 +114,8 @@ def with_outlines(seed, arm, table) -> None:
     for view in (VIEW, "front"):
         camera = camera_pose(world.data, view)
         mask = arm_in_picture(arm, joints, camera)
-        seen[view] = find_outlines(world.photo(view), camera, mask)
+        picture = take_view(partial(world.photo, view), "apriltag").picture
+        seen[view] = find_outlines(picture, camera, mask)
     truth = {name: true_box(world, name) for name in BLOCKS}
     world.close()
     for color in HUES:
@@ -145,7 +147,7 @@ def pairs(top, front) -> list:
 def with_markers(seed, label, table) -> None:
     dictionary = TAGS[label]
     world = World(seed, moved=False, extra=lambda spec: add_tags(spec, dictionary))
-    camera, found = world.camera(), find_markers(world.photo(), dictionary)
+    camera, found = world.camera(), take_view(world.photo, label).markers
     for tag, name in enumerate(BLOCKS, start=FIRST_TAG):
         truth, flat, sized = true_box(world, name), [], []
         if tag in found:

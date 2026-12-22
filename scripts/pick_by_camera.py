@@ -34,8 +34,10 @@ import numpy as np
 from check_scene import DEFAULT_SCENE
 from find_blocks import (
     BLOCKS,
+    LIGHTS,
     MAIN,
     PAN,
+    SURE,
     TAGS,
     WAYS,
     World,
@@ -45,6 +47,7 @@ from find_blocks import (
     find_blocks,
     look_again,
     planned_camera,
+    take_view,
 )
 from pick_poc import execute, plan
 
@@ -108,10 +111,13 @@ def with_true_poses(world, arm, grasp) -> str:
 
 
 def with_camera(world, arm, blocks, bins, grasp) -> str:
-    reds = [(block.center[:2], block.yaw) for block in blocks if block.kind == "red"]
+    seen = [block for block in blocks if block.kind == "red"]
+    reds = [(b.center[:2], b.yaw) for b in seen if b.confidence >= SURE]
     goals = [item.center[:2] for item in bins if item.kind == "red"]
     if not goals:
         return "no red bin found"
+    if seen and not reds:
+        return "not sure about any red block"
     return attempt(world, arm, reds, goals[0], grasp)
 
 
@@ -151,24 +157,25 @@ def tolerance() -> None:
 
 def one_layout(seed, arm, args):
     """What happened for every way, or why the true poses do not solve the layout."""
-    world = World(seed, args.tag, bump=True, zero_deg=args.zero)
+    kind = {"zero_deg": args.zero, "light": args.light}
+    world = World(seed, args.tag, bump=True, **kind)
     reason = with_true_poses(world, arm, args.grasp)
     if reason != "ok":
         world.close()
         return reason
     world.start("standby")
-    photo, joints = world.photo(), world.joints()
+    view, joints = take_view(world.photo, args.tag), world.joints()
     world.close()
-    shown = World(seed, args.tag, card=True, zero_deg=args.zero)
+    shown = World(seed, args.tag, card=True, **kind)
     mounted, desk, _, _ = calibrate(
         shown.move, shown.photo, shown.joints, arm, args.tag
     )
     shown.close()
     poses, result = {"scene file": planned_camera(), "card once": mounted}, {}
-    poses["desk markers"] = look_again(photo, desk, args.tag)
+    poses["desk markers"] = look_again(view.markers, desk)
     for way, (source, sizes) in WAYS.items():
-        blocks = find_blocks(photo, poses[source], arm, joints, sizes)
-        bins = find_bins(photo, poses[source])
+        blocks = find_blocks(view.picture, poses[source], arm, joints, sizes)
+        bins = find_bins(view.picture, poses[source])
         world.start("standby")
         result[way] = with_camera(world, arm, blocks, bins, args.grasp)
     print(f"layout {seed}: " + "; ".join(f"{w}: {end}" for w, end in result.items()))
@@ -202,6 +209,7 @@ def main() -> None:
     parser.add_argument("--first", type=int, default=0, help="seed of the first layout")
     parser.add_argument("--tag", choices=TAGS, default="apriltag")
     parser.add_argument("--grasp", choices=GRASPS, default="day6")
+    parser.add_argument("--light", choices=LIGHTS, default="lamp")
     parser.add_argument(
         "--zero", type=float, default=0.0, help="joint zero errors, std dev in deg"
     )

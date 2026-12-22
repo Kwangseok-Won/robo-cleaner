@@ -35,6 +35,10 @@ yaw_max_deg = 90.0
 block_gap_min_m = 0.100  # between the centres of two blocks
 bin_gap_min_m = 0.037  # from the outer rectangle of a bin to the centre of a block
 
+[perception]  # perception.py. docs/vision.md, tentative
+desk_markers_min = 2  # with fewer of them in view there is no camera pose
+confidence_min = 0.8  # fsm.py leaves a thing alone when perception.py is less sure than this
+
 [decision]  # fsm.py
 episode_limit_s = 120.0  # R-03. logging/judge.py holds the same limit for the verdict
 attempts_per_object = 2  # R-04: the first try and one retry
