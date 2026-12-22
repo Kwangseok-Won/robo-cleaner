@@ -1,20 +1,22 @@
-"""Compare ways to turn pictures into positions: depth, two views, markers on objects.
+"""Compare what one plain camera tells, step by step, and what a second view would add.
 
 Every method gets the exact camera poses here, so the errors belong to the method. How a
-real robot gets the camera pose is the subject of scripts/find_blocks.py.
+real robot gets the camera pose is the subject of scripts/find_blocks.py. The steps ask
+for less and less knowledge about the blocks:
 
-  depth, one view         scripts/find_blocks.py: colour, and depth keeps the top face
-  one view, known height  the centre of the coloured patch at half the block's height
-  two views, patches      triangulate the centres of the same patch in both pictures
-  marker, one view        pose of a 24 mm marker on the block from its corners (PnP)
-  marker, two views       triangulate the same four corners in both pictures
+  marker, height known    a 24 mm marker on each block, and the height of the block
+  marker, its size only   the same marker. Its size in the picture gives the distance.
+  known sizes             no marker. The outline of the coloured patch gives the place.
+  unknown sizes           the outline again. The sides and the height are unknown too.
+  camera at the front     unknown sizes, but the only camera looks down at 60 degrees
+  both cameras            unknown sizes, one box that fits both pictures
 
-The second camera stands in front of the arm, 0.46 m above the desk, and looks at the
-blocks. The blocks lie at random (docs/scene.md).
+The first four use the camera above the desk (top). The front camera is a trial: it is
+not in the scene file, and nobody has decided to buy a second camera.
 
 Usage (from the repository root, after scripts/fetch_model.py):
     uv run --locked python scripts/compare_views.py
-    uv run --locked python scripts/compare_views.py --layouts 10
+    uv run --locked python scripts/compare_views.py --layouts 20
 It draws pictures, so it needs a graphics context (see scripts/find_blocks.py).
 """
 
@@ -28,46 +30,56 @@ import numpy as np
 from find_blocks import (
     BLOCKS,
     CORNERS,
+    DESK_TOP,
     FOVY,
     HUES,
     MARK,
-    MIN_PIXELS,
+    PAPER,
+    SIZES,
+    TAGS,
+    VIEW,
     K,
     World,
+    arm_in_picture,
+    arm_model,
+    camera_pose,
     find_markers,
-    find_objects,
+    find_outlines,
+    fit_box,
+    on_plane,
     print_marker,
+    turn_between,
 )
 
-SIDE_FROM = np.array([0.56, 0.0, 0.86])  # second camera, metres
-SIDE_TO = np.array([0.17, 0.0, 0.42])
+FRONT_FROM = np.array(
+    [0.46, 0.0, 0.99]
+)  # metres. It looks at the middle of the blocks.
+FRONT_TO = np.array([0.15, 0.0, 0.42])
 SMALL = 0.024  # marker on a block, metres. The narrowest top is 35 mm wide.
 FIRST_TAG = 11  # markers on the blocks. The desk markers have the numbers 1 to 4.
 MARGIN = 1.25  # white card side by marker side
-DICTIONARIES = {
-    "ArUco 4x4_50": cv2.aruco.DICT_4X4_50,
-    "AprilTag 36h11": cv2.aruco.DICT_APRILTAG_36h11,
-}
 
 
-def add_side_camera(spec) -> None:
-    ahead = (SIDE_TO - SIDE_FROM) / np.linalg.norm(SIDE_TO - SIDE_FROM)
+def add_front_camera(spec) -> None:
+    ahead = (FRONT_TO - FRONT_FROM) / np.linalg.norm(FRONT_TO - FRONT_FROM)
     right = np.cross(ahead, [0, 0, 1])
     right /= np.linalg.norm(right)
     axes, quat = np.column_stack([right, np.cross(right, ahead), -ahead]), np.zeros(4)
     mj.mju_mat2Quat(quat, axes.ravel())
-    spec.worldbody.add_camera(name="side", pos=SIDE_FROM, quat=quat, fovy=FOVY)
+    spec.worldbody.add_camera(name="front", pos=FRONT_FROM, quat=quat, fovy=FOVY)
 
 
 def add_tags(spec, dictionary) -> None:
-    add_side_camera(spec)
+    """Stick a marker on the top of every block, along its long side."""
     for tag, name in enumerate(BLOCKS, start=FIRST_TAG):
         print_marker(spec, f"tag{tag}", dictionary, tag, MARGIN)
-        half = SMALL * MARGIN / 2
+        half, block = SMALL * MARGIN / 2, spec.geom(name).size
+        if half > min(block[:2]):
+            raise RuntimeError(f"The marker sticks out over the edge of {name}.")
         spec.body(name).add_geom(
             type=mj.mjtGeom.mjGEOM_BOX,
-            size=[half, half, 0.0002],
-            pos=[0, 0, spec.geom(name).size[2]],
+            size=[half, half, PAPER / 2],
+            pos=[0, 0, block[2] + PAPER / 2],
             material=f"tag{tag}",
             mass=0,
             contype=0,
@@ -75,120 +87,97 @@ def add_tags(spec, dictionary) -> None:
         )
 
 
-def patches(photo) -> dict:
-    """Centres in pixels of the coloured patches, sides of the blocks included."""
-    hue, saturation, value = cv2.split(cv2.cvtColor(photo, cv2.COLOR_RGB2HSV))
-    centers = {}
-    for name, ranges in HUES.items():
-        tint = np.logical_or.reduce([(hue >= a) & (hue <= b) for a, b in ranges])
-        mask = (tint & (saturation >= 140) & (value >= 30)).astype(np.uint8)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5)))
-        _, _, stats, middle = cv2.connectedComponentsWithStats(mask)
-        large = np.flatnonzero(stats[1:, cv2.CC_STAT_AREA] >= MIN_PIXELS) + 1
-        centers[name] = middle[large]
-    return centers
+def true_box(world, name) -> np.ndarray:
+    """Place, direction of the long side, two sides and height of a block."""
+    geom, half = world.data.geom(name), world.model.geom(name).size
+    x, y = geom.xmat.reshape(3, 3)[:2, 0]
+    return np.r_[geom.xpos[:2], np.arctan2(y, x), 2 * half]
 
 
-def on_plane(camera, pixel, height):
-    """Where the line of sight of a pixel meets a level plane."""
-    ray = camera[:3, :3] @ np.linalg.solve(K, [*pixel, 1])
-    return camera[:3, 3] + ray * (height - camera[2, 3]) / ray[2]
+def errors(truth, boxes) -> tuple:
+    """Errors of the nearest box: place (mm), height (mm), direction (deg)."""
+    if not len(boxes):
+        return np.nan, np.nan, np.nan
+    best = min(boxes, key=lambda box: np.linalg.norm(box[:2] - truth[:2]))
+    yaw = best[2] if best[3] >= best[4] else best[2] + np.pi / 2
+    square = truth[3] == truth[4]
+    return (
+        1000 * np.linalg.norm(best[:2] - truth[:2]),
+        1000 * abs(best[5] - truth[5]),
+        np.nan if square else turn_between(yaw, truth[2]),
+    )
 
 
-def triangulate(cameras, pixels):
-    """The point that both lines of sight agree on best."""
-    rows = []
-    for camera, (u, v) in zip(cameras, pixels, strict=True):
-        view = K @ np.linalg.inv(camera)[:3]
-        rows += [u * view[2] - view[0], v * view[2] - view[1]]
-    point = np.linalg.svd(np.array(rows))[2][-1]
-    return point[:3] / point[3]
-
-
-def without_markers(seed, errors) -> None:
-    world = World(seed, moved=False, extra=add_side_camera)
-    cameras = world.camera("top"), world.camera("side")
-    truth = {name: world.data.geom(name).xpos.copy() for name in BLOCKS}
-    top, side = patches(world.photo("top")), patches(world.photo("side"))
-    blocks, _ = find_objects(world.photo(), world.distance(), cameras[0])
+def with_outlines(seed, arm, table) -> None:
+    world = World(seed, moved=False, extra=add_front_camera)
+    joints, seen = world.joints(), {}
+    for view in (VIEW, "front"):
+        camera = camera_pose(world.data, view)
+        mask = arm_in_picture(arm, joints, camera)
+        seen[view] = find_outlines(world.photo(view), camera, mask)
+    truth = {name: true_box(world, name) for name in BLOCKS}
     world.close()
     for color in HUES:
-        same = [name for name in BLOCKS if name.split("_")[1] == color]
-        found = [block.center for block in blocks if block.kind == color]
-        if len(top[color]) == len(same):
-            plane = truth[same[0]][2]
-            single = [on_plane(cameras[0], pixel, plane) for pixel in top[color]]
-        else:
-            single = []
-        pairs = []
-        if len(top[color]) == len(side[color]) == len(same):
-            # Two red blocks: take the pairing whose lines of sight meet at desk height.
-            options = [
-                [
-                    triangulate(cameras, (top[color][i], side[color][j]))
-                    for i, j in enumerate(order)
-                ]
-                for order in permutations(range(len(same)))
-            ]
-            pairs = min(
-                options, key=lambda points: sum(abs(p[2] - 0.42) for p in points)
-            )
-        for method, points in (
-            ("depth, one view", found),
-            ("one view, known height", single),
-            ("two views, patches", pairs),
-        ):
-            for name in same:
-                errors[method].append(nearest(points, truth[name]))
+        top, front = seen[VIEW][color], seen["front"][color]
+        found = {
+            "known sizes": [fit_box([patch], SIZES[color])[0] for patch in top],
+            "unknown sizes": [fit_box([patch])[0] for patch in top],
+            "camera at the front": [fit_box([patch])[0] for patch in front],
+            "both cameras": pairs(top, front),
+        }
+        for method, boxes in found.items():
+            for name in BLOCKS:
+                if name.split("_")[1] == color:
+                    table[method].append(errors(truth[name], boxes))
 
 
-def nearest(points, truth):
-    """Level and vertical error in mm of the nearest point, NaN when there is none."""
-    if not len(points):
-        return np.nan, np.nan
-    best = min(points, key=lambda point: np.linalg.norm(point[:2] - truth[:2]))
-    return 1000 * np.linalg.norm(best[:2] - truth[:2]), 1000 * abs(best[2] - truth[2])
+def pairs(top, front) -> list:
+    """Boxes that fit both pictures. For two blocks of one colour, the best pairs."""
+    if len(top) != len(front):
+        return []
+    fits = {
+        (i, j): fit_box([a, b]) for i, a in enumerate(top) for j, b in enumerate(front)
+    }
+    orders = permutations(range(len(front)))
+    best = min(orders, key=lambda o: sum(fits[pair][1] for pair in enumerate(o)))
+    return [fits[pair][0] for pair in enumerate(best)]
 
 
-def with_markers(seed, label, errors) -> None:
-    dictionary = DICTIONARIES[label]
+def with_markers(seed, label, table) -> None:
+    dictionary = TAGS[label]
     world = World(seed, moved=False, extra=lambda spec: add_tags(spec, dictionary))
-    cameras = world.camera("top"), world.camera("side")
-    top = find_markers(world.photo("top"), dictionary)
-    side = find_markers(world.photo("side"), dictionary)
+    camera, found = world.camera(), find_markers(world.photo(), dictionary)
     for tag, name in enumerate(BLOCKS, start=FIRST_TAG):
-        face = world.data.geom(name).xpos.copy()
-        face[2] += world.model.geom(name).size[2]
-        one = two = []
-        if tag in top:
-            corners, square = CORNERS * SMALL / MARK, cv2.SOLVEPNP_IPPE_SQUARE
-            _, _, position = cv2.solvePnP(corners, top[tag], K, None, flags=square)
-            one = [cameras[0][:3, :3] @ position.ravel() + cameras[0][:3, 3]]
-        if tag in top and tag in side:
-            corners = zip(top[tag], side[tag], strict=True)
-            two = [np.mean([triangulate(cameras, pair) for pair in corners], axis=0)]
-        errors[f"{label}, one view"].append(nearest(one, face))
-        errors[f"{label}, two views"].append(nearest(two, face))
+        truth, flat, sized = true_box(world, name), [], []
+        if tag in found:
+            face = DESK_TOP + truth[5] + PAPER
+            corners = on_plane(camera, found[tag], face)
+            x, y = corners[1, :2] - corners[0, :2]
+            middle, yaw = corners[:, :2].mean(axis=0), np.arctan2(y, x)
+            flat = [np.r_[middle, yaw, truth[3:]]]
+            square = cv2.SOLVEPNP_IPPE_SQUARE
+            _, turn, position = cv2.solvePnP(
+                CORNERS * SMALL / MARK, found[tag], K, None, flags=square
+            )
+            x, y = (camera[:3, :3] @ cv2.Rodrigues(turn)[0])[:2, 0]
+            middle = camera[:3, :3] @ position.ravel() + camera[:3, 3]
+            height = middle[2] - PAPER - DESK_TOP
+            sized = [np.r_[middle[:2], np.arctan2(y, x), truth[3:5], height]]
+        table[f"marker, height known ({label})"].append(errors(truth, flat))
+        table[f"marker, its size only ({label})"].append(errors(truth, sized))
     world.close()
 
 
-def one_layout(seed, errors) -> None:
-    without_markers(seed, errors)
-    for label in DICTIONARIES:
-        with_markers(seed, label, errors)
-
-
-def report(errors) -> None:
-    print(
-        "method                       found    level error (mm)   vertical error (mm)"
-    )
-    print("                                       median     max      median     max")
-    for method, rows in errors.items():
-        level, vertical = np.array(rows).T
+def report(table) -> None:
+    print(f"{'':44}place (mm)      height (mm)     direction (deg)")
+    print(f"{'method':32} found   median    max   median    max   max")
+    for method, rows in sorted(table.items(), key=lambda item: "marker" not in item[0]):
+        place, height, turn = np.array(rows).T
         print(
-            f"{method:26} {np.isfinite(level).sum():3}/{len(level):<3}"
-            f" {np.nanmedian(level):8.2f} {np.nanmax(level):8.2f}"
-            f" {np.nanmedian(vertical):10.2f} {np.nanmax(vertical):8.2f}"
+            f"{method:32} {np.isfinite(place).sum():3}/{len(place):<3}"
+            f" {np.nanmedian(place):7.2f} {np.nanmax(place):6.2f}"
+            f" {np.nanmedian(height):8.2f} {np.nanmax(height):6.2f}"
+            f" {np.nanmax(turn):7.2f}"
         )
     print("PASS all methods ran")
 
@@ -196,10 +185,13 @@ def report(errors) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--layouts", type=int, default=5, help="random layouts to try")
-    args, errors = parser.parse_args(), defaultdict(list)
-    for seed in range(args.layouts):
-        one_layout(seed, errors)
-    report(errors)
+    parser.add_argument("--first", type=int, default=0, help="seed of the first layout")
+    args, arm, table = parser.parse_args(), arm_model(), defaultdict(list)
+    for seed in range(args.first, args.first + args.layouts):
+        for label in TAGS:
+            with_markers(seed, label, table)
+        with_outlines(seed, arm, table)
+    report(table)
 
 
 if __name__ == "__main__":
