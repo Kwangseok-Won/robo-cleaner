@@ -16,6 +16,7 @@
 | 담당 경로 | 실행 파일 | 루트에서 검사 | 리뷰 기준 |
 | --- | --- | --- | --- |
 | `00-mujoco/` | 단원별 XML과 파이썬, `lab.html` | `sh tutorials/check.sh 00` | 단원에 적은 출력, 모든 XML의 컴파일, 실험실과 파일의 Scene 일치 |
+| `00-ros2/` | 노드 프로그램, `pendulum.launch.yaml`, `topics.html` | `bash tutorials/00-ros2/run.sh --check` | 두 목표의 각도와 끝점 좌표, 명령이 끊긴 뒤의 토크, launch로 시작한 프로그램의 종료 |
 | `01-mujoco/` | `step.py` | `sh tutorials/check.sh 01` | 0.1초 후 공과 블록의 높이 |
 | `01-mujoco/` 모델링 | `swing.py`, `inspect_scene.py`, `convert.py` | `sh tutorials/check.sh model` | 진자 좌표, 접촉력, URDF 왕복 결과 |
 | `01-control/` | `track.py`, 세 XML, `replay.html` | `sh tutorials/check.sh control` | 2,001개 목표점 복원, 서보와 PD 일치, PID 최종 오차 |

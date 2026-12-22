@@ -10,6 +10,8 @@ on:
       - tests/**
       - scenes/**
       - tutorials/00-mujoco/**
+      - tutorials/00-ros2/**
+      - tutorials/07-rviz/pendulum.urdf
       - tutorials/**/*.py
       - tutorials/**/*.xml
       - tutorials/01-control/replay.html
@@ -46,6 +48,7 @@ jobs:
           bash scripts/docker.sh build
           bash scripts/docker.sh check
           bash scripts/docker.sh sh tutorials/check.sh
+          bash scripts/docker.sh bash tutorials/00-ros2/run.sh --check
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
           docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh
           docker run --rm --network none robo-cleaner:lyrical bash -ec '

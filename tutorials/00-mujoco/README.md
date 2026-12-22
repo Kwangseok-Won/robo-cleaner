@@ -1,6 +1,6 @@
 # 00 · MuJoCo 처음부터
 
-[자습서 목차](../README.md) · [1단원](01-first-scene.md) · [실험실](lab.html) · [용어 사전](words.md)
+[자습서 목차](../README.md) · [1단원](01-first-scene.md) · [실험실](lab.html) · [용어 사전](words.md) · [ROS 2 처음부터](../00-ros2/README.md)
 
 MuJoCo를 처음 쓰는 사람이 혼자 따라 하는 입문 과정입니다. 공 하나를 떨어뜨리는 실험에서 시작해, 로봇팔 파일에서 관절과 모터를 찾고 그 팔이 얼마나 들 수 있는지 계산하는 데까지 갑니다.
 

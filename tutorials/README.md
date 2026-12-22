@@ -14,6 +14,7 @@
 | [04 · Gymnasium-Robotics](04-robotics/README.md) | 손끝과 목표 사이의 거리로 다음 행동을 정할 수 있을까요? | 목표 좌표, 성공 판정, 첫 성공 시점 |
 | [05 · MuJoCo 동역학](05-dynamics/README.md) | 관절이 0.9rad까지 돌아가면 그 자세를 유지할 수도 있을까요? | 센서 갱신 시점, 토크 한계, 중력 보상 전후의 오차 |
 | [05 선택 실습 · SO-101 카메라](05-camera/README.md) | 블록 윗면을 책상 높이로 계산하면 몇 mm 어긋날까요? | 픽셀과 월드 좌표, 높이 오차와 가려짐 |
+| [00 · ROS 2 처음부터](00-ros2/README.md) | 제어기를 끄면 막대는 어떻게 될까요? | 토픽과 노드, 명령이 끊긴 뒤의 토크, 끝점의 위치 |
 | [06 · Gazebo](06-gazebo/README.md) | 목표 각도를 바꾸고 250스텝만 진행하면 어디까지 갈까요? | SDF, 시뮬레이션 시계, 실제 관절각 |
 | [07 · RViz2](07-rviz/README.md) | 각도를 0.5rad로 바꾸면 끝점이 어느 쪽으로 움직일까요? | URDF, 관절 상태, 좌표계 변환(TF) |
 | [08 · Gazebo와 RViz2 연결](08-bridge/README.md) | 보낸 각도와 화면에 보이는 자세가 일치할까요? | 명령, 관절각, 시계, 끝점 좌표 |
@@ -24,7 +25,7 @@
 
 **파이썬 설치 전에도** [진자 계산기](05-dynamics/pendulum.html)를 내려받아 브라우저로 열면 각도에 따른 위치와 토크를 확인할 수 있습니다.
 
-**전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다.
+**전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다. **ROS 2가 처음이라면** 6장보다 [00 · ROS 2 처음부터](00-ros2/README.md)를 먼저 읽으세요. MuJoCo의 막대를 노드로 나누어 보는 일곱 단원입니다.
 
 ## 자습서 브랜치 받기
 
@@ -83,6 +84,8 @@ sh tutorials/check.sh
 `PASS 00`, `PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`, `PASS 05`, `PASS camera`가 보이면 CPU 실습이 끝난 것입니다. 0장과 1장, 2장, 5장 카메라 실습을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
 
 1–2장의 책상 실습은 이 저장소의 SO-101 Scene을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 4장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
+
+ROS 2 입문 과정은 [ROS 2 준비](ros2.md) 후나 Docker 컨테이너에서 `bash tutorials/00-ros2/run.sh --check`로 확인합니다. 마지막 줄이 `PASS nodes`이면 됩니다.
 
 6–8장은 [ROS 2 준비](ros2.md) 후 `bash tutorials/08-bridge/run.sh --check`로 확인합니다.
 화면 없이 Gazebo와 ROS 2를 연결하고 세 목표에서 관절각과 끝점 좌표를 검사합니다.
