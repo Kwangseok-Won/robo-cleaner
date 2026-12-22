@@ -1,0 +1,2737 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuJoCo 실험실</title>
+<style>
+/* Same look as the other pages of this course. Teal: press this, or this really happened. Rust: a warning. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --code:ui-monospace,SFMono-Regular,Menlo,Consolas,"D2Coding",monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1460px;margin:auto;padding:clamp(14px,2.2vw,30px) max(16px,2.2vw,env(safe-area-inset-right)) 30px max(16px,2.2vw,env(safe-area-inset-left));
+  background:var(--page);color:var(--ink);font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,pre{margin:0}
+h1{font-size:clamp(25px,3.4vw,34px);line-height:1.2;letter-spacing:-.03em;margin-bottom:4px}
+h2{font-size:17px}
+small,.dim{font-size:14.5px;color:var(--dim)}
+a{color:var(--teal);font-weight:650}
+header,main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+header{margin-bottom:16px}
+.column{display:grid;gap:16px}
+section{display:grid;gap:10px;padding:clamp(12px,1.3vw,16px);border:1px solid var(--rule);border-radius:16px;background:#fff}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row:empty,.sliders:empty{display:none}
+.warn{display:grid;gap:6px;padding:12px 14px;border-radius:10px;background:#fff0e8;color:#7d2a08}
+.warn p{font-weight:650}
+.warn pre{font:14px/1.55 var(--code);white-space:pre-wrap}
+
+/* Controls */
+button,select,input[type=number]{min-height:44px;padding:4px 14px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;
+  color:var(--ink);font:inherit;font-weight:650}
+button,select,summary{cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button:disabled{opacity:.45;cursor:default}
+button.go,button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+#run{min-width:8.5em}                                       /* as wide for one word as for the other */
+button kbd{margin-left:6px;font:600 14px var(--code);opacity:.8}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--teal);cursor:pointer}
+summary{display:flex;align-items:center;min-height:44px;color:var(--teal);font-weight:650;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;margin:0 12px 0 3px;border:solid;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+
+/* Which example, and which question it belongs to */
+.pick{display:grid;gap:4px;justify-items:start}
+.pick label{font-weight:650}
+.pick select{max-width:100%}
+#question{font-size:clamp(19px,1.9vw,22px);font-weight:700;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}
+
+/* Text of the Scene. A coloured copy lies under the text field, so both must break their lines at the same places. */
+.edit{display:grid;grid-template-columns:minmax(max-content,1fr);min-height:250px;max-height:max(270px,45vh);overflow:auto;
+  scroll-padding:12px 12px 12px 48px;border:1px solid var(--rule);border-radius:10px}
+.edit>*{grid-area:1/1;margin:0;padding:10px 6px 10px 38px;border:0;font:14px/21px var(--code);font-variant-ligatures:none;
+  white-space:pre;overflow-wrap:break-word;word-break:normal;tab-size:2}
+.edit textarea{display:block;width:100%;height:100%;resize:none;overflow:hidden;outline:none;background:none;color:transparent;
+  caret-color:var(--ink)}
+.edit:focus-within{outline:3px solid #0061bd;outline-offset:-1px}
+.edit textarea::selection{background:#0061bd38;color:transparent}
+.edit pre{counter-reset:line;color:var(--ink)}
+.edit pre div{min-height:21px}
+.edit pre div::before{counter-increment:line;content:counter(line);display:inline-block;box-sizing:border-box;position:sticky;left:0;
+  width:38px;margin-left:-38px;padding-right:8px;text-align:right;background:#fff;color:#5f747c}
+.edit pre .bad{background:#ffe3d3}
+.edit pre .bad::before{background:var(--rust);color:#fff;font-weight:700}
+.tag{color:var(--teal);font-weight:600} .name{color:#1f5b93} .value{color:#a03a10} .remark,.looks,.looks *{color:#5f747c;font-weight:400}
+
+/* The picture */
+#stage{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(#cfdfe6,#f3f7f6 75%)}
+canvas{display:block;width:100%;height:clamp(280px,50vh,500px);touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.held{cursor:grabbing}
+#stage p,#words span{position:absolute;padding:2px 10px;border-radius:9px;background:#ffffffdb;font-weight:650;white-space:nowrap}
+#clock{left:10px;top:10px;pointer-events:none}
+#stage #lines{right:10px;bottom:10px;padding:1px 9px;font-size:14px;font-weight:600;color:var(--dim);pointer-events:none}
+#stage #stale:not([hidden])~#lines{display:none}
+/* Many sliders, as for a robot arm: the picture stays in the window while they are moved. The white edge covers what passes
+   behind its round corners. */
+@media(min-width:821px) and (min-height:600px){
+  #stage:not(.blind){position:sticky;top:0;z-index:1;box-shadow:0 0 0 8px #fff}
+  .scene>:not(#stage) :is(button,select,input){scroll-margin-top:calc(50vh + 16px)}
+}
+.blind>:not(#wait){display:none!important}
+.blind #wait{position:static;min-height:150px;background:none}
+#count{margin:2px 0 6px}
+#clock b{font-size:20px;color:var(--teal)}
+#front{position:absolute;right:10px;top:10px}
+#stage #stale{right:10px;bottom:10px;background:var(--rust);color:#fff}
+#words span{transform:translate(-50%,-50%);font-size:14px;pointer-events:none}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#compass line{stroke-width:3}
+#compass text{font:700 13px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+#zero line{stroke:#6d838b;stroke-width:1.5;stroke-dasharray:7 6}
+#zero text{font:600 14px system-ui,sans-serif;fill:var(--dim);text-anchor:end}
+#wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;background:#f1f5f4eb}
+#stage #wait p{position:static;background:none;white-space:normal;font-size:17px}
+progress{width:min(240px,70%);height:10px;accent-color:var(--teal)}
+
+/* Sliders and numbers */
+.sliders{display:grid;grid-auto-flow:dense;grid-template-columns:fit-content(9em) minmax(80px,1fr) 6em 6.2em;gap:2px 12px;
+  align-items:center}
+.sliders p{grid-column:1/-1;font-size:14.5px;color:var(--dim)}
+.sliders p b{margin-right:4px;font-size:16px;color:var(--ink)}
+.sliders label{font-weight:650}
+.sliders input[type=number]{min-height:40px;padding:2px 8px;text-align:right;appearance:textfield}
+.sliders input::-webkit-inner-spin-button{appearance:none}               /* the little arrows would hide a minus sign */
+.sliders input:disabled{opacity:.5;cursor:default}
+.sliders span{white-space:nowrap}
+.sliders small{font-size:14px}
+#numbers{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:4px 0 4px 10px;border-top:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child{padding-left:0;text-align:left;white-space:normal}
+thead th{border-top:0;font-size:14.5px;font-weight:400;color:var(--dim);white-space:normal}
+.value-row{display:grid;grid-template-columns:minmax(0,8.5em) 1fr;gap:2px 14px;padding:7px 0;border-top:1px solid var(--rule)}
+.value-row code{font:14px/1.6 var(--code)}
+.touch{display:none}
+@media(hover:none){.touch{display:inline} .mouse{display:none}}
+.more{gap:0} details>:not(summary){margin-bottom:10px} details>:last-child{margin-bottom:0}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;margin:0;accent-color:var(--teal)}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;padding:0;counter-reset:t}
+.todo li{position:relative;padding:9px 0 9px 40px;border-top:1px solid var(--rule)}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:8px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+
+/* One column: picture, things to try, text, numbers */
+@media(max-width:820px){
+  header,main{grid-template-columns:minmax(0,1fr);gap:12px}
+  .column{display:contents} .scene{order:1} .goals{order:2} .inside{order:3} .text{order:4} .more{order:5}
+  canvas{height:clamp(260px,44vh,420px)}
+  .edit{grid-template-columns:minmax(0,1fr)} .edit>*{font-size:16px;line-height:24px;white-space:pre-wrap} .edit pre div{min-height:24px}
+}
+@media(max-width:480px){
+  .play{display:grid;grid-template-columns:repeat(6,1fr)} .play>*{grid-column:span 2;padding:4px} .play>:nth-child(-n+2){grid-column:span 3}
+  .sliders{grid-template-columns:1fr 5.6em 6.2em} .sliders input[type=range]{grid-column:1/-1}
+  .sliders input[type=number]{min-height:44px;padding:2px 6px} .value-row{grid-template-columns:1fr}
+  thead,tbody{display:block} thead th:first-child{display:none} tbody th:first-child{grid-column:1/-1;font-size:16px}
+  tr{display:grid;grid-template-columns:repeat(var(--columns),1fr);padding:3px 0;border-top:1px solid var(--rule)}
+  th,td{padding:0 0 0 4px;border:0;font-size:14.5px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MuJoCo 실험실</h1>
+    <p>텍스트를 고치고 <b>Scene 만들기</b>와 <b>실행</b>을 차례로 누르세요.</p>
+    <small>단원과 같은 MuJoCo <span id="version">4.1.0</span>이 움직임을 계산합니다. 처음 열 때만 인터넷이 필요합니다.</small>
+  </div>
+  <div class="pick">
+    <div class="row"><label for="example">예제</label><select id="example"></select></div>
+    <p id="question"></p>
+    <a id="lesson" target="_blank" rel="noopener"></a>
+  </div>
+</header>
+<noscript><p class="warn">이 페이지를 쓰려면 브라우저에서 JavaScript를 켜야 합니다.</p></noscript>
+<main>
+  <div class="column">
+    <section class="text" aria-label="텍스트">
+      <h2>텍스트</h2>
+      <div class="edit" id="edit"><pre id="paint" aria-hidden="true"></pre><textarea id="xml" spellcheck="false"
+        autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Scene의 텍스트(MJCF)"></textarea></div>
+      <div class="row">
+        <button id="build" disabled>Scene 만들기</button>
+        <button id="swap" disabled>원래 텍스트로</button>
+        <small id="said" role="status"></small>
+      </div>
+      <div id="error" class="warn" role="alert" hidden><p id="hint"></p><pre id="message"></pre></div>
+    </section>
+    <section class="goals" id="goals" aria-label="해 볼 일">
+      <h2>해 볼 일</h2>
+      <ol class="todo" id="todo" aria-live="polite"></ol>
+    </section>
+    <section class="inside" id="inside" aria-labelledby="kinds">
+      <details>
+        <summary id="kinds"></summary>
+        <div id="values"></div>
+        <label class="check"><input type="checkbox" id="digits"> 소수점 아래 10자리까지 보기</label>
+      </details>
+    </section>
+  </div>
+  <div class="column">
+    <section class="scene" aria-label="Scene">
+      <h2>Scene</h2>
+      <div id="stage">
+        <canvas id="canvas" tabindex="0" aria-label="Scene의 그림. 빈 곳을 끌면 시점이 바뀝니다. 실행 중에는 움직일 수 있는 물체를 끌어당길 수 있습니다."></canvas>
+        <svg id="over" aria-hidden="true" hidden>
+          <g id="zero" hidden><line/><text>높이 0 (바닥 없음)</text></g>
+          <g id="compass"></g>
+        </svg>
+        <div id="words"></div>
+        <p id="clock" hidden>시간 <b id="time"></b>초</p>
+        <button id="front" hidden>처음 시점으로</button>
+        <p id="stale" hidden>고치기 전의 Scene입니다</p>
+        <p id="lines" hidden>바닥 한 칸 10cm</p>
+        <div id="wait" role="status">
+          <p id="waiting">MuJoCo를 불러오는 중입니다.</p>
+          <progress id="part" max="1" aria-label="내려받은 양"></progress>
+          <small id="advice">크기는 약 1.5MB입니다. 오래 걸리면 인터넷 연결을 확인하고 최신 Chrome, Edge, Firefox로 열어 보세요.</small>
+          <button id="retry" hidden>다시 시도</button>
+        </div>
+      </div>
+      <div class="row play">
+        <button id="run" class="go" disabled>▶ 실행</button>
+        <button id="reset" disabled>처음으로</button>
+        <button id="step" disabled>한 스텝</button>
+        <button id="step100" disabled>100스텝</button>
+        <select id="speed" aria-label="재생 속도">
+          <option value="1">1배속</option><option value="0.5">0.5배속</option><option value="0.25">0.25배속</option>
+          <option value="0.1">0.1배속</option><option value="0.05">0.05배속</option>
+        </select>
+      </div>
+      <div class="row" id="saved" role="group" aria-label="저장한 자세"></div>
+      <div id="unstable" class="warn" role="alert" hidden>
+        <p>계산한 값이 너무 커져서 시간 0으로 되돌아갔습니다.</p>
+        <span>timestep을 더 작게 적어 보세요. kp를 적었다면 kp를 줄여도 됩니다.</span>
+        <pre id="why"></pre>
+      </div>
+      <div id="poses" class="sliders" role="group" aria-label="관절"></div>
+      <div id="controls" class="sliders" role="group" aria-label="구동기"></div>
+      <div id="numbers">
+        <p id="count" class="dim"></p>
+        <table><thead id="columns"></thead><tbody id="things"></tbody></table>
+        <p id="others" class="dim" hidden></p>
+      </div>
+      <small class="mouse">마우스로 빈 곳을 끌면 시점이 바뀝니다. 실행 중에는 움직일 수 있는 물체를 끌어당길 수 있습니다. 그림을 클릭한 뒤
+        휠을 아래로 굴리면 가까워지고 위로 굴리면 멀어집니다.</small>
+      <small class="touch">손가락으로 빈 곳을 끌면 시점이 바뀝니다. 실행 중에는 움직일 수 있는 물체를 끌어당길 수 있습니다. 두 손가락을 벌리면
+        가까워집니다.</small>
+    </section>
+    <section class="more" aria-label="더 보기">
+      <details>
+        <summary>시점과 표시 바꾸기</summary>
+        <div class="row" id="views" role="group" aria-label="시점"></div>
+        <div class="row" id="marks" role="group" aria-label="표시"></div>
+        <small>그림을 한 번 클릭하면 MuJoCo 창과 같은 키를 쓸 수 있습니다. <b>Space</b> 실행과 일시정지, <b>Backspace</b> 처음으로,
+          <b>→</b> 한 스텝, <b>-</b> 느리게, <b>=</b> 빠르게, <b>Ctrl+A</b> 처음 시점으로, <b>Ctrl+L</b> Scene 만들기.</small>
+      </details>
+      <details>
+        <summary>내 컴퓨터의 모델 폴더 열기</summary>
+        <p class="dim">파일이 여러 개인 모델은 폴더째로 엽니다. 파일은 밖으로 보내지 않고 이 브라우저 안에서만 불러옵니다.</p>
+        <p id="no-model" class="warn" role="alert" hidden>이 폴더에는 .xml 파일이 없습니다. .xml 파일이 들어 있는 폴더를 고르세요.</p>
+        <button id="open" disabled>폴더 고르기</button><input id="folder" type="file" webkitdirectory multiple hidden aria-label="모델 폴더">
+      </details>
+    </section>
+  </div>
+</main>
+
+<!-- ==================================== EXAMPLES ====================================================
+Every lesson gives one example (or more) to this page: a block with the MJCF text and below it a card with the same id.
+To add one, copy both blocks of "first" and change them. The blocks stand in the order of the lessons.
+
+The block:
+  id           one word: what follows lab.html# in a link to this example
+  data-title   "number of the lesson · name", as it appears in the list
+  data-file    add data-file="cube.xml" if the text is an exact copy of that file of this folder: check.py compares the two
+  data-view    "x y z extent", only for a text without <statistic>: the first view looks at x y z from 1.5 times the extent,
+               like MuJoCo's own window with <statistic center="x y z" extent="extent"/>. Without both everything is framed.
+  text         on a screen 1280 pixels wide, 62 characters of a line can be read without scrolling
+
+The card, lesson.ID = { ... }:
+  file         the lesson, a Markdown file of this folder. Its number decides which numbers are shown: speed from lesson 2 on,
+               mass from 3, the table with qpos, qvel, ctrl and sensors from 5, contacts in it from 9
+  question     its question
+  goals        two or three things to try, each one { todo: 'what to do', when: s => ..., note: 'what this shows' }, plain text
+  marks        optional: what is drawn from the start, some of ['names', 'joints', 'contacts', 'forces', 'frames', 'glass']
+  values       optional: true opens the table with qpos, qvel, ctrl, sensors and contacts
+  digits       optional: decimals of all numbers, 3 if left out
+
+Sliders and buttons come by themselves: a slider for every hinge and slide joint and for every actuator, a button for every
+<key>. What the goals speak about stands first in long tables.
+
+when(s, seen) is asked at time 0, after every step, and after whatever the reader does: "Scene 만들기", "처음으로", a saved pose,
+a slider, a pull. So it catches what holds for one step only, such as near(s.time, 1, 1e-6). It may be asked several times at
+the same moment. It returns true once the goal is met, and the tick stays until another example is chosen. If the reader has
+deleted a name that it reads, that is "not yet".
+Because nothing is missed, "speed is 0" also holds at the end of every swing, and a slider on its way to 90 degrees passes 60.
+For "it stays" use still; for "the reader has set it to" add !s.running && s.idle > 0.3.
+
+  s            the Scene at this moment. Each value is worked out when it is read, so ask for cheap things first:
+               s => s.time > 1 && s.geom.ball.push > 0
+  seen         a plain object of this goal alone, empty at time 0 (new Scene, "처음으로", saved pose). Put into it what has
+               to be remembered: (s, seen) => { if (s.qvel.rail > 0.3) seen.fast = true; return seen.fast && ... }.
+               Keep numbers in it and not s.geom.ball itself, which always shows the present. What has to outlive time 0
+               stands in a variable beside the card, as in lesson.state.
+
+NAME is the name in the text. An unnamed shape or joint is called like its body, and an unnamed body like its first shape.
+Units: m, s, kg, N, rad.
+
+  s.time  s.steps                             seconds; steps since time 0
+  s.timestep  s.running  s.gravity            length of one step; is time running? [x, y, z], [0, 0, 0] if switched off
+  s.edited  s.text                            does the text differ from the example? the text without its comments
+  s.key                                       name of the saved pose that time began with, or ''
+  s.idle                                      seconds of real time since the reader last moved a slider or pulled something
+  s.speed                                     the largest number in qvel, without its sign
+  s.unstable                                  true after huge numbers have thrown the Scene back to time 0
+  s.pulling                                   name of the body that the pointer is pulling, or ''
+  s.nbody  s.ngeom  s.njnt  s.nq  s.nv  s.nu  s.nsensor  s.ncon
+  s.joint.NAME                                { type }: 'hinge', 'slide', 'ball' or 'free'
+  s.qpos.NAME  s.qvel.NAME                    of a joint: a number for hinge and slide, a list for ball and free
+  s.ctrl.NAME  s.held.NAME                    of an actuator: what is asked for (a list if it has several inputs, as <pid>
+                                              has), and for how many seconds this has not changed
+  s.force.NAME  s.kp.NAME                     how hard it pushes now; kp of a position servo, 0 for a motor
+  s.sensor.NAME                               a number, or a list if the sensor has several
+  s.site.NAME                                 { pos }
+  s.body.NAME                                 { name, parent, local, pos, vel, speed, mass, fixed }
+      parent    name of the body it is written in           local     pos as written in the text, measured from the parent
+  s.geom.NAME                                 { name, type, size, friction, mass, fixed, pos, start, highest, moved, still, vel,
+                                                speed, bottom, touches, push }
+      pos       [x, y, z] of its centre in the world        start     height of its centre at time 0
+      moved     [x, y, z] from its place at time 0          highest   greatest height of its centre since time 0
+      still     for how many seconds of the Scene it        bottom    height of its lowest point
+                has stayed within 5 mm
+      vel       [x, y, z] in m/s, speed: how fast in all    mass      of the whole body
+      friction  the first of its three numbers              fixed     true: nothing allows it to move
+      touches   names of the shapes it touches              push      sum of the forces that press on it
+  s.bodies  s.geoms                           all of these in a list: s.geoms.some(g => g.type === 'box')
+  s.contacts                                  [{ between: [NAME, NAME], points, force, depth }], depth of the overlap in m
+
+near(a, b, slack) compares two numbers or two lists. To try a condition, open the console of the browser: lab.now is a copy
+of s with all values, and lab.goals() tells for every goal true, false or the mistake in its condition.
+================================================================================================== -->
+<script>
+const lesson = {};
+const near = (a, b, slack) => [a].flat().every((x, i) => Math.abs(x - [b].flat()[i]) <= slack);
+</script>
+
+<script type="application/xml" class="example" id="first" data-title="1 · 공 하나" data-view="0 0 0.55 1.35">
+<mujoco>
+  <worldbody>
+    <geom name="ball" type="sphere" size="0.1" pos="0 0 1"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.first = {
+  file: '01-first-scene.md',
+  question: '공중에 놓은 공이 왜 떨어지지 않을까요?',
+  goals: [
+    { todo: '공이 떨어지게 하세요.',
+      when: s => s.geom.ball.pos[2] < s.geom.ball.start - 0.05,
+      note: '<freejoint/>가 있어서 몸체가 움직일 수 있습니다. 공을 끌어 내린 것은 중력입니다.' },
+    { todo: '공이 바닥에 멈추게 하세요.',
+      when: s => s.time > 1 && s.speed < 0.01 && s.geom.ball.push > 0,
+      note: '공의 맨 아래가 바닥에 닿아 있습니다. 그래서 중심의 높이는 공의 반지름과 같습니다.' },
+    { todo: '공은 떨어지고 상자 하나는 공중에 남게 하세요.',
+      when: s => s.time > 1 && s.geom.ball.pos[2] < s.geom.ball.start - 0.05
+        && s.geoms.some(g => g.name !== 'ball' && g.start > 0.3 && near(g.pos[2], g.start, 1e-9)),
+      note: '<freejoint/>를 넣지 않은 상자는 고정되어 있습니다. 중력이 당겨도 떨어지지 않습니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="fall" data-title="2 · 한 스텝씩 떨어지는 공" data-file="fall.xml">
+<mujoco model="fall">
+  <!-- length of one step in seconds -->
+  <option timestep="0.1"/>
+
+  <worldbody>
+    <body name="ball" pos="0 0 1">
+      <freejoint/>
+      <geom name="ball" type="sphere" size="0.1" rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, light, first view and a ruler from height 0 to 1 m. Nothing below changes the motion. -->
+  <statistic center="0 0 0.55" extent="1.35"/>
+  <visual>
+    <global azimuth="90" elevation="0" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <body name="ruler" pos="-0.17 0 0">
+      <geom type="box" size="0.03 0.01 0.5" pos="0 0 0.5" rgba="1 1 1 1" contype="0" conaffinity="0"/>
+      <replicate count="5" offset="0 0 0.2">
+        <geom type="box" size="0.031 0.011 0.05" pos="0 0 0.05" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+      </replicate>
+    </body>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.fall = {
+  file: '02-time-step.md',
+  question: '0.1초씩 세 스텝 뒤에 공은 어디에 있을까요?',
+  digits: 4,
+  goals: [
+    { todo: '한 스텝을 세 번 눌러 종이의 답과 비교하세요.',
+      when: s => !s.running && s.steps === 3 && near(s.timestep, 0.1, 1e-9) && near(s.qpos.ball[2], 0.4114, 1e-4),
+      note: '시간은 0.3초, 공의 높이는 0.4114m입니다. MuJoCo도 종이와 같은 계산을 세 번 했습니다.' },
+    { todo: 'timestep을 고쳐 1초 뒤의 높이가 1단원의 −3.915m가 되게 하세요. 시간이 1초가 될 때까지 100스텝을 누릅니다.',
+      when: s => near(s.time, 1, 1e-6) && near(s.qpos.ball[2], -3.9148, 1e-4),
+      note: '0.002초씩 500스텝입니다. timestep을 적지 않은 1단원의 Scene도 기본값인 0.002초로 계산했습니다.' },
+    { todo: '1초 뒤의 계산 오차를 5mm 아래로 줄이세요. 정확한 높이는 −3.905m입니다.',
+      when: s => near(s.time, 1, 1e-6) && Math.abs(s.qpos.ball[2] + 3.905) < 0.005,
+      note: '0.001초씩 1000스텝이면 −3.9099m입니다. 시간 간격이 짧을수록 계산 오차가 작습니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="shapes" data-title="3 · 네 가지 모양" data-file="shapes.xml">
+<mujoco model="shapes">
+  <!-- Lengths in metres. One floor tile is 0.1 m wide. -->
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <body name="ball" pos="-0.6 0 0.1">
+      <freejoint/>
+      <geom type="sphere" size="0.1" rgba="0.67 0.24 0.06 1"/>
+    </body>
+
+    <body name="box" pos="-0.2 0 0.1">
+      <freejoint/>
+      <geom type="box" size="0.1 0.1 0.1" rgba="0.03 0.47 0.42 1"/>
+    </body>
+
+    <body name="can" pos="0.15 0 0.1">
+      <freejoint/>
+      <geom type="cylinder" size="0.05 0.1" rgba="0.14 0.39 0.63 1"/>
+    </body>
+
+    <body name="pill" pos="0.55 0 0.05">
+      <freejoint/>
+      <geom type="capsule" size="0.05" fromto="-0.1 0 0  0.1 0 0"
+            rgba="0.90 0.66 0.10 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0 0 0.15" extent="1.2"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.shapes = {
+  file: '03-shapes.md',
+  question: '상자를 정확히 1kg으로 만들려면 크기를 얼마로 적어야 할까요?',
+  goals: [
+    { todo: '상자의 z를 0으로 적으면 어떻게 될까요? 예상한 뒤 실행하세요.',
+      when: s => near(s.geom.box.start, 0, 0.001) && s.geom.box.highest > 0.15,
+      note: '여기서 pos는 상자의 가운데입니다. 가운데를 높이 0에 두면 아래쪽 절반이 바닥과 겹치고, MuJoCo가 겹친 상자를 밀어 올립니다.' },
+    { todo: '원기둥의 높이를 40cm로 키우고 바닥에 가만히 세우세요.',
+      when: s => s.time > 1 && near(s.geom.can.size[1], 0.2, 1e-6) && near(s.geom.can.start, 0.2, 0.002) && s.geom.can.highest < 0.202,
+      note: 'size의 둘째 수와 pos의 z에 모두 높이의 절반인 0.2를 적었습니다. 그러면 아랫면이 높이 0에 옵니다.' },
+    { todo: 'size만 고쳐서 1kg 상자를 만드세요.',
+      when: s => near(s.geom.box.mass, 1, 0.001) && !/\b(mass|density)\s*=/.test(s.text),
+      note: '물 1L가 들어가는 크기입니다. 한 변이 10cm인 상자라면 size에 0.05를 세 번 적습니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="table" data-title="4 · 식탁과 두 컵" data-file="table.xml">
+<mujoco model="table">
+  <!-- Lengths in metres, angles in degrees. Tiles: 0.1 m. -->
+  <worldbody>
+    <geom name="floor" type="plane" size="2 2 0.1" material="tiles"/>
+
+    <body name="table" pos="0 0 0.4" euler="0 0 0">
+      <geom name="top" type="box" size="0.35 0.25 0.02"
+            rgba="0.45 0.52 0.55 0.3" castshadow="false"/>
+      <geom name="leg" type="cylinder" size="0.03 0.19"
+            pos="0 0 -0.21" rgba="0.45 0.52 0.55 1"/>
+      <body name="cup" pos="0.2 0 0.07">
+        <geom name="cup" type="cylinder" size="0.04 0.05"
+              rgba="0.14 0.39 0.63 1"/>
+        <site name="handle" pos="0.05 0 0" size="0.015"
+              rgba="0.90 0.66 0.10 1"/>
+      </body>
+    </body>
+
+    <body name="other_cup" pos="-0.2 0.2 0.47">
+      <geom name="other_cup" type="cylinder" size="0.04 0.05"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light and views. Nothing below changes the motion. -->
+  <statistic center="0.5 0 0.25" extent="1.55" meansize="0.2"/>
+  <visual>
+    <global azimuth="90" elevation="-20" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+    <scale framelength="1" framewidth="0.05"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.1 -1" diffuse="0.3 0.3 0.3"/>
+    <camera name="above" pos="0 0 1.6"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.table = {
+  file: '04-bodies.md',
+  question: '컵의 줄을 고치지 않고 컵을 옮길 수 있을까요?',
+  goals: [
+    { todo: '식탁만 고쳐 파란 컵을 x가 1.2인 곳으로 보내세요.',
+      when: s => near(s.body.cup.pos, [1.2, 0, 0.47], 0.001) && near(s.body.cup.local, [0.2, 0, 0.07], 1e-9),
+      note: '컵의 pos는 그대로이고 월드 좌표의 x만 1 + 0.2 = 1.2로 바뀌었습니다. 부모가 월드인 붉은 컵은 남았습니다.' },
+    { todo: '식탁을 돌리기만 해서 파란 컵을 (−0.2, 0, 0.47)로 보내세요.',
+      when: s => near(s.body.cup.pos, [-0.2, 0, 0.47], 0.001) && near(s.body.cup.local, [0.2, 0, 0.07], 1e-9)
+        && near(s.body.table.local, [0, 0, 0.4], 1e-9),
+      note: '식탁의 좌표계가 180도 돌아 식탁의 x 방향이 반대쪽을 가리킵니다. 컵은 그 방향으로 0.2m인 곳에 있습니다.' },
+    { todo: '파란 컵 안에 숟가락을 넣으세요.',
+      when: s => s.bodies.some(b => b.parent === 'cup'),
+      note: '숟가락의 부모는 컵이고 컵의 부모는 식탁입니다. 식탁의 줄을 고치면 셋이 함께 갑니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="joints" data-title="5 · 관절이 다른 네 막대" data-file="joints.xml">
+<mujoco model="joints">
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- Four equal bars: 0.2 m long, 0.3 kg, 0.5 m above the floor. -->
+    <!-- Only the joint line differs. -->
+    <body name="fixed_bar" pos="-0.7 0 0.5">
+      <geom name="fixed_bar" type="box" pos="0.1 0 0" size="0.1 0.01 0.01"
+            mass="0.3" rgba="0.14 0.39 0.63 1"/>
+    </body>
+
+    <body name="hinge_bar" pos="-0.2 0 0.5">
+      <joint name="hinge" type="hinge" axis="0 1 0"/>
+      <geom name="hinge_bar" type="box" pos="0.1 0 0" size="0.1 0.01 0.01"
+            mass="0.3" rgba="0.14 0.39 0.63 1"/>
+    </body>
+
+    <body name="slide_bar" pos="0.1 0 0.5">
+      <joint name="slide" type="slide" axis="1 0 0"/>
+      <geom name="slide_bar" type="box" pos="0.1 0 0" size="0.1 0.01 0.01"
+            mass="0.3" rgba="0.14 0.39 0.63 1"/>
+    </body>
+
+    <body name="free_bar" pos="0.4 0 0.5">
+      <freejoint/>
+      <geom name="free_bar" type="box" pos="0.1 0 0" size="0.1 0.01 0.01"
+            mass="0.3" rgba="0.14 0.39 0.63 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="-0.05 0 0.33" extent="1.12"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1" joint="0.90 0.66 0.10 1"/>
+    <scale jointlength="1.8" jointwidth="0.12"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.joints = {
+  file: '05-joints.md',
+  question: '관절 한 줄은 무엇을 허용할까요?',
+  marks: ['joints'],
+  goals: [
+    { todo: 'slide_bar가 바닥까지 내려오게 하세요. 관절의 type은 slide 그대로 둡니다.',
+      when: s => s.joint.slide?.type === 'slide' && s.geom.slide_bar.pos[2] < 0.02 && s.geom.slide_bar.still > 0.3,
+      note: '축이 위아래를 가리키면 중력이 당기는 쪽으로 움직일 수 있습니다.' },
+    { todo: 'hinge_bar가 수평으로 남게 하세요. 관절의 type은 hinge 그대로 둡니다.',
+      // Without damping the bar comes back to 0 rad once in every swing, so it has to stay there for a second.
+      when: s => s.joint.hinge?.type === 'hinge' && near(s.qpos.hinge, 0, 0.001) && s.geom.hinge_bar.still > 1,
+      note: '축이 위를 가리키거나 막대와 나란하면, 아래로 당기는 중력은 막대를 돌리지 못합니다.' },
+    { todo: '계속 흔들리는 hinge_bar가 5초 안에 아래로 늘어져 멈추게 하세요.',
+      when: s => s.time > 2 && s.time < 5 && Math.abs(s.qvel.hinge) < 0.01 && near(Math.abs(s.qpos.hinge), 1.571, 0.02),
+      note: 'damping을 0.02로 적으면 몇 번 흔들리다 2초 남짓 만에 멈춥니다. 1로 적으면 너무 느려서 5초가 지나도 내려오는 중입니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="angle" data-title="6 · 막대의 각도" data-file="bar.xml">
+<mujoco model="bar">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- A bar of 0.2 m. It hangs down from z = 0.35 m. -->
+    <body name="arm" pos="0 0 0.35">
+      <joint name="pivot" type="hinge" axis="0 1 0"
+             range="-1.6 1.6" damping="0.02"/>
+      <geom name="bar" type="box" pos="0 0 -0.1"
+            size="0.01 0.01 0.1" mass="0.3"
+            rgba="0.14 0.39 0.63 1"/>
+      <site name="middle" pos="0 0 -0.1" size="0.012"
+            rgba="1 1 1 1"/>
+      <site name="tip" pos="0 0 -0.2" size="0.015"
+            rgba="0.90 0.66 0.10 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0 0 0.22" extent="0.5"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.angle = {
+  file: '06-angle.md',
+  question: '끝점을 높이 0.25m에 두려면 몇 라디안을 돌려야 할까요?',
+  digits: 4,
+  // The slider passes 60 degrees on its way to 90, and a swinging bar passes all three poses. So a pose counts only when the
+  // reader has set it: time stands still and the slider has rested for 0.3 s.
+  goals: [
+    { todo: '막대를 90도까지 돌리세요. pivot의 단위는 라디안입니다.',
+      when: s => !s.running && s.idle > 0.3 && near(s.qpos.pivot, Math.PI / 2, 0.01),
+      note: '90도는 1.5708rad입니다. 끝점은 관절과 같은 높이 0.35m에 있습니다.' },
+    { todo: '끝점 tip을 높이 0.25m에 두세요.',
+      when: s => !s.running && s.idle > 0.3 && near(s.site.tip.pos[2], 0.25, 0.002),
+      note: '60도, 즉 1.0472rad입니다. −1.0472rad에서도 높이가 같습니다.' },
+    { todo: '끝점을 오른쪽으로 0.1m 보내세요.',
+      when: s => !s.running && s.idle > 0.3 && near(s.site.tip.pos[0], 0.1, 0.002),
+      note: '−30도, 즉 −0.5236rad입니다. 음의 각도는 끝점을 오른쪽으로 보냅니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="state" data-title="7 · 막대와 공" data-file="two_things.xml">
+<mujoco model="two_things">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- The bar of lesson 6: 0.2 m, 0.3 kg -->
+    <body name="arm" pos="0 0 0.35">
+      <joint name="pivot" type="hinge" axis="0 1 0"
+             range="-1.6 1.6" damping="0.02"/>
+      <geom name="bar" type="box" pos="0 0 -0.1"
+            size="0.01 0.01 0.1" mass="0.3"
+            rgba="0.14 0.39 0.63 1"/>
+      <site name="tip" pos="0 0 -0.2" size="0.015"
+            rgba="0.90 0.66 0.10 1"/>
+    </body>
+
+    <!-- A ball of radius 0.1 m. Its joint has a name. -->
+    <body name="ball" pos="0.4 0 0.6">
+      <freejoint name="ball"/>
+      <geom name="ball" type="sphere" size="0.1"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- A saved state: angle of the bar (rad),
+       then place (m) and direction of the ball -->
+  <keyframe>
+    <key name="start" qpos="0.5  0.4 0 0.6  1 0 0 0"/>
+  </keyframe>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0.15 0 0.35" extent="0.8"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+{
+  let moved = false;                                        // has time run since the page was opened?
+  lesson.state = {
+    file: '07-state.md',
+    question: '이 Scene의 지금 모습을 적으려면 숫자가 몇 개 필요할까요?',
+    values: true,
+    goals: [
+      { todo: 'ball의 </body> 다음 줄에 이름이 다른 공을 하나 더 넣으세요. qpos의 숫자는 모두 몇 개가 되나요?',
+        when: s => s.nq === 15,
+        note: '1 + 7 + 7 = 15개입니다. 공 하나에 위치 셋과 방향 넷이 늘어납니다. qvel의 숫자는 1 + 6 + 6 = 13개입니다.' },
+      { todo: '막대와 공이 움직인 뒤에 키프레임 start를 불러오세요. 무엇이 되돌아가나요?',
+        // The lesson lets the reader press this button first of all. Then nothing has moved yet, and nothing goes back.
+        // s.key names the saved pose that time began with. Without it 0.5 typed beside the slider would count as well.
+        when: s => {
+          if (s.time > 0) moved = true;
+          return moved && s.time === 0 && near(s.qpos.pivot, 0.5, 1e-6) && s.key !== '';
+        },
+        note: '시간, 관절값, 관절 속도가 모두 start의 값이 됩니다. ‘처음으로’를 누르면 텍스트에 적은 자세로 돌아갑니다.' },
+    ],
+  };
+}
+</script>
+
+<script type="application/xml" class="example" id="cart" data-title="8 · 수레" data-file="cart.xml">
+<mujoco model="cart">
+  <worldbody>
+    <!-- A cart of 1 kg. It can only slide along x. -->
+    <body name="cart" pos="0 0 0.1">
+      <joint name="rail" type="slide" axis="1 0 0"/>
+      <geom name="cart" type="box" size="0.1 0.05 0.05"
+            mass="1" rgba="0.03 0.47 0.42 1"/>
+    </body>
+  </worldbody>
+
+  <!-- A motor that pushes along the axis of "rail" -->
+  <actuator>
+    <motor name="push" joint="rail"/>
+  </actuator>
+
+  <!-- Looks only: sky, floor, grey rail, light and first view. Nothing below changes the motion. -->
+  <statistic center="0.85 0 0.1" extent="1.7"/>
+  <visual>
+    <global azimuth="90" elevation="-20" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0.85 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <geom name="floor" type="plane" size="5 2 0.1" material="tiles" contype="0" conaffinity="0"/>
+    <geom name="track" type="box" size="2.5 0.015 0.01" pos="0.85 0 0.04" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.cart = {
+  file: '08-force.md',
+  question: '밀기를 멈추면 수레도 멈출까요?',
+  values: true,
+  goals: [
+    { todo: '잠깐 밀고 놓으세요. 1초 뒤에도 달리나요?',
+      // One second (five times 100스텝) without the motor and without a hand on the cart. A low speed counts too: 0.1 N for
+      // two seconds gives only 0.2 m/s.
+      when: (s, seen) => {
+        if (s.ctrl.push !== 0 || s.pulling) seen.pushed = s.time;
+        return s.time - seen.pushed > 0.999 && Math.abs(s.qvel.rail) > 0.05;
+      },
+      note: '미는 힘도 막는 힘도 없으면 수레는 같은 속도로 계속 달립니다.' },
+    { todo: '미는 힘만으로 다시 세우세요.',
+      // It must have run and then been pushed the other way by the motor: damping, or a pull with the mouse, is not enough.
+      when: (s, seen) => {
+        const velocity = s.qvel.rail;
+        if (Math.abs(velocity) > 0.1) seen.way = Math.sign(velocity);
+        if (seen.way * s.ctrl.push < 0) seen.back = 1;
+        return seen.back === 1 && s.ctrl.push === 0 && Math.abs(velocity) < 0.02;
+      },
+      note: '달리는 방향과 반대로, 같은 세기로 같은 시간만큼 밀면 속도가 0이 됩니다.' },
+    { todo: '수레를 2kg으로 바꾸고 1N으로 1초 동안 미세요.',
+      when: s => near(s.body.cart.mass, 2, 1e-6) && near(s.time, 1, 1e-6) && near(s.qvel.rail, 0.5, 0.005),
+      note: '1 ÷ 2 = 0.5이므로 1초 뒤의 속도는 0.5m/s입니다. 1kg일 때의 절반입니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="floor" data-title="9 · 바닥에 놓인 공과 상자" data-file="floor.xml">
+<mujoco model="floor">
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1"
+          material="tiles"/>
+
+    <!-- A ball of radius 0.1 m, 0.1 m above the floor -->
+    <body name="ball" pos="-0.2 0 0.2">
+      <freejoint name="ball"/>
+      <geom name="ball" type="sphere" size="0.1" mass="1"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+
+    <!-- A box 0.1 m high, on the floor -->
+    <body name="box" pos="0.2 0 0.05">
+      <freejoint name="box"/>
+      <geom name="box" type="box" size="0.05 0.05 0.05"
+            mass="1" rgba="0.03 0.47 0.42 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, tiles, light, first view and arrows. Nothing below changes the motion. -->
+  <statistic center="0 0 0.2" extent="0.7" meanmass="1"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1" contactforce="0.14 0.39 0.63 1"/>
+    <map force="0.1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.15 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.floor = {
+  file: '09-contact.md',
+  question: '바닥은 가만히 있는 공을 얼마나 세게 밀고 있을까요?',
+  marks: ['contacts', 'forces'],
+  values: true,
+  goals: [
+    { todo: '공이 멈춘 뒤 바닥이 미는 힘을 읽으세요.',
+      when: s => s.time > 1 && s.speed < 0.001 && near(s.geom.ball.push, 9.81, 0.01),
+      note: '1kg인 공의 무게와 같은 9.81N입니다. 상자는 네 점에서 2.45N씩 나눠 받습니다.' },
+    { todo: '공의 질량을 10kg으로 고치세요. 더 깊이 들어갈까요?',
+      when: s => near(s.body.ball.mass, 10, 1e-6) && s.speed < 0.001 && near(s.geom.ball.push, 98.1, 0.1),
+      note: '미는 힘은 열 배인 98.1N이지만 겹친 깊이는 그대로 0.367mm입니다.' },
+    { todo: '공이 3cm 넘게 튀게 하세요. 공과 바닥에 모두 solref="0.02 0.1"을 적습니다.',
+      // The word solref is asked for because the pointer can lift the ball too, and a ball that starts inside the floor jumps out.
+      when: (s, seen) => { if (s.geom.ball.touches.length) seen.landed = true;
+        return seen.landed && s.geom.ball.pos[2] > 0.13 && /solref/.test(s.text); },
+      note: 'solref의 둘째 수가 튀는 정도를 정합니다. 적지 않으면 1이라서 튀지 않고, 0.1이면 5.8cm를 튀어 오릅니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="slope" data-title="9 · 비탈에 놓은 상자" data-file="slope.xml">
+<mujoco model="slope">
+  <worldbody>
+    <!-- The slope climbs 0.3 m per metre to the right. -->
+    <geom name="slope" type="plane" size="0.63 0.25 0.1"
+          pos="0.1 0 0.18" zaxis="-0.3 0 1" friction="0.2"
+          material="board"/>
+
+    <!-- A box of 1 kg lies flat on the slope. -->
+    <body name="box" pos="0.5 0 0.352" zaxis="-0.3 0 1">
+      <freejoint name="box"/>
+      <geom name="box" type="box" size="0.05 0.05 0.05"
+            mass="1" friction="0.2" rgba="0.03 0.47 0.42 1"/>
+    </body>
+
+    <!-- The floor stops the box at the foot of the slope. -->
+    <geom name="floor" type="plane" size="1 1 0.1"
+          material="tiles"/>
+  </worldbody>
+
+  <!-- Looks only: sky, tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0.03 0 0.17" extent="1" meanmass="1"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1" contactforce="0.14 0.39 0.63 1"/>
+    <map force="0.1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <texture name="board" type="2d" builtin="checker" rgb1="0.93 0.84 0.68" rgb2="0.86 0.76 0.58" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+    <material name="board" texture="board" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.slope = {
+  file: '09-contact.md',
+  question: '상자를 붙잡는 가장 작은 마찰계수는 얼마일까요?',
+  goals: [
+    { todo: '마찰계수를 0.35 이하로 적어 상자를 1초 동안 붙잡으세요. 비탈과 상자의 friction을 모두 고칩니다.',
+      // The slope has to stay as steep as it is: both lines keep their zaxis.
+      when: s => near(s.time, 1, 1e-6) && Math.max(s.geom.slope.friction, s.geom.box.friction) <= 0.35
+        && Math.hypot(...s.geom.box.moved) < 0.01 && s.text.split('zaxis="-0.3 0 1"').length === 3,
+      note: '비탈이 옆으로 1m 갈 때 0.3m씩 올라가므로 0.3보다 조금 큰 마찰계수면 됩니다.' },
+    { todo: 'friction을 0.2로 되돌리고 상자를 10kg으로 고치세요. 덜 미끄러질까요?',
+      when: s => near(s.time, 1, 1e-6) && near(s.body.box.mass, 10, 1e-6) && near(Math.hypot(...s.geom.box.moved), 0.47, 0.01),
+      note: '1kg일 때와 똑같이 1초 동안 비탈을 따라 47cm를 미끄러집니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="seesaw" data-title="10 · 시소" data-file="seesaw.xml">
+<mujoco model="seesaw">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="2 2 0.1"
+          material="tiles"/>
+
+    <!-- A plank of 2 m. It turns about its middle. -->
+    <body name="plank" pos="0 0 0.4">
+      <joint name="pivot" type="hinge" axis="0 1 0"
+             range="-0.25 0.25" damping="0.5"/>
+      <geom name="plank" type="box" size="1 0.05 0.01"
+            rgba="0.14 0.39 0.63 1"/>
+
+      <!-- Two boxes, fixed to the plank. The first number of
+           pos says how far from the pivot they are, in m. -->
+      <body name="left" pos="-0.4 0 0">
+        <geom name="left" type="box" size="0.05 0.05 0.05"
+              mass="1" rgba="0.03 0.47 0.42 1"/>
+      </body>
+      <body name="right" pos="0.4 0 0">
+        <geom name="right" type="box" size="0.05 0.05 0.1"
+              mass="2" rgba="0.03 0.47 0.42 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light, first view and the stand. Nothing below changes the motion. -->
+  <statistic center="0 0 0.3" extent="1.65"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <body name="stand">
+      <geom type="box" pos="0 0 0.19" size="0.025 0.025 0.19" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" fromto="0 -0.06 0.4  0 0.06 0.4" size="0.018" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+{
+  const asGiven = s => near(s.body.left.mass, 1, 1e-6) && near(s.body.right.mass, 2, 1e-6);
+
+  lesson.seesaw = {
+    file: '10-torque.md',
+    question: '1kg이 2kg을 들어 올릴 수 있을까요?',
+    goals: [
+      { todo: '시소를 2초 동안 수평으로 두세요. 두 상자의 질량은 고치지 않습니다.',
+        when: s => s.time > 2 && asGiven(s) && Math.abs(s.qpos.pivot) < 0.001 && s.geom.left.still > 2 && s.geom.right.still > 2,
+        note: '1kg 상자가 회전축에서 두 배 멀리 있으면 양쪽의 토크가 같습니다.' },
+      { todo: '1kg 쪽이 내려가게 하세요. 이번에도 질량은 고치지 않습니다.',
+        // By their heights, so that it also counts when the reader has changed the sides.
+        when: s => s.time > 1 && asGiven(s) && Math.abs(s.qpos.pivot) > 0.2 && s.geom.left.moved[2] < -0.05 && s.geom.right.moved[2] > 0.01,
+        note: '1kg 쪽의 토크가 더 커서 2kg 상자가 올라갔습니다.' },
+    ],
+  };
+}
+</script>
+
+<script type="application/xml" class="example" id="motor" data-title="10 · 모터가 달린 막대" data-file="bar_motor.xml">
+<mujoco model="bar_motor">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1"
+          material="tiles"/>
+
+    <body name="base">
+      <!-- The support is 1 mm behind the bar. They would
+           touch at y = 0, because base is fixed. -->
+      <geom name="support" type="box" pos="0 0.041 0.35"
+            size="0.03 0.03 0.02" mass="0.5"
+            rgba="0.45 0.52 0.55 1"/>
+
+      <!-- The bar of lesson 6: 0.2 m, 0.3 kg -->
+      <body name="arm" pos="0 0 0.35">
+        <joint name="pivot" type="hinge" axis="0 1 0"
+               range="-1 1" damping="0.02"/>
+        <geom name="bar" type="box" pos="0 0 -0.1"
+              size="0.01 0.01 0.1" mass="0.3"
+              rgba="0.14 0.39 0.63 1"/>
+        <site name="middle" pos="0 0 -0.1" size="0.012"
+              rgba="1 1 1 1"/>
+        <site name="tip" pos="0 0 -0.2" size="0.015"
+              rgba="0.90 0.66 0.10 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="drive" joint="pivot" ctrlrange="-0.2 0.2"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="angle" joint="pivot"/>
+  </sensor>
+
+  <keyframe>
+    <key name="start" qpos="0.5"/>
+  </keyframe>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0 0 0.22" extent="0.5"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.motor = {
+  file: '10-torque.md',
+  question: '막대를 0.5rad에 붙들려면 얼마나 비틀어야 할까요?',
+  goals: [
+    { todo: 'drive 슬라이더로 막대를 0.5rad에 세우세요.',
+      // The bar passes 0.5 rad in every swing, so it has to stay there for a second.
+      when: s => s.time > 1 && near(s.qpos.pivot, 0.5, 0.02) && Math.abs(s.qvel.pivot) < 0.01 && s.geom.bar.still > 1,
+      note: '0.1411N·m쯤입니다. 0.5rad에서 막대의 무게에 수평 거리를 곱한 값과 같습니다.' },
+    { todo: '이 모터가 버티는 가장 큰 각도를 찾으세요.',
+      when: s => s.qpos.pivot > 0.74 && Math.abs(s.qvel.pivot) < 0.005 && s.geom.bar.still > 1,
+      note: '0.747rad, 즉 42.8도입니다. 더 큰 각도에서는 버티는 토크가 0.2N·m를 넘습니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="servo" data-title="11 · 위치 서보" data-file="servo.xml">
+<mujoco model="servo">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1"
+          material="tiles"/>
+
+    <!-- Support and bar of lesson 10, without a range -->
+    <body name="base">
+      <geom name="support" type="box" pos="0 0.041 0.35"
+            size="0.03 0.03 0.02" rgba="0.45 0.52 0.55 1"/>
+      <body name="arm" pos="0 0 0.35">
+        <joint name="pivot" type="hinge" axis="0 1 0"
+               damping="0.02"/>
+        <geom name="bar" type="box" pos="0 0 -0.1"
+              size="0.01 0.01 0.1" mass="0.3"
+              rgba="0.14 0.39 0.63 1"/>
+        <site name="tip" pos="0 0 -0.2" size="0.015"
+              rgba="0.90 0.66 0.10 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- A position servo: ctrl is the goal in rad -->
+  <actuator>
+    <position name="target" joint="pivot" kp="2" kv="0.18"
+              ctrlrange="-1.5708 1.5708"/>
+  </actuator>
+
+  <!-- Looks only: sky, floor tiles, light, first view and the red level line. Nothing below changes the motion. -->
+  <statistic center="0 0 0.3" extent="0.55"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <geom name="level" type="capsule" size="0.002" fromto="-0.25 0.012 0.35  -0.03 0.012 0.35" rgba="0.67 0.24 0.06 1" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.servo = {
+  file: '11-goal.md',
+  question: '90도를 명령하면 어디에서 멈출까요?',
+  goals: [
+    { todo: '90도(1.571)를 명령하고 목표에서 2도 안에 멈추게 하세요.',
+      // The bar may pass 90 degrees on its way, so it has to stay where it is for half a second. 2 degrees are 0.0349 rad.
+      when: s => s.ctrl.target > 1.55 && s.gravity[2] < -9 && Math.abs(s.ctrl.target - s.qpos.pivot) < 0.035
+        && Math.abs(s.qvel.pivot) < 0.005 && s.geom.bar.still > 0.5,
+      note: '남는 오차는 0.2943 ÷ kp로 어림합니다. kp가 9이면 0.033rad, 즉 1.9도입니다.' },
+    { todo: 'kp를 2로 두고도 남는 오차를 없애려면 무엇을 꺼야 할까요?',
+      when: s => s.kp.target === 2 && s.ctrl.target > 1.55 && s.gravity[2] === 0 && Math.abs(s.ctrl.target - s.qpos.pivot) < 0.001
+        && s.geom.bar.still > 0.5,
+      note: '중력입니다. 버틸 무게가 없으면 모터가 밀지 않아도 막대가 목표에 머뭅니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="phone" data-title="12 · 휴대전화" data-file="phone.xml">
+<mujoco model="phone">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- A phone: 8 x 16 x 1 cm, 0.2 kg -->
+    <body name="phone" pos="0 0 0.005" euler="0 0 0">
+      <freejoint name="phone"/>
+      <geom name="phone" type="box" size="0.04 0.08 0.005"
+            mass="0.2" rgba="0.03 0.47 0.42 1"/>
+      <site name="chip" size="0.008" rgba="0.90 0.66 0.10 1"/>
+      <!-- The screen, only for the eye -->
+      <geom name="screen" type="box" size="0.035 0.07 0.0005"
+            pos="0 0 0.005" mass="0" rgba="0.80 0.87 0.88 1"
+            contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <!-- Three numbers: along x, y and z of the site -->
+  <sensor>
+    <accelerometer name="acc" site="chip"/>
+  </sensor>
+
+  <!-- A saved state: the phone in the air -->
+  <keyframe>
+    <key name="drop" qpos="0 0 0.505  1 0 0 0"/>
+  </keyframe>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0 0 0.28" extent="0.55"/>
+  <visual>
+    <global azimuth="90" elevation="-20" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+    <scale framelength="1.4"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.phone = {
+  file: '12-sensors.md',
+  question: '떨어지는 휴대전화의 가속도 센서는 얼마를 가리킬까요?',
+  marks: ['frames'],
+  values: true,
+  goals: [
+    { todo: '바닥에 놓인 휴대전화에서 9.81을 읽으세요.',
+      // After a fall the value passes 9.81 for a moment while the floor stops the phone, so the phone has to lie still.
+      when: s => s.time > 0.5 && s.ncon > 0 && s.geom.phone.still > 0.3 && near(s.sensor.acc[2], 9.81, 0.01),
+      note: '바닥이 휴대전화를 위로 1.962N으로 밉니다. 이 힘을 질량 0.2kg으로 나누면 9.81입니다.' },
+    { todo: '센서가 0을 가리키게 하세요.',
+      when: s => s.time > 0.05 && s.ncon === 0 && near(s.sensor.acc, [0, 0, 0], 0.01),
+      note: '공중에서는 휴대전화를 미는 것이 없습니다. 중력은 센서에 나타나지 않습니다.' },
+    { todo: '9.81이 x값으로 나오게 하세요.',
+      when: s => s.time > 0.5 && s.speed < 0.01 && near(Math.abs(s.sensor.acc[0]), 9.81, 0.05),
+      note: '휴대전화의 x 방향이 위를 가리키면 9.81, 아래를 가리키면 −9.81입니다.' },
+  ],
+};
+</script>
+
+<script type="application/xml" class="example" id="read" data-title="13 · 처음 보는 파일" data-file="read_first.xml">
+<mujoco model="read_first">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <body name="ball" pos="0.5 0 0.4">
+      <freejoint name="ball"/>
+      <geom name="ball" type="sphere" size="0.05" mass="0.2"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+
+    <body name="post" pos="0 0 0.25">
+      <geom name="post" type="box" size="0.02 0.02 0.25"
+            rgba="0.45 0.52 0.55 1"/>
+      <body name="arm" pos="0 0.05 0.25">
+        <joint name="elbow" type="hinge" axis="0 -1 0"
+               damping="0.05"/>
+        <geom name="arm" type="capsule" size="0.02" mass="0.3"
+              fromto="0 0 0  0.3 0 0"
+              rgba="0.14 0.39 0.63 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="elbow" joint="elbow" kp="5" kv="0.45"
+              ctrlrange="-1.5 1.5"/>
+  </actuator>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0.22 0 0.4" extent="0.95"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
+</script>
+<script>
+lesson.read = {
+  file: '13-robot-arm.md',
+  question: '실행하기 전에 여섯 수를 맞힐 수 있을까요?',
+  values: true,
+  goals: [
+    { todo: '구동기 elbow로 팔을 0.7rad 넘게 올려 세우세요.',
+      // Placed there with the joint slider the arm does not stay: it has to rest for half a second of the Scene.
+      when: s => s.qpos.elbow > 0.7 && Math.abs(s.qvel.elbow) < 0.01 && s.geom.arm.still > 0.5,
+      note: '0.785rad를 명령하면 0.719rad, 즉 41.2도에 멈춥니다. 남는 오차 0.066rad에 kp 5를 곱한 0.33N·m가 팔의 무게를 버팁니다.' },
+    { todo: '공이 팔 위에 떨어지게 하세요.',
+      when: s => s.geom.ball.touches.includes('arm') && s.geom.ball.start > 0.52,
+      note: '공의 pos에서 x를 팔이 있는 0과 0.3 사이로, z를 팔의 높이 0.5보다 크게 적었습니다.' },
+  ],
+};
+</script>
+
+<!-- ENGINE: a packed script may be inlined here by pack_engine.py -->
+
+<script>
+"use strict";
+/* ==== 1. Engine =================================================================================
+   MuJoCo's official JavaScript build. It is looked for in this order: packed into this page, packed in a file next to it
+   (for places without a network), and in two public copies of the npm package. All of them are the version of the lessons.
+   The number is exact on purpose: another version may print other digits. */
+const VERSION = '4.1.0';
+const WASM_BYTES = 5915142;                                 // size of mujoco.wasm, to show how much has arrived
+const PACK = `mujoco-${VERSION}.js`;
+const CDN = [`https://cdn.jsdelivr.net/npm/@mujoco/mujoco@${VERSION}/`, `https://unpkg.com/@mujoco/mujoco@${VERSION}/`];
+
+const addScript = src => new Promise((resolve, reject) => {
+  const tag = document.createElement('script');
+  tag.src = src;
+  tag.onload = resolve;
+  tag.onerror = () => reject(new Error(`cannot load ${src}`));
+  document.head.append(tag);
+});
+
+/* Is there such a file next to the page? A <script> for a missing file leaves an error in the console, an <object> does not.
+   It is wide because the packed file is one very long line: breaking it into short ones would take seconds. */
+const isBeside = file => new Promise(resolve => {
+  const probe = document.createElement('object');
+  const answer = found => { probe.remove(); resolve(found); };
+  probe.style = 'position:absolute;left:-9999px;top:0;width:4000px;height:1px;visibility:hidden';
+  probe.onload = () => answer(true);
+  probe.onerror = () => answer(false);
+  setTimeout(answer, 5000, false);
+  probe.data = file;
+  document.body.append(probe);
+});
+
+const within = (seconds, promise) => Promise.race([promise, new Promise((_, reject) =>
+  setTimeout(reject, seconds * 1000, new Error(`no answer for ${seconds} s`)))]);
+
+async function loadEngine(progress) {
+  const problems = [];
+  const attempt = async (name, load) => {
+    try { return await load(); } catch (error) { problems.push(`${name}: ${error.message || error}`); }
+  };
+  // A hosted copy of this page says by itself, in HOSTED, that the packed file lies next to it.
+  if (!globalThis.MUJOCO_PACK && (globalThis.HOSTED || !navigator.onLine || await isBeside(PACK))) {
+    await attempt(PACK, () => addScript(PACK));
+  }
+  let engine = globalThis.MUJOCO_PACK && await attempt('packed engine', () => MUJOCO_PACK.load());
+  for (const base of CDN) {
+    engine ||= await attempt(base, async () => {
+      const { default: loadMujoco } = await within(30, import(base + 'mujoco.js'));
+      const reply = await within(30, fetch(base + 'mujoco.wasm'));
+      if (!reply.ok) throw new Error(`answer ${reply.status}`);
+      // The server names the compressed size, so count the bytes and compare them with the known size.
+      const wasmBinary = new Uint8Array(WASM_BYTES), reader = reply.body.getReader();
+      for (let at = 0; ;) {
+        const { done, value } = await within(30, reader.read());
+        if (done) break;
+        wasmBinary.set(value, at);
+        progress((at += value.length) / WASM_BYTES);
+      }
+      return loadMujoco({ wasmBinary });
+    });
+  }
+  if (!engine) throw new Error(problems.join('\n'));
+  return engine;
+}
+</script>
+
+<script>
+"use strict";
+/* ==== 2. Drawing ================================================================================
+   MuJoCo itself lists what to draw (mjvScene): kind of shape, size, position, rotation, colour. This part only turns the
+   list into triangles with WebGL2. No library. */
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+
+/* Width in metres of one tile of a chequered floor with material i, or 0. The picture of a tile floor holds 2 x 2 tiles and
+   is repeated texrepeat / 2 times in every metre. */
+const tileWidth = (model, i) => {
+  if (i < 0 || !model.mat_texuniform[i]) return 0;
+  const texture = textureOf(model, i);
+  return texture === undefined || model.tex_type[texture] !== 0 ? 0 : 1 / model.mat_texrepeat[2 * i];
+};
+const textureOf = (model, i) => {
+  const roles = model.mat_texid.length / model.nmat;
+  return model.mat_texid.subarray(roles * i, roles * i + roles).find(id => id >= 0);
+};
+
+function createView(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: true });
+  if (!gl) throw new Error('WebGL2 is not available');
+  const SHADOW = 1024;                                      // width of the shadow picture in pixels
+
+  const VERTEX = `#version 300 es
+    layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in float end;
+    uniform mat4 camera, sunView; uniform mat3 turn; uniform vec3 place, size; uniform float stretch;
+    out vec3 at, normal, shade; out vec2 local;
+    void main() {
+      vec3 q = p * size + vec3(0, 0, end * stretch);        // "end" moves the two halves of a capsule apart
+      at = turn * q + place; normal = turn * (n / size); local = q.xy;
+      shade = (sunView * vec4(at, 1)).xyz * .5 + .5;
+      gl_Position = camera * vec4(at, 1);
+    }`;
+  const FRAGMENT = `#version 300 es
+    precision highp float; precision highp sampler2DShadow;
+    in vec3 at, normal, shade; in vec2 local; out vec4 color;
+    uniform vec4 paint; uniform vec3 eye, sun, tileA, tileB; uniform float grid, tile, far; uniform sampler2DShadow shadows;
+    float line(float every, float width) {                  // 1 on a line of the floor, 0 between the lines
+      vec2 g = abs(fract(local / every - .5) - .5) * every, w = fwidth(local);
+      vec2 l = 1. - smoothstep(vec2(width), vec2(width) + w, g);
+      return max(l.x, l.y) * clamp(1.3 - max(w.x, w.y) * 6. / every, 0., 1.);
+    }
+    float checker(vec2 p) {                                 // 0 or 1, smooth over the width of a pixel
+      vec2 w = fwidth(p) + 1e-4;
+      vec2 i = 2. * (abs(fract((p - .5 * w) * .5) - .5) - abs(fract((p + .5 * w) * .5) - .5)) / w;
+      return .5 - .5 * i.x * i.y;
+    }
+    void main() {
+      vec3 N = normalize(normal), V = normalize(eye - at), c = paint.rgb;
+      if (dot(N, V) < 0.) N = -N;
+      if (tile > 0.) c = mix(tileA, tileB, checker(local / tile));
+      else if (grid > 0.) c = mix(mix(c, c * .76, line(.1, .0012)), c * .5, .85 * line(1., .0025));
+      float facing = max(dot(N, sun), 0.), lit = 0.;
+      if (facing > 0.) for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++)
+        lit += texture(shadows, vec3(shade.xy + vec2(i, j) / ${SHADOW}., shade.z - .0015)) / 9.;
+      float shine = pow(max(dot(N, normalize(sun + V)), 0.), 40.) * lit * (grid > 0. ? .04 : .22);
+      vec3 sky = mix(vec3(.55, .56, .58), vec3(.66, .67, .68), N.z * .5 + .5);
+      float a = paint.a * (grid > 0. ? 1. - smoothstep(far * .55, far, length(eye - at)) : 1.);
+      color = vec4((c * (sky + .42 * facing * lit) + shine) * a, a);
+    }`;
+  const DEPTH = `#version 300 es
+    void main() {}`;
+
+  function program(fragment) {
+    const it = gl.createProgram();
+    for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(kind);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(it, shader);
+    }
+    gl.linkProgram(it);
+    const at = {};                                          // place of every uniform by name
+    for (let i = gl.getProgramParameter(it, gl.ACTIVE_UNIFORMS); i--;) {
+      const { name } = gl.getActiveUniform(it, i);
+      at[name] = gl.getUniformLocation(it, name);
+    }
+    return { it, at };
+  }
+  const paintPass = program(FRAGMENT), depthPass = program(DEPTH);
+
+  // Triangles. Seven numbers for every corner: x y z, the direction the surface faces, and "end".
+  function mesh(numbers) {
+    const vao = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numbers), gl.STATIC_DRAW);
+    for (const [slot, n, offset] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot, n, gl.FLOAT, false, 28, offset);
+    }
+    return { vao, buffer, count: numbers.length / 7 };
+  }
+  // A round shape, turned around z. Profile points: radius, z, direction out, direction up, end.
+  function lathe(...strips) {
+    const out = [], N = 36;
+    const put = ([r, z, nr, nz, end = 0], k) => {
+      const a = k * 2 * Math.PI / N, c = Math.cos(a), s = Math.sin(a);
+      out.push(r * c, r * s, z, nr * c, nr * s, nz, end);
+    };
+    for (const strip of strips) for (let i = 1; i < strip.length; i++) for (let k = 0; k < N; k++) {
+      put(strip[i - 1], k); put(strip[i - 1], k + 1); put(strip[i], k + 1);
+      put(strip[i - 1], k); put(strip[i], k + 1); put(strip[i], k);
+    }
+    return mesh(out);
+  }
+  const round = [];
+  for (const [from, to, end] of [[-9, 0, -1], [0, 9, 1]]) for (let i = from; i <= to; i++) {
+    const a = i * Math.PI / 18;
+    round.push([Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), end]);
+  }
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], cube = [];
+  for (const axis of [0, 1, 2]) for (const side of [-1, 1]) for (const [u, w] of corners) {
+    const p = [0, 0, 0], n = [0, 0, 0];
+    p[axis] = n[axis] = side; p[(axis + 1) % 3] = u * side; p[(axis + 2) % 3] = w;
+    cube.push(...p, ...n, 0);
+  }
+  const shapes = {
+    ball: lathe(round),
+    box: mesh(cube),
+    tube: lathe([[1, -1, 1, 0], [1, 1, 1, 0]], [[1, 1, 0, 1], [0, 1, 0, 1]], [[0, -1, 0, -1], [1, -1, 0, -1]]),
+    cone: lathe([[1, 0, .8, .6], [0, 1, .8, .6]], [[0, 0, 0, -1], [1, 0, 0, -1]]),
+    sheet: mesh(corners.flatMap(([x, y]) => [x, y, 0, 0, 0, 1, 0])),
+  };
+  let parts = [];                                           // triangle meshes that came with the model
+  let tiles = [];                                           // for every material: a chequered floor, or nothing
+
+  const shadowMap = gl.createTexture(), shadowTarget = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+  for (const [key, value] of [
+    [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowTarget);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
+
+  // Column-major matrix: look from "eye" along "forward", then scale x and y; w = depth for perspective.
+  function lens(eye, forward, up, sx, sy, near, far, flat) {
+    const side = cross(forward, up);
+    const a = flat ? 2 / (far - near) : (far + near) / (far - near);
+    const b = flat ? -(far + near) / (far - near) : -2 * far * near / (far - near);
+    const rows = [
+      [...side.map(x => x * sx), -dot(side, eye) * sx],
+      [...up.map(x => x * sy), -dot(up, eye) * sy],
+      [...forward.map(x => x * a), -dot(forward, eye) * a + b],
+      flat ? [0, 0, 0, 1] : [...forward, -dot(forward, eye)],
+    ];
+    return [0, 1, 2, 3].flatMap(c => rows.map(row => row[c]));
+  }
+
+  // What one entry of MuJoCo's list needs: a shape, its size, a stretch and a shift along its own z axis.
+  function pieces(g) {
+    const [a, b, c] = g.size, part = parts[g.dataid >> 1], head = g.type === 100 ? 1.75 : 1;
+    switch (g.type) {
+      case 0: return [[shapes.sheet, [a || g.far, b || g.far, 1], 0, 0]];
+      case 2: case 4: return [[shapes.ball, g.size, 0, 0]];
+      case 3: return [[shapes.ball, [a, a, a], c, 0]];
+      case 5: return [[shapes.tube, g.size, 0, 0]];
+      case 6: return [[shapes.box, g.size, 0, 0]];
+      case 7: case 8: return part ? [[part, [1, 1, 1], 0, 0]] : [];
+      case 100: case 101: return [[shapes.tube, [a, b, c / 6], 0, c / 6], [shapes.cone, [a * head, b * head, c / 6], 0, c / 3]];
+      default: return [];
+    }
+  }
+
+  return {
+    // Once for every new model: its meshes, and the two colours of its chequered floors.
+    load(model) {
+      for (const part of parts) { gl.deleteVertexArray(part.vao); gl.deleteBuffer(part.buffer); }
+      const { mesh_vert: vert, mesh_normal: norm, mesh_face: face, mesh_facenormal: facenorm } = model;
+      const { mesh_vertadr: v0, mesh_normaladr: n0, mesh_faceadr: f0, mesh_facenum: count } = model;
+      parts = Array.from({ length: model.nmesh }, (_, i) => {
+        const out = [];
+        for (let k = 3 * f0[i]; k < 3 * (f0[i] + count[i]); k++) {
+          const v = 3 * (v0[i] + face[k]), n = 3 * (n0[i] + facenorm[k]);
+          out.push(vert[v], vert[v + 1], vert[v + 2], norm[n], norm[n + 1], norm[n + 2], 0);
+        }
+        return mesh(out);
+      });
+      const pixels = model.tex_data;
+      tiles = Array.from({ length: model.nmat }, (_, i) => {
+        const size = tileWidth(model, i), t = textureOf(model, i);
+        if (!size) return null;
+        const w = model.tex_width[t], h = model.tex_height[t], n = model.tex_nchannel[t];
+        const pixel = x => Array.from({ length: 3 }, (_, k) => pixels[model.tex_adr[t] + n * ((h >> 2) * w + x) + k] / 255);
+        return { a: pixel(w >> 2), b: pixel(3 * w >> 2), size };
+      });
+    },
+
+    // One picture. Returns a function that tells where a point of the Scene is on the screen.
+    draw({ geoms, eye, forward, up, tangent, near, far, sun, center, radius }) {
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const camera = lens(eye, forward, up, h / w / tangent, 1 / tangent, near, far);
+      const side = unit(cross(Math.abs(sun[2]) > .95 ? [0, 1, 0] : [0, 0, 1], sun)), sunUp = unit(cross(sun, side));
+      const sunView = lens(center.map((x, i) => x + sun[i] * radius * 2), sun.map(x => -x), sunUp, 1 / radius, 1 / radius, 0, radius * 4, true);
+      const list = geoms.flatMap(g => pieces(g).map(([shape, size, stretch, lift]) =>
+        ({ g, shape, size, stretch, place: g.pos.map((x, i) => x + g.mat[3 * i + 2] * lift) })));
+
+      const send = (pass, items) => {
+        for (const { g, shape, size, stretch, place } of items) {
+          gl.uniformMatrix3fv(pass.at.turn, true, g.mat);
+          gl.uniform3fv(pass.at.place, place);
+          gl.uniform3fv(pass.at.size, size);
+          gl.uniform1f(pass.at.stretch, stretch);
+          if (pass === paintPass) {
+            const tile = g.type === 0 && tiles[g.matid];
+            gl.uniform4fv(pass.at.paint, g.rgba);
+            gl.uniform1f(pass.at.grid, g.type === 0 ? 1 : 0);
+            gl.uniform1f(pass.at.tile, tile ? tile.size : 0);
+            if (tile) { gl.uniform3fv(pass.at.tileA, tile.a); gl.uniform3fv(pass.at.tileB, tile.b); }
+          }
+          gl.bindVertexArray(shape.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, shape.count);
+        }
+      };
+      // First the Scene as the sun sees it: what the sun does not see lies in the shadow.
+      gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadowTarget);
+      gl.viewport(0, 0, SHADOW, SHADOW);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+      gl.useProgram(depthPass.it);
+      gl.uniformMatrix4fv(depthPass.at.camera, false, sunView);
+      send(depthPass, list.filter(({ g }) => g.solid && g.type && g.rgba[3] > .5));
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      // Then the picture: solid things, floors (they fade out far away), and last what one can see through.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(paintPass.it);
+      gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+      gl.uniformMatrix4fv(paintPass.at.camera, false, camera);
+      gl.uniformMatrix4fv(paintPass.at.sunView, false, sunView);
+      gl.uniform3fv(paintPass.at.eye, eye);
+      gl.uniform3fv(paintPass.at.sun, sun);
+      gl.uniform1f(paintPass.at.far, radius * 7);
+      const glassy = item => item.g.rgba[3] < .99;
+      const depth = ({ place }) => dot(place.map((x, i) => x - eye[i]), forward);
+      send(paintPass, list.filter(i => !glassy(i) && i.g.type));
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      send(paintPass, list.filter(i => !i.g.type));
+      gl.enable(gl.CULL_FACE); gl.depthMask(false);
+      send(paintPass, list.filter(i => glassy(i) && i.g.type).sort((a, b) => depth(b) - depth(a)));
+      gl.depthMask(true); gl.disable(gl.BLEND);
+
+      return point => {
+        const q = [0, 1, 3].map(r => camera[r] * point[0] + camera[4 + r] * point[1] + camera[8 + r] * point[2] + camera[12 + r]);
+        return q[2] > 0 ? [(q[0] / q[2] + 1) / 2 * canvas.clientWidth, (1 - q[1] / q[2]) / 2 * canvas.clientHeight] : null;
+      };
+    },
+  };
+}
+</script>
+
+<script>
+"use strict";
+/* ==== 3. The page =============================================================================== */
+const $ = id => document.getElementById(id);
+const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+const canvas = $('canvas'), xml = $('xml');
+
+let mj;                                                     // MuJoCo
+let view = null;                                            // the drawing of part 2, or null without WebGL2
+let scene = null;                                           // the Scene on screen, see build()
+let opened = null;                                          // the example in the text field: { id, text, view, card }
+let goals = [];                                             // its goals: { todo, when, item, seen, met }
+let running = false;
+let touched = 0;                                            // performance.now() when the reader last changed the Scene
+let option, camera, grab, six, pickPoint, pickIds;          // MuJoCo objects that are used again and again
+
+/* ---- From the text to a Scene -------------------------------------------------------------------
+   Objects made by MuJoCo live in WebAssembly memory. JavaScript never frees them: delete() does.
+   Delete the model, the data and the list of shapes, and every copy: data.contact, shapes.geoms, shapes.camera,
+   shapes.lights, model.geom(i) and whatever .get(i) returns. Never delete data.warning, data.timer or data.solver:
+   they belong to the data, and MuJoCo would break later. Read arrays such as data.qpos anew each time. */
+const free = it => { for (const key of ['shapes', 'data', 'model']) it?.[key]?.delete(); };
+const isBroken = list => list.some(x => !(Math.abs(x) < 1e10)); // huge or not a number: MuJoCo draws the line there too
+
+function build(text) {                                      // returns '' or what is wrong with the text
+  let model;
+  try { model = mj.MjModel.from_xml_string(text); } catch (error) {
+    return error.message.replace(/^MuJoCo Error: (Loading error: )?/, '').trim();           // the old Scene stays
+  }
+  if (isBroken(model.qpos0)) {                              // MuJoCo takes such a text, but nothing can be worked out with it
+    model.delete();
+    return 'Error: a position is not a number or larger than 1e10';
+  }
+  const { mjCAMERA_FIXED } = mj.mjtCamera, eye = camera.type === mjCAMERA_FIXED.value && scene?.names.camera[camera.fixedcamid];
+  free(scene);                                              // before the new data is made: each needs 14 MB
+  scene = { text, model, data: new mj.MjData(model), shapes: new mj.MjvScene(model, 3000) };
+  nameThings(scene);
+  scene.now = describe(scene);
+  mj.mjv_defaultPerturb(grab);
+  setRunning(false);
+  startOver();
+  measureRoom(scene);
+  const { map } = model.vis;
+  if (Math.abs(map.force - .005) < 1e-6) map.force = .1;    // the usual arrows for forces are too short to be seen
+  view?.load(model);
+  makeKeys();
+  makeSliders();
+  nameValues();
+  makeViews();
+  if (eye) {                                                // the reader looked through a camera: is it still in the text?
+    camera.fixedcamid = scene.names.camera.indexOf(eye);
+    if (camera.fixedcamid < 0) look();
+  }
+  wake();
+  return '';
+}
+
+/* What stays the same while time runs: names, and the rows of the table with the numbers. */
+const TYPES = ['plane', 'hfield', 'sphere', 'capsule', 'ellipsoid', 'cylinder', 'box', 'mesh', 'sdf'];
+function nameThings(it) {
+  const { model: m } = it;
+  const read = (kind, count) => Array.from({ length: count }, (_, i) => {
+    const one = m[kind](i), name = one.name;                // mj_id2name() answers "emsc" for a thing without a name
+    one.delete();
+    return name;
+  });
+  const complete = (given, spare) => {                      // a spare name for whatever has none, never the same one twice
+    const taken = new Set(given);
+    return given.map((name, i) => {
+      if (name) return name;
+      name = spare(i);
+      if (taken.has(name)) name += ` ${i}`;
+      taken.add(name);
+      return name;
+    });
+  };
+  // A body without a name is called like its first shape, shapes, joints and sites like their body.
+  const geoms = read('geom', m.ngeom);
+  const body = complete(read('body', m.nbody), b => geoms.find((name, g) => name && m.geom_bodyid[g] === b) || `body ${b}`);
+  const likeBody = (kind, owners) => i => owners[i] ? body[owners[i]] : `${kind} ${i}`;
+  const names = it.names = {
+    body,
+    geom: complete(geoms, likeBody('geom', m.geom_bodyid)),
+    joint: complete(read('jnt', m.njnt), likeBody('joint', m.jnt_bodyid)),
+    site: complete(read('site', m.nsite), likeBody('site', m.site_bodyid)),
+    actuator: complete(read('actuator', m.nactuator), i => `actuator ${i}`),
+    sensor: complete(read('sensor', m.nsensor), i => `sensor ${i}`),
+    camera: complete(read('cam', m.ncam), i => String(i)),
+    key: complete(read('key', m.nkey), i => String(i)),
+  };
+
+  const all = names.geom.map((name, g) => ({ g, name, body: m.geom_bodyid[g], floor: m.geom_type[g] === 0 }));
+  it.floor = all.find(({ floor }) => floor);
+  it.tile = it.floor && tileWidth(m, m.geom_matid[it.floor.g]); // 0 for a plain floor, which gets lines
+  it.solid = all.filter(({ floor }) => !floor);
+
+  // One row for a single shape, one for a body of several shapes, one for a site.
+  it.rows = names.body.flatMap((name, b) => {
+    const own = it.solid.filter(({ body }) => body === b);
+    return b && own.length > 1 ? [['body', name]] : own.map(geom => ['geom', geom.name]);
+  }).concat(names.site.map(name => ['site', name]));
+  // The rows stand in the order of the text. If they are too many for one look, those come first that the goals speak about.
+  const spoken = new Set(goals.flatMap(({ when }) => String(when).match(/[\w-]+/g)));
+  if (it.rows.length > 6) it.rows.sort(([, a], [, b]) => spoken.has(b) - spoken.has(a));
+}
+
+/* How much room everything needs at the start. */
+function measureRoom(it) {
+  const { model: m, data: d, start } = it, signs = [-1, 1];
+  const boxCorners = signs.flatMap(x => signs.flatMap(y => signs.map(z => [x, y, z])));
+  for (const thing of it.solid) {
+    const { g } = thing, box = m.geom_aabb.subarray(6 * g, 6 * g + 6), R = d.geom_xmat.subarray(9 * g, 9 * g + 9);
+    thing.at = start[g];
+    thing.r = m.geom_rbound[g];
+    thing.corners = boxCorners.map(corner => {              // of the box around the shape, which turns with it
+      const local = corner.map((side, k) => box[k] + side * box[k + 3]);
+      return thing.at.map((x, i) => x + dot(R.subarray(3 * i, 3 * i + 3), local));
+    });
+  }
+  // A box around everything but floors. Height 0 belongs to it, so that what hangs in the air is seen high and has room to
+  // fall. The middle of the Scene, x = y = 0, stays in the middle of the picture unless everything is far away from it.
+  const parts = it.solid.length ? it.solid : [{ at: [0, 0, 0], r: .3 }];
+  const low = [0, 1, 2].map(i => Math.min(i === 2 ? 0 : Infinity, ...parts.map(({ at, r }) => at[i] - r)));
+  const high = [0, 1, 2].map(i => Math.max(i === 2 ? 0 : -Infinity, ...parts.map(({ at, r }) => at[i] + r)));
+  const half = () => Math.hypot(...low.map((x, i) => high[i] - x)) / 2, limit = 4 * half();
+  for (const i of [0, 1]) {
+    const most = Math.max(Math.abs(low[i]), Math.abs(high[i]));
+    if (most < limit) { low[i] = -most; high[i] = most; }
+  }
+  it.center = low.map((x, i) => (x + high[i]) / 2);
+  it.reach = half();
+}
+
+/* ---- Letting time pass -------------------------------------------------------------------------- */
+function advance(count) {
+  const { model: m, data: d } = scene, step = m.opt.timestep, waiting = goals.some(({ met }) => !met);
+  scene.unstable = false;
+  for (let i = 0; i < count; i++) {
+    const before = d.time;
+    if (grab.active) { d.xfrc_applied.fill(0); mj.mjv_applyPerturbForce(m, d, grab); }
+    mj.mj_step(m, d);
+    scene.steps++;
+    // When MuJoCo meets huge numbers it resets itself, without an exception. The clock tells, except in the very first step.
+    const wasReset = before ? d.time !== before + step : listWarnings().some(name => name.includes('BADQ'));
+    // They are looked for here as well, because mj_forward() with such numbers breaks the engine for good.
+    if (wasReset || isBroken(d.qpos) || isBroken(d.qvel)) return stopUnstable();
+    if (waiting) catchUp();
+  }
+}
+const listWarnings = () => Object.keys(mj.mjtWarning).filter(key => key.startsWith('mjWARN')).filter((_, k) => {
+  const warning = scene.data.warning.get(k), hit = warning.number > 0;
+  warning.delete();
+  return hit;
+});
+
+/* mj_step() leaves places, contacts and sensors of the moment before the step. mj_forward() brings them up to date, as
+   MuJoCo's own window does while time stands still. It changes neither qpos nor qvel, so the next step stays the same.
+   Then everything is known that a goal may ask for. Called after every step while goals are open, before every picture,
+   and after whatever the reader does: a goal may hold for one single step or at one single place of a slider. */
+function catchUp() {
+  const { model: m, data: d, highest, rest } = scene;
+  mj.mj_forward(m, d);
+  scene.contacts = null;                                    // they are listed anew when somebody asks for them
+  const places = d.geom_xpos;
+  for (let g = 0, i = 0; g < rest.length; g++, i += 3) {
+    const x = places[i], y = places[i + 1], z = places[i + 2], { at } = rest[g];
+    if (z > highest[g]) highest[g] = z;
+    if (Math.hypot(x - at[0], y - at[1], z - at[2]) > .005) rest[g] = { at: [x, y, z], since: d.time };
+  }
+  for (const goal of goals) {
+    if (goal.met) continue;
+    try { goal.met = Boolean(goal.when(scene.now, goal.seen)); } catch { /* the reader has deleted a name: not yet */ }
+    if (goal.met) goal.item.classList.add('done');
+  }
+}
+
+/* Time 0: a new Scene, "처음으로" or a saved pose. Everything that is remembered begins anew. */
+function startOver(key = '') {
+  const { model: m, data: d } = scene;
+  touched = performance.now();
+  if (isBroken(d.qpos) || isBroken(d.qvel)) mj.mj_resetData(m, d); // only a saved pose can hold such numbers
+  mj.mj_forward(m, d);
+  const places = d.geom_xpos;
+  scene.start = Array.from({ length: m.ngeom }, (_, g) => Array.from(places.subarray(3 * g, 3 * g + 3)));
+  scene.highest = scene.start.map(at => at[2]);
+  scene.rest = scene.start.map(at => ({ at, since: d.time })); // since when each shape has been where it is
+  scene.changed = Array(m.nu).fill(d.time);                 // when each control value was changed last
+  Object.assign(scene, { key, began: d.time, steps: 0, unstable: false });
+  for (const goal of goals) goal.seen = {};
+  $('unstable').hidden = true;
+  catchUp();
+}
+function reset() {
+  mj.mj_resetData(scene.model, scene.data);
+  startOver();
+}
+function loadKey(k) {                                       // like "Load key" in MuJoCo's own window
+  mj.mj_resetDataKeyframe(scene.model, scene.data, k);
+  startOver(scene.names.key[k]);
+}
+function makeKeys() {
+  $('saved').replaceChildren(...scene.names.key.map((name, k) => {
+    const button = Object.assign(make('button', '', `저장한 자세: ${name}`), { id: `key${k}` });
+    button.onclick = () => loadKey(k);
+    return button;
+  }));
+}
+function stopUnstable() {
+  const { model: m, data: d } = scene;
+  mj.mj_checkPos(m, d); mj.mj_checkVel(m, d);               // MuJoCo counts here what it has not met yet
+  $('why').textContent = listWarnings().join(', ');
+  setRunning(false);
+  reset();
+  $('unstable').hidden = false;
+  scene.unstable = true;
+  catchUp();
+}
+function setRunning(on) {
+  running = on;
+  if (on) { $('said').textContent = ''; $('unstable').hidden = true; }
+  $('run').textContent = on ? '❚❚ 일시정지' : '▶ 실행';
+  $('step').disabled = $('step100').disabled = on;
+}
+
+/* A new picture is made only while time runs and shortly after the reader has done something. */
+const LATE = .25;                                           // a Scene that is further behind, in seconds, gives up catching up
+let awake = 0, last = 0, owed = 0, slow = false;
+const wake = () => { awake = performance.now() + 800; };    // long enough for a goal that waits for s.idle > 0.3
+function frame(now) {
+  requestAnimationFrame(frame);
+  const passed = Math.min((now - last) / 1000, LATE);
+  last = now;
+  if (!scene || !(running || grab.active || now < awake)) return;
+  if (running) {
+    const step = Math.abs(scene.model.opt.timestep) || Infinity; // timestep="0": time stands still
+    const limit = performance.now() + Math.max(14, passed * 500); // half of the time may go into steps
+    owed += passed * $('speed').value;                      // seconds of the Scene that are still to come
+    while (running && owed >= step && performance.now() < limit) {
+      owed -= step;
+      advance(1);
+    }
+    slow = owed > step + LATE;                              // too much for this computer: time runs slower than on a clock
+    owed = Math.min(owed, step + LATE);
+  } else {
+    owed = 0;
+    if (grab.active) mj.mjv_applyPerturbPose(scene.model, scene.data, grab, 1);
+  }
+  catchUp();
+  show();
+}
+function show() {                                           // returns where a point of the Scene is in the picture
+  const project = view && drawScene(scene.now);
+  drawNumbers(scene.now);
+  return project;
+}
+
+/* ---- The Scene as one plain object: for the numbers and for the goals ----------------------------
+   Goals are asked after every step, 500 times a second. So this object is made once for every Scene, and each value is
+   read from MuJoCo only when somebody asks for it: it always shows the present. */
+function describe(it) {
+  const { model: m, data: d, names } = it;
+  const three = (list, i) => Array.from(list.subarray(3 * i, 3 * i + 3));
+  const some = (list, at, count) => count === 1 ? list[at] : Array.from(list.subarray(at, at + count));
+  const table = (names, value) => Object.defineProperties({}, Object.fromEntries(           // { name: value(i) }
+    names.map((name, i) => [name, { enumerable: true, get: () => value(i) }])));
+  const velocity = (kind, i) => {
+    mj.mj_objectVelocity(m, d, mj.mjtObj[kind].value, i, six, 0);
+    return Array.from(six.GetView().subarray(3));           // the first three numbers say how fast it turns
+  };
+
+  const joints = names.joint.map((_, j) => {                // where its numbers stand in qpos and qvel, and how many
+    const [type, nq, nv] = [['free', 7, 6], ['ball', 4, 3], ['slide', 1, 1], ['hinge', 1, 1]][m.jnt_type[j]];
+    return { type, q: [m.jnt_qposadr[j], nq], v: [m.jnt_dofadr[j], nv] };
+  });
+  const bodies = names.body.map((name, b) => ({
+    name, parent: b ? names.body[m.body_parentid[b]] : '', local: three(m.body_pos, b),
+    mass: m.body_mass[b], fixed: m.body_weldid[b] === 0,
+    get pos() { return three(d.xpos, b); },
+    get vel() { return velocity('mjOBJ_XBODY', b); },
+    get speed() { return Math.hypot(...this.vel); },
+  }));
+  const geoms = names.geom.map((name, g) => {
+    const { mass, fixed } = bodies[m.geom_bodyid[g]], radius = m.geom_rbound[g];
+    const box = Array.from(m.geom_aabb.subarray(6 * g, 6 * g + 6));
+    const contacts = () => s.contacts.filter(({ between }) => between.includes(name));
+    return {
+      name, type: TYPES[m.geom_type[g]], size: three(m.geom_size, g), friction: m.geom_friction[3 * g], mass, fixed,
+      get pos() { return three(d.geom_xpos, g); },
+      get start() { return it.start[g][2]; },
+      get highest() { return it.highest[g]; },
+      get moved() { return this.pos.map((x, i) => x - it.start[g][i]); },
+      get still() { return d.time - it.rest[g].since; },
+      get vel() { return velocity('mjOBJ_GEOM', g); },
+      get speed() { return Math.hypot(...this.vel); },
+      get bottom() {                                        // from the ball or from the box around the shape: what is closer
+        const z = d.geom_xpos[3 * g + 2], up = d.geom_xmat.subarray(9 * g + 6, 9 * g + 9);
+        const low = up.reduce((sum, u, i) => sum + u * box[i] - Math.abs(u) * box[i + 3], z);
+        return radius ? Math.max(low, z - radius) : low;
+      },
+      get touches() { return contacts().map(({ between: [a, b] }) => a === name ? b : a); },
+      get push() { return contacts().reduce((sum, { force }) => sum + force, 0); },
+    };
+  });
+  const listContacts = () => {                              // a box touches the floor at four points: they are added up
+    const pairs = [], list = d.contact;
+    for (let i = 0; i < list.size(); i++) {
+      const contact = list.get(i), a = names.geom[contact.geom1], b = names.geom[contact.geom2], depth = -contact.dist;
+      contact.delete();
+      if (a === undefined || b === undefined) continue;
+      let pair = pairs.find(({ between }) => between[0] === a && between[1] === b);
+      if (!pair) pairs.push(pair = { between: [a, b], points: 0, force: 0, depth: 0 });
+      mj.mj_contactForce(m, d, i, six);
+      pair.points++;
+      pair.force += six.GetView()[0];                       // straight into the surface; the rest is friction
+      pair.depth = Math.max(pair.depth, depth);
+    }
+    list.delete();
+    return pairs;
+  };
+
+  const inputs = i => [m.actuator_ctrladr[i], m.actuator_ctrlnum[i]];                      // where they stand in ctrl, and how many
+  const { mjDSBL_GRAVITY } = mj.mjtDisableBit, bias = m.nactuator && m.actuator_biasprm.length / m.nactuator;
+  const s = {
+    text: it.text.replace(/<!--[^]*?-->/g, ''), timestep: m.opt.timestep,
+    gravity: m.opt.disableflags & mjDSBL_GRAVITY.value ? [0, 0, 0] : Array.from(m.opt.gravity),
+    nbody: m.nbody, ngeom: m.ngeom, njnt: m.njnt, nq: m.nq, nv: m.nv, nu: m.nu, nsensor: m.nsensor,
+    get edited() { return it.text !== opened.text; },
+    get time() { return d.time; },
+    get steps() { return it.steps; },
+    get running() { return running; },
+    get unstable() { return it.unstable; },
+    get key() { return it.key; },
+    get idle() { return (performance.now() - touched) / 1000; },
+    get pulling() { return grab.active ? names.body[grab.select] : ''; },
+    get speed() { return Math.max(0, ...d.qvel.map(Math.abs)); },
+    get ncon() { return d.ncon; },
+    get contacts() { return it.contacts ??= listContacts(); },
+    joint: table(names.joint, j => ({ type: joints[j].type })),
+    qpos: table(names.joint, j => some(d.qpos, ...joints[j].q)),
+    qvel: table(names.joint, j => some(d.qvel, ...joints[j].v)),
+    ctrl: table(names.actuator, i => some(d.ctrl, ...inputs(i))),
+    held: table(names.actuator, i => { const [at, n] = inputs(i); return d.time - Math.max(...it.changed.slice(at, at + n)); }),
+    force: table(names.actuator, i => some(d.actuator_force, m.actuator_outadr[i], m.actuator_outnum[i])),
+    kp: table(names.actuator, i => Math.max(0, -m.actuator_biasprm[bias * i + 1])),
+    sensor: table(names.sensor, i => some(d.sensordata, m.sensor_adr[i], m.sensor_dim[i])),
+    site: table(names.site, i => ({ pos: three(d.site_xpos, i) })),
+    body: table(names.body, b => bodies[b]), bodies,
+    geom: table(names.geom, g => geoms[g]), geoms,
+  };
+  return s;
+}
+const snapshot = it => Array.isArray(it) ? it.map(snapshot) // a copy with the values of this moment, for the console
+  : it && typeof it === 'object' ? Object.fromEntries(Object.entries(it).map(([key, value]) => [key, snapshot(value)])) : it;
+
+/* ---- Picture ------------------------------------------------------------------------------------
+   Where the camera stands and what it sees, as MuJoCo works it out for the free camera and for those of the text. */
+function lookThrough() {
+  const { model: m, data: d, shapes } = scene;
+  mj.mjv_updateCamera(m, d, camera, shapes);
+  const eyes = shapes.camera, l = eyes.get(0), r = eyes.get(1);
+  const seen = {
+    eye: [0, 1, 2].map(i => (l.pos[i] + r.pos[i]) / 2), forward: Array.from(l.forward), up: Array.from(l.up),
+    tangent: l.frustum_top / l.frustum_near, near: l.frustum_near, far: l.frustum_far,
+  };
+  for (const it of [l, r, eyes]) it.delete();
+  return seen;
+}
+
+/* MuJoCo makes the list of shapes, including joints, contacts and forces. Returns where a point is on the screen. */
+function drawScene(s) {
+  const { model: m, data: d, shapes, center } = scene, radius = Math.max(scene.reach * 1.9, .2);
+  mj.mjv_updateScene(m, d, option, grab, camera, mj.mjtCatBit.mjCAT_ALL.value, shapes);
+  const seen = lookThrough();
+  // MuJoCo draws nothing beyond 50 times the extent that the text states. Something ten times as large must be seen too.
+  const away = Math.hypot(...seen.eye.map((x, i) => x - center[i]));
+  seen.near = Math.max(seen.near, Math.min(away, camera.distance) * .01);
+  seen.far = Math.max(seen.far, away + 15 * scene.reach);
+
+  let sun = null;                                           // direction to the first light of the text
+  const lights = shapes.lights;
+  for (let i = 0; i < shapes.nlight; i++) {
+    const light = lights.get(i), parallel = light.type === mj.mjtLightType.mjLIGHT_DIRECTIONAL.value;
+    if (!light.headlight) sun ??= parallel ? Array.from(light.dir, x => -x) : Array.from(light.pos, (x, k) => x - center[k]);
+    light.delete();
+  }
+  lights.delete();
+  sun ??= [-.35, -.5, .8];
+  const length = Math.hypot(...sun);
+
+  const geoms = [], words = [], list = shapes.geoms;
+  for (let i = 0; i < list.size(); i++) {
+    const g = list.get(i), { type, objtype, dataid, matid } = g;
+    const [pos, mat, size, rgba] = [g.pos, g.mat, g.size, g.rgba].map(values => Array.from(values));
+    if (type === 0 && rgba.every((x, k) => x === [.5, .5, .5, 1][k])) rgba.fill(.84, 0, 3);     // no colour written: a light floor
+    // MuJoCo would draw a free joint as a cube around the body: leave it out.
+    if (objtype !== 3 || type !== 6) geoms.push({ type, pos, mat, size, rgba, dataid, matid, solid: objtype === 5, far: radius * 7 });
+    if (type === 100 && shown.has('forces') && g.label[0]) { // the number belongs to the tip of the arrow
+      const label = g.label, text = String.fromCharCode(...label.slice(0, label.indexOf(0)));
+      words.push([pos.map((x, k) => x + mat[3 * k + 2] * size[2] / 2), `${text} N`, pos]);
+    }
+    g.delete();
+  }
+  list.delete();
+
+  const width = scene.tile || (camera.distance < 5 ? .1 : 1); // from far away only the thick lines are left
+  $('lines').hidden = !scene.floor || (scene.tile > 0 && camera.distance > 50 * scene.tile);
+  $('lines').textContent = `바닥 한 칸 ${width < 1 ? `${+(width * 100).toFixed(1)}cm` : `${width}m`}`;
+  const project = view.draw({ ...seen, geoms, sun: sun.map(x => x / length), center, radius });
+  drawWords(s, words, project);
+  drawAxes(seen, project);
+  return project;
+}
+
+/* Words on the picture: forces, names, and an arrow for whatever has left the picture. */
+const shown = new Set();                                    // the marks that are switched on
+function drawWords(s, words, project) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, out = [];
+  const put = (x, y, text) => {
+    const word = make('span', '', text);
+    word.style.left = `${x}px`;
+    word.style.top = `${y}px`;
+    out.push(word);
+  };
+  if (shown.has('names')) for (const [kind, name] of scene.rows) words.push([s[kind][name].pos, name]);
+  const isInside = at => at && at[0] > 0 && at[0] < w && at[1] > 60 && at[1] < h;           // and not beside the clock
+  const spots = [];                                         // four forces of 2.45 N under a small box: one label "4 × 2.45 N"
+  for (const [pos, text, foot] of words) {
+    let at = project(pos);
+    if (foot && !isInside(at) && isInside(project(foot))) { // the tip of a long arrow is out of sight: where does it leave?
+      let visible = foot, hidden = pos;
+      for (let i = 0; i < 20; i++) {
+        const middle = visible.map((x, k) => (x + hidden[k]) / 2);
+        if (isInside(project(middle))) visible = middle; else hidden = middle;
+      }
+      at = project(visible);
+    }
+    if (!at) continue;
+    const twin = spots.find(spot => spot.text === text && Math.abs(spot.x - at[0]) < 64 && Math.abs(spot.y - at[1]) < 26);
+    if (twin) Object.assign(twin, { n: twin.n + 1, x: (twin.x * twin.n + at[0]) / (twin.n + 1), y: Math.min(twin.y, at[1]) });
+    else spots.push({ x: at[0], y: at[1], text, n: 1 });
+  }
+  for (const { x, y, text, n } of spots) put(x, y, n > 1 ? `${n} × ${text}` : text);
+  for (const [kind, name] of scene.rows) {
+    const { pos, fixed } = s[kind][name], at = fixed || kind === 'site' ? null : project(pos);
+    if (!at || (at[0] > 0 && at[0] < w && at[1] > 0 && at[1] < h)) continue;
+    const arrow = at[1] > h ? '↓' : at[1] < 0 ? '↑' : at[0] < 0 ? '←' : '→';
+    put(Math.min(Math.max(at[0], 50), w - 50), Math.min(Math.max(at[1], 60), h - 22), `${arrow} ${name}`);
+  }
+  $('words').replaceChildren(...out);
+}
+
+/* Lower left: where x, y and z point. And a line at height 0 as long as the Scene has no floor. */
+const AXES = [['x', '#c22f1e'], ['y', '#27803a'], ['z', '#1f62b8']];
+$('compass').innerHTML = AXES.map(([, color]) => `<line stroke="${color}"/>`).join('')
+  + AXES.map(([name, color]) => `<g><circle r="9" fill="${color}"/><text y="4.5">${name}</text></g>`).join('');
+const setAll = (node, values) => { for (const key in values) node.setAttribute(key, values[key]); };
+function drawAxes({ forward, up }, project) {
+  const h = canvas.clientHeight, right = cross(forward, up);
+  AXES.forEach((_, i) => {
+    const [x, y] = [28 + 30 * right[i], h - 28 - 30 * up[i]];
+    setAll($('compass').children[i], { x1: 28, y1: h - 28, x2: x, y2: y });
+    setAll($('compass').children[i + 3], { transform: `translate(${x} ${y})` });
+  });
+  const [x, y] = scene.center, [a, b] = [-1.15, 1.15].map(side => project([x + side * scene.reach, y, 0]));
+  $('zero').toggleAttribute('hidden', Boolean(scene.floor) || !a || !b);
+  if (!a || !b) return;
+  setAll($('zero').firstElementChild, { x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
+  setAll($('zero').lastElementChild, { x: Math.min(b[0], canvas.clientWidth - 8), y: b[1] - 8 });
+}
+
+/* ---- Numbers ------------------------------------------------------------------------------------ */
+const minus = text => text.replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−');                 // a real minus sign, and no "−0.000"
+const degrees = angle => `${minus((angle * 180 / Math.PI).toFixed(1))}°`;
+const fill = (place, rows) => {                             // only what has changed, or no number could be selected and copied
+  const fresh = place.cloneNode(false);
+  fresh.append(...rows);
+  if (fresh.innerHTML !== place.innerHTML) place.replaceChildren(...fresh.childNodes);
+};
+/* Which lesson the example belongs to. A word or a number is shown from the lesson on that explains it. */
+const lessonNumber = () => parseInt(opened.card.file) || 99;
+
+function drawNumbers(s) {
+  const digits = $('digits').checked ? 10 : opened.card.digits || 3, number = x => minus(x.toFixed(digits));
+  const clock = time => time.toFixed(Math.max(3, String(s.timestep).split('.')[1]?.length || 0));
+  $('time').textContent = clock(s.time);
+  const began = scene.began ? `저장한 시각 ${clock(scene.began)}초 + ` : ''; // only after a saved pose with a time
+  const late = slow ? ' (계산이 느려 시간이 천천히 흐릅니다)' : '';
+  $('count').textContent = `시간 ${clock(s.time)}초 = ${began}한 스텝 ${s.timestep}초 × ${s.steps}스텝${late}`;
+  $('count').hidden = lessonNumber() < 2;                   // lesson 2 explains what a step is
+
+  const columns = [['x (m)', it => it.pos[0]], ['y (m)', it => it.pos[1]], ['z (m)', it => it.pos[2]]], places = columns.length;
+  const moves = s.bodies.some(({ fixed }) => !fixed);
+  if (moves && lessonNumber() >= 3) columns.push(['질량 (kg)', it => it.mass]);
+  if (moves && lessonNumber() >= 2) columns.push(['속력 (m/s)', it => it.speed]);
+  if (columns.length === places) columns.push(['', () => undefined]);                       // here it says only what is fixed
+  const line = (name, cells) => {
+    const row = make('tr'), head = make('th', '', name);
+    row.append(head, ...cells);
+    return row;
+  };
+  $('columns').parentElement.style.setProperty('--columns', columns.length);
+  fill($('columns'), [line('이름', columns.map(([title]) => make('th', '', title)))]);
+  fill($('things'), scene.rows.slice(0, 12).map(([kind, name]) => {
+    const it = s[kind][name], shown = it.fixed ? columns.slice(0, places) : columns;
+    const cells = shown.map(([, value]) => { const x = value(it); return make('td', '', x === undefined ? '' : number(x)); });
+    if (it.fixed) {
+      const rest = Object.assign(make('td', 'dim', '고정됨'), { colSpan: columns.length - places });
+      rest.style.gridColumn = `span ${rest.colSpan}`;       // on a phone a row is a grid
+      cells.push(rest);
+    }
+    return line(name, cells);
+  }));
+  $('others').hidden = scene.rows.length <= 12;
+  $('others').textContent = `그 밖에 ${scene.rows.length - 12}개`;
+  if ($('inside').firstElementChild.open) drawValues(s, number);
+  drawSliders();
+}
+
+/* The table with the names of MuJoCo: qpos, qvel, ctrl, sensors, contacts. Its heading says what is in it. */
+function nameValues() {
+  const { names } = scene, kinds = [names.joint.length && '관절', names.actuator.length && '구동기', names.sensor.length && '센서',
+    lessonNumber() >= 9 && '접촉'].filter(Boolean);
+  $('kinds').textContent = `${kinds.join(', ')}의 값`;
+  $('inside').hidden = !kinds.length || (lessonNumber() < 5 && !opened.card.values);         // joints come in lesson 5
+}
+function drawValues(s, number) {                            // what the goals speak about stands first
+  const { names } = scene, list = values => [values].flat().map(number).join('  ');
+  const joints = names.joint.map(name => {
+    const { type } = s.joint[name], unit = { slide: ' m', hinge: ' rad' }[type] || '';
+    return [name, type, `qpos  ${list(s.qpos[name])}${unit}${type === 'hinge' ? ` = ${degrees(s.qpos[name])}` : ''}`,
+      `qvel  ${list(s.qvel[name])}${unit && `${unit}/s`}`];
+  });
+  const actuators = names.actuator.map(name =>
+    [name, 'actuator', `ctrl   ${list(s.ctrl[name])}`, `force  ${list(s.force[name])}`]);
+  const sensors = names.sensor.map(name => [name, 'sensor', list(s.sensor[name])]);
+  const touching = lessonNumber() < 9 ? [] : s.contacts.slice(0, 8);
+  const contacts = touching.map(({ between, points, force, depth }) => [between.join(' ↔ '), '접촉',
+    `미는 힘 ${number(force)} N, 겹친 깊이 ${(depth * 1000).toFixed(3)} mm`, `닿은 점 ${points}개`]);
+  const parts = [[/\b(qpos|qvel|joint)\b/, joints], [/\b(ctrl|held|force|kp)\b/, actuators], [/\bsensor\b/, sensors],
+    [/\b(push|touches|contacts|ncon)\b/, contacts]], goalText = goals.map(({ when }) => String(when)).join();
+  const rows = parts.sort(([a], [b]) => b.test(goalText) - a.test(goalText)).flatMap(([, rows]) => rows);
+  fill($('values'), rows.map(([name, kind, ...lines]) => {
+    const row = make('div', 'value-row'), head = make('span'), code = make('code');
+    head.append(make('b', '', name), ' ', make('small', '', kind));
+    code.append(...lines.flatMap((line, i) => i ? [make('br'), line] : [line]));
+    row.append(head, code);
+    return row;
+  }));
+}
+
+/* A slider and a number field for every hinge and slide joint and for every actuator, with the ranges of MuJoCo's own window.
+   A joint can be moved while time stands still; while it runs, the slider only shows it. */
+let sliders = [];
+function makeSliders() {
+  const { model: m, data: d, names, now } = scene;
+  sliders = [];
+  const add = (place, name, [min, max], unit, list, at) => {
+    const fine = (max - min) / 400, ten = 10 ** Math.floor(Math.log10(fine));
+    const step = ten * [1, 2, 5, 10].find(n => n * ten > fine * .999);                      // round numbers: 0.005, 0.01, 0.02 ...
+    const label = make('label', '', name), id = `${list}${at}`, note = make('span', '', unit), angle = make('small');
+    const slide = Object.assign(make('input'), { type: 'range', id, min, max, step: 'any' });
+    const field = Object.assign(make('input'), { type: 'number', id: `${id}-value`, min, max, step: 'any' });
+    const set = value => {
+      const old = d[list][at];
+      d[list][at] = Math.min(max, Math.max(min, value));
+      if (list === 'ctrl' && d.ctrl[at] !== old) scene.changed[at] = d.time;
+      touched = performance.now();
+      catchUp();                                            // here and now: a goal may hold only at this place of the slider
+    };
+    label.htmlFor = id;
+    field.setAttribute('aria-label', unit ? `${name} 값(${unit})` : `${name} 값`);
+    slide.oninput = () => {
+      field.blur();                                         // a finger on the slider leaves the text cursor in the field
+      set(+(Math.round(slide.value / step) * step).toFixed(9));
+    };
+    field.oninput = () => { if (field.value !== '') set(+field.value); };
+    field.onclick = () => field.select();                   // a click and a new number: the old one is gone, also the second time
+    field.onwheel = () => field.blur();                     // the wheel scrolls the page and does not change the number
+    if (unit === 'rad') note.append(' ', angle);
+    sliders.push({ slide, field, angle: unit === 'rad' && angle, list, at });
+    place.append(label, slide, field, note);
+  };
+  const group = (place, title, remark, rows) => {
+    const head = make('p');
+    head.append(make('b', '', title), remark);
+    place.replaceChildren(...rows.length ? [head] : []);
+    for (const row of rows) add(place, ...row);
+  };
+  const pair = (list, i) => Array.from(list.subarray(2 * i, 2 * i + 2));
+  group($('poses'), '관절(joint)', '일시정지 중에 옮길 수 있습니다.', names.joint.flatMap((name, j) => {
+    const { type } = now.joint[name], usual = { slide: [-1, 1], hinge: [-Math.PI, Math.PI] }[type];
+    if (!usual) return [];                                  // ball and free joints have no slider
+    return [[name, m.jnt_limited[j] ? pair(m.jnt_range, j) : usual, type === 'hinge' ? 'rad' : 'm', 'qpos', m.jnt_qposadr[j]]];
+  }));
+  group($('controls'), '구동기(actuator)', '값을 정하고 실행하세요.', names.actuator.flatMap((name, i) => {
+    const first = m.actuator_ctrladr[i], count = m.actuator_ctrlnum[i];                     // <pid> has two inputs: NAME/pos, NAME/vel
+    return Array.from({ length: count }, (_, k) => [count > 1 ? `${name}/${mj.mj_actuatorInputName(m, i, k) || k}` : name,
+      m.actuator_ctrllimited[first + k] ? pair(m.actuator_ctrlrange, first + k) : [-1, 1], unitOf(i), 'ctrl', first + k]);
+  }));
+}
+
+/* The unit of a control value where it is certain: a plain motor gives a force or a torque, a position servo gets a place or an
+   angle. There is none with a gear or for any other kind of actuator. */
+function unitOf(i) {
+  const { model: m, names, now } = scene, { mjtTrn, mjtDyn, mjtGain, mjtBias } = mj;
+  const isPlain = m.actuator_trntype[i] === mjtTrn.mjTRN_JOINT.value && m.actuator_gear[6 * i] === 1
+    && m.actuator_dyntype[i] === mjtDyn.mjDYN_NONE.value && m.actuator_gaintype[i] === mjtGain.mjGAIN_FIXED.value;
+  if (!isPlain) return '';
+  const { type } = now.joint[names.joint[m.actuator_trnid[2 * i]]], bias = m.actuator_biastype[i];
+  const strength = m.actuator_gainprm[m.actuator_gainprm.length / m.nactuator * i], kp = now.kp[names.actuator[i]];
+  if (bias === mjtBias.mjBIAS_NONE.value && strength === 1) return { slide: 'N', hinge: 'N·m' }[type] || '';
+  if (bias === mjtBias.mjBIAS_AFFINE.value && strength > 0 && strength === kp) return { slide: 'm', hinge: 'rad' }[type] || '';
+  return '';
+}
+function drawSliders() {
+  for (const { slide, field, angle, list, at } of sliders) {
+    const value = scene.data[list][at];
+    if (+slide.value !== value) slide.value = value;
+    if (document.activeElement !== field) field.value = +value.toFixed(4);
+    if (angle) angle.textContent = `= ${degrees(value)}`;
+    slide.disabled = field.disabled = running && list === 'qpos';
+  }
+}
+
+/* ---- Text field --------------------------------------------------------------------------------- */
+const TOKENS = /<!--[^]*?(?:-->|$)|<\/?[\w:-]*|\/?>|[\w:-]+(?=\s*=)|"[^"\n]*"?/g;
+const kindOf = token => token.startsWith('<!--') ? 'remark' : /^[<>/]/.test(token) ? 'tag' : token[0] === '"' ? 'value' : 'name';
+
+/* The coloured copy under the text field, one <div> for every line. "bad" is the number of a line to mark. */
+function paint(bad = 0) {
+  const text = xml.value, lines = [[]];
+  const put = (words, kind) => words.split('\n').forEach((piece, i) => {
+    if (i) lines.push([]);
+    if (piece) lines.at(-1).push(kind ? make('span', kind, piece) : piece);
+  });
+  let at = 0;
+  for (const { 0: token, index } of text.matchAll(TOKENS)) {
+    put(text.slice(at, index));
+    put(token, kindOf(token));
+    at = index + token.length;
+  }
+  put(text.slice(at));
+  // Lesson files end with a block that only decides the looks. It is grey: nothing there has to be read.
+  const looks = text.includes('Looks only') ? text.slice(0, text.indexOf('Looks only')).split('\n').length : Infinity;
+  $('paint').replaceChildren(...lines.map((pieces, i) => {
+    const line = make('div', i + 1 === bad ? 'bad' : i + 1 >= looks ? 'looks' : '');
+    line.append(...pieces);
+    return line;
+  }));
+  if (bad) $('edit').scrollTop = $('paint').children[bad - 1].offsetTop - $('paint').offsetTop - 90;       // some lines above it too
+}
+
+/* The filled button is the one to press next. And is the picture still that of the text? */
+let kept = null;                                            // the reader's text while the original is in the field
+function compare(words = '') {
+  const changed = Boolean(scene) && xml.value !== scene.text, original = xml.value === opened.text;
+  $('build').classList.toggle('go', changed);
+  $('run').classList.toggle('go', !changed);
+  $('stale').hidden = !changed;
+  $('swap').textContent = original && kept ? '고친 텍스트로' : '원래 텍스트로';
+  $('swap').disabled = original && !kept;
+  $('said').textContent = words || (changed ? '고친 내용을 보려면 Scene 만들기를 누르세요.' : '');
+}
+
+function press(words = 'Scene을 새로 만들었습니다. 실행을 누르세요.') {      // the button "Scene 만들기"
+  const before = scene ? cutOff() : [], problem = build(xml.value);
+  $('edit').scrollLeft = 0;                                 // after typing at the end of a long line: the names of the tags again
+  showError(problem);
+  compare(problem ? '화면에는 고치기 전의 Scene이 남아 있습니다.' : words);
+  if (problem) return $('error').scrollIntoView({ block: 'nearest' });                      // on a phone it lies below the window
+  // The reader's view stays, unless something is outside of the picture that was not outside before.
+  if (cutOff().some(name => !before.includes(name))) look(turned ? direction() : null);
+  show();
+  if (matchMedia('(max-width:820px)').matches) {            // one column: the picture is somewhere above
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    $('stage').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+  }
+}
+
+/* What a message means and what to do about it. Each function gets what its pattern has found in brackets. */
+const KEYWORDS = { joint: '관절의 type은 hinge나 slide입니다.', compiler: 'angle은 degree나 radian입니다.' };
+const XYZ = '세 개(x, y, z)', TWO = '두 개(가장 작은 값, 가장 큰 값)';
+const HOW_MANY = { pos: XYZ, gravity: XYZ, axis: XYZ, zaxis: XYZ, euler: XYZ, range: TWO, ctrlrange: TWO, forcerange: TWO,
+  rgba: '네 개(빨강, 초록, 파랑, 불투명도)', fromto: '여섯 개(두 점의 x, y, z)' };
+const howMany = name => HOW_MANY[name] ? ` ${HOW_MANY[name]}를 적으세요.` : '';
+const HINTS = [
+  [/unrecognized element\s+Element '(.+?)'/, tag => `<${tag}> 태그는 여기에 쓸 수 없습니다. 철자와 대소문자, 어느 태그 안에 적었는지를 확인하세요.`],
+  [/unrecognized attribute: '(.+?)'/, name => `이 태그에는 ${name} 속성이 없습니다. 철자와 대소문자를 확인하세요.`],
+  [/invalid keyword: '(.+?)'(?:\s+Element '(\w+)')?/, (value, tag) => `"${value}" 값은 쓸 수 없습니다. ${
+    KEYWORDS[tag] || '형상의 type은 sphere, box, cylinder, capsule, plane 가운데 하나입니다.'}`],
+  [/bad format in attribute '(.+?)'/, name => `${name} 값에 숫자가 아닌 글자가 있습니다. 소수점은 점(.)으로 적고, 쉼표와 단위를 빼고, 숫자 사이는 띄어 쓰세요.`],
+  [/attribute '(.+?)' does not have enough data/, name => `${name}에 적은 숫자가 모자랍니다.${howMany(name)}`],
+  [/attribute '(.+?)' has too much data/, name => `${name}에 적은 숫자가 너무 많습니다.${howMany(name)}`],
+  [/required attribute missing: '(.+?)'/, name => `${name} 속성이 빠졌습니다.`],
+  [/MISMATCHED_ELEMENT/, () => '여는 태그와 닫는 태그의 짝이 여기서부터 맞지 않습니다. 안에 넣을 것이 없으면 끝에 /를 붙이고, 있으면 </body>처럼 이름이 같은 태그로 한 번만 닫으세요.'],
+  [/PARSING_COMMENT/, () => '<!--로 시작한 설명은 -->로 끝나야 합니다.'],
+  [/PARSING_(ATTRIBUTE|ELEMENT)/, () => '값을 감싸는 따옴표나 꺾쇠가 빠졌는지, 같은 속성을 두 번 적었는지 확인하세요.'],
+  [/PARSING_TEXT|Unrecognized XML model type/, () => '텍스트는 <mujoco>로 시작해서 </mujoco>로 끝나야 합니다.'],
+  [/XML_ERROR_PARSING\b/, () => '여기서 연 태그를 끝까지 닫지 않았습니다. 맨 끝에 </mujoco>가 있는지 확인하세요.'],
+  [/empty file/, () => '텍스트가 비어 있습니다.'],
+  [/a position is not a number/, () => '위치의 값이 너무 크거나 숫자가 아닙니다.'],
+  [/plane size\(3\) must be positive/, () => 'plane의 size에는 0보다 큰 수를 세 개 적습니다. 예: size="1 1 0.1"'],
+  [/size \d must be positive/, () => 'size에는 0보다 큰 수를 적습니다. 공은 한 개, 원기둥은 두 개, 상자는 세 개, fromto가 있는 캡슐은 한 개입니다.'],
+  [/fromto points too close/, () => 'fromto의 두 점이 같습니다. 앞의 세 수와 뒤의 세 수를 다르게 적으세요.'],
+  [/mass and inertia of moving bodies/, () => '움직일 수 있는 몸체에 질량이 없습니다. <body> 안에 <geom>을 넣으세요. mass를 적었다면 0보다 크게 적으세요.'],
+  [/mass, inertia or density are negative/, () => '질량과 밀도는 0보다 작을 수 없습니다.'],
+  [/axis too small/, () => '세 수가 모두 0이면 방향을 정할 수 없습니다. 예: axis="0 1 0"'],
+  [/material '(.+?)' not found/, name => `재질을 찾지 못했습니다: ${name}. 아래쪽의 <asset> 부분을 지웠다면 material="${name}"도 지우세요.`],
+  [/repeated name '(.+?)'/, name => `같은 이름을 두 번 적었습니다: ${name}`],
+  [/unknown transmission target '(.+?)'/, name => `구동기가 움직일 관절을 찾지 못했습니다: ${name}. 관절의 name과 똑같이 적으세요.`],
+  [/missing transmission target/, () => '구동기가 움직일 관절을 적지 않았습니다. 예: joint="관절의 이름"'],
+  [/unrecognized name '(.+?)' of sensorized object/, name => `센서가 잴 대상을 찾지 못했습니다: ${name}. 이름을 똑같이 적으세요.`],
+  [/keyframe '(.+?)': invalid (\w+) size, expected (\d+)/, (key, name, count) =>
+    `저장한 자세 ${key}의 ${name}에는 숫자를 ${count}개까지 적을 수 있습니다. 관절을 지웠다면 그 관절의 숫자도 지우세요.`],
+  [/World body cannot have joints/, () => '월드는 움직일 수 없습니다. 이 줄을 <body>와 </body> 사이로 옮기세요.'],
+  [/free joint can only be used on top level/, () => '<freejoint/>는 <worldbody> 바로 안에 있는 <body>에만 넣을 수 있습니다.'],
+  [/more than 6 dofs in body/, () => '<freejoint/>가 있는 몸체에는 다른 관절을 더 넣을 수 없습니다.'],
+  [/plane only allowed in static bodies/, () => 'plane은 움직일 수 있는 몸체 안에 넣을 수 없습니다. <worldbody> 바로 안에 넣으세요.'],
+  [/Error opening file '(.+?)'/, name => `이 텍스트는 다른 파일도 불러옵니다: ${name}. 아래의 ‘내 컴퓨터의 모델 폴더 열기’에서 폴더째로 여세요.`],
+];
+const LOOKALIKE = /[−–“”‘’，\u00a0\u3000０-９]/;                  // other characters that look like - " ' , space and digits
+
+function showError(message) {
+  const line = +(message.match(/[Ll]ine(?: number=| )(\d+)/)?.[1] || 0);
+  const known = HINTS.find(([pattern]) => pattern.test(message));
+  const odd = (xml.value.split('\n')[line - 1] || '').match(LOOKALIKE);
+  const words = odd ? `모양만 비슷한 다른 글자(${odd[0].trim() || '빈칸'})가 섞여 있습니다. 키보드로 다시 입력하세요.`
+    : known ? known[1](...message.match(known[0]).slice(1))
+    : 'MuJoCo가 이 텍스트를 불러오지 못했습니다. 아래 영어 메시지에 나온 단어를 텍스트에서 찾아보세요.';
+  $('error').hidden = !message;
+  $('hint').textContent = message && (line ? `${line}번째 줄: ` : '') + words;
+  $('message').textContent = message;
+  paint(message ? line : 0);
+}
+
+/* ---- Examples and goals ------------------------------------------------------------------------- */
+const LESSONS = 'https://github.com/Kwangseok-Won/robo-cleaner/blob/tutorials/robot-simulation/tutorials/00-mujoco/';
+const examples = [...document.querySelectorAll('script.example')].map(block => {
+  const { id, dataset: { title, view }, textContent } = block;
+  block.removeAttribute('id');                              // or lab.html#cube would send the keyboard focus to this block
+  return { id, title, view: view?.trim().split(/\s+/).map(Number), text: textContent.trim(), card: lesson[id] || {} };
+});
+/* The reader's own texts. The browser keeps them; where it may not, they last until the page is closed. */
+const edits = {
+  now: {},
+  get(id) {
+    try { return localStorage.getItem(`mujoco-lab:${id}`) ?? this.now[id]; } catch { return this.now[id]; }
+  },
+  set(id, text) {                                           // '' forgets the text
+    if (!id) return;
+    this.now[id] = text;
+    try {
+      if (text) localStorage.setItem(`mujoco-lab:${id}`, text); else localStorage.removeItem(`mujoco-lab:${id}`);
+    } catch { /* not allowed here */ }
+  },
+};
+
+function openExample(example) {
+  opened = example;
+  const { id, text, card } = example;
+  if (id) $('example').querySelector('[value=""]')?.remove();        // the folder of the reader
+  kept = null;
+  xml.value = edits.get(id) || text;
+  $('example').value = id;
+  $('question').textContent = card.question || '';
+  $('lesson').hidden = !card.file;
+  $('lesson').textContent = `${parseInt(card.file)}단원 읽기`;
+  const folder = globalThis.HOSTED ? HOSTED.lessons : LESSONS; // null: a hosted copy that cannot link to the lessons
+  if (folder === null) $('lesson').removeAttribute('href'); else $('lesson').href = folder + card.file;
+  $('inside').firstElementChild.open = Boolean(card.values);
+  $('inside').hidden = true;                                // until MuJoCo has made the Scene, see nameValues()
+  goals = (card.goals || []).map(({ todo, note, when }) => {
+    const item = make('li', '', todo);
+    if (note) item.append(make('p', '', note));
+    return { todo, when, item, seen: {}, met: false };
+  });
+  $('goals').hidden = !goals.length;
+  $('todo').replaceChildren(...goals.map(({ item }) => item));
+  paint();
+  $('edit').scrollTo(0, 0);
+  compare();
+  if (mj) firstScene();
+}
+function firstScene() {
+  const { text, card } = opened;
+  for (const name in MARKS) {
+    const wanted = Boolean(card.marks?.includes(name));
+    mark(name, wanted);
+    $(`mark-${name}`).hidden = !wanted && lessonNumber() < MARKS[name][2];
+  }
+  const problem = build(xml.value);
+  if (problem) build(text);                                 // an unfinished text from last time: show the original meanwhile
+  if (scene) look();
+  showError(problem);
+  compare(problem ? '지난번에 고치던 텍스트입니다. 오류가 있어서 화면에는 원래 텍스트로 만든 Scene이 보입니다.'
+    : xml.value === text ? '' : '지난번에 고친 텍스트입니다.');
+}
+
+/* ---- Looking around -----------------------------------------------------------------------------
+   Where the first view looks from:
+   1. A text with <statistic> and a model from a folder: like MuJoCo's own window at its start, at the same place from the
+      same distance and direction.
+   2. Without it, data-view of the example says the same: the middle of the picture (x y z) and the extent.
+   3. Without both, and if the reader's changes have put something outside of 1 or 2: from so far away that everything is
+      in the picture, height 0 too.
+   The direction is that of the text, or from -y and a little from above: +x is right, +z is up, +y goes into the picture. */
+let turned = false;                                         // has the reader chosen another view?
+const setTurned = on => { turned = on; $('front').hidden = !on; };
+const narrowness = () => Math.min(1, canvas.clientWidth / canvas.clientHeight || 1);
+let narrow = 1;                                             // below 1 the picture is higher than wide, as on a phone
+
+function look(side = null) {                                // or from another side: { azimuth, elevation }
+  const { model: m, now: { text, edited }, center, reach } = scene, asks = !opened.id || /<statistic\b/.test(text), { view } = opened;
+  const aim = (at, distance) => { at.forEach((x, i) => { camera.lookat[i] = x; }); camera.distance = distance; };
+  narrow = narrowness();
+  camera.type = mj.mjtCamera.mjCAMERA_FREE.value;
+  mj.mjv_defaultFreeCamera(m, camera);
+  if (!asks && !/\belevation\s*=/.test(text)) camera.elevation = -15; // MuJoCo takes -45 for a text that says nothing
+  if (!asks && view) aim(view.slice(0, 3), 1.5 * view[3]);
+  camera.distance /= narrow;                                // so that a narrow picture does not cut off the sides
+  const { azimuth, elevation } = camera;
+  Object.assign(camera, side);
+  if (!(asks || view) || (edited && cutOff().length)) {
+    const half = Math.tan(m.vis.global.fovy * Math.PI / 360);
+    aim(center, 1.25 * reach / Math.sin(Math.atan(half * narrow)));
+  }
+  setTurned(camera.azimuth !== azimuth || camera.elevation !== elevation);
+}
+
+/* The side from which the reader looks, also through a camera of the text. */
+function direction() {
+  const { azimuth, elevation } = camera, { forward, up } = lookThrough(), degree = 180 / Math.PI;
+  if (camera.type === mj.mjtCamera.mjCAMERA_FREE.value) return { azimuth, elevation };
+  const [x, y] = Math.abs(forward[2]) > .999 ? up : forward;                                // straight down: what is up in the picture
+  return { azimuth: Math.atan2(y, x) * degree, elevation: Math.asin(forward[2]) * degree };
+}
+
+/* Names of the shapes that are not wholly in the picture at the start. Floors do not count. */
+function cutOff() {
+  const { eye, forward, up, tangent } = lookThrough(), right = cross(forward, up);
+  const wide = tangent * (canvas.clientWidth / canvas.clientHeight || 1);
+  const isOutside = corner => {
+    const to = corner.map((x, i) => x - eye[i]), depth = dot(to, forward);
+    return Math.abs(dot(to, up)) > depth * tangent || Math.abs(dot(to, right)) > depth * wide;
+  };
+  return scene.solid.filter(({ corners }) => corners.some(isOutside)).map(({ name }) => name);
+}
+
+function makeViews() {
+  const put = (text, act) => { const it = make('button', '', text); it.onclick = act; return it; };
+  $('views').replaceChildren(
+    put('앞에서', () => look()),
+    put('옆에서', () => look({ azimuth: 180, elevation: -15 })),
+    put('위에서', () => look({ azimuth: 90, elevation: -90 })),
+    ...scene.names.camera.map((name, i) => put(`카메라 ${name}`, () => {
+      Object.assign(camera, { type: mj.mjtCamera.mjCAMERA_FIXED.value, fixedcamid: i });
+      setTurned(true);
+    })),
+  );
+}
+
+const flag = (name, on) => { option.flags[mj.mjtVisFlag[name].value] = on ? 1 : 0; };
+const MARKS = {                                             // name in a card: [button, key, lesson that explains it, switch]
+  names: ['이름', 'F7', 1, () => {}],
+  joints: ['관절 축', 'J', 5, on => flag('mjVIS_JOINT', on)],
+  contacts: ['접촉점', 'C', 9, on => flag('mjVIS_CONTACTPOINT', on)],
+  forces: ['접촉 힘', 'F', 9, on => {
+    flag('mjVIS_CONTACTFORCE', on);
+    option.label = mj.mjtLabel[on ? 'mjLABEL_CONTACTFORCE' : 'mjLABEL_NONE'].value;
+  }],
+  frames: ['좌표계', 'F6', 4, on => { option.frame = mj.mjtFrame[on ? 'mjFRAME_BODY' : 'mjFRAME_NONE'].value; }],
+  glass: ['투명하게', 'T', 1, on => flag('mjVIS_TRANSPARENT', on)],
+};
+function mark(name, on = !shown.has(name)) {
+  if (on) shown.add(name); else shown.delete(name);
+  MARKS[name][3](on);
+  $(`mark-${name}`).setAttribute('aria-pressed', on);
+}
+for (const [name, [text, key]] of Object.entries(MARKS)) {
+  const button = make('button', '', text);
+  button.id = `mark-${name}`;
+  button.append(make('kbd', '', key));
+  button.onclick = () => mark(name);
+  $('marks').append(button);
+}
+
+/* Pointer: drag empty space to turn the view, drag a movable body to pull it. Two fingers or the wheel: closer. */
+const fingers = new Map();
+let mode = '', pinch = 0;
+const moveCamera = (how, dx, dy) => { mj.mjv_moveCamera(scene.model, mj.mjtMouse[how].value, dx, dy, camera); setTurned(true); };
+const stepBack = factor => {                                // below 1: closer; within the limits of MuJoCo's own window
+  const { extent } = scene.model.stat;
+  camera.distance = Math.min(100 * extent, Math.max(.01 * extent, camera.distance * factor));
+  setTurned(true);
+};
+
+function pick(event) {
+  const box = canvas.getBoundingClientRect(), { model: m, data: d, shapes } = scene;
+  const body = mj.mjv_select(m, d, option, box.width / box.height, (event.clientX - box.left) / box.width,
+    1 - (event.clientY - box.top) / box.height, shapes, pickPoint, ...pickIds);
+  if (body < 1 || m.body_weldid[body] < 1) return false;    // nothing, or something that cannot move
+  const p = d.xpos.subarray(3 * body, 3 * body + 3), R = d.xmat.subarray(9 * body, 9 * body + 9), at = pickPoint.GetView();
+  grab.select = body;
+  for (let i = 0; i < 3; i++) grab.localpos[i] = [0, 1, 2].reduce((sum, k) => sum + R[3 * k + i] * (at[k] - p[k]), 0);
+  mj.mjv_initPerturb(m, d, shapes, grab);
+  grab.active = mj.mjtPertBit[event.ctrlKey && event.button === 0 ? 'mjPERT_ROTATE' : 'mjPERT_TRANSLATE'].value;
+  return true;
+}
+function letGo() {
+  if (grab?.active) {
+    grab.active = grab.select = 0;
+    scene.data.xfrc_applied.fill(0);
+  }
+  mode = '';
+  canvas.classList.remove('held');
+}
+canvas.onpointerdown = event => {
+  if (!scene) return;
+  canvas.setPointerCapture(event.pointerId);
+  fingers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (fingers.size === 2) {
+    letGo();
+    mode = 'pinch';
+    const [a, b] = [...fingers.values()];
+    pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  } else if (fingers.size === 1) {
+    const right = event.button === 2;                       // Ctrl and the right button also pull, as in MuJoCo's own window
+    mode = right && !event.ctrlKey ? 'slide' : pick(event) ? 'pull' : right ? 'slide' : 'turn';
+    canvas.classList.add('held');
+  }
+};
+canvas.onpointermove = event => {
+  const old = fingers.get(event.pointerId), h = canvas.clientHeight;
+  if (!old || !scene) return;
+  const dx = (event.clientX - old[0]) / h, dy = (event.clientY - old[1]) / h;
+  fingers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (mode === 'turn') moveCamera('mjMOUSE_ROTATE_V', dx, dy);
+  else if (mode === 'slide') moveCamera('mjMOUSE_MOVE_V', dx, dy);
+  else if (mode === 'pull') {
+    const how = grab.active === mj.mjtPertBit.mjPERT_ROTATE.value ? 'mjMOUSE_ROTATE_V' : event.shiftKey ? 'mjMOUSE_MOVE_H' : 'mjMOUSE_MOVE_V';
+    mj.mjv_movePerturb(scene.model, scene.data, mj.mjtMouse[how].value, dx, dy, scene.shapes, grab);
+    touched = performance.now();
+  } else if (mode === 'pinch' && fingers.size === 2) {
+    const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    stepBack(pinch / now);
+    pinch = now;
+    moveCamera('mjMOUSE_MOVE_V', dx / 2, dy / 2);
+  }
+};
+canvas.onpointerup = canvas.onpointercancel = event => { fingers.delete(event.pointerId); letGo(); };
+canvas.oncontextmenu = event => event.preventDefault();
+canvas.addEventListener('wheel', event => {
+  if (document.activeElement !== canvas || !scene) return;  // before a click on the picture the wheel scrolls the page
+  event.preventDefault();
+  // The wheel turns as in MuJoCo's own window: down comes closer. Two fingers on a trackpad arrive here as a wheel with
+  // ctrlKey and small numbers, below 0 when they move apart, and that comes closer as everywhere else.
+  const { deltaY, ctrlKey } = event;
+  stepBack(Math.exp(ctrlKey ? Math.max(-.2, Math.min(.2, deltaY * .01)) : -deltaY * .001));
+}, { passive: false });
+
+/* ---- Keys: the same as in MuJoCo's own window --------------------------------------------------- */
+const slower = by => {
+  const list = $('speed');
+  list.selectedIndex = Math.min(list.length - 1, Math.max(0, list.selectedIndex + by));
+};
+const KEYS = {
+  Space: () => setRunning(!running), Backspace: reset, ArrowRight: () => running || advance(1),
+  Minus: () => slower(1), Equal: () => slower(-1),
+  KeyJ: () => mark('joints'), KeyC: () => mark('contacts'), KeyF: () => mark('forces'), KeyT: () => mark('glass'),
+  F6: () => mark('frames'), F7: () => mark('names'),
+};
+const CTRL_KEYS = { KeyA: () => look(), KeyL: () => press() }; // in the text field Ctrl+A marks the text, as everywhere
+canvas.onkeydown = event => {
+  const act = (event.ctrlKey || event.metaKey ? CTRL_KEYS : KEYS)[event.code];
+  if (!act || !scene || event.altKey) return;
+  event.preventDefault();
+  if (!event.repeat || event.code === 'ArrowRight') act();  // holding Space must not start and stop all the time
+};
+xml.onkeydown = event => {
+  if ((event.ctrlKey || event.metaKey) && ['Enter', 'NumpadEnter', 'KeyS', 'KeyL'].includes(event.code)) {
+    event.preventDefault();
+    if (mj) press();
+  } else if (event.key === 'Enter' && !event.isComposing) { // a new line starts as far to the right as the last one
+    event.preventDefault();
+    const line = xml.value.slice(0, xml.selectionStart).split('\n').pop();
+    document.execCommand('insertText', false, `\n${line.match(/^ */)[0]}`);                  // Ctrl+Z can undo this
+  }
+};
+
+xml.onkeyup = ({ ctrlKey, key }) => {                       // Firefox moves the text cursor, but not the text
+  if (ctrlKey && (key === 'Home' || key === 'End')) $('edit').scrollTo(0, key === 'Home' ? 0 : $('edit').scrollHeight);
+};
+
+/* ---- Buttons and other events ------------------------------------------------------------------- */
+xml.oninput = () => {
+  kept = null;
+  edits.set(opened.id, xml.value === opened.text ? '' : xml.value);
+  paint();
+  compare();
+};
+$('build').onclick = () => press();
+$('swap').onclick = () => {                                 // between the original and the reader's own text
+  const back = xml.value === opened.text, mine = back ? kept : xml.value;
+  xml.value = back ? mine : opened.text;
+  edits.set(opened.id, back ? mine : '');
+  kept = back ? null : mine;
+  if (mj) press(back ? '고친 텍스트로 만들었습니다.' : '원래 텍스트로 만들었습니다.');
+  else { paint(); compare(); }                              // MuJoCo has not arrived yet
+};
+let clicked = 0;
+$('run').onclick = ({ detail, timeStamp }) => {
+  if (detail > 1 && timeStamp - clicked < 300) return;      // the second half of a double click does not stop time again
+  clicked = timeStamp;
+  setRunning(!running);
+};
+$('reset').onclick = reset;
+$('step').onclick = () => advance(1);
+$('step100').onclick = () => advance(100);
+$('front').onclick = () => look();
+$('retry').onclick = () => location.reload();
+document.oncopy = event => {                                // the page shows a real minus sign, but MuJoCo reads only "-"
+  const text = String(getSelection());
+  if (document.activeElement === xml || !text.includes('−')) return;
+  event.preventDefault();
+  event.clipboardData.setData('text/plain', text.replaceAll('−', '-'));
+};
+for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'input', 'click', 'wheel', 'toggle', 'visibilitychange']) {
+  addEventListener(kind, wake, { capture: true, passive: true });
+}
+new ResizeObserver(() => {                                  // a phone was turned: keep the sides in the picture
+  if (scene) camera.distance *= narrow / narrowness();
+  narrow = narrowness();
+  wake();
+}).observe(canvas);
+
+/* A robot model is a folder: XML and mesh files. The browser hands over only the folder that the reader picks. */
+$('open').onclick = () => $('folder').click();
+$('folder').onchange = async event => {
+  const files = [...event.target.files].filter(({ name }) => /\.(xml|stl|obj|png|msh|txt)$/i.test(name))
+    .map(file => [file.webkitRelativePath.split('/').slice(1).join('/') || file.name, file]);
+  event.target.value = '';
+  const [main] = files.filter(([path]) => /^[^/]+\.xml$/i.test(path))                       // scene.xml first, if there is one
+    .sort(([a], [b]) => (b === 'scene.xml') - (a === 'scene.xml'));
+  $('no-model').hidden = Boolean(main);
+  if (!main) return;
+  for (const [path, file] of files) {                       // mj.FS is quick, MjVFS.addBuffer() needs most of a second per MB
+    if (path.includes('/')) mj.FS.mkdirTree(`/${path.slice(0, path.lastIndexOf('/'))}`);
+    mj.FS.writeFile(`/${path}`, new Uint8Array(await file.arrayBuffer()));
+  }
+  $('example').querySelector('[value=""]')?.remove();
+  $('example').append(new Option(`내 폴더 · ${main[0]}`, ''));
+  openExample({ id: '', text: (await main[1].text()).replaceAll('\r\n', '\n'), card: { values: true } });
+};
+
+/* lab.html#cube opens the example with that id. */
+const choose = id => openExample(examples.find(example => example.id === id) || examples[0]);
+$('example').append(...examples.map(({ id, title }) => new Option(title, id)));
+$('example').onchange = () => {
+  const { value } = $('example');
+  try { history.replaceState(null, '', `#${value}`); } catch { /* not allowed in every frame */ }
+  choose(value);
+};
+addEventListener('hashchange', () => choose(location.hash.slice(1)));
+choose(location.hash.slice(1));
+
+/* ---- Start -------------------------------------------------------------------------------------- */
+function say(text, advice = '') {                           // over the picture; with nothing to say the picture is free
+  $('wait').hidden = !text;
+  $('waiting').textContent = text;
+  $('advice').textContent = advice;
+}
+function startView() {
+  try { view = createView(canvas); } catch (error) { view = null; console.warn(error.message); }
+  $('stage').classList.toggle('blind', !view);
+}
+canvas.addEventListener('webglcontextlost', event => {      // the graphics card was needed elsewhere; it usually comes back
+  event.preventDefault();
+  view = null;
+  if (scene) say('그림이 끊겼습니다.', '몇 초가 지나도 돌아오지 않으면 페이지를 새로 고치세요. 고친 텍스트는 남아 있습니다.');
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  startView();
+  if (!scene) return;
+  view?.load(scene.model);
+  say('');
+  wake();
+});
+
+function giveUp(why) {
+  console.error(globalThis.labError = why);
+  $('part').hidden = true;
+  $('retry').hidden = false;
+  if (/WebAssembly is missing/.test(why)) {
+    say('이 브라우저에서는 MuJoCo를 실행할 수 없습니다.', '최신 Chrome, Edge, Firefox로 여세요. 아이폰의 차단 모드를 쓰고 있다면 이 페이지에서만 끄세요.');
+  } else if (/Content Security|unsafe-eval/.test(why)) {
+    say('이 페이지를 보여 주는 곳에서 MuJoCo의 실행을 막아 두었습니다.', 'lab.html을 내려받아 브라우저로 여세요.');
+  } else {
+    say('MuJoCo를 내려받지 못했습니다.', '인터넷 연결을 확인하고 다시 시도하세요. 텍스트는 지금도 읽고 고칠 수 있습니다.');
+  }
+}
+
+(async () => {
+  const began = performance.now();
+  startView();
+  try {
+    if (!globalThis.WebAssembly) throw new Error('WebAssembly is missing');
+    mj = await loadEngine(part => {
+      $('waiting').textContent = `MuJoCo를 내려받는 중입니다. ${Math.round(part * 100)}%`;
+      $('part').value = part;
+    });
+  } catch (error) { return giveUp(String(error?.message || error)); }
+  option = new mj.MjvOption(); camera = new mj.MjvCamera(); grab = new mj.MjvPerturb();
+  six = new mj.DoubleBuffer(6); pickPoint = new mj.DoubleBuffer(3); pickIds = [1, 2, 3].map(() => new mj.IntBuffer(1));
+  $('version').textContent = mj.mj_versionString();
+  firstScene();
+  for (const id of ['build', 'run', 'step', 'step100', 'reset', 'open']) $(id).disabled = false;
+  $('clock').hidden = false;
+  $('over').removeAttribute('hidden');
+  $('part').hidden = true;
+  if (view) say('');
+  else {
+    say('이 브라우저에서는 그림을 그릴 수 없습니다.', `계산은 그대로 하므로 아래의 숫자로 확인할 수 있습니다.
+      그림을 보려면 브라우저 설정에서 하드웨어 가속을 켜거나 최신 Chrome, Edge, Firefox로 여세요.`);
+  }
+  requestAnimationFrame(frame);
+  // For the console of the browser and for tests.
+  globalThis.lab = {
+    mj, build, advance, reset, setRunning, wake, camera, grab, examples, loadedIn: performance.now() - began,
+    get scene() { return scene; }, get example() { return opened; },
+    get now() { if (!running) catchUp(); return snapshot(scene.now); },
+    goals: () => goals.map(({ todo, when, seen, met }) => { // the condition now, and whether it has been met before
+      try { return [todo, Boolean(when(scene.now, { ...seen })), met]; } catch (error) { return [todo, error.message, met]; }
+    }),
+  };
+})();
+</script>
+</body>
+</html>

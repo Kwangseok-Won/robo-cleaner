@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시간을 잘게 나누는 계산 · MuJoCo 처음부터 2단원</title>
+<style>
+/* Same look as the other pages of this course.
+   Rust: the ball and its steps. Teal band: the exact height. Dark: the gap between the two. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --band:#bfe3dc;--edge:#45998c;--mark:#ffe0b8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,ul,dl,dd,figure,table,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{color:var(--teal);font-size:15px}
+.dim,small,.note{color:var(--dim)}
+small,.note{font-size:15px;line-height:1.45}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.bench{display:grid;gap:16px}
+.bench{grid-template-columns:minmax(0,1.32fr) minmax(0,1fr)}
+section,figure,details{--side:clamp(14px,1.9vw,20px);padding:clamp(14px,1.7vw,18px) var(--side);border:1px solid var(--rule);
+  border-radius:16px;background:#fff}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:0 10px;flex-wrap:wrap}
+
+/* The picture. One unit of the drawing is one pixel, so its text keeps its size at every width. */
+figure{container-type:inline-size;position:relative;grid-row:span 2;display:flex;flex-direction:column;gap:6px}
+svg{flex:1 0 450px;display:block;width:100%;height:450px}
+svg text{font:15px system-ui,sans-serif;fill:var(--dim)}
+svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.grid{stroke:#e3ecea}
+.zero{stroke:#9fb3b5}
+.edge{stroke:var(--edge);stroke-width:6.5}
+.band{stroke:var(--band);stroke-width:4}
+.ring{fill:none;stroke:var(--edge);stroke-width:2.5}
+.trace{stroke:var(--rust);stroke-width:2}
+.newest{stroke:var(--rust);stroke-width:4}
+.dot{fill:var(--rust);stroke:#0000;stroke-width:14;pointer-events:all} /* the clear edge makes it easier to point at */
+.ghost{fill:var(--rust);opacity:.16}
+.ball{fill:url(#round);stroke:#fff;stroke-width:1.5}
+.guide{stroke:var(--rust);stroke-width:1.5;stroke-dasharray:0 5}
+svg .gap{stroke:var(--ink);stroke-width:4;stroke-linecap:butt}
+svg .gap-cm{font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+
+/* The three values of this moment. Each one carries the mark it has in the picture. */
+dl{display:flex;justify-content:space-between;gap:6px;font-size:15px;line-height:23px;white-space:nowrap}
+dt{color:var(--dim)}
+dt::before{content:"";display:inline-block;margin-right:5px}
+.is-exact::before{width:18px;height:7px;vertical-align:1px;border:1.25px solid var(--edge);border-width:1.25px 0;background:var(--band)}
+.is-ball::before{width:12px;height:12px;vertical-align:-1px;border-radius:50%;background:var(--rust)}
+.is-gap::before{width:4px;height:15px;vertical-align:-3px;background:var(--ink)}
+dd{font-weight:700}
+@container(min-width:511px){ /* the corner of the graph is large enough for them */
+  dl{display:block;position:absolute;right:calc(var(--side) + 14px);top:37px;padding-left:8px;background:#fff}
+  dl div{display:flex;justify-content:space-between;gap:12px}
+  .is-exact::before{margin-right:7px}
+  .is-ball::before{margin:0 10px 0 3px}
+  .is-gap::before{margin:0 14px 0 7px}
+}
+
+/* Buttons and the two sums of one step */
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;cursor:pointer}
+button:hover{border-color:var(--teal)}
+button.go{background:var(--teal);border-color:var(--teal);color:#fff}
+button[aria-disabled=true]{opacity:.4;cursor:default}
+.buttons{display:flex;gap:8px;margin-bottom:10px}
+.buttons button{flex:1}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+table{width:100%;margin:2px 0 8px;border-collapse:collapse}
+td{padding:4px 0;font-weight:700;text-align:center;vertical-align:bottom;white-space:nowrap}
+td small{display:block;font-size:14px;line-height:1.3;font-weight:400}
+td mark{padding:1px 4px;border-radius:5px;background:var(--mark);color:inherit}
+.sign{font-weight:400;color:var(--dim)}
+.timestep{color:var(--teal)}
+
+/* The length of a step. Above every place of the slider stands a bar: the gap after one second. */
+label{font-weight:700}
+output{font-size:21px;font-weight:750;line-height:1.4;color:var(--teal)}
+.chart{position:relative}
+.chart .note{position:absolute;left:0;top:4px;width:62%}
+.chart b{display:block;color:var(--ink)}
+.bars,.ticks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));list-style:none;text-align:center;color:var(--dim);cursor:pointer}
+.bars{height:148px;border-bottom:1px solid #9fb3b5}
+.bars li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:15px;line-height:22px}
+.bars span{position:relative;z-index:1;padding:0 2px;background:#fff}
+.bars i{width:14px;border-radius:4px 4px 0 0;background:#7f949b;transition:height .4s ease-out}
+.bars .on{font-weight:700;color:var(--ink)}
+.bars .on i{background:var(--ink)}
+.ticks{margin-bottom:4px;font-size:14px;line-height:20px}
+.ticks .on{font-weight:700;color:var(--teal)}
+#timestep{--thumb:28px;display:block;width:calc(500%/6 + var(--thumb));height:44px;margin:0 calc(100%/12 - var(--thumb)/2);
+  appearance:none;background:none;cursor:pointer}
+#timestep::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#c3d5d1}
+#timestep::-moz-range-track{height:4px;border-radius:2px;background:#c3d5d1}
+#timestep::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-12px;border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+#timestep::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+#timestep:focus-visible{outline:none}
+#timestep:focus-visible::-webkit-slider-thumb{outline:3px solid #0061bd;outline-offset:2px}
+#timestep:focus-visible::-moz-range-thumb{outline:3px solid #0061bd;outline-offset:2px}
+
+/* The guess: a dashed bar in the column of 0.05 s. It can be dragged as long as the answer is not known. */
+#ask{position:absolute;left:calc(400%/6);bottom:0;width:calc(100%/6);height:100%;cursor:ns-resize;touch-action:none;
+  user-select:none;-webkit-user-select:none}
+#guess{position:absolute;left:calc(50% - 13px);bottom:0;width:26px;border:2px dashed var(--teal);border-bottom:0;border-radius:6px 6px 0 0}
+#guess::before{content:"↕";position:absolute;left:-8px;right:-8px;top:-11px;height:20px;border-radius:10px;background:var(--teal);color:#fff;
+  font:700 14px/20px system-ui,sans-serif;text-align:center}
+#guess:focus-visible{outline:none}
+#guess:focus-visible::before{outline:3px solid #0061bd;outline-offset:2px}
+.untouched #guess::before{animation:call 1.6s ease-out infinite}
+@keyframes call{from{box-shadow:0 0 0 0 #08776c99}to{box-shadow:0 0 0 14px #08776c00}}
+/* Then a small pointer beside the bar remembers it. */
+.answered #ask{pointer-events:none}
+.answered #guess{border:0}
+.answered :is(#guess,#hint)::before{content:"";width:9px;height:14px;border-radius:0;background:var(--teal);
+  clip-path:polygon(0 0,100% 50%,0 100%)}
+.answered #guess::before{left:-17px;top:-7px}
+.answered #hint::before{display:inline-block;margin-right:6px;vertical-align:-1px}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);text-wrap:pretty}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+
+/* The command for the terminal */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:14px 0 12px;padding:12px 14px;border-radius:10px;background:#17272e;color:#eaf3f1;
+  font:15px/1.7 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap}
+pre span{display:block}
+pre mark{background:#ffd9a8;color:#17272e;border-radius:4px}
+details .row{align-items:center;gap:8px 20px;flex-wrap:nowrap}
+details button{flex:none}
+
+@media(max-width:860px){
+  main,.bench{gap:14px}
+  .bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  figure{grid-column:1/-1;grid-row:auto}
+  svg{flex:none;height:420px}
+}
+@media(max-width:640px){
+  main,.bench{gap:12px}
+  .bench{grid-template-columns:minmax(0,1fr)}
+  :root{--picture:clamp(290px,42vh,380px)}
+  svg{height:var(--picture)}
+  details .row{flex-wrap:wrap}
+}
+@media(max-width:640px) and (min-height:600px){ /* phone: the picture stays in view while the slider is moved */
+  :root{scroll-padding-top:calc(var(--picture) + 120px)}
+  figure{position:sticky;top:0;z-index:2;box-shadow:0 8px 8px -6px #192f3826}
+}
+@supports(height:1svh){@media(max-width:640px){:root{--picture:clamp(290px,42svh,380px)}}} /* does not jump when the bars of the browser hide */
+@media(max-width:380px){
+  dl,td{letter-spacing:-.02em}
+  td{font-size:15px}
+  .unit{display:none}
+  .is-exact::before{width:14px}
+}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>MuJoCo 처음부터 2단원 · 시간과 스텝</strong>
+  <h1>시간을 잘게 나누면 계산이 얼마나 정확해질까요?</h1>
+  <p class="dim">바닥 없이 놓은 공입니다. <b>한 스텝</b>을 누를 때마다 새 속도와 새 높이를 계산합니다.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="bench">
+    <figure>
+      <dl>
+        <div><dt class="is-exact">정확한 높이</dt><dd id="exact"></dd></div>
+        <div><dt class="is-ball">계산한 높이</dt><dd id="height"></dd></div>
+        <div><dt class="is-gap">계산 오차</dt><dd id="gap"></dd></div>
+      </dl>
+      <svg id="picture" role="img" aria-label="떨어지는 공과, 공의 높이를 시간 순서대로 늘어놓은 그래프"><g id="still"></g><g id="moving"></g></svg>
+      <figcaption class="note">공은 옆으로 움직이지 않고 아래로만 떨어집니다.</figcaption>
+    </figure>
+
+    <section aria-labelledby="which">
+      <div class="buttons"><button id="one" class="go">한 스텝</button><button id="all">1초까지</button></div>
+      <div class="row"><h2 id="which"></h2><small id="when"></small></div>
+      <table>
+        <tr><td><small>속도</small><span id="v0"></span></td><td class="sign">−</td><td>9.81</td>
+          <td class="sign">×</td><td class="timestep"></td><td class="sign">=</td>
+          <td><small>새 속도<span class="unit">(m/s)</span></small><mark id="v1"></mark></td></tr>
+        <tr><td><small>높이</small><span id="z0"></span></td><td class="sign">+</td><td><small>새 속도</small><mark id="v2"></mark></td>
+          <td class="sign">×</td><td class="timestep"></td><td class="sign">=</td>
+          <td><small>새 높이<span class="unit">(m)</span></small><span id="z1"></span></td></tr>
+      </table>
+      <p class="note">한 스텝 내내 새 속도로 떨어진다고 봅니다. 실제 공은 스텝이 끝날 때에야 그 속도가 되므로 조금 덜 떨어집니다.</p>
+      <p id="say" class="unseen" role="status"></p>
+    </section>
+
+    <section>
+      <div class="row"><span><label for="timestep">시간 간격</label> <small>한 스텝의 길이</small></span>
+        <output id="timestep-now" for="timestep" aria-live="off"></output></div>
+      <div class="chart" id="chart">
+        <p class="note"><b>1초 뒤의 계산 오차 (cm)</b><span id="hint" role="status"></span></p>
+        <ul class="bars" id="bars" aria-hidden="true"></ul>
+        <div id="ask" hidden><div id="guess" role="slider" tabindex="0" aria-label="시간 간격이 0.05초일 때의 계산 오차 예상"
+          aria-orientation="vertical" aria-valuemin="0" aria-valuemax="55"></div></div>
+      </div>
+      <input id="timestep" type="range" min="0" max="5" step="1" value="5" autocomplete="off">
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+      <p id="count" class="note"></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>해 볼 일</h2>
+    <ol class="todo" id="todo" aria-live="polite">
+      <li data-t="three">0.1초씩 세 스텝을 진행하고 종이에 계산한 높이와 비교하세요.
+        <p>세 번째 높이는 0.4114m입니다. 종이의 답과 같으면 맞게 계산한 것입니다. 2번과 3번은 7절에서 계산 오차를 배운 뒤에 하세요.</p></li>
+      <li data-t="half">0.1초씩 1초까지 진행하세요. 시간 간격을 절반인 0.05초로 줄이면 계산 오차도 절반이 될까요? 점선 막대로 예상하고 확인하세요.
+        <p>절반이 됩니다. 49.1cm에서 24.5cm로 줄었습니다.</p></li>
+      <li data-t="close">1초 뒤의 계산 오차를 5cm보다 작게 만드세요. 시간 간격을 얼마로 줄여야 할까요?
+        <p>0.01초면 4.9cm입니다. 시간 간격을 0.1초의 10분의 1로 줄이자 계산 오차도 10분의 1이 되었습니다. 그 대신 계산할 스텝은 10배로 늘었습니다.</p></li>
+    </ol>
+  </section>
+
+  <details id="repeat">
+    <summary>MuJoCo로 같은 계산 하기</summary>
+    <pre id="command"></pre>
+    <div class="row"><p class="note" id="expect"></p><button id="copy">명령 복사</button></div>
+  </details>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- Physics: the two lines of by_hand.py. MuJoCo 4.1.0 gives the same digits in every step. ---- */
+const GRAVITY = 9.81;                                    // m/s², change of the velocity in one second
+const TIMESTEPS = [0.001, 0.002, 0.01, 0.02, 0.05, 0.1]; // s, the places of the slider
+const HALF = 4, WHOLE = 5;                               // the places of 0.05 s and 0.1 s
+
+function step({ velocity, height }, timestep) {
+  velocity = velocity - GRAVITY * timestep;
+  height = height + velocity * timestep;
+  return { velocity, height };
+}
+function fall(timestep) {                            // the ball after 0, 1, 2, … steps, up to 1 s
+  const path = [{ velocity: 0, height: 1 }];
+  for (let i = 0; i < Math.round(1 / timestep); i++) path.push(step(path[i], timestep));
+  return path;
+}
+function exactHeight(t) {                            // m, the formula for a fall without air
+  const height = 1 - 4.905 * t * t;
+  return height + Math.sign(height) * 1e-9;          // so that 0.55855 is written 0.5586, as on paper
+}
+function gapInCm(exact, height) {                    // one decimal, 49.05 is written 49.1
+  return Math.round((exact - height) * 1000 + 1e-5) / 10;
+}
+const paths = TIMESTEPS.map(fall);
+const gapAtEnd = paths.map(path => gapInCm(exactHeight(1), path.at(-1).height));
+
+/* ---- State ---- */
+const now = { place: WHOLE, steps: 0, tried: new Set(), guess: null };
+const path = () => paths[now.place];
+const last = () => path().length - 1;
+
+/* ---- How numbers are written ---- */
+const minus = number => String(number).replace("-", "−"); // real minus sign
+const metres = z => minus(z.toFixed(4));
+const plain = n => minus(Number(n.toFixed(5)));           // as many digits as needed: 0.3, −0.981, −0.01962
+
+/* ---- The picture: the ball now, and beside it all heights in the order of time ---- */
+const HIGH = 1.15, LOW = -4.6;                       // m, what the picture shows
+const line = (kind, points) => `<path class="${kind}" d="M${points.map(p => p.join(" ")).join("L")}"/>`;
+const circle = (kind, [x, y], r, tip = "") => `<circle class="${kind}" cx="${x}" cy="${y}" r="${r}">${tip && `<title>${tip}</title>`}</circle>`;
+const text = (words, x, y, anchor = "end", kind = "") => `<text class="${kind}" x="${x}" y="${y}" text-anchor="${anchor}">${words}</text>`;
+let view;
+
+function measure() {                                 // draws what stays: strip, axes, exact height
+  const W = byId("picture").clientWidth, H = byId("picture").clientHeight;
+  const strip = W > 420 ? 60 : 44, left = strip + 36, right = W - 14, top = 22, bottom = H - 26;
+  const scale = (bottom - top) / (HIGH - LOW);       // pixels for one metre
+  const x = t => left + (right - left) * t, y = z => top + (HIGH - z) * scale;
+  view = { x, y, strip, left, bottom, ball: 0.1 * scale };
+  const exact = Array.from({ length: 51 }, (_, i) => [x(i / 50), y(exactHeight(i / 50))]);
+  byId("picture").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  byId("still").innerHTML = `
+    <defs>
+      <linearGradient id="air" x2="0" y2="1"><stop stop-color="#cfdfe6"/><stop offset="1" stop-color="#eef5f4"/></linearGradient>
+      <radialGradient id="round" cx=".36" cy=".3" r=".8">
+        <stop stop-color="#e07a45"/><stop offset=".5" stop-color="#ac3c10"/><stop offset="1" stop-color="#7c2a0a"/></radialGradient>
+    </defs>
+    <rect y="${top}" width="${strip}" height="${bottom - top}" rx="10" fill="url(#air)"/>`
+    + text("지금", strip / 2, 14, "middle") + text("시간 순서대로 늘어놓은 높이", left, 14, "start")
+    + [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => line("grid", [[x(t), top], [x(t), bottom]])
+      + text(t < 1 ? t : "1초", x(t), H - 6, "middle")).join("") + text("시간", left - 9, H - 6)
+    + [1, 0, -1, -2, -3, -4].map(z => line(z ? "grid" : "zero", [[left, y(z)], [right, y(z)]])
+      + text(z === 1 ? "1m" : minus(z), left - 10, y(z) + 5)).join("")
+    + line("edge", exact) + line("band", exact);
+}
+
+function draw(shown = now.steps) {                   // shown lies between two steps while the ball is moving
+  const { x, y, strip, left, bottom, ball } = view, timestep = TIMESTEPS[now.place];
+  const t = shown * timestep, end = shown === last();
+  const from = path()[Math.floor(shown)], to = path()[Math.ceil(shown)];
+  const height = from.height + (to.height - from.height) * (shown % 1); // within a step the velocity stays the same
+  const here = [x(t), y(height)], exact = [x(t), y(exactHeight(t))];
+  const before = path().slice(0, Math.ceil(shown)), points = before.map((b, i) => [x(i * timestep), y(b.height)]);
+  const inStrip = point => [strip / 2, point[1]];
+  const dot = { 0.1: 5, 0.05: 4, 0.02: 2.8, 0.01: 2 }[timestep];        // px; shorter steps are drawn as a line only
+  byId("moving").innerHTML =
+    (timestep < 0.05 ? "" : points.map(p => circle("ghost", inStrip(p), ball)).join(""))
+    + circle("ring", inStrip(exact), ball) + circle("ball", inStrip(here), ball)
+    + (shown ? line("guide", [[left, here[1]], here, ...(end ? [] : [[here[0], bottom]])]) : "")
+    + line("trace", [...points, here])
+    + (dot && shown ? line("newest", [points.at(-1), here]) : "")
+    + (dot ? points.map((p, i) => circle("dot", p, dot, `${plain(i * timestep)}초 ${metres(before[i].height)}m`)).join("") : "")
+    + (here[1] - exact[1] > ball + 6 ? line("gap", [exact, here]) : "") // a shorter gap would hide behind the ball
+    + circle("ball", here, ball)
+    + (end ? text(`${gapAtEnd[now.place].toFixed(1)}cm`, here[0] - 18, (exact[1] + here[1]) / 2 + 9, "end", "gap-cm") : "");
+}
+
+/* ---- The numbers: two sums, three values, the command ---- */
+function write() {
+  const n = now.steps, k = Math.max(n, 1), before = path()[k - 1], after = path()[k], timestep = TIMESTEPS[now.place];
+  byId("which").textContent = `${k}번째 스텝`;
+  byId("when").textContent = `${plain((k - 1) * timestep)}초 → ${plain(k * timestep)}초`;
+  byId("v0").textContent = plain(before.velocity);
+  byId("z0").textContent = k > 1 ? metres(before.height) : "1";
+  byId("v1").textContent = n ? plain(after.velocity) : "?";
+  byId("v2").textContent = n ? `(${plain(after.velocity)})` : "?";
+  byId("z1").textContent = n ? metres(after.height) : "?";
+  for (const cell of document.querySelectorAll(".timestep")) cell.textContent = timestep;
+
+  const height = path()[n].height, exact = exactHeight(n * timestep);
+  byId("exact").textContent = metres(exact) + "m";
+  byId("height").textContent = metres(height) + "m";
+  byId("gap").textContent = gapInCm(exact, height).toFixed(1) + "cm";
+  byId("timestep-now").textContent = `${timestep}초`;
+  byId("count").textContent = `1초를 ${last()}스텝으로 나눠 계산합니다.`;
+  byId("timestep").setAttribute("aria-valuetext", `${timestep}초` + (n === last() ? `, 계산 오차 ${gapAtEnd[now.place]}cm` : ""));
+  byId("all").textContent = n === last() ? "처음으로" : "1초까지";
+  byId("one").setAttribute("aria-disabled", n === last());
+
+  const count = n || last();
+  const program = [`uv run --locked python -c "import mujoco`,
+    `model = mujoco.MjModel.from_xml_path('tutorials/00-mujoco/fall.xml')`, `model.opt.timestep = <mark>${timestep}</mark>`,
+    `data = mujoco.MjData(model)`, `mujoco.mj_step(model, data, nstep=<mark>${count}</mark>)`, `mujoco.mj_forward(model, data)`,
+    `height = data.body('ball').xpos[2]`, `print(f'{height:.4f} m')"`];
+  byId("command").innerHTML = "<span>" + program.join("; </span><span>") + "</span>";
+  byId("expect").textContent = "저장소 루트에서 실행하세요. 색칠한 두 수가 지금의 시간 간격과 스텝 수입니다. "
+    + `${path()[count].height.toFixed(4)} m가 나오면 이 페이지와 같은 계산입니다.`;
+}
+function say() {                                     // for screen readers, once after every press
+  const { velocity, height } = path()[now.steps];
+  byId("say").textContent = `${now.steps}번째 스텝, 새 속도 ${plain(velocity)}m/s, 새 높이 ${metres(height)}m`;
+}
+
+/* ---- The bars: the gap after 1 s for every length that was tried, and a guess for 0.05 s ---- */
+const PX_PER_CM = 2.35, MOST = 55;                   // height of the bars; the highest guess in cm
+byId("bars").innerHTML = TIMESTEPS.map(() => "<li><span></span><i></i></li>").join("");
+byId("ticks").innerHTML = TIMESTEPS.map(timestep => `<span>${timestep}</span>`).join("");
+
+function showBars() {
+  const { tried, guess } = now;
+  if (now.steps === last()) tried.add(now.place);
+  const asking = tried.has(WHOLE) && !tried.has(HALF);
+  const answered = tried.has(HALF) && guess !== null && tried.size === 2;
+  [...byId("bars").children].forEach((column, i) => {
+    const [number, bar] = column.children, known = tried.has(i);
+    column.classList.toggle("on", known && i === now.place);
+    number.textContent = known ? gapAtEnd[i].toFixed(1) : asking && i === HALF ? "" : "?";
+    bar.style.height = known ? `${Math.max(2, gapAtEnd[i] * PX_PER_CM)}px` : 0;
+    byId("ticks").children[i].classList.toggle("on", i === now.place);
+  });
+
+  const cm = guess ?? gapAtEnd[WHOLE];
+  byId("ask").hidden = !asking && !answered;
+  byId("chart").classList.toggle("untouched", asking && guess === null);
+  byId("chart").classList.toggle("answered", answered);
+  byId("guess").style.height = `${cm * PX_PER_CM}px`;
+  byId("guess").tabIndex = asking ? 0 : -1;
+  byId("guess").setAttribute("aria-valuenow", Math.round(cm));
+  byId("guess").setAttribute("aria-valuetext", `${Math.round(cm)}cm`);
+  byId("hint").textContent = !tried.size ? "1초까지 진행하면 여기에 막대가 생깁니다."
+    : asking && guess === null ? "0.05초면 얼마가 될까요? 점선 막대를 끌어 예상하세요."
+    : asking ? `예상 ${guess}cm. 시간 간격을 0.05초로 바꿔 확인하세요.`
+    : answered ? `예상 ${guess}cm, 계산 ${gapAtEnd[HALF]}cm` : "";
+}
+function setGuess(cm) {
+  now.guess = Math.min(MOST, Math.max(0, Math.round(cm)));
+  showBars();
+}
+const follow = event => setGuess((byId("ask").getBoundingClientRect().bottom - event.clientY) / PX_PER_CM);
+byId("ask").onpointerdown = event => { byId("ask").setPointerCapture(event.pointerId); follow(event); };
+byId("ask").onpointermove = event => { if (byId("ask").hasPointerCapture(event.pointerId)) follow(event); };
+byId("guess").onkeydown = event => {
+  const move = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5, Home: -MOST, End: MOST }[event.key];
+  if (!move) return;
+  event.preventDefault();
+  setGuess((now.guess ?? gapAtEnd[WHOLE]) + move);
+};
+
+/* ---- Moving ---- */
+let frame = 0;
+function goTo(steps) {
+  cancelAnimationFrame(frame);
+  now.steps = steps;
+  draw();
+  write();
+  showBars();
+}
+function play(picture) {                             // calls picture(seconds) again and again until it returns false
+  let start;
+  const tick = ms => { start ??= ms; if (picture((ms - start) / 1000)) frame = requestAnimationFrame(tick); };
+  frame = requestAnimationFrame(tick);
+}
+
+byId("one").onclick = () => {
+  const from = now.steps;
+  if (from === last()) return;
+  goTo(from + 1);
+  say();
+  check();
+  if (calm.matches) return;
+  draw(from);                                        // the numbers are there, now the ball follows
+  play(s => { draw(Math.min(from + s / 0.25, from + 1)); return s < 0.25; });
+};
+byId("all").onclick = () => {
+  const from = now.steps, end = last();
+  if (from === end) return goTo(0);
+  const arrive = () => { goTo(end); say(); check(); };
+  if (calm.matches) return arrive();
+  cancelAnimationFrame(frame);
+  play(s => {                                        // one second of the ball takes one second here
+    const shown = from + s / TIMESTEPS[now.place];
+    if (shown >= end) { arrive(); return false; }
+    now.steps = Math.floor(shown);
+    draw(shown);
+    write();
+    return true;
+  });
+};
+
+let rest;
+function choose(place) {                             // lays all steps of this length over the exact height
+  now.place = place;
+  byId("timestep").value = place;
+  goTo(last());
+  clearTimeout(rest);
+  rest = setTimeout(check, 500);                     // a length that was only passed does not count
+}
+byId("timestep").oninput = event => choose(event.target.valueAsNumber);
+for (const row of [byId("bars"), byId("ticks")]) {   // a tap on a column does the same
+  [...row.children].forEach((column, i) => { column.onclick = () => choose(i); });
+}
+
+/* ---- Things to try ---- */
+function done(name) {                                // true the first time
+  const item = document.querySelector(`#todo [data-t="${name}"]`), first = !item.classList.contains("done");
+  if (first) item.classList.add("done");
+  return first;
+}
+function check() {
+  const end = now.steps === last();
+  if (now.place === WHOLE && now.steps === 3) done("three");
+  const both = now.tried.has(HALF) && now.tried.has(WHOLE);
+  if (end && both && now.place >= HALF) done("half"); // the slider stands at one of the two
+  if (end && gapAtEnd[now.place] < 5 && done("close")) byId("repeat").open = true;
+}
+
+byId("copy").onclick = async () => {
+  const command = byId("command");
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    byId("copy").textContent = "복사했습니다";
+  } catch {                                          // not allowed here: mark the text so that Ctrl+C works
+    getSelection().selectAllChildren(command);
+    byId("copy").textContent = "Ctrl+C를 누르세요";
+  }
+  setTimeout(() => { byId("copy").textContent = "명령 복사"; }, 2000);
+};
+
+byId("timestep").value = now.place;                  // a browser may remember another place from the last visit
+new ResizeObserver(() => { measure(); goTo(now.steps); }).observe(byId("picture"));
+</script>
+</body>
+</html>

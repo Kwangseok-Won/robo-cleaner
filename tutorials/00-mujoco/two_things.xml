@@ -1,0 +1,47 @@
+<mujoco model="two_things">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- The bar of lesson 6: 0.2 m, 0.3 kg -->
+    <body name="arm" pos="0 0 0.35">
+      <joint name="pivot" type="hinge" axis="0 1 0"
+             range="-1.6 1.6" damping="0.02"/>
+      <geom name="bar" type="box" pos="0 0 -0.1"
+            size="0.01 0.01 0.1" mass="0.3"
+            rgba="0.14 0.39 0.63 1"/>
+      <site name="tip" pos="0 0 -0.2" size="0.015"
+            rgba="0.90 0.66 0.10 1"/>
+    </body>
+
+    <!-- A ball of radius 0.1 m. Its joint has a name. -->
+    <body name="ball" pos="0.4 0 0.6">
+      <freejoint name="ball"/>
+      <geom name="ball" type="sphere" size="0.1"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- A saved state: angle of the bar (rad),
+       then place (m) and direction of the ball -->
+  <keyframe>
+    <key name="start" qpos="0.5  0.4 0 0.6  1 0 0 0"/>
+  </keyframe>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0.15 0 0.35" extent="0.8"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,31 @@
+<mujoco model="fall">
+  <!-- length of one step in seconds -->
+  <option timestep="0.1"/>
+
+  <worldbody>
+    <body name="ball" pos="0 0 1">
+      <freejoint/>
+      <geom name="ball" type="sphere" size="0.1" rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, light, first view and a ruler from height 0 to 1 m. Nothing below changes the motion. -->
+  <statistic center="0 0 0.55" extent="1.35"/>
+  <visual>
+    <global azimuth="90" elevation="0" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <body name="ruler" pos="-0.17 0 0">
+      <geom type="box" size="0.03 0.01 0.5" pos="0 0 0.5" rgba="1 1 1 1" contype="0" conaffinity="0"/>
+      <replicate count="5" offset="0 0 0.2">
+        <geom type="box" size="0.031 0.011 0.05" pos="0 0 0.05" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+      </replicate>
+    </body>
+  </worldbody>
+</mujoco>

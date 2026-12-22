@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>겹친 깊이와 바닥이 미는 힘 · MuJoCo 처음부터 9단원</title>
+<style>
+/* Same look as the other pages of this course.
+   Dark: the weight. Blue: the push of the floor, as in the viewer. Rust: the ball and how deep it is in the floor. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--blue:#2464a2;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --floor:#e9f1ef}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{color:var(--teal);font-size:15px}
+.dim,.note{color:var(--dim)}
+.note{font-size:15px;line-height:1.45}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);grid-template-rows:1fr auto;gap:16px}
+main:has([open]) section{grid-row:span 2}
+details[open]{grid-column:1/-1}                      /* the command needs the whole width */
+section,figure,details{border-radius:16px;background:#fff;border:1px solid var(--rule);padding:clamp(14px,1.7vw,18px) clamp(14px,1.9vw,20px)}
+figure{grid-row:span 2;align-self:start}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+button{flex:none;min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--teal)}
+button.go,button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.mass{display:flex;align-items:center;gap:8px}
+.mass b{margin-right:4px}
+
+/* The picture. One unit of the drawing is one millimetre, and height 0 is the surface of the floor.
+   Only what lies below the surface is drawn larger. */
+svg{display:block;width:100%;height:auto;max-height:max(330px,100vh - 336px);margin:8px auto 6px;user-select:none;-webkit-user-select:none}
+svg text{font:600 15px system-ui,sans-serif;fill:var(--dim);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+svg .in-floor text{stroke:var(--floor)}
+svg .number{font-size:21px;font-weight:750}
+svg .equal{fill:var(--teal);font-weight:750}
+#kg{font-size:21px;font-weight:750;fill:#fff;stroke:none}
+.guide{fill:none;stroke:#80999a;stroke-width:1.5;stroke-dasharray:6 5}
+.arrow{stroke:#fff;stroke-width:3;stroke-linejoin:round;paint-order:stroke}
+#ball{cursor:grab;touch-action:none;outline:none}
+#ball:active{cursor:grabbing}
+#ring,#keys{display:none}
+#ball:focus-visible #ring,#ball:focus-visible~* #keys{display:inline}
+#hand rect{transition:transform .2s ease-out,opacity .3s}
+.free #hand rect{transform:translateY(-24px);opacity:0}
+#halo{transform-origin:0 -100px;animation:call 1.8s ease-out infinite}
+.used #halo,.used #hint{display:none}
+@keyframes call{from{transform:scale(.98);opacity:1}to{transform:scale(1.14);opacity:0}}
+.below{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;min-height:3.4em}
+#go{min-width:7.4em}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);text-wrap:pretty}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+.guess{display:block;color:var(--dim)}
+.guess input{width:4.4em;height:41px;margin:4px 6px 0;padding:0 8px;border:1px solid #9fb3b5;border-radius:10px;background:#fff;color:var(--ink);
+  font:inherit;font-weight:700;text-align:center;appearance:textfield}
+.guess input::-webkit-inner-spin-button{appearance:none}
+
+/* The command for MuJoCo */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:14px 0 12px;padding:12px 14px;border-radius:10px;background:#17272e;color:#eaf3f1;font:15px/1.7 ui-monospace,Consolas,Menlo,monospace;
+  white-space:pre-wrap}
+pre span{display:block}
+pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
+#copy{margin-top:12px}
+
+@media(min-width:861px) and (min-height:660px){main:not(:has([open])) figure{position:sticky;top:16px}} /* stays in view beside long notes */
+@media(min-width:861px) and (max-height:760px){svg text{font-size:18px} svg .number,#kg{font-size:24px}} /* a low window makes the picture smaller */
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:14px}
+  figure{grid-row:auto}
+  svg{max-width:560px}
+}
+@media(max-width:480px){
+  svg text{font-size:20px} svg .number,#kg{font-size:26px}
+  .below{flex-wrap:wrap}
+  .below p{flex:1 0 100%;min-height:3.2em}
+  #go{width:100%}
+}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>MuJoCo 처음부터 9단원 · 접촉과 마찰</strong>
+  <h1>공은 바닥에 얼마나 파고들까요?</h1>
+  <p class="dim">공과 바닥이 겹친 깊이는 뷰어에서 보이지 않을 만큼 얕아서 그 깊이만 크게 그렸습니다. 회색 막대는 공을 잡은 손가락입니다.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <figure>
+    <div class="mass" role="group" aria-labelledby="mass"><b id="mass">질량</b><button data-kg="1">1kg</button><button data-kg="10">10kg</button></div>
+    <svg id="picture" viewBox="-262 -314 524 454" role="group" aria-label="공과 바닥을 옆에서 본 그림">
+      <defs>
+        <radialGradient id="round" cx=".36" cy=".3" r=".8">
+          <stop stop-color="#dd7a48"/><stop offset=".5" stop-color="#ac3c10"/><stop offset="1" stop-color="#84300d"/></radialGradient>
+        <clipPath id="under"><path d="M-262 0H262V140H-262Z"/></clipPath>
+      </defs>
+      <!-- the ball, with two fingers that hold it; it can be moved with the pointer and with the arrow keys -->
+      <g id="ball" role="slider" tabindex="0" aria-label="공의 위치" aria-orientation="vertical">
+        <circle id="halo" cy="-100" r="100" fill="none" stroke="#d98a63" stroke-width="7"/>
+        <g id="hand" fill="#5f7a80"><g transform="translate(0 -100) rotate(-50)"><rect x="-24" y="-114" width="48" height="13" rx="6"/></g>
+          <g transform="translate(0 -100) rotate(50)"><rect x="-24" y="-114" width="48" height="13" rx="6"/></g></g>
+        <circle id="ring" cy="-100" r="108" fill="none" stroke="#0061bd" stroke-width="4"/>
+        <circle cy="-100" r="100" fill="url(#round)"/>
+      </g>
+      <g aria-hidden="true" pointer-events="none">
+        <!-- the floor with its tiles of 10 cm; the part of the ball inside it shines through -->
+        <rect x="-262" width="524" height="140" rx="10" fill="var(--floor)" fill-opacity=".9"/>
+        <path d="M-262 3H-200M-100 3H0M100 3H200" stroke="#a9bfbb" stroke-width="6"/>
+        <path d="M-200 3H-100M0 3H100M200 3H262" stroke="#cbdad7" stroke-width="6"/>
+        <g clip-path="url(#under)"><circle id="sunk" r="98.5" fill="var(--rust)" fill-opacity=".4" stroke="var(--rust)" stroke-width="3"/></g>
+        <!-- ruler below the surface, with small marks for the places to compare with -->
+        <g class="in-floor">
+          <path stroke="#5f7a80" stroke-width="1.5" d="M-150 0V100M-158 0H-150M-158 50H-150M-158 100H-150M-154 10H-150M-154 20H-150M-154 30H-150M-154 40H-150M-154 60H-150M-154 70H-150M-154 80H-150M-154 90H-150"/>
+          <g text-anchor="end"><text x="-164" y="6">0</text><text x="-164" y="55" id="half"></text><text x="-164" y="105" id="full"></text></g>
+          <text x="-254" y="131" id="zoom"></text>
+          <text x="254" y="131" id="keys" text-anchor="end">↑ ↓ 키로 움직이기</text>
+          <path class="guide" id="level"/>
+          <path class="guide" id="deep-line"/>
+          <path id="depth" fill="none" stroke="var(--rust)" stroke-width="3"/>
+          <g id="other-mark" fill="var(--rust)"><path d="M-147 0L-138 -5V5Z"/><text x="-134" y="5" id="other"></text></g>
+          <g id="guess-mark" fill="var(--teal)"><path d="M-147 0L-138 -5V5Z"/><text x="-134" id="guess-word">예상</text></g>
+        </g>
+        <!-- arrows; those that are only outlined show the longest push so far and the push that the reader expected -->
+        <path id="most-arrow" fill="#fff" fill-opacity=".5" stroke="var(--blue)" stroke-width="1.5"/>
+        <path id="guess-arrow" fill="#fff" fill-opacity=".5" stroke="var(--teal)" stroke-width="2" stroke-dasharray="6 4"/>
+        <path id="weight" class="arrow" fill="var(--ink)"/>
+        <path id="push" class="arrow" fill="var(--blue)"/>
+        <path id="units" stroke="#fff" stroke-width="1.5"/>
+        <text id="kg" text-anchor="middle"></text>
+        <text id="hint" text-anchor="middle" y="-218">끌어 보세요</text>
+        <text id="clock" x="-254" y="-294"><tspan>느린 재생</tspan><tspan x="-254" dy="1.15em" class="number" id="time"></tspan></text>
+        <!-- words and numbers; a number has the colour of what it describes -->
+        <text x="-124" y="-84" text-anchor="end">무게<tspan x="-124" dy="1.15em" class="number" fill="var(--ink)" id="weight-n"></tspan><tspan x="-124" dy="1.35em" id="weight-sum"></tspan></text>
+        <text x="124" y="-84" id="push-label">바닥이 미는 힘<tspan x="124" dy="1.15em" class="number" fill="var(--blue)" id="push-n"></tspan><tspan x="124" dy="1.35em" id="push-times"></tspan></text>
+        <g id="height-label"><path id="height" fill="none" stroke="#5f7a80" stroke-width="1.5"/>
+          <text x="124" y="-54">높이<tspan x="124" dy="1.15em" class="number" fill="var(--ink)" id="height-cm"></tspan></text></g>
+        <g class="in-floor">
+          <text x="124" y="27" id="depth-label">겹친 깊이<tspan x="124" dy="1.15em" class="number" fill="var(--rust)" id="depth-mm"></tspan></text>
+          <text x="124" y="84" id="deep-label">가장 깊을 때<tspan x="124" dy="1.15em" class="number" fill="var(--rust)" id="deep-mm"></tspan></text>
+        </g>
+        <g id="most-label"><path class="guide" id="most-line"/>
+          <text x="124" id="most-words">가장 셀 때<tspan x="124" dy="1.15em" class="number" fill="var(--blue)" id="most-n"></tspan><tspan x="124" dy="1.35em" id="most-times"></tspan></text></g>
+      </g>
+    </svg>
+    <div class="below"><p id="say"></p><button id="go"></button></div>
+    <p id="spoken" class="unseen" role="status"></p>
+  </figure>
+
+  <section>
+    <h2>해 볼 일</h2>
+    <ol class="todo" id="todo" aria-live="polite">
+      <li data-t="equal">공을 아래로 끌어, 바닥이 미는 힘이 무게와 같아지는 깊이를 찾으세요.
+        <p>0.367mm입니다. 이보다 얕은 곳에서는 무게가 더 크고, 더 깊은 곳에서는 바닥이 미는 힘이 더 큽니다. 그래서 어디에서 손을 떼도 공은 이 깊이에서 멈춥니다.</p></li>
+      <li data-t="heavy">10kg 공은 더 깊이 들어갈까요? 질량을 10kg으로 바꾸고, 공이 멈출 것 같은 깊이까지 끌어 내린 뒤 <b>손&nbsp;떼기</b>를 누르세요.
+        <span class="guess" hidden>예상 <b></b></span>
+        <p>1kg 공과 똑같이 0.367mm입니다. MuJoCo는 겹친 깊이를 보고 힘보다 가속도를 먼저 정합니다. 0.367mm이면 위쪽으로 9.81m/s²이고, 중력이 만드는 아래쪽 9.81m/s²와 서로 지워져 속도는 0 그대로입니다. 이 위쪽 가속도에 질량을 곱한 것이 미는 힘이므로, 10kg 공은 98.1N을 받습니다. 3번은 9단원의 4절에서 이어서 하세요.</p></li>
+      <li data-t="drop">공을 10cm 들어 올리세요. 바닥은 가장 셀 때 무게의 몇 배로 밀까요? 예상을 적고 <b>손&nbsp;떼기</b>를 누르세요.
+        <label class="guess">예상 <input id="times" type="number" min="0" step="any" autocomplete="off" inputmode="decimal">배</label>
+        <p>14.6배입니다. 1kg 공이면 142.9N입니다. 이때 겹친 깊이는 0.297mm뿐이지만, 공이 빨리 파고들고 있어서 바닥이 세게 밉니다. 1cm에서 떨어뜨려 비교해 보세요. 느리게 파고들면 5.7배로 줄어듭니다.</p></li>
+    </ol>
+  </section>
+
+  <details>
+    <summary>MuJoCo에서 같은 공으로 확인하기</summary>
+    <pre id="command"></pre>
+    <p class="note" id="expect"></p>
+    <button id="copy">명령 복사</button>
+  </details>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- Physics: one ball on the floor with the default settings of MuJoCo 4.1.0. Metres, seconds, newtons. ---- */
+const GRAVITY = 9.81, TIMESTEP = 0.002, RADIUS = 0.1;
+const RETURN = 0.95 * 0.02;                          // s, how fast the floor wants to bring the ball back (default solimp and solref)
+
+function share(depth) {                              // how much of that the floor reaches: 90%, and 95% from 1 mm on
+  const x = Math.min(depth / 0.001, 1);
+  return 0.9 + 0.05 * (x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) ** 2);
+}
+function pushOnFree(depth, speed, kg) {              // the ball moves by itself; a speed below 0 means downwards
+  if (depth <= 0) return 0;
+  const s = share(depth);
+  return Math.max(0, kg * s * (s * depth / RETURN ** 2 - 2 * speed / RETURN + GRAVITY));
+}
+function pushOnHeld(depth, kg) {                     // a hand holds the ball still at this depth
+  if (depth <= 0) return 0;
+  const s = share(depth);
+  return kg * s * s * depth / ((1 - s) * RETURN ** 2);
+}
+function letGo(depth, kg, steps = 500) {             // the ball after 0, 1, 2, … steps
+  let height = RADIUS - depth, speed = 0;            // height of its middle
+  const path = [];
+  for (let i = 0; i <= steps; i++) {
+    const push = pushOnFree(RADIUS - height, speed, kg);
+    path.push({ depth: RADIUS - height, speed, push });
+    speed = speed + TIMESTEP * (push / kg - GRAVITY);
+    height = height + TIMESTEP * speed;
+  }
+  return path;
+}
+
+/* ---- From here on a depth is given in mm. Below 0 the ball is above the floor. ---- */
+const REST = 1000 * letGo(0, 1, 5000).at(-1).depth;  // where every ball comes to rest
+const LIFTS = [-100, -50, -20, -10, 0];
+const places = [...LIFTS, REST];                     // where the ball can be held
+for (let i = 1; i <= 80; i++) places.push(i / 100);
+places.sort((a, b) => a - b);
+const nearest = (list, mm) => list.reduce((best, place) => (Math.abs(place - mm) < Math.abs(best - mm) ? place : best));
+
+function runFrom(from, kg) {                         // all that happens after the hand has let go at this place
+  const path = letGo(from / 1000, kg);
+  const touch = path.findIndex(state => state.push > 0);
+  const deep = path.reduce((best, state, i) => (state.depth > path[best].depth ? i : best), 0);
+  let end = path.length - 1;                         // from this step on the three digits of the depth stay the same
+  while (end > 0 && Math.abs(1000 * path[end - 1].depth - REST) < 0.0005) end--;
+  return { from, path, touch, deep, end, at: 0 };    // at: the step that is on the screen
+}
+
+/* ---- State. guess: depth where the reader expects the 10 kg ball to rest. expected: push of the drop as a multiple of the weight. ---- */
+const now = { kg: 1, held: true, depth: 0, push: 0, run: null, rested: new Set(), guess: null, expected: null };
+const weight = () => now.kg * GRAVITY;
+const dropped = () => (now.held ? now.depth : now.run.from) < 0;
+const unknown = () => now.kg === 10 && !now.rested.has(10); // here the page asks before it answers
+const asking = () => unknown() && now.held && now.depth >= 0;
+const stops = () => (unknown() ? places.filter(place => place !== REST) : places);
+
+/* ---- How numbers are written ---- */
+const newton = n => (n === 0 ? "0" : n.toFixed(n < 9.995 ? 2 : n < 999.95 ? 1 : 0)) + "N";
+const millimetres = mm => (mm === 0 ? "0" : mm.toFixed(mm < 0.9995 ? 3 : 2)) + "mm";
+const multiple = n => (n === 0 ? "0" : n.toFixed(n < 1.95 ? 2 : 1)) + "배";
+
+/* ---- The picture ---- */
+const picture = byId("picture"), ball = byId("ball");
+const write = (id, text) => { byId(id).textContent = text; };
+const set = (id, name, value) => byId(id).setAttribute(name, value);
+const show = (id, visible) => set(id, "display", visible ? "inline" : "none");
+
+// Units of the drawing for 1 mm of depth and for the weight. A dropped ball goes much deeper and is pushed much harder.
+const NEAR = { mm: 100, weight: 100 }, FAR = { mm: 10, weight: 20 };
+const view = { ...NEAR };
+const lowest = depth => (depth > 0 ? depth * view.mm : depth); // the lowest point of the ball in the drawing
+
+const arrows = {                                     // ten times the force is about three times as wide
+  1: { x: 24, near: { width: 12, wide: 30, head: 24 }, far: { width: 8, wide: 20, head: 12 } },
+  10: { x: 36, near: { width: 38, wide: 64, head: 36 }, far: { width: 25, wide: 42, head: 14 } },
+};
+function arrow(x, from, length, { width, wide, head }) { // a length below 0 points upwards
+  const size = Math.abs(length), small = Math.min(1, size / head);
+  const neck = from + Math.sign(length) * (size - head * small), w = width / 2 * small, h = wide / 2 * small;
+  return size < 0.5 ? "" : `M${x - w} ${from}V${neck}H${x - h}L${x} ${from + length}L${x + h} ${neck}H${x + w}V${from}Z`;
+}
+
+function drawAll() {
+  const far = dropped(), y = lowest(now.depth), x = arrows[now.kg].x, shape = arrows[now.kg][far ? "far" : "near"];
+  const letter = parseFloat(getComputedStyle(byId("weight-sum")).fontSize); // larger on a phone
+  picture.classList.toggle("free", !now.held);
+  set("ball", "transform", `translate(0 ${y})`);
+  set("sunk", "cy", y - 100);
+  write("kg", `${now.kg}kg`);
+  set("kg", "x", -x);
+  set("kg", "y", y - 118);
+  drawForces(x, y, shape);
+  drawDepth(y, far);
+  drawMarks(far, letter);
+  drawTraces(x, shape, far && !now.held, letter);
+  show("clock", !now.held);
+  if (!now.held) write("time", (now.run.at * TIMESTEP).toFixed(3) + "초");
+}
+function drawForces(x, y, shape) {                   // the weight pulls at the middle of the ball, the floor pushes at its lowest point
+  const times = now.push / weight(), equal = Math.abs(times - 1) < 1e-6, hidden = asking();
+  set("weight", "d", arrow(-x, y - 100, view.weight, shape));
+  set("push", "d", hidden ? "" : arrow(x, y, -times * view.weight, shape));
+  let lines = "";                                    // they divide the push into weights
+  for (let k = 1; !hidden && k * view.weight < times * view.weight - shape.head; k++) {
+    lines += `M${x - shape.width / 2} ${y - k * view.weight}h${shape.width}`;
+  }
+  set("units", "d", lines);
+  write("weight-n", newton(weight()));
+  write("weight-sum", `${now.kg} × 9.81`);
+  write("push-n", hidden ? "?" : newton(now.push));
+  write("push-times", hidden ? "" : equal ? "무게와 같음" : `무게의 ${multiple(times)}`);
+  byId("push-times").classList.toggle("equal", equal);
+}
+function drawDepth(y, far) {                         // the ruler, and either the depth and the push or the height
+  const { depth, held } = now, inAir = depth < 0, size = `M112 0V${y}M107 0H117M107 ${y}H117`;
+  write("half", far ? "5" : "0.5");
+  write("full", far ? "10mm" : "1mm");
+  write("zoom", far ? "깊이만 10배 크게, 화살표는 더 짧게" : "깊이만 100배 크게");
+  set("level", "d", depth > 0 ? `M-150 ${y}H112` : "");
+  set("depth", "d", y > 6 ? size : "");
+  set("height", "d", inAir ? size : "");
+  write("depth-mm", millimetres(Math.max(depth, 0)));
+  write("height-cm", (-depth / 10).toFixed(held ? 0 : 1) + "cm");
+  show("depth-label", !inAir);
+  show("push-label", !inAir);
+  show("height-label", inAir);
+}
+function drawMarks(far, letter) {                    // on the ruler: where the other ball came to rest, and where the reader expected this one
+  const other = now.kg === 1 ? 10 : 1, { guess } = now;
+  show("other-mark", !far && now.rested.has(other));
+  set("other-mark", "transform", `translate(0 ${REST * view.mm})`);
+  write("other", `${other}kg`);
+  show("guess-mark", guess !== null);
+  if (guess === null) return;
+  const shift = Math.max(0, 1.2 * letter - Math.abs(guess - REST) * view.mm); // so that the two words do not touch
+  set("guess-mark", "transform", `translate(0 ${guess * view.mm})`);
+  set("guess-word", "y", 5 + (guess < REST ? -shift : shift));
+}
+function drawTraces(x, shape, falling, letter) {     // what a drop leaves behind, and the push that the reader expected
+  const { run, expected } = now, touched = falling && run.at >= run.touch, turned = falling && run.at >= run.deep;
+  show("most-label", touched);
+  show("deep-label", turned);
+  let trace = "";
+  if (touched) {
+    const { depth, push } = run.path[run.touch], from = lowest(1000 * depth), length = push / weight() * view.weight, tip = from - length;
+    trace = arrow(x, from, -length, shape);
+    set("most-line", "d", `M${x + 4} ${tip}H118`);
+    set("most-words", "y", tip < -250 ? tip + 1.3 * letter : tip - 3.3 * letter); // below or above the line, where there is room
+    write("most-n", newton(push));
+    write("most-times", `무게의 ${multiple(push / weight())}`);
+  }
+  set("most-arrow", "d", trace);
+  const deepest = turned ? 1000 * run.path[run.deep].depth : 0;
+  set("deep-line", "d", turned ? `M-150 ${lowest(deepest)}H106L118 79` : "");
+  write("deep-mm", millimetres(deepest));
+  const shown = (now.held ? now.depth : run.from) === -100 && expected > 0 && expected <= 15;
+  set("guess-arrow", "d", shown ? arrow(x + shape.wide + 8, 0, -expected * view.weight, shape) : "");
+}
+
+let gliding = 0;
+function glide() {                                   // to the scale that belongs to this place of the ball
+  const from = { ...view }, goal = dropped() ? FAR : NEAR;
+  cancelAnimationFrame(gliding);
+  if (view.mm === goal.mm) return;
+  let start;
+  const tick = ms => {
+    start ??= ms;
+    const part = calm.matches ? 1 : Math.min(1, (ms - start) / 220);
+    for (const name in view) view[name] = part === 1 ? goal[name] : from[name] * (goal[name] / from[name]) ** part;
+    drawAll();
+    if (part < 1) gliding = requestAnimationFrame(tick);
+  };
+  tick(performance.now());
+}
+
+/* ---- Holding the ball at a place ---- */
+let frame = 0, waiting;
+function hold(depth) {
+  cancelAnimationFrame(frame);
+  clearTimeout(waiting);
+  Object.assign(now, { held: true, depth, push: pushOnHeld(depth / 1000, now.kg), run: null, guess: null });
+  glide();
+  drawAll();
+  write("say", whatTheHandDoes());
+  write("go", "손 떼기");
+  byId("go").classList.add("go");
+  ball.setAttribute("aria-valuenow", -places.indexOf(depth));
+  ball.setAttribute("aria-valuetext", depth < 0 ? `바닥에서 ${-depth / 10}cm 위`
+    : `겹친 깊이 ${millimetres(depth)}` + (asking() ? "" : `, 바닥이 미는 힘 ${newton(now.push)}`));
+  writeCommand();
+  waiting = setTimeout(check, 600);                  // a place that was only passed does not count
+}
+function whatTheHandDoes() {
+  const { depth, push } = now;
+  if (depth < 0) return `공을 바닥에서 ${-depth / 10}cm 위로 들고 있습니다. 손을 떼면 떨어집니다.`;
+  if (asking()) return "10kg 공은 어디에서 멈출까요? 그 깊이까지 끌어 내리고 손 떼기를 누르세요.";
+  if (depth === 0) return "손으로 공을 바닥에 대고만 있습니다. 바닥은 아직 밀지 않습니다.";
+  if (depth === REST) return "바닥이 무게를 모두 받칩니다. 손을 떼도 공은 그대로 있습니다.";
+  const rest = newton(Math.abs(parseFloat(newton(weight())) - parseFloat(newton(push)))); // of the numbers on the screen, so that they add up
+  return depth < REST ? `바닥이 다 받치지 못한 ${rest}은 손이 받치고 있습니다.` : `손이 ${rest}으로 더 누르고, 그만큼 바닥도 더 세게 밉니다.`;
+}
+
+/* ---- Letting go: every step of MuJoCo, shown much more slowly ---- */
+function start(from) {
+  const guess = asking() && from > 0 ? from : now.guess, run = runFrom(from, now.kg), falls = from < 0;
+  cancelAnimationFrame(frame);
+  clearTimeout(waiting);
+  Object.assign(now, { held: false, guess, run });
+  write("go", "다시 보기");
+  byId("go").classList.remove("go");
+  if (calm.matches || run.end === 0) return finish();
+
+  const pause = step => (falls && step === run.touch ? 800 : 0);                       // ms, the first touch stands still for a moment
+  const length = step => (step < run.touch ? 10 : falls && step < run.deep ? 90 : 30); // ms on the screen for one step
+  let step = 0, begin;
+  const tick = ms => {
+    begin ??= ms;
+    while (ms - begin >= pause(step) + length(step)) {
+      begin += pause(step) + length(step);
+      step++;
+      if (step === run.end) return finish();
+    }
+    const part = Math.max(0, ms - begin - pause(step)) / length(step), a = run.path[step], b = run.path[step + 1];
+    run.at = step;
+    now.depth = 1000 * (a.depth + (b.depth - a.depth) * part);                         // within a step speed and push stay the same
+    now.push = a.push;
+    drawAll();
+    write("say", whatTheFloorDoes());
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+}
+function whatTheFloorDoes() {
+  const { from, at, touch, deep } = now.run;
+  if (from >= REST) return "손이 누르던 힘이 없어져 공이 올라옵니다.";
+  if (from >= 0) return "손이 받치던 몫까지 바닥이 받칩니다.";
+  if (at < touch) return "공이 떨어집니다.";
+  if (at < deep) return "바닥이 무게보다 훨씬 세게 밀어 공을 멈춥니다.";
+  return now.push > weight() ? "공이 올라옵니다." : "바닥은 올라오는 공을 무게보다 약하게 밉니다. 그래서 튀지 않습니다.";
+}
+function finish() {
+  const { run, guess, expected } = now, first = run.path[run.touch].push;
+  run.at = run.end;
+  Object.assign(now, { depth: REST, push: weight() });
+  now.rested.add(now.kg);
+  drawAll();
+  write("say", guess !== null ? `예상 ${millimetres(guess)}, 멈춘 깊이 ${millimetres(REST)}`
+    : run.from === -100 && expected > 0 ? `예상 ${expected}배, 가장 셀 때 ${multiple(first / weight())}`
+    : "공이 멈췄습니다. 바닥이 미는 힘과 무게가 같습니다.");
+  write("spoken", `공이 멈췄습니다. 겹친 깊이 ${millimetres(REST)}, 바닥이 미는 힘 ${newton(now.push)}`
+    + (run.from < 0 ? `. 가장 셀 때 ${newton(first)}, 가장 깊을 때 ${millimetres(1000 * run.path[run.deep].depth)}` : ""));
+  writeCommand();
+  check();
+}
+
+/* ---- Moving the ball, changing it, letting go ---- */
+let holder = null, grip;                             // the mouse or finger that moves the ball; from it to the lowest point of the ball
+const heightAt = event => new DOMPoint(event.clientX, event.clientY).matrixTransform(picture.getScreenCTM().inverse()).y;
+ball.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || holder !== null) return;
+  holder = event.pointerId;
+  ball.setPointerCapture(holder);
+  picture.classList.add("used");
+  hold(nearest(stops(), now.depth));
+  grip = heightAt(event) - (now.depth > 0 ? now.depth * NEAR.mm : now.depth);
+});
+ball.addEventListener("pointermove", event => {
+  if (event.pointerId !== holder) return;
+  const y = heightAt(event) - grip, mm = y / NEAR.mm; // a hundredth of a millimetre is one unit of the drawing
+  const caught = !unknown() && Math.abs(mm - REST) < 0.02;
+  hold(y < 0 ? nearest(LIFTS, y) : caught ? REST : nearest(stops(), mm));
+});
+for (const end of ["pointerup", "pointercancel"]) ball.addEventListener(end, event => { if (event.pointerId === holder) holder = null; });
+ball.addEventListener("touchstart", event => event.preventDefault(), { passive: false }); // a finger moves the ball and does not scroll
+ball.addEventListener("keydown", event => {
+  const move = { ArrowUp: -1, ArrowRight: -1, ArrowDown: 1, ArrowLeft: 1, PageUp: -10, PageDown: 10, Home: 1000, End: -1000 }[event.key];
+  if (!move) return;
+  event.preventDefault();
+  picture.classList.add("used");
+  const list = stops(), at = list.indexOf(nearest(list, now.depth));
+  hold(list[Math.min(Math.max(at + move, 0), list.length - 1)]);
+});
+
+const masses = [...document.querySelectorAll("[data-kg]")];
+function choose(kg) {                                // another ball, held so that it just touches the floor
+  now.kg = kg;
+  for (const button of masses) button.setAttribute("aria-pressed", Number(button.dataset.kg) === kg);
+  hold(0);
+}
+for (const button of masses) button.onclick = () => choose(Number(button.dataset.kg));
+byId("go").onclick = () => start(now.held ? now.depth : now.run.from);
+byId("times").oninput = event => { now.expected = event.target.valueAsNumber; drawAll(); };
+
+/* ---- Things to try ---- */
+function check() {
+  const equal = Math.abs(now.push / weight() - 1) < 1e-6;
+  if (equal && now.kg === 1 && !dropped()) {
+    now.rested.add(1);                               // found by hand, without letting go
+    done("equal");
+  }
+  if (now.held) return;
+  if (now.kg === 10 && !dropped()) done("heavy");
+  if (now.run.from === -100) done("drop");
+}
+function done(name) {
+  const item = document.querySelector(`#todo [data-t="${name}"]`), field = item.querySelector("input");
+  if (item.classList.contains("done")) return;
+  item.classList.add("done");
+  if (name === "heavy" && now.guess !== null) {
+    item.querySelector(".guess b").textContent = millimetres(now.guess);
+    item.querySelector(".guess").hidden = false;
+  }
+  if (field?.value) field.replaceWith(field.value);  // the guess stays, to be compared with the answer
+  else if (field) field.parentNode.remove();
+}
+
+/* ---- The command: the same ball in MuJoCo ---- */
+function writeCommand() {
+  const { from, path, touch, deep } = now.run ?? runFrom(now.depth, now.kg);
+  const steps = from < 0 ? touch : 500, { depth, push } = path[steps];
+  byId("command").innerHTML = [
+    `uv run --locked python -c "import mujoco; `,
+    `text = '''&lt;mujoco>&lt;worldbody>`,
+    `  &lt;geom type='plane' size='1 1 0.1'/>`,
+    `  &lt;body pos='0 0 <mark>${Number((RADIUS - from / 1000).toFixed(7))}</mark>'>`,
+    `    &lt;freejoint name='ball'/>`,
+    `    &lt;geom size='0.1' mass='<mark>${now.kg}</mark>'/>`,
+    `  &lt;/body>`,
+    `&lt;/worldbody>&lt;/mujoco>'''; `,
+    `model = mujoco.MjModel.from_xml_string(text); `,
+    `data = mujoco.MjData(model); `,
+    `mujoco.mj_step(model, data, nstep=<mark>${steps}</mark>); `,
+    `mujoco.mj_forward(model, data); `,
+    `push = data.joint('ball').qfrc_constraint[2]; `,
+    `overlap = 100 - 1000 * data.joint('ball').qpos[2]; `,
+    `print(f'{push:.2f} N  {overlap:.3f} mm')"`,
+  ].map(line => `<span>${line.replace(/([a-z)\]][.(])(?=[a-z'])/gi, "$1<wbr>")}</span>`).join(""); // <wbr>: a narrow screen may break it here
+  write("expect", "저장소 루트에서 실행하세요. 색칠한 수는 차례로 공 중심의 처음 높이(m), 질량(kg), 스텝 수입니다. "
+    + `${push.toFixed(2)} N  ${(1000 * depth).toFixed(3)} mm가 나오면 이 페이지에서 ${from < 0 ? "가장 셀 때와" : "공이 멈춘 뒤와"} 같은 값입니다.`
+    + (from < 0 ? ` 스텝 수를 바꾸면 가장 깊을 때(${deep})와 멈춘 뒤(500)의 값도 볼 수 있습니다.` : ""));
+}
+document.querySelector("details").ontoggle = event => { if (event.target.open) event.target.scrollIntoView({ block: "nearest" }); };
+byId("copy").onclick = async () => {
+  let said = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(byId("command").textContent);
+  } catch {                                          // not allowed here: mark the text so that Ctrl+C works
+    getSelection().selectAllChildren(byId("command"));
+    said = "Ctrl+C를 누르세요";
+  }
+  write("copy", said);
+  setTimeout(() => write("copy", "명령 복사"), 2500);
+};
+
+ball.setAttribute("aria-valuemin", 1 - places.length);
+ball.setAttribute("aria-valuemax", 0);
+choose(1);
+
+// The wheel scrolls the page. It does not change the number in a field that has just been typed into.
+for (const field of document.querySelectorAll("input[type=number]")) field.onwheel = () => field.blur();
+</script>
+</body>
+</html>

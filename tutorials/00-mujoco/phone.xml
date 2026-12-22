@@ -1,0 +1,46 @@
+<mujoco model="phone">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="1 1 0.1" material="tiles"/>
+
+    <!-- A phone: 8 x 16 x 1 cm, 0.2 kg -->
+    <body name="phone" pos="0 0 0.005" euler="0 0 0">
+      <freejoint name="phone"/>
+      <geom name="phone" type="box" size="0.04 0.08 0.005"
+            mass="0.2" rgba="0.03 0.47 0.42 1"/>
+      <site name="chip" size="0.008" rgba="0.90 0.66 0.10 1"/>
+      <!-- The screen, only for the eye -->
+      <geom name="screen" type="box" size="0.035 0.07 0.0005"
+            pos="0 0 0.005" mass="0" rgba="0.80 0.87 0.88 1"
+            contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <!-- Three numbers: along x, y and z of the site -->
+  <sensor>
+    <accelerometer name="acc" site="chip"/>
+  </sensor>
+
+  <!-- A saved state: the phone in the air -->
+  <keyframe>
+    <key name="drop" qpos="0 0 0.505  1 0 0 0"/>
+  </keyframe>
+
+  <!-- Looks only: sky, floor tiles, light and first view. Nothing below changes the motion. -->
+  <statistic center="0 0 0.28" extent="0.55"/>
+  <visual>
+    <global azimuth="90" elevation="-20" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+    <scale framelength="1.4"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+  </worldbody>
+</mujoco>
