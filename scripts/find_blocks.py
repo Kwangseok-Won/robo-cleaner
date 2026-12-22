@@ -2,8 +2,8 @@
 
 scripts/pick_poc.py moves a block whose pose is written in the scene file. A real robot
 has no such file. It has one colour camera, fixed above the desk (eye-to-hand). A depth
-camera is not available. This script has two halves that share only colour pictures,
-joint readings and joint commands:
+camera is not available. This script has two halves that share only colour pictures and
+their exposure, joint readings and joint commands:
 
   World       plays reality. It moves the camera away from the pose in the scene file,
               places blocks and bins at random, and keeps the truth for the check.
@@ -34,15 +34,15 @@ looks for the box that fits the outline of each patch, in two ways:
   known sizes    somebody measured the blocks once with a ruler, one size per colour.
   unknown sizes  the picture has to tell the sides and the height as well.
 
-The centre of a bin comes from its pale floor.
+A bin has a pale floor of known size. Its walls hide a strip of the floor, so the script
+fits the part that the walls leave visible.
 
-The light of a room changes. White paper is almost always the brightest thing in it, so
-the paper of the markers sets the exposure and shows the colour of the light. A second,
-longer picture shows the dark sides and the shade. scripts/compare_lights.py tries this
-in eleven kinds of light.
+The light of a room changes. The white paper of the markers sets the exposure and shows
+the colour of the light. A longer picture shows the dark sides and the shade, a shorter
+one what lies in the sun. scripts/compare_lights.py tries this in many kinds of light.
 
-Not everything red is a red block. Every block gets a confidence: how well a box of the
-known size fits its outline. scripts/compare_things.py tries other things.
+Not everything red is a red block. Every block and every bin gets a confidence: how well
+the known size fits its outline. scripts/compare_things.py tries other things.
 
 Usage (from the repository root, after scripts/fetch_model.py):
     uv run --locked python scripts/find_blocks.py
@@ -54,6 +54,7 @@ MUJOCO_GL=egl or start it with xvfb-run -a.
 import argparse
 from dataclasses import dataclass
 from functools import cache
+from itertools import permutations
 
 import cv2
 import mujoco as mj
@@ -112,12 +113,15 @@ HUES = {  # OpenCV hue ranges, 0 to 179
     "green": ((45, 80),),
     "blue": ((100, 125),),
 }
-BIN_FLOOR = 0.005  # metres above the desk
+BIN_SIDE = 0.110  # inner side of a bin, metres
+BIN_WALL, BIN_FLOOR = 0.030, 0.005  # top of its walls and of its floor above the desk
+SQUARE = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * BIN_SIDE / 2
 MIN_PIXELS = 300  # smaller patches are not a block. The smallest top has about 1,280.
 MIN_FLOOR = 3000  # a bin floor has about 7,600 pixels in the top picture
 ARM_MARGIN = 10  # pixels. Wrong joint zeros move the arm in the picture.
 DARK = 14  # brightness, 0 to 255, below which the noise hides the colour
 BURNT = 240  # brightness above which a colour may be cut off
+SHUTTER = 0.5  # longest exposure of the camera, enough for the lamp. Then it amplifies.
 BOX = np.array([[a, b, c] for a in (-0.5, 0.5) for b in (-0.5, 0.5) for c in (0, 1)])
 DIRECTIONS = np.array(
     [[np.cos(a), np.sin(a)] for a in np.linspace(0, 2 * np.pi, 48, endpoint=False)]
@@ -155,12 +159,23 @@ class Light:
     level: float = 1.0  # brightness of everything
     color: tuple = (1.0, 1.0, 1.0)
     sky: float = 1.0  # light from all sides, which also fills the shadows
+    sky_color: tuple | None = None  # if it is not the colour of the lamp
     lamp: tuple | None = None  # another place for the lamp, metres
     power: float = 1.0  # brightness of the lamp alone
-    shade: bool = False  # a board above the camera keeps the lamp off half of the desk
+    shade: str = ""  # the BOARDS that keep the lamp off a part of the desk
 
 
-WARM, COLD = (1.0, 0.86, 0.67), (0.90, 0.94, 1.0)  # about 3,000 K and 10,000 K
+BOARDS = {  # above the camera: middle and half size of every board, metres
+    "half": [((0.34, 0.17), (0.5, 0.4))],  # the side of the green bin is in the shade
+    "window": [  # only the middle of the desk is in the sun, the markers are not
+        ((-0.189, -0.233), (0.5, 1.033)),
+        ((0.880, -0.233), (0.5, 1.033)),
+        ((0.346, -0.767), (0.035, 0.5)),
+        ((0.346, 0.300), (0.035, 0.5)),
+    ],
+}
+# How a webcam (sRGB) that is set for a lamp of 5,000 K shows 3,000 K and 10,000 K.
+WARM, COLD = (1.0, 0.80, 0.54), (0.65, 0.77, 1.0)
 LIGHTS = {
     "lamp": Light(),
     "night": Light(level=0.05),
@@ -172,7 +187,14 @@ LIGHTS = {
     "warm and dim": Light(level=0.3, color=WARM),
     "window at the side": Light(sky=0.35, lamp=(0.2, -1.5, 1.25), power=2.2),
     "window behind": Light(sky=0.35, lamp=(-1.3, 0.2, 1.25), power=2.2),
-    "half in shade": Light(sky=0.35, power=1.5, shade=True),
+    "half in shade": Light(sky=0.35, power=1.5, shade="half"),
+    "sun on the blocks": Light(sky=0.35, power=1.5, shade="window"),
+    "warm lamp, cold shade": Light(
+        color=WARM, sky=0.35, sky_color=COLD, power=1.5, shade="half"
+    ),
+    "cold window, warm room": Light(
+        color=COLD, sky=0.35, sky_color=WARM, lamp=(0.2, -1.5, 1.25), power=2.2
+    ),
 }
 
 
@@ -343,15 +365,17 @@ class World:
             )
         if card:
             self._hold_card(spec, TAGS[tag])
-        spec.worldbody.add_geom(
-            name="board",
-            type=mj.mjtGeom.mjGEOM_BOX,
-            size=[0.5, 0.4, 0.005],
-            pos=[0.34, 0.17, 1.8],
-            rgba=[1, 1, 1, 0],
-            contype=0,
-            conaffinity=0,
-        )
+        for kind, boards in BOARDS.items():
+            for number, (middle, half) in enumerate(boards):
+                spec.worldbody.add_geom(
+                    name=f"{kind}{number}",
+                    type=mj.mjtGeom.mjGEOM_BOX,
+                    size=[*half, 0.005],
+                    pos=[*middle, 1.8],
+                    rgba=[1, 1, 1, 0],
+                    contype=0,
+                    conaffinity=0,
+                )
         if extra is not None:
             extra(spec)
         self.model = spec.compile()
@@ -373,7 +397,9 @@ class World:
         if self.light.lamp:
             ahead = np.array([0.15, 0, 0.42]) - self.light.lamp
             lamp.pos, lamp.dir = self.light.lamp, ahead / np.linalg.norm(ahead)
-        self.model.geom("board").rgba[3] = self.light.shade
+        for kind, boards in BOARDS.items():
+            for number in range(len(boards)):
+                self.model.geom(f"{kind}{number}").rgba[3] = self.light.shade == kind
         mj.mj_forward(self.model, self.data)
 
     @staticmethod
@@ -455,16 +481,20 @@ class World:
         """Joint readings. An unknown zero error of each joint stays in them."""
         return self.data.qpos[:6] - self.zero
 
-    def photo(self, view=VIEW, noise=2.0, exposure=1.0) -> np.ndarray:
+    def photo(self, view=VIEW, noise=2.0, exposure=1.0, count=1) -> np.ndarray:
         """A slightly blurred colour picture with a noise of two levels.
 
-        Twice the exposure gives twice the brightness, and 255 is the end.
+        Twice the exposure gives twice the brightness, and 255 is the end. The camera
+        cannot open longer than SHUTTER. It amplifies the rest, and the noise grows. The
+        mean of several pictures (count) has less noise.
         """
+        noise = noise * (max(exposure / SHUTTER, 1) / count) ** 0.5
         light, head = self.light, self.model.vis.headlight
-        strength = exposure * light.level * np.array(light.color)
-        self.model.light(0).diffuse = self.lamp[2] * light.power * strength
-        head.diffuse[:] = self.sky[0] * light.sky * strength
-        head.ambient[:] = self.sky[1] * light.sky * strength
+        lamp = exposure * light.level * light.power * np.array(light.color)
+        sky = exposure * light.level * light.sky
+        sky = sky * np.array(light.sky_color or light.color)
+        self.model.light(0).diffuse = self.lamp[2] * lamp
+        head.diffuse[:], head.ambient[:] = self.sky[0] * sky, self.sky[1] * sky
         self.renderer.update_scene(self.data, view)
         color = cv2.GaussianBlur(self.renderer.render().astype(np.float32), (0, 0), 0.7)
         color = np.clip(color + self.rng.normal(0, noise, color.shape), 0, 255)
@@ -538,6 +568,11 @@ def paper_color(picture, corners) -> np.ndarray:
     return np.percentile(picture[mask > 0], 80, axis=0)
 
 
+def steady(photo, exposure) -> np.ndarray:
+    """The mean of up to 16 pictures. The more a camera amplifies, the more it needs."""
+    return photo(exposure=exposure, count=int(np.clip(exposure / SHUTTER, 1, 16)))
+
+
 def choose_exposure(photo, tag):
     """Exposure at which white paper just fits into the picture, and that picture.
 
@@ -546,7 +581,7 @@ def choose_exposure(photo, tag):
     """
     step, picture = 0, None
     for _ in range(12):
-        picture = photo(exposure=2.0**step)
+        picture = steady(photo, 2.0**step)
         markers = find_markers(picture, TAGS[tag])
         paper = [paper_color(picture, corners).max() for corners in markers.values()]
         if not paper:
@@ -561,21 +596,29 @@ def choose_exposure(photo, tag):
 
 
 def take_view(photo, tag) -> View:
-    """Two pictures as one, with the colours that they would have under white light.
+    """Three pictures as one, with the colours that they would have under white light.
 
-    The first one is right for white paper. The second one, four times longer, shows the
-    dark sides and the shade. It is not used where it is burnt out, nor close to that.
-    The paper of the markers is white, so its colour is the colour of the light.
+    The first one is right for the paper of the markers. The second one, four times
+    longer, shows the dark sides and the shade. The third one, four times shorter, shows
+    blocks in the sun while the markers lie in the shade. A longer picture is not used
+    where it is burnt out, nor close to that. The paper is white, so its colour is the
+    colour of the light.
     """
-    exposure, short, markers = choose_exposure(photo, tag)
-    long = photo(exposure=4 * exposure)
-    burnt = cv2.dilate((long.max(axis=2) >= BURNT).astype(np.uint8), np.ones((5, 5)))
-    paper = np.array([paper_color(short, corners) for corners in markers.values()])
+    exposure, middle, markers = choose_exposure(photo, tag)
+    short, long = steady(photo, exposure / 4), steady(photo, exposure * 4)
+    picture = short
+    for longer in (middle, long):
+        burnt = (longer.max(axis=2) >= BURNT).astype(np.uint8)
+        burnt = cv2.dilate(burnt, np.ones((5, 5)))[..., None] > 0
+        picture = np.where(burnt, picture, longer)
+    paper = np.array([paper_color(middle, corners) for corners in markers.values()])
     lit = paper[paper.max(axis=1) >= paper.max() / 2].mean(axis=0)
-    picture = np.where(burnt[..., None] > 0, short, long) * (lit.max() / lit)
-    # Where both pictures show a marker, the first one has the sharper corners.
-    markers = {**find_markers(long, TAGS[tag]), **markers}
-    return View(np.clip(picture, 0, 255).astype(np.uint8), markers, exposure)
+    picture = picture * (lit.max() / lit)
+    # A colour that is too bright now gets darker. Cutting it off would change its hue.
+    picture = picture / np.maximum(picture.max(axis=2, keepdims=True) / 255, 1)
+    # Where several pictures show a marker, the first one has the sharpest corners.
+    others = {**find_markers(short, TAGS[tag]), **find_markers(long, TAGS[tag])}
+    return View(picture.astype(np.uint8), {**others, **markers}, exposure)
 
 
 def find_markers(color, dictionary) -> dict:
@@ -669,13 +712,6 @@ def solve_camera(tips, corners):
     return from_vector(x[:6]), float(np.sqrt(2 * np.mean(error**2)))
 
 
-def rectangle(points) -> tuple:
-    """Centre, long and short side, and direction of the long side of flat points."""
-    center, (a, b), angle = cv2.minAreaRect((points * 1000).astype(np.float32))
-    yaw = np.deg2rad(angle if a >= b else angle + 90)
-    return np.array(center) / 1000, (max(a, b) / 1000, min(a, b) / 1000), yaw
-
-
 def arm_in_picture(arm, joints, camera) -> np.ndarray:
     """Mask of the pixels that the arm may cover, from the joint readings."""
     data, mask = mj.MjData(arm), np.zeros((HEIGHT, WIDTH), np.uint8)
@@ -738,7 +774,7 @@ def fit_box(outlines, size=None):
     A box of known size has a place, a direction, and one offset in pixels for an edge
     that looks sharp or soft. Without a size, two sides and the height are unknown too.
     The confidence is the share of the directions in which the outline fits. It is lower
-    when the arm hides more than half of the outline.
+    when the arm may hide more than a quarter of the outline.
     """
     first = outlines[0]
     clear = np.concatenate([outline.clear for outline in outlines])
@@ -764,13 +800,19 @@ def fit_box(outlines, size=None):
         x, error = least_squares(residual, start, 1e-5, soft=1.0)
         cost = float(np.log1p(error**2).sum() / max(clear.sum(), 1))
         if best is None or cost < best[1]:
-            # A soft edge moves the outline by a pixel. More would hide a wrong size.
-            soft = 0 if size is None else 1000 * x[3]
-            error = error + clear * (np.clip(soft, -1, 1) - soft)
-            best = x, cost, float((clear & (np.abs(error) < CLOSE)).sum())
-    x, cost, close = best
-    share = close / max(clear.sum(), len(clear) / 2)
+            best = x, cost, fitting(error, 0 if size is None else 1000 * x[3], clear)
+    x, cost, share = best
     return (x if size is None else np.r_[x[:3], size]), cost, share
+
+
+def fitting(error, offset, clear) -> float:
+    """Share of the directions in which an outline is close to what it should be.
+
+    A soft edge moves an outline by a pixel. A larger offset would hide a wrong size.
+    """
+    error = error + clear * (np.clip(offset, -1, 1) - offset)
+    close = clear & (np.abs(error) < CLOSE)
+    return float(close.sum() / max(clear.sum(), 0.75 * len(clear)))
 
 
 def find_blocks(photo, camera, arm, joints, sizes=None) -> list:
@@ -787,14 +829,25 @@ def find_blocks(photo, camera, arm, joints, sizes=None) -> list:
     return blocks
 
 
-def find_bins(photo, camera) -> list:
-    """The pale floors of the bins, 5 mm above the desk, in one picture.
+def seen_floor(camera, x, y, yaw) -> np.ndarray:
+    """Corners in the picture of the part of a bin floor that the walls do not hide."""
+    turn = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
+    flat = SQUARE @ turn.T + [x, y]
+    floor, opening = (
+        in_picture(camera, np.c_[flat, np.full(4, DESK_TOP + height)])
+        for height in (BIN_FLOOR, BIN_WALL)
+    )
+    area, seen = cv2.intersectConvexConvex(
+        floor.astype(np.float32), opening.astype(np.float32)
+    )
+    return seen[:, 0] if area > 0 else floor
 
-    The wall of a bin hides a strip of its floor on the side of the camera, so the
-    centre is 2 to 4 mm off.
-    """
+
+def find_bins(photo, camera) -> list:
+    """Every bin in one picture, by its pale floor of known size."""
+    photo = cv2.GaussianBlur(photo, (0, 0), 1)  # noise changes a pale hue most
     hue, saturation, value = cv2.split(cv2.cvtColor(photo, cv2.COLOR_RGB2HSV))
-    bins = []
+    bins, clear = [], np.ones(len(DIRECTIONS), bool)
     for name in BINS:
         pale = tinted(hue, HUES[name]) & (saturation >= 40) & (saturation < 130)
         pale = (pale & (value >= DARK)).astype(np.uint8)
@@ -803,11 +856,20 @@ def find_bins(photo, camera) -> list:
         _, labels, stats, _ = cv2.connectedComponentsWithStats(pale)
         for label in np.flatnonzero(stats[1:, cv2.CC_STAT_AREA] >= MIN_FLOOR) + 1:
             rows, columns = np.nonzero(labels == label)
-            pixels = np.c_[columns, rows]
-            flat = on_plane(camera, pixels, DESK_TOP + BIN_FLOOR)[:, :2]
-            center, sides, yaw = rectangle(flat)
-            place = np.append(center, DESK_TOP + BIN_FLOOR)
-            bins.append(Found(name, place, BIN_FLOOR, sides, yaw))
+            hull = cv2.convexHull(np.c_[columns, rows].astype(np.int32))[:, 0]
+            reach = (DIRECTIONS @ hull.T).max(axis=1) + 0.5
+            flat = on_plane(camera, hull, DESK_TOP + BIN_FLOOR)[:, :2]
+            center, _, angle = cv2.minAreaRect((flat * 1000).astype(np.float32))
+
+            def residual(x, reach=reach):
+                seen = (DIRECTIONS @ seen_floor(camera, *x[:3]).T).max(axis=1)
+                return seen + 1000 * x[3] - reach
+
+            start = np.array([*center, 1000 * np.deg2rad(angle), 0]) / 1000
+            x, error = least_squares(residual, start, 1e-5, soft=1.0)
+            place = np.array([*x[:2], DESK_TOP + BIN_FLOOR])
+            share, sides = fitting(error, 1000 * x[3], clear), (BIN_SIDE, BIN_SIDE)
+            bins.append(Found(name, place, BIN_FLOOR, sides, x[2], confidence=share))
     return bins
 
 
@@ -830,7 +892,7 @@ def calibrate(move, photo, joints, arm, tag):
         move(np.append(posture, HOLD), 1.2)
         if exposure is None:
             exposure, *_ = choose_exposure(photo, tag)
-        found = find_markers(photo(exposure=exposure), TAGS[tag])
+        found = find_markers(steady(photo, exposure), TAGS[tag])
         sights += [(i, found[i]) for i in DESK_TAGS if i in found]
         if CARD_TAG in found:
             tips.append(tip_pose(arm, joints()))
@@ -882,28 +944,45 @@ def turn_between(a, b) -> float:
     return float(abs((np.rad2deg(a - b) + 90) % 180 - 90))
 
 
-def compare(world, blocks, bins):
+def pair_up(world, blocks, near) -> dict:
+    """The found block for every real one, so that the distances add up to the least.
+
+    None is a missed block. A found one farther than near (metres) does not count.
+    """
+
+    def gap(name, item):
+        if item is None:
+            return 0
+        return np.linalg.norm(item.center[:2] - world.data.geom(name).xpos[:2])
+
+    match = {}
+    for color in HUES:
+        names = [name for name in BLOCKS if name.split("_")[1] == color]
+        found = [item for item in blocks if item.kind == color]
+        found += [None] * (len(names) - len(found))
+        ways = permutations(found, len(names))
+        best = min(ways, key=lambda items: sum(map(gap, names, items, strict=True)))
+        for name, item in zip(names, best, strict=True):
+            match[name] = item if gap(name, item) <= near else None
+    return match
+
+
+def compare(world, blocks, bins, near=np.inf):
     """Position (mm), height (mm), direction (deg) error, and 1 for a covered block.
 
-    A missed object is NaN. The second result counts blocks found where there are none.
+    A missed object is NaN. The second result counts things found where there are none.
     """
-    pairs = [
-        (np.linalg.norm(item.center[:2] - world.data.geom(name).xpos[:2]), name, i)
-        for name in BLOCKS
-        for i, item in enumerate(blocks)
-        if item.kind == name.split("_")[1]
-    ]
-    rows, match, left = [], {}, set(range(len(blocks)))
-    for gap, name, i in sorted(pairs):  # a missed block spoils no other one
-        if name not in match and i in left:
-            match[name] = gap, blocks[i]
-            left.remove(i)
+    rows, match = [], pair_up(world, blocks, near)
     for name in BLOCKS:
-        if name not in match:
+        geom, half, best = (
+            world.data.geom(name),
+            world.model.geom(name).size,
+            match[name],
+        )
+        if best is None:
             rows.append((np.nan, np.nan, np.nan, 0))
             continue
-        geom, half = world.data.geom(name), world.model.geom(name).size
-        gap, best = match[name]
+        gap = np.linalg.norm(best.center[:2] - geom.xpos[:2])
         long_side = geom.xmat.reshape(3, 3)[:2, 0]
         direction = turn_between(best.yaw, np.arctan2(long_side[1], long_side[0]))
         square = half[0] == half[1]  # the blue block has no long side
@@ -917,7 +996,9 @@ def compare(world, blocks, bins):
             if item.kind == name
         ]
         rows.append((1000 * min(gaps, default=np.nan), np.nan, np.nan, 0))
-    return np.array(rows), len(left)
+    real = sum(item is not None for item in match.values())
+    real += len({item.kind for item in bins})
+    return np.array(rows), len(blocks) + len(bins) - real
 
 
 def draw(photo, camera, beliefs) -> np.ndarray:
@@ -950,7 +1031,7 @@ def one_layout(seed, arm, args) -> dict:
     )
     pictures = []
     if args.picture:
-        pictures = [world.photo("overview", noise=0, exposure=0.75)]
+        pictures = [world.photo("overview", noise=0, exposure=0.75 / world.light.level)]
     world.close()
     world = World(seed, args.tag, bump=args.bump, zero_deg=args.zero, light=args.light)
     view, joints = take_view(world.photo, args.tag), world.joints()
@@ -981,7 +1062,8 @@ def one_layout(seed, arm, args) -> dict:
             (found["scene file, known sizes"], (255, 0, 160)),
             (found[MAIN], (0, 40, 40)),
         )
-        clean = world.photo(noise=0, exposure=0.75)  # no noise: a smaller file
+        # No noise, for a smaller file.
+        clean = world.photo(noise=0, exposure=0.75 / world.light.level)
         save(args.picture, [*pictures, draw(clean, truth, beliefs)])
     world.close()
     return checks

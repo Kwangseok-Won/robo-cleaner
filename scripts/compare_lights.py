@@ -2,15 +2,18 @@
 
 The calibration of scripts/find_blocks.py runs once per layout, under the lamp of the
 scene file. Then somebody knocks the camera, the light changes, and the robot looks
-again in two ways:
+again in two ways. It uses only what it is sure about (SURE) and leaves the rest alone.
 
   one picture   the exposure and the colours stay as they were at the calibration
-  adjusted      exposure, white balance and a longer picture for the shade. The white
-                paper of the markers decides them (take_view in scripts/find_blocks.py).
+  adjusted      three exposures and the white balance. The white paper of the markers
+                decides them (take_view in scripts/find_blocks.py).
 
 The lights are in LIGHTS of scripts/find_blocks.py. Their brightness goes from 5 to 400
 percent of the lamp. They also have the colour of a warm bulb or of a cold sky, a low
-window at the side, and a shadow that covers half of the desk.
+window at the side, a shadow that covers half of the desk, and sun that falls only on
+the blocks. In the last two, the shade has another colour than the light. There some
+things are left alone. The same happens to a block when the folded arm may hide more
+than a quarter of its outline. The robot would have to look again from another posture.
 
 Usage (from the repository root, after scripts/fetch_model.py):
     uv run --locked python scripts/compare_lights.py
@@ -23,10 +26,12 @@ from collections import defaultdict
 
 import numpy as np
 from find_blocks import (
+    BINS,
     BLOCKS,
     LIGHTS,
     MAX_ERROR,
     SIZES,
+    SURE,
     TAGS,
     World,
     arm_model,
@@ -45,17 +50,26 @@ TAG = "apriltag"
 
 
 def look(world, desk, arm, picture, markers) -> np.ndarray:
-    """Position error in mm of every object (NaN if missed), then two counts.
+    """Position error in mm of every object that the robot uses, then three counts.
 
-    The counts are the invented objects and the lowest confidence of a block.
+    An object that it misses or is not sure about is NaN. The counts are the things that
+    it uses although nothing is there, the things that it leaves alone, and the blocks
+    among them that lie next to the arm.
     """
-    missed = np.r_[np.full(len(BLOCKS) + 2, np.nan), 0, np.nan]
     if sum(number in desk for number in markers) < 2:
-        return missed
+        return np.r_[np.full(len(BLOCKS) + len(BINS), np.nan), 0, 0, 0]
     camera = look_again(markers, desk)
     blocks = find_blocks(picture, camera, arm, world.joints(), SIZES)
-    rows, extra = compare(world, blocks, find_bins(picture, camera))
-    return np.r_[rows[:, 0], extra, min((b.confidence for b in blocks), default=np.nan)]
+    bins = find_bins(picture, camera)
+    unsure = sum(item.confidence < SURE for item in blocks + bins)
+    hidden = sum(item.confidence < SURE and item.covered for item in blocks)
+    rows, extra = compare(
+        world,
+        [item for item in blocks if item.confidence >= SURE],
+        [item for item in bins if item.confidence >= SURE],
+        near=0.05,  # two blocks are at least 100 mm apart
+    )
+    return np.r_[rows[:, 0], extra, unsure, hidden]
 
 
 def one_layout(seed, arm, table) -> None:
@@ -81,26 +95,27 @@ def largest(values) -> str:
 
 
 def report(table) -> None:
-    """Print what was found in every light, and stop if the adjusted way fails."""
-    print(f"{'light':20}{'way':14} blocks   max mm    bins   max mm  confidence")
-    wrong = []
+    """Print what was used in every light, and stop if the adjusted way fails."""
+    print(f"{'light':24}{'way':14} blocks   max mm    bins   max mm  left alone")
+    bad = []
     for (name, way), rows in table.items():
         rows, cut = np.array(rows), len(BLOCKS)
-        blocks, bins, extra = rows[:, :cut], rows[:, cut:-2], int(rows[:, -2].sum())
+        blocks, bins = rows[:, :cut], rows[:, cut:-3]
+        extra, alone, hidden = rows[:, -3:].sum(axis=0).astype(int)
         found = [f"{np.isfinite(x).sum():3}/{x.size:<3}" for x in (blocks, bins)]
-        sure = np.nanmin(rows[:, -1]) if np.isfinite(rows[:, -1]).any() else 0
         print(
-            f"{name if way == WAYS[0] else '':20}{way:14}{found[0]}{largest(blocks)}"
-            f"  {found[1]}{largest(bins)}{sure:12.2f}"
+            f"{name if way == WAYS[0] else '':24}{way:14}{found[0]}{largest(blocks)}"
+            f"  {found[1]}{largest(bins)}{alone:12}"
             + (f"  {extra} invented" if extra else "")
         )
-        errors = rows[:, :-2]
-        bad = extra or np.isnan(errors).any() or np.nanmax(errors) > 1000 * MAX_ERROR
-        if way == WAYS[1] and bad:
-            wrong.append(name)
-    if wrong:
-        raise RuntimeError(f"Something is missed or wrong in this light: {wrong}")
-    print("PASS every object within 5 mm in every light")
+        missed = np.isnan(blocks).sum() > hidden or np.isnan(bins).any()
+        missed = missed and not LIGHTS[name].sky_color
+        wrong = extra or np.nanmax(rows[:, :-3]) > 1000 * MAX_ERROR
+        if way == WAYS[1] and (wrong or missed):
+            bad.append(name)
+    if bad:
+        raise RuntimeError(f"Something is missed or wrong in this light: {bad}")
+    print("PASS everything that the robot uses is within 5 mm in every light")
 
 
 def main() -> None:

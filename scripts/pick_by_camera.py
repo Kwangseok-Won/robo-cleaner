@@ -4,12 +4,12 @@ The motion and the check are those of scripts/pick_poc.py. Only the source of th
 differs. In every layout blocks and bins lie somewhere else, and the camera is up to
 20 mm and 2 degrees per axis away from the pose that the scene file gives. After the
 calibration somebody knocks the camera by up to 10 mm and 1 degree per axis. Block and
-bin come from one colour picture. scripts/find_blocks.py explains the four ways to read
-it:
+bin come from one look of the camera (pictures with three exposures).
+scripts/find_blocks.py explains the four ways to read it:
 
   scene file      the camera pose in the scene file, as if it hung exactly there
   card once       the camera pose from the marker card, once, before the knock
-  desk markers    the camera pose from the markers on the desk, in the same picture
+  desk markers    the camera pose from the markers on the desk, in the same look
   unknown sizes   the same, but nobody told the robot how large the blocks are
 
 Only layouts that this motion solves with the true poses count. The true poses are what
@@ -113,9 +113,9 @@ def with_true_poses(world, arm, grasp) -> str:
 def with_camera(world, arm, blocks, bins, grasp) -> str:
     seen = [block for block in blocks if block.kind == "red"]
     reds = [(b.center[:2], b.yaw) for b in seen if b.confidence >= SURE]
-    goals = [item.center[:2] for item in bins if item.kind == "red"]
+    goals = [b.center[:2] for b in bins if b.kind == "red" and b.confidence >= SURE]
     if not goals:
-        return "no red bin found"
+        return "not sure about any red bin"
     if seen and not reds:
         return "not sure about any red block"
     return attempt(world, arm, reds, goals[0], grasp)

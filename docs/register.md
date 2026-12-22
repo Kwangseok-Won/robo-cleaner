@@ -22,7 +22,7 @@
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.11 | [concept.md](concept.md) | R-01, R-03, R-05 |
 | 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.7 | [env.md](env.md) | 없음 |
 | 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 검토 | v0.9 | [mechanism.md](mechanism.md),<br />[도달 확인 그림](img/reach.png) | R-01, R-02, R-03, R-05, R-07 |
-| 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 검토 | v0.8 | [drive.md](drive.md) | R-01, R-03, R-05 |
+| 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 작성 | v0.9 | [drive.md](drive.md) | R-01, R-03, R-05 |
 | 설계 ⑤ | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.9 | [sensors.md](sensors.md) | R-01–R-07 |
 | 설계 ⑥ | 부품표 | Bill of Materials | 03 | PM | 개인 | 작성 | v0.6 | [bom.md](bom.md) | R-01, R-05, R-07 |
 | 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.1 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-01–R-07 |
