@@ -96,34 +96,37 @@ uv run --locked ruff check .
 
 ## 문서와 일차
 
-[산출물 목록](docs/register.md)에서 문서별 버전을, [개발 기록](dev_log.md)에서 설계가 바뀐 이유를 확인할 수 있습니다.
+[산출물 목록](docs/register.md)에서 문서별 버전을, [개발 기록](docs/dev_log.md)에서 설계가 바뀐 이유를 확인할 수 있습니다.
 
 | 일차 | 주제 | 자료 |
 | --- | --- | --- |
 | 1 | 팀과 저장소 | [팀 차터](docs/charter.md) · [산출물 목록](docs/register.md) · [저장소 주소](docs/register.md#repository) |
 | 2 | 문제 정의 | [정리할 물건과 남겨 둘 물건](docs/problem.md) |
-| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [판정 함수](src/judge.py) · [판정 테스트](tests/test_judge.py) |
+| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [판정 함수](src/robo_cleaner/logging/judge.py) · [판정 테스트](tests/unit/test_judge.py) |
 | 4 | Scene과 구조 | [구성표](docs/scene.md) · [XML](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
 | 5 | 기능과 개념 | [기능 분해](docs/functions.md) · [블록도](docs/img/function_blocks.svg) · [개념 설계](docs/concept.md) · [개발 환경](docs/env.md) |
 | 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [모델 받기](docs/scene.md#모델-받기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
 | 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
+| 10 | 저장소 구조 | [구조 대응표](docs/structure.md) · [설정 숫자](config/robo_cleaner.toml) · [명세 양식](docs/spec/_template.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
 
-1일차 교안 15쪽을 기준으로 폴더를 구성했습니다.
+1일차 교안 15쪽의 폴더에서 시작해 10일차 교안 8쪽의 표준 구조로 넓혔습니다. 파일마다 놓을 자리는 [구조 대응표](docs/structure.md)에 있습니다.
 
 ![1일차 교안 15쪽](static/day1-page15.png)
 
 | 폴더 | 내용 |
 | --- | --- |
-| [scenes/](scenes/) · [src/](src/) | Scene XML과 판정 코드 |
-| [scripts/](scripts/) · [tests/](tests/) | 실험 코드와 테스트 |
-| [docs/](docs/) · [docs/img/](docs/img/) | 설계 문서와 실험 그림 |
+| [src/robo_cleaner/](src/robo_cleaner/) | 감지·판단·행동·안전·기록·연결 여섯 층.<br />지금은 판정 함수만 있습니다 |
+| [config/](config/) · [models/](models/) · [scenes/](scenes/) | 설정 숫자, 로봇 모델의 자리, Scene XML |
+| [tests/](tests/) | 단위·전이·통합·시스템 테스트.<br />지금은 단위 테스트 U-01과 설치·동기화 도구의 테스트가 있습니다 |
+| [scripts/](scripts/) | 부분 실험과 설치 코드 |
+| [docs/](docs/) · [docs/spec/](docs/spec/) · [docs/img/](docs/img/) | 설계 문서, 코드 명세, 실험 그림 |
 | [static/](static/) | 교안에서 참고한 그림 |
-| [logs/](logs/) | 05 스테이지부터 남길 실행 기록 |
+| [logs/](logs/) · [results/](results/) | 05 스테이지부터 실행할 때 남길 기록 |
 
 - 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다.
   - 과정의 개발 환경 표는 확인이 필요합니다.

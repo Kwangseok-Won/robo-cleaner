@@ -15,7 +15,7 @@
 - 원 번호는 [인터페이스 표](architecture.md#인터페이스-표)와 같습니다.
 - 한 노드에서 여러 모듈을 쓸 수 있습니다.
 
-아래에서 이미 구현한 함수는 [judge_episode](../src/judge.py) 하나입니다. 나머지 함수의 파일명과 인자는 설계안입니다.
+아래에서 이미 구현한 함수는 [judge_episode](../src/robo_cleaner/logging/judge.py) 하나입니다. 나머지 함수의 파일명과 인자는 설계안입니다.
 
 ![9일차 교안 10쪽](../static/day9-page10.png "9일차 교안 10쪽")
 
@@ -29,7 +29,7 @@
 | 이동과 집기 | `arm.py`<br />`control(path, joints, limits)` | 경로, ⑦ 관절 상태와 속도 한계(rad/s) → ⑤ 시각(s)과 목표각(rad), ④ 남은 거리(m)·도착 여부·집기 상태와 중단 사유 | [구동 검토](drive.md) · [센서 설계](sensors.md) |
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 대기·정지 판정 | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
 | 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 실제 중심(m)과 회전(단위 쿼터니언) → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
-| Must 판정 | [src/judge.py](../src/judge.py)<br />`judge_episode(targets, placed, dropped, elapsed_s)` | 정리 규칙과 실제 배치, 낙하한 블록 수와 경과 시간(s) → R-01부터 R-03까지 모두 만족하면 `True` | [D03 판정 함수](requirements.md#판정-함수) |
+| Must 판정 | [judge.py](../src/robo_cleaner/logging/judge.py)<br />`judge_episode(targets, placed, dropped, elapsed_s)` | 정리 규칙과 실제 배치, 낙하한 블록 수와 경과 시간(s) → R-01부터 R-03까지 모두 만족하면 `True` | [D03 판정 함수](requirements.md#판정-함수) |
 | 기록 | `logger.py`<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·시각(s)·사건 → JSON 한 줄<br />에피소드 번호와 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) |
 
 ### 모듈 사이의 데이터 흐름

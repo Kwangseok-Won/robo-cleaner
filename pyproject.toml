@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-robo-cleaner = "robo_cleaner:main"
+robo-cleaner = "robo_cleaner.run:main"
 
 [dependency-groups]
 dev = [
@@ -25,9 +25,13 @@ requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-# src/judge.py is a single module beside the package, as the day 3 deck asks.
-pythonpath = ["src"]
+# tests/unit/test_judge.py, which only people edit, imports the module by its bare name: from judge import ...
+pythonpath = ["src/robo_cleaner/logging"]
 testpaths = ["tests"]
+
+[tool.ty.environment]
+# The same folder for the type checker that .vscode/extensions.json recommends.
+extra-paths = ["src/robo_cleaner/logging"]
 
 [tool.ruff.lint]
 # E: Pycodestyle errors
