@@ -9,15 +9,20 @@ MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/muj
 | :---: | :---: |
 | <img src="docs/img/scene_v0.png" width="420" alt="책상에 고정한 SO-101과 블록 다섯 개, 수납장 두 개"> | <img src="docs/img/scene_v0_top.png" width="420" alt="팔을 뒤로 접어 블록 다섯 개가 모두 보이는 모습"> |
 
-## 9일차까지의 시뮬레이션 결과
+## 10일차까지의 시뮬레이션 결과
 
-- [빨간 블록 한 개](docs/mechanism.md)를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다.
-  - 블록 위치는 미리 지정했습니다.
+- [카메라와 관절각만으로](docs/vision.md) 블록을 찾아 빨간 블록 한 개를 수납장에 넣었습니다.
+  - 블록의 위치도, 카메라가 달린 자리도 미리 알려 주지 않았습니다.
+  - 무작위 배치 20개에서 위치 오차의 중앙값은 0.2mm였고, 빨간 블록을 20번 모두 집었습니다.
+  - 가장 큰 오차 3.7mm는 접은 팔에 일부가 가린 블록에서 나왔습니다.
+- 위치를 미리 지정한 [6일차 실험](docs/mechanism.md)에서는 빨간 블록 한 개를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다.
 - 손목 관절각 0°에서 손끝이 [목표 21곳](docs/img/reach.png)에 모두 닿았습니다.
 - 준비 자세에서는 파란 블록 윗면의 8.71%만 보였습니다.
   - [대기 자세](docs/sensors.md#위-카메라의-시야와-가림)에서는 100% 보였습니다.
 
-카메라로 블록을 찾아 차례로 옮기는 제어기와 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+![왼쪽은 팔이 마커 카드를 카메라에 보여 주며 보정하는 모습, 오른쪽은 마커로 구한 카메라 자세로 물건의 자리를 찾은 모습](docs/img/camera_only.png)
+
+블록 네 개를 차례로 옮기는 제어기와 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 
 [요구사항 테스트](docs/requirements.md#테스트) T-01–T-08은 아직 실행하지 않았습니다.
 
@@ -32,11 +37,14 @@ uv sync --locked
 uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/pick_by_camera.py
 ```
 
 [Scene 검사](scripts/check_scene.py)의 `5 0.5`는 블록 5개와 총질량 0.5kg을 뜻합니다.
 
 [집기 실험](scripts/pick_poc.py)이 성공하면 마지막 줄에 `PASS one-block mechanism check (known poses)`가 나옵니다.
+
+[카메라로 집는 실험](scripts/pick_by_camera.py)은 `PASS one red block per layout, seen by the camera only`로 끝납니다. 사진을 그리느라 몇 분이 걸릴 수 있습니다.
 
 <details>
 <summary>Scene을 열거나 그림으로 저장하기</summary>
@@ -83,6 +91,8 @@ Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 Scene 검사 31개가 통과했�
 | [check_jaw_clearance.py](scripts/check_jaw_clearance.py) | 턱 방향에 따른 카메라 받침과 위팔의 간섭 |
 | [check_drive.py](scripts/check_drive.py) | 자세별 관절 토크 |
 | [check_sensors.py](scripts/check_sensors.py) | 위 카메라에서 보이는 블록 윗면의 비율 |
+| [find_blocks.py](scripts/find_blocks.py) | 카메라가 구한 블록과 수납장의 위치 오차 |
+| [compare_views.py](scripts/compare_views.py) | 깊이 카메라, 삼각측량과 마커의 오차 비교 |
 
 각 검사는 `uv run --locked python scripts/check_reach.py`처럼 실행합니다.
 
@@ -109,7 +119,7 @@ uv run --locked ruff check .
 | 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
-| 10 | 저장소 구조 | [구조 대응표](docs/structure.md) · [설정 숫자](config/robo_cleaner.toml) · [명세 양식](docs/spec/_template.md) |
+| 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [설정 숫자](config/robo_cleaner.toml) · [명세 양식](docs/spec/_template.md)<br />[카메라로 위치 구하기](docs/vision.md) · [개발하는 순서](docs/roadmap.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
@@ -134,7 +144,8 @@ uv run --locked ruff check .
   - 이 제출 방식은 과정에 확인해야 합니다.
 - 7일차에는 4일차의 XML과 배치를 유지하고 Scene 구성표에 구동과 촬영 조건을 추가했습니다.
 - 9일차 모듈과 일정은 개발 계획입니다.
-  - [장기 구상](docs/roadmap.md)은 교안 밖의 아이디어입니다.
+- [로드맵](docs/roadmap.md)은 교안이 요구하지 않는 문서입니다.
+  - 단계 번호는 [팀 차터](docs/charter.md#범위)의 묶음 번호와 같습니다.
 
 </details>
 

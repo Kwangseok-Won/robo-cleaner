@@ -3,7 +3,8 @@
 #
 # The documents decide these values: to change one, change its document as well.
 # "tentative" marks what the document itself calls provisional or a candidate.
-# Not here: facts of the arm and the scene (they stay in the XML files), values tried only in the
+# Not here: facts of the arm and the scene (they stay in the XML files, and the controller must not
+# read where the blocks, the bins or the camera are from there), values tried only in the
 # one-block experiment (scripts/pick_poc.py), and what docs/architecture.md lists as undecided. The
 # image size is the one exception: the final size is undecided, so its first candidate stands here.
 

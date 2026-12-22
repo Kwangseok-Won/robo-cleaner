@@ -1,54 +1,149 @@
 # 단계별 길잡이: 책상 위의 팔에서 집 안의 로봇까지
 
-2026-11-30에 초기 프로젝트 구상을 바탕으로 썼습니다.
+2026-11-30에 초기 프로젝트 구상을 바탕으로 썼고, 2026-12-22에 단계의 순서를 바꿨습니다.
 
 이 문서는 교안이 요구하는 산출물에 없습니다.
 
-1단계의 설계가 뒤 단계를 막지 않게 하려고 둔 문서입니다. 뒤 단계는 윤곽만 적었습니다.
-
-## 어디까지 자세히 쓰나
-
-이 저장소의 문서는 1단계만 끝까지 풀어 썼습니다. 이유는 셋입니다.
-
-- 수업이 2026-11-30까지 다룬 것은 기구학, MuJoCo, ROS 2, URDF, 하드웨어, 칼만 필터, 그리고 비전의 앞부분입니다. 집게, 주행, 지도는 아직 다루지 않았습니다.
-- 프로젝트의 문서는 한 가지 작업의 숫자를 요구합니다. 2일차 교안도 로봇이 일 전체를 맡지 않고 한 단계를 맡아야 범위 안에서 끝난다고 합니다.
-- 시간이 짧습니다. 1일차부터 5일차까지를 따라잡는 것이 먼저입니다.
-
-이 선택은 바뀔 수 있습니다. 2단계부터 시작하려면 개념 설계에서 이동식 플랫폼 후보를 비교하고 요구사항을 다시 씁니다.
+개발하는 순서를 정하고, 1단계의 설계가 뒤 단계를 막지 않게 하려고 둔 문서입니다.
 
 ## 단계
 
-| 단계 | 희망 구현 | 더해지는 것 | 필요한 것 |
+| 단계 | 희망 구현 | 더해지는 것 | 앞에서 받는 것 |
 | --- | --- | --- | --- |
-| 1 | "책상 위에 robot arm을 놔두고 있으면 자동으로 물건 정리 (Pick and Place)" | 물건 찾기, 집고 놓기, 상태 머신, 판정 | 3장 기구학, 4장 MuJoCo. 교재 9장 비전. [원고 15장 매니퓰레이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)과 [21장 책상 정리](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md) |
-| 2 | "바퀴 장착 (3륜, 4륜, 무한궤도 등), 바퀴가 끼어서 움직이지 못 하면 robot arm으로 지형 극복 - 벽 밀기 등" | 이동 바닥, 주행, 끼임 알아차리기, 팔로 밀어 벗어나기 | [원고 14장 내비게이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md). [14.1절이 차동 구동](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#141-차동-구동-바퀴-두-개로-움직이는-법)을, [14.7절이 막혔을 때의 복구 행동](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#147-막혔을-때-도착-판정과-복구-행동)을 다룹니다. 4장 18차시의 팔로 상자 밀기 |
-| 3-1 | "집에 풀어놓으면 자동으로 신발장 정리" | 집 안 지도와 위치 찾기, 바닥의 물건 집기, 선반에 놓기 | [원고 11장 SLAM](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/11-slam.md), [13장 경로 계획](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/13-path-planning.md), [14장 내비게이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md). 예시안 C(바닥 물건 줍기)와 예시안 A(선반에 놓기) |
-| 3-2 | "심부름 기능 - 리모컨을 사람에게 가져다 주는 task 등" | 사람 찾기, 물건 건네기, 말로 받은 지시 알아듣기 | 교재 10장 사람 자세. [원고 19장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/19-foundation-models.md) 언어 지시(수업 전) |
-| n | "빨래 정리 - 수건 접기 등" | 모양이 변하는 물건 다루기 | 아래 "알아 둘 것"을 봅니다 |
+| 1 | "책상 위에 robot arm을 놔두고 있으면 자동으로 물건 정리 (Pick and Place)"<br />"Camera 등 vision 처리 센서 필요함" | 마커로 카메라 보정, 사진에서 물건과 수납장 찾기, 집고 놓기, 상태 머신, 판정 | [Scene](scene.md)과 [판정 함수](../src/robo_cleaner/logging/judge.py) |
+| 2 | "육면체가 아닌 물체까지 capability 확장" | 물건의 종류 알아보기, 모양에 맞춘 집기, 겹쳐 쌓인 물건 | 사진으로 잰 위치와 크기, 집었는지 판별하기(1단계) |
+| 3 | "수납장 형태도 다양화 - 여러 형태 손잡이를 여닫는 기능" | 손잡이 찾기, 서랍과 문 여닫기, 서랍 안 물건 정리 | 사진으로 잰 수납장 위치(1단계), 모양에 맞춘 집기(2단계) |
+| 4 | "웹 관제 \|\| 모바일 원격제어/Push Notification" | 상태와 사건을 보는 화면, 끝과 멈춤 알림, 멀리서 정지하고 조종하기 | 사건 기록과 정지 사유(1단계) |
+| 5 | "바퀴 장착 (3륜, 4륜, 무한궤도 등), 바퀴가 끼어서 움직이지 못 하면 robot arm으로 지형 극복 - 벽 밀기 등" | 이동 바닥, 주행, 충전 위치로 복귀, 장애물 회피, 끼임 알아차리기, 팔로 밀어 벗어나기 | 카메라 보정 방법(1단계), 멀리서 보고 정지하기(4단계) |
+| 6-1 | "집에 풀어놓으면 자동으로 신발장 정리" | 집 안 지도와 위치 찾기, 바닥의 물건 집기, 선반에 놓기 | 문 여닫기(3단계), 주행(5단계) |
+| 6-2 | "심부름 기능 - 리모컨을 사람에게 가져다 주는 task 등" | 사람 찾기, 물건 건네기, 말로 받은 지시 알아듣기 | 종류 알아보기(2단계), 원격 지시(4단계), 주행(5단계) |
+| n | "빨래 정리 - 수건 접기 등" | 모양이 변하는 물건 다루기 | [팀 차터](charter.md#범위)의 범위 밖입니다 |
+
+단계 번호는 [팀 차터](charter.md#범위)의 묶음 번호와 같습니다. 묶음 0(여러 에피소드 평가와 결과 기록)은 모든 단계에서 씁니다.
+
+### 순서를 이렇게 정한 이유
+
+- **카메라가 먼저입니다.** [6일차의 집기 실험](../scripts/pick_poc.py)은 Scene 파일에 적힌 좌표로 움직입니다. 현실에서는 알 수 없는 값이라 그 위에 기능을 더해도 쓸 수 없습니다.
+- **물건을 수납장보다 먼저 다룹니다.** 손잡이도 육면체가 아닌 물건입니다. 모양에 맞춰 잡는 방법을 만든 뒤에 당기고 미는 동작을 더합니다.
+- **관제를 바퀴보다 먼저 만듭니다.** 로봇이 눈앞을 떠나기 전에 멀리서 보고 멈출 수 있어야 합니다.
+- **바퀴와 충전은 뒤로 미룹니다.** 받침이 움직이면 카메라의 자세와 작업 영역의 기준이 함께 바뀝니다. 충전 위치로 돌아갈 때도 주행이 필요합니다.
+- **집 안 정리와 심부름은 마지막입니다.** 앞 단계의 기능을 모두 씁니다.
+
+## 단계마다 먼저 확인할 것
+
+### 1단계: 카메라만으로 책상 정리
+
+지금 하고 있는 단계입니다. 남은 일은 [개발 계획](wbs.md#무엇이-끝나면-다음-작업을-시작하나)의 W01–W10입니다.
+
+- 카메라로 잰 위치로 빨간 블록 한 개를 집는 것까지 [확인했습니다](vision.md).
+- 물건의 종류는 색으로 나눕니다.
+- 참고할 교재는 3장 기구학, 4장 MuJoCo, [원고 9장 비전](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/09-robot-vision.md), [15장 매니퓰레이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md), [21장 책상 정리](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md)입니다.
+
+### 2단계: 육면체가 아닌 물건
+
+**종류 알아보기.** 1단계는 색으로 나눴습니다. 이제 종류와 위치를 따로 구합니다. 검출기는 사진에서 무엇이 어디쯤 있는지만 알려 주고, 위치와 방향은 [1단계의 방법](vision.md)으로 잽니다.
+
+- COCO로 학습한 검출기는 이름 80가지만 압니다. 컵, 병, 그릇, 가위, 리모컨과 책은 있고 블록, 상자, 펜, 지우개, 서랍과 손잡이는 없습니다. 지금의 Scene 사진에서는 블록을 하나도 찾지 못했습니다.
+- **바로 위에서 내려다보면 종류를 잘 맞히지 못합니다.** 3차원으로 스캔한 물건 20개를 책상에 하나씩 놓고 같은 검출기(YOLOX-s)로 시험했습니다. 30° 높이에서 비스듬히 보면 77%, 바로 위에서 보면 34%를 맞혔습니다. 바로 위에서 본 병은 모두 원반(frisbee)이라고 답했습니다. 종류를 알아보는 카메라는 비스듬히 답니다.
+- 블록이나 손잡이까지 찾게 하려면 조명과 색을 바꾼 시뮬레이션 사진으로 검출기를 다시 학습합니다([원고 20장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/20-sim2real.md)).
+- 이 저장소는 공개되어 있습니다. Ultralytics의 YOLO는 AGPL-3.0이고 [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)는 Apache-2.0이므로 고르기 전에 라이선스를 확인합니다.
+
+**모양에 맞춰 집기.** 위에서 아래로 집는 지금의 자세 그대로 어디까지 되는지 미리 시험했습니다. 위치를 ±5mm, 방향을 ±10° 틀리게 주고 모양마다 27번씩 집었습니다.
+
+| 모양 | 집힌 크기 | 집히지 않은 크기 |
+| --- | --- | --- |
+| 세운 원기둥 | 지름 30–60mm | 80mm |
+| 누운 원기둥 | 지름 20–60mm | 10mm 이하(연필, 펜) |
+| 공 | 지름 30–70mm | 20mm 이하는 절반만 |
+| 컵 | 테두리를 집으면 지름 70mm도 | 지름 80mm가 넘는 몸통 |
+| 납작한 물건 | 폭 30mm 이하이면 두께 8mm부터 | 두께 6mm 이하(자, 카드) |
+
+- 병처럼 높이가 80mm를 넘는 물건은 집게를 기울여야 집습니다. 기울이는 각은 3단계에서 함께 더합니다.
+- 공과 원기둥은 MuJoCo의 접촉 설정(`condim`)을 바꾸지 않으면 책상에서 굴러떨어집니다.
+- 겹쳐 쌓인 물건은 위에 있는 것부터 집습니다. 깊이로 어느 것이 위인지 알 수 있습니다.
+- [원고 15.3절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md#153-잡는-자세-고르기)의 잡는 자세 고르기와 [9.8절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/09-robot-vision.md#98-신경망-검출기는-이-장면을-알아볼까)의 신경망 검출기를 참고합니다.
+
+### 3단계: 여러 형태의 수납장과 손잡이
+
+지금의 팔로 서랍을 열 수 있는지 미리 시험했습니다. 위치를 아는 조건에서 서랍을 115mm 열고, 빨간 블록을 넣고, 다시 닫는 데 15.9초가 걸렸습니다.
+
+| 순서 | 여는 것 | 손잡이와 잡는 방법 |
+| --- | --- | --- |
+| 1 | 서랍 | 가로 막대. 집게를 아래로 향한 채 위에서 잡습니다 |
+| 2 | 서랍, 들어 올리는 뚜껑 | 판의 위쪽 가장자리, 둥근 꼭지 |
+| 3 | 높은 수납장의 서랍 | 앞에서 잡습니다. 집게를 45° 기울이는 동작이 필요합니다 |
+| 4 | 옆으로 여는 문 | 가로 막대를 위에서 잡습니다. 문을 따라 손목이 돕니다 |
+| 5 | 뒤쪽에 경첩이 있는 뚜껑, 눌러서 돌리는 손잡이 | 두 번에 나눠 여는 동작이 필요합니다 |
+
+- **집게를 수평으로 눕혀 당기는 방법은 쓰지 않습니다.** 팔의 관절이 다섯 개라 누운 집게는 늘 팔의 축에서 바깥쪽을 향합니다. 당기는 구간도 대부분 [R-05](requirements.md)의 반경 0.30m 밖입니다.
+- 손잡이 막대는 판에서 35mm 이상 띄웁니다. 그래야 집게의 턱이 뒤로 들어갑니다.
+- 위에서 내려다보는 카메라에는 서랍의 앞면이 보이지 않습니다. 손잡이를 찾으려면 옆에서 보는 카메라나 손목 카메라가 필요합니다.
+- 120초는 이미 물건 네 개에 모두 배분했습니다. 서랍을 여닫는 10초를 더하려면 [R-03](requirements.md)을 다시 정해야 합니다.
+- 경첩과 미끄럼 관절은 [4장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/04-mujoco-basics.md)에, 힘을 재며 움직이는 방법은 [원고 15.6절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md#156-힘-제어-맛보기-부드럽게-내려놓기)에 있습니다. 로봇이 서랍이나 문을 여는 예제는 교재에 없습니다.
+
+시험에 쓴 코드는 저장소에 넣지 않았습니다. 이 단계를 시작할 때 다시 확인합니다.
+
+### 4단계: 웹 관제, 모바일 원격제어와 알림
+
+웹 페이지 하나를 PC와 휴대폰에서 함께 엽니다. 휴대폰 앱은 따로 만들지 않습니다. 위험이 작은 것부터 하나씩 더합니다.
+
+| 순서 | 할 일 | 먼저 필요한 것 |
+| --- | --- | --- |
+| 1 | 보기만 하는 화면.<br />마지막 사진, 상태, 사건과 사유 | W05의 한 물건 실행과 사건 기록 |
+| 2 | 에피소드가 끝나거나 멈추면 휴대폰으로 알림 | 위와 같음 |
+| 3 | 정지 | W06의 한 에피소드 |
+| 4 | 다음에 옮길 물건 고르기 | 끊기지 않는 추적 이름(U-05).<br />닿지 않는 물건을 골랐을 때의 규칙 |
+| 5 | 팔을 조금씩 직접 움직이기 | 3단계의 여닫기 |
+
+- 시뮬레이션은 실제보다 수십 배 빨리 끝납니다. 사람이 보거나 끼어들려면 [실제 시간에 맞춰 진행하는 방법](architecture.md#정하지-못한-것)부터 정합니다.
+- 화면의 단추는 비상 정지가 아닙니다. 비상 정지는 소프트웨어와 상관없이 전원을 끊어야 합니다.
+- [S-03](risk.md)은 휴대폰 연결이 끊긴 것을 알아채지 못합니다. 직접 움직일 때는 제한 시간을 따로 두고, 시간이 지나면 단추를 다시 눌러야 움직이게 합니다.
+- 휴대폰 브라우저의 푸시 알림에는 HTTPS가 필요해서 집 안 주소(`http://192.168.…`)로는 받을 수 없습니다. 아이폰은 [홈 화면에 추가한 웹 앱](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)에서만 받습니다. 알림만 필요하면 [ntfy](https://docs.ntfy.sh/install/) 서버를 PC에 띄우는 편이 간단합니다.
+- 교재에는 웹 화면과 푸시 알림 예제가 없습니다.
+
+### 5단계: 바퀴와 충전
+
+- 개념 설계에서 이동식 플랫폼 후보를 비교하고 요구사항을 다시 씁니다.
+- 책상 위에 고정한 카메라는 로봇을 따라가지 못합니다. 로봇에 단 카메라로 1단계의 보정을 다시 합니다.
+- [원고 14장 내비게이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md)을 참고합니다. [14.1절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#141-차동-구동-바퀴-두-개로-움직이는-법)이 차동 구동을, [14.7절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#147-막혔을-때-도착-판정과-복구-행동)이 막혔을 때의 복구 행동을 다룹니다. 팔로 상자를 미는 예제는 4장 18차시에 있습니다.
+
+### 6단계: 집 안 정리와 심부름
+
+- 신발장 정리에는 [원고 11장 SLAM](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/11-slam.md), [13장 경로 계획](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/13-path-planning.md), [14장 내비게이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md)과 예시안 C(바닥 물건 줍기), 예시안 A(선반에 놓기)를 참고합니다.
+- 심부름에는 [원고 10장 사람 자세](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/10-human-pose.md)와 [19장 언어 지시](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/19-foundation-models.md)를 참고합니다.
+
+## 어디까지 자세히 쓰나
+
+이 저장소의 문서는 1단계만 끝까지 풀어 썼습니다. 이유는 둘입니다.
+
+- 프로젝트의 문서는 한 가지 작업의 숫자를 요구합니다. 2일차 교안도 로봇이 일 전체를 맡지 않고 한 단계를 맡아야 범위 안에서 끝난다고 합니다.
+- 시간이 짧습니다. 남은 11–16일차는 1단계를 통합하고 평가해 v1.0을 내고 운영 문서를 쓰는 데 씁니다.
+
+2단계부터는 시작할 때마다 요구사항을 다시 씁니다. 지금의 R-01은 색으로 물건을 세고 R-07은 파란 블록을 가리킵니다.
 
 ## 1단계에서 미리 해 둔 것
 
-- 물건 위치를 월드 좌표계 기준으로 주고받습니다. 받침이 움직여도 인터페이스가 그대로입니다.
+- 물건과 수납장의 위치를 월드 좌표계 기준으로 주고받습니다. 받침이 움직여도 인터페이스가 그대로입니다.
 - 상태 머신은 작업 목표와 대기 자세 복귀를 요청하고, 팔 관절 각도 계산은 `arm`에 맡깁니다.
 - 이동 바닥의 자리를 속도 명령(`cmd_vel`)으로 남겨 두었습니다.
-- 팔을 편 채로는 이동하지 않는다는 규칙을 2단계 몫으로 적어 두었습니다.
+- 팔을 편 채로는 이동하지 않는다는 규칙을 5단계 몫으로 적어 두었습니다.
 
-자세한 내용은 architecture.md의 "뒤 단계를 막지 않으려고 고른 것" 절에 있습니다.
+자세한 내용은 [시스템 구조](architecture.md#뒤-단계를-막지-않으려고-고른-것)에 있습니다.
 
 ## 알아 둘 것
 
-- **바퀴의 형식(2단계)**
+- **바퀴의 형식(5단계)**
   - 3륜, 4륜, 무한궤도를 고르는 일은 5일차의 개념 설계와 같은 방법으로 합니다.
   - 후보를 두세 개 놓고 요구사항으로 비교합니다.
   - 5일차 교안 16쪽은 통로 순찰 로봇의 후보로 차동 바퀴, 메카넘 휠, 사족 보행을 듭니다.
   - 교재 원고에는 차동 구동 로봇이 있고([14.1절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#141-차동-구동-바퀴-두-개로-움직이는-법)), 메카넘 휠은 14장에 한 번 나오며, 무한궤도는 나오지 않습니다.
   - 주제 선정 가이드라인은 하드웨어가 핵심인 주제를 피하라고 합니다. MuJoCo만으로는 검증되지 않기 때문입니다. 바퀴의 형식이 주제의 중심이 되면 이 경고에 걸립니다.
-- **신발과 리모컨(3단계)**
+- **신발과 리모컨(6단계)**
   - 비교한 제품([Roborock Saros Z70](https://us.roborock.com/pages/roborock-saros-z70))의 제조사 페이지는 샌들을 현관 깔개 쪽으로 옮긴다고 안내하고 있습니다.
   - 해당 제품이 드는 무게는 300 g까지입니다. 3일차 교안 7쪽은 이 숫자의 근거를 설계 제약(얇은 몸을 유지해야 해서 팔이 작다)으로 취급하고 있습니다.
 - **수건 접기(n단계)**
   - 주제 선정 가이드라인은 천과 액체 다루기를 연구 수준의 주제로 꼽고 피하라고 합니다. 제조사 페이지에 수건은 집어 옮기는 물건으로만 나옵니다.
   - [원고 21.9절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#219-더-나아가기-바꿔-볼-곳)은 모양이 제각각인 물건에는 집는 자세의 규칙이 맞지 않으므로 모방 학습([원고 18장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/18-imitation-learning.md))을 써 보라고 합니다.
 - **난이도**: 주제 선정 가이드라인의 눈금으로
-  - 1단계는 L2(감지 후 반응)입니다.
-  - 뒤 단계로 갈수록 L3(학습)에 가까워집니다.
+  - Scene 파일의 좌표로 움직인 6일차 실험은 L1(정해진 동작)이고, 카메라로 보고 움직이는 1단계는 L2(감지 후 반응)입니다.
+  - 2단계의 검출기와 모양에 맞춘 집기는 L3(학습)에 가깝습니다. 5단계의 장애물 회피와 경로 계획은 L2입니다.

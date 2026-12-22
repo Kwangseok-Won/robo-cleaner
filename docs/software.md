@@ -1,6 +1,6 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 9일차 · 개발 작성 · 팀 전원 검토 · 상태 검토 · v1.0 · 관련 R-01–R-07
+03 Design ⑦⑨ · D06 갱신 · 10일차 개정 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.1 · 관련 R-01–R-07
 
 [시스템 구조](architecture.md) · [전이표](behavior.md#상태-전이-테이블) · [테스트 목록](tests.md) · [개발 기준](wbs.md#개발-기준)
 
@@ -23,9 +23,9 @@
 | --- | --- | --- | --- |
 | Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 에피소드 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 Scene](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
 | 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상, 깊이(m), 카메라 정보 | [센서 설계](sensors.md) |
-| 인식과 추적 | `perception.py`<br />`detect(frame, camera_pose)`<br />`track(previous, detections)` | ① 영상·카메라 정보와 자세 → 색, 중심과 크기(m), 긴 변의 방향(rad)<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [D08](risk.md) |
+| 인식과 추적 | `perception.py`<br />`detect(frame, desk_markers)`<br />`track(previous, detections)` | ① 영상·카메라 정보와 보정할 때 잰 책상 마커의 자리(m) → 카메라의 자세를 구한 뒤 물건의 색, 중심과 크기(m), 긴 변의 방향(rad), 수납장의 색과 중심(m). 마커가 모자라면 실패<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [D08](risk.md) |
 | 상태 머신 | `fsm.py`<br />`next_state(state, history, observation, elapsed)` | 현재 상태·시도 이력,<br />① 응답·② 목록·④ 결과·⑧ 정지 알림·⑧ 종료 응답(처리 여부와 사유) 중 도착한 관측,<br />경과 시간(s)과 응답 대기 시간 초과 여부<br />→ 다음 상태, 갱신한 이력, 촬영·작업·복귀·정지·종료 중 필요한 동작과 ⑨ 사건 | [동작 설계](behavior.md) |
-| 경로 선택 | `arm.py`<br />`plan(goal, objects, joints)` | ③ 작업 목표와 주변 물건 목록 또는 복귀 지시, ⑦ 관절 상태 → 관절 경로(rad) 또는 거절 사유<br />작업 목표에는 추적 이름, 목표 위치(m), 턱 방향과 집게 각(rad), 놓을 때의 손끝 위치(m)와 턱 방향(rad)을 담습니다. | [기구 설계](mechanism.md) · [턱 방향](behavior.md#어느-변을-잡을까) |
+| 경로 선택 | `arm.py`<br />`plan(goal, objects, joints)` | ③ 작업 목표와 주변 물건·수납장 목록 또는 복귀 지시, ⑦ 관절 상태 → 관절 경로(rad) 또는 거절 사유<br />작업 목표에는 추적 이름, 목표 위치(m), 턱 방향과 집게 각(rad), 놓을 때의 손끝 위치(m)와 턱 방향(rad)을 담습니다. | [기구 설계](mechanism.md) · [턱 방향](behavior.md#어느-변을-잡을까) |
 | 이동과 집기 | `arm.py`<br />`control(path, joints, limits)` | 경로, ⑦ 관절 상태와 속도 한계(rad/s) → ⑤ 시각(s)과 목표각(rad), ④ 남은 거리(m)·도착 여부·집기 상태와 중단 사유 | [구동 검토](drive.md) · [센서 설계](sensors.md) |
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 대기·정지 판정 | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
 | 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 실제 중심(m)과 회전(단위 쿼터니언) → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |

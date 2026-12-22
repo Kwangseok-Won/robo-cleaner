@@ -1,12 +1,12 @@
 # D06 시스템 구조 · 책상 정리 로봇팔
 
-D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 검토 · v1.0 · 관련 R-01–R-07
+D06 · 10일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v1.1 · 관련 R-01–R-07
 
 [요구사항 D03](requirements.md) · [소프트웨어 구조](software.md) · [테스트 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](behavior.md) · [안전 개념 D08](risk.md)
 
-**물건을 고를 때는 사진을 쓰고, 한 에피소드의 결과를 판정할 때는 Scene의 실제 좌표를 씁니다.**
+**물건과 수납장의 위치는 사진으로 구합니다. Scene의 실제 좌표는 한 에피소드의 결과를 판정할 때만 씁니다.**
 
-[Scene](../scenes/desk_v0.xml), [알려진 좌표에서 한 블록을 옮긴 실험](../scripts/pick_poc.py), [판정 함수](../src/robo_cleaner/logging/judge.py)는 이미 있습니다.
+[Scene](../scenes/desk_v0.xml), [알려진 좌표](../scripts/pick_poc.py)와 [카메라가 구한 좌표](vision.md)로 한 블록을 옮긴 실험, [판정 함수](../src/robo_cleaner/logging/judge.py)는 이미 있습니다.
 
 카메라로 물건을 골라 한 에피소드를 끝내는 제어기와 ROS 2 노드 여섯 개는 설계 단계입니다.
 
@@ -59,6 +59,7 @@ flowchart TD
   - `simulator`는 처리 여부와 사유를 `task`에 응답하고, 사진은 별도 토픽으로 `perception`에 보냅니다.
 - 영상을 받는 `perception`이 컬러·깊이·카메라 정보의 시각이 모두 같은지 검사합니다.
   - 하나라도 빠지거나 시각이 어긋나면 오류를 기록하고 그 촬영의 ② 목록을 발행하지 않습니다.
+  - 책상 마커가 모자라 카메라의 자세를 구하지 못한 때도 같습니다.
   - 정상 목록에는 촬영 시각을 그대로 붙입니다. 물건이 하나도 보이지 않아도 빈 목록을 발행합니다.
 - 한 번에 한 건만 요청하고, `task`는 성공 응답과 새 목록을 모두 받은 뒤 선택합니다.
   - 앞선 촬영의 목록이나 시각이 서로 다른 영상은 쓰지 않습니다.
@@ -80,8 +81,8 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
 | 번호 | 보내는 쪽 → 받는 쪽 | 데이터 | 형식·단위 | 언제 | 관련 R 코드 |
 | --- | --- | --- | --- | --- | --- |
 | ① | 상태 머신 → 센서 → 상태 머신 | 촬영 요청과 응답 | 요청은 빈 값, 응답은 처리 여부와 사유 | 빈손으로 대기 자세에 도착했을 때 | R-01 |
-| ① | 센서 → 인식(Perception) | 컬러 사진, 깊이 사진, 카메라 정보와 촬영 시각 | RGB 배열(높이×너비×3), 깊이 m, 시각 s | 촬영할 때 | R-01 |
-| ② | 인식 → 상태 머신 | 촬영 시각과 물건 목록(식별 실패 시 해당 추적 이름은 빈 문자열) | 시각 s, 물건별 추적 이름·색·중심(x·y·z)·크기 m·긴 변의 방향 rad | 찾기가 끝날 때 | R-01, R-07 |
+| ① | 센서 → 인식(Perception) | 컬러 사진, 깊이 사진, 카메라 정보(초점 거리와 영상 중심)와 촬영 시각.<br />카메라의 자세는 보내지 않습니다 | RGB 배열(높이×너비×3), 깊이 m, 시각 s | 촬영할 때 | R-01 |
+| ② | 인식 → 상태 머신 | 촬영 시각과 물건 목록(식별 실패 시 해당 추적 이름은 빈 문자열), 수납장 목록 | 시각 s, 물건별 추적 이름·색·중심(x·y·z)·크기 m·긴 변의 방향 rad,<br />수납장별 색·중심(x·y·z) m | 찾기가 끝날 때 | R-01, R-07 |
 | ③ | 상태 머신 → 이동·그리퍼 | 작업 목표와 ②의 관측 목록 또는 촬영 대기 자세 복귀 | 대기 여부,<br />x·y·z m, 턱 방향 yaw rad, 그리퍼 각도 rad, 관측 목록과 대상 이름,<br />놓을 때의 손끝 위치(m)와 턱 방향(rad) | 작업·복귀 요청 시 | R-01, R-03, R-05, R-07 |
 | ③ | 상태 머신 → 이동·그리퍼 | 지금 진행 중인 목표의 취소 요청 | 수락한 목표의 식별자(Goal UUID)로 취소 API 호출 | 진행 중에 정지할 때 | R-03, R-05 |
 | ④ | 이동·그리퍼 → 상태 머신 | 남은 거리, 도착 여부, 집기 상태와 중단 사유 | 거리 m, 액션 상태, 쥠·빈손·불명, 사유 코드 | 진행 중 거리 알림, 종료 시 결과 | R-04, R-05 |
@@ -117,7 +118,7 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
 | 노드 | 감싸는 모듈 | 하는 일 | 수업 코드의 본보기 | 지금 |
 | --- | --- | --- | --- | --- |
 | `simulator` | 센서, MuJoCo Scene | MuJoCo의 데이터(`MjData`)를 혼자 가지고 `mj_step`도 혼자 부릅니다.<br />joint 커맨드를 받아 제어 주기만큼 진행하고, 시각과 joint 상태를 알립니다.<br />요청을 받으면 사진을 찍어 보냅니다.<br />블록의 진짜 위치도 알립니다 | `시뮬레이터노드.py`(노드 이름도 `simulator`) | 설계만 있습니다 |
-| `perception` | 인식 | 사진을 받아 물건 목록을 보냅니다.<br />받은 사진의 시각을 그대로 적습니다 | `센서노드.py`(받은 머리말을 그대로 복사해 보냅니다) | 설계만 있습니다 |
+| `perception` | 인식 | 사진의 책상 마커로 카메라의 자세를 구하고, 물건과 수납장의 목록을 보냅니다.<br />받은 사진의 시각을 그대로 적습니다 | `센서노드.py`(받은 머리말을 그대로 복사해 보냅니다) | 설계만 있습니다 |
 | `task` | 상태 머신 | 물건 목록을 받아 다음 손끝 목표를 액션으로 보냅니다.<br />에피소드의 시간 한도를 봅니다 | `판단노드.py`(판단 자리), `이동클라이언트.py`(액션 클라이언트) | 설계만 있습니다 |
 | `arm` | 이동·그리퍼 | 액션 서버입니다.<br />손끝 목표를 받아 joint 커맨드를 매 주기 보내고, 남은 거리를 중간에 알리고, 끝나면 결과를 돌려줍니다 | `이동서버.py`(액션 서버, 목표 검사, 취소) | 설계만 있습니다 |
 | `episode_judge` | 판정 | 블록의 실제 위치를 모읍니다.<br />에피소드가 끝나면 입력을 검증하고 `judge_episode()`를 부릅니다 | 없습니다.<br />진짜 값을 듣는 자리는 `센서노드.py`가 `true_position`을 듣는 것과 같습니다 | 설계만 있습니다 |
@@ -140,7 +141,7 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
 | ⑤ | `joint_command` | 토픽 | `sensor_msgs/msg/JointState` | `arm` → `simulator` | 틀만 있습니다.<br />`판단노드.py`의 `cmd_vel`(받은 시각을 그대로 적어 보냅니다).<br />joint 커맨드 토픽은 수업 코드에 없습니다 |
 | ① | `capture` | 서비스 | `std_srvs/srv/Trigger` | 요청 `task` → `simulator`<br />응답 `simulator` → `task` | 틀만 있습니다.<br />`모터서버.py`와 `모터스위치.py`(`std_srvs/srv/SetBool`) |
 | ① | `camera/top/image_raw`,<br />`camera/top/depth`,<br />`camera/top/camera_info` | 토픽 | `sensor_msgs/msg/Image` 둘, `sensor_msgs/msg/CameraInfo` | `simulator` → `perception` | 없습니다 |
-| ① | `/tf_static`의 `world` → `camera_top` | tf2 정적 변환 | `tf2_msgs/msg/TFMessage`(안에 `geometry_msgs/msg/TransformStamped`) | `simulator` → `perception` | 있습니다.<br />6장 27차시의 `b16_static_camera.py` |
+| ② | `/tf`의 `world` → `camera_top`<br />(마커로 구한 카메라의 자세) | tf2 변환 | `tf2_msgs/msg/TFMessage`(안에 `geometry_msgs/msg/TransformStamped`) | `perception` → 화면 표시와 기록 | 틀만 있습니다.<br />6장 27차시의 동적 변환 |
 | ② | `objects` | 토픽 | `vision_msgs/msg/Detection3DArray` | `perception` → `task` | 틀만 있습니다.<br />`센서노드.py`. 이 타입은 수업 코드에 없습니다 |
 | ③, ④ | `move_arm` | 액션 | `robo_cleaner_interfaces/action/MoveArm`(새로 만듭니다) | ③ `task` → `arm`<br />④ `arm` → `task` | 있습니다.<br />`인터페이스패키지.sh`의 `MoveTo.action`, `이동서버.py`, `이동클라이언트.py`, `b19_action.sh` |
 | ⑧ | `/tf`의 `world` → `truth/<블록 이름>` | tf2 변환 | `tf2_msgs/msg/TFMessage`(안에 `geometry_msgs/msg/TransformStamped`) | `simulator` → `episode_judge` | 틀만 있습니다.<br />6장 27차시의 동적 변환과 `tf도구.py`의 `변환` |
@@ -170,6 +171,7 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
   - 그 안의 `control_msgs/msg/JointCommand`도 joint 커맨드에 맞는 꼴이지만 기본 이미지에는 없습니다. `MoveArm`을 만들 때 다시 봅니다.
 
 - **`objects`.** 물건마다 추적 이름, 종류, 포즈, 크기가 필요합니다.
+  - 수납장도 같은 목록에 담습니다. 종류를 `bin_red`, `bin_green`으로 적고 추적 이름도 같게 둡니다(잠정).
   - 탐지한 물건이 없으면 빈 목록을 보냅니다.
   - 물건을 찾았지만 이전 관측과의 대응이 모호하면 해당 물건의 [`Detection3D.id`](https://docs.ros.org/en/lyrical/p/vision_msgs/msg/Detection3D.html)를 빈 문자열로 보냅니다(잠정).
   - `task`는 추적 이름이 비어 있으면 [상태 전이 테이블 15행 또는 20행](behavior.md#상태-전이-테이블)에 따라 정지합니다.
@@ -189,7 +191,7 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
 | 목표 | `yaw` | float64 | 턱이 벌어지는 방향, rad.<br />작업 목표에서는 손끝이 아래를 봅니다 |
 | 목표 | `place_x`, `place_y`, `place_z`, `place_yaw` | float64 | 선택한 빈자리에 놓을 때의 손끝 위치(m)와 턱 방향(rad). `world` 기준, 잠정 |
 | 목표 | `gripper` | float64 | 그리퍼 joint의 목표 각도, rad.<br />-0.1745부터 1.7453까지 |
-| 목표 | `objects`, `target_id` | vision_msgs/Detection3DArray, string | ②의 물건 목록과 고른 물건의 추적 이름.<br />파랑 등 주변 물건과의 간섭을 확인합니다 |
+| 목표 | `objects`, `target_id` | vision_msgs/Detection3DArray, string | ②의 물건·수납장 목록과 고른 물건의 추적 이름.<br />파랑 등 주변 물건, 수납장 벽과의 간섭을 확인합니다 |
 | 결과(result) | `error` | float64 | 끝났을 때 목표까지 남은 거리, m |
 | 결과 | `holding_known`, `holding` | bool 둘 | 첫 값이 참인 경우에만 둘째 값으로 쥠과 빈손을 구별합니다 |
 | 결과 | `stop_reason` | string | 정상 도착은 빈 문자열입니다.<br />영역 이탈은 `out_of_bounds`, 운반 중 놓침은 `lost_grip`, 취소는 `canceled`로 구분합니다 |
@@ -268,13 +270,13 @@ SO-101은 집게를 제외한 팔 관절이 5개라서 손끝이 아래를 보�
   - 수업의 `이동서버.py`는 `MultiThreadedExecutor`로 돌고, 5장 22차시는 콜백 그룹을 나누지 않으면 효과가 없다고 적습니다.
 
 - **좌표계.** `robot_state_publisher`(6장 26차시)는 URDF가 있어야 합니다. Menagerie의 SO-101 폴더에는 MJCF만 있습니다.
-  - 1단계에서는 띄우지 않고, `world`와 `camera_top`과 `truth/<블록 이름>`만 tf2로 알립니다. 받침이 움직이는 2단계에서 다시 봅니다.
+  - 1단계에서는 띄우지 않습니다. `perception`이 마커로 구한 `camera_top`을, `simulator`가 판정용 `truth/<블록 이름>`을 tf2로 알립니다. 받침이 움직이는 [바퀴 단계](roadmap.md#단계)에서 다시 봅니다.
 
 ### 판정과 기록이 듣는 법
 
 - **판정.** `simulator`는 블록 다섯 개의 진짜 위치를 tf2로 알립니다.
   - 좌표계 이름은 `truth/block_red_0`처럼 `truth/`로 시작합니다.
-  - `episode_judge`만 이 이름을 봅니다. `perception`과 `task`는 보지 않기로 합니다.
+  - `episode_judge`만 이 이름을 봅니다. `perception`, `task`, `arm`은 보지 않기로 합니다.
   - 수업의 점 로봇에서 판단 노드가 `true_position`을 듣지 않는 것과 같은 약속입니다.
 
 - **낙하(T-03).** `episode_judge`는 처음 위치를 저장하고 물리 스텝마다 블록 5개의 위치를 확인합니다.
@@ -370,9 +372,14 @@ SO-101은 집게를 제외한 팔 관절이 5개라서 손끝이 아래를 보�
   - 바퀴를 달면 팔 받침이 움직이므로, 받침 기준 위치는 tf2로 바꿉니다(6장 27차시).
 - 상태 머신은 작업 목표와 대기 자세 복귀를 요청하고, 팔 관절 각도 계산은 `arm`에 맡깁니다.
   - [교재 원고 21.8절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기)도 인지와 판단은 그대로 쓴다고 적습니다.
+- 물건의 종류와 크기, 수납장의 자리는 ②로만 전합니다.
+  - 종류를 색 대신 검출기로 알아내도 상태 머신은 같은 꼴의 목록을 받습니다.
+  - 서랍을 다룰 때는 손잡이의 자리와 열린 정도를 담을 칸을 더합니다.
+- 뒤에 만들 웹 화면과 알림은 ⑨의 사건과 정지 사유를 읽습니다.
 - 이동 바닥의 자리는 속도 명령 `cmd_vel`(`geometry_msgs/msg/TwistStamped`, v m/s, ω rad/s)로 남겨 두었습니다.
   - 5장 23차시의 점 로봇이 쓰는 토픽이고, 예시문 B의 인터페이스 표와 같은 형식입니다.
 - 바퀴를 달면 안전 개념에 예시문 C의 줄을 더합니다.
   - 팔을 편 채 이동하지 않고, 이동 명령 전에 팔이 접혔는지 확인합니다.
-- 실물 SO-101로 옮길 때는 `simulator` 자리에 서보 드라이버 노드를 끼우고 `use_sim_time`을 끕니다.
+- 실물 SO-101로 옮길 때는 `simulator` 자리에 서보 드라이버와 카메라 노드를 끼우고 `use_sim_time`을 끕니다.
+  - 카메라의 자세는 시뮬레이션에서도 마커로 구하므로 `perception`은 그대로 씁니다.
   - [교재 원고 21.8절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기)은 관절 각도의 영점과 방향을 보정으로 맞춰야 한다고 적습니다.

@@ -81,6 +81,7 @@ uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S 
 [구조 대응표](docs/structure.md)가 파일마다 층과 폴더를 정합니다. 10일차 교안의 표준 구조를 따릅니다.
 
 - 새 모듈은 `src/robo_cleaner/`의 층 폴더에 둡니다. 층을 건너뛰지 않습니다. 감지는 행동을 부르지 않고 판단만 행동을 부릅니다. `mujoco`는 `io/`에서만 가져옵니다. 예외는 [층 규칙](docs/structure.md#층-규칙)에 있습니다.
+- 물건, 수납장, 카메라의 위치는 사진에서 구합니다. 제어 쪽 코드는 시뮬레이터의 실제 좌표나 Scene 파일에 적힌 위치를 읽지 않습니다. 팔의 치수와 작업 영역처럼 실물에서도 미리 알 수 있는 값만 모델과 설정 파일에서 읽습니다. [카메라 실험](docs/vision.md)이 본보기입니다.
 - 크기, 속도, 거리, 시간은 `config/robo_cleaner.toml`에서 읽고 코드에 쓰지 않습니다. 값을 바꾸면 근거 문서와 함께 고칩니다.
 - 모듈마다 QA의 테스트, `docs/spec/`의 명세, 사람의 검토, 코드, pytest, 명세로 점검하는 순서를 지킵니다. 명세는 [양식](docs/spec/_template.md)을 복사해 쓰고, 승인받기 전에는 그 모듈의 코드를 쓰지 않습니다.
 - 모듈을 구현하는 동안 `tests/`를 고치지 않습니다. 빠진 테스트는 명세에 적어 QA에게 알립니다.
@@ -106,7 +107,11 @@ uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
+uv run --locked python scripts/find_blocks.py
+uv run --locked python scripts/pick_by_camera.py
 ```
+
+마지막 두 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
 
 Scene 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
