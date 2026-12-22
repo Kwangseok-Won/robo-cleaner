@@ -23,7 +23,7 @@ bash scripts/docker.sh check
 
 빌드하면 `robo-cleaner:lyrical` 태그가 새 이미지를 가리킵니다. 다른 버전의 이미지가 같은 태그를 쓰고 있었다면 다시 빌드하세요. 검사할 때는 컨테이너의 외부 네트워크를 끕니다.
 
-**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 프로젝트 CLI, 판정 테스트 9개, Ruff, SO-101 파일 검증, Scene 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라](../docs/sensors.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
+**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 프로젝트 CLI, 판정 테스트 9개, Ruff, SO-101 파일 검증, Scene 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
 ### 배포 버전 v1만 실행하기
 
@@ -35,7 +35,7 @@ docker load -i robo-cleaner-lyrical.tar.gz &&
 docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 ```
 
-위 검사는 소스 저장소가 없어도 동작합니다. v1의 검사 범위는 ROS 2 준비, 프로젝트 CLI, 판정 테스트, Ruff, SO-101 모델, Scene과 렌더링까지입니다. 6·7일차의 부분 실험은 위의 `main` 빌드로 확인합니다.
+위 검사는 소스 저장소가 없어도 동작합니다. v1의 검사 범위는 ROS 2 준비, 프로젝트 CLI, 판정 테스트, Ruff, SO-101 모델, Scene과 렌더링까지입니다. 6·7·10일차의 부분 실험은 위의 `main` 빌드로 확인합니다.
 
 v1 코드를 수정하려면 이미지와 같은 배포 태그를 별도 폴더에 받으세요. 작업 내용을 커밋할 때는 먼저 작업 브랜치를 만드세요.
 

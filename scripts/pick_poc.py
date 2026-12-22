@@ -2,6 +2,8 @@
 
 This is a mechanism test with known poses. It does not test perception or a
 four-block episode. MuJoCo contacts are used for verification, not feedback.
+scripts/pick_by_camera.py runs the same motion and the same check with poses that
+come from the camera.
 """
 
 import mujoco as mj
@@ -90,35 +92,48 @@ def waypoint(model, xyz, yaw, gap):
     raise ValueError(f"IK did not converge: {xyz}")
 
 
-def plan(model):
-    # Fixed layout from desk_v0.xml. Offset toward the fixed jaw to clear the
-    # block on descent. The short axis of the red block is at -30 degrees.
-    yaw = np.deg2rad(-30)
-    x, y = np.array([0.165, -0.055]) - 0.005 * np.array([np.cos(yaw), np.sin(yaw)])
+def plan(
+    model,
+    block=(0.165, -0.055),
+    yaw=-np.pi / 6,
+    goal=(0.07, -0.17),
+    *,
+    opened=OPEN,
+    closed=CLOSED,
+    shift=0.005,
+    lift=0.48,
+):
+    """Joint targets that move a 40 mm high block. The jaws close along yaw.
+
+    The defaults are the fixed layout of desk_v0.xml, where the short axis of the red
+    block is at -30 degrees, and the jaw angles and heights of the day 6 experiment.
+    """
+    # Offset toward the fixed jaw to clear the block on descent.
+    x, y = np.asarray(block) - shift * np.array([np.cos(yaw), np.sin(yaw)])
 
     def pick(z, gap):
         return waypoint(model, [x, y, z], yaw, gap)
 
     def place(z, gap):
-        return waypoint(model, [0.07, -0.17, z], -np.pi / 2, gap)
+        return waypoint(model, [*goal, z], -np.pi / 2, gap)
 
     return [
-        ("approach", 1.0, pick(0.48, OPEN)),
-        ("descend", 0.6, pick(0.42, OPEN)),
-        ("close", 0.4, pick(0.42, CLOSED)),
-        ("hold", 0.1, pick(0.42, CLOSED)),
-        ("lift", 0.6, pick(0.48, CLOSED)),
-        ("carry", 1.2, place(0.48, CLOSED)),
-        ("lower", 0.6, place(0.431, CLOSED)),
-        ("release", 0.3, place(0.431, OPEN)),
-        ("retreat", 0.5, place(0.48, OPEN)),
-        ("settle", 0.5, place(0.48, OPEN)),
+        ("approach", 1.0, pick(lift, opened)),
+        ("descend", 0.6, pick(0.42, opened)),
+        ("close", 0.4, pick(0.42, closed)),
+        ("hold", 0.1, pick(0.42, closed)),
+        ("lift", 0.6, pick(lift, closed)),
+        ("carry", 1.2, place(lift, closed)),
+        ("lower", 0.6, place(0.431, closed)),
+        ("release", 0.3, place(0.431, opened)),
+        ("retreat", 0.5, place(lift, opened)),
+        ("settle", 0.5, place(lift, opened)),
     ]
 
 
-def touching(model, data):
+def touching(model, data, name=BLOCK):
     """Return the names of bodies and geoms touching the selected block."""
-    block = model.geom(BLOCK).id
+    block = model.geom(name).id
     bodies, geoms = set(), set()
     force = np.zeros(6)
     for i, contact in enumerate(data.contact):
@@ -133,30 +148,31 @@ def touching(model, data):
     return bodies, geoms
 
 
-def main():
-    model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
-    # IK and command interpolation below use the fixed order of the attached arm.
+def execute(model, data, targets, name=BLOCK):
+    """Drive the joint targets from the current state and check the named red block.
+
+    The check reads the true state of the simulation. It raises RuntimeError when the
+    tip leaves the workspace, a block falls, the grip is lost or the block does not rest
+    in the red bin.
+    """
+    # The commands below use the fixed order of the attached arm.
     np.testing.assert_equal(model.nu, 6)
-    for i, name in enumerate((*ARM_JOINTS, GRIPPER_JOINT)):
-        joint = model.joint(name)
+    for i, joint_name in enumerate((*ARM_JOINTS, GRIPPER_JOINT)):
+        joint = model.joint(joint_name)
         np.testing.assert_equal(joint.qposadr[0], i)
         np.testing.assert_equal(joint.dofadr[0], i)
         np.testing.assert_equal(model.actuator_trnid[i, 0], joint.id)
     steps = round(PERIOD / model.opt.timestep)
     np.testing.assert_allclose(steps * model.opt.timestep, PERIOD)
-    data = mj.MjData(model)
-    mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
-    mj.mj_forward(model, data)
-    check_workspace(model, data)
-    targets = plan(model)
+    begin = data.time
     tip = data.site(TIP).xpos
-    block = data.geom(BLOCK)
-    size = model.geom(BLOCK).size
+    block = data.geom(name)
+    size = model.geom(name).size
     blue = data.body("block_blue_0").xpos
     blue_start = blue.copy()
     blocks = [i for i in range(model.nbody) if model.body(i).name.startswith("block_")]
     if not in_workspace(tip) or len(blocks) != 5:
-        raise ValueError("Expected ready pose and five blocks of Scene v0")
+        raise ValueError("Expected a tip in the workspace and five blocks of Scene v0")
     bin_ids = np.flatnonzero(model.geom_bodyid == model.body("bin_red").id)
     np.testing.assert_allclose(
         data.geom_xmat[bin_ids], np.eye(3).reshape(1, 9).repeat(len(bin_ids), axis=0)
@@ -200,24 +216,24 @@ def main():
                 max_r = max(max_r, np.linalg.norm(tip[:2] - PAN))
                 min_z = min(min_z, tip[2])
                 if stage == "carry":
-                    bodies, _ = touching(model, data)
+                    bodies, _ = touching(model, data, name)
                     if not JAWS.issubset(bodies):
                         raise RuntimeError(f"Lost jaw contact at {data.time:.3f} s")
                     held += 1
                     bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
                     clearance = min(clearance, bottom - wall_top)
-        print(f"{stage:8}  t={data.time:.2f} s  {BLOCK}={block.xpos.round(5)} m")
+        print(f"{stage:8}  t={data.time:.2f} s  {name}={block.xpos.round(5)} m")
 
-    np.testing.assert_allclose(data.time, sum(t for _, t, _ in targets))
+    np.testing.assert_allclose(data.time - begin, sum(t for _, t, _ in targets))
     # Test the entire box footprint, floor support, release and final rest.
     floor = data.geom("bin_red_floor")
     extent = abs(block.xmat.reshape(3, 3)) @ size
     bounds = abs(block.xpos[:2] - floor.xpos[:2]) + extent[:2]
     inside = np.all(bounds <= model.geom("bin_red_floor").size[:2])
-    bodies, geoms = touching(model, data)
+    bodies, geoms = touching(model, data, name)
     placed = inside and "bin_red_floor" in geoms and not (bodies & JAWS)
     # Bound the speed of any corner by translation plus angular speed times radius.
-    velocity = data.joint(model.body(BLOCK).jntadr[0]).qvel
+    velocity = data.joint(model.body(name).jntadr[0]).qvel
     speed = np.linalg.norm(velocity[:3]) + np.linalg.norm(
         velocity[3:]
     ) * np.linalg.norm(size)
@@ -233,6 +249,15 @@ def main():
     print(f"blue drift={drift * 1000:.3f} mm, red speed bound={speed:.2e} m/s")
     if not (held and clearance > 0 and placed and speed < 0.001 and drift <= 0.005):
         raise RuntimeError("Pick or placement check failed")
+
+
+def main():
+    model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
+    data = mj.MjData(model)
+    mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
+    mj.mj_forward(model, data)
+    check_workspace(model, data)
+    execute(model, data, plan(model))
     print("PASS one-block mechanism check (known poses)")
 
 

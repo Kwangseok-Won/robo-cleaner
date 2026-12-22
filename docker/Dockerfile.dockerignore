@@ -12,6 +12,9 @@
 !scripts/pick_poc.py
 !scripts/check_drive.py
 !scripts/check_sensors.py
+!scripts/find_blocks.py
+!scripts/compare_views.py
+!scripts/pick_by_camera.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
 !tests/test_fetch_model.py
