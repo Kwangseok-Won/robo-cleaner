@@ -152,8 +152,8 @@ def execute(model, data, targets, name=BLOCK):
     """Drive the joint targets from the current state and check the named red block.
 
     The check reads the true state of the simulation. It raises RuntimeError when the
-    tip leaves the workspace, a block falls, the grip is lost or the block does not rest
-    in the red bin.
+    tip leaves the workspace, a block falls, the grip is lost, another block moves by
+    more than 5 mm or the block does not rest in the red bin.
     """
     # The commands below use the fixed order of the attached arm.
     np.testing.assert_equal(model.nu, 6)
@@ -173,6 +173,8 @@ def execute(model, data, targets, name=BLOCK):
     blocks = [i for i in range(model.nbody) if model.body(i).name.startswith("block_")]
     if not in_workspace(tip) or len(blocks) != 5:
         raise ValueError("Expected a tip in the workspace and five blocks of Scene v0")
+    others = [i for i in blocks if i != model.geom(name).bodyid[0]]
+    others_start = data.xpos[others].copy()
     bin_ids = np.flatnonzero(model.geom_bodyid == model.body("bin_red").id)
     np.testing.assert_allclose(
         data.geom_xmat[bin_ids], np.eye(3).reshape(1, 9).repeat(len(bin_ids), axis=0)
@@ -247,6 +249,8 @@ def execute(model, data, targets, name=BLOCK):
     print(f"carry: {held} steps with both jaws, above wall {clearance * 1000:.2f} mm")
     print(f"tip: min z={min_z:.5f} m, max r={max_r:.5f} m")
     print(f"blue drift={drift * 1000:.3f} mm, red speed bound={speed:.2e} m/s")
+    if np.linalg.norm(data.xpos[others] - others_start, axis=1).max() > 0.005:
+        raise RuntimeError("Pushed another block by more than 5 mm")
     if not (held and clearance > 0 and placed and speed < 0.001 and drift <= 0.005):
         raise RuntimeError("Pick or placement check failed")
 

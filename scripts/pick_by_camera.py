@@ -51,7 +51,7 @@ from pick_poc import execute, plan
 READY = np.array([0, -0.22, 0.32, 1.47, 0, 1.0])  # jaws down and open, in front
 GRASPS = {
     "day6": {},
-    "wider": {"opened": 0.70, "closed": 0.10, "shift": 0.008, "lift": 0.475},
+    "wider": {"opened": 0.70, "closed": 0.10, "shift": 0.008},
 }
 
 
@@ -127,7 +127,7 @@ def tolerance() -> None:
     along = np.array([np.cos(yaw), np.sin(yaw)])
     across = np.array([-along[1], along[0]])
     tests = {
-        "along the closing direction, mm": (range(-12, 9), along / 1000, 0),
+        "jaw direction, mm, + to the moving jaw": (range(-12, 9), along / 1000, 0),
         "across it, mm": (range(-30, 31, 6), across / 1000, 0),
         "direction of the block, deg": (range(-36, 37, 3), 0, np.deg2rad(1)),
     }
@@ -171,7 +171,7 @@ def one_layout(seed, arm, args):
         bins = find_bins(photo, poses[source])
         world.start("standby")
         result[way] = with_camera(world, arm, blocks, bins, args.grasp)
-    print(f"layout {seed}: " + ", ".join(result.values()))
+    print(f"layout {seed}: " + "; ".join(f"{w}: {end}" for w, end in result.items()))
     return result
 
 
@@ -202,7 +202,9 @@ def main() -> None:
     parser.add_argument("--first", type=int, default=0, help="seed of the first layout")
     parser.add_argument("--tag", choices=TAGS, default="apriltag")
     parser.add_argument("--grasp", choices=GRASPS, default="day6")
-    parser.add_argument("--zero", type=float, default=0.0, help="joint zero error, deg")
+    parser.add_argument(
+        "--zero", type=float, default=0.0, help="joint zero errors, std dev in deg"
+    )
     parser.add_argument(
         "--tolerance", action="store_true", help="wrong poses on purpose"
     )

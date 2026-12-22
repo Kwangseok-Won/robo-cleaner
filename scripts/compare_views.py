@@ -8,7 +8,7 @@ for less and less knowledge about the blocks:
   marker, its size only   the same marker. Its size in the picture gives the distance.
   known sizes             no marker. The outline of the coloured patch gives the place.
   unknown sizes           the outline again. The sides and the height are unknown too.
-  camera at the front     unknown sizes, but the only camera looks down at 60 degrees
+  camera at the front     unknown sizes, but the only camera looks down at 45 degrees
   both cameras            unknown sizes, one box that fits both pictures
 
 The first four use the camera above the desk (top). The front camera is a trial: it is
@@ -51,10 +51,9 @@ from find_blocks import (
     turn_between,
 )
 
-FRONT_FROM = np.array(
-    [0.46, 0.0, 0.99]
-)  # metres. It looks at the middle of the blocks.
-FRONT_TO = np.array([0.15, 0.0, 0.42])
+# Beyond the blocks, looking back at the robot. Lower down, blocks hide each other.
+FRONT_FROM = np.array([0.61, 0.0, 0.88])  # metres
+FRONT_TO = np.array([0.15, 0.0, 0.42])  # the middle of the blocks
 SMALL = 0.024  # marker on a block, metres. The narrowest top is 35 mm wide.
 FIRST_TAG = 11  # markers on the blocks. The desk markers have the numbers 1 to 4.
 MARGIN = 1.25  # white card side by marker side

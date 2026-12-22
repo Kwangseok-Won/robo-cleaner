@@ -8,8 +8,9 @@ joint readings and joint commands:
   World       plays reality. It moves the camera away from the pose in the scene file,
               places blocks and bins at random, and keeps the truth for the check.
   Controller  the functions below it. They get the arm model on its own (so101.xml), the
-              pictures, the intrinsics that a camera reports, and the joint readings.
-              They never get the scene. Only the path of so101.xml comes from its file.
+              pictures, the exact intrinsics (a real camera needs a lens calibration for
+              them) and the joint readings. They never get the scene. Only the path of
+              so101.xml comes from its file.
 
 The controller finds the camera with printed markers, in two steps:
 
@@ -23,7 +24,8 @@ The controller finds the camera with printed markers, in two steps:
      was bumped after step 1 does no harm.
 
 Every marker has to be where a real one could be. The script stops when the card floats
-or hits something, and when a desk marker hangs over the edge or lies under a thing.
+or hits something, and when a desk marker floats, hangs over the edge or lies under a
+thing.
 
 A single picture does not tell how far away a thing is, so something else must be known.
 The blocks stand on the desk. The script takes the coloured patches of one picture and
@@ -177,7 +179,7 @@ def planned_camera() -> np.ndarray:
     return camera_pose(data)
 
 
-# --- World: everything below this line until the controller knows the truth. ---
+# --- World: the code from here to the Controller section may use the truth. ---
 
 
 def random_layout(rng, bins) -> dict:
@@ -222,21 +224,23 @@ def print_marker(spec, name, dictionary, tag, margin) -> None:
 
 
 def check_stickers(model, data) -> None:
-    """Stop when a marker sticks out over the edge of the desk or lies under a thing."""
+    """Stop when a marker floats, sticks out over the edge or lies under a thing."""
     desk, line = data.geom("desk"), np.zeros(6)
+    top = desk.xpos[2] + model.geom("desk").size[2]
     for number in DESK_TAGS:
         sticker = data.geom(f"desk{number}")
         half = model.geom_size[sticker.id]
         corners = sticker.xpos + (BOX * [2, 2, 0] * half) @ sticker.xmat.reshape(3, 3).T
         inside = np.abs(corners - desk.xpos)[:, :2] <= model.geom("desk").size[:2]
+        flat = np.abs(corners[:, 2] - top) <= PAPER
         gaps = [
             mj.mj_geomDistance(model, data, sticker.id, geom, 0.01, line)
             for geom in range(model.ngeom)
             if geom not in (sticker.id, desk.id, model.geom("floor").id)
         ]
-        if not inside.all() or min(gaps) <= 0:
+        if not (inside.all() and flat.all()) or min(gaps) <= 0:
             raise RuntimeError(
-                f"Desk marker {number} hangs over an edge or is covered."
+                f"Desk marker {number} floats, hangs over an edge or is covered."
             )
 
 
@@ -336,26 +340,31 @@ class World:
             )
 
     def _check_card(self) -> None:
-        """Stop when the card hits a thing or when a jaw does not touch its handle.
+        """Stop when the card hits a thing, or when card, handle and jaws do not touch.
 
         It measures distances, because the foot of the arm has no contacts in the model.
         """
-        model = self.model
+        model, data = self.model, self.data
         card, handle = model.geom("card").id, model.geom("handle").id
-        owner = [model.body(body).name for body in model.geom_bodyid]
 
         def gap(part, geom):
-            return mj.mj_geomDistance(model, self.data, part, geom, 0.1, np.zeros(6))
+            return mj.mj_geomDistance(model, data, part, geom, 0.1, np.zeros(6))
 
-        for geom in range(model.ngeom):
-            if owner[geom] in (*JAWS, "camera_mount") or geom == model.geom("floor").id:
+        # Card and handle lie within 80 mm of the middle of the card.
+        away = np.linalg.norm(data.geom_xpos - data.geom_xpos[card], axis=1)
+        for geom in np.flatnonzero(away < model.geom_rbound + 0.08):
+            owner = model.body(model.geom_bodyid[geom]).name
+            if owner in (*JAWS, "camera_mount"):
                 continue
             if min(gap(card, geom), gap(handle, geom)) <= 0:
-                thing = model.geom(geom).name or f"a part of {owner[geom]}"
+                thing = model.geom(geom).name or f"a part of {owner}"
                 raise RuntimeError(f"The marker card hits {thing}.")
+        loose = 1000 * gap(card, handle)
+        if abs(loose) > 0.5:
+            raise RuntimeError(f"The marker card floats {loose:.1f} mm off its handle.")
         for jaw in JAWS:
-            mine = [geom for geom, name in enumerate(owner) if name == jaw]
-            hard = [geom for geom in mine if model.geom_contype[geom]]
+            mine = model.geom_bodyid == model.body(jaw).id
+            hard = np.flatnonzero(mine & (model.geom_contype > 0))
             apart = 1000 * min(gap(handle, g) for g in hard if g not in (card, handle))
             if abs(apart) > 1:
                 raise RuntimeError(
@@ -678,7 +687,7 @@ def on_plane(camera, pixels, height) -> np.ndarray:
 
 
 def calibrate(move, photo, joints, arm, tag):
-    """Step 1: camera pose, corners of the desk markers, residual, number of cards.
+    """Step 1: camera pose, desk marker corners, residual, postures that show the card.
 
     It gets three functions of the robot: follow joint angles, take a picture, and read
     the joints. The World that holds the truth stays outside.
@@ -815,13 +824,14 @@ def one_layout(seed, arm, args) -> dict:
         found[way] = blocks + bins
         if extra or np.isnan(checks[way][:, 0]).any():
             raise RuntimeError(f"layout {seed}: missed or invented an object.")
-    off = [1000 * np.linalg.norm(p[:3, 3] - truth[:3, 3]) for p in poses.values()]
-    worst = [rows[:, 0].max() for rows in checks.values()]
+    off = {k: 1000 * np.linalg.norm(p[:3, 3] - truth[:3, 3]) for k, p in poses.items()}
+    worst = {way: rows[:, 0].max() for way, rows in checks.items()}
     print(
-        f"layout {seed}: {seen} cards, {len(desk)} desk markers, {pixels:.2f} px,"
-        f" camera off by {', '.join(f'{x:.1f}' for x in off)} mm,"
-        f" worst object {', '.join(f'{x:.1f}' for x in worst)} mm"
+        f"layout {seed}: card read in {seen} of {len(POSTURES)} postures,"
+        f" {len(desk)} desk markers, corner residual {pixels:.2f} px"
     )
+    for label, gaps in (("camera off", off), ("worst object", worst)):
+        print(f"  {label} (mm): " + "; ".join(f"{k} {v:.1f}" for k, v in gaps.items()))
     if args.picture:
         beliefs = (
             (found["scene file, known sizes"], (255, 0, 160)),
@@ -838,7 +848,7 @@ def middle_and_worst(values) -> str:
     return f"{np.median(values):7.2f} {np.max(values):7.2f}" if len(values) else ""
 
 
-def report(layouts) -> None:
+def report(layouts, strict=True) -> None:
     """Print the errors over all layouts and check the way that the robot will use."""
     print(f"{'':43}position (mm)     height (mm)  direction (deg)")
     print(f"{'camera pose and blocks':39} median     max  median     max     max")
@@ -853,6 +863,9 @@ def report(layouts) -> None:
             print(f"{'  near the arm':27} {len(touched):4} {middle_and_worst(touched)}")
         if WAYS[way][1]:
             print(f"{'':27} {len(bins):4} bins   {middle_and_worst(bins)}")
+    if not strict:
+        print("Measured only, because the joints were given a zero error on purpose")
+        return
     worst = max(layout[MAIN][:, 0].max() for layout in layouts)
     if worst > 1000 * MAX_ERROR:
         raise RuntimeError(f"An object is {worst:.1f} mm away from its true place.")
@@ -864,7 +877,9 @@ def main() -> None:
     parser.add_argument("--layouts", type=int, default=5, help="random layouts to try")
     parser.add_argument("--first", type=int, default=0, help="seed of the first layout")
     parser.add_argument("--tag", choices=TAGS, default="apriltag")
-    parser.add_argument("--zero", type=float, default=0.0, help="joint zero error, deg")
+    parser.add_argument(
+        "--zero", type=float, default=0.0, help="joint zero errors, std dev in deg"
+    )
     parser.add_argument(
         "--bump", action="store_true", help="knock the camera after the calibration"
     )
@@ -875,7 +890,8 @@ def main() -> None:
     args, arm = parser.parse_args(), arm_model()
     check_corners(args.tag)
     seeds = range(args.first, args.first + args.layouts)
-    report([one_layout(seed, arm, args) for seed in seeds])
+    layouts = [one_layout(seed, arm, args) for seed in seeds]
+    report(layouts, strict=args.zero == 0)
 
 
 if __name__ == "__main__":

@@ -10,8 +10,11 @@
 # candidate stands here.
 
 control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
+desk_top_m = 0.400  # top of the desk in world coordinates. perception.py and arm.py. docs/scene.md
 bin_inside_m = 0.110  # inner side of a bin. fsm.py, arm.py and episode_judge.py. docs/scene.md
 bin_wall_height_m = 0.030  # top of its walls above the desk. arm.py. docs/scene.md
+bin_floor_height_m = 0.005  # top of its floor above the desk. perception.py. docs/scene.md
+marker_card_m = 0.060  # black square on the marker card, measured. perception.py. docs/sensors.md
 
 [block_size_m]  # long side, short side, height, measured with a ruler. docs/scene.md
 # One plain camera cannot measure the height, so perception.py needs these. docs/vision.md

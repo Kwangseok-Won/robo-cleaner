@@ -33,6 +33,7 @@
 - 지금 이미지에서 ROS 2의 파이썬 라이브러리 [`rclpy`](https://index.ros.org/p/rclpy/#rolling)는 Ubuntu의 Python 3.14에만 있습니다.
   - MuJoCo는 uv가 만든 프로젝트의 Python 3.15 환경에만 있습니다.
   - D06의 `simulator` 노드는 ROS 2 노드이면서 `mj_step`을 부릅니다. 그래서 한 프로그램에서 둘을 함께 써야 합니다.
+  - D06의 `perception` 노드도 ROS 2 노드이면서 OpenCV를 씁니다. OpenCV도 프로젝트의 Python 3.15 환경에만 있습니다.
   - D06이 `objects`에 쓰려는 `vision_msgs`도 이 이미지에는 없습니다.
   - 노드를 만들기 전에 D06의 설계와 이 이미지의 차이를 어떻게 풀지 정합니다.
 

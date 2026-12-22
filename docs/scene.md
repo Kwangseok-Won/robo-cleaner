@@ -19,7 +19,7 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
 | --- | --- |
 | 로봇 모델 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)(`robotstudio_so101`의 `so101.xml`).<br />관절 5개와 집게 1개입니다.<br />Scene 파일은 모델의 사본을 담지 않고 경로로 붙여 읽습니다 |
 | 작업 물체 | 각 0.1kg<br />빨강 2개: 6 × 4 × 4cm<br />초록 2개: 5 × 3.5 × 5cm<br />파랑 1개: 5 × 5 × 3cm<br /> 빨강과 초록은 정리할 물건이고,<br />파랑은 정리 규칙에 없는 물건입니다 |
-| 고정물 | 책상(윗면 높이 0.40m, 90 × 100cm)<br />정리 수납장 2개(안쪽 11 × 11cm, 벽 높이 3cm, 빨강용과 초록용) |
+| 고정물 | 책상(윗면 높이 0.40m, 90 × 100cm)<br />정리 수납장 2개(안쪽 11 × 11cm, 벽 높이 3cm, 바닥판 두께 0.5cm, 빨강용과 초록용) |
 | 센서 | 위 카메라 `top`(일반 컬러, 책상을 수직으로 내려다봄)<br />손목 카메라 `wrist_cam`(모델의 것, 쓸지 정하지 않음)<br />관절의 각도와 속도<br />구동기의 토크(torque).<br />손가락 접촉 센서는 없습니다 |
 | 무작위로 바꿀 값 | 블록의 위치와 방향(-90부터 90도까지)<br />위치의 구간은 회전축에서 0.130–0.225m<br />앞에서 좌우 50도 안,<br />블록 중심끼리 100mm 이상,<br />수납장 외곽을 포함한 직사각형에서 블록 중심까지 37mm 이상입니다(잠정) |
 | 플랫폼 결정 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)로 정했습니다 |
