@@ -15,9 +15,9 @@
 | 모터 제어 보드와 USB 케이블 | 서보 6개 연결,<br />12V판 호환 여부 미정 | 각 1개 사용 | 전기·통신 모델 없음 | [구동](drive.md),<br />[원 부품표](https://github.com/TheRobotStudio/SO-ARM100/blob/main/README.md#L94-L104) |
 | 서보용 전원 | 후보 전압 12V, 정격 전류 미정 | 1개 | 전원 모델 없음 | [전원](drive.md#실물-서보와-전원) |
 | 책상 고정용 클램프 | 고정점과 허용 모멘트 미정 | 2개 | 받침을 월드에 고정 | [고정 근거](drive.md#받침을-고정하는-이유),<br />[원 부품표](https://github.com/TheRobotStudio/SO-ARM100/blob/main/README.md#L94-L104) |
-| 위 카메라 | 컬러와 깊이, 세로 화각 50°, 640 × 480픽셀 후보 | 1대 | `top` | [센서](sensors.md) |
-| 마커 카드와 책상 마커 | AprilTag 36h11.<br />카드의 검은 사각형 60mm, 책상용 40mm | 카드 1장,<br />책상용 4장 | [실험 코드](../scripts/find_blocks.py)가 Scene에 더함 | [카메라 실험](vision.md) |
-| 손목 카메라 | 세로 화각 61°, 보조 후보 | 1대 | `wrist_cam` | [센서](sensors.md) |
+| 위 카메라 | 일반 컬러 카메라, 세로 화각 50°, 640 × 480픽셀 후보.<br />깊이 카메라는 쓰지 않습니다 | 1대 | `top` | [센서](sensors.md) |
+| 마커 카드와 책상 마커 | AprilTag 36h11.<br />카드의 검은 사각형 60mm, 책상용 50mm | 카드 1장,<br />책상용 4장 | [실험 코드](../scripts/find_blocks.py)가 Scene에 더함 | [카메라 실험](vision.md) |
+| 손목 카메라 | 세로 화각 61° | 미정.<br />쓸지 정하지 않았습니다 | `wrist_cam` | [센서](sensors.md#어떤-센서로-위치를-구하나) |
 | 테스트용 블록 | 각 0.1kg,<br />빨강 2개와 초록 2개, 파랑 1개 | 5개 | `block_red_*`,<br />`block_green_*`,<br />`block_blue_0` | [Scene](scene.md#구성표) |
 | 수납장 | 안쪽 11 × 11cm, 벽 높이 3cm | 2개 | `bin_red`, `bin_green` | [Scene](scene.md#구성표) |
 | 책상 | 윗면 90 × 100cm, 높이 0.40m | 1개 | `desk` | [Scene](scene.md#구성표) |

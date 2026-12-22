@@ -21,14 +21,14 @@
 
 | 맡은 일 | 파일과 함수 | 입력 → 출력 | 근거 |
 | --- | --- | --- | --- |
-| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치 → 에피소드 시작 시각(s), 초기 관절 상태와 ⑧ 초기 표본<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 Scene](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
-| 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상, 깊이(m), 카메라 정보 | [센서 설계](sensors.md) |
-| 인식과 추적 | `perception.py`<br />`detect(frame, desk_markers)`<br />`track(previous, detections)` | ① 영상·카메라 정보와 보정할 때 잰 책상 마커의 자리(m) → 카메라의 자세를 구한 뒤 물건의 색, 중심과 크기(m), 긴 변의 방향(rad), 수납장의 색과 중심(m). 마커가 모자라면 실패<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [D08](risk.md) |
+| Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치(테스트에 따라 카메라의 포즈, 조명, 수납장의 자리와 블록의 크기도 담음) → 에피소드 시작 시각(s), 초기 관절 상태, ⑧ 초기 표본과 수납장 2개의 실제 위치(m)·회전(단위 쿼터니언)<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 Scene](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
+| 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상과 카메라 정보 | [센서 설계](sensors.md) |
+| 인식과 추적 | `perception.py`<br />카메라 보정(함수 이름은 명세에서 정함)<br />`detect(frame, desk_markers)`<br />`track(previous, detections)` | 카메라를 단 뒤 한 번, 카드를 보여 준 ① 사진들, 그때의 ⑦ 관절각(rad)과 팔의 치수 → 책상 마커마다 네 꼭짓점의 월드 좌표(m)<br />① 영상·카메라 정보와 책상 마커의 월드 좌표(m) → 카메라의 포즈(위치 m, 단위 쿼터니언), 물건의 색과 중심(m), 긴 변의 방향(rad), 팔과 맞닿아 보이는지, 수납장의 색, 바닥 중심(m)과 방향(rad). 물건의 크기(m)는 설정 파일에 색별로 적은 값. 마커가 모자라면 실패<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [카메라 실험](vision.md) · [D08](risk.md) |
 | 상태 머신 | `fsm.py`<br />`next_state(state, history, observation, elapsed)` | 현재 상태·시도 이력,<br />① 응답·② 목록·④ 결과·⑧ 정지 알림·⑧ 종료 응답(처리 여부와 사유) 중 도착한 관측,<br />경과 시간(s)과 응답 대기 시간 초과 여부<br />→ 다음 상태, 갱신한 이력, 촬영·작업·복귀·정지·종료 중 필요한 동작과 ⑨ 사건 | [동작 설계](behavior.md) |
 | 경로 선택 | `arm.py`<br />`plan(goal, objects, joints)` | ③ 작업 목표와 주변 물건·수납장 목록 또는 복귀 지시, ⑦ 관절 상태 → 관절 경로(rad) 또는 거절 사유<br />작업 목표에는 추적 이름, 목표 위치(m), 턱 방향과 집게 각(rad), 놓을 때의 손끝 위치(m)와 턱 방향(rad)을 담습니다. | [기구 설계](mechanism.md) · [턱 방향](behavior.md#어느-변을-잡을까) |
 | 이동과 집기 | `arm.py`<br />`control(path, joints, limits)` | 경로, ⑦ 관절 상태와 속도 한계(rad/s) → ⑤ 시각(s)과 목표각(rad), ④ 남은 거리(m)·도착 여부·집기 상태와 중단 사유 | [구동 검토](drive.md) · [센서 설계](sensors.md) |
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 대기·정지 판정 | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
-| 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 실제 중심(m)과 회전(단위 쿼터니언) → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
+| 판정 입력 집계 | `episode_judge.py`<br />`observe(stamp, poses)`<br />`finish(request, targets)` | ⑧ 매 시각(s)의 블록 중심(m)과 회전(단위 쿼터니언), 처음 한 번은 수납장의 위치와 회전도 → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
 | Must 판정 | [judge.py](../src/robo_cleaner/logging/judge.py)<br />`judge_episode(targets, placed, dropped, elapsed_s)` | 정리 규칙과 실제 배치, 낙하한 블록 수와 경과 시간(s) → R-01부터 R-03까지 모두 만족하면 `True` | [D03 판정 함수](requirements.md#판정-함수) |
 | 기록 | `logger.py`<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·시각(s)·사건 → JSON 한 줄<br />에피소드 번호와 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) |
 
@@ -53,7 +53,7 @@ flowchart TD
     must["Must 판정 · judge.py<br/>judge_episode()"]
     log["기록 · logger.py<br/>write_event() · write_result()"]
 
-    camera -->|"① 영상 · 깊이"| vision
+    camera -->|"① 영상 · 카메라 정보"| vision
     vision -->|"② 물건 목록"| state
     state <-->|"① 촬영 요청 · 응답"| camera
     state -->|"③ 목표 · 주변 물건"| plan
@@ -103,7 +103,7 @@ flowchart TD
   - `simulator`는 올바른 명령이 오지 않으면 벽시계로 재전송 시점과 중단 시점을 확인합니다.
   - `task`는 [전이표의 중단 조건](behavior.md#상태-전이-테이블)을 일반 전이보다 먼저 봅니다.
 
-- 사진의 시각이 맞지 않으면 목록을 보내지 않습니다.
+- 사진의 시각이 맞지 않거나 책상 마커가 모자라 카메라의 포즈를 구하지 못하면 목록을 보내지 않습니다.
   - 정상 사진에서 물건을 못 찾으면 빈 목록을 보냅니다.
   - 물건을 찾고도 식별하지 못하면 [②의 물건 목록](architecture.md#인터페이스-표)에서 그 물건의 추적 이름만 비웁니다.
 

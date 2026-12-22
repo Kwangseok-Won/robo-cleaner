@@ -16,7 +16,7 @@
 | D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.14 | [wbs.md](wbs.md) | R-01–R-07 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.5 | [plan.md](plan.md) | R-01–R-07 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.1 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
-| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 검토 | v0.12 | [scene.md](scene.md),<br />[desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
+| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.13 | [scene.md](scene.md),<br />[desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.10 | [risk.md](risk.md) | R-02, R-03, R-05, R-07 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.11 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.11 | [concept.md](concept.md) | R-01, R-03, R-05 |
@@ -44,8 +44,8 @@
 - 초안은 근거를 더 갖춰야 하는 문서입니다(5일차 교안 8쪽).
   - 이 프로젝트에서는 초안 표시를 첫 버전(v0.1)에만 씁니다.
 - 4일차에는 D06, D07, D08의 틀을 잡았습니다(5일차 교안 10쪽).
-  - D07은 6·7일차, D08은 8·9일차, D06은 9일차에 개정했습니다.
-  - 무작위 배치·속도 제한·통합 테스트는 남아 있습니다.
+  - D07은 6·7·10일차, D08은 8·9·10일차, D06은 9·10일차에 개정했습니다.
+  - 에피소드에서 쓸 무작위 배치, 속도 제한, 통합 테스트는 남아 있습니다.
 - 5일차 교안 8쪽의 1주차 말 목표는 D02 승인, D01·D03 검토입니다.
   - 이 프로젝트에서는 개정한 문서를 작성으로 표시합니다.
   - 실제로 검토나 승인을 받으면 상태를 바꿉니다.
