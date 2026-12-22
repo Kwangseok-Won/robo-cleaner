@@ -27,6 +27,10 @@
 !tutorials/pyproject.toml
 !tutorials/uv.lock
 !tutorials/check.sh
+!tutorials/00-mujoco/*.md
+!tutorials/00-mujoco/*.py
+!tutorials/00-mujoco/*.xml
+!tutorials/00-mujoco/lab.html
 !tutorials/01-mujoco/step.py
 !tutorials/01-mujoco/swing.py
 !tutorials/01-mujoco/inspect_scene.py

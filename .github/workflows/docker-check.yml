@@ -9,6 +9,7 @@ on:
       - src/**
       - tests/**
       - scenes/**
+      - tutorials/00-mujoco/**
       - tutorials/**/*.py
       - tutorials/**/*.xml
       - tutorials/01-control/replay.html

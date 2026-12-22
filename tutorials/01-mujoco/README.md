@@ -2,7 +2,7 @@
 
 MuJoCo는 물체가 힘을 받거나 서로 닿을 때 위치와 속도가 어떻게 바뀌는지 계산합니다. 공중에 놓은 공과 [책상 위 파란 블록](../../docs/img/scene_v0.png)에 같은 시간 동안 중력이 작용하면 어떤 차이가 생길까요?
 
-[준비](../README.md)를 마친 뒤 저장소 루트에서 실행합니다. 이 장은 CPU만 사용합니다.
+[준비](../README.md)를 마친 뒤 저장소 루트에서 실행합니다. 이 장은 CPU만 사용합니다. MuJoCo가 처음이라면 [00 · MuJoCo 처음부터](../00-mujoco/README.md)의 1–9단원을 먼저 읽으세요.
 
 ```bash
 uv run --locked python tutorials/01-mujoco/step.py
