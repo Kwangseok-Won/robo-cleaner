@@ -111,7 +111,7 @@ T-08의 거리 기준은 처음과 끝의 변위입니다. 도중에 밀렸다�
 
 | 근거 | 확인한 범위 | 남은 검증 |
 | --- | --- | --- |
-| [판정 함수](../src/judge.py) · [단위 테스트 9개](../tests/test_judge.py) | 주어진 목적지, 실제 배치, 낙하 수, 경과 시간에서 Must 세 가지를 판정합니다.<br />3개와 2개, 120.0초와 120.1초의 경계를 검사합니다. | Scene에서 이 입력값을 관측하는 과정과 R-04–R-07은 별도 테스트가 필요합니다. |
+| [판정 함수](../src/robo_cleaner/logging/judge.py) · [단위 테스트 9개](../tests/unit/test_judge.py) | 주어진 목적지, 실제 배치, 낙하 수, 경과 시간에서 Must 세 가지를 판정합니다.<br />3개와 2개, 120.0초와 120.1초의 경계를 검사합니다. | Scene에서 이 입력값을 관측하는 과정과 R-04–R-07은 별도 테스트가 필요합니다. |
 
 ## 판정 함수
 
@@ -126,8 +126,8 @@ T-08의 거리 기준은 처음과 끝의 변위입니다. 도중에 밀렸다�
 Agent에 요청할 다음 문구로 구현한 함수가 기존 테스트를 통과하는지 확인합니다.
 
 ```text
-[맥락] docs/requirements.md와 tests/test_judge.py를 먼저 읽어.
-[할 일] src/judge.py 에 judge_episode(targets, placed, dropped, elapsed_s) 를 만들어.
+[맥락] docs/requirements.md와 tests/unit/test_judge.py를 먼저 읽어.
+[할 일] src/robo_cleaner/logging/judge.py 에 judge_episode(targets, placed, dropped, elapsed_s) 를 만들어.
 [조건] 요구사항 R-01–R-03 을 그대로 따를 것. 다른 파일은 고치지 마.
 [완료 기준] uv run pytest -q tests 가 모두 통과. 테스트는 고치지 마.
 [보고] 바꾼 파일과 pytest 결과를 알려 줘.

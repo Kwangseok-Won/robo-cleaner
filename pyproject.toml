@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-robo-cleaner = "robo_cleaner:main"
+robo-cleaner = "robo_cleaner.run:main"
 
 [dependency-groups]
 dev = [
@@ -28,6 +28,10 @@ build-backend = "uv_build"
 # tests/unit/test_judge.py, which only people edit, imports the module by its bare name: from judge import ...
 pythonpath = ["src/robo_cleaner/logging"]
 testpaths = ["tests"]
+
+[tool.ty.environment]
+# The same folder for the type checker that .vscode/extensions.json recommends.
+extra-paths = ["src/robo_cleaner/logging"]
 
 [tool.ruff.lint]
 # E: Pycodestyle errors

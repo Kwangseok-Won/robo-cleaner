@@ -6,7 +6,7 @@ D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 �
 
 **물건을 고를 때는 사진을 쓰고, 한 에피소드의 결과를 판정할 때는 Scene의 실제 좌표를 씁니다.**
 
-[Scene](../scenes/desk_v0.xml), [알려진 좌표에서 한 블록을 옮긴 실험](../scripts/pick_poc.py), [판정 함수](../src/judge.py)는 이미 있습니다.
+[Scene](../scenes/desk_v0.xml), [알려진 좌표에서 한 블록을 옮긴 실험](../scripts/pick_poc.py), [판정 함수](../src/robo_cleaner/logging/judge.py)는 이미 있습니다.
 
 카메라로 물건을 골라 한 에피소드를 끝내는 제어기와 ROS 2 노드 여섯 개는 설계 단계입니다.
 
@@ -14,7 +14,7 @@ D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 �
 
 - **코어(core).** 계산을 하는 보통 파이썬입니다.
   - ROS 2 없이 테스트합니다.
-  - 지금은 `uv run --locked pytest -q tests/test_judge.py`로 판정 함수의 테스트 9개를 실행할 수 있습니다.
+  - 지금은 `uv run --locked pytest -q tests/unit/test_judge.py`로 판정 함수의 테스트 9개를 실행할 수 있습니다.
 - **노드(node).** 코어를 감싸는 얇은 ROS 2 프로그램입니다.
   - 메시지를 받아 코어를 부르고 결과를 메시지로 보냅니다.
 
@@ -69,7 +69,7 @@ flowchart TD
 
 - 그림의 `simulator`는 에피소드의 시뮬레이션 시간을 진행하고 `arm`은 매 제어 주기에 손끝 위치를 확인합니다.
   - 둘이 쓰는 감시 함수는 `safety.py`에 둡니다.
-- `episode_judge`는 실제 좌표로 판정 입력을 만들고, R-01부터 R-03까지의 Must 판정은 기존 [judge.py](../src/judge.py) 에 맡깁니다.
+- `episode_judge`는 실제 좌표로 판정 입력을 만들고, R-01부터 R-03까지의 Must 판정은 기존 [judge.py](../src/robo_cleaner/logging/judge.py) 에 맡깁니다.
 
 ## 인터페이스 표
 

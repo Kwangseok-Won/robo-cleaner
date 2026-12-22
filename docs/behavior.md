@@ -206,7 +206,7 @@ flowchart LR
   - 쥔 상태나 이름을 모르면 판정 불가 사유를 남깁니다.
 
 - 선택에는 카메라 관측을 씁니다.
-  - 판정기 `episode_judge`는 실제 좌표로 [판정 함수](../src/judge.py)에 필요한 값을 집계합니다.
+  - 판정기 `episode_judge`는 실제 좌표로 [판정 함수](../src/robo_cleaner/logging/judge.py)에 필요한 값을 집계합니다.
   - 표본이 빠지면 판정 불가로 기록합니다. Must 결과와 안전 검사 결과를 구분합니다.
   - 성공·실패·판정 불가 모두 `logs/results.csv`에 에피소드마다 한 행씩 씁니다.
 

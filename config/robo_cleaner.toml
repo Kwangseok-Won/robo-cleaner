@@ -1,0 +1,59 @@
+# Numbers that the design documents give the controller, one table per layer (docs/structure.md).
+# Nothing reads this file yet. src/robo_cleaner/config.py will, once its spec is approved.
+#
+# The documents decide these values: to change one, change its document as well.
+# "tentative" marks what the document itself calls provisional or a candidate.
+# Not here: facts of the arm and the scene (they stay in the XML files), values tried only in the
+# one-block experiment (scripts/pick_poc.py), and what docs/architecture.md lists as undecided. The
+# image size is the one exception: the final size is undecided, so its first candidate stands here.
+
+control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
+
+[io]  # sim.py
+image_width_px = 640  # docs/sensors.md, first candidate, tentative
+image_height_px = 480  # as above
+
+[io.random_layout]  # where reset() may put the blocks. docs/scene.md, tentative
+radius_min_m = 0.130  # from the shoulder_pan axis to the centre of a block
+radius_max_m = 0.225
+azimuth_max_deg = 50.0  # to the left and to the right of straight ahead
+yaw_min_deg = -90.0
+yaw_max_deg = 90.0
+block_gap_min_m = 0.100  # between the centres of two blocks
+bin_gap_min_m = 0.037  # from the outer rectangle of a bin to the centre of a block
+
+[decision]  # fsm.py
+episode_limit_s = 120.0  # R-03. logging/judge.py holds the same limit for the verdict
+attempts_per_object = 2  # R-04: the first try and one retry
+finish_resends = 1  # docs/architecture.md, tentative
+
+[decision.state_limit_s]  # docs/behavior.md, tentative
+scan_select = 3.0  # SCAN and SELECT together
+approach = 7.0  # includes a SELECT that follows a rejected goal
+grasp = 4.0  # includes a RETRY that follows
+carry = 9.0  # includes a RETRY that follows
+place = 4.0
+check = 3.0
+
+[control]  # arm.py. docs/behavior.md
+reach_check_height_m = 0.465  # fingertip height at which each candidate is checked
+reach_margin_m = 0.020  # checked this far inside and outside the goal radius as well, tentative
+
+[safety]  # safety.py
+# in_workspace: the fingertip (site gripperframe) in world coordinates. R-05, tentative.
+# A point exactly on a limit is allowed.
+z_min_m = 0.40
+axis_x_m = 0.0388  # the radius is measured from this axis
+axis_y_m = 0.0
+radius_max_m = 0.30
+x_min_m = -0.10
+x_max_m = 0.80
+y_min_m = -0.50
+y_max_m = 0.50
+# watchdog: wall-clock time without a valid command. S-03 in docs/risk.md, tentative.
+resend_period_s = 0.5
+stop_after_s = 2.0
+
+[logging]  # episode_judge.py
+drop_height_m = 0.40  # a block whose centre goes below this has fallen off the desk. T-03
+blue_shift_max_m = 0.005  # between the first and the last centre of the blue block. R-07

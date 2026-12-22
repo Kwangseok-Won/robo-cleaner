@@ -5,7 +5,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 9일차까지 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 10일차까지 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에는 아직 판정 함수만 있고 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -76,9 +76,19 @@ Windows 예약 작업을 사용한다면 이 설정은 생략합니다.
 uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S .git/robo-cleaner-sync.py
 ```
 
+## 코드를 놓는 자리
+
+[구조 대응표](docs/structure.md)가 파일마다 층과 폴더를 정합니다. 10일차 교안의 표준 구조를 따릅니다.
+
+- 새 모듈은 `src/robo_cleaner/`의 층 폴더에 둡니다. 층을 건너뛰지 않습니다. 감지는 행동을 부르지 않고 판단만 행동을 부릅니다. `mujoco`는 `io/`에서만 가져옵니다. 예외는 [층 규칙](docs/structure.md#층-규칙)에 있습니다.
+- 크기, 속도, 거리, 시간은 `config/robo_cleaner.toml`에서 읽고 코드에 쓰지 않습니다. 값을 바꾸면 근거 문서와 함께 고칩니다.
+- 모듈마다 QA의 테스트, `docs/spec/`의 명세, 사람의 검토, 코드, pytest, 명세로 점검하는 순서를 지킵니다. 명세는 [양식](docs/spec/_template.md)을 복사해 쓰고, 승인받기 전에는 그 모듈의 코드를 쓰지 않습니다.
+- 모듈을 구현하는 동안 `tests/`를 고치지 않습니다. 빠진 테스트는 명세에 적어 QA에게 알립니다.
+- 실행은 `uv run --locked robo-cleaner`로 합니다. `python src/robo_cleaner/run.py`처럼 파일을 직접 실행하면 `logging/` 폴더가 표준 모듈 `logging`을 가립니다. 표준 `logging`을 쓰는 코드나 라이브러리를 가져오는 순간 오류가 납니다.
+
 ## 변경과 검증
 
-- [판정 테스트](tests/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
+- [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서와 README의 설명은 한국어로 씁니다.
@@ -115,7 +125,7 @@ Scene 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. 
 
 ## 일차와 버전
 
-- 작성한 일차와 개정한 내용을 구분합니다. 뒤에 얻은 실험 결과는 실험한 일차의 문서에 적습니다. 기준을 바꾼 이유는 [개발 기록](dev_log.md)에 남깁니다. 프로젝트 문서는 현재 파일로 가는 상대 링크를 씁니다.
+- 작성한 일차와 개정한 내용을 구분합니다. 뒤에 얻은 실험 결과는 실험한 일차의 문서에 적습니다. 기준을 바꾼 이유는 [개발 기록](docs/dev_log.md)에 남깁니다. 프로젝트 문서는 현재 파일로 가는 상대 링크를 씁니다.
 - 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), README의 일차별 링크를 함께 확인합니다.
 - v0.1 이후 개정본에는 초안 표시를 남기지 않습니다. 검토나 승인을 받기 전까지 상태는 작성입니다. [개발 기준](docs/wbs.md#개발-기준)의 버전도 산출물 목록과 맞춥니다.
 

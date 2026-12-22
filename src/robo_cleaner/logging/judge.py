@@ -1,9 +1,9 @@
 """Success condition of one episode: R-01 to R-03 in docs/requirements.md.
 
 A draft written for the learner on 2026-11-30. The day 3 deck asks the team to get
-this file from a coding agent and to check it with tests/test_judge.py. To practise
-that, delete this file, send the request that docs/requirements.md shows, and compare
-the result with this one.
+this file from a coding agent and to check it with tests/unit/test_judge.py. To
+practise that, delete this file, send the request that docs/requirements.md shows, and
+compare the result with this one.
 
 What was run on 2026-11-30: uv run pytest -q tests, 9 passed (pytest 9.2.0,
 Python 3.15.2, Windows 11).
