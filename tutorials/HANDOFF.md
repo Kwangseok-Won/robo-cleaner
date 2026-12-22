@@ -1,4 +1,4 @@
-# Codex와 Claude Code가 한 장씩 이어 쓰는 법
+# 여러 에이전트가 한 장씩 이어 쓰는 법
 
 작업 단위는 **디렉터리 하나**입니다. 예제와 설명을 함께 바꾸고 장별 명령으로 결과를 확인합니다. 같은 저장소에서 모델과 기준 Scene을 공유하므로 복사본마다 서로 다른 버전을 관리할 필요가 없습니다.
 
@@ -7,9 +7,14 @@
 자습서 기준 브랜치는 `tutorials/robot-simulation`입니다. [별도 폴더](README.md#자습서-브랜치-받기)에서
 `git fetch origin` 후 `git status -sb`와 `git rev-parse HEAD origin/tutorials/robot-simulation`으로
 기준을 확인합니다. 이 자습서를 이어 쓸 때는 해당 브랜치를 기준으로 담당 장별 작업 브랜치를 만듭니다.
+PR의 대상 브랜치도 `tutorials/robot-simulation`으로 지정합니다.
 공통 목차와 실행 스크립트는 마지막에 합칩니다. 프로젝트 `main`은 그대로 둡니다.
 
-1. [루트 지침](../AGENTS.md)을 따릅니다. [CLAUDE.md](../CLAUDE.md)도 같은 지침을 가리킵니다. 인계받은 커밋이 있다면 `git rev-parse HEAD`, `git status -sb`와 대조하세요.
+`main`에는 `tutorials/`가 없습니다. `main`을 자습서 브랜치에 병합하면 자습서 파일이 지워지므로
+필요한 변경만 골라 가져옵니다. `README.md`나 `docker/README.md`처럼 이 브랜치에서도 고친 파일은
+통째로 바꾸지 말고 차이를 보고 합칩니다.
+
+1. 기준 브랜치와 PR 대상은 위 내용을, 나머지는 [루트 지침](../AGENTS.md)을 따릅니다. [CLAUDE.md](../CLAUDE.md)도 같은 지침을 가리킵니다. 인계받은 커밋이 있다면 `git rev-parse HEAD`, `git status -sb`와 대조하세요.
 2. 주제에 해당하는 한 행을 고릅니다. 담당 장의 README와 실행 파일, 관련 공식 문서 절만 먼저 읽습니다. 잠금 파일 전체, 설치 로그, 노트북 출력은 대화에 붙이지 않습니다.
 3. 한 장은 한 사람이 편집하고 다른 에이전트가 예제를 실행해 수치와 설명을 대조합니다. 공통 파일과 환경 변경은 통합 담당 한 명이 처리합니다. 동시에 다른 브랜치에서 작업할 때는 루트 지침을 따르고, 같은 파일을 동시에 수정하지 않습니다.
 
@@ -28,9 +33,19 @@
 | `07-rviz/` | `pendulum.urdf`, `pendulum.rviz` | [각도와 TF 확인](07-rviz/README.md) | 격자, 로봇과 TF 표시, `arm`과 `base` 기준의 차이 |
 | `08-bridge/` | `bridge.yaml`, `run.sh`, `check.py` | `bash tutorials/08-bridge/run.sh --check` | 세 목표, Gazebo 시각과 TF, 종료 후 프로세스 정리 |
 
-5–8장의 진자 치수를 고칠 때는 [MJCF](01-mujoco/pendulum.xml), [SDF](06-gazebo/pendulum.sdf), [URDF](07-rviz/pendulum.urdf)와
-[각도 계산기](05-dynamics/pendulum.html)를 함께 봅니다. 양의 각도에서 x가 음수인지, 수직에서 z가 0.15m인지 확인합니다.
-제어 방식과 토크 한계는 장마다 다릅니다. 5장 카메라 실습은 별도의 SO-101 Scene을 사용합니다.
+진자 치수를 고칠 때는 [MJCF](01-mujoco/pendulum.xml), [SDF](06-gazebo/pendulum.sdf), [URDF](07-rviz/pendulum.urdf)와
+[각도 계산기](05-dynamics/pendulum.html)를 함께 고칩니다. 검사 코드 [swing.py](01-mujoco/swing.py), [lab.py](05-dynamics/lab.py),
+[check.py](08-bridge/check.py)에도 같은 치수가 숫자로 들어 있습니다. 막대 길이 0.2m, 그 절반인 0.1m, 회전축 높이 0.35m를
+찾아 맞추고 다음 세 가지는 따로 확인합니다.
+
+- `run.sh --check`는 끝점을 URDF로 계산하므로 SDF의 치수가 틀려도 통과합니다. SDF는 MJCF와 직접 대조하세요.
+  막대 길이를 바꿨다면 `arm`의 관성 `ixx`와 `iyy`도 [6장의 식](06-gazebo/README.md#4-월드-파일을-위에서부터-읽기)으로 다시 계산합니다.
+- 각도 계산기의 그림은 1m를 900픽셀로 그립니다. 그림의 막대와 회전축, 글에 적힌 값도 함께 맞춥니다.
+- `swing.py`와 `lab.py`는 토크 한계 0.2N·m와 제어 시간 3초에 맞춘 검사입니다. 막대 길이가 14–23cm를 벗어나면
+  치수를 모두 맞춰도 실패할 수 있습니다.
+
+각 장의 표와 계산도 다시 확인합니다. 양의 각도에서 x가 음수인지, 수직에서 z가 회전축 높이에서 막대 길이를
+뺀 값인지 봅니다. 지금은 0.15m입니다. 제어 방식과 토크 한계는 장마다 다릅니다. 5장 카메라 실습은 별도의 SO-101 Scene을 사용합니다.
 
 ## 짧게 인계하기
 

@@ -38,7 +38,7 @@ jobs:
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
           ```
           마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 정상입니다.
-          자습서는 `docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh`로 확인합니다. `PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`가 모두 나오면 정상입니다.
+          자습서는 `docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh`로 확인합니다. `PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`, `PASS 05`, `PASS camera`가 모두 나오면 정상입니다.
           NOTES
           echo >> "$RUNNER_TEMP/notes.md"
           echo "[저장소 코드로 실행하는 방법]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docker/README.md)" >> "$RUNNER_TEMP/notes.md"
