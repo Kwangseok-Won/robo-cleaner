@@ -15,6 +15,7 @@
         "tombi-toml.tombi",
         "astral-sh.ty",
         "pflannery.vscode-versionlens",
-        "redhat.vscode-xml"
+        "redhat.vscode-xml",
+        "mermaidchart.vscode-mermaid-chart"
     ]
 }
