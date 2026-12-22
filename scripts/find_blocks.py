@@ -57,6 +57,7 @@ DESK_TOP = 0.40  # The arm stands on the desk, so this is the height of its own 
 PAN = np.array([0.0388, 0.0])  # D03 workspace origin, metres
 PERIOD = 0.02  # D06 provisional control cycle, seconds
 TIP = "gripperframe"
+JAWS = "gripper", "moving_jaw_so101_v1"
 
 TAGS = {
     "apriltag": cv2.aruco.DICT_APRILTAG_36h11,
@@ -305,9 +306,9 @@ class World:
         self.model = spec.compile()
         self.data = mj.MjData(self.model)
         self.steps = round(PERIOD / self.model.opt.timestep)
+        self.card = card
         self.start("standby")
         check_stickers(self.model, self.data)
-        self.card = card
         self.renderer = mj.Renderer(self.model, HEIGHT, WIDTH)
 
     @staticmethod
@@ -335,22 +336,32 @@ class World:
             )
 
     def _check_card(self) -> None:
-        """Stop when the card hits a thing or when a jaw does not touch its handle."""
-        model, data, line = self.model, self.data, np.zeros(6)
-        card = {model.geom("card").id, model.geom("handle").id}
-        for contact in data.contact:
-            if card & set(contact.geom.tolist()):
-                names = [model.body(model.geom_bodyid[g]).name for g in contact.geom]
-                raise RuntimeError(f"The marker card hits something: {names}")
-        for jaw in ("gripper", "moving_jaw_so101_v1"):
-            gap = min(
-                mj.mj_geomDistance(model, data, model.geom("handle").id, g, 0.1, line)
-                for g in np.flatnonzero(model.geom_bodyid == model.body(jaw).id)
-                if g not in card and model.geom_contype[g]
-            )
-            if abs(gap) > 0.001:
-                gap = f"{1000 * gap:.1f} mm between its handle and {jaw}"
-                raise RuntimeError(f"The jaws do not hold the marker card: {gap}")
+        """Stop when the card hits a thing or when a jaw does not touch its handle.
+
+        It measures distances, because the foot of the arm has no contacts in the model.
+        """
+        model = self.model
+        card, handle = model.geom("card").id, model.geom("handle").id
+        owner = [model.body(body).name for body in model.geom_bodyid]
+
+        def gap(part, geom):
+            return mj.mj_geomDistance(model, self.data, part, geom, 0.1, np.zeros(6))
+
+        for geom in range(model.ngeom):
+            if owner[geom] in (*JAWS, "camera_mount") or geom == model.geom("floor").id:
+                continue
+            if min(gap(card, geom), gap(handle, geom)) <= 0:
+                thing = model.geom(geom).name or f"a part of {owner[geom]}"
+                raise RuntimeError(f"The marker card hits {thing}.")
+        for jaw in JAWS:
+            mine = [geom for geom, name in enumerate(owner) if name == jaw]
+            hard = [geom for geom in mine if model.geom_contype[geom]]
+            apart = 1000 * min(gap(handle, g) for g in hard if g not in (card, handle))
+            if abs(apart) > 1:
+                raise RuntimeError(
+                    f"The jaws do not hold the marker card: {apart:.1f} mm between its"
+                    f" handle and {jaw}"
+                )
 
     def start(self, key) -> None:
         mj.mj_resetDataKeyframe(self.model, self.data, self.model.key(key).id)
