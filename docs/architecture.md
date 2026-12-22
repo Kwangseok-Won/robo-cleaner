@@ -18,7 +18,7 @@ D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 �
 - **노드(node).** 코어를 감싸는 얇은 ROS 2 프로그램입니다.
   - 메시지를 받아 코어를 부르고 결과를 메시지로 보냅니다.
 
-## 관계도
+## 다이어그램
 
 그림의 번호는 아래 [인터페이스 표](#인터페이스-표)와 같습니다. 양쪽에 화살표가 있으면 요청과 응답을 함께 표시한 것입니다.
 
@@ -26,7 +26,7 @@ D06 · 9일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 �
 - ⑧의 실제 좌표는 판정기만 받습니다.
 
 <table>
-<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/architecture.png">관계도 PNG 열기</a></th></tr>
+<tr><th width="50%">다이어그램 (Mermaid)</th><th width="50%"><a href="img/architecture.png">다이어그램 (raster)</a></th></tr>
 <tr><td>
 
 ```mermaid

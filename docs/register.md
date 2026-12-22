@@ -15,7 +15,7 @@
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.11 | [tests.md](tests.md) | R-01–R-07 |
 | D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 검토 | v0.13 | [wbs.md](wbs.md) | R-01–R-07 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 검토 | v0.4 | [plan.md](plan.md) | R-01–R-07 |
-| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 검토 | v1.0 | [architecture.md](architecture.md),<br />[관계도](img/architecture.png) | R-01–R-07 |
+| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 검토 | v1.0 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 검토 | v0.12 | [scene.md](scene.md),<br />[desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.9 | [risk.md](risk.md) | R-02, R-03, R-05, R-07 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 검토 | v0.10 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
@@ -35,8 +35,6 @@
 5일차 교안은 그날의 문서에 D 번호를 붙이지 않습니다.
 
 기능 분해서와 개념 설계서의 머리말은 스테이지와 설계 번호(03 Design ①, 03 Design ②)로 시작합니다(5일차 교안 13쪽, 5일차 교안 17쪽).
-
-D 번호를 붙일지는 강사에게 묻습니다.
 
 ## 읽는 법
 

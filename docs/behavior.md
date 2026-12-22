@@ -105,7 +105,7 @@
 같은 상태를 두 그림에 나눠 표시했습니다. 첫 그림은 14개, 둘째 그림은 9개입니다.
 
 <table>
-<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/behavior_flow.png">정상 동작과 재시도 PNG 열기</a></th></tr>
+<tr><th width="50%">정상 동작과 재시도 (Mermaid)</th><th width="50%"><a href="img/behavior_flow.png">정상 동작과 재시도 다이어그램 (raster)</a></th></tr>
 <tr><td>
 
 ```mermaid
@@ -134,7 +134,7 @@ flowchart TD
 </table>
 
 <table>
-<tr><th width="50%">Mermaid</th><th width="50%"><a href="img/behavior_stop.png">정지와 판정 PNG 열기</a></th></tr>
+<tr><th width="50%">정지와 판정 (Mermaid)</th><th width="50%"><a href="img/behavior_stop.png">정지와 판정 다이어그램 (raster)</a></th></tr>
 <tr><td>
 
 ```mermaid
