@@ -3,11 +3,24 @@
 #
 # The documents decide these values: to change one, change its document as well.
 # "tentative" marks what the document itself calls provisional or a candidate.
-# Not here: facts of the arm and the scene (they stay in the XML files), values tried only in the
-# one-block experiment (scripts/pick_poc.py), and what docs/architecture.md lists as undecided. The
-# image size is the one exception: the final size is undecided, so its first candidate stands here.
+# Not here: the dimensions of the arm (they stay in so101.xml), where the blocks, the bins and the
+# camera are (the controller finds that in the picture), values tried only in the experiments
+# (scripts/pick_poc.py, scripts/pick_by_camera.py), and what docs/architecture.md lists as
+# undecided. The image size is the one exception: the final size is undecided, so its first
+# candidate stands here.
 
 control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
+desk_top_m = 0.400  # top of the desk in world coordinates. perception.py and arm.py. docs/scene.md
+bin_inside_m = 0.110  # inner side of a bin. perception.py, fsm.py, arm.py and episode_judge.py. docs/scene.md
+bin_wall_height_m = 0.030  # top of its walls above the desk. perception.py and arm.py. docs/scene.md
+bin_floor_height_m = 0.005  # top of its floor above the desk. perception.py. docs/scene.md
+marker_card_m = 0.060  # black square on the marker card, measured. perception.py. docs/sensors.md
+
+[block_size_m]  # long side, short side, height, measured with a ruler. docs/scene.md
+# One plain camera cannot measure the height, so perception.py needs these. docs/vision.md
+red = [0.060, 0.040, 0.040]
+green = [0.050, 0.035, 0.050]
+blue = [0.050, 0.050, 0.030]
 
 [io]  # sim.py
 image_width_px = 640  # docs/sensors.md, first candidate, tentative
@@ -22,7 +35,11 @@ yaw_max_deg = 90.0
 block_gap_min_m = 0.100  # between the centres of two blocks
 bin_gap_min_m = 0.037  # from the outer rectangle of a bin to the centre of a block
 
+[perception]  # perception.py. docs/vision.md, tentative
+desk_markers_min = 2  # with fewer of them in view there is no camera pose
+
 [decision]  # fsm.py
+confidence_min = 0.8  # below it, a thing or a bin is left alone. docs/vision.md, tentative
 episode_limit_s = 120.0  # R-03. logging/judge.py holds the same limit for the verdict
 attempts_per_object = 2  # R-04: the first try and one retry
 finish_resends = 1  # docs/architecture.md, tentative
@@ -38,6 +55,8 @@ check = 3.0
 [control]  # arm.py. docs/behavior.md
 reach_check_height_m = 0.465  # fingertip height at which each candidate is checked
 reach_margin_m = 0.020  # checked this far inside and outside the goal radius as well, tentative
+# Posture for every picture, shoulder_pan to gripper. Same as the key standby of scenes/desk_v0.xml.
+standby_rad = [0.0, -1.74, 1.57, -1.65, 1.57, 0.0]
 
 [safety]  # safety.py
 # in_workspace: the fingertip (site gripperframe) in world coordinates. R-05, tentative.
