@@ -56,13 +56,18 @@ ros2 topic echo /clock --once
 ros2 topic info /joint_states
 ```
 
-`clock`의 초와 나노초가 나오고 `Publisher count: 1`이면 목표를 보냅니다.
-`--once`는 구독자가 연결된 뒤 메시지를 한 번 보냅니다. 답이 없는 경우 `Ctrl+C`로 멈추고 5절을 확인하세요.
+`clock`의 초와 나노초가 나오고 `Publisher count: 1`이면 목표를 보냅니다. `Unknown topic`이나
+`does not appear to be published yet`이 나오거나 발행자 수가 0이면 5초쯤 뒤 같은 명령을 다시 실행하세요.
+발행자 수가 2 이상이면 5절을 확인합니다. 명령이 답 없이 기다리기만 할 때도 `Ctrl+C`로 멈추고 5절을 확인하세요.
+
+아래 명령의 `--once`는 구독자를 찾으면 메시지를 한 번 보내고 끝냅니다. `--keep-alive 1`은 브리지가
+메시지를 받도록 종료를 1초 늦춥니다.
 
 ```bash
-ros2 topic pub --once /pendulum/cmd_pos std_msgs/msg/Float64 '{data: 0.5}'
+ros2 topic pub --once --keep-alive 1 /pendulum/cmd_pos std_msgs/msg/Float64 '{data: 0.5}'
 ```
 
+막대가 움직이지 않으면 같은 명령을 한 번 더 보내세요. 그래도 그대로면 5절을 확인하세요.
 막대가 멈추면 아래 두 명령을 실행합니다. 첫째 명령은 실제 각도를 한 번 읽습니다.
 둘째 명령은 `base`에서 본 `tip`의 자세를 계속 출력합니다.
 
@@ -86,13 +91,14 @@ ros2 run tf2_ros tf2_echo base tip -p 4 --ros-args -p use_sim_time:=true
 **예측해 보기** · 반대편으로 보낼 때 x와 z 중 어느 값의 부호가 바뀔까요?
 
 ```bash
-ros2 topic pub --once /pendulum/cmd_pos std_msgs/msg/Float64 '{data: -0.5}'
+ros2 topic pub --once --keep-alive 1 /pendulum/cmd_pos std_msgs/msg/Float64 '{data: -0.5}'
 ```
 
 1rad/s로 1rad를 이동하므로 시뮬레이션 시간으로 약 1초가 걸립니다. 중간에 수직이 되면서
 높이가 0.1745m에서 0.1500m로 내려갔다가 다시 올라갑니다. 도착했을 때는 x만 +0.0959m로
 바뀝니다. 중간을 놓쳤다면 [6장의 250스텝 실험](../06-gazebo/README.md)으로 확인할 수 있습니다.
-실습을 마치면 RViz2 창을 닫거나 A에서 `Ctrl+C`를 누릅니다.
+실습을 마치면 RViz2 창을 닫거나 A에서 `Ctrl+C`를 누릅니다. 창을 닫을 때 저장할지 물으면
+[7장](../07-rviz/README.md)에서처럼 저장하지 않고 닫으세요. 화면을 건드리지 않았어도 물을 때가 있습니다.
 
 ## 3. 브리지가 바꾸는 세 가지 메시지
 
@@ -133,6 +139,7 @@ ROS 2 /pendulum/cmd_pos → bridge → Gazebo → pivot
 마칩니다. 각 터미널은 저장소 루트에서 시작합니다. 아래 네 명령은 하나씩 실행한 채로 둡니다.
 
 **A · 시뮬레이션** · [SDF](../06-gazebo/pendulum.sdf)를 읽습니다. `-s`를 빼면 Gazebo 화면도 열립니다.
+창 안이 계속 비어 있으면 [6장의 표](../06-gazebo/README.md#막혔을-때)를 확인하세요.
 
 ```bash
 gz sim -s -r "$PWD/tutorials/06-gazebo/pendulum.sdf"
@@ -169,18 +176,19 @@ rviz2 -d tutorials/07-rviz/pendulum.rviz --ros-args -p use_sim_time:=true
 
 **원인 찾기 연습** · 4절의 B만 `Ctrl+C`로 중지하고 E에서 `gz topic -e -t /pendulum/joint_state -n 1`과
 `ros2 topic info /joint_states`를 비교해 보세요. Gazebo는 계속 관절 상태를 보냅니다.
-ROS 2에서는 잠시 뒤 발행자 수가 0이 됩니다. B를 다시 실행하고 E에서 0.5rad를 보내 복구를 확인합니다.
+ROS 2에서는 잠시 뒤 발행자 수가 0이 됩니다. B를 다시 실행하고 E에서 2절의 명령으로 0.5rad를 보내 복구를 확인합니다.
 마치면 D의 창을 닫고 C, B, A의 순서로 각 터미널에서 `Ctrl+C`를 누릅니다.
 
 ## 5. 어디까지 전달됐는지 찾기
 
 | 증상 | 확인할 내용 |
 | --- | --- |
-| `/clock`을 기다리거나 `clock_ns=0`으로 끝납니다. | `gz topic -l`에서 `/clock`을 찾습니다. 서버를 하나만 실행하고 `-r`로 시간을 진행합니다. 다른 시계 발행자가 먼저 있으면 Gazebo가 `/world/lab/clock`만 만들 수 있습니다. |
+| `/clock`을 기다리거나 `clock_ns=0`으로 끝납니다. | `gz topic -i -t /clock`의 `Publishers`에 `gz.msgs.Clock`이 있는지 봅니다. `gz topic -l`에는 서버가 없어도 브리지가 구독하는 `/clock`이 나옵니다. 서버를 하나만 실행하고 `-r`로 시간을 진행합니다. 다른 시계 발행자가 먼저 있으면 Gazebo가 `/world/lab/clock`만 만들 수 있습니다. |
 | 목표를 보내도 기다리기만 합니다. | `ros2 topic info /pendulum/cmd_pos`의 구독자 수와 B의 연결 방향을 봅니다. A와 B의 `GZ_PARTITION`, B와 E의 `ROS_DOMAIN_ID`를 맞춥니다. |
-| `pivot=None`이거나 각도가 번갈아 바뀝니다. | `ros2 topic info /joint_states --verbose`에서 발행자가 브리지 하나인지 확인하세요. 7장의 각도 입력을 종료합니다. |
-| `tip=None`이고 관절각만 맞습니다. | C의 `robot_description`에 `tip`이 있는지, `ros2 topic echo /tf --once`에 `arm`이 있는지 봅니다. C의 `use_sim_time`도 확인하세요. |
-| TF는 맞는데 화면이 비어 있습니다. | [7장의 표시 설정](../07-rviz/README.md)에서 Fixed Frame을 `base`로 맞추고 `RobotModel`과 `TF`를 켭니다. |
+| `pivot=None`이거나 각도가 번갈아 바뀝니다. 또는 목표를 보내도 RViz2의 막대가 그대로입니다. | `ros2 topic info /joint_states --verbose`에서 발행자가 브리지 하나인지 확인하세요. 첫 조회에는 일부만 나올 수 있으니 5초쯤 뒤 한 번 더 봅니다. 7장의 각도 입력이 남아 있으면 종료합니다. 이미 종료했더라도 C를 다시 시작하고 D도 닫았다가 다시 여세요. C가 7장에서 받은 컴퓨터 시각을 기억해 그보다 이른 시뮬레이션 시각의 관절각을 건너뛰기 때문입니다. `run.sh`로 실행했다면 종료하고 다시 실행하세요. |
+| A를 다시 시작한 뒤 RViz2의 끝점이 흰색으로 바뀌고 `RobotModel`에 오류가 표시됩니다. | 시뮬레이션 시각이 0부터 다시 흐르면 RViz2가 받아 둔 좌표 변환을 지웁니다. C는 `tip`의 변환을 시작할 때 한 번만 보냅니다. D를 닫았다가 다시 여세요. |
+| `tip=None`이고 관절각만 맞습니다. | C의 `robot_description`에 `tip`이 있는지, `ros2 topic echo /tf --once`에 `arm`이 있는지 봅니다. C의 `use_sim_time`도 확인하세요. `/tf`에 응답이 없으면 `pivot=None` 행처럼 C와 D를 다시 시작합니다. |
+| TF는 맞는데 화면이 비어 있습니다. | [7장의 표시 설정](../07-rviz/README.md)에서 Fixed Frame을 `base`로 맞추고 `RobotModel`과 `TF`를 켭니다. 그래도 비어 있으면 저장하지 않고 닫은 뒤 7장 2절의 `git restore` 명령으로 설정 파일을 되돌리고 다시 여세요. |
 
 **다시 5장으로** · Gazebo에서 0.9rad로 보낸 뒤 [5장의 모터 한계 실험](../05-dynamics/README.md)과 비교해 보세요.
 Gazebo는 SDF에 지정한 5N·m 한도 안에서 각속도를 명령합니다. URDF의 `effort="0.2"`는 RViz2에서
