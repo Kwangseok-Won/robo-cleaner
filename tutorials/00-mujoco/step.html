@@ -461,6 +461,12 @@ function choose(place) {                             // lays all steps of this l
   rest = setTimeout(check, 500);                     // a length that was only passed does not count
 }
 byId("timestep").oninput = event => choose(event.target.valueAsNumber);
+let old;                                             // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+byId("timestep").onpointerdown = () => { old = { ...now }; };
+byId("timestep").onpointercancel = () => {
+  choose(old.place);
+  goTo(old.steps);
+};
 for (const row of [byId("bars"), byId("ticks")]) {   // a tap on a column does the same
   [...row.children].forEach((column, i) => { column.onclick = () => choose(i); });
 }

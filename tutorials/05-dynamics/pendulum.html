@@ -162,6 +162,9 @@ function update() {
   for (const button of buttons) button.setAttribute('aria-pressed', Number(button.dataset.q) === q);
 }
 slider.addEventListener('input', update);
+let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+slider.addEventListener('pointerdown', () => { old = slider.value; });
+slider.addEventListener('pointercancel', () => { slider.value = old; update(); });
 for (const button of buttons) button.addEventListener('click', () => {
   slider.value = button.dataset.q;
   update();

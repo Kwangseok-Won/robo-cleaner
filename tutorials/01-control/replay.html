@@ -150,6 +150,9 @@ $('play').onclick=()=>{
 };
 $('time').max=last;
 $('time').oninput=e=>{ const i=+e.target.value; pause(); show(i); };
+let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+$('time').onpointerdown=()=>{ old={index,running}; };
+$('time').onpointercancel=()=>{ pause(); show(old.index); if(old.running) $('play').onclick(); };
 $('chart').onclick=e=>{
   const point=new DOMPoint(e.clientX,e.clientY).matrixTransform($('chart').getScreenCTM().inverse());
   pause(); show(last*(point.x-X(0))/(X(duration)-X(0)));

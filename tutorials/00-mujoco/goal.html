@@ -511,6 +511,14 @@ for (const id of ["kp", "kv"]) byId(id).oninput = event => {
   now[id] = event.target.valueAsNumber;
   resume();
 };
+let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+for (const id of ["torque", "kp", "kv"]) {
+  byId(id).onpointerdown = () => { old = now[id]; };
+  byId(id).onpointercancel = event => {
+    event.target.value = old;
+    byId(id).oninput(event);
+  };
+}
 byId("command-90").onclick = () => { // the bar hangs down, then 90 degrees are commanded
   act();
   now.goal = 90;

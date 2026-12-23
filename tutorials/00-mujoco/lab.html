@@ -2172,6 +2172,9 @@ function makeSliders() {
       field.blur();                                         // a finger on the slider leaves the text cursor in the field
       set(+(Math.round(slide.value / step) * step).toFixed(9));
     };
+    let old;                                                // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+    slide.onpointerdown = () => { old = d[list][at]; };
+    slide.onpointercancel = () => set(old);
     field.oninput = () => { if (field.value !== '') set(+field.value); };
     field.onclick = () => field.select();                   // a click and a new number: the old one is gone, also the second time
     field.onwheel = () => field.blur();                     // the wheel scrolls the page and does not change the number

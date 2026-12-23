@@ -561,12 +561,30 @@ function fresh(shape) { // the values of the lesson's file
   Object.assign(kept, { look: size, solid: size });
   change({ shape, look: size, solid: size, mass: 1, auto: true });
 }
+let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+function back() { // to the fall that was on the screen before the touch
+  if (!old.run) return;
+  Object.assign(now, { run: old.run, playing: old.playing });
+  byId("time").disabled = false;
+  byId("why").hidden = old.why;
+  showStep(old.at);
+  if (now.playing) {
+    [before, owed] = [undefined, 0];
+    frame = requestAnimationFrame(tick);
+  }
+}
 for (const name of ["look", "solid"]) {
   byId("has-" + name).onchange = event => change({ [name]: event.target.checked ? kept[name] : null });
   byId(name).oninput = event => {
     if (name === "solid") peek();
     kept[name] = event.target.valueAsNumber;
     change({ [name]: kept[name] });
+  };
+  byId(name).onpointerdown = () => { old = { ...now, size: kept[name], why: byId("why").hidden }; };
+  byId(name).onpointercancel = () => {
+    kept[name] = old.size;
+    change({ [name]: old.size });
+    back();
   };
 }
 for (const button of every("[data-mass]")) button.onclick = () => change({ mass: Number(button.dataset.mass) });
@@ -583,6 +601,8 @@ byId("time").oninput = event => {
   stop();
   showStep(event.target.valueAsNumber);
 };
+byId("time").onpointerdown = () => { old = { ...now, why: byId("why").hidden }; };
+byId("time").onpointercancel = back;
 
 /* ---- 8. Things to try, and the table of what was dropped ---- */
 const watched = []; // the models whose fall the reader has seen

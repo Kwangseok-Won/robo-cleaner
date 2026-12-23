@@ -500,6 +500,14 @@ for (const id of SETTINGS) byId(id).oninput = event => {
   clearTimeout(waiting);
   waiting = setTimeout(settle, 600);               // a value that was only passed does not count
 };
+let old;                                           // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+for (const id of SETTINGS) {
+  byId(id).onpointerdown = () => { old = now[id]; };
+  byId(id).onpointercancel = event => {
+    event.target.value = old;
+    byId(id).oninput(event);
+  };
+}
 function settle() {
   settled = trial;
   const { kp, kd, every, late } = trial, plain = late ? tryOut({ kp, kd, every, late: 0 }) : trial; // what the program prints: it knows no delay

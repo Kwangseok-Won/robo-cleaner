@@ -334,6 +334,12 @@ let sliding = false; // the arrow keys do not catch: they reach every stop
 slider.addEventListener("pointerdown", () => { sliding = true; });
 for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { sliding = false; });
 slider.addEventListener("input", () => (sliding ? turnTo(stops[slider.value]) : turned()));
+let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
+slider.addEventListener("pointerdown", () => { old = slider.value; });
+slider.addEventListener("pointercancel", () => {
+  slider.value = old;
+  turned();
+});
 
 const handle = byId("handle");
 let grip = null; // degrees between the pointer and the bar while the bar is held
