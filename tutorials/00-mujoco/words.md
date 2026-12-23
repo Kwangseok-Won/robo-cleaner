@@ -9,6 +9,7 @@
 - [뜻이 두 가지인 말](#뜻이-두-가지인-말)
 - [단위](#단위)
 - [ROS 2 과정에서 배우는 말](#ros-2-과정에서-배우는-말)
+- [Gazebo 과정에서 배우는 말](#gazebo-과정에서-배우는-말)
 
 ## 우리말로 찾기
 
@@ -279,18 +280,20 @@
 | 각도의 단위 | 파일의 `euler`와 관절의 `range`는 `<compiler>`의 `angle`을 따르고, 적지 않으면 도 | `qpos`, `ctrl`, 센서값, 파이썬의 함수는 언제나 라디안. 파일에 적는 키프레임의 값과 `ctrlrange`도 라디안 |
 | 매개변수 | 노드가 내놓은 설정. 대부분 실행 중에 다른 터미널에서 바꿀 수 있음 | 파이썬에서 함수의 괄호 안에 적는 이름 |
 | 명령 | 터미널에 입력하는 줄 | 시뮬레이터에 토크를 부탁하는 메시지 |
-| 모델 | `MjModel`. 파일에서 불러온 값 전체 | 로봇이나 물체 하나. '로봇팔 모델'과 [6장](../06-gazebo/README.md)에서 쓰는 뜻 |
-| 모터 | `motor` 태그. 정해 준 힘이나 토크를 내는 구동기 | 로봇에 달린 부품. `position` 태그로 적을 때도 많음 |
+| 모델 | `MjModel`. 파일에서 불러온 값 전체 | 로봇이나 물체 하나. '로봇팔 모델'과 [Gazebo](../00-gazebo/01-first-world.md)에서 쓰는 뜻 |
+| 모터 | `motor` 태그. 정해 준 힘이나 토크를 내는 구동기 | 로봇에 달린 부품. `position` 태그로 적을 때도 많음. Gazebo 과정에서는 토크로 관절을 미는 플러그인 |
 | 목표 | 제어기가 막대를 보내려는 각도 | 액션으로 맡기는 일 |
 | 무게 | 중력이 물체를 당기는 힘. 단위는 N | 일상에서는 질량. 13단원의 '들 수 있는 무게'처럼 kg으로 적음 |
 | 속도 | `qvel`. 물체가 움직이는 속도 | 재생 속도. 뷰어에서 시간이 얼마나 빨리 흐르는지를 나타내며, 바꿔도 계산 결과는 같음 |
 | 오차 | 계산 오차. 정확한 값과의 차이 | 목표와 지금 각도의 차이 |
-| 월드 | 움직이지 않는 기준. `<worldbody>` | [2장](../02-warp/README.md)에서는 시뮬레이션 하나, [6장](../06-gazebo/README.md)의 Gazebo에서는 Scene에 해당하는 전체 |
+| 월드 | 움직이지 않는 기준. MJCF의 `<worldbody>`, SDF의 `<parent>world</parent>` | [Gazebo](../00-gazebo/01-first-world.md)에서는 Scene에 해당하는 전체, [2장](../02-warp/README.md)에서는 시뮬레이션 하나 |
 | 위치 | `pos`는 부모의 좌표계에서, `xpos`는 월드 좌표계에서 잰 자리 | `qpos`는 관절이 움직인 양, `position`은 목표 각도로 보내는 구동기 |
+| 제어기 | 상태를 보고 명령을 정하는 노드. 터미널 하나를 차지함 | [Gazebo](../00-gazebo/07-goal.md)에서는 서버 안에서 일하는 플러그인일 수도 있음 |
 | 패키지 | ROS 2의 프로그램과 메시지 형식을 묶은 것. `ros2 run` 뒤의 첫 이름 | apt나 uv로 설치하는 것 |
 | 프레임 | 좌표계(frame) | 키프레임은 저장한 상태. 영상에서는 그림 한 장 |
 | 피드백 | 지금 상태를 보고 입력을 다시 정하는 일 | 액션의 중간 알림(feedback) |
-| `data` | MuJoCo의 데이터(`MjData`) | ROS 2의 `Float64` 메시지에서 숫자가 든 칸 |
+| `data` | MuJoCo의 데이터(`MjData`) | ROS 2의 `Float64`와 Gazebo의 `Double` 메시지에서 값이 든 필드. `gz service`의 `data: true`는 부탁을 받아들였다는 답 |
+| `size` | MJCF에서는 상자의 반길이 | SDF에서는 상자의 전체 길이 |
 
 ## 단위
 
@@ -380,3 +383,66 @@
 | `tf2_echo` | 프로그램 | 두 프레임 사이의 TF를 1초마다 적음 | [6](../00-ros2/06-frames.md) |
 | `try`, `except KeyboardInterrupt` | 파이썬 | 실행하다가 `Ctrl+C`를 누르면 건너갈 곳을 정함 | [2](../00-ros2/02-node.md) |
 | `use_sim_time` | 매개변수 | 시뮬레이터의 시계로 지금 시각을 읽게 함 | [6](../00-ros2/06-frames.md) |
+
+## Gazebo 과정에서 배우는 말
+
+[Gazebo 처음부터](../00-gazebo/README.md)의 단원에서 설명한 말입니다. 마지막 칸의 숫자는 그 과정의 단원입니다.
+
+| 말 | 뜻 | 단원 |
+| --- | --- | --- |
+| 고정(static) | 놓은 자리에서 모델이 움직이지 않게 하는 것. 적지 않은 모델은 떨어짐 | [1](../00-gazebo/01-first-world.md) |
+| 관성 모멘트(moment of inertia) | 돌리기 어려운 정도(kg·m²). 질량이 회전축에서 멀리 있을수록 큼 | [3](../00-gazebo/03-three-parts.md) |
+| 모델(model) | 월드에 놓은 물건 하나. 로봇도 통째로 모델 하나 | [1](../00-gazebo/01-first-world.md) |
+| 모은 오차 | 스텝마다 오차에 시간 간격을 곱해 더한 값(rad·s) | [7](../00-gazebo/07-goal.md) |
+| 모터 끄기 | 토크 0을 보내 막대를 내려놓는 일 | [5](../00-gazebo/05-torque.md) |
+| 물리 엔진(physics engine) | 움직임을 계산하는 부분. Gazebo는 보통 DART를 씀 | [2](../00-gazebo/02-server-time.md) |
+| 보이는 모양(`visual`) | 창이 그리고 카메라 센서가 찍는 모양. 움직임은 바꾸지 않음 | [3](../00-gazebo/03-three-parts.md) |
+| 부딪히는 모양(`collision`) | 다른 모델에 닿았는지 서버가 계산할 때 쓰는 모양. 충돌체라고도 함 | [3](../00-gazebo/03-three-parts.md) |
+| 살펴보는 순서 | 움직이지 않거나 조용한 월드에서 까닭을 찾는 네 단계. 터미널 1, 시간, 토픽, 모델 | [6](../00-gazebo/06-topics.md) |
+| 서버(server) | 월드를 불러와 움직임을 계산하는 프로그램. ROS 2 과정의 시뮬레이터에 해당함 | [1](../00-gazebo/01-first-world.md) |
+| 센서 플러그인 | 월드에 적힌 센서를 읽어 토픽으로 알리는 플러그인. 센서의 종류마다 하나씩 적음 | [8](../00-gazebo/08-sensor.md) |
+| 실시간 비율(real time factor) | 실제 1초 동안 시뮬레이션 시간이 몇 초 흐르는지 나타낸 수. 창 오른쪽 아래의 % | [2](../00-gazebo/02-server-time.md) |
+| 월드(world) | 함께 움직임을 계산할 모델을 모두 담은 전체. MuJoCo의 Scene에 해당함 | [1](../00-gazebo/01-first-world.md) |
+| 적분 이득(`i_gain`) | 모은 오차에 곱해 더 밀 토크를 정하는 수 | [7](../00-gazebo/07-goal.md) |
+| 창 | 서버가 알려 주는 것을 그리고, 단추와 마우스로 한 부탁을 서버에 보내는 프로그램 | [1](../00-gazebo/01-first-world.md) |
+| 토크 센서(`force_torque`) | 관절이 전하는 힘과 토크를 재는 센서 | [8](../00-gazebo/08-sensor.md) |
+| 플러그인(plugin) | 서버나 창에 기능을 더하는 부품. 월드 파일에 `<plugin>`으로 적음 | [5](../00-gazebo/05-torque.md) |
+| Gazebo | 움직임을 계산하는 서버와 그것을 그리는 창으로 나뉜 시뮬레이터 | [1](../00-gazebo/01-first-world.md) |
+| SDF | 월드와 모델을 XML로 적는 형식 | [1](../00-gazebo/01-first-world.md) |
+
+| 이름 | 종류 | 뜻 | 단원 |
+| --- | --- | --- | --- |
+| `/stats` | 토픽 | 서버가 시간을 알림. `iterations`는 지금까지 진행한 스텝의 수 | [2](../00-gazebo/02-server-time.md) |
+| `auto="true"` | 속성 | 질량과 부딪히는 모양으로 관성 모멘트를 계산하게 함 | [3](../00-gazebo/03-three-parts.md) |
+| `<effort>` | 태그 | 모터가 관절에 양쪽으로 줄 수 있는 가장 큰 토크(N·m). 넘는 토크는 말없이 잘림 | [5](../00-gazebo/05-torque.md) |
+| `<gravity>`, `<max_step_size>` | 태그 | 중력이 주는 가속도(m/s²), 시간 간격(초) | [2](../00-gazebo/02-server-time.md) |
+| `<inertial>`, `<mass>` | 태그 | 질량과 관성 모멘트를 적는 곳, 질량(kg) | [3](../00-gazebo/03-three-parts.md) |
+| `<limit>` | 태그 | 관절의 운동 범위. 회전 관절은 rad, 직선 관절은 m | [4](../00-gazebo/04-joints.md) |
+| `<pose>` | 태그 | 위치(m)와 방향(rad)의 여섯 수. 관절에서는 자식 링크의 원점에서 잰 위치 | [1](../00-gazebo/01-first-world.md), [4](../00-gazebo/04-joints.md) |
+| `<size>` | 태그 | 상자의 전체 길이(m). MuJoCo의 `size`는 반길이 | [3](../00-gazebo/03-three-parts.md) |
+| `<static>` | 태그 | 모델을 고정함 | [1](../00-gazebo/01-first-world.md) |
+| `ApplyJointForce` | 플러그인 | 토픽으로 받은 마지막 토크로 스텝마다 관절을 밂 | [5](../00-gazebo/05-torque.md) |
+| **Joints** | 창의 메뉴 | 관절의 위치와 축을 화살표로 그리게 함 | [4](../00-gazebo/04-joints.md) |
+| **Sensor Topic** | 창의 줄 | 고른 센서가 말하는 토픽. 센서 플러그인이 없으면 나오지 않음 | [8](../00-gazebo/08-sensor.md) |
+| **System Plugin Info** | 창의 줄 | 고른 모델에 붙은 플러그인 | [6](../00-gazebo/06-topics.md) |
+| `cmd_pos` | 토픽의 끝부분 | 목표 각도(rad)를 보냄. 그 앞의 `0`은 관절의 첫째 축 | [7](../00-gazebo/07-goal.md) |
+| **Entity Tree** | 창의 목록 | 월드에 있는 모델과 빛. 이름을 마우스 오른쪽 버튼으로 클릭해 무엇을 그릴지 고름 | [3](../00-gazebo/03-three-parts.md) |
+| `cmd_vel` | 토픽의 끝부분 | 속도를 명령함 | [8](../00-gazebo/08-sensor.md) |
+| `data: true` | 답 | 서버가 부탁을 받아들임. 다 했다는 뜻은 아님 | [2](../00-gazebo/02-server-time.md) |
+| `gz model` | 터미널 명령 | 모델의 이름(`--list`), 위치(`-p`), 링크의 값(`-l`), 관절(`-j`)을 물음 | [1](../00-gazebo/01-first-world.md), [3](../00-gazebo/03-three-parts.md), [4](../00-gazebo/04-joints.md) |
+| `gz msg --info=` | 터미널 명령 | 메시지 형식에 어떤 필드가 있는지 보여 줌 | [8](../00-gazebo/08-sensor.md) |
+| `gz param` | 터미널 명령 | 서버가 지금 쓰는 설정을 물음. 파일에 적지 않은 값도 답함 | [7](../00-gazebo/07-goal.md) |
+| `gz sdf -k` | 터미널 명령 | 파일이 SDF의 규칙에 맞는지 검사함. `Warning` 없이 `Valid.`만 나와야 함 | [6](../00-gazebo/06-topics.md) |
+| `gz service` | 터미널 명령 | 서버에 한 번 부탁하고 답을 들음 | [2](../00-gazebo/02-server-time.md) |
+| `gz sim -s`, `gz sim -g` | 터미널 명령 | 서버만 실행함, 창만 엶 | [1](../00-gazebo/01-first-world.md) |
+| `gz topic` | 터미널 명령 | 이름 보기(`-l`), 말하고 듣는 쪽 보기(`-i`), 듣기(`-e`), 듣고 끝낼 메시지의 수(`-n`), 보내기(`-p`) | [5](../00-gazebo/05-torque.md), [6](../00-gazebo/06-topics.md) |
+| `i_max` | 태그 | `i_gain` × 모은 오차의 한계(N·m) | [7](../00-gazebo/07-goal.md) |
+| `joint_state` | 토픽의 끝부분 | 관절의 각도와 각속도를 알림 | [6](../00-gazebo/06-topics.md) |
+| `JointPositionController` | 플러그인 | 목표 각도를 듣고 스텝마다 토크를 정해 관절을 밂 | [7](../00-gazebo/07-goal.md) |
+| `JointStatePublisher` | 플러그인 | 관절의 상태를 토픽으로 알림 | [6](../00-gazebo/06-topics.md) |
+| `multi_step` | 부탁할 일 | 지금부터 정한 수만큼 스텝을 더 진행함 | [2](../00-gazebo/02-server-time.md) |
+| `p_gain`, `d_gain` | 태그 | 비례 이득 `kp`, 제동 토크를 정하는 `kd` | [7](../00-gazebo/07-goal.md) |
+| `Physics`, `SceneBroadcaster`, `UserCommands` | 플러그인 | 적지 않아도 Gazebo가 모든 월드에 더함 | [6](../00-gazebo/06-topics.md) |
+| `revolute`, `prismatic`, `fixed` | `type`의 값 | 회전 관절, 직선 관절, 움직이지 않게 잇는 관절 | [4](../00-gazebo/04-joints.md) |
+| `Twist` | 메시지 형식 | 곧게 가는 속도와 각속도를 담음 | [8](../00-gazebo/08-sensor.md) |
+| `world` | 부모의 이름 | 관절의 부모로 적는 움직이지 않는 땅 | [4](../00-gazebo/04-joints.md) |
