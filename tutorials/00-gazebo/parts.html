@@ -604,10 +604,10 @@ function learn(run) {
   });
   if (run.over !== null) write("times", String(Math.round(1 / inertiaOf({ ...run.model, auto: true }))));
 
-  const { word, size, sizeWord } = THINGS[shape], end = run.path[STEPS], name = [`${word} ${mass}kg`];
+  const { word, size } = THINGS[shape], end = run.path[STEPS], name = [`${word} ${mass}kg`];
   if (!look) name.push(solid ? "보이는 모양 없음" : "두 모양 없음");
   else if (!solid) name.push("부딪히는 모양 없음");
-  if (solid && solid !== size) name.push(`부딪히는 모양의 ${sizeWord} ${solid}m`);
+  if (solid && solid !== size) name.push(`부딪히는 모양 ${solid}m`);
   if (solid && !auto) name.push("auto 없음");
   const cells = [name.join(", "), run.touch === null ? "–" : seconds(run.touch), metres(end.z), ball ? "–" : signed(end.tilt, 3) + "rad"];
   const row = `<tr>${cells.map(cell => `<td>${cell}</td>`).join("")}</tr>`;
