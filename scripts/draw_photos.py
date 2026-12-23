@@ -153,7 +153,8 @@ def draw_camera(folder, camera) -> None:
             pose = look_at(spot, distance, tilt, turn, rng)
             photo = cv2.cvtColor(studio.photo(pose, rng), cv2.COLOR_RGB2BGR)
             quality = [cv2.IMWRITE_JPEG_QUALITY, 92]
-            cv2.imwrite(str(folder / part / f"{number:02}.jpg"), photo, quality)
+            path = folder / part / f"{number:02}.jpg"
+            cv2.imencode(".jpg", photo, quality)[1].tofile(path)
         studio.renderer.close()
     print(f"Drew {folder}")
 

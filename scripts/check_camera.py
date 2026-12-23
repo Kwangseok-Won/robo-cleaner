@@ -73,9 +73,7 @@ GREY = (120, 120, 120)
 KINDS = {".jpg", ".jpeg", ".png", ".bmp"}
 LONG = 2000  # a longer photo is made smaller first, pixels
 NEAR = 0.04  # a block that is farther from its place counts as missed, metres
-SHAKY = (
-    0.5  # markers that are farther off belong to another lens or a bent page, pixels
-)
+SHAKY = 0.5  # corners that are farther off belong to paper that is not flat, pixels
 
 
 # --- The pages to print. Lengths in mm from the upper left corner. ---
@@ -204,7 +202,8 @@ def read_photos(folder) -> dict:
         if path.suffix.lower() not in KINDS:
             continue
         # On Windows, imread cannot open a path with Korean letters in it.
-        photo = cv2.imdecode(np.fromfile(path, np.uint8), how)
+        data = np.fromfile(path, np.uint8)
+        photo = cv2.imdecode(data, how) if data.size else None
         if photo is None:
             raise ValueError(f"OpenCV cannot read {path}.")
         photos[path.name] = shrink(photo, LONG / max(photo.shape))[0]
@@ -212,8 +211,12 @@ def read_photos(folder) -> dict:
         raise ValueError(
             f"There are no photos ({', '.join(sorted(KINDS))}) in {folder}."
         )
-    if len({photo.shape for photo in photos.values()}) > 1:
-        raise ValueError(f"The photos in {folder} do not all have the same size.")
+    sizes = {"{1} x {0}".format(*photo.shape) for photo in photos.values()}
+    if len(sizes) > 1:
+        raise ValueError(
+            f"The photos in {folder} differ in size: {' and '.join(sorted(sizes))}."
+            " Copy the original files. A messenger can turn or shrink them."
+        )
     return photos
 
 
@@ -240,13 +243,21 @@ class Lens:
 
     def view(self) -> np.ndarray:
         """What the lens sees at a distance of 1 m, metres."""
-        return np.array(self.size) / np.diag(self.matrix)[:2]
+        (width, height), (x, y) = self.size, (np.array(self.size) - 1) / 2
+        ends = np.array([[0, y], [width - 1, y], [x, 0], [x, height - 1]])
+        ends = cv2.undistortPoints(ends[:, None], self.matrix, self.bend)[:, 0]
+        return np.array([ends[1, 0] - ends[0, 0], ends[3, 1] - ends[2, 1]])
 
     @cached_property
     def window(self) -> np.ndarray:
         """True where the straightened picture shows a part of the photo."""
         white = np.full((self.size[1], self.size[0], 3), 255, np.uint8)
         return straighten(white, self)[..., 0] == 255
+
+
+def unexplained(part, by) -> np.ndarray:
+    """What is left of part after the best fit with the columns of by."""
+    return part - by @ np.linalg.lstsq(by, part)[0]
 
 
 def measure_lens(photos) -> Lens:
@@ -262,16 +273,26 @@ def measure_lens(photos) -> Lens:
             flat.append(seen)
     if len(solid) < 8:
         raise ValueError(
-            f"Only {len(solid)} of the {len(photos)} photos in lens show enough of the"
-            " chessboard. At least 8 are needed."
+            f"Only {len(solid)} of the {len(photos)} photos in lens show the chessboard"
+            " clearly enough. At least 8 are needed."
         )
     size = gray.shape[::-1]
     # A third radial term would follow the noise at the edge of the photo.
-    error, matrix, bend, _, _, spread, *_ = cv2.calibrateCameraExtended(
+    error, matrix, bend, turns, moves = cv2.calibrateCamera(
         solid, flat, size, None, None, flags=cv2.CALIB_FIX_K3
     )
+    # OpenCV leaves out of its standard deviation what the photos do not show at all.
+    # If nobody tilted the chessboard, that is the focal length: +-0.00 % comes out.
+    # So look for what the focal length does to the corners and nothing else can do.
+    parts = []  # columns: two focal lengths, middle, bend
+    for points, turn, move in zip(solid, turns, moves, strict=True):
+        slope = cv2.projectPoints(points, turn, move, matrix, bend)[1]
+        parts.append(unexplained(slope[:, 6:14], by=slope[:, :6]))  # by the pose
+    parts = np.concatenate(parts)
+    alone = np.linalg.norm(unexplained(parts[:, 0], by=parts[:, 1:]))
+    doubt = 100 * error / np.sqrt(2) / alone / matrix[0, 0]
     seen = cv2.contourArea(cv2.convexHull(np.concatenate(flat)))
-    doubt, cover = 100 * spread[0, 0] / matrix[0, 0], 100 * seen / np.prod(size)
+    cover = 100 * seen / np.prod(size)
     return Lens(size, matrix, bend.ravel()[:4], error, doubt, len(solid), cover)
 
 
@@ -404,36 +425,47 @@ def check_camera(folder) -> dict:
     (width, height), focal, (wide, high) = lens.size, lens.matrix[0, 0], lens.view()
     across, up = np.rad2deg(2 * np.arctan([wide / 2, high / 2]))
     print(
-        f"  lens: {lens.used} photos of {width} x {height} pixels, corners"
+        f"  lens: {lens.used} photos, read at {width} x {height} pixels, corners"
         f" {lens.error:.2f} px off, focal length {focal:.0f} px +-{lens.doubt:.2f} %\n"
         f"  sees {across:.0f} x {up:.0f} degrees. From 0.70 m above the desk these are"
         f" {0.7 * wide:.2f} x {0.7 * high:.2f} m"
     )
-    if lens.doubt > 0.3:
+    if lens.error > SHAKY:
+        print("  HINT The chessboard does not fit. Is it flat, and the zoom the same?")
+    elif lens.doubt > 1:
         print(
             "  HINT The focal length is not sure. Tilt the chessboard more, both ways."
         )
-    if lens.cover < 60:
+    if lens.cover < 40:
         print("  HINT The chessboard never came near the corners of the photo.")
     results, photos = [], read_photos(folder / "blocks")
     if next(iter(photos.values())).shape[1::-1] != lens.size:
-        raise ValueError("The photos in lens and in blocks do not have the same size.")
+        raise ValueError(
+            "The photos in lens and in blocks do not have the same size. Use the same"
+            " ratio and resolution for both, and copy the original files."
+        )
     print(f"  {'photo':20} {'height':7} markers  corners", end="")
     print("".join(f"{name:>8}" for name in PLACES), "  (mm off, * see below)")
     for name, photo in photos.items():
         result = check_photo(photo, lens)
         if result is None:
-            print(f"  {name[:20]:20} fewer than two of the four markers can be read")
+            print(
+                f"  {name[-20:]:20} fewer than two of the four markers can be read"
+                " in the middle 64 x 50 degrees"
+            )
             continue
         results.append(result)
         print(
-            f"  {name[:20]:20} {result.height:.2f} m {result.markers:8}"
+            f"  {name[-20:]:20} {result.height:.2f} m {result.markers:8}"
             f" {result.corners:5.2f} px"
             + "".join(f"{result.cell(block):>8}" for block in PLACES)
         )
         save_picture(folder / "checked" / f"{Path(name).stem}.png", result.picture)
-    if not results:
-        raise ValueError(f"No photo in {folder / 'blocks'} can be used.")
+    if len(results) < 8:
+        raise ValueError(
+            f"Only {len(results)} of the {len(photos)} photos in blocks show two"
+            " markers clearly enough. At least 8 are needed."
+        )
     return {"camera": folder.name, "view": f"{up:.0f} deg", **sum_up(results)}
 
 
@@ -443,13 +475,15 @@ def sum_up(results) -> dict:
         seen = [result.colors[name] for result in results if name in result.colors]
         if not seen:
             continue
-        hue, full = np.median(seen, axis=0)
+        hues, full = np.array(seen).T
+        # Red lies on both sides of hue 0, so 179 and 1 are neighbours.
+        hue, full = (np.median((hues + 90) % 180) - 90) % 180, np.median(full)
         tuned = sum(name in result.tuned for result in results)
         print(f"  {name}: hue {hue:.0f}, saturation {full:.0f}", end="")
-        print(f", * in {tuned} photos only with limits for this colour" * (tuned > 0))
+        print(f", * in {tuned} photos: the limits of the robot miss it" * (tuned > 0))
     corners = np.median([result.corners for result in results])
     if corners > SHAKY:
-        print("  HINT The markers do not fit. Is the page flat, and the zoom the same?")
+        print("  HINT The markers do not fit. Is the page flat?")
     burnt = sum(result.paper >= 254 for result in results)
     if burnt:
         print(f"  HINT White paper is burnt out in {burnt} photos. Expose them less.")
@@ -462,12 +496,14 @@ def sum_up(results) -> dict:
         "median": f"{np.median(found):.1f} mm" if len(found) else "-",
         "worst": f"{worst:.1f} mm",
         "found": f"{len(found)} of {len(gaps)}",
+        "with *": str(sum(len(result.tuned) for result in results)),
         "wrong": str(wrong),
         "result": "PASS" if good else "FAIL",
     }
     print(
-        f"  {line['result']} found {line['found']} blocks, median {line['median']} and"
-        f" at worst {line['worst']} off, {wrong} other things taken for a block"
+        f"  {line['result']} found {line['found']} blocks, {line['with *']} only with *"
+        f", median {line['median']} and at worst {line['worst']} off,"
+        f" {wrong} other things taken for a block"
     )
     return line
 
