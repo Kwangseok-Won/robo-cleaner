@@ -1,0 +1,44 @@
+<sdf version="1.12">
+  <world name="lab">
+    <!-- As in the MuJoCo lessons: gravity in m/s2, one step in s -->
+    <gravity>0 0 -9.81</gravity>
+    <physics type="ignored"> <!-- this word does not matter -->
+      <max_step_size>0.002</max_step_size>
+    </physics>
+
+    <!-- The ball of lesson 1. There is no floor below it. -->
+    <model name="ball">
+      <pose>0 0 1 0 0 0</pose>
+      <link name="link">
+        <collision name="solid">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+          <material><diffuse>0.67 0.24 0.06 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Looks only: light, sky and first view.
+         Nothing below changes the motion. -->
+    <light name="sun" type="directional">
+      <direction>0 0.5 -1</direction>
+      <cast_shadows>true</cast_shadows>
+      <visualize>false</visualize>
+    </light>
+    <scene>
+      <background>0.85 0.89 0.89 1</background>
+      <grid>false</grid>
+    </scene>
+    <gui><plugin filename="MinimalScene" name="3D View">
+      <gz-gui>
+        <title>3D View</title>
+        <property key="showTitleBar" type="bool">false</property>
+      </gz-gui>
+      <engine>ogre2</engine>
+      <camera_pose>0 -2.3 1.2 0 0.26 1.5708</camera_pose>
+      <horizontal_fov>45</horizontal_fov>
+    </plugin></gui>
+  </world>
+</sdf>

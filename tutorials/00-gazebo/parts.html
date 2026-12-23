@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보이는 모양과 부딪히는 모양 · Gazebo 처음부터 3단원</title>
+<style>
+/* Same look as the other pages of the beginner courses. Every part of the model keeps one colour, in the picture and in the file.
+   Teal: what is seen, the colour in parts.sdf. Orange: what touches the floor, as Gazebo draws it. Dark: the weight. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --orange:#d9730a;--floor:#e9f1ef;--screen:#17272e;--on-screen:#eaf3f1;--mono:ui-monospace,Consolas,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{color:var(--teal);font-size:15px}
+.dim,.note{color:var(--dim)}
+.note{font-size:15px;line-height:1.45}
+code{font:.9em var(--mono)}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.bench{display:grid;gap:16px}
+.bench{grid-template-columns:minmax(0,.93fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+figure,section{--side:clamp(14px,1.9vw,20px);padding:clamp(14px,1.7vw,18px) var(--side);border:1px solid var(--rule);border-radius:16px;background:#fff}
+figure{grid-row:span 2;container:picture/inline-size}
+.row{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+
+button{flex:none;min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--teal)}
+button.go{background:var(--teal);border-color:var(--teal);color:#fff}
+.choice{display:flex;flex:none;padding:3px;border-radius:12px;background:var(--sky)}
+.choice button{min-height:42px;padding:4px 14px;border-color:transparent;background:none}
+.choice button[aria-pressed=true]{background:#fff;border-color:var(--rule);color:var(--teal);box-shadow:0 1px 2px #192f3822}
+
+/* The picture. One unit of the drawing is one pixel, so its text keeps its size at every width. */
+figure .row{flex-wrap:nowrap}
+svg{display:block;width:100%;height:400px;height:min(clamp(320px,100vh - 360px,560px),118cqw);margin:8px 0;user-select:none;-webkit-user-select:none}
+svg text{font:600 15px system-ui,sans-serif;fill:var(--dim)}
+svg .number{font-size:22px;font-weight:750;fill:var(--ink)}
+svg .halo{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+#seen{stroke:#06594f;stroke-width:1.5}
+#hard{fill:var(--orange);fill-opacity:.28;stroke:var(--orange);stroke-width:3;stroke-dasharray:7 4}
+#start{fill:none;stroke:#80999a;stroke-width:1.5;stroke-dasharray:3 4}
+#level{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 5}
+#cross{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+.play,.below{display:flex;align-items:center;gap:14px}
+.play input{flex:1}
+.play label{flex:none;margin-right:-4px;font-weight:600;font-size:15px;color:var(--dim)}
+.below{min-height:54px;margin-top:6px}
+#say{flex:1}
+#why{color:var(--teal)}
+@container picture (max-width:390px){
+  svg text{font-size:14px} svg .number{font-size:20px}
+  .choice button{padding-inline:10px}
+  .switch{gap:8px;font-size:15px}
+  .below{gap:10px;min-height:62px}
+  #say,#why{font-size:15px;line-height:1.35}
+  #why{padding:4px 10px}
+}
+
+/* Switches and sliders */
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;line-height:1.25;text-wrap:balance;cursor:pointer}
+input[type=checkbox]{position:relative;flex:none;width:46px;height:26px;margin:0;border-radius:13px;background:#8fa5a7;appearance:none;cursor:pointer;
+  transition:background .15s}
+input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+input[type=checkbox]:checked{background:var(--part)}
+input[type=checkbox]:checked::before{transform:translateX(20px)}
+input[type=range]{--thumb:26px;display:block;width:100%;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-moz-range-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-11px;border:4px solid #fff;border-radius:50%;
+  background:var(--part);box-shadow:0 0 0 1px var(--part),0 1px 4px #0004}
+input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid #fff;border-radius:50%;
+  background:var(--part);box-shadow:0 0 0 1px var(--part),0 1px 4px #0004}
+input:disabled{opacity:.4;cursor:default}
+input[type=range]:focus-visible{outline:none}
+input:focus-visible::-webkit-slider-thumb{outline:3px solid #0061bd;outline-offset:2px}
+input:focus-visible::-moz-range-thumb{outline:3px solid #0061bd;outline-offset:2px}
+
+/* The three parts: what can be changed, and below it the lines as they stand in the file */
+:root,.look{--part:var(--teal)} .solid{--part:var(--orange)} .weight{--part:var(--ink)}
+#file{padding:0;overflow:hidden;container:file/inline-size}
+#file .row{padding:6px var(--side)}
+#file .head{padding-top:12px}
+.mass{display:flex;align-items:center;gap:12px}
+.size{display:flex;align-items:center;gap:10px;flex:1;max-width:320px;white-space:nowrap}
+.size :is(span,output){flex:none}
+.size output{font-weight:750}
+pre{padding:7px 2px 7px 8px;background:var(--screen);color:var(--on-screen);font:14px/22px var(--mono);letter-spacing:-.35px;white-space:pre-wrap}
+#file pre{border-left:6px solid var(--part)}
+pre span{display:block;min-height:22px;padding-left:4ch;text-indent:-4ch}
+pre i{font-style:normal;white-space:nowrap} /* never cut in two: a tag, or a value with its closing tag */
+mark{margin:0 -1px;padding:1px 2px;border-radius:4px;background:#ffd9a8;color:var(--screen)}
+del{padding:0 1px}
+del,.out pre{color:#8ea6a5;text-decoration:line-through}
+.out mark{background:none;color:inherit}
+#turning{padding:8px var(--side) 12px}
+@container file (max-width:480px){.size{flex:1 0 100%;max-width:none} #turning{min-height:63px}} /* the note may need two lines */
+
+#log{min-height:219px;container:log/inline-size} /* room for three falls, one of them with a long name, so that nothing jumps */
+table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px}
+col:nth-child(2){width:68px} col:nth-child(3){width:98px} col:nth-child(4){width:78px}
+:is(th,td){padding:4px 0;border-top:1px solid var(--rule);text-align:left}
+td:first-child{padding-right:8px}
+th{border:0;font-weight:400;line-height:1.3;color:var(--dim)}
+@container log (max-width:430px){ /* the name of the model gets a line of its own */
+  col{display:none}
+  tr{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;padding:3px 0;border-top:1px solid var(--rule)}
+  thead tr{border:0}
+  :is(th,td){padding:0;border:0}
+  td:first-child{grid-column:1/-1}
+  th:first-child{position:absolute;clip-path:inset(50%)}
+  th:last-child{grid-column:span 2}
+}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);text-wrap:pretty}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+
+/* The same model for Gazebo */
+details{margin-top:10px;border-top:1px solid var(--rule)}
+summary{display:flex;align-items:center;min-height:44px;margin:6px 0 -8px;font-size:17px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+.steps{padding:12px 0 0 24px}
+.steps li{margin-top:12px}
+.steps li:first-child{margin-top:0}
+.steps pre{margin-top:6px;padding:10px 14px;border-radius:10px}
+#world{max-height:246px;overflow:auto;white-space:pre}
+
+@media(max-width:1000px){ /* the file is as high as the picture: the table goes below both */
+  figure{grid-row:auto}
+  #log{grid-column:1/-1;min-height:195px}
+}
+@media(max-width:860px){main,.bench{gap:14px}}
+@media(min-width:700px) and (max-width:860px){ /* the file is higher: the table goes below the picture */
+  #file{grid-row:1/3;grid-column:2;align-self:start}
+  #log{grid-column:1;min-height:250px}
+}
+@media(max-width:699px){
+  main,.bench{gap:12px}
+  .bench{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  svg{height:clamp(210px,29vh,300px);margin:6px 0 2px}
+  .below{margin-top:2px}
+}
+@media(max-width:699px) and (min-height:640px){ /* phone: the picture stays in view while the file is changed */
+  #file :is(button,input){scroll-margin-top:calc(29vh + 230px)}
+  figure{position:sticky;top:0;z-index:2;padding-block:10px 8px;box-shadow:0 8px 8px -6px #192f3826}
+}
+@media(max-width:480px){#log{min-height:0}}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>Gazebo 처음부터 3단원 · 모델의 세 부분</strong>
+  <h1>바닥에 닿는 것은 눈에 보이는 모양일까요?</h1>
+  <p class="dim">월드 파일에 모델 하나를 세 부분으로 적었습니다. 한 부분을 빼거나 수를 바꾸고, 결과를 예상한 뒤 <b>떨어뜨리기</b>를 누르세요.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="bench">
+    <figure>
+      <div class="row">
+        <div class="choice" role="group" aria-label="떨어뜨릴 모델"><button data-shape="ball">공</button><button data-shape="cube">정육면체</button></div>
+        <label class="switch solid"><input type="checkbox" id="show-solid" autocomplete="off">부딪히는 모양 보기</label>
+      </div>
+      <svg id="picture" role="img" aria-label="바닥과 모델을 옆에서 본 그림">
+        <defs>
+          <radialGradient id="round" cx=".36" cy=".3" r=".8"><stop stop-color="#57b8aa"/><stop offset=".5" stop-color="#08776c"/><stop offset="1" stop-color="#054e47"/></radialGradient>
+          <linearGradient id="flat" x2=".5" y2="1"><stop stop-color="#2f998c"/><stop offset="1" stop-color="#07665d"/></linearGradient>
+        </defs>
+        <g id="start"></g>
+        <g id="seen"></g>
+        <g id="ground"></g>
+        <g id="hard"></g>
+        <path id="level"/>
+        <path id="cross" d="M-7 0H7M0 -7V7"/>
+        <text id="nothing" class="halo" text-anchor="middle">보이지 않음</text>
+        <text id="gone" text-anchor="middle">↓ 계속 떨어집니다</text>
+        <g id="numbers">
+          <text><tspan id="clock-label"></tspan><tspan x="0" dy="1.1em" class="number" id="clock"></tspan></text>
+          <text y="56">높이<tspan x="0" dy="1.1em" class="number" id="height"></tspan></text>
+          <text y="112" id="tilt-label">기울기(오른쪽 +)<tspan x="0" dy="1.1em" class="number" id="tilt"></tspan></text>
+        </g>
+      </svg>
+      <div class="play"><button id="drop" class="go">떨어뜨리기</button><label for="time">시간</label><input type="range" id="time" min="0" max="2500" step="10" value="0" autocomplete="off" disabled></div>
+      <div class="below"><p id="say"></p><button id="why" hidden></button></div>
+      <p id="spoken" class="unseen" role="status"></p>
+    </figure>
+
+    <section id="file">
+      <div class="row head"><h2>모델의 세 부분</h2><button id="reset">처음 값으로</button></div>
+      <div class="look" id="look-part">
+        <div class="row"><label class="switch"><input type="checkbox" id="has-look" autocomplete="off">보이는 모양</label>
+          <label class="size"><span></span><input type="range" id="look" autocomplete="off"><output id="look-size"></output></label></div>
+        <pre id="look-lines"></pre>
+      </div>
+      <div class="solid" id="solid-part">
+        <div class="row"><label class="switch"><input type="checkbox" id="has-solid" autocomplete="off">부딪히는 모양</label>
+          <label class="size"><span></span><input type="range" id="solid" autocomplete="off"><output id="solid-size"></output></label></div>
+        <pre id="solid-lines"></pre>
+      </div>
+      <div class="weight">
+        <div class="row"><div class="mass"><b id="mass">질량</b><div class="choice" role="group" aria-labelledby="mass"><button data-mass="1">1kg</button><button data-mass="10">10kg</button></div></div>
+          <label class="switch"><input type="checkbox" id="auto" autocomplete="off"><code>auto="true"</code></label></div>
+        <pre id="weight-lines"></pre>
+        <p class="note" id="turning"></p>
+      </div>
+    </section>
+
+    <section id="log">
+      <h2>떨어뜨린 기록</h2>
+      <table><colgroup><col><col><col><col></colgroup><thead><tr><th>모델</th><th>닿은 때</th><th colspan="2">5초 뒤 높이와 기울기</th></tr></thead><tbody id="records"></tbody></table>
+      <p class="note" id="empty">떨어뜨리면 마지막 세 번의 결과가 남습니다.</p>
+    </section>
+  </div>
+
+  <section>
+    <h2>해 볼 일</h2>
+    <ol class="todo" id="todo" aria-live="polite">
+      <li data-t="through">눈에 보이는 공이 바닥을 뚫고 떨어지게 하세요. 어느 부분을 빼야 할까요?
+        <p>부딪히는 모양입니다. 서버는 이 모양으로 바닥에 닿았는지 계산합니다. 이 모양이 없으면 보이는 공도 바닥을 지나갑니다.</p></li>
+      <li data-t="unseen">보이지 않는 공이 바닥에 놓이게 하세요. 공의 높이는 몇 m에서 멈출까요?
+        <p>부딪히는 모양의 반지름과 같은 높이에서 멈춥니다. 창은 보이는 모양만 그리므로, 공이 놓여 있어도 화면에는 나오지 않습니다. <b>부딪히는 모양 보기</b>를 켜 보세요. Gazebo 창에서는 <b>View</b>의 <b>Collisions</b>가 같은 일을 합니다.</p></li>
+      <li data-t="sunk">두 모양을 모두 넣고, 공이 바닥에 5cm 묻힌 것처럼 보이게 하세요. 두 반지름을 얼마로 할까요?
+        <p>부딪히는 반지름을 보이는 반지름보다 0.05m 작게 하면 됩니다. 공은 부딪히는 모양이 바닥에 닿는 높이에서 멈춥니다. 보이는 모양이 더 크면 그 차이만큼 바닥 아래로 내려갑니다. Gazebo 창에서는 안에 든 작은 모양이 가려지므로 <b>View</b>의 <b>Transparent</b>도 켜야 보입니다.</p></li>
+      <li data-t="heavy">무거운 공이 더 빨리 떨어질까요? 1kg과 10kg으로 한 번씩 떨어뜨려 기록을 비교하세요.
+        <p>두 공은 같은 때에 닿고 같은 높이에서 멈춥니다. 무게가 10배이지만 질량도 10배라서 빨라지는 정도가 같습니다.</p></li>
+      <li data-t="rock"><b>정육면체</b>를 떨어뜨린 뒤, <code>auto="true"</code>를 빼고 한 번 더 떨어뜨리세요. 무엇이 같고 무엇이 다를까요?
+        <p>같은 때에 닿지만, 이번에는 반듯하게 놓이지 못하고 배처럼 흔들립니다. 질량만 적으면 관성 모멘트가 기본값인 1이 되기 때문입니다. 모양에서 계산한 값보다 <span id="times">600</span>배 커서, 그만큼 돌리기 어렵습니다.</p></li>
+      <li data-t="plain">다시 <b>공</b>을 고르고, <code>auto="true"</code>를 빼고 떨어뜨리세요. 이 공도 흔들릴까요?
+        <p>똑같이 떨어져 멈춥니다. 관성 모멘트는 물체가 돌기 시작하거나 멈출 때 쓰이는데, 이 공은 돌지 않습니다. 그래서 <code>parts.sdf</code>의 공에는 <code>&lt;inertial&gt;</code>이 없어도 됩니다.</p></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>진짜 Gazebo와 비교하기</h2>
+    <p>이 페이지는 Gazebo 10.7.0에서 기록한 움직임과 맞춰 본 계산입니다. 모델 하나가 평평한 바닥에 떨어질 때만 맞고, 떨어지는 동안은 4배 느리게 보여 줍니다. 진짜 실험은 3단원에서 <code>parts.sdf</code>와 <code>cube.sdf</code>로 합니다.</p>
+    <details id="real">
+      <summary>지금 이 모델을 Gazebo에서 떨어뜨리기</summary>
+      <ol class="steps">
+        <li><div class="row"><span>월드 파일을 복사해 편집기에 붙여 넣고, 저장소의 <code>logs/page.sdf</code>로 저장합니다.</span><button id="copy">월드 파일 복사</button></div>
+          <pre id="world" tabindex="0" aria-label="월드 파일"></pre></li>
+        <li>실행 중인 서버가 있으면 끝내고, 터미널 1에서 이 파일로 서버를 실행합니다.<pre>gz sim -s logs/page.sdf</pre></li>
+        <li>터미널 3에서 2500스텝을 진행합니다.<pre>gz service -s /world/lab/control <i>--req</i> 'pause: true, multi_step: 2500'</pre></li>
+        <li>5초가 지나면 모델의 위치를 물어봅니다.<pre id="ask"></pre></li>
+        <li id="compare"></li>
+      </ol>
+    </details>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const every = selector => document.querySelectorAll(selector);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- 1. Physics: one model and the floor, step by step as in Gazebo (engine DART). Metres, seconds, kilograms, radians. ---- */
+const GRAVITY = 9.81, STEP = 0.002, STEPS = 2500; // the lesson reads the heights after 2500 steps
+const PUSH_OUT = 0.001; // m/s, what has got into the floor is pushed out no faster than this
+const FRICTION = 1;     // between model and floor, because the file says nothing about it
+
+// How hard the model is to turn, in kg·m². auto="true" takes it from the shape that touches; without it Gazebo takes 1.
+const inertiaOf = ({ shape, solid, mass, auto }) => (auto && solid ? mass * solid ** 2 * (shape === "ball" ? 0.4 : 1 / 6) : 1);
+
+// The places that can touch the floor, seen from the middle of the model: the lowest point of a ball, the corners of a cube.
+function places(shape, size, tilt) {
+  if (shape === "ball") return [[0, -size]];
+  const c = size / 2 * Math.cos(tilt), s = size / 2 * Math.sin(tilt);
+  return [[-c - s, s - c], [c - s, -s - c], [c + s, c - s], [s - c, s + c]];
+}
+
+// One step: gravity, then the pushes of the floor, then the new place. A tilt above 0 is clockwise in the picture.
+function next({ x, z, tilt, vx, vz, spin }, model) {
+  vz -= STEP * GRAVITY;
+  const { mass } = model, inertia = inertiaOf(model);
+  const inside = model.solid ? places(model.shape, model.solid, tilt).filter(([, dz]) => z + dz <= 0) : [];
+  // As in the engine every push gives way a very little. The edge of a cube has two corners, one behind the other, that share the push.
+  const [share, back] = model.shape === "cube" ? [0.5, model.solid / 2] : [1, 0];
+  const softness = arm => 1e-5 * share * (1 / mass + (arm ** 2 + back ** 2) / inertia);
+  // Every place that is inside the floor is pushed up and held back along the floor. A push has a way [along, up, turning],
+  // the speed that its place shall have afterwards, and limits.
+  const up = inside.map(([dx, dz]) => ({ way: [0, 1, -dx], soft: softness(dx), speed: Math.min(PUSH_OUT, -0.01 / STEP * (z + dz)), least: 0, most: Infinity }));
+  const along = inside.map(([, dz]) => ({ way: [1, 0, dz], soft: softness(dz), speed: 0 }));
+  findPushes(up, mass, inertia, [vx, vz, spin]).forEach((push, i) => { along[i].most = FRICTION * push; along[i].least = -FRICTION * push; });
+  const pushes = findPushes([...up, ...along], mass, inertia, [vx, vz, spin]);
+  [...up, ...along].forEach(({ way }, i) => {
+    vx += way[0] * pushes[i] / mass;
+    vz += way[1] * pushes[i] / mass;
+    spin += way[2] * pushes[i] / inertia;
+  });
+  return { x: x + STEP * vx, z: z + STEP * vz, tilt: tilt + STEP * spin, vx, vz, spin };
+}
+
+// Pushes that act at the same moment. Each one is free, and then its place gets the wanted speed, or it stands at one of its limits.
+// There are at most four of them, so all combinations are tried until one fits.
+function findPushes(rows, mass, inertia, speeds) {
+  const effect = rows.map((a, i) => rows.map((b, j) =>
+    (a.way[0] * b.way[0] + a.way[1] * b.way[1]) / mass + a.way[2] * b.way[2] / inertia + (i === j ? a.soft : 0)));
+  const missing = rows.map(({ way, speed }) => speed - way.reduce((sum, part, k) => sum + part * speeds[k], 0));
+  let best = { error: Infinity, pushes: [] };
+  for (let number = 0; number < 3 ** rows.length && best.error > 1e-10; number++) {
+    const fixed = rows.map(({ least, most }, i) => [null, least, most][Math.floor(number / 3 ** i) % 3]); // null: free
+    if (fixed.includes(Infinity)) continue;
+    const pushes = solve(effect, missing, fixed);
+    let error = 0;
+    rows.forEach(({ least, most }, i) => {
+      const over = effect[i].reduce((sum, part, j) => sum + part * pushes[j], 0) - missing[i]; // speed above the wanted one
+      if (fixed[i] === null) error = Math.max(error, least - pushes[i], pushes[i] - most);
+      else error = Math.max(error, fixed[i] === least ? -over : over);
+    });
+    if (error < best.error) best = { error, pushes };
+  }
+  return best.pushes;
+}
+function solve(matrix, right, fixed) { // one equation for every free push; the others are given
+  const lines = matrix.map((line, i) => (fixed[i] === null ? [...line, right[i]] : [...line.map((_, j) => Number(i === j)), fixed[i]]));
+  lines.forEach((line, i) => {
+    const pivot = line[i];
+    line.forEach((value, j) => { line[j] = value / pivot; });
+    lines.forEach((other, k) => {
+      const part = other[i];
+      if (k !== i) line.forEach((value, j) => { other[j] -= part * value; });
+    });
+  });
+  return lines.map(line => line.at(-1));
+}
+
+/* ---- 2. The model: what stands in the file. The first values are those of parts.sdf and cube.sdf. ---- */
+const THINGS = {
+  ball: { word: "공", height: 0.5, tilt: 0, sizeWord: "반지름", size: 0.1, min: 0.02, max: 0.15, step: 0.01 },
+  cube: { word: "정육면체", height: 0.3, tilt: 0.5, sizeWord: "한 변", size: 0.1, min: 0.04, max: 0.16, step: 0.02 },
+};
+const model = { shape: "ball", look: 0.1, solid: 0.1, mass: 1, auto: true }; // look, solid: size in m, or null when the part is taken out
+const kept = { look: 0.1, solid: 0.1 };                                      // the size that comes back together with the part
+const beginning = ({ shape }) => ({ x: 0, z: THINGS[shape].height, tilt: THINGS[shape].tilt, vx: 0, vz: 0, spin: 0 });
+
+/* ---- 3. One fall from the beginning to the end, with the steps at which something happens (null: it never does) ---- */
+function fall(model) {
+  const path = [beginning(model)];
+  while (path.length <= STEPS) path.push(next(path.at(-1), model));
+  const first = test => { const i = path.findIndex(test); return i < 0 ? null : i; };
+  const touch = model.solid ? first(({ z, tilt }) => places(model.shape, model.solid, tilt).some(([, dz]) => z + dz <= 0)) : null;
+  const gone = first(({ z }) => z < -0.45);      // no longer in the picture
+  const over = first(({ tilt }) => tilt < -0.05); // the cube has leaned to the other side
+  const end = path[STEPS];
+  const lies = model.shape === "ball" || Math.abs(end.tilt) < 0.02; // a tilted cube only seems to stand still where it turns round
+  let still = STEPS;                             // from here on nothing moves that the eye could see
+  while (lies && still > 0 && Math.abs(path[still - 1].z - end.z) < 0.005 && Math.abs(path[still - 1].tilt - end.tilt) < 0.02) still--;
+  const half = size => (model.shape === "ball" ? size : size / 2);
+  const sunk = model.look && model.solid ? half(model.look) - half(model.solid) : 0; // m, how deep the look goes into the floor
+  const known = gone ?? over ?? Math.min(still + 150, STEPS); // by now the reader has seen what happens
+  return { model: { ...model }, path, touch, gone, over, still, sunk, known };
+}
+
+/* ---- 4. The picture ---- */
+const picture = byId("picture");
+const set = (id, attributes) => { for (const name in attributes) byId(id).setAttribute(name, attributes[name]); };
+const show = (id, visible) => set(id, { display: visible ? "inline" : "none" });
+const write = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
+const signed = (n, digits) => (Number(n.toFixed(digits)) < 0 ? "−" : "") + Math.abs(n).toFixed(digits); // real minus sign, no "−0"
+const metres = z => signed(z, z < -10 ? 3 : 4) + "m";
+const seconds = step => (step * STEP).toFixed(3) + "초";
+const EDGE = 48;             // px, x of the ruler
+let scale = 0;               // px for one metre
+let middle, floor;           // px, x of the model at the beginning and y of the floor
+let peeking = 0;             // a timer: while its size is being changed the touching shape can be seen
+
+function layout() { // everything that stands still
+  const width = picture.clientWidth, height = picture.clientHeight;
+  if (!width) return;
+  const numbers = width < 390 ? 114 : 122; // room for the longest number at the right
+  scale = Math.min(height / 0.9, (width - numbers - EDGE - 5) / 0.35); // the largest cube rocks up to 0.2 m to the left, the largest ball needs 0.15 m at the right
+  floor = height - 0.23 * scale;
+  middle = Math.max(EDGE + 0.2 * scale, Math.min(0.42 * width, width - numbers - 0.15 * scale - 10));
+  set("picture", { viewBox: `0 0 ${width} ${height}` });
+  const parts = [`<path d="M${EDGE} ${floor}H${width}V${height}H${EDGE}Z" fill="var(--floor)" fill-opacity=".82"/>`]; // a sunk model shines through
+  for (let i = -20; i < 20; i++) { // tiles of 10 cm
+    const from = Math.max(EDGE, middle + i * scale / 10), to = Math.min(width, middle + (i + 1) * scale / 10);
+    if (to > from) parts.push(`<path d="M${from} ${floor + 3}H${to}" stroke="${i % 2 ? "#cbdad7" : "#a9bfbb"}" stroke-width="6"/>`);
+  }
+  for (let i = -2; i <= 6; i++) { // ruler
+    const y = floor - i * scale / 10;
+    parts.push(`<path d="M${EDGE - 6} ${y}h6" stroke="#80999a" stroke-width="1.5"/>`,
+      `<text x="${EDGE - 10}" y="${y + 5}" text-anchor="end">${i ? signed(i / 10, 1) + (i === 6 ? "m" : "") : 0}</text>`);
+  }
+  parts.push(`<path d="M${EDGE} ${floor - 0.6 * scale}V${floor + 0.2 * scale}" stroke="#80999a" stroke-width="1.5"/>`);
+  byId("ground").innerHTML = parts.join("");
+  set("numbers", { transform: `translate(${Math.min(middle + 0.15 * scale + 30, width - numbers)} 16)` });
+  set("gone", { x: middle, y: floor + 0.13 * scale });
+  drawModel();
+}
+function outline(size) {
+  const px = size * scale;
+  return model.shape === "ball" ? `<circle r="${px}"/>` : `<rect x="${-px / 2}" y="${-px / 2}" width="${px}" height="${px}" rx="1.5"/>`;
+}
+const place = ({ x, z, tilt }) => `translate(${middle + x * scale} ${floor - z * scale}) rotate(${tilt * 180 / Math.PI})`;
+function drawModel() { // after a change of the model or of the size of the window
+  if (!scale) return;
+  byId("seen").innerHTML = model.look ? outline(model.look) : "";
+  byId("hard").innerHTML = model.solid ? outline(model.solid) : "";
+  byId("start").innerHTML = outline(model.look ?? model.solid ?? kept.look);
+  set("seen", { fill: model.shape === "ball" ? "url(#round)" : "url(#flat)" });
+  set("start", { transform: place(beginning(model)) });
+  show("tilt-label", model.shape === "cube");
+  draw();
+}
+function draw() { // the step that is on the screen
+  const { run, at } = now, state = run ? run.path[at] : beginning(model);
+  const x = middle + state.x * scale, y = floor - state.z * scale, shown = byId("show-solid").checked || peeking > 0;
+  set("seen", { transform: place(state) });
+  set("hard", { transform: place(state) });
+  set("cross", { transform: `translate(${x} ${y})` });
+  set("level", { d: `M${EDGE} ${y}H${x - 10}` });
+  set("nothing", { x, y: y - 16 });
+  show("hard", shown);
+  show("start", at > 0);
+  show("nothing", !model.look && !(model.solid && shown) && state.z > -0.15);
+  show("gone", Boolean(run?.gone) && at >= run.gone);
+  write("clock-label", now.playing ? { 0.25: "4배 느리게", 1: "실제 속도", 4: "4배 빠르게" }[pace()] : "시간");
+  write("clock", seconds(at));
+  write("height", metres(state.z));
+  write("tilt", signed(state.tilt, 3) + "rad");
+  byId("time").value = at;
+  set("time", { "aria-valuetext": `${seconds(at)}, 높이 ${metres(state.z)}` });
+}
+
+function peek() {
+  clearTimeout(peeking);
+  peeking = setTimeout(() => { peeking = 0; draw(); }, 1500);
+}
+
+/* ---- 5. Time ---- */
+const now = { run: null, at: 0, playing: false }; // at: the step on the screen
+let frame = 0; // the next picture that was asked for
+let before;    // ms, time of the last picture
+let owed = 0;  // steps that are due but not whole yet
+function pace() { // seconds of the simulation in one second of the reader
+  const { touch, gone, still } = now.run;
+  if (now.at < (gone ?? touch + 100)) return 0.25; // the fall is too fast for the eye
+  return gone === null && now.at < still ? 1 : 4;
+}
+function drop() {
+  stop();
+  now.run = fall(model);
+  now.playing = !calm.matches;
+  byId("time").disabled = false;
+  byId("why").hidden = true;
+  if (calm.matches) return showStep(STEPS); // no motion wanted: the end at once; the slider shows the way there
+  before = undefined;
+  owed = 0;
+  showStep(0);
+  frame = requestAnimationFrame(tick);
+}
+function tick(ms) {
+  owed += Math.min((ms - (before ?? ms)) / 1000, 0.05) * pace() / STEP;
+  before = ms;
+  const steps = Math.floor(owed);
+  owed -= steps;
+  showStep(Math.min(STEPS, now.at + steps));
+  if (now.playing) frame = requestAnimationFrame(tick);
+}
+function showStep(step) {
+  const { run } = now;
+  now.at = step;
+  if (step === STEPS && (now.playing || calm.matches)) {
+    now.playing = false;
+    write("spoken", `${seconds(step)}. ${story()} 높이 ${metres(run.path[step].z)}` + (model.shape === "cube" ? `, 기울기 ${signed(run.path[step].tilt, 3)}rad` : ""));
+  }
+  draw();
+  write("say", story());
+  if (step >= run.known) learn(run);
+}
+function stop() {
+  cancelAnimationFrame(frame);
+  now.playing = false;
+}
+
+/* ---- 6. What happens, in one sentence. Before the fall: what can be tried next. ---- */
+function story() {
+  if (!now.run) {
+    const open = document.querySelector("#todo li:not(.done)")?.cloneNode(true);
+    if (!open) return "값을 바꾸고 떨어뜨려 보세요.";
+    open.querySelector("p").remove();
+    return `해 볼 일 ${numberOf(open.dataset.t)}. ${open.textContent.trim().split(/(?<=[.?]) /)[0]}`;
+  }
+  const { path, touch, over, still, sunk } = now.run, { at } = now;
+  if (touch === null && path[at].z < 0) return "바닥을 지나 계속 떨어집니다.";
+  if (touch === null || at < touch) return "떨어집니다.";
+  if (over !== null && at < over) return "반대쪽으로 천천히 넘어갑니다.";
+  if (over !== null && at < still) return "멈추지 못하고 배처럼 흔들립니다.";
+  if (over !== null) return still < STEPS - 100 ? "흔들리다가 반듯하게 놓였습니다." : "5초 뒤에도 흔들립니다. 시간만 멈췄습니다.";
+  if (model.shape === "cube") return at < still ? "바닥에 닿았습니다." : "바닥에 닿자마자 반듯하게 놓였습니다.";
+  const deep = 1000 * (model.solid - path[at].z);
+  if (deep > 0.1 && at < STEPS) return `바닥에 ${deep.toFixed(1)}mm 파고들어 1초에 1mm씩 올라옵니다.`;
+  if (!model.look) return "보이지 않지만 바닥에 놓여 있습니다.";
+  const cm = Number((100 * Math.abs(sunk)).toFixed(1));
+  if (sunk > 0) return `바닥에 ${cm}cm 묻힌 것처럼 보입니다.`;
+  if (sunk < 0) return `바닥에서 ${cm}cm 떠 있는 것처럼 보입니다.`;
+  if (deep > 0.1) return `5초 뒤에도 ${deep.toFixed(1)}mm 파고든 채 올라오고 있습니다.`; // only the largest ball
+  return "부딪히는 모양이 바닥에 닿아 멈췄습니다.";
+}
+
+/* ---- 7. The three parts of the file ---- */
+const geometry = size => (model.shape === "ball" ? `<geometry><sphere><radius>[[${size}]]</radius></sphere></geometry>`
+  : `<geometry><box><size>[[${size} ${size} ${size}]]</size></box></geometry>`);
+const lines = { // [[…]]: what the reader can change
+  look: () => [`<visual name="look">`, `  ${geometry(kept.look)}`, `  <material><diffuse>0.03 0.47 0.42 1</diffuse></material>`, `</visual>`],
+  solid: () => [`<collision name="solid">`, `  ${geometry(kept.solid)}`, `</collision>`],
+  weight: () => [`<inertial [[auto="true"]]><mass>[[${model.mass}]]</mass></inertial>`],
+};
+const hasAuto = () => model.auto && Boolean(model.solid); // without a shape Gazebo cannot work it out and does not open the file
+function forPage(line) { // a line may be wrapped between two tags; what was taken out is crossed out
+  if (line.includes("auto=") && !hasAuto()) line = line.replace(/\[\[(auto.*?)\]\]/, "~$1~");
+  const short = line.match(/\b0\.\d\b|\[1\]/g)?.length ?? 0; // 0.1 keeps the room of 0.15 and 1 that of 10, so that no line jumps
+  return `<span style="padding-right:${short}ch">${line.replaceAll("<", "&lt;").replace(/[^>]*&lt;\/[^>]*>|&lt;[^>]*>/g, "<i>$&</i><wbr>")
+    .replace(/\[\[(.*?)\]\]/g, "<mark>$1</mark>").replace(/~(.*?)~/g, "<del>$1</del>")}</span>`;
+}
+function writeParts() {
+  const { sizeWord, min, max, step } = THINGS[model.shape];
+  for (const name in lines) byId(name + "-lines").innerHTML = lines[name]().map(forPage).join("");
+  for (const [name, word] of [["look", "보이는 모양"], ["solid", "부딪히는 모양"]]) {
+    byId(name + "-part").classList.toggle("out", !model[name]);
+    byId("has-" + name).checked = Boolean(model[name]);
+    Object.assign(byId(name), { min, max, step, value: kept[name], disabled: !model[name] });
+    set(name, { "aria-label": `${word}의 ${sizeWord}`, "aria-valuetext": kept[name].toFixed(2) + "m" });
+    byId(name).previousElementSibling.textContent = sizeWord;
+    write(name + "-size", kept[name].toFixed(2) + "m");
+  }
+  for (const button of every("[data-mass]")) button.setAttribute("aria-pressed", Number(button.dataset.mass) === model.mass);
+  for (const button of every("[data-shape]")) button.setAttribute("aria-pressed", button.dataset.shape === model.shape);
+  Object.assign(byId("auto"), { checked: hasAuto(), disabled: !model.solid });
+  write("turning", model.solid ? `관성 모멘트(돌리기 어려운 정도) ${inertiaOf(model).toFixed(6)}kg·m² · ${hasAuto() ? "모양에서 계산" : "기본값"}` : "auto는 부딪히는 모양으로 계산하므로 함께 뺐습니다.");
+}
+function change(what) { // as in Gazebo: a changed file is started again from the beginning
+  stop();
+  Object.assign(model, what);
+  Object.assign(now, { run: null, at: 0 });
+  byId("time").disabled = true;
+  byId("why").hidden = true;
+  writeParts();
+  drawModel();
+  write("say", story());
+  writeReal();
+}
+function fresh(shape) { // the values of the lesson's file
+  const { size } = THINGS[shape];
+  Object.assign(kept, { look: size, solid: size });
+  change({ shape, look: size, solid: size, mass: 1, auto: true });
+}
+for (const name of ["look", "solid"]) {
+  byId("has-" + name).onchange = event => change({ [name]: event.target.checked ? kept[name] : null });
+  byId(name).oninput = event => {
+    if (name === "solid") peek();
+    kept[name] = event.target.valueAsNumber;
+    change({ [name]: kept[name] });
+  };
+}
+for (const button of every("[data-mass]")) button.onclick = () => change({ mass: Number(button.dataset.mass) });
+for (const button of every("[data-shape]")) button.onclick = () => fresh(button.dataset.shape);
+byId("auto").onchange = event => change({ auto: event.target.checked });
+byId("reset").onclick = () => fresh(model.shape);
+byId("show-solid").onchange = draw;
+byId("drop").onclick = () => {
+  clearTimeout(peeking);
+  peeking = 0;
+  drop();
+};
+byId("time").oninput = event => {
+  stop();
+  showStep(event.target.valueAsNumber);
+};
+
+/* ---- 8. Things to try, and the table of what was dropped ---- */
+const watched = []; // the models whose fall the reader has seen
+let rows = [];
+function learn(run) {
+  if (run.learned) return;
+  run.learned = true;
+  const { shape, look, solid, mass, auto } = run.model, ball = shape === "ball";
+  watched.push(run.model);
+  // Did the reader see two falls that differ in this one value? The look may differ too, it does not change the motion.
+  const compared = value => watched.some(other => ["shape", "solid", "mass", "auto"].every(key => (other[key] === run.model[key]) === (key !== value)));
+  done({
+    through: ball && look && !solid,
+    unseen: ball && !look && solid,
+    sunk: ball && Math.abs(run.sunk - 0.05) < 1e-6,
+    heavy: ball && solid && compared("mass"),
+    rock: !ball && solid && compared("auto"),
+    plain: ball && solid && !auto,
+  });
+  if (run.over !== null) write("times", String(Math.round(1 / inertiaOf({ ...run.model, auto: true }))));
+
+  const { word, size, sizeWord } = THINGS[shape], end = run.path[STEPS], name = [`${word} ${mass}kg`];
+  if (!look) name.push(solid ? "보이는 모양 없음" : "두 모양 없음");
+  else if (!solid) name.push("부딪히는 모양 없음");
+  if (solid && solid !== size) name.push(`부딪히는 ${sizeWord} ${solid}m`);
+  if (solid && !auto) name.push("auto 없음");
+  const cells = [name.join(", "), run.touch === null ? "–" : seconds(run.touch), metres(end.z), ball ? "–" : signed(end.tilt, 3) + "rad"];
+  const row = `<tr>${cells.map(cell => `<td>${cell}</td>`).join("")}</tr>`;
+  rows = [...rows.filter(other => other !== row), row].slice(-3);
+  byId("records").innerHTML = rows.join("");
+  byId("empty").hidden = true;
+}
+const item = name => document.querySelector(`#todo [data-t="${name}"]`);
+const numberOf = name => [...item(name).parentNode.children].indexOf(item(name)) + 1;
+function done(reached) { // a tick stays; the button beside the sentence leads to the explanation
+  const names = Object.keys(reached).filter(name => reached[name] && !item(name).classList.contains("done"));
+  if (!names.length) return;
+  for (const name of names) item(name).classList.add("done");
+  write("why", `✓ 해 볼 일 ${names.map(numberOf).join(", ")}`);
+  byId("why").hidden = false;
+  byId("why").onclick = () => {
+    item(names[0]).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    item(names[0]).focus({ preventScroll: true });
+  };
+}
+for (const li of every("#todo li")) li.tabIndex = -1;
+
+/* ---- 9. The same model for the real Gazebo ---- */
+const VIEW = { ball: "0 -1.4 0.66 0 0.26 1.5708", cube: "0 -1 0.44 0 0.26 1.5708" };
+const worldFile = () => `<sdf version="1.12">
+  <world name="lab">
+    <gravity>0 0 -9.81</gravity>
+    <physics type="ignored">
+      <max_step_size>0.002</max_step_size>
+    </physics>
+    <include><uri>tutorials/00-gazebo/floor.sdf</uri></include>
+
+    <!-- Copied from the page parts.html -->
+    <model name="${model.shape}">
+      <pose>0 0 ${THINGS[model.shape].height} 0 ${THINGS[model.shape].tilt} 0</pose>
+      <link name="link">
+${Object.keys(lines).filter(name => model[name] !== null).flatMap(name => lines[name]()).map(line => "        "
+    + (hasAuto() ? line : line.replace(' [[auto="true"]]', "")).replace(/\[\[|\]\]/g, "")).join("\n")}
+      </link>
+    </model>
+
+    <!-- Looks only: light, sky and first view.
+         Nothing below changes the motion. -->
+    <light name="sun" type="directional">
+      <direction>0 0.5 -1</direction>
+      <cast_shadows>true</cast_shadows>
+      <visualize>false</visualize>
+    </light>
+    <scene>
+      <background>0.85 0.89 0.89 1</background>
+      <grid>false</grid>
+    </scene>
+    <gui><plugin filename="MinimalScene" name="3D View">
+      <gz-gui>
+        <title>3D View</title>
+        <property key="showTitleBar" type="bool">false</property>
+      </gz-gui>
+      <engine>ogre2</engine>
+      <camera_pose>${VIEW[model.shape]}</camera_pose>
+      <horizontal_fov>45</horizontal_fov>
+    </plugin></gui>
+  </world>
+</sdf>
+`;
+function writeReal() {
+  if (!byId("real").open) return;
+  const { x, z, tilt } = fall(model).path[STEPS], digits = n => n.toFixed(6), cube = model.shape === "cube";
+  write("world", worldFile());
+  write("ask", `gz model -m ${model.shape} -p`);
+  byId("compare").innerHTML = `터미널에 나온 마지막 두 줄을 아래와 비교합니다. 색칠한 수가 소수점 아래 셋째 자리까지 같으면 이 페이지와 같은 결과입니다.`
+    + `<pre>    [${digits(x)} 0.000000 <mark>${digits(z)}</mark>]\n    [0.000000 ${cube ? `<mark>${digits(tilt)}</mark>` : "-0.000000"} 0.000000]</pre>`
+    + `<span class="note">첫 줄의 셋째 수는 높이(m)${cube ? ", 둘째 줄의 둘째 수는 기울기(rad)" : ""}입니다.</span>`;
+}
+byId("real").ontoggle = writeReal;
+byId("copy").onclick = async () => {
+  let said = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(worldFile());
+  } catch { // not allowed here: mark the text so that Ctrl+C works
+    getSelection().selectAllChildren(byId("world"));
+    said = "Ctrl+C를 누르세요";
+  }
+  write("copy", said);
+  setTimeout(() => write("copy", "월드 파일 복사"), 2500);
+};
+
+new ResizeObserver(layout).observe(picture);
+fresh("ball");
+</script>
+</body>
+</html>
