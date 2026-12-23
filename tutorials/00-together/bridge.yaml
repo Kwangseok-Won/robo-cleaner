@@ -1,0 +1,22 @@
+# Three topics cross the bridge between Gazebo and ROS 2.
+
+# Gazebo tells the angle of the bar, ROS 2 hears it.
+- gz_topic_name: /world/lab/model/bar/joint_state
+  gz_type_name: gz.msgs.Model
+  ros_topic_name: /joint_states
+  ros_type_name: sensor_msgs/msg/JointState
+  direction: GZ_TO_ROS
+
+# ROS 2 tells a torque in N·m, Gazebo pushes the bar with it.
+- ros_topic_name: /torque
+  ros_type_name: std_msgs/msg/Float64
+  gz_topic_name: /model/bar/joint/pivot/cmd_force
+  gz_type_name: gz.msgs.Double
+  direction: ROS_TO_GZ
+
+# Gazebo tells its time, ROS 2 hears it.
+- gz_topic_name: /clock
+  gz_type_name: gz.msgs.Clock
+  ros_topic_name: /clock
+  ros_type_name: rosgraph_msgs/msg/Clock
+  direction: GZ_TO_ROS

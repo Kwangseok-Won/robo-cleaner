@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>답하는 간격과 남은 흔들림 · MuJoCo, ROS 2, Gazebo 함께 쓰기 4단원</title>
+<style>
+/* Same look as the other pages of these courses. Every thing keeps one colour.
+   Blue: the bar and its angle. Teal: the motor, and what the reader sets. Rust: the goal, and torque that is wrong because it is old. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --bar:#2464a2;--amber:#e6a81a;--old:#a3b5b8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.2vw,28px) clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,ul,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header b{color:var(--ink)}
+header strong{display:block;color:var(--teal);font-size:15px;line-height:1.5;text-wrap:balance}
+.dim,small,.note{color:var(--dim)}
+small,.note{font-size:15px;line-height:1.45}
+code{font:.92em ui-monospace,Consolas,Menlo,monospace}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.lab{display:grid;gap:16px}
+.lab{grid-template-columns:minmax(0,1.76fr) minmax(0,1fr);align-items:start}
+.bench{position:relative;display:grid;gap:16px}
+section,figure,details{border-radius:16px;background:#fff;border:1px solid var(--rule);padding:clamp(14px,1.7vw,18px) clamp(14px,1.9vw,20px)}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--teal)}
+
+/* The pictures. One unit of a drawing is one pixel of the screen; the script lays them out for the width they get. */
+svg{display:block;overflow:visible;width:100%;user-select:none;-webkit-user-select:none}
+svg text{font:600 15px system-ui,sans-serif;fill:var(--dim);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+svg .number{font-size:23px;font-weight:750;fill:var(--ink)}
+.end{text-anchor:end}
+.middle{text-anchor:middle}
+.rod{fill:var(--bar)}
+.tip{fill:var(--amber);stroke:#fff;stroke-width:2.5}
+.aimed{fill:var(--rust)}
+.grid{stroke:#e2ebe9;stroke-width:1}
+#zoom .grid{stroke:#c3d5d1}
+#answers circle{fill:var(--teal);stroke:#fff;stroke-width:1.5}
+.way{stroke:var(--teal);stroke-width:2;stroke-dasharray:2 2}
+.limit{stroke:#8fa6a6;stroke-width:1.5;stroke-dasharray:6 4}
+.goal{stroke:var(--rust);stroke-width:2;stroke-dasharray:7 5}
+.line{fill:none;stroke-width:2;stroke-linejoin:round}
+.size{fill:none;stroke:var(--ink);stroke-width:1.5}
+.used #hint{display:none}
+#window{cursor:ew-resize;outline:none}
+#window rect{fill:#08776c;fill-opacity:.13;stroke:var(--teal);stroke-width:1.5}
+#window:focus-visible rect{stroke:#0061bd;stroke-width:3}
+#chart{touch-action:pan-y;cursor:pointer}
+#way{border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:0}
+#why{border-radius:0 0 16px 16px;border-top:0;padding-top:0;margin-top:-16px}
+#play{position:absolute;top:16px;left:112px;min-height:42px;padding:2px 12px}
+.key{margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:15px;line-height:1.45;color:var(--dim)}
+.key span::before{content:"";display:inline-block;width:18px;height:0;margin-right:6px;vertical-align:4px;border-top:4px solid var(--teal)}
+.key .fitting::before{border-top:2px solid var(--ink)}
+.key .answer::before{width:9px;height:9px;border:0;border-radius:50%;vertical-align:1px;background:var(--teal)}
+.key .wrong::before{height:12px;border:0;vertical-align:-1px;background:#ac3c1055}
+
+/* Sliders, and above them the next thing to try, where the list is too far away */
+#next{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:46px;margin-bottom:4px;font-size:16px;line-height:1.35}
+#next p{flex:1}
+#told{flex:none;padding:4px 10px;font-size:15px;color:var(--teal)}
+@media(min-width:1021px){#next{display:none}}
+#settings{padding-block:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px}
+label{font-weight:700}
+label small{font-weight:400}
+output{font-weight:750;font-size:21px;line-height:1.4;color:var(--teal);white-space:nowrap}
+output small{font-weight:400}
+input[type=range]{--thumb:28px;display:block;width:100%;height:44px;margin:-5px 0;appearance:none;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-moz-range-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-12px;border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+input[type=range]:focus-visible{outline:none}
+input:focus-visible::-webkit-slider-thumb{outline:3px solid #0061bd;outline-offset:2px}
+input:focus-visible::-moz-range-thumb{outline:3px solid #0061bd;outline-offset:2px}
+.ticks{position:relative;height:20px;margin-top:-4px;font-size:14px;pointer-events:none;line-height:20px;color:var(--dim)}
+.ticks span{position:absolute;left:calc(14px + var(--at)*(100% - 28px));transform:translateX(-50%);white-space:nowrap}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);font-size:16px;line-height:1.55;text-wrap:pretty;scroll-margin-top:12px}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;margin-top:14px}
+#copy{margin-bottom:10px}
+.facts{padding-left:20px}
+.facts li{margin-top:6px;font-size:16px}
+
+/* The same values in the program and on the real controller */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:8px 0 12px;padding:12px 14px;border-radius:10px;background:#17272e;color:#eaf3f1;font:15px/1.7 ui-monospace,Consolas,Menlo,monospace;
+  white-space:pre-wrap}
+#printed{white-space:pre;overflow-x:auto}
+pre span{white-space:nowrap}
+pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
+
+:root{scroll-padding-block:48px} /* Firefox counts half a slider at the edge as visible and does not scroll to it */
+@media(min-width:1021px) and (min-height:640px){.bench{position:sticky;top:8px}} /* stays in view beside the list */
+@media(min-width:641px) and (max-height:880px){ /* the window of a laptop: picture and sliders on one screen; layout() gives the pictures the height that is left */
+  body{padding-top:12px}
+  header{margin-bottom:10px}
+  .bench{gap:10px}
+  #why{margin-top:-10px;padding-bottom:10px}
+  #settings{padding-block:6px}
+}
+@media(max-width:1020px){main,.lab{gap:14px} .lab,.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  main,.lab{gap:12px}
+  .bench{display:contents}
+  #way,#why{border:1px solid var(--rule);border-radius:16px;margin:0;padding:12px 14px}
+  #way{order:-3}
+  #settings{order:-2;grid-template-columns:minmax(0,1fr)}
+  #next{min-height:62px;font-size:15px} /* room for the text beside the button, so that the sliders stay where they are: three lines */
+  #why{order:-1}
+  #play{position:static;margin-top:10px}
+  #zoom{clip-path:inset(0 -8px)} /* the funnel begins inside the card */
+  svg .number{font-size:19px}
+}
+@media(max-width:425px){#next{min-height:82px}} /* four lines */
+@media(max-width:385px){#told{padding:4px 7px;font-size:14px}}
+@media(max-width:640px) and (min-height:600px){ /* phone: the picture stays in view while the sliders are moved */
+  :root{scroll-padding-top:270px}
+  #way{position:sticky;top:0;z-index:2;box-shadow:0 8px 8px -6px #192f3826}
+}
+@media(prefers-reduced-motion:reduce){#play{display:none} *{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>MuJoCo, ROS 2, Gazebo 함께 쓰기 4단원 · 답하는 간격</strong>
+  <h1>얼마나 자주 답해야 막대가 멈출까요?</h1>
+  <p class="dim">모터는 제어기가 답한 토크를 다음 답이 올 때까지 그대로 냅니다. 그 사이의 시간이 <b>답하는 간격</b>입니다.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="lab">
+    <div class="bench">
+      <figure id="way">
+        <svg id="picture" role="group" aria-label="흔들리는 막대와, 시간에 따른 막대의 각도">
+          <!-- the bar, seen from the front; (0, 0) is the hinge -->
+          <g id="stand">
+            <path id="fan" fill="var(--bar)" fill-opacity=".22"/>
+            <path id="aim" class="goal"/>
+            <rect id="support" y="-15" height="30" rx="5" fill="#73858c"/>
+            <g id="blur" opacity=".5"><g id="lowest"><rect class="rod" x="-8" width="16"/><circle class="tip" r="10"/></g><g id="highest"><rect class="rod" x="-8" width="16"/><circle class="tip" r="10"/></g></g>
+            <g id="bar"><rect class="rod" x="-8" width="16"/><circle class="tip" r="10"/></g>
+            <circle r="9" fill="#fff" stroke="var(--ink)" stroke-width="4"/>
+            <text id="aim-word" class="aimed">목표 0.5rad</text>
+          </g>
+          <!-- the angle over time: the first four seconds and the last of ten -->
+          <g id="chart">
+            <rect id="ground" fill="#fff" fill-opacity="0"/>
+            <rect id="last" fill="#f3f7f6"/>
+            <g id="scale"></g>
+            <g id="window" role="slider" tabindex="0" aria-label="크게 볼 구간" aria-valuemin="0" aria-valuemax="9.6"><rect id="band" rx="3"/></g>
+            <path id="before" class="line" stroke="var(--old)"/>
+            <path id="aims" class="goal"/>
+            <text id="angle-word" class="end"></text>
+            <path id="angle" class="line" stroke="var(--bar)"/>
+            <g id="before-key"><path d="M-88 -5H-70" class="line" stroke="var(--old)" style="stroke-width:3"/><text x="-64">바꾸기 전</text></g>
+            <path id="swing-size" class="size"/>
+            <circle id="dot" r="5.5" fill="var(--bar)" stroke="#fff" stroke-width="2"/>
+          </g>
+          <text id="end-word">10초 뒤</text><text id="end" class="number"></text>
+          <text id="rest-word">멈춘 각도</text><text id="rest" class="number"></text>
+          <text id="swing-word" class="end">남은 흔들림</text><text id="swing" class="number end"></text>
+        </svg>
+      </figure>
+
+      <figure id="why">
+        <svg id="zoom" role="img" aria-label="0.4초 동안 모터가 낸 토크를 크게 본 그림">
+          <path id="funnel" fill="#08776c" fill-opacity=".09"/>
+          <g id="torque-scale"></g>
+          <g id="ways"></g>
+          <text id="hint" class="end" y="18">위의 띠를 끌어 보세요</text>
+          <path id="wrong" fill="#ac3c10" fill-opacity=".33"/>
+          <path id="motor" class="line" stroke="var(--teal)" style="stroke-width:4"/>
+          <path id="fitting" class="line" stroke="var(--ink)" style="stroke-width:1.5"/>
+          <g id="answers"></g>
+        </svg>
+        <p class="key"><span>모터가 낸 토크</span><span class="fitting">지금 막대에 맞는 토크</span><span class="wrong">옛 답이라 어긋난 만큼</span><span class="answer" id="answer-key">답한 순간</span></p>
+        <button id="play">다시 보기</button>
+      </figure>
+
+      <section id="settings" aria-label="제어기의 설정">
+        <div id="next"><p id="try"></p><button id="told" hidden></button></div>
+        <div><div class="row"><label for="kp">kp <small>목표 쪽으로 미는 세기</small></label><output for="kp" id="kp-now"></output></div>
+          <input type="range" id="kp" min="0.5" max="4" step="0.1" autocomplete="off"><div class="ticks" aria-hidden="true" data-at="1 2 3 4"></div></div>
+        <div><div class="row"><label for="kd">kd <small>제동하는 세기</small></label><output for="kd" id="kd-now"></output></div>
+          <input type="range" id="kd" min="0" max="0.2" step="0.01" autocomplete="off"><div class="ticks" aria-hidden="true" data-at="0 0.05 0.1 0.15 0.2"></div></div>
+        <div><div class="row"><label for="every">답하는 간격</label><output for="every" id="every-now"></output></div>
+          <input type="range" id="every" min="1" max="20" step="1" autocomplete="off"><div class="ticks" aria-hidden="true" data-at="1 5 10 15 20"></div></div>
+        <div><div class="row"><label for="late">지연 <small>답이 늦는 시간</small></label><output for="late" id="late-now"></output></div>
+          <input type="range" id="late" min="0" max="4" step="1" autocomplete="off"><div class="ticks" aria-hidden="true" data-at="0 1 2 3 4"></div></div>
+      </section>
+      <p id="spoken" class="unseen" role="status"></p>
+    </div>
+
+    <section>
+      <h2>해 볼 일</h2>
+      <ol class="todo" id="todo" aria-live="polite">
+        <li data-t="often"><b>답하는 간격</b>은 1스텝 그대로 두고 <b>kp</b>만 3으로 올리세요. 막대가 목표에 더 가까이 멈출까요?
+          <p>더 가까이 멈춥니다. kp가 0.8일 때 0.1323rad이던 남는 오차가 0.0433rad로 줄었습니다. 모터가 스텝마다 지금 막대에 맞는 토크를 내면, 제동이 없어도 흔들림은 관절의 감쇠로 잦아듭니다.</p></li>
+        <li data-t="rare"><b>답하는 간격</b>만 10스텝으로 늘리세요. <code>controller.py</code>처럼 0.02초마다 답하게 됩니다. 이번에도 멈출까요?
+          <p>멈추지 않습니다. 남은 흔들림이 0.096rad입니다. 그림의 칠한 부분을 보세요. 모터가 옛 답대로 밀기 때문에, 막대가 올라갈 때는 맞는 토크보다 더 밀어 올리고 내려갈 때는 덜 받칩니다. 그네를 가는 쪽으로 밀어 주는 것과 같아 흔들림이 사라지지 않습니다.</p></li>
+        <li data-t="longest"><b>kp</b>와 <b>kd</b>는 그대로 두고, 막대가 10초 안에 멈추는 가장 긴 간격을 찾으세요.
+          <p>6스텝(0.012초)입니다. 옛 답은 거꾸로 거는 제동과 같고, 그 세기는 kp에 간격의 절반을 곱한 3 × 0.006 = 0.018입니다. 관절의 감쇠 0.02보다 작아서 흔들림이 잦아듭니다. 7스텝이면 0.021입니다. 어림한 계산이라 실제로는 7스텝도 10초 넘게 걸려 멈추고, 8스텝부터는 끝없이 흔들립니다.</p></li>
+        <li data-t="brake"><b>답하는 간격</b>을 10스텝으로 되돌리고, 이번에는 <b>kd</b>만 올려 10초 안에 멈추게 하세요. 얼마면 될까요?
+          <p>0.02면 멈춥니다. 간격이 10스텝이면 거꾸로 거는 제동의 세기가 3 × 0.01 = 0.03입니다. 관절의 감쇠 0.02에 kd 0.02를 더한 0.04가 이보다 큽니다.</p></li>
+        <li data-t="weak"><b>kd</b>를 0으로 되돌리고 <b>kp</b>만 낮춰 10초 안에 멈추게 하세요. 그 대신 무엇이 나빠질까요?
+          <p>kp가 작으면 옛 답이어도 토크가 덜 어긋나므로, 1.6까지 낮추면 멈춥니다. 대신 남는 오차가 커집니다. kp가 3이면 0.4567rad에 설 막대가 지금은 <span id="weak-rest"></span>에 섭니다.</p></li>
+        <li data-t="late"><b>kp</b>를 3으로 되돌리고 <b>지연</b>을 1스텝으로 늘리세요. 답이 0.002초 늦게 닿는 것만으로도 달라질까요?
+          <p>남은 흔들림이 0.096rad에서 0.156rad로 커집니다. Gazebo의 막대에는 토크가 대개 0–2스텝 늦게 닿고, 컴퓨터가 바쁘면 더 늦습니다. 그래서 같은 값인데도 MuJoCo로 시험할 때보다 크게 흔들립니다.</p></li>
+        <li data-t="margin"><b>지연</b>이 4스텝이어도 막대가 10초 안에 멈추는 가장 작은 <b>kd</b>를 찾으세요.
+          <p>0.04입니다. 지연이 없을 때는 0.02면 됐습니다. 실제 지연은 그때그때 다르므로 겨우 멈춘 값보다 넉넉한 값을 고릅니다. 4단원에서 쓰는 0.08은 지연이 4스텝이어도 멈춥니다.</p></li>
+      </ol>
+    </section>
+  </div>
+
+  <details>
+    <summary>MuJoCo와 Gazebo에서 같은 값으로 시험하기</summary>
+    <div class="pair">
+      <div><p>4단원에서 복사한 <code>logs/try_gains.py</code>의 두 줄을 이렇게 고치고, <code>python3 logs/try_gains.py</code>로 실행합니다.</p>
+        <pre id="lines"></pre>
+        <p>출력은 이렇습니다. <span id="no-delay">프로그램에는 지연이 없으므로 지연이 0스텝일 때의 값입니다.</span></p>
+        <pre id="printed" tabindex="0"></pre></div>
+      <div><p>Gazebo에서는 실행 중인 제어기를 끝내고, 막대가 늘어져 멈추면 터미널 2에서 이렇게 실행합니다.</p>
+        <pre id="command"></pre>
+        <button id="copy">명령 복사</button>
+        <p class="note">멈춰 있는 막대는 제동을 없애도 한참 동안 그대로이므로 늘어진 자세에서 새로 출발합니다. 답하는 간격과 지연은 여기서 정하지 못합니다. 답하는 간격은 상태가 오는 간격인 0.02초이고, 지연은 컴퓨터가 얼마나 바쁜지에 따라 달라집니다.</p></div>
+    </div>
+  </details>
+
+  <section>
+    <h2>이 페이지와 실제 실행</h2>
+    <ul class="facts">
+      <li>이 페이지는 실제 실행에서 기록한 각도와 맞춰 본 모형이며, 진짜 시험은 <code>try_gains.py</code>로 MuJoCo에서, <code>controller.py</code>로 Gazebo에서 합니다.</li>
+      <li>막대는 늘어진 자세에서 출발합니다. 버티는 토크(<code>gravity</code>)는 <code>try_gains.py</code>처럼 0이어서 막대는 목표보다 낮은 각도에 섭니다. 모터는 어느 쪽으로도 0.2N·m까지만 밉니다.</li>
+      <li>남은 흔들림은 마지막 1초 동안 가장 높은 각도와 가장 낮은 각도의 차이이고, 막대 뒤의 옅은 부채꼴이 그 범위입니다. 0.001rad보다 작으면 멈춘 것으로 봅니다. 4초부터 9초까지는 그림에서 뺐습니다.</li>
+      <li>Gazebo에서는 답마다 지연이 다릅니다. kp&nbsp;3, kd&nbsp;0으로 10초씩 열네 번 기록하니 남은 흔들림이 0.11–0.19rad였습니다. 모두 이 페이지에서 지연이 0스텝일 때의 0.096rad와 4스텝일 때의 0.386rad 사이이고, 컴퓨터가 가장 바쁠 때 가장 컸습니다. ROS 2 과정의 <code>simulator.py</code>에서는 답이 늦지 않아 0스텝일 때와 같은 0.096rad였습니다.</li>
+      <li>여기서 고를 수 있는 값으로는 막대가 운동 범위의 끝인 1rad까지 가지 않습니다. 끝에 부딪히면 MuJoCo와 Gazebo의 막대가 서로 다르게 움직이므로, 그때는 이 모형도 맞지 않습니다.</li>
+    </ul>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- Physics: the bar of tutorials/00-mujoco/bar_motor.xml and tutorials/00-gazebo/bar.sdf, one step of MuJoCo 4.1.0 and of Gazebo ---- */
+const STEP = 0.002;             // s, length of a step
+const LEVEL = 0.3 * 9.81 * 0.1; // N·m, torque of the weight when the bar is level: 0.3 kg, 0.1 m from the hinge to its middle
+const INERTIA = 0.00401;        // kg·m², how much the bar resists a change of its speed
+const DAMPING = 0.02;           // N·m for every rad/s, damping of the hinge
+const LIMIT = 0.2;              // N·m, the motor gives no more
+const GOAL = 0.5;               // rad
+
+const limited = torque => Math.min(Math.max(torque, -LIMIT), LIMIT);
+// The new speed first, then the angle with the new speed. With the sliders of this page the bar stays between -0.01 and 0.69 rad.
+// So the end of its range at 1 rad is left out: there MuJoCo and Gazebo part.
+function step(angle, speed, motor) {
+  speed += STEP * (motor - LEVEL * Math.sin(angle) - DAMPING * speed) / (INERTIA + STEP * DAMPING);
+  return [angle + STEP * speed, speed];
+}
+
+// The bar hangs still. From then on the rule of controller.py (its gravity is 0) answers after every so many steps, and its torque reaches the motor some steps late.
+function* motion({ kp, kd, every, late }) {
+  let angle = 0, speed = 0, motor = 0;
+  const onTheWay = [];
+  for (let k = 0; ; k++) {
+    const fitting = limited(kp * (GOAL - angle) - kd * speed);
+    if (k % every === 0) onTheWay.push({ arrives: k + late, torque: fitting });
+    while (onTheWay.length && onTheWay[0].arrives <= k) motor = onTheWay.shift().torque;
+    yield { angle, motor, fitting }; // fitting: the torque that the rule would give at this very moment
+    [angle, speed] = step(angle, speed, motor);
+  }
+}
+
+// What try_gains.py measures. It reads the angle after every answer: the swing in the last of 10 seconds, and the last angle.
+function measure(rows, every) {
+  let low = 1, high = -1, end = 0;
+  for (let k = every, time = 0; time < 10; k += every) {
+    for (let i = 0; i < every; i++) time += STEP; // the clock of MuJoCo adds up like this
+    end = rows[k].angle;
+    if (time > 9) [low, high] = [Math.min(low, end), Math.max(high, end)];
+  }
+  return { low, high, end, swing: high - low };
+}
+function tryOut(settings) {
+  const rows = [];
+  for (const row of motion(settings)) if (rows.push(row) > 5020) break;
+  return { ...settings, rows, ...measure(rows, settings.every) };
+}
+
+/* ---- State. A run is what tryOut() returns. ---- */
+const SETTINGS = ["kp", "kd", "every", "late"];
+const now = { kp: 0.8, kd: 0, every: 1, late: 0 }; // what the sliders say
+let trial = tryOut(now);                           // the run in the picture
+let settled = trial;                               // the last run that the reader has looked at
+let before = null;                                 // the grey line: the run before the last change
+const END = 5000, FIRST = 2000, LAST = 4500;       // steps. The picture shows the first 4 s and the last second of 10
+const PART = 200;                                  // steps, length of the enlarged part
+let from = 500;                                    // step, where it begins
+const rests = run => run.swing < 0.001; // as in try_gains.py
+
+/* ---- The picture: the bar on the left, its angle over time on the right ---- */
+const picture = byId("picture");
+const set = (id, attributes) => { for (const name in attributes) byId(id).setAttribute(name, attributes[name]); };
+const seen = visible => ({ display: visible ? "inline" : "none" });
+const write = (id, text) => { byId(id).textContent = text; };
+const word = (x, y, side, text) => `<text x="${x}" y="${y}" class="${side}">${text}</text>`;
+const polar = (radius, angle) => [-radius * Math.sin(angle), radius * Math.cos(angle)]; // 0 is down, larger angles go to the left
+const turned = angle => ({ transform: `rotate(${angle * 180 / Math.PI})` });
+const at = {};                                     // places of the drawing in pixels; they depend on the room there is
+
+function layout() {
+  const { width } = picture.getBoundingClientRect(), narrow = width < 460;
+  const room = Math.min(Math.max(innerHeight - 768, 0), 46); // px, height that a low window does not have: 36 for the angle, 10 for the torque
+  const hinge = [narrow ? 72 : 146, 73], gap = narrow ? 10 : 20;
+  Object.assign(at, { left: narrow ? 128 : 238, right: width, top: 58, bottom: narrow ? 194 : 186 + Math.min(room, 36), half: narrow ? 38 : 36 + Math.max(room - 36, 0) });
+  at.rod = at.bottom - hinge[1] - (narrow ? 20 : 0);
+  at.second = (width - at.left - gap) / 5;
+  at.x = k => (k <= FIRST ? at.left + k * STEP * at.second : at.right - (END - k) * STEP * at.second);
+  at.y = angle => at.bottom - angle / 0.8 * (at.bottom - at.top);
+  set("picture", { viewBox: `0 0 ${width} ${at.bottom + 26}` });
+
+  set("stand", { transform: `translate(${hinge})` });
+  set("support", narrow ? { x: -13, width: 26 } : { x: -24, width: 48 });
+  for (const rod of picture.querySelectorAll(".rod")) rod.setAttribute("height", at.rod);
+  for (const tip of picture.querySelectorAll(".tip")) tip.setAttribute("cy", at.rod);
+  set("aim", { d: `M0 0L${polar(at.rod + 20, GOAL)}` });
+  const [aimX, aimY] = polar(at.rod + 36, GOAL);
+  set("aim-word", { x: Math.max(aimX - 42, -hinge[0]), y: aimY + 6 });
+
+  const across = angle => `M${at.left} ${at.y(angle)}H${at.x(FIRST)}M${at.x(LAST)} ${at.y(angle)}H${at.right}`;
+  const angles = [0, 0.25, 0.75].map(angle => `<path class="grid" d="${across(angle)}"/>`).join("") + [0, 0.25, 0.5, 0.75].map(angle => word(at.left - 7, at.y(angle) + 5, angle === GOAL ? "end aimed" : "end", angle)).join("");
+  const times = (narrow ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]).map(s => word(at.x(s / STEP), at.bottom + 21, "middle", s)).join("");
+  byId("scale").innerHTML = angles + times + (narrow ? word(at.right, at.bottom + 21, "end", "9–10초") : word(at.x((LAST + END) / 2), at.bottom + 21, "middle", "9–10초"));
+  set("angle-word", { x: at.x(FIRST), y: at.top + 12 });
+  write("angle-word", narrow ? "각도(rad)" : "막대의 각도(rad)");
+  set("aims", { d: across(GOAL) });
+  set("last", { x: at.x(LAST), y: at.top, width: at.second, height: at.bottom - at.top });
+  set("ground", { x: at.left, y: at.top, width: at.right - at.left, height: at.bottom - at.top });
+  for (const [id, x] of [["end", 0], ["rest", narrow ? 66 : at.left], ["swing", at.right]]) {
+    set(id + "-word", { x, y: 14 });
+    set(id, { x, y: narrow ? 36 : 40 });
+  }
+  set("before-key", { transform: `translate(${at.x(FIRST)} ${at.bottom - 8})` });
+}
+
+function line(points) { // the d of a path through these points
+  return "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L");
+}
+const steps = (first, last, stride = 1) => Array.from({ length: Math.floor((last - first) / stride) + 1 }, (_, i) => first + i * stride);
+const way = run => [[0, FIRST], [LAST, END]].map(([a, b]) => line(steps(a, b, 2).map(k => [at.x(k), at.y(run.rows[k].angle)]))).join("");
+
+function draw() {
+  const { low, high, end, swing } = trial;
+  set("angle", { d: way(trial) });
+  set("before", { d: before ? way(before) : "" });
+  set("before-key", seen(before));
+  set("lowest", turned(low));
+  set("highest", turned(high));
+  set("fan", { d: `M0 0L${polar(at.rod, low)}A${at.rod} ${at.rod} 0 0 1 ${polar(at.rod, high)}Z`, ...seen(!rests(trial)) });
+  write("end", rests(trial) ? "멈춤" : "흔들림");
+  write("rest", rests(trial) ? end.toFixed(4) + "rad" : "없음");
+  write("swing", swing.toFixed(rests(trial) && swing >= 0.0005 ? 4 : 3) + "rad"); // a bar at rest must not show 0.001, the limit
+  // the last number in the picture: at the right edge, how far the bar still swings
+  const size = (x, a, b) => `M${x - 4} ${at.y(a)}h8M${x - 4} ${at.y(b)}h8M${x} ${at.y(a)}V${at.y(b)}`;
+  set("swing-size", { d: size(at.right + 5, low, high), ...seen(swing > 0.004) });
+  enlarge();
+}
+
+/* ---- The torque of 0.4 s, enlarged ---- */
+function enlarge() {
+  const { rows, every, late } = trial, until = from + PART, inside = steps(from, until);
+  const left = 46, right = byId("zoom").getBoundingClientRect().width - 2, top = 38, middle = top + 8 + at.half, bottom = middle + at.half + 26;
+  const x = k => left + (k - from) / PART * (right - left), y = torque => middle - torque / LIMIT * at.half;
+  const seconds = [from, from + PART / 2, until].map(k => (k * STEP).toFixed(1));
+  set("zoom", { viewBox: `0 0 ${right + 2} ${bottom + 21}` });
+  set("hint", { x: right });
+  set("window", { "aria-valuenow": seconds[0], "aria-valuetext": `${seconds[0]}초부터 ${seconds[2]}초까지` });
+  set("band", { x: at.x(from), y: at.top - 4, width: PART * STEP * at.second, height: at.bottom - at.top + 4 });
+  set("funnel", { d: `M${at.x(from)} -26L${left} ${top}V${bottom}H${right}V${top}L${at.x(until)} -26Z` });
+  byId("torque-scale").innerHTML = word(0, 18, "", "모터의 토크(N·m)")
+    + [[LIMIT, "0.2"], [0, "0"], [-LIMIT, "−0.2"]].map(([torque, text]) => `<path class="${torque ? "limit" : "grid"}" d="M${left} ${y(torque)}H${right}"/>` + word(left - 8, y(torque) + 5, "end", text)).join("")
+    + word(left, bottom + 18, "", seconds[0]) + word((left + right) / 2, bottom + 18, "middle", seconds[1]) + word(right, bottom + 18, "end", seconds[2] + "초");
+
+  // the steps of the motor, the torque that would fit the bar at every moment, and what lies between them
+  const stairs = inside.flatMap(k => [[x(k), y(rows[Math.max(k - 1, from)].motor)], [x(k), y(rows[Math.min(k, until - 1)].motor)]]);
+  const fitting = inside.map(k => [x(k), y(rows[k].fitting)]);
+  set("motor", { d: line(stairs) });
+  set("fitting", { d: line(fitting) });
+  set("wrong", { d: line([...stairs, ...[...fitting].reverse()]) + "Z" });
+  // a dot where the controller looks at the bar; a dotted line while its answer is on the way
+  byId("answer-key").style.visibility = every < 4 ? "hidden" : "visible";
+  byId("answers").innerHTML = every < 4 ? "" : inside.filter(k => k % every === 0).map(k => {
+    const height = y(rows[k].fitting);
+    return `<path class="way" d="M${x(k)} ${height}H${x(Math.min(k + late, until))}"/><circle cx="${x(k)}" cy="${height}" r="4"/>`;
+  }).join("");
+
+  // up or down? A thin line stands where the bar turns round
+  const goesUp = k => rows[k + 1].angle > rows[k].angle, angles = inside.map(k => rows[k].angle);
+  const turns = [from, ...inside.slice(1, -1).filter(k => goesUp(k) !== goesUp(k - 1)), until];
+  byId("ways").innerHTML = Math.max(...angles) - Math.min(...angles) < 0.001 ? word((left + right) / 2, bottom - 7, "middle", "막대가 멈춰 있음")
+    : turns.slice(1).map((k, i) => {
+      const since = turns[i], wide = x(k) - x(since), words = goesUp(since) ? ["막대가 올라감", "↑ 올라감"] : ["막대가 내려감", "↓ 내려감"];
+      return (k < until ? `<path class="grid" d="M${x(k)} ${top + 8}V${bottom}"/>` : "") + (wide > 74 ? word((x(since) + x(k)) / 2, bottom - 7, "middle", words[wide > 96 ? 0 : 1]) : "");
+    }).join("");
+}
+
+/* ---- Moving the band ---- */
+const places = [...steps(0, FIRST - PART, 10), ...steps(LAST, END - PART, 10)];
+let holder = null;                                 // the mouse or finger that moves the band
+function look(place) {
+  from = place;
+  document.body.classList.add("used");
+  enlarge();
+}
+function follow(event) {
+  const { x } = new DOMPoint(event.clientX, event.clientY).matrixTransform(picture.getScreenCTM().inverse());
+  const away = place => Math.abs(at.x(place) + PART * STEP * at.second / 2 - x);
+  look(places.reduce((best, place) => (away(place) < away(best) ? place : best)));
+}
+const chart = byId("chart");
+chart.onpointerdown = event => {
+  if (event.button !== 0 || holder !== null) return;
+  holder = event.pointerId;
+  chart.setPointerCapture(holder);
+  follow(event);
+};
+chart.onpointermove = event => { if (event.pointerId === holder) follow(event); };
+chart.onpointerup = chart.onpointercancel = event => { if (event.pointerId === holder) holder = null; };
+byId("window").onkeydown = event => {
+  const move = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 25, PageDown: -25, Home: -999, End: 999 }[event.key];
+  if (!move) return;
+  event.preventDefault();
+  look(places[Math.min(Math.max(places.indexOf(from) + move, 0), places.length - 1)]);
+};
+
+/* ---- The bar moves: the ten seconds of the run at real speed ---- */
+let k = 0, owed = 0, last, frame = 0;              // step on the screen; s that have passed since; ms of the last picture
+function moveBar() {
+  const { angle } = trial.rows[k], blurred = k === END && !rests(trial); // a bar that never rests must not look as if it did
+  set("bar", { ...turned(angle), ...seen(!blurred) });
+  set("blur", seen(blurred));
+  set("dot", { cx: at.x(k), cy: at.y(angle), ...seen(k <= FIRST || k >= LAST) });
+}
+function start() {
+  [k, owed, last] = [calm.matches ? END : 0, 0, undefined]; // no motion wanted: show the end at once
+  moveBar();
+  if (!frame && k < END) frame = requestAnimationFrame(tick);
+}
+function tick(ms) {
+  owed += Math.min((ms - (last ?? ms)) / 1000, 0.05);
+  last = ms;
+  for (; owed >= STEP && k < END; owed -= STEP) k++;
+  moveBar();
+  frame = k < END ? requestAnimationFrame(tick) : 0;
+}
+byId("play").onclick = start;
+
+/* ---- Sliders ---- */
+const inSeconds = count => Number((count * STEP).toFixed(3)) + "초";
+let waiting;
+function show() {
+  write("kp-now", now.kp.toFixed(1));
+  write("kd-now", now.kd.toFixed(2));
+  for (const id of ["every", "late"]) {
+    byId(id + "-now").innerHTML = `${now[id]}스텝 <small>${inSeconds(now[id])}</small>`;
+    set(id, { "aria-valuetext": `${now[id]}스텝, ${inSeconds(now[id])}` });
+  }
+}
+for (const id of SETTINGS) byId(id).oninput = event => {
+  byId("told").hidden = true;
+  now[id] = event.target.valueAsNumber;
+  before = settled;
+  trial = tryOut(now);
+  show();
+  draw();
+  start();
+  clearTimeout(waiting);
+  waiting = setTimeout(settle, 600);               // a value that was only passed does not count
+};
+function settle() {
+  settled = trial;
+  const { kp, kd, every, late } = trial, plain = late ? tryOut({ kp, kd, every, late: 0 }) : trial; // what the program prints: it knows no delay
+  write("spoken", `10초 뒤 ${byId("end").textContent}. 멈춘 각도 ${byId("rest").textContent}, 남은 흔들림 ${byId("swing").textContent}`);
+  byId("lines").innerHTML = `HOLD = <mark>${every}</mark>\nGAINS = [(<mark>${kp.toFixed(1)}</mark>, <mark>${kd ? kd : "0.0"}</mark>)]`;
+  write("printed", `  kp    kd   rests at      still swings\n${kp.toFixed(1).padStart(4)}  ${kd.toFixed(2)}   ${(rests(plain) ? plain.end.toFixed(4) + " rad" : "not in 10 s").padEnd(11)}   ${plain.swing.toFixed(3)} rad`);
+  byId("no-delay").hidden = !late;
+  byId("command").innerHTML = `python3 tutorials/00-ros2/controller.py <span>--ros-args</span> <span>-p kp:=<mark>${kp.toFixed(1)}</mark></span> <span>-p kd:=<mark>${kd ? kd : "0.0"}</mark></span>`;
+  check();
+}
+
+byId("copy").onclick = async () => {
+  let said = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(byId("command").textContent);
+  } catch {                                        // not allowed here: mark the text so that Ctrl+C works
+    getSelection().selectAllChildren(byId("command"));
+    said = "Ctrl+C를 누르세요";
+  }
+  write("copy", said);
+  setTimeout(() => write("copy", "명령 복사"), 2500);
+};
+
+/* ---- Things to try ---- */
+const item = name => document.querySelector(`#todo [data-t="${name}"]`);
+const isDone = name => item(name).classList.contains("done");
+function check() {
+  const { kp, kd, every, late, end } = trial, rest = rests(trial);
+  const slow = every === 10, strong = kp === 3;
+  const found = {
+    often: strong && !kd && every === 1 && !late,
+    rare: strong && !kd && slow && !late,
+    longest: strong && !kd && every === 6 && !late,
+    brake: strong && kd && slow && !late && rest,
+    weak: kp < 3 && !kd && slow && !late && rest && isDone("rare"), // only who has seen the bar shake has made it stop
+    late: strong && !kd && slow && late === 1,
+    margin: strong && kd === 0.04 && slow && late === 4,
+  };
+  const reached = Object.keys(found).filter(name => found[name] && !isDone(name));
+  if (reached.includes("weak")) write("weak-rest", end.toFixed(4) + "rad");
+  for (const name of reached) item(name).classList.add("done");
+  propose(reached);
+}
+const numberOf = name => [...item(name).parentNode.children].indexOf(item(name)) + 1;
+function propose(reached) { // for narrow windows: the next thing to try, and a button that leads to the explanation of the last one
+  const open = document.querySelector("#todo li:not(.done)")?.cloneNode(true);
+  open?.querySelector("p").remove();
+  write("try", open ? `해 볼 일 ${numberOf(open.dataset.t)}. ${open.textContent.trim().split(/(?<=[.?]) /)[0]}` : "다른 값도 시험해 보세요.");
+  if (!reached.length) return;
+  write("told", `✓ 해 볼 일 ${numberOf(reached[0])}`);
+  byId("told").hidden = false;
+  byId("told").onclick = () => {
+    item(reached[0]).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    item(reached[0]).focus({ preventScroll: true });
+  };
+}
+for (const li of document.querySelectorAll("#todo li")) li.tabIndex = -1;
+
+/* ---- Start ---- */
+for (const id of SETTINGS) byId(id).value = now[id];
+for (const row of document.querySelectorAll("[data-at]")) {
+  const { min, max } = row.previousElementSibling;
+  row.innerHTML = row.dataset.at.split(" ").map(n => `<span style="--at:${(n - min) / (max - min)}">${n}</span>`).join("");
+}
+function fit() {
+  layout();
+  draw();
+  moveBar();
+}
+fit();
+show();
+settle();
+start();
+addEventListener("resize", fit);
+new ResizeObserver(fit).observe(picture);
+</script>
+</body>
+</html>

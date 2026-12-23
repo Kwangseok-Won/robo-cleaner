@@ -1,0 +1,63 @@
+# Start everything of this course with one command. From the repository root:
+#
+#   ros2 launch tutorials/00-together/robot.launch.yaml
+#
+# Words that can be added:
+#   sim:=mujoco            MuJoCo plays the robot. Without it Gazebo does.
+#   world:=FILE.sdf        another world, for Gazebo only
+#   model:=FILE.xml        another MuJoCo model for the controller
+#   rviz:=true             opens RViz2 as well
+launch:
+  - arg:
+      name: sim
+      default: gazebo
+      choice:
+        - value: gazebo
+        - value: mujoco
+  - arg:
+      name: world
+      default: tutorials/00-gazebo/bar.sdf
+  - arg:
+      name: model
+      default: tutorials/00-mujoco/bar_motor.xml
+  - arg:
+      name: rviz
+      default: "false"
+
+  # The window. With rviz:=true but no RViz2, launch stops here, before anything runs.
+  - node:
+      pkg: rviz2
+      exec: rviz2
+      args: -d tutorials/07-rviz/pendulum.rviz
+      if: $(var rviz)
+      param:
+        - name: use_sim_time
+          value: true
+
+  # The robot is the bar of Gazebo, with its bridge and its motor, as in lesson 2 ...
+  - include:
+      file: tutorials/00-together/gazebo.launch.yaml
+      if: $(equals $(var sim) gazebo)
+
+  # ... or the bar of MuJoCo, as in the ROS 2 course.
+  - executable:
+      name: simulator
+      cmd: python3 tutorials/00-ros2/simulator.py
+      output: screen
+      if: $(equals $(var sim) mujoco)
+
+  # The controller of lesson 5. It does not know who plays the robot.
+  - executable:
+      name: controller
+      cmd: python3 tutorials/00-together/model_controller.py --ros-args -p file:=$(var model)
+
+  # Turns the angle into the places of all parts, as in the ROS 2 course.
+  - node:
+      pkg: robot_state_publisher
+      exec: robot_state_publisher
+      param:
+        - name: robot_description
+          value: $(file-content tutorials/07-rviz/pendulum.urdf)
+          type: str
+        - name: use_sim_time
+          value: true
