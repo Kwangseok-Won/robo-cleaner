@@ -16,6 +16,7 @@
 | [05 선택 실습 · SO-101 카메라](05-camera/README.md) | 블록 윗면을 책상 높이로 계산하면 몇 mm 어긋날까요? | 픽셀과 월드 좌표, 높이 오차와 가려짐 |
 | [00 · ROS 2 처음부터](00-ros2/README.md) | 제어기를 끄면 막대는 어떻게 될까요? | 토픽과 노드, 명령이 끊긴 뒤의 토크, 끝점의 위치 |
 | [00 · Gazebo 처음부터](00-gazebo/README.md) | 떠 있던 공을 Gazebo로 옮기면 왜 떨어질까요? | 월드 파일, 서버와 창, 막대의 각도와 토크 |
+| [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](00-together/README.md) | 두 시뮬레이터의 막대는 똑같이 움직일까요? | 브리지, 같은 시각의 두 각도, 제어기의 이득 |
 | [06 · Gazebo](06-gazebo/README.md) | 목표 각도를 바꾸고 250스텝만 진행하면 어디까지 갈까요? | SDF, 시뮬레이션 시계, 실제 관절각 |
 | [07 · RViz2](07-rviz/README.md) | 각도를 0.5rad로 바꾸면 끝점이 어느 쪽으로 움직일까요? | URDF, 관절 상태, 좌표계 변환(TF) |
 | [08 · Gazebo와 RViz2 연결](08-bridge/README.md) | 보낸 각도와 화면에 보이는 자세가 일치할까요? | 명령, 관절각, 시계, 끝점 좌표 |
@@ -26,7 +27,14 @@
 
 **파이썬 설치 전에도** [진자 계산기](05-dynamics/pendulum.html)를 내려받아 브라우저로 열면 각도에 따른 위치와 토크를 확인할 수 있습니다.
 
-**전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. ROS 2와 다른 시뮬레이터를 써 본 적이 있고 Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다. **ROS 2가 처음이라면** 6장보다 [00 · ROS 2 처음부터](00-ros2/README.md)를 먼저 읽으세요. MuJoCo의 막대를 노드로 나누어 보는 일곱 단원입니다. **Gazebo가 처음이라면** 이어서 [00 · Gazebo 처음부터](00-gazebo/README.md)를 읽으세요. 공과 막대를 Gazebo의 파일로 옮기는 여덟 단원입니다.
+**전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. ROS 2와 다른 시뮬레이터를 써 본 적이 있고 Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다.
+
+**모두 처음이라면** 입문 과정 네 개를 차례로 읽으세요. 앞 과정에서 쓴 막대와 프로그램을 다음 과정에서도 씁니다. 1–5장은 첫 과정을 마치면 언제든 읽을 수 있고, 6–8장은 네 과정을 마친 뒤에 읽으세요.
+
+1. [00 · MuJoCo 처음부터](00-mujoco/README.md) · 공과 막대를 파일에 적고 움직이는 열세 단원
+2. [00 · ROS 2 처음부터](00-ros2/README.md) · MuJoCo의 막대를 노드로 나누어 보는 일곱 단원
+3. [00 · Gazebo 처음부터](00-gazebo/README.md) · 공과 막대를 Gazebo의 파일로 옮기는 여덟 단원
+4. [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](00-together/README.md) · 제어기 하나로 두 시뮬레이터의 막대를 움직이는 여섯 단원
 
 ## 자습서 브랜치 받기
 
@@ -88,7 +96,7 @@ sh tutorials/check.sh
 
 ROS 2 입문 과정은 [ROS 2 준비](ros2.md) 후나 Docker 컨테이너에서 `bash tutorials/00-ros2/run.sh --check`로 확인합니다. 마지막 줄이 `PASS nodes`이면 됩니다.
 
-Gazebo 입문 과정은 [ROS 2 준비](ros2.md) 후 `bash tutorials/00-gazebo/run.sh --check`로 확인합니다. 마지막 줄이 `PASS gazebo`이면 됩니다.
+Gazebo 입문 과정은 [ROS 2 준비](ros2.md) 후 `bash tutorials/00-gazebo/run.sh --check`로 확인합니다. 마지막 줄이 `PASS gazebo`이면 됩니다. 세 프로그램을 함께 쓰는 과정은 `bash tutorials/00-together/run.sh --check`로 확인하고, 마지막 줄은 `PASS together`입니다.
 
 6–8장은 [ROS 2 준비](ros2.md) 후 `bash tutorials/08-bridge/run.sh --check`로 확인합니다.
 화면 없이 Gazebo와 ROS 2를 연결하고 세 목표에서 관절각과 끝점 좌표를 검사합니다.

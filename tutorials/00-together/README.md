@@ -39,7 +39,7 @@ source tutorials/00-gazebo/gz.sh
 
 저장소의 Docker 이미지에는 Gazebo가 없어서, 위의 명령을 실행하면 `Gazebo is not installed here`가 나옵니다. Docker만 쓸 수 있다면 `source tutorials/00-ros2/ros.sh`로 준비하고, 4단원의 실험을 ROS 2 과정의 `simulator.py`로 해 보세요. 바꿔 입력할 명령은 4단원의 **막혔을 때**에 있습니다.
 
-프로그램이 모두 동작하는지 창 없이 검사하려면 다음을 실행합니다. 2분쯤 걸리고, 마지막 줄이 `PASS together`이면 됩니다.
+프로그램이 모두 동작하는지 창 없이 검사하려면 다음을 실행합니다. 1분 30초에서 2분쯤 걸리고, 마지막 줄이 `PASS together`이면 됩니다.
 
 ```bash
 bash tutorials/00-together/run.sh --check

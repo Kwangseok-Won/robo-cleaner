@@ -1,6 +1,6 @@
 # 8 · 센서를 적었는데 왜 아무 소식이 없을까요?
 
-[입문 과정 목차](README.md) · [앞 단원 · 목표 각도](07-goal.md) · [다음 장 · Gazebo](../06-gazebo/README.md) · [용어 사전](../00-mujoco/words.md)
+[입문 과정 목차](README.md) · [앞 단원 · 목표 각도](07-goal.md) · [다음 과정 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md) · [용어 사전](../00-mujoco/words.md)
 
 5단원에서 모터에 5N·m를 보냈더니 막대가 0.7472rad에 섰습니다. 모터가 0.2N·m만 냈다는 것은 그 각도로 계산해 알았습니다. 이번에는 관절에 토크를 재는 센서를 달아 직접 듣습니다. 그런데 파일에 센서를 적어도 아무 소식이 없고 오류도 나오지 않습니다. 까닭을 찾아 토크를 들은 다음, 마지막에는 아무도 설명해 주지 않은 월드를 열어 차를 움직입니다.
 
@@ -406,9 +406,9 @@ gz sim -s logs/car.sdf
 
 이제 모터가 실제로 낸 토크를 센서로 읽고, 처음 보는 월드에서도 명령을 듣는 토픽을 찾아 모델을 움직일 수 있습니다.
 
-## 다음에 읽을 장
+## 다음에 읽을 과정
 
-다음 세 장에서 읽고 싶은 것을 고르세요.
+[MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)로 이어 가세요. ROS 2 과정의 제어기를 한 글자도 고치지 않고 Gazebo의 막대에 연결합니다. 그 과정까지 마치면 다음 세 장에서 읽고 싶은 것을 고르세요.
 
 | 읽을 곳 | 새로 볼 것 |
 | --- | --- |
@@ -428,6 +428,6 @@ gz sim -s logs/car.sdf
 | 플러그인의 이름과 설정 | [플러그인 목록](https://gazebosim.org/api/sim/10/namespacegz_1_1sim_1_1systems.html) |
 | 실행해 볼 월드 | 9절에서 복사한 파일이 있던 폴더. 월드가 130개쯤 있고, 절반이 넘는 파일의 위쪽에 해 볼 명령이 적혀 있습니다. 인터넷이 있어야 열리는 것도 있습니다. |
 
-**이 과정에서 다루지 않은 것** · 다음 것들은 6–8장에도 필요하지 않습니다. 삼각형으로 만든 모양인 [메시](https://sdformat.org/spec/1.12/geometry/), 모델을 내려받는 [Fuel](https://gazebosim.org/docs/jetty/fuel_insert/), `model://`로 부르는 [모델 폴더를 찾는 순서](https://gazebosim.org/api/sim/10/resources.html), [조명](https://sdformat.org/spec/1.12/light/), [카메라, 빛으로 거리를 재는 라이다, 잰 값에 섞는 노이즈](https://sdformat.org/spec/1.12/sensor/), 실행 중인 월드에 [URDF 로봇 넣기](https://gazebosim.org/docs/jetty/spawn_urdf/), 플러그인을 [C++로 만들기](https://gazebosim.org/api/sim/10/createsystemplugins.html)입니다.
+**이 과정에서 다루지 않은 것** · 다음 것들은 함께 쓰기 과정과 6–8장에도 필요하지 않습니다. 삼각형으로 만든 모양인 [메시](https://sdformat.org/spec/1.12/geometry/), 모델을 내려받는 [Fuel](https://gazebosim.org/docs/jetty/fuel_insert/), `model://`로 부르는 [모델 폴더를 찾는 순서](https://gazebosim.org/api/sim/10/resources.html), [조명](https://sdformat.org/spec/1.12/light/), [카메라, 빛으로 거리를 재는 라이다, 잰 값에 섞는 노이즈](https://sdformat.org/spec/1.12/sensor/), 실행 중인 월드에 [URDF 로봇 넣기](https://gazebosim.org/docs/jetty/spawn_urdf/), 플러그인을 [C++로 만들기](https://gazebosim.org/api/sim/10/createsystemplugins.html)입니다.
 
-마지막으로 하나를 예상해 보세요. `bar.sdf`의 서버를 실행해 시간을 흐르게 하고, `gz topic` 대신 `ros2 topic pub`으로 같은 토픽 `/model/bar/joint/pivot/cmd_force`에 0.1을 보냅니다. 막대는 0.3467rad까지 올라갈까요? 답은 [8장](../08-bridge/README.md)의 3절에 있습니다.
+마지막으로 하나를 예상해 보세요. `bar.sdf`의 서버를 실행해 시간을 흐르게 하고, `gz topic` 대신 `ros2 topic pub`으로 같은 토픽 `/model/bar/joint/pivot/cmd_force`에 0.1을 보냅니다. 막대는 0.3467rad까지 올라갈까요? 예상을 적어 두세요. [함께 쓰기 과정의 1단원](../00-together/01-bridge.md)에서 확인합니다.
