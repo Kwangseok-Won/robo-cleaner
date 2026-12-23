@@ -99,6 +99,7 @@ bash scripts/docker.sh
 | [compare_views.py](scripts/compare_views.py) | 미리 알려 주는 것과 카메라 수에 따른 위치 오차 비교 |
 | [compare_lights.py](scripts/compare_lights.py) | 빛이 달라질 때 찾은 물건과 위치 오차 비교 |
 | [compare_things.py](scripts/compare_things.py) | 블록과 다른 사물의 신뢰도 비교 |
+| [check_camera.py](scripts/check_camera.py) | [실물 카메라](docs/camera.md)로 찍은 사진에서 잰 블록의 위치 오차 |
 
 각 검사는 `uv run --locked python scripts/check_reach.py`처럼 실행합니다.
 
@@ -125,7 +126,7 @@ uv run --locked ruff check .
 | 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
-| 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [로드맵](docs/roadmap.md) |
+| 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
