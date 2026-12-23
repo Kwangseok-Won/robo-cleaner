@@ -3,10 +3,27 @@ name = "robo-cleaner-tutorials"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "mujoco==4.1.0",
-    "mujoco-warp==4.1.0",
-    "warp-lang==1.20.1",
-    "numpy==2.5.5",
-    "gymnasium[mujoco]==1.4.0",
-    "mjcf-to-urdf==0.1.1",
+  "gymnasium[mujoco]==1.4.0",
+  "mjcf-to-urdf==0.1.1",
+  "mujoco==4.1.0",
+  "mujoco-warp==4.1.0",
+  "numpy==2.5.5",
+  "warp-lang==1.20.1",
+]
+
+[tool.ruff.lint]
+# E: Pycodestyle errors
+# F: Pyflakes
+# I: isort (Import sorting)
+# B: Flake8-bugbear (Potential bugs)
+# UP: Pyupgrade (Upgrade syntax to newer Python versions)
+# N: Pep8-naming
+# RUF: ruff specific rules
+# SIM: simplify
+# PERF: performance
+extend-select = ["E", "B"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.8",
 ]
