@@ -40,6 +40,7 @@ GOAL = "/model/bar/joint/pivot/0/cmd_pos"
 STATE = "/world/lab/model/bar/joint_state"
 TORQUE = "/torque_sensor"
 CAR = "/model/vehicle_blue/cmd_vel"
+CARS = Path("/opt/ros/lyrical/opt/gz_sim_vendor/share/gz/gz-sim/worlds/diff_drive.sdf")
 
 # The three faults of broken.sdf beside the right words of bar.sdf.
 FAULTS = {"Systems::": "systems::", "pivto": "pivot", "<mass>3<": "<mass>0.3<"}
@@ -94,7 +95,8 @@ def more(line, lines):
 
 def changed(name, changes):
     """Return the text of a world file after some changes: pattern, new text."""
-    text = (HERE / f"{name}.sdf").read_text("utf-8")
+    file = CARS if name == CARS.stem else HERE / f"{name}.sdf"
+    text = file.read_text("utf-8")
     for pattern, new in changes:
         text, found = re.subn(pattern, new, text, flags=re.DOTALL)
         must(found == 1, f"{name}.sdf has {pattern} {found} times.")
@@ -112,11 +114,10 @@ class World:
         number = next(numbers)
         home = Path(os.environ["HOME"], str(number))
         home.mkdir()
-        if name == "diff_drive":
-            self.name = name
-            self.file = f"{name}.sdf"
+        self.name = name if name == CARS.stem else "lab"
+        if name == CARS.stem and not changes:
+            self.file = CARS.name  # found by its name alone, as in lesson 8
         else:
-            self.name = "lab"
             self.file = home / f"{name}.sdf"
             self.file.write_text(changed(name, changes), "utf-8")
 
@@ -365,6 +366,28 @@ def stubborn_cube(world):
         yield world.tilt("mass_cube"), tilt, 0.02
 
 
+SHELF = """
+    <model name="shelf">
+      <static>true</static>
+      <pose>0 0 0.19 0 0 0</pose>
+      <link name="link">
+        <collision name="solid">
+          <geometry><box><size>0.3 0.3 0.02</size></box></geometry>
+        </collision>
+      </link>
+    </model>"""
+
+
+@experiment(
+    "lesson 3, height of both on the shelf, m",
+    "parts",
+    more("(?<=</model>)(?=[^<]*<!-- Looks)", SHELF),
+)
+def ball_on_the_shelf(world):
+    world.go_to(2500)
+    yield world.height("both"), 0.3
+
+
 @experiment("lesson 4, height of the four bars, m, turn of hinge_bar, rad", "joints")
 def four_bars(world):
     world.go_to(100)
@@ -376,28 +399,60 @@ def four_bars(world):
 
 
 @experiment(
-    "lesson 4, height of hinge_bar with the hinge in its middle, m",
+    "lesson 4, hinge_bar with the hinge in its middle, height in m, turn in rad",
     "joints",
     ("<pose>-0.1 0 0 0 0 0</pose>", ""),
 )
 def hinge_in_the_middle(world):
-    world.go_to(500)
+    world.go_to(100)
     yield world.height("hinge_bar"), 0.5
+    yield world.tilt("hinge_bar"), 0.0
 
 
 @experiment(
-    "lesson 4, height of the door and the lift, m",
+    "lesson 4, turn of hinge_bar with the hinge 1 cm beside its middle, rad",
+    "joints",
+    ("<pose>-0.1 0 0 0 0 0</pose>", "<pose>-0.01 0 0 0 0 0</pose>"),
+)
+def hinge_beside_the_middle(world):
+    world.go_to(100)
+    yield world.tilt("hinge_bar"), 0.565497
+
+
+@experiment(
+    "lesson 4, hinge_bar with a range of 60 degrees, height in m, turn in rad",
+    "joints",
+    more(
+        "<xyz>0 1 0</xyz>",
+        "<limit><lower>-1.0472</lower><upper>1.0472</upper></limit>",
+    ),
+)
+def range_of_the_hinge(world):
+    for step in (100, 200):
+        world.go_to(step)
+        yield world.height("hinge_bar"), 0.413397
+    yield world.tilt("hinge_bar"), 1.0472
+
+
+@experiment(
+    "lesson 4, height of the door, the lift and the bar that is held, m",
     "joints",
     ("(revolute.*?<xyz>)0 1 0", r"\g<1>0 0 1"),
     (
         "(prismatic.*?<xyz>)1 0 0</xyz>",
         r"\g<1>0 0 1</xyz><limit><lower>-0.1</lower><upper>0</upper></limit>",
     ),
+    more(
+        '(?<="free_bar">)',
+        '<joint name="fixed" type="fixed">'
+        "<parent>world</parent><child>link</child></joint>",
+    ),
 )
 def door_and_lift(world):
     world.go_to(100)
     yield world.height("hinge_bar"), 0.5
     yield world.height("slide_bar"), 0.4
+    yield world.height("free_bar"), 0.5
 
 
 @experiment("lesson 5, bar.sdf is the bar of the MuJoCo lessons, kg", "bar")
@@ -443,7 +498,7 @@ def same_bar(world):
         must(abs(inertia[i][i] - arm.inertia[i]) < 1e-6, f"inertia: {inertia}")
 
 
-@experiment("lesson 5, angle at 0.1 N·m, 10 s later, at 5, 0 and 0.1411, rad", "bar")
+@experiment("lesson 5, angle at 0.1 N·m, 10 s later, at 5, 0, ±0.1411, rad", "bar")
 def torques(world):
     for torque, step, angle in (
         (0.1, 2500, 0.346693),
@@ -451,6 +506,7 @@ def torques(world):
         (5.0, 10000, 0.747190),
         (0.0, 12500, 0.0),
         (0.1411, 15000, 0.500021),
+        (-0.1411, 17500, -0.500021),
     ):
         if torque is not None:
             world.send(FORCE, torque)
@@ -514,6 +570,9 @@ def three_faults(world):
 
 @experiment("lesson 7, goal 0.5 after 4, 10 and 30 s, rad", "bar_goal")
 def goal_creeps(world):
+    gain = "JointPositionController.lab.bar.pivot.i_gain"
+    said = world.gz("param", "-r", "world/lab", "-g", "-n", gain)
+    must("data: 0.1\n" in said, f"gz param says {said}")
     world.send(GOAL, 0.5)
     for step, angle in ((2000, 0.4102), (5000, 0.4489), (15000, 0.4923)):
         world.go_to(step)
@@ -592,6 +651,19 @@ def car_drives(world):
     world.gz("topic", "-t", CAR, "-m", "gz.msgs.Twist", "-p", ask)
     world.go_to(5000)
     yield world.model("vehicle_blue", "-p")[0][0], 2.374750
+
+
+@experiment(
+    "lesson 8, way of the car that may drive 1 m/s, m",
+    "diff_drive",
+    ("<max_linear_velocity>0.5(?=.*<max_linear_velocity>)", "<max_linear_velocity>1"),
+    ("<real_time_factor>1.0<", "<real_time_factor>0<"),
+)
+def car_drives_faster(world):
+    ask = "linear: {x: 1.0}"
+    world.gz("topic", "-t", CAR, "-m", "gz.msgs.Twist", "-p", ask)
+    world.go_to(5000)
+    yield world.model("vehicle_blue", "-p")[0][0], 4.4995
 
 
 def run(task):

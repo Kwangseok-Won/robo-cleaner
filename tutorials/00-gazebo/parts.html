@@ -233,10 +233,10 @@ summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;bo
     <ol class="todo" id="todo" aria-live="polite">
       <li data-t="through">눈에 보이는 공이 바닥을 뚫고 떨어지게 하세요. 어느 부분을 빼야 할까요?
         <p>부딪히는 모양입니다. 서버는 이 모양으로 바닥에 닿았는지 계산합니다. 이 모양이 없으면 보이는 공도 바닥을 지나갑니다.</p></li>
-      <li data-t="unseen">보이지 않는 공이 바닥에 놓이게 하세요. 공의 높이는 몇 m에서 멈출까요?
+      <li data-t="unseen">보이지 않는 공이 바닥에 놓이게 하세요. 공은 몇 m 높이에서 멈출까요?
         <p>부딪히는 모양의 반지름과 같은 높이에서 멈춥니다. 창은 보이는 모양만 그리므로, 공이 놓여 있어도 화면에는 나오지 않습니다. <b>부딪히는 모양 보기</b>를 켜 보세요. Gazebo 창에서는 <b>View</b>의 <b>Collisions</b>가 같은 일을 합니다.</p></li>
       <li data-t="sunk">두 모양을 모두 넣고, 공이 바닥에 5cm 묻힌 것처럼 보이게 하세요. 두 반지름을 얼마로 할까요?
-        <p>부딪히는 반지름을 보이는 반지름보다 0.05m 작게 하면 됩니다. 공은 부딪히는 모양이 바닥에 닿는 높이에서 멈춥니다. 보이는 모양이 더 크면 그 차이만큼 바닥 아래로 내려갑니다. Gazebo 창에서는 안에 든 작은 모양이 가려지므로 <b>View</b>의 <b>Transparent</b>도 켜야 보입니다.</p></li>
+        <p>부딪히는 모양의 반지름을 보이는 모양의 반지름보다 0.05m 작게 하면 됩니다. 공은 부딪히는 모양이 바닥에 닿는 높이에서 멈춥니다. 보이는 모양이 더 크면 그 차이만큼 바닥 아래로 내려갑니다. Gazebo 창에서는 안에 든 작은 모양이 가려지므로 <b>View</b>의 <b>Transparent</b>도 켜야 보입니다.</p></li>
       <li data-t="heavy">무거운 공이 더 빨리 떨어질까요? 1kg과 10kg으로 한 번씩 떨어뜨려 기록을 비교하세요.
         <p>두 공은 같은 때에 닿고 같은 높이에서 멈춥니다. 무게가 10배이지만 질량도 10배라서 빨라지는 정도가 같습니다.</p></li>
       <li data-t="rock"><b>정육면체</b>를 떨어뜨린 뒤, <code>auto="true"</code>를 빼고 한 번 더 떨어뜨리세요. 무엇이 같고 무엇이 다를까요?
@@ -248,7 +248,7 @@ summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;bo
 
   <section>
     <h2>진짜 Gazebo와 비교하기</h2>
-    <p>이 페이지는 Gazebo 10.7.0에서 기록한 움직임과 맞춰 본 계산입니다. 모델 하나가 평평한 바닥에 떨어질 때만 맞고, 떨어지는 동안은 4배 느리게 보여 줍니다. 진짜 실험은 3단원에서 <code>parts.sdf</code>와 <code>cube.sdf</code>로 합니다.</p>
+    <p>이 페이지의 움직임은 따로 계산한 것이고, Gazebo 10.7.0에서 기록한 움직임과 맞춰 보았습니다. 모델 하나가 평평한 바닥에 떨어질 때만 맞고, 떨어지는 동안은 4배 느리게 보여 줍니다. 진짜 실험은 3단원에서 <code>parts.sdf</code>와 <code>cube.sdf</code>로 합니다.</p>
     <details id="real">
       <summary>지금 이 모델을 Gazebo에서 떨어뜨리기</summary>
       <ol class="steps">
@@ -604,10 +604,10 @@ function learn(run) {
   });
   if (run.over !== null) write("times", String(Math.round(1 / inertiaOf({ ...run.model, auto: true }))));
 
-  const { word, size, sizeWord } = THINGS[shape], end = run.path[STEPS], name = [`${word} ${mass}kg`];
+  const { word, size } = THINGS[shape], end = run.path[STEPS], name = [`${word} ${mass}kg`];
   if (!look) name.push(solid ? "보이는 모양 없음" : "두 모양 없음");
   else if (!solid) name.push("부딪히는 모양 없음");
-  if (solid && solid !== size) name.push(`부딪히는 ${sizeWord} ${solid}m`);
+  if (solid && solid !== size) name.push(`부딪히는 모양 ${solid}m`);
   if (solid && !auto) name.push("auto 없음");
   const cells = [name.join(", "), run.touch === null ? "–" : seconds(run.touch), metres(end.z), ball ? "–" : signed(end.tilt, 3) + "rad"];
   const row = `<tr>${cells.map(cell => `<td>${cell}</td>`).join("")}</tr>`;

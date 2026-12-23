@@ -2,7 +2,7 @@
 
 [입문 과정 목차](README.md) · [앞 단원 · 토크 보내기](05-torque.md) · [다음 단원 · 목표 각도](07-goal.md) · [용어 사전](../00-mujoco/words.md)
 
-5단원에서는 막대의 각도를 알고 싶을 때마다 `gz model`로 물었습니다. ROS 2 과정의 제어기는 묻지 않고, 시뮬레이터가 1초에 50번씩 알려 주는 각도를 들었습니다. Gazebo에서도 누군가 각도를 계속 알려 주고 있을까요? 누구인지 찾은 뒤 일부러 조용하게 만들고, 조용한 월드에서 까닭을 찾는 순서를 정합니다. 마지막에는 그 순서대로 세 군데가 틀린 월드를 고칩니다.
+5단원에서는 막대의 각도를 알고 싶을 때마다 `gz model`로 물었습니다. ROS 2 과정의 제어기는 묻지 않고, 시뮬레이터가 1초에 50번씩 알려 주는 각도를 들었습니다. Gazebo에서도 누군가 각도를 계속 알려 주고 있을까요? 누구인지 찾은 뒤 일부러 조용하게 만들고, 월드가 조용한 까닭을 찾는 순서를 정합니다. 마지막에는 세 군데가 틀린 월드를 그 순서대로 고칩니다.
 
 | 이 단원의 파일 | 하는 일 |
 | --- | --- |
@@ -144,6 +144,8 @@ gz topic -e -t /world/lab/model/bar/joint_state -n 1
 | 하나 듣기 | `ros2 topic echo 토픽 형식 --once` | `gz topic -e -t 토픽 -n 1` |
 | 보내기 | `ros2 topic pub 토픽 형식 '{data: 0.1}'` | `gz topic -t 토픽 -m 형식 -p 'data: 0.1'` |
 
+보내는 방법은 조금 다릅니다. `ros2 topic pub`은 끝낼 때까지 1초마다 되풀이해서 보내고, `gz topic -p`는 한 번 보내고 끝납니다.
+
 ## 4. 각도를 말하게 하는 줄 읽기
 
 서버가 각도를 말하게 하는 것은 5단원에서 미뤄 둔 플러그인입니다. [bar.sdf](bar.sdf)에서 모터 `ApplyJointForce`의 아래, 66번째 줄부터 읽으세요.
@@ -157,7 +159,7 @@ gz topic -e -t /world/lab/model/bar/joint_state -n 1
       </plugin>
 ```
 
-`JointStatePublisher`는 '관절의 상태를 발행하는 것'이라는 뜻입니다. `<joint_name>`에 적은 관절의 각도와 각속도를 1초에 `<update_rate>`번, 여기서는 50번 알립니다. 그림으로 이으면 이렇습니다.
+`JointStatePublisher`는 '관절의 상태를 발행하는 것'이라는 뜻입니다. `<joint_name>`에 적은 관절의 각도와 각속도를 시뮬레이션 시간 1초에 `<update_rate>`번, 여기서는 50번 알립니다. 그림으로 그리면 이렇습니다.
 
 ```mermaid
 flowchart TB
@@ -191,7 +193,7 @@ cp tutorials/00-gazebo/bar.sdf logs/bar.sdf
 gz sim -s logs/bar.sdf
 ```
 
-터미널 1은 이번에도 조용합니다. 새 서버는 앞에서 받은 토크를 모르므로, 1절처럼 창을 열고 토크를 보낸 뒤 시간을 흐르게 하세요. 5초 뒤에 각도를 묻습니다.
+터미널 1은 이번에도 조용합니다. 새 서버는 앞의 서버가 받은 토크를 모르므로, 1절처럼 창을 열고 토크를 보낸 뒤 시간을 흐르게 하세요. 5초 뒤에 각도를 묻습니다.
 
 **터미널 3**
 
@@ -214,7 +216,7 @@ gz model -m bar -l arm
 
 ![두 창의 막대는 똑같이 기울어 서 있습니다. System Plugin Info 아래에 bar.sdf의 창은 ApplyJointForce와 JointStatePublisher를, 여섯 줄을 지운 창은 ApplyJointForce만 보여 줍니다.](img/topics-plugins.png)
 
-그러면 `gz model`에는 누가 답했을까요? 링크의 위치와 방향을 창과 `gz model`에 알려 주는 플러그인 `SceneBroadcaster`입니다. 움직임을 계산하는 `Physics`, 모델을 넣거나 빼는 `UserCommands`와 함께, 적지 않아도 Gazebo가 모든 월드에 더합니다. [6장](../06-gazebo/README.md)과 [공식 문서](https://gazebosim.org/docs/jetty/sdf_worlds/)의 파일처럼 직접 적어도 결과는 같습니다.
+그러면 `gz model`에는 누가 답했을까요? 링크의 위치와 방향을 창과 `gz model`에 알려 주는 플러그인 `SceneBroadcaster`입니다. 물리 엔진(2단원)으로 움직임을 계산하는 `Physics`, 모델을 넣거나 빼는 `UserCommands`와 함께, 적지 않아도 Gazebo가 모든 월드에 더합니다. [6장](../06-gazebo/README.md)과 [공식 문서](https://gazebosim.org/docs/jetty/sdf_worlds/)의 파일처럼 직접 적어도 결과는 같습니다.
 
 여기까지 했다면 제목의 질문에는 답한 것입니다. 쉬었다가 6절부터 이어도 됩니다. 터미널을 새로 열면 `source`부터 하세요.
 
@@ -232,7 +234,7 @@ gz sdf -k logs/bar.sdf
 Valid.
 ```
 
-`-k`(check)는 파일이 SDF의 규칙에 맞는지 봅니다. 맞다(valid)고 하지만 플러그인의 이름은 확인하지 않습니다. 이제 터미널 1과 2의 프로그램을 끝내고 서버부터 다시 실행하세요.
+`-k`(check)는 파일이 SDF의 규칙에 맞는지 봅니다. 맞다(valid)고 하지만 플러그인의 이름은 확인하지 않습니다. 태그의 철자가 틀려도 `Valid.`는 나오는데, 그때는 그 위에 `Warning`이 나옵니다. 이제 터미널 1과 2의 프로그램을 끝내고 서버부터 다시 실행하세요.
 
 **터미널 1**
 
@@ -277,13 +279,13 @@ gz sim -s logs/bar.sdf
 
 | 터미널 1 | 뜻 |
 | --- | --- |
-| 서버가 끝나 있고, 대개 `Error Code`가 있음 | 파일을 읽지 못해 월드가 없습니다. |
+| 서버가 끝나 있고, 대개 `Error Code`가 있음 | 파일을 불러오지 못해 월드가 없습니다. |
 | 서버는 실행 중이고 `[error]`가 있음 | 플러그인, 관절, 센서 가운데 하나가 일하지 않거나, 앞에서 실행한 서버가 남아 있습니다. |
-| `Warning`이 있음 | Gazebo가 파일의 한 줄을 쓰지 않았거나, 값이 이상합니다. `:L` 뒤의 수가 줄 번호입니다. |
+| `Warning`이 있음 | Gazebo가 파일의 한 줄을 무시했거나, 적힌 값이 이상합니다. `:L` 뒤의 수가 줄 번호입니다. |
 
-터미널 1이 조용해도 파일이 틀릴 수 있습니다. 한 곳씩 틀리게 적은 월드 55개를 시험했을 때 21개가 그랬습니다.
+터미널 1이 조용해도 파일이 틀릴 수 있습니다. 한 곳씩 틀리게 적은 월드 55개를 시험했더니, 21개에서는 터미널 1에 아무것도 나오지 않았습니다.
 
-시간이 멈춘 월드는 멈춘 스텝에 따라 같은 메시지를 되풀이하거나 아무 말도 하지 않습니다. 그래서 토픽보다 시간을 먼저 봅니다.
+시간이 멈추면 `joint_state`는 몇 번째 스텝에서 멈췄는지에 따라 같은 메시지를 되풀이하거나 아무 말도 하지 않습니다. `/stats`는 언제나 답합니다. 그래서 토픽보다 시간을 먼저 봅니다.
 
 ## 8. 세 군데가 틀린 월드 고치기
 
@@ -334,11 +336,11 @@ diff tutorials/00-gazebo/bar.sdf logs/broken.sdf
 | --- | --- | --- |
 | 살펴보는 순서 | 움직이지 않거나 조용한 월드에서 까닭을 찾는 네 단계. 터미널 1, 시간, 토픽, 모델 | 7절 |
 | `gz topic`의 `-l`, `-i`, `-e`, `-n` | 토픽의 이름 보기, 말하는 쪽(Publishers)과 듣는 쪽(Subscribers) 보기, 듣기, 듣고 끝낼 메시지의 수 | 3절의 표 |
-| `joint_state` | 관절의 각도와 각속도를 알리는 토픽. 그 앞에는 월드와 모델의 이름이 들어감 | 3절의 `position` |
-| `JointStatePublisher` | 관절의 상태를 토픽으로 알리는 플러그인. `<update_rate>`는 1초에 알리는 횟수 | 4절의 여섯 줄 |
+| `joint_state` | 관절의 각도와 각속도를 알리는 토픽. 플러그인에 `<topic>`으로 다른 이름을 적지 않으면 그 앞에 월드와 모델의 이름이 들어감 | 3절의 `position` |
+| `JointStatePublisher` | 관절의 상태를 토픽으로 알리는 플러그인. `<update_rate>`는 시뮬레이션 시간 1초에 알리는 횟수 | 4절의 여섯 줄 |
 | **System Plugin Info** | 창에서 고른 모델에 붙은 플러그인을 보여 주는 줄 | 5절의 그림 |
 | `Physics`, `SceneBroadcaster`, `UserCommands` | 적지 않아도 Gazebo가 모든 월드에 더하는 플러그인 | 5절의 끝 |
-| `gz sdf -k` | 파일이 SDF의 규칙에 맞는지 검사하는 명령. 플러그인의 이름은 확인하지 않음 | `Valid.` |
+| `gz sdf -k` | 파일이 SDF의 규칙에 맞는지 검사하는 명령. `Warning` 없이 `Valid.`만 나와야 함. 플러그인의 이름은 확인하지 않음 | `Valid.` |
 
 ## 막혔을 때
 
@@ -357,7 +359,7 @@ diff tutorials/00-gazebo/bar.sdf logs/broken.sdf
 | 6절의 `Requested plugin name`에 `ApplyJointForce`가 있습니다. | 모터의 줄을 고쳤습니다. 다시 복사해 68번째 줄을 고치세요. |
 | 6절에서 `Could not find shared library`가 나옵니다. | `name` 대신 그 위의 `filename`을 고쳤습니다. 다시 복사해 68번째 줄을 고치세요. |
 | 창에 **System Plugin Info**가 없거나 그 아래에 `Physics`가 나옵니다. | `bar`가 선택되어 있지 않습니다. **Entity Tree**에서 `bar`를 클릭하세요. 줄의 차례는 창을 열 때마다 다르니 이름으로 찾으세요. |
-| 터미널 1에 `Another world of the same name is running`이 나오거나, 2절에서 `Subscribers` 아래에 줄이 두 개입니다. | 앞에서 실행한 서버가 남아 있어 두 서버가 함께 말하고 듣습니다. `pgrep -af gz-sim`으로 찾아 그 터미널에서 `Ctrl+C`를 누르세요. |
+| 터미널 1에 `Another world of the same name is running`이 나오거나, 2절에서 `Subscribers` 아래에 줄이 두 개입니다. | 앞에서 실행한 서버가 남아 있어 두 서버가 함께 말하고 듣습니다. 두 서버를 모두 끝내고 하나만 다시 실행하세요. 찾는 방법은 2단원의 같은 표에 있습니다. |
 | 8절에서 토크를 보내는 명령이 3초쯤 걸리고 막대가 움직이지 않습니다. | 듣는 쪽이 없는 토픽으로 보냈습니다. 살펴보는 순서의 3단계를 보세요. |
 | 8절의 막대가 0.02–0.05rad에서 오래 흔들립니다. | 한 군데가 남았습니다. 살펴보는 순서의 4단계를 보세요. |
 

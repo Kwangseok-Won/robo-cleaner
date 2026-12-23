@@ -11,6 +11,9 @@ Gazebo **서버**는 월드 파일을 읽고 물리 계산을 반복합니다. *
 화면 없이 끝까지 실습할 수 있습니다. 이 장의 메시지는 Gazebo Transport로 오갑니다.
 [8장](../08-bridge/README.md)에서 같은 서버를 ROS 2에 연결합니다.
 
+Gazebo가 처음이면 [00 · Gazebo 처음부터](../00-gazebo/README.md)를 먼저 읽으세요. 그 과정을 마쳤다면
+이 장에서 새로 볼 것은 3절의 오차 없이 멈추는 제어기와 끝점의 위치 계산입니다.
+
 ## 1. 터미널 A에서 서버 켜기
 
 [Ubuntu 26.04와 ROS 2 Lyrical의 Gazebo Jetty 준비](../ros2.md)를 마친 뒤 같은 환경에
@@ -53,7 +56,7 @@ gz service -s /gui/move_to/pose --reqtype gz.msgs.GUICamera \
 ## 2. 터미널 B에서 시계와 관절 찾기
 
 메시지를 주고받는 통로를 **토픽**이라고 합니다. 보내는 쪽이 발행자(publisher),
-받는 쪽이 구독자(subscriber)입니다. `-l`로 목록을 보고 `-i`로 각 토픽의
+받는 쪽이 구독자(subscriber)입니다. 입문 과정의 말하는 쪽과 듣는 쪽입니다. `-l`로 목록을 보고 `-i`로 각 토픽의
 참여자와 메시지 형식을 확인하세요.
 
 ```bash
@@ -141,6 +144,7 @@ q=0.5000 rad  tip=(-0.0959, 0, 0.1745) m
 
 [pendulum.sdf](pendulum.sdf)를 열고 다음 순서로 찾아보세요. `pose`의 여섯 수는
 `x y z roll pitch yaw` 순서입니다. 앞의 세 수는 위치(m), 뒤의 세 수는 회전각(rad)입니다.
+태그를 하나씩 빼거나 바꾸며 뜻을 확인하는 실습은 [Gazebo 입문 1, 3, 4단원](../00-gazebo/README.md#단원)에 있습니다.
 
 1. **월드와 시간** · `world name="lab"`에서 중력은 −Z 방향으로 9.81m/s²입니다.
    `max_step_size`는 0.002초입니다. 한 스텝에 2ms씩 진행하면 500스텝이 1초입니다.
@@ -189,7 +193,7 @@ q=0.5000 rad  tip=(-0.0959, 0, 0.1745) m
 이때 `cmd_max`가 양방향 속력의 상한입니다. 여기서는 1rad/s라서 한 스텝에 최대
 0.002rad씩 움직이도록 명령합니다. 0rad에서 0.5rad까지 약 250스텝이 걸리는
 이유입니다. 이렇게 각도를 유지한 결과로 실제 모터의 토크 한계나 자유 진동의
-감쇠를 판단할 수는 없습니다.
+감쇠를 판단할 수는 없습니다. 토크로 미는 제어기와 남는 오차는 [Gazebo 입문 7단원](../00-gazebo/README.md#단원)에서 봅니다.
 
 **MuJoCo와 비교해 보기** · [5장의 실습](../05-dynamics/README.md)을 준비했다면
 MuJoCo 환경에서 다음 명령을 실행하세요. 같은 0.5rad를 유지하려면 얼마의 토크가
@@ -201,6 +205,7 @@ uv run --locked python tutorials/05-dynamics/lab.py --part torque
 
 `q(0.2)`가 0.5인 행 중 중력 `g`가 9.81인 행을 찾으세요. `applied`가 약
 +0.1411N·m입니다. 막대 무게가 만드는 토크를 이만큼 상쇄하면 정지해 있습니다.
+[MuJoCo 입문 10단원](../00-mujoco/10-torque.md)에서 곱셈으로 구한 값과 같습니다.
 
 ## 5. 예측 실험 · 반대편까지 절반만 가면?
 
@@ -209,6 +214,7 @@ uv run --locked python tutorials/05-dynamics/lab.py --part torque
 서비스는 요청마다 응답을 받습니다. `--timeout 3000`은 응답을 최대 3초 기다립니다.
 `data: true`는 서버가 요청을 받았다는
 뜻입니다. 이동 결과는 관절 상태에서 따로 확인합니다.
+[Gazebo 입문 2단원](../00-gazebo/README.md#단원)에서처럼 `--reqtype`, `--reptype`, `--timeout`을 빼고 한 줄로 적어도 됩니다.
 
 터미널 B에서 일시정지한 뒤 새 목표를 보냅니다.
 
