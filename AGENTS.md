@@ -3,7 +3,7 @@
 ## 작업 시작
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 9일차까지 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
-- `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
+- `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다. 자습서는 예외이므로 [자습서 작업 시작](tutorials/HANDOFF.md#작업-시작)을 따릅니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
 ## 로컬 동기화
@@ -19,7 +19,7 @@
 - Scene을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서, README의 설명, [재생 화면](tutorials/01-control/replay.html)처럼 화면에 보이는 학습용 글은 한국어로 둡니다.
-- `tutorials/`는 개인 실습용입니다. 직접 실행할 명령과 관찰할 값, 결과를 확인하는 방법을 적습니다. 팀 프로젝트의 산출물과 구분합니다.
+- `tutorials/`는 개인 실습용입니다. 직접 실행할 명령과 관찰할 값, 결과를 확인하는 방법을 적습니다. 팀 프로젝트의 산출물과 구분합니다. 자습서 작업은 `origin/tutorials/robot-simulation`에서 브랜치를 만들고 PR 대상도 `tutorials/robot-simulation`으로 지정합니다. 팀 프로젝트의 `main`에는 실습 파일을 넣지 않습니다.
 - 저장소 루트에서 Python 3.15와 uv를 사용합니다. 패키지 버전과 실행 환경은 [개발 환경 명세](docs/env.md)에서 확인합니다.
 
 ```bash
