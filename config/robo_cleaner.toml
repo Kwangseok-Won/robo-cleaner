@@ -23,13 +23,15 @@ red = [0.060, 0.040, 0.040]
 green = [0.050, 0.035, 0.050]
 blue = [0.050, 0.050, 0.030]
 
-[posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them. docs/behavior.md
+[posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them.
+# docs/drive.md and docs/sensors.md hold results that were measured in these two.
 standby = [0.0, -1.74, 1.57, -1.65, 1.57, 0.0]  # folded over the base, for every picture. arm.py
 ready = [0.0, -0.22, 0.32, 1.47, 0.0, 1.0]  # jaws open, pointing down, 0.065 m above the desk
 
 [io]  # sim.py
 image_width_px = 640  # docs/sensors.md, first candidate, tentative
 image_height_px = 480  # as above
+resend_period_s = 0.5  # wall clock, while no valid command comes. S-03 in docs/risk.md, tentative
 
 [io.random_layout]  # where reset() may put the blocks. docs/scene.md, tentative
 radius_min_m = 0.130  # from the shoulder_pan axis to the centre of a block
@@ -72,7 +74,6 @@ x_max_m = 0.80
 y_min_m = -0.50
 y_max_m = 0.50
 # watchdog: wall-clock time without a valid command. S-03 in docs/risk.md, tentative.
-resend_period_s = 0.5
 stop_after_s = 2.0
 
 [logging]  # judge.py and episode_judge.py

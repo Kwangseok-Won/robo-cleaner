@@ -48,8 +48,8 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
 | 시작 자세 `standby`와 `ready`의 관절각 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)의 `posture_rad` |
 | 셋을 합치는 `load_model()` | [`src/robo_cleaner/io/sim.py`](../src/robo_cleaner/io/sim.py), [명세](spec/sim.md) |
 
-- 검사와 실험은 모두 `load_model()`로 읽습니다. Scene 파일만 열면 로봇이 없는 책상이 나옵니다.
-- `arm_mount`는 Scene 파일에서 다른 물체보다 앞에 둡니다. 그래야 팔의 관절 여섯 개가 `qpos`의 맨 앞에 옵니다.
+- 검사와 실험은 모두 `io/sim.py`로 로봇과 Scene을 합쳐 씁니다. Scene 파일만 열면 로봇이 없는 책상이 나옵니다.
+- `arm_mount`는 Scene 파일에서 다른 물체(`body`)보다 먼저 적습니다. 그래야 모든 관절의 값을 담은 배열 `qpos`에서 팔의 관절 여섯 개가 맨 앞에 옵니다.
 - 전에 받아 둔 `.menagerie/` 폴더는 이제 쓰지 않습니다. 지워도 됩니다.
 
 ## 확인 코드 기대값

@@ -9,8 +9,7 @@ their exposure, joint readings and joint commands:
               places blocks and bins at random, and keeps the truth for the check.
   Controller  the functions below it. They get the arm model on its own (so101.xml), the
               pictures, the exact intrinsics (a real camera needs a lens calibration for
-              them) and the joint readings. They never get the scene. Only the path of
-              so101.xml comes from its file.
+              them) and the joint readings. They never get the scene.
 
 The controller finds the camera with printed markers, in two steps:
 

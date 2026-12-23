@@ -1,6 +1,7 @@
 """U-12: load_config reads config/robo_cleaner.toml (docs/tests.md).
 
-Written before the code. The one who writes the code does not change this file.
+Written before the code, but by the coding agent and not by QA. QA has to review this
+file.
 """
 
 import pytest

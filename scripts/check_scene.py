@@ -81,9 +81,10 @@ def check_arm_files(folder: Path) -> Result:
     digest = hashlib.sha256()
     for name in names:
         digest.update(name.encode() + b"\0" + (folder / name).read_bytes())
-    same = digest.hexdigest() == ARM_DIGEST
-    verdict = "as in" if same else "NOT as in"
-    return same, f"arm model {folder.name}: {len(names)} files {verdict} Menagerie"
+    found = digest.hexdigest()
+    same = found == ARM_DIGEST
+    verdict = "as in Menagerie" if same else f"NOT as in Menagerie, digest {found}"
+    return same, f"arm model {folder.name}: {len(names)} files {verdict}"
 
 
 def check_arm_copy(model: mujoco.MjModel, alone: mujoco.MjModel) -> list[Result]:

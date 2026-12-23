@@ -4,7 +4,7 @@
 
 | 폴더 | 로봇 | 출처 |
 | --- | --- | --- |
-| [robotstudio_so101/](robotstudio_so101/README.md) | SO-101 | [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101)의 커밋 `79a68d4`가 배포한 파일 24개를 고치지 않고 뒀습니다.<br />[Apache License 2.0](robotstudio_so101/LICENSE)입니다 |
+| [robotstudio_so101/](robotstudio_so101/README.md) | SO-101 | [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101)의 커밋 `79a68d4`에 있는 파일 26개 가운데 배포 패키지에 든 24개를 고치지 않고 뒀습니다. 그림 `so101.png`와 쓰지 않는 메시 하나는 없습니다.<br />[Apache License 2.0](robotstudio_so101/LICENSE)입니다 |
 
 - 로봇만 보려면 아래 명령을 실행합니다.
 
@@ -13,5 +13,5 @@
   ```
 
 - 책상과 블록이 있는 [Scene](../scenes/desk_v0.xml)에는 [`io/sim.py`](../src/robo_cleaner/io/sim.py)가 로봇을 붙입니다.
-- 모델을 새 버전으로 바꿀 때는 폴더를 통째로 바꾸고 위의 커밋과 [Scene 검사](../scripts/check_scene.py)의 `ARM_DIGEST`를 고칩니다. 그 뒤 `scripts/`의 검사를 모두 다시 실행합니다.
+- 모델을 새 버전으로 바꿀 때는 폴더를 통째로 바꾸고 위의 커밋과 [Scene 검사](../scripts/check_scene.py)의 `ARM_DIGEST`를 고칩니다. 새 값은 검사의 FAIL 줄에 나옵니다. 그 뒤 `scripts/`의 검사를 모두 다시 실행합니다.
 - 직접 만든 모델은 새 폴더에 XML, `assets/`, README와 라이선스를 함께 둡니다.

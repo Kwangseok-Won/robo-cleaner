@@ -1,6 +1,7 @@
 """U-11: load_model puts the arm of models/ into the scene of scenes/ (docs/tests.md).
 
-Written before the code. The one who writes the code does not change this file.
+Written before the code, but by the coding agent and not by QA. One comparison was wrong
+and was corrected after the first run. QA has to review this file.
 """
 
 import mujoco

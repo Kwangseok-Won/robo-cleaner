@@ -1,6 +1,6 @@
-# 코드 명세: io/sim.py
+# 코드 명세 — io/sim.py
 
-04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [Scene 구성표 D07](../scene.md#로봇과-scene을-합치기), [모듈 표](../software.md#모듈과-함수)
+> 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [Scene 구성표 D07](../scene.md#로봇과-scene을-합치기), [모듈 표](../software.md#모듈과-함수)
 
 지금은 로봇과 Scene을 합치는 함수만 있습니다. 한 에피소드를 진행하는 `reset`, `advance`, `capture`는 [W01](../wbs.md#무엇이-끝나면-다음-작업을-시작하나)을 시작할 때 이 명세에 더합니다.
 
@@ -17,34 +17,35 @@
 
 | 번호 | 코드가 지킬 것 | 확인할 테스트 |
 | --- | --- | --- |
-| R1 | 로봇은 `models/`에서, 작업 환경은 `scenes/`에서 읽어 `arm_mount`에 붙입니다. Scene 파일에는 로봇이 없습니다 | U-11 1개 |
+| R1 | 로봇은 `models/`에서, 작업 환경은 `scenes/`에서 읽어 `arm_mount`에 붙입니다. Scene 파일에는 로봇이 없습니다 | 로봇이 없는 것은 U-11 1개.<br />붙은 자리는 없음 |
 | R2 | 팔의 관절과 구동기 여섯 개가 [D06의 ⑤](../architecture.md#인터페이스-표)에 적힌 순서로 맨 앞에 옵니다 | U-11 1개 |
-| R3 | 팔의 관절 범위, 구동기 값과 계산 옵션은 모델 파일과 같습니다. 이름에 머리말을 붙이지 않습니다 | U-11 1개, [S01](../tests.md#먼저-확인한-범위) |
+| R3 | 팔의 관절 범위, 구동기 값과 계산 옵션은 모델 파일과 같습니다. 이름 앞에 `r_` 같은 접두사를 붙이지 않습니다. 그래서 두 번 나오는 경고 가운데 파이썬의 것은 끕니다 | U-11 1개, [S01](../tests.md#먼저-확인한-범위) |
 | R4 | `standby`와 `ready`에서 팔의 관절각은 설정 파일에서 읽습니다. 블록은 Scene 파일에 적힌 자리에 둡니다 | U-11 2개, S01 |
-| R5 | `arm_mount`가 없는 Scene은 그 이름을 알리고 멈춥니다 | U-11 1개 |
-| R6 | `src/`에서 `mujoco`를 가져오는 파일은 `io/`에만 있습니다 | 검토자가 눈으로. `git grep -n "import mujoco" -- src` |
+| R5 | `arm_mount`가 없는 Scene을 주면 빠진 이름을 알리고 멈춥니다 | U-11 1개 |
+| R6 | `src/`에서 `mujoco`를 가져오는 파일은 `io/`에만 있습니다 | 검토자가 눈으로. `git grep -nw mujoco -- src` |
 
 ## 설정값
 
-- `posture_rad.standby`, `posture_rad.ready`: 표의 이름이 그대로 키프레임의 이름이 됩니다.
+- `posture_rad.standby`, `posture_rad.ready`: 키의 이름이 그대로 시작 자세(키프레임)의 이름이 됩니다.
 
 ## 하지 않는 것
 
 - 시간을 진행하거나 사진을 찍거나 블록을 무작위로 놓지 않습니다. W01에서 더합니다.
 - 블록, 수납장, 카메라의 위치를 제어 쪽에 넘기지 않습니다. 실제 좌표(⑧)는 `logging/episode_judge.py`만 받습니다.
 - 책상 마커와 마커 카드는 붙이지 않습니다. 지금은 [카메라 실험](../../scripts/find_blocks.py)이 `load_spec()`의 결과에 더합니다.
+- `tests/`를 고치지 않습니다.
 
 ## 점검 결과
 
-에이전트가 코드와 대조한 결과입니다. 개발·QA가 확인하면 상태를 승인으로 바꿉니다.
+찾은 곳은 에이전트가 적었습니다. 결과는 개발·QA가 대조해 적고, 그 뒤에 상태를 승인으로 바꿉니다.
 
 | 규칙 | 코드에서 찾은 곳 | 결과 |
 | --- | --- | --- |
-| R1 | `spec.body("arm_mount")`, `attach_body(arm.body("base"), "", "")` | 같음 |
-| R2 | Scene 파일에서 `arm_mount`가 첫 번째 `body` | 같음 |
-| R3 | `attach_body`의 머리말과 꼬리말이 빈 문자열. 계산 옵션은 Scene 파일의 `option` | 같음 |
-| R4 | `load_config()["posture_rad"]`, `spec.add_key(name=name, qpos=joints, ctrl=joints)` | 같음. 처음에는 블록의 자리까지 적었는데 MuJoCo가 채워 줘서 뺐음 |
-| R5 | `if mount is None: raise ValueError(...)` | 같음 |
-| R6 | `src/robo_cleaner/io/sim.py` 한 곳 | 같음 |
+| R1 | `spec.body("arm_mount")`, `attach_body(arm.body("base"), "", "")` | |
+| R2 | Scene 파일에서 `arm_mount`가 첫 번째 `body` | |
+| R3 | `attach_body`의 접두사와 접미사가 빈 문자열, `warnings.filterwarnings(...)`. 계산 옵션은 Scene 파일의 `option` | |
+| R4 | `load_config()["posture_rad"]`, `spec.add_key(name=name, qpos=joints, ctrl=joints)` | |
+| R5 | `if mount is None: raise ValueError(...)` | |
+| R6 | `src/robo_cleaner/io/sim.py` 한 곳 | |
 
-로봇을 Scene 파일에서 떼기 전과 후에 `scripts/`의 검사와 실험을 같은 조건으로 돌려 출력을 대조했습니다. 모델 폴더의 이름이 나오는 한 줄 말고는 모두 같았습니다.
+로봇을 Scene 파일에서 떼기 전과 후의 출력을 대조한 결과는 [개발 기록](../dev_log.md#교안의-구조와-규칙을-마저-맞추기)에 있습니다.

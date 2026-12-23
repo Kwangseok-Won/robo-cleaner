@@ -1,12 +1,12 @@
-# 코드 명세: config.py
+# 코드 명세 — config.py
 
-04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [구조 대응표](../structure.md), [D03](../requirements.md)
+> 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [구조 대응표](../structure.md), [D03](../requirements.md)
 
 ## 함수
 
 | 함수 | 입력 (단위) | 출력 (단위) | 근거 |
 | --- | --- | --- | --- |
-| `load_config(path)` | 설정 파일의 경로. 생략하면 [`config/robo_cleaner.toml`](../../config/robo_cleaner.toml) | 표와 키의 이름으로 찾는 `dict`.<br />단위는 키 이름의 끝(`_m`, `_s`, `_rad`, `_deg`, `_px`)이 알려 줍니다 | 10일차 교안 8쪽 |
+| `load_config(path)` | 설정 파일의 경로. 생략하면 [`config/robo_cleaner.toml`](../../config/robo_cleaner.toml) | 표와 키의 이름으로 값을 찾는 `dict`.<br />단위는 표나 키 이름의 끝(`_m`, `_s`, `_rad`, `_deg`, `_px`)이 알려 줍니다 | 10일차 교안 8쪽 |
 
 저장소의 최상위 폴더 `ROOT`와 설정 파일의 경로 `CONFIG`도 여기서 정합니다.
 
@@ -27,13 +27,14 @@
 - 값이 맞는지 판단하지 않습니다. 판정 기준은 U-12가 D03과, 물건의 크기는 U-11이 Scene과 대조합니다.
 - 팔의 치수를 읽지 않습니다. [로봇 모델](../../models/README.md)에서 읽습니다.
 - 물건, 수납장, 카메라의 위치를 담지 않습니다. 사진에서 구합니다.
+- `tests/`를 고치지 않습니다.
 
 ## 점검 결과
 
-에이전트가 코드와 대조한 결과입니다. 개발·QA가 확인하면 상태를 승인으로 바꿉니다.
+찾은 곳은 에이전트가 적었습니다. 결과는 개발·QA가 대조해 적고, 그 뒤에 상태를 승인으로 바꿉니다.
 
 | 규칙 | 코드에서 찾은 곳 | 결과 |
 | --- | --- | --- |
-| R1 | `return tomllib.load(file)` | 같음 |
-| R2 | `path.open("rb")`가 `FileNotFoundError`로 멈춤 | 같음 |
-| R3 | `load_config` 안에서 파일을 엶. 읽은 값을 보관하는 곳이 없음 | 같음. 테스트는 QA가 정함 |
+| R1 | `return tomllib.load(file)` | |
+| R2 | `path.open("rb")`가 `FileNotFoundError`로 멈춤 | |
+| R3 | `load_config` 안에서 파일을 엶. 읽은 값을 보관하는 곳이 없음 | |
