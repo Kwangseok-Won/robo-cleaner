@@ -1,0 +1,103 @@
+<sdf version="1.12">
+  <world name="lab">
+    <gravity>0 0 -9.81</gravity>
+    <physics type="ignored">
+      <max_step_size>0.002</max_step_size>
+    </physics>
+    <include><uri>tutorials/00-gazebo/floor.sdf</uri></include>
+
+    <!-- Four equal bars: 0.2 m long, 0.3 kg, 0.5 m above the floor. -->
+    <!-- Only the joint differs. -->
+    <model name="fixed_bar">
+      <pose>-0.6 0 0.5 0 0 0</pose>
+      <joint name="fixed" type="fixed">
+        <parent>world</parent>
+        <child>link</child>
+      </joint>
+      <link name="link">
+        <inertial auto="true"><mass>0.3</mass></inertial>
+        <collision name="solid">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+          <material><diffuse>0.14 0.39 0.63 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="hinge_bar">
+      <pose>-0.1 0 0.5 0 0 0</pose>
+      <joint name="hinge" type="revolute">
+        <pose>-0.1 0 0 0 0 0</pose> <!-- at the left end of the bar -->
+        <parent>world</parent>
+        <child>link</child>
+        <axis><xyz>0 1 0</xyz></axis>
+      </joint>
+      <link name="link">
+        <inertial auto="true"><mass>0.3</mass></inertial>
+        <collision name="solid">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+          <material><diffuse>0.14 0.39 0.63 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="slide_bar">
+      <pose>0.2 0 0.5 0 0 0</pose>
+      <joint name="slide" type="prismatic">
+        <parent>world</parent>
+        <child>link</child>
+        <axis><xyz>1 0 0</xyz></axis>
+      </joint>
+      <link name="link">
+        <inertial auto="true"><mass>0.3</mass></inertial>
+        <collision name="solid">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+          <material><diffuse>0.14 0.39 0.63 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="free_bar">
+      <pose>0.5 0 0.5 0 0 0</pose>
+      <link name="link">
+        <inertial auto="true"><mass>0.3</mass></inertial>
+        <collision name="solid">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><box><size>0.2 0.02 0.02</size></box></geometry>
+          <material><diffuse>0.14 0.39 0.63 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Looks only: light, sky and first view.
+         Nothing below changes the motion. -->
+    <light name="sun" type="directional">
+      <direction>0 0.5 -1</direction>
+      <cast_shadows>true</cast_shadows>
+      <visualize>false</visualize>
+    </light>
+    <scene>
+      <background>0.85 0.89 0.89 1</background>
+      <grid>false</grid>
+    </scene>
+    <gui><plugin filename="MinimalScene" name="3D View">
+      <gz-gui>
+        <title>3D View</title>
+        <property key="showTitleBar" type="bool">false</property>
+      </gz-gui>
+      <engine>ogre2</engine>
+      <camera_pose>-0.05 -1.9 0.83 0 0.26 1.5708</camera_pose>
+      <horizontal_fov>45</horizontal_fov>
+    </plugin></gui>
+  </world>
+</sdf>

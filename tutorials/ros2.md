@@ -1,6 +1,6 @@
-# 06–08 실습 준비 · Ubuntu에서 Gazebo와 RViz2 실행하기
+# ROS 2 준비 · Ubuntu에서 ROS 2, Gazebo, RViz2 실행하기
 
-[자습서 목차](README.md) · [06 Gazebo](06-gazebo/README.md) · [07 RViz2](07-rviz/README.md) · [08 두 도구 연결](08-bridge/README.md)
+[자습서 목차](README.md) · [ROS 2 처음부터](00-ros2/README.md) · [Gazebo 처음부터](00-gazebo/README.md) · [06 Gazebo](06-gazebo/README.md) · [07 RViz2](07-rviz/README.md) · [08 두 도구 연결](08-bridge/README.md)
 
 **진자가 움직일 때 누가 무엇을 계산할까요?** Gazebo 서버가 관절각을 계산합니다.
 ROS 2의 `robot_state_publisher`가 로봇의 치수와 관절각을 받아 각 부품의 위치와 방향을 구합니다.
@@ -63,6 +63,8 @@ sudo apt install ros-lyrical-ros-base ros-lyrical-ros-gz ros-lyrical-rviz2 \
 저장소 루트에서 새 Bash를 열고 아래 명령을 실행합니다. 모든 터미널에서 같은 값을 씁니다.
 `source`는 현재 셸에 실행 파일과 라이브러리의 위치를 알려 줍니다. 도메인 번호를 42로 맞추고
 ROS 2가 같은 컴퓨터 안에서 상대를 찾도록 설정합니다. 다른 실습과 번호가 겹치면 함께 바꿉니다.
+입문 과정의 `source tutorials/00-ros2/ros.sh`와 `source tutorials/00-gazebo/gz.sh`는 아래의 처음 두 줄을
+대신합니다. 한 터미널에는 하나만 실행하면 됩니다.
 
 ```bash
 source /opt/ros/lyrical/setup.bash
@@ -96,6 +98,7 @@ WSL을 업데이트한 뒤 새 터미널을 엽니다. 실행 중인 WSL을 종�
 창은 열리는데 OpenGL 오류가 난다면 같은 터미널에서 `export LIBGL_ALWAYS_SOFTWARE=1`을 실행하고
 그 창을 다시 띄워 보세요. CPU로 그려 느릴 수 있습니다. `unset LIBGL_ALWAYS_SOFTWARE`로 되돌립니다.
 
-**시작할 곳** · [6장](06-gazebo/README.md)에서 서버 하나만 켜고 진자를 움직여 보세요.
+**시작할 곳** · ROS 2가 처음이면 [ROS 2 처음부터](00-ros2/README.md), Gazebo가 처음이면 [Gazebo 처음부터](00-gazebo/README.md)로 가세요.
+둘 다 써 보았다면 [6장](06-gazebo/README.md)에서 서버 하나만 켜고 진자를 움직여 보세요.
 ROS 2 토픽과 좌표계부터 익히려면 [7장](07-rviz/README.md)부터 시작해도 됩니다.
 각 장을 마칠 때는 실행 중인 명령을 `Ctrl+C`로 끝내고 창을 닫으세요.

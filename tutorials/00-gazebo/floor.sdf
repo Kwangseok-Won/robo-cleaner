@@ -1,0 +1,21 @@
+<!-- The floor of the lessons: 2 x 2 m are drawn, a tile is 10 cm. -->
+<sdf version="1.12">
+  <model name="floor">
+    <static>true</static>
+    <link name="link">
+      <collision name="solid">
+        <geometry><plane><size>2 2</size></plane></geometry>
+      </collision>
+      <visual name="look">
+        <geometry><plane><size>2 2</size></plane></geometry>
+        <material> <!-- the picture of the tiles, looks only -->
+          <diffuse>1 1 1 1</diffuse>
+          <pbr><metal>
+            <albedo_map>tiles.png</albedo_map>
+            <metalness>0</metalness>
+          </metal></pbr>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

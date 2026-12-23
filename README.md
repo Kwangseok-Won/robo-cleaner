@@ -45,7 +45,7 @@ MuJoCo + ROS 2 를 사용합니다.
 
 [자습서 목차와 설치 방법](tutorials/README.md)에서 시작하세요. MuJoCo가 처음이라면 [00 · MuJoCo 처음부터](tutorials/00-mujoco/README.md)가 첫 순서입니다. 자유 낙하부터 SO-101 Scene의 병렬 시뮬레이션, Gymnasium의 종료 조건, Fetch 로봇의 목표 도달까지 CPU에서 실습할 수 있습니다.
 [진자의 토크와 중력 보상](tutorials/05-dynamics/README.md), [카메라 좌표 복원](tutorials/05-camera/README.md)도 실습할 수 있습니다.
-[ROS 2 환경](tutorials/ros2.md)을 준비하면 [Gazebo](tutorials/06-gazebo/README.md)의 관절각을 [RViz2](tutorials/07-rviz/README.md)로 보내고 [끝점 좌표](tutorials/08-bridge/README.md)를 확인할 수 있습니다. ROS 2가 처음이라면 그 전에 [00 · ROS 2 처음부터](tutorials/00-ros2/README.md)를 읽으세요.
+[ROS 2 환경](tutorials/ros2.md)을 준비하면 [Gazebo](tutorials/06-gazebo/README.md)의 관절각을 [RViz2](tutorials/07-rviz/README.md)로 보내고 [끝점 좌표](tutorials/08-bridge/README.md)를 확인할 수 있습니다. ROS 2나 Gazebo가 처음이라면 그 전에 [00 · ROS 2 처음부터](tutorials/00-ros2/README.md)와 [00 · Gazebo 처음부터](tutorials/00-gazebo/README.md)를 읽으세요.
 로컬 NVIDIA GPU로 실습하려면 [2장의 CUDA 실행 방법](tutorials/02-warp/README.md)을 참고하세요.
 
 ## 폴더

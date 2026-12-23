@@ -1,6 +1,6 @@
 # 7 · 화면에 보이는 막대는 지금도 움직이고 있을까요?
 
-[입문 과정 목차](README.md) · [앞 단원 · 막대 끝의 위치](06-frames.md) · [다음 장 · Gazebo](../06-gazebo/README.md) · [용어 사전](../00-mujoco/words.md)
+[입문 과정 목차](README.md) · [앞 단원 · 막대 끝의 위치](06-frames.md) · [다음 과정 · Gazebo](../00-gazebo/README.md) · [용어 사전](../00-mujoco/words.md)
 
 이 과정에서 숫자로만 보던 막대를 이제 창을 열어 그림으로 봅니다. 그런데 창에 막대가 서 있으면, 지금도 서 있다고 믿어도 될까요? 프로그램을 모두 명령 하나로 실행하고, 창을 열어 둔 채 시뮬레이터만 끝내서 알아봅니다.
 
@@ -323,15 +323,15 @@ pkill -INT -f "robot_state_publisher"
 
 이제 여러 노드를 명령 하나로 실행하고, 화면이 보여 주는 것이 지금의 일인지 확인할 수 있습니다.
 
-## 다음에 읽을 장
+## 다음에 읽을 과정
 
-입문 과정은 여기까지입니다. 6–8장에서는 같은 막대를 Gazebo와 RViz2에서 다시 만납니다. **Gazebo**는 MuJoCo처럼 움직임을 계산하는 시뮬레이터입니다. 저장소의 Docker 이미지에는 Gazebo도 RViz2도 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요. 세 장에 나오는 `source /opt/ros/lyrical/setup.bash`는 `ros.sh`에도 들어 있어서, 터미널은 `ros.sh`로 준비해도 됩니다.
+ROS 2 과정은 여기까지입니다. 다음은 [00 · Gazebo 처음부터](../00-gazebo/README.md)입니다. **Gazebo**는 MuJoCo처럼 움직임을 계산하는 시뮬레이터입니다. 이 과정의 막대를 Gazebo로 옮기고, 거기서 토크를 보내고 각도를 읽습니다. 저장소의 Docker 이미지에는 Gazebo도 RViz2도 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
+
+[06 · Gazebo](../06-gazebo/README.md)와 [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 그 과정을 마친 뒤에 읽습니다. 아래 두 글은 지금 읽어도 됩니다.
 
 | 읽을 곳 | 알아 둘 것 |
 | --- | --- |
-| [06 · Gazebo](../06-gazebo/README.md) | **월드**는 MuJoCo의 Scene에 해당하는 전체이고, **모델**은 그 안의 로봇 하나입니다. Jetty는 Gazebo의 배포판 이름, 물리 엔진은 움직임을 계산하는 부분, 플러그인은 기능을 더하는 부품, 충돌체는 부딪히는 형상입니다. 관성 모멘트는 돌리기 어려운 정도, JSON은 값에 이름을 붙여 적는 표기법입니다. 여러 줄짜리 명령은 그대로 복사해 실행하세요. |
 | [07 · RViz2](../07-rviz/README.md) | 시뮬레이터 대신 손으로 각도를 보냅니다. `transient_local`은 마지막 메시지를 보관하는 QoS 설정, `reliable`은 전해지지 않은 메시지를 다시 보내는 설정입니다. 이 단원 6절의 `ros2 topic echo`는 적지 않아도 말하는 쪽의 설정을 따라 했습니다. |
-| [08 · Gazebo와 RViz2 연결](../08-bridge/README.md) | 이 단원 1절의 그림에서 `simulator`와 `controller`의 자리에 Gazebo가 들어갑니다. launch 파일 대신 `run.sh`가 모두 실행합니다. `run.sh`와 `check.py`는 읽지 않아도 됩니다. |
 | [시스템 설계의 ROS 2 절](../../docs/architecture.md#ros-2-설계) | 이 저장소의 책상 정리 로봇팔 프로그램을 여섯 노드로 나눈 설계입니다. **노드**의 표, **토픽, 서비스, 액션**의 첫 표, **시뮬레이션과 시간**의 첫 줄과 **록스텝**, **시뮬레이션 시각**을 읽으세요. 감싸는 모듈과 수업 코드를 적은 칸은 건너뜁니다. 에피소드는 책상 정리 한 번, 역기구학은 손끝의 위치에서 관절각을 구하는 계산입니다. 제어기의 이름은 `arm`이고, 토크 대신 목표 각도를 `position`에 보냅니다. 시뮬레이터는 명령을 받아야 다음 시각으로 진행합니다. |
 
 **막대를 적은 세 파일** · 6단원의 표에 Gazebo의 파일 형식 SDF를 더하면 이렇습니다. 움직임을 계산하려면 질량이 필요하므로 MJCF와 SDF에는 적혀 있고, 이 URDF에는 없습니다.
@@ -340,17 +340,7 @@ pkill -INT -f "robot_state_publisher"
 | --- | --- | --- | --- |
 | [MJCF](../01-mujoco/pendulum.xml) | MuJoCo | 움직임 계산 | 반길이 |
 | [URDF](../07-rviz/pendulum.urdf) | 6단원의 노드, RViz2 | 위치 계산, 그리기 | 전체 길이 |
-| [SDF](../06-gazebo/pendulum.sdf) | Gazebo | 움직임 계산 | 전체 길이 |
-
-**두 벌의 명령** · Gazebo는 ROS 2와 다른 방법으로 메시지를 주고받아서, `ros2 topic list`에는 Gazebo의 토픽이 나오지 않습니다. 똑같이 맞출 환경 변수도 `ROS_DOMAIN_ID` 대신 `GZ_PARTITION`입니다. 8장에서는 둘을 잇는 프로그램인 브리지를 씁니다.
-
-| 하고 싶은 일 | ROS 2 | Gazebo |
-| --- | --- | --- |
-| 토픽의 이름 보기 | `ros2 topic list` | `gz topic -l` |
-| 말하고 듣는 쪽 보기 | `ros2 topic info 토픽` | `gz topic -i -t 토픽` |
-| 듣기 | `ros2 topic echo 토픽 형식` | `gz topic -e -t 토픽` |
-| 보내기 | `ros2 topic pub 토픽 형식 '값'` | `gz topic -t 토픽 -m 형식 -p '값'` |
-| 서비스에 부탁하기 | `ros2 service call 이름 형식` | `gz service -s 이름 ...` |
+| [SDF](../00-gazebo/bar.sdf) | Gazebo | 움직임 계산 | 전체 길이 |
 
 **클래스로 쓴 노드** · ROS 2 공식 문서의 [발행과 구독 예제](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html)는 노드를 **클래스**(class)로 씁니다. 클래스는 함께 쓰는 값과 함수를 묶어 이름을 붙인 것입니다. 2단원의 [listen.py](listen.py)를 클래스로 바꾸면 [listen_class.py](listen_class.py)가 됩니다.
 
@@ -366,6 +356,6 @@ class Listener(Node):
 
 `Listener(Node)`는 ROS 2의 노드에 여기 적은 함수를 더해 만든다는 뜻이고, `self`는 그 노드 자신입니다. 아래쪽의 `node = Listener()`를 실행하면 `__init__`이 불려 노드의 이름을 정하고 구독을 시작합니다.
 
-**이 과정에서 다루지 않은 것** · 노드를 [패키지로 묶기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Creating-Your-First-ROS2-Package.html)(colcon과 workspace), 내 [메시지 형식 만들기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Custom-ROS2-Interfaces.html), 토픽을 [녹화했다가 다시 보내기](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html)(bag)는 6–8장에 필요하지 않습니다.
+**이 과정에서 다루지 않은 것** · 노드를 [패키지로 묶기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Creating-Your-First-ROS2-Package.html)(colcon과 workspace), 내 [메시지 형식 만들기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Custom-ROS2-Interfaces.html), 토픽을 [녹화했다가 다시 보내기](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html)(bag)는 다음 과정과 6–8장에 필요하지 않습니다.
 
-마지막으로 하나를 예상해 보세요. 6장에서는 Gazebo의 막대에 목표 0.5rad를 한 번만 보냅니다. 이 과정의 시뮬레이터는 명령이 0.5초만 끊겨도 모터를 껐습니다. Gazebo의 막대도 곧 떨어질까요? 답은 [6장](../06-gazebo/README.md)의 3절에 있습니다.
+마지막으로 하나를 예상해 보세요. 다음 과정에서는 MuJoCo 과정 1단원에서 공중에 떠 있던 공을 Gazebo의 파일에 넣습니다. `<freejoint/>` 같은 줄은 이번에도 없습니다. 공은 떠 있을까요, 떨어질까요? 예상을 적어 두고 [Gazebo 처음부터](../00-gazebo/README.md)의 1단원에서 확인하세요.

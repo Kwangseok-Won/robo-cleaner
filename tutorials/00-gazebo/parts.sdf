@@ -1,0 +1,65 @@
+<sdf version="1.12">
+  <world name="lab">
+    <gravity>0 0 -9.81</gravity>
+    <physics type="ignored">
+      <max_step_size>0.002</max_step_size>
+    </physics>
+    <include><uri>tutorials/00-gazebo/floor.sdf</uri></include>
+
+    <!-- Three balls at height 0.5 m. This one can only be seen. -->
+    <model name="only_look">
+      <pose>-0.3 0 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="look">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+          <material><diffuse>0.03 0.47 0.42 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- This one can be seen and touched. -->
+    <model name="both">
+      <pose>0 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="solid">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+        </collision>
+        <visual name="look">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+          <material><diffuse>0.03 0.47 0.42 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- This one can only be touched. -->
+    <model name="only_solid">
+      <pose>0.3 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="solid">
+          <geometry><sphere><radius>0.1</radius></sphere></geometry>
+        </collision>
+      </link>
+    </model>
+
+    <!-- Looks only: light, sky and first view.
+         Nothing below changes the motion. -->
+    <light name="sun" type="directional">
+      <direction>0 0.5 -1</direction>
+      <cast_shadows>true</cast_shadows>
+      <visualize>false</visualize>
+    </light>
+    <scene>
+      <background>0.85 0.89 0.89 1</background>
+      <grid>false</grid>
+    </scene>
+    <gui><plugin filename="MinimalScene" name="3D View">
+      <gz-gui>
+        <title>3D View</title>
+        <property key="showTitleBar" type="bool">false</property>
+      </gz-gui>
+      <engine>ogre2</engine>
+      <camera_pose>0 -1.6 0.73 0 0.26 1.5708</camera_pose>
+      <horizontal_fov>45</horizontal_fov>
+    </plugin></gui>
+  </world>
+</sdf>
