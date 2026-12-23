@@ -1,6 +1,6 @@
 # D06 시스템 구조 · 책상 정리 로봇팔
 
-D06 · 10일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v1.2 · 관련 R-01–R-07
+D06 · 10일차 개정 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v1.3 · 관련 R-01–R-07
 
 [요구사항 D03](requirements.md) · [소프트웨어 구조](software.md) · [테스트 목록 D04](tests.md) · [개발 계획 D05](wbs.md) · [동작 설계](behavior.md) · [안전 개념 D08](risk.md)
 
@@ -117,11 +117,11 @@ ROS 2의 이름과 타입은 [다음 절](#ros-2-설계)에 있습니다.
 
 ## ROS 2 설계
 
-- [D05](wbs.md)의 W01–W06에서는 코어를 직접 호출합니다.
+- [D05](wbs.md)의 W01–W06과 평가(W09, W10)에서는 코어를 직접 호출합니다.
   - [개발 환경](env.md)에서 ROS 2 Lyrical의 [`rclpy`](https://index.ros.org/p/rclpy/#rolling)는 Python 3.14, 프로젝트의 MuJoCo와 OpenCV는 uv의 Python 3.15에 있습니다.
   - 현재 Docker 이미지에는 `vision_msgs`도 없습니다.
 - W07에서 한 프로세스의 [`rclpy`](https://index.ros.org/p/rclpy/#rolling)와 MuJoCo, `rclpy`와 OpenCV의 동작, ② 메시지 송수신을 확인합니다.
-- W06과 W07을 마치면 W08에서 여섯 노드를 연결해 [I-01부터 I-05](tests.md)까지를 다시 실행합니다.
+- 평가와 W07을 마치면 W08에서 여섯 노드를 연결해 [I-01부터 I-05](tests.md)까지를 다시 실행합니다. 평가에 쓴 시드 몇 개도 다시 돌려 코어와 판정이 같은지 봅니다.
 
 이름과 틀은 수업 저장소의 `src/05-ros2-basics/`와 `src/06-urdf/`에서 가져왔습니다. 표에는 본보기 파일을 적었습니다.
 
