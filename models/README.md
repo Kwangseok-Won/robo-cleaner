@@ -13,5 +13,5 @@
   ```
 
 - 책상과 블록이 있는 [Scene](../scenes/desk_v0.xml)에는 [`io/sim.py`](../src/robo_cleaner/io/sim.py)가 로봇을 붙입니다.
-- 모델을 새 버전으로 바꿀 때는 폴더를 통째로 바꾸고 위의 커밋과 [Scene 검사](../scripts/check_scene.py)의 `ARM_DIGEST`를 고칩니다. 새 값은 검사의 FAIL 줄에 나옵니다. 그 뒤 `scripts/`의 검사를 모두 다시 실행합니다.
+- 모델을 새 버전으로 바꿀 때는 폴더를 통째로 바꾸고 위의 표와 [Scene 검사](../scripts/check_scene.py)의 `ARM_DIGEST`를 고칩니다. 새 값은 검사의 FAIL 줄에 나옵니다. 그 뒤 `scripts/`의 검사를 모두 다시 실행합니다.
 - 직접 만든 모델은 새 폴더에 XML, `assets/`, README와 라이선스를 함께 둡니다.
