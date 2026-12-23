@@ -1,0 +1,51 @@
+# Show the bars of both simulators in one window. From the repository root:
+#
+#   ros2 launch tutorials/00-together/both_bars.launch.yaml
+#
+# The solid bar is the one of Gazebo, the see-through bar is the one of MuJoCo.
+# world:=FILE.sdf gives Gazebo another world.
+launch:
+  # The window with its settings file. Without RViz2, launch stops here.
+  - node:
+      pkg: rviz2
+      exec: rviz2
+      args: -d tutorials/00-together/both_bars.rviz
+      param:
+        - name: use_sim_time
+          value: true
+
+  # The two simulators of lesson 3.
+  - include:
+      file: tutorials/00-together/both.launch.yaml
+
+  # The frames of Gazebo's bar, as in the ROS 2 course: this program hears /joint_states
+  # and tells base, arm and tip.
+  - node:
+      pkg: robot_state_publisher
+      exec: robot_state_publisher
+      param:
+        - name: robot_description
+          value: $(file-content tutorials/07-rviz/pendulum.urdf)
+          type: str
+        - name: use_sim_time
+          value: true
+
+  # The frames of MuJoCo's bar. Because of namespace this program hears
+  # /mujoco/joint_states, because of frame_prefix it tells mujoco/arm instead of arm.
+  # So the two bars never get mixed up. No use_sim_time: /clock is the time of Gazebo.
+  - node:
+      pkg: robot_state_publisher
+      exec: robot_state_publisher
+      namespace: mujoco
+      param:
+        - name: robot_description
+          value: $(file-content tutorials/07-rviz/pendulum.urdf)
+          type: str
+        - name: frame_prefix
+          value: mujoco/
+
+  # Puts the bar of MuJoCo where the bar of Gazebo is.
+  - node:
+      pkg: tf2_ros
+      exec: static_transform_publisher
+      args: --frame-id base --child-frame-id mujoco/base
