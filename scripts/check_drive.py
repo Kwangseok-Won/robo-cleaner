@@ -1,14 +1,13 @@
 """Check static SO-101 loads, without commanding the arm or stepping the scene."""
 
-from pathlib import Path
-
 import mujoco as mj
 import numpy as np
 from check_reach import DownwardArm, reach_targets
 from check_scene import ARM_JOINTS
 from numpy.typing import NDArray
 
-SCENE = Path(__file__).resolve().parents[1] / "scenes" / "desk_v0.xml"
+from robo_cleaner.io.sim import load_model
+
 FACTOR = 2.0  # Design assumption for comparison, not a measured safety factor.
 
 
@@ -81,7 +80,7 @@ def check_targets(
 
 
 def main() -> None:
-    model = mj.MjModel.from_xml_path(str(SCENE))
+    model = load_model()
     data = mj.MjData(model)
     payload = model.body("block_red_0").mass[0]
     robot_mass = model.body("base").subtreemass[0]

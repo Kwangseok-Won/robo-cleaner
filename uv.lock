@@ -73,18 +73,6 @@ wheels = [
 ]
 
 [[package]]
-name = "mujoco-menagerie"
-version = "2026.11.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "mujoco" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/50/40/85b7ec80ec40c03359eb321f310f28eb4ea7b2450fb4dae5565c9f3cff7f/mujoco_menagerie-2026.11.4.tar.gz", hash = "sha256:c15de772224058f93fecfe8b6fddcb08cc76b029b4757b4fc22a8e8f2b12735d", size = 24996, upload-time = "2026-11-27T18:26:53.068Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/33/65/e1ba2e2a1ec3792434e8a94ecccc3cb272c5c519165aa44cd96c1ce8ad58/mujoco_menagerie-2026.11.4-py3-none-any.whl", hash = "sha256:e04a404ab58deb286d9e1778283b12ffc7bb575344a02f5489bae04969d587bd", size = 30259, upload-time = "2026-11-27T18:26:52.134Z" },
-]
-
-[[package]]
 name = "mujoco-studio"
 version = "4.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -223,7 +211,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "mujoco" },
-    { name = "mujoco-menagerie" },
     { name = "numpy" },
     { name = "opencv-python-headless" },
 ]
@@ -236,10 +223,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mujoco", specifier = ">=4.1.0" },
-    { name = "mujoco-menagerie", specifier = ">=2026.11.4" },
-    { name = "numpy", specifier = ">=2.5.5" },
-    { name = "opencv-python-headless", specifier = ">=5.1.0.95" },
+    { name = "mujoco", specifier = "==4.1.0" },
+    { name = "numpy", specifier = "==2.5.5" },
+    { name = "opencv-python-headless", specifier = "==5.1.0.95" },
 ]
 
 [package.metadata.requires-dev]

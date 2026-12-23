@@ -1,19 +1,8 @@
-"""Success condition of one episode: R-01 to R-03 in docs/requirements.md.
-
-A draft written for the learner on 2026-11-30. The day 3 deck asks the team to get
-this file from a coding agent and to check it with tests/unit/test_judge.py. To
-practise that, delete this file, send the request that docs/requirements.md shows, and
-compare the result with this one.
-
-What was run on 2026-11-30: uv run pytest -q tests, 9 passed (pytest 9.2.0,
-Python 3.15.2, Windows 11).
-"""
+"""Success condition of one episode: R-01 to R-03. Spec: docs/spec/judge.md."""
 
 from collections.abc import Mapping
 
-MIN_CORRECT = 3  # R-01: 3 or more of the 4 objects end in the bin of their kind
-MAX_DROPPED = 0  # R-02: no object falls off the desk
-TIME_LIMIT_S = 120.0  # R-03: one episode ends within 120 s
+from robo_cleaner.config import load_config
 
 
 def judge_episode(
@@ -31,6 +20,10 @@ def judge_episode(
         dropped: how many objects fell off the desk.
         elapsed_s: simulated time from the start of the episode to its end (s).
     """
+    config = load_config()
     correct = sum(1 for name, goal in targets.items() if placed.get(name) == goal)
-    in_time = elapsed_s <= TIME_LIMIT_S
-    return correct >= MIN_CORRECT and dropped <= MAX_DROPPED and in_time
+    return (
+        correct >= config["logging"]["correct_min"]
+        and dropped <= config["logging"]["dropped_max"]
+        and elapsed_s <= config["episode_limit_s"]
+    )

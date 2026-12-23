@@ -11,9 +11,8 @@ export UV_PYTHON_PREFERENCE=only-managed UV_NO_CACHE=1
 
 install -m 755 docker/uv /usr/local/bin/uv
 uv sync --locked
-uv run --no-sync python scripts/fetch_model.py
 
-# Any user may read the image's copy of the checkout and the model.
+# Any user may read the image's copy of the checkout.
 chmod -R a+rX .
 # docker/check.sh compares this list with the checkout to find a stale image.
 list=$(tr -d '\r' < docker/inputs.list | { grep -Ev '^[[:space:]]*(#|$)' || true; })

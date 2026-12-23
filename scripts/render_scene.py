@@ -9,8 +9,8 @@ The picture is written with the standard library only (zlib and struct), so the
 project needs no image package. The deck asks for a screenshot of the viewer.
 This file is a second way to get a picture of the same scene.
 
-The scene reads the arm from the folder .menagerie/ (scripts/fetch_model.py). Loading
-prints one warning about an empty prefix on the error stream.
+src/robo_cleaner/io/sim.py puts the arm into the scene. Loading prints one warning
+about an empty prefix on the error stream. scripts/view_scene.py opens the viewer.
 
 What was run on 2026-12-01: this script with MuJoCo 4.0.1 on Windows 11, under
 Python 3.14.10 and Python 3.15.2. It wrote docs/img/scene_v0.png (keyframe ready,
@@ -34,7 +34,9 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+from robo_cleaner.config import ROOT
+from robo_cleaner.io.sim import SCENE, load_model
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -59,7 +61,7 @@ def write_png(path: Path, image: np.ndarray) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render one keyframe to a PNG file.")
-    parser.add_argument("--scene", default=str(ROOT / "scenes" / "desk_v0.xml"))
+    parser.add_argument("--scene", type=Path, default=SCENE)
     parser.add_argument("--key", default="ready", help="keyframe name")
     parser.add_argument("--camera", default="overview", help="camera name")
     parser.add_argument("--out", default=str(ROOT / "docs" / "img" / "scene_v0.png"))
@@ -67,7 +69,7 @@ def main() -> None:
     parser.add_argument("--height", type=int, default=720)
     args = parser.parse_args()
 
-    model = mujoco.MjModel.from_xml_path(args.scene)
+    model = load_model(args.scene)
     data = mujoco.MjData(model)
     mujoco.mj_resetDataKeyframe(model, data, model.key(args.key).id)
     mujoco.mj_forward(model, data)

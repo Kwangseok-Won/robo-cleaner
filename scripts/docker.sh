@@ -20,10 +20,8 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
     build
 fi
 
-mkdir -p .menagerie
 # Root inside a rootless daemon is already the host user.
-options=(--rm --network none --mount "type=bind,src=$PWD,dst=/src"
-         --mount type=volume,dst=/src/.menagerie --workdir /src)
+options=(--rm --network none --mount "type=bind,src=$PWD,dst=/src" --workdir /src)
 if [[ $(docker info --format '{{json .SecurityOptions}}') != *rootless* ]]; then
     options+=(--user "$(id -u):$(id -g)" --env HOME=/tmp)
 fi

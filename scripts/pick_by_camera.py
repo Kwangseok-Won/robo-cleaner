@@ -15,7 +15,7 @@ scripts/find_blocks.py explains the four ways to read it:
 Only layouts that this motion solves with the true poses count. The true poses are what
 scripts/pick_poc.py uses. No real robot can read them.
 
-Usage (from the repository root, after scripts/fetch_model.py):
+Usage (from the repository root):
     uv run --locked python scripts/pick_by_camera.py
     uv run --locked python scripts/pick_by_camera.py --layouts 20 --grasp wider
     uv run --locked python scripts/pick_by_camera.py --tolerance
@@ -31,7 +31,6 @@ from itertools import product
 
 import mujoco as mj
 import numpy as np
-from check_scene import DEFAULT_SCENE
 from find_blocks import (
     BLOCKS,
     LIGHTS,
@@ -51,7 +50,10 @@ from find_blocks import (
 )
 from pick_poc import execute, plan
 
-READY = np.array([0, -0.22, 0.32, 1.47, 0, 1.0])  # jaws down and open, in front
+from robo_cleaner.config import load_config
+from robo_cleaner.io.sim import load_model
+
+READY = np.array(load_config()["posture_rad"]["ready"])
 GRASPS = {
     "day6": {},
     "wider": {"opened": 0.70, "closed": 0.10, "shift": 0.008},
@@ -126,7 +128,7 @@ def tolerance() -> None:
 
     The block lies in the middle of the reach, so that the joints do not end the test.
     """
-    model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
+    model = load_model()
     place = model.jnt_qposadr[model.body("block_red_1").jntadr[0]]
     spot = PAN + np.array([0.147, -0.064])
     yaw = -np.pi / 6  # where the jaws close

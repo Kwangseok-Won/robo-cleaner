@@ -4,8 +4,9 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!config/robo_cleaner.toml
+!models
 !src/robo_cleaner
-!scripts/fetch_model.py
 !scripts/check_scene.py
 !scripts/check_reach.py
 !scripts/check_jaw_clearance.py
@@ -17,8 +18,7 @@
 !scripts/pick_by_camera.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
-!tests/test_fetch_model.py
-!tests/unit/test_judge.py
+!tests/unit
 !docker/check.sh
 !docker/Dockerfile
 !docker/Dockerfile.dockerignore

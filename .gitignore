@@ -17,5 +17,5 @@ logs/*
 results/*
 !results/.gitkeep
 
-# Model files of MuJoCo Menagerie, fetched by scripts/fetch_model.py
+# Model files that earlier versions fetched. The arm is now in models/.
 .menagerie/
