@@ -1,4 +1,4 @@
-"""The motor of the bar in Gazebo: hear every command and pass its torque on."""
+"""Between the controller and the motor of Gazebo: pass every torque on."""
 
 import rclpy
 from rclpy.clock import Clock  # the clock on the wall, not the message Clock

@@ -17,11 +17,11 @@ import signal
 import subprocess
 import tempfile
 import time
-from itertools import pairwise
 from pathlib import Path
 
 import mujoco
 import rclpy
+import yaml
 from gz.msgs.boolean_pb2 import Boolean
 from gz.msgs.world_control_pb2 import WorldControl
 from gz.transport import Node as GazeboNode
@@ -235,6 +235,15 @@ def files():
         "lesson 3: other_bar.sdf is bar.sdf with another mass",
         0,
     )
+    bridge = yaml.safe_load(Path(HERE, "bridge.yaml").read_text("utf-8"))
+    bad = yaml.safe_load(Path(HERE, "bad_bridge.yaml").read_text("utf-8"))
+    bad[0]["gz_topic_name"] = ANGLE
+    bad[1]["direction"] = "ROS_TO_GZ"
+    expect(
+        lambda: bad == bridge,
+        "lesson 1: two repairs turn bad_bridge.yaml into bridge.yaml",
+        0,
+    )
 
 
 def start_trials():
@@ -286,10 +295,18 @@ def trials():
     last = text_of("other_angle").split()[-2]
     expect(
         lambda: abs(float(last) - 0.257684) < 0.00005,
-        f"lesson 3: other_bar.sdf with 0.1 N·m rests at +0.2577 rad: {last}",
+        f"lessons 1, 3: a bridge for one name, 0.1 N·m, other_bar.sdf rests at {last}",
         0,
     )
     stop("other_push", "gazebo_other")
+    start("inside_angle", "gz model -m bar -l arm", **ASIDE)
+    last = text_of("inside_angle").split()[-2]
+    expect(
+        lambda: abs(float(last) - 0.456736) < 0.00005,
+        f"lesson 4: kp 3 inside Gazebo, an answer at every step, rests: {last} rad",
+        0,
+    )
+    stop("gazebo_inside")
     line = r"\[simulator-1\] .* angle=\+0.5000 rad  torque=\+0.1411 N·m"
     expect(
         lambda: re.search(line, said("mujoco")) and "gazebo" not in said("mujoco"),
@@ -319,9 +336,15 @@ def trials():
 def lesson_1():
     start("gazebo", f"gz sim -s -r {WORLD}")
     expect(lambda: {ANGLE, FORCE} <= set(gazebo.topic_list()), "Gazebo starts")
-    here = {name for name, _ in node.get_topic_names_and_types()}
-    there = set(gazebo.topic_list())
-    expect(lambda: not here & there, "lesson 1: the two lists share no topic", 0)
+    same_name = node.create_publisher(Float64, FORCE, 1)
+    expect(
+        lambda: (
+            node.count_publishers(FORCE) == 1
+            and node.count_subscribers(FORCE) == 0
+            and count(FORCE) == (0, 1)
+        ),
+        "lesson 1: the same name on both sides, but the two sides do not meet",
+    )
 
     # The four numbers. This program itself speaks and listens on /torque.
     start("bad", f"{BRIDGE} --ros-args -p config_file:={HERE}/bad_bridge.yaml")
@@ -336,7 +359,9 @@ def lesson_1():
         "lesson 1: bad_bridge.yaml, nobody hears the angle, the torque goes backwards",
     )
     stop("bad")
-    start("other_push", PUSH, **OTHER)
+    one_name = f"{FORCE}@std_msgs/msg/Float64]gz.msgs.Double"
+    start("other_push", f"{BRIDGE} '{one_name}'", **OTHER)
+    timer = node.create_timer(0.5, lambda: same_name.publish(Float64(data=0.1)))
 
     start("one_line", f"{BRIDGE} '{ANGLE}@sensor_msgs/msg/JointState[gz.msgs.Model'")
     start("file", f"{BRIDGE} --ros-args -p config_file:={HERE}/bridge.yaml")
@@ -365,6 +390,12 @@ def lesson_1():
         lambda: rests_at(0.170726),
         "lesson 1: one torque of 0.05 N·m from ROS 2 holds +0.1707 rad",
     )
+    torque_by_hand.publish(Float64(data=-0.05))
+    expect(
+        lambda: rests_at(-0.170726),
+        "lesson 1: one torque of -0.05 N·m holds -0.1707 rad",
+    )
+    timer.destroy()
     stop("gazebo")
     wait(0.5)  # its last messages are still on their way
     states["joint_states"].clear()
@@ -420,6 +451,14 @@ def same_steps():
         0,
     )
     stop("gazebo_aside")
+    # The controller of the Gazebo course. It answers inside the server at every step.
+    text = Path("tutorials/00-gazebo/bar_goal.sdf").read_text("utf-8")
+    gains = "<p_gain>3</p_gain><i_gain>0</i_gain><d_gain>0</d_gain>"
+    gains += "<initial_position>0.5</initial_position>"  # a goal from the first step on
+    (folder / "inside.sdf").write_text(
+        text.replace("<p_gain>0.8</p_gain>", gains), "utf-8"
+    )
+    start("gazebo_inside", f"gz sim -s -r {folder}/inside.sdf", **ASIDE)
 
 
 def table_of(name):
@@ -481,8 +520,13 @@ def lessons_2_to_4():
         lambda: shows("both", 0.4567, 0.1298),
         "lesson 4: kp 3 with brake 0.08 rests at +0.4567 rad",
     )
+    choose(kp=5.0, kd=0.1)
+    expect(
+        lambda: shows("both", 0.4732, 0.1341),
+        "lesson 4: kp 5 with brake 0.1 rests at +0.4732 rad",
+    )
     stop("controller")
-    expect(lambda: angles()[-1] < 0.456, "without the controller the bar falls")
+    expect(lambda: angles()[-1] < 0.472, "without the controller the bar falls")
     fall = now()
     wait(0.5)  # until every command has been heard here, too
     expect(
@@ -637,9 +681,15 @@ def lesson_6():
     expect(
         lambda: node.count_publishers("/clock") == 2, "a second program sends /clock"
     )
-    expect(
-        jumps_back(), "lesson 6: simulator.py brings a second /clock, time jumps back"
+    times = []
+    ears = node.create_subscription(
+        Clock, "/clock", lambda m: times.append(Time.from_msg(m.clock)), 1000
     )
+    expect(
+        lambda: len(times) > 1 and times[-1] < times[-2],
+        "lesson 6: simulator.py brings a second /clock, time jumps back",
+    )
+    node.destroy_subscription(ears)
     stop("second")
     let_pass(1)
     expect(
@@ -668,17 +718,6 @@ def lesson_6():
     )
     control(pause=False)  # a world at rest repeats its state without a break
     stop("all", "controller")
-
-
-def jumps_back():
-    """Listen to /clock for a moment. Return a test: did the time ever go back?"""
-    times = []
-    ears = node.create_subscription(
-        Clock, "/clock", lambda m: times.append(Time.from_msg(m.clock)), 1000
-    )
-    wait(0.5)
-    node.destroy_subscription(ears)
-    return lambda: any(later < earlier for earlier, later in pairwise(times))
 
 
 def tip_at(frames, *place):
