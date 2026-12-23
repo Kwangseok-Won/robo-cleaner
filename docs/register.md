@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-10일차 기준 · 상태 작성 · v0.22
+10일차 기준 · 상태 작성 · v0.23
 
 양식은 1일차 교안 14쪽의 예시안을 따랐습니다.<br />
 "관련 요구사항" 열은 1일차 교안 14쪽의 머리말 예를 따라 더했습니다.
@@ -12,22 +12,23 @@
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 검토 | v0.7 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.8 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.12 | [requirements.md](requirements.md) | R-01–R-07 |
-| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.12 | [tests.md](tests.md) | R-01–R-07 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.14 | [wbs.md](wbs.md) | R-01–R-07 |
+| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.13 | [tests.md](tests.md) | R-01–R-07 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.15 | [wbs.md](wbs.md) | R-01–R-07 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.5 | [plan.md](plan.md) | R-01–R-07 |
-| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.1 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
-| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.13 | [scene.md](scene.md),<br />[desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
+| D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.2 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
+| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.14 | [scene.md](scene.md),<br />[desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.10 | [risk.md](risk.md) | R-02, R-03, R-05, R-07 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.11 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-01–R-07 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.11 | [concept.md](concept.md) | R-01, R-03, R-05 |
-| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.7 | [env.md](env.md) | 없음 |
+| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.8 | [env.md](env.md) | 없음 |
 | 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 검토 | v0.9 | [mechanism.md](mechanism.md),<br />[도달 확인 그림](img/reach.png) | R-01, R-02, R-03, R-05, R-07 |
 | 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 작성 | v0.9 | [drive.md](drive.md) | R-01, R-03, R-05 |
 | 설계 ⑤ | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.9 | [sensors.md](sensors.md) | R-01–R-07 |
 | 설계 ⑥ | 부품표 | Bill of Materials | 03 | PM | 개인 | 작성 | v0.6 | [bom.md](bom.md) | R-01, R-05, R-07 |
-| 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.1 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-01–R-07 |
+| 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.2 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-01–R-07 |
 | 설계 ⑧ | 동작 설계 | Motion Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.11 | [behavior.md](behavior.md),<br />[정상 동작과 재시도](img/behavior_flow.png),<br />[정지와 판정](img/behavior_stop.png) | R-01–R-07 |
-| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.2 | [structure.md](structure.md),<br />[명세 양식](spec/_template.md) | R-01–R-07 |
+| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.3 | [structure.md](structure.md) | R-01–R-07 |
+| 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.1 | [모듈을 만드는 순서](spec/README.md),<br />[양식](spec/_template.md),<br />[config.md](spec/config.md), [judge.md](spec/judge.md), [sim.md](spec/sim.md) | R-01–R-07 |
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | R-01, R-07 |
 
 일차별 변경과 확인하지 못한 항목은 [개발 기록](dev_log.md)에 남겼습니다.
@@ -56,6 +57,7 @@
 - 문서를 고치면 버전을 올립니다(예: v0.1 → v0.2).
   - 상태가 바뀔 때도 버전을 올립니다.
   - 검토를 마친 D06은 9일차 교안 10쪽의 예시처럼 v1.0으로 올렸습니다.
+- 모듈의 명세는 버전을 붙이지 않고 초안과 승인만 구분합니다(10일차 교안 18쪽). 승인한 뒤에 고치면 다시 초안으로 돌립니다.
 - 문서마다 맨 위에 같은 머리말을 붙입니다.
   - 1일차 교안 14쪽의 예: "D03 · 요구사항 명세 · 작성 김PM · 검토 박QA · 상태 검토 · v0.3 · 관련 R-01–R-06 / T-01–T-07"
 

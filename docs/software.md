@@ -1,8 +1,8 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 10일차 개정 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.1 · 관련 R-01–R-07
+03 Design ⑦⑨ · D06 갱신 · 10일차 개정 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.2 · 관련 R-01–R-07
 
-[시스템 구조](architecture.md) · [전이표](behavior.md#상태-전이-테이블) · [테스트 목록](tests.md) · [개발 기준](wbs.md#개발-기준)
+[시스템 구조](architecture.md) · [전이표](behavior.md#상태-전이-테이블) · [테스트 목록](tests.md) · [코드 명세](spec/README.md) · [개발 기준](wbs.md#개발-기준)
 
 **카메라 영상 → 인식 → 상태 머신 → 이동·그리퍼 → MuJoCo → 관절 상태 → 이동·그리퍼** 순으로 한 동작을 만듭니다.
 
@@ -15,12 +15,14 @@
 - 원 번호는 [인터페이스 표](architecture.md#인터페이스-표)와 같습니다.
 - 한 노드에서 여러 모듈을 쓸 수 있습니다.
 
-아래에서 이미 구현한 함수는 [judge_episode](../src/robo_cleaner/logging/judge.py) 하나입니다. 나머지 함수의 파일명과 인자는 설계안입니다.
+아래에서 이미 구현한 함수는 `load_config`, `load_spec`, `load_model`, `judge_episode`입니다. 나머지 함수의 파일명과 인자는 설계안입니다. 파일마다 [명세](spec/README.md)를 한 장씩 씁니다.
 
 ![9일차 교안 10쪽](../static/day9-page10.png "9일차 교안 10쪽")
 
 | 맡은 일 | 파일과 함수 | 입력 → 출력 | 근거 |
 | --- | --- | --- | --- |
+| 설정 읽기 | [config.py](../src/robo_cleaner/config.py)<br />`load_config(path)` | 설정 파일의 경로 → 표와 키의 이름으로 찾는 숫자. 단위는 키 이름의 끝에 있습니다 | [구조 대응표](structure.md) |
+| 로봇과 Scene 합치기 | [sim.py](../src/robo_cleaner/io/sim.py)<br />`load_spec(scene)`<br />`load_model(scene)` | Scene 파일의 경로 → 로봇을 붙인 `MjSpec`과 `MjModel` | [D07 Scene](scene.md#로봇과-scene을-합치기) |
 | Scene 초기화와 시간 진행 | `sim.py`<br />`reset(seed, layout)`<br />`advance(stamp, command)` | 시드와 배치(테스트에 따라 카메라의 포즈, 조명, 수납장의 자리, 블록의 크기와 다른 사물도 담음) → 에피소드 시작 시각(s), 초기 관절 상태, ⑧ 초기 표본과 수납장 2개의 실제 위치(m)·회전(단위 쿼터니언)<br />⑤ 현재 시각(s)과 관절 목표각 6개(rad) → ⑥·⑦ 다음 시각과 관절 상태, ⑧ 물리 스텝별 블록 중심(m)과 회전(단위 쿼터니언) | [D07 Scene](scene.md) · [시각](architecture.md#시뮬레이션과-시간) |
 | 촬영 | `sim.py`<br />`capture()` | ① 촬영 요청 → 처리 여부와 사유, 성공하면 같은 시각(s)의 컬러 영상과 카메라 정보 | [센서 설계](sensors.md) |
 | 인식과 추적 | `perception.py`<br />카메라 보정(함수 이름은 명세에서 정함)<br />`detect(frame, joints, desk_markers)`<br />`track(previous, detections)` | 카메라를 단 뒤 한 번, 카드를 보여 준 ① 사진들, 그때의 ⑦ 관절각(rad)과 팔의 치수 → 책상 마커마다 네 꼭짓점의 월드 좌표(m)<br />① 영상·카메라 정보, 촬영한 시각의 ⑦ 관절각(rad)과 팔의 치수·모양, 책상 마커의 월드 좌표(m) → 카메라의 포즈(위치 m, 단위 쿼터니언), 물건의 색과 중심(m), 긴 변의 방향(rad), 신뢰도(0–1), 팔과 맞닿아 보이는지, 수납장의 색, 바닥 중심(m), 방향(rad)과 신뢰도(0–1). 물건의 크기(m)는 설정 파일에 색별로 적은 값. 마커가 두 장보다 적게 보이면(잠정) 실패<br />이전 목록과 새 관측 → ② 촬영 시각(s)과 추적 이름이 붙은 목록 또는 식별 실패 | [센서 설계](sensors.md) · [카메라 실험](vision.md) · [D08](risk.md) |
@@ -91,7 +93,7 @@ flowchart TD
 
 ## 한 에피소드에서 지킬 약속
 
-- `simulator`만 [desk_v0.xml](../scenes/desk_v0.xml)의 시뮬레이션 데이터(`MjData`)를 가지고 `mj_step`을 부릅니다.
+- `simulator`만 [Scene](scene.md)의 시뮬레이션 데이터(`MjData`)를 가지고 `mj_step`을 부릅니다.
   - `reset`은 에피소드를 시작할 때만 부릅니다. 재촬영할 때는 빈손으로 대기 자세로 돌아갑니다.
 
 - `advance`는 한 제어 주기(잠정 0.02초)를 물리 스텝(0.005초) 네 번으로 나눕니다.

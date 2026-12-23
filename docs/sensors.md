@@ -23,7 +23,7 @@
 - F-03과 F-06은 관절각으로 목표 도착을 확인합니다.
 - 운반 중 물건을 놓쳤는지 확인할 때도 F-04의 집기 판별이 필요합니다.
 
-[SO-101 원본](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)에는 손가락 접촉 센서가 없습니다. 이 모델은 회전 관절마다 기어비 1인 구동기 하나가 연결됩니다.
+[SO-101 모델](../models/robotstudio_so101/so101.xml)에는 손가락 접촉 센서가 없습니다. 이 모델은 회전 관절마다 기어비 1인 구동기 하나가 연결됩니다.
 
 따라서 `data.actuator_force`는 관절에 가한 구동기 토크입니다. 이 값만으로 손가락의 접촉력(N)을 알 수 없습니다.
 
@@ -76,10 +76,9 @@ XML의 960×720은 화면 밖에서 그림을 그릴 버퍼 크기입니다. 검
 
 ## 다시 확인하기
 
-저장소 루트에서 실행합니다. 첫 명령은 SO-101을 준비합니다.
+저장소 루트에서 실행합니다.
 
 ```sh
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_sensors.py
 ```
 

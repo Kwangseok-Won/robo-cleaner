@@ -1,10 +1,10 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.13 · 파일 scenes/desk_v0.xml
+D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.14 · 파일 scenes/desk_v0.xml
 
 양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다.
 
-6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 10일차에는 위 카메라를 깊이가 없는 일반 카메라로 바꿨습니다. Scene 파일, 고정 배치와 Scene을 그린 두 그림은 그대로입니다.
+6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 10일차에는 위 카메라를 깊이가 없는 일반 카메라로 바꾸고, Scene 파일에서 로봇을 떼어 `models/`로 옮겼습니다. 고정 배치와 Scene을 그린 두 그림은 그대로입니다.
 
 Scene 파일의 길이는 m, 질량은 kg입니다.
 
@@ -17,7 +17,7 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
 
 | 항목 | 내용 |
 | --- | --- |
-| 로봇 모델 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)(`robotstudio_so101`의 `so101.xml`).<br />관절 5개와 집게 1개입니다.<br />Scene 파일은 모델의 사본을 담지 않고 경로로 붙여 읽습니다 |
+| 로봇 모델 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)(`robotstudio_so101`의 `so101.xml`).<br />관절 5개와 집게 1개입니다.<br />모델은 `models/`에 있고, Scene 파일에는 로봇을 붙일 자리 `arm_mount`만 있습니다 |
 | 작업 물체 | 각 0.1kg<br />빨강 2개: 6 × 4 × 4cm<br />초록 2개: 5 × 3.5 × 5cm<br />파랑 1개: 5 × 5 × 3cm<br /> 빨강과 초록은 정리할 물건이고,<br />파랑은 정리 규칙에 없는 물건입니다 |
 | 고정물 | 책상(윗면 높이 0.40m, 90 × 100cm)<br />정리 수납장 2개(안쪽 11 × 11cm, 벽 높이 3cm, 바닥판 두께 0.5cm, 빨강용과 초록용) |
 | 센서 | 위 카메라 `top`(일반 컬러, 책상을 수직으로 내려다봄)<br />손목 카메라 `wrist_cam`(모델의 것, 쓸지 정하지 않음)<br />관절의 각도와 속도<br />구동기의 토크(torque).<br />손가락 접촉 센서는 없습니다 |
@@ -37,22 +37,20 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
   - 촬영할 때는 빈손으로 대기 자세에 돌아옵니다.
   - [센서 설계](sensors.md)에서 준비 자세와 대기 자세의 가림을 비교했습니다.
 
-## 모델 받기
+## 로봇과 Scene을 합치기
 
-6일차 교안의 `models/`에 해당하는 외부 모델은 `.menagerie/models/`에 받습니다.
+10일차 교안 10쪽에 따라 로봇과 작업 환경을 따로 두고 코드에서 합칩니다.
 
-- [설치 코드](../scripts/fetch_model.py)가 모델 버전과 파일을 확인한 뒤 `robotstudio_so101`을 해당 버전의 폴더에 연결합니다.
-- [Scene XML](../scenes/desk_v0.xml)은 항상 `../.menagerie/models/robotstudio_so101/so101.xml`을 읽습니다.
-- 내려받은 모델과 폴더 연결은 커밋하지 않습니다.
+| 무엇 | 어디 |
+| --- | --- |
+| 로봇의 모양, 관절, 구동기 | [`models/robotstudio_so101/`](../models/README.md) |
+| 책상, 블록, 수납장, 카메라와 `arm_mount` | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) |
+| 시작 자세 `standby`와 `ready`의 관절각 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)의 `posture_rad` |
+| 셋을 합치는 `load_model()` | [`src/robo_cleaner/io/sim.py`](../src/robo_cleaner/io/sim.py), [명세](spec/sim.md) |
 
-처음 설치하거나 모델 버전을 바꾼 뒤 아래 명령을 실행합니다.
-
-- 기존에 모델을 받은 경우에도 한 번 실행하면 다운로드 없이 폴더를 연결합니다.
-- Windows에서 저장소를 옮긴 경우에도 다시 실행합니다.
-
-```bash
-uv run --locked python scripts/fetch_model.py
-```
+- 검사와 실험은 모두 `load_model()`로 읽습니다. Scene 파일만 열면 로봇이 없는 책상이 나옵니다.
+- `arm_mount`는 Scene 파일에서 다른 물체보다 앞에 둡니다. 그래야 팔의 관절 여섯 개가 `qpos`의 맨 앞에 옵니다.
+- 전에 받아 둔 `.menagerie/` 폴더는 이제 쓰지 않습니다. 지워도 됩니다.
 
 ## 확인 코드 기대값
 
@@ -62,7 +60,7 @@ MuJoCo 상자의 size는 반크기입니다
 
 6 × 4 × 4cm 블록은 `size="0.03 0.02 0.02"`입니다.
 
-4일차 교안 15쪽의 확인 코드를 이 Scene에 맞게 고치면 출력은 `5 0.5`입니다.
+4일차 교안 15쪽의 확인 코드를 이 Scene에 맞게 고치면 출력은 `5 0.5`입니다. 블록만 세므로 로봇이 없는 Scene 파일을 그대로 읽습니다.
 
 ```python
 import mujoco
@@ -82,8 +80,10 @@ print(len(blocks), round(sum(m.body(n).mass[0] for n in blocks), 3))
 
 첫째는 준비 자세(`ready`)이고 둘째는 대기 자세(`standby`)입니다.
 
+로봇이 있는 Scene을 뷰어로 열 때는 아래 명령을 실행합니다.
+
 ```bash
-uv run python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
+uv run --locked python scripts/view_scene.py
 ```
 
 ## Scene을 고칠 때의 요청문
@@ -95,7 +95,7 @@ Scene을 에이전트에게 맡길 때는 이 구성표를 그대로 줍니다(4
 ```text
 [맥락] docs/scene.md 와 scenes/desk_v0.xml 을 먼저 읽어.
 [할 일] docs/scene.md 구성표대로 연필꽂이 1개를 scenes/desk_v0.xml 에 넣어.
-[조건] 이름은 pen_holder, 단위는 m·kg. 다른 물체의 이름과 위치는 바꾸지 마. 팔을 붙이는 줄(model, attach)과 option 줄도 바꾸지 마.
+[조건] 이름은 pen_holder, 단위는 m·kg. 다른 물체의 이름과 위치는 바꾸지 마. 팔을 붙이는 자리(arm_mount)와 option 줄도 바꾸지 마.
 [완료 기준] uv run python scripts/check_scene.py 가 '5 0.5'를 출력하고 모든 줄이 PASS.
 ```
 
