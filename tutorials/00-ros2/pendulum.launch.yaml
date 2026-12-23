@@ -1,0 +1,43 @@
+# Start the programs of lesson 7 with one command, from the repository root:
+#
+#   ros2 launch tutorials/00-ros2/pendulum.launch.yaml
+#
+# Add rviz:=true to open RViz2 as well.
+launch:
+  - arg:
+      name: rviz
+      default: "false"
+      description: true opens RViz2 as well
+
+  # The window. With rviz:=true but no RViz2, launch stops here, before anything runs.
+  - node:
+      pkg: rviz2
+      exec: rviz2
+      args: -d tutorials/07-rviz/pendulum.rviz
+      if: $(var rviz)
+      param:
+        - name: use_sim_time
+          value: true
+
+  # The bar.
+  - executable:
+      name: simulator
+      cmd: python3 tutorials/00-ros2/simulator.py
+      output: screen
+
+  # The controller. -p sets a parameter at the start.
+  - executable:
+      name: controller
+      cmd: python3 tutorials/00-ros2/controller.py --ros-args -p kd:=0.08 -p gravity:=0.2943
+      output: screen
+
+  # Turns the angle into the places of all parts, sent on /tf and /tf_static.
+  - node:
+      pkg: robot_state_publisher
+      exec: robot_state_publisher
+      param:
+        - name: robot_description
+          value: $(file-content tutorials/07-rviz/pendulum.urdf)
+          type: str
+        - name: use_sim_time
+          value: true

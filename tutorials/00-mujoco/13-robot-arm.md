@@ -341,5 +341,6 @@ uv run --locked python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
 | 사진 속 블록은 책상 어디에 있을까요? | [05 선택 실습 · 카메라](../05-camera/README.md) | `fovy`는 카메라가 위아래로 보는 각도이고, `compiler`와 관계없이 도 단위입니다. `tan`은 사인을 코사인으로 나눈 값입니다. |
 | 같은 책상 여러 개를 한꺼번에 계산하려면? | [02 · MJWarp와 CUDA](../02-warp/README.md) | 여기서 **월드**는 시뮬레이션 하나를 통째로 가리킵니다. |
 | 로봇에게 과제를 주고 점수를 매기려면? | [03 · Gymnasium](../03-gymnasium/README.md) | `seed`는 무작위로 뽑는 수를 매번 똑같게 만드는 번호입니다. |
+| 토크를 정하는 프로그램을 MuJoCo와 따로 실행하려면? | [00 · ROS 2 처음부터](../00-ros2/README.md) | ROS 2를 설치한 Ubuntu나 저장소의 Docker 이미지에서 실행합니다. |
 
 마지막으로 하나를 예상해 보세요. 어깨와 팔꿈치를 돌려 손끝을 책상의 한 점에 대는 방법은 하나뿐일까요? 답은 [두 관절 로봇팔](../01-control/README.md)의 3절에 있습니다.

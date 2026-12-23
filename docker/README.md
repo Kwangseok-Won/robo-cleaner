@@ -91,6 +91,7 @@ bash scripts/docker.sh sh tutorials/check.sh
 - 이미지에는 uv 프로젝트 세 개의 가상 환경이 따로 들어 있습니다. 프로젝트와 버전은 [자습서의 표](../tutorials/README.md#다음-장-준비)와 같습니다. [uv 실행 파일](uv)이 `--project`와 `--directory` 값 또는 현재 디렉터리에서 가장 가까운 `pyproject.toml`을 보고 환경을 고릅니다. `uv run tutorials/02-warp/batch.py`처럼 스크립트 경로로 실행하면 스크립트가 있는 디렉터리부터 찾습니다. 프로젝트 밖에서는 uv의 기본 동작을 그대로 둡니다. 환경은 이미지에 준비되어 있으므로 자습서 준비 단계의 `uv sync`는 건너뜁니다.
 - `tutorials/` 환경의 Python 3.14는 uv가 따로 내려받은 것입니다. ROS가 쓰는 Ubuntu의 Python 3.14와 섞이지 않습니다.
 - 전체 검사는 4코어 가상 머신에서 1분에서 1분 30초쯤 걸렸습니다. 대부분은 2장에서 Warp가 CPU용 커널(kernel)을 컴파일하는 시간입니다. 컴파일 결과는 컨테이너의 홈 디렉터리에 저장되고 컨테이너와 함께 사라집니다. 2장을 여러 번 실행할 때는 셸을 열어 둔 채 반복합니다. 같은 셸에서 2장을 다시 실행하면 약 4초가 걸렸습니다.
+- [ROS 2 입문 과정](../tutorials/00-ros2/README.md)은 5단원의 액션과 7단원의 RViz2 창을 빼고 컨테이너에서 실행할 수 있습니다. `bash scripts/docker.sh bash tutorials/00-ros2/run.sh --check`의 마지막 줄이 `PASS nodes`이면 통과입니다.
 - 6–8장의 Gazebo와 RViz2는 이미지에 없습니다. [ROS 2 환경 준비](../tutorials/ros2.md)를 따르세요.
 - GPU와 CUDA는 검증 범위에 포함되지 않습니다. 실행 스크립트가 GPU를 컨테이너에 전달하지 않으므로 `sh tutorials/check.sh cuda`는 오류로 끝납니다. GPU 실습은 [2장의 안내](../tutorials/02-warp/README.md)대로 Docker 밖에서 진행합니다.
 - 저장소를 연결하지 않고 이미지에 포함된 코드로 확인하려면 `docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh`를 실행합니다.
