@@ -1,32 +1,25 @@
 <!--
-  Scene v0 of the robo-cleaner project (step 1: an arm that tidies a desk).
+  Scene v0 of the robo-cleaner project (step 1: an arm that tidies a desk). docs/scene.md is the
+  table that this file follows.
 
-  What it holds (docs/scene.md is the table this file follows):
-    - a desk whose top is at z = 0.40
-    - the SO-101 arm of MuJoCo Menagerie (robotstudio_so101, entry so101.xml), attached at the
-      arm_mount frame. This file holds no copy of the model. It reads the model from the folder
-      .menagerie/ that scripts/fetch_model.py fills (uv run python scripts/fetch_model.py)
+  This file holds the workplace without a robot:
+    - a desk whose top is at z = 0.40, and arm_mount, the place of the arm on it
     - five blocks of 0.1 kg (two red, two green, one blue) and two open bins fixed to the desk
-    - a camera looking straight down (top) and a camera for screenshots (overview). The arm brings
-      its own camera (wrist_cam)
+    - a camera looking straight down (top) and a camera for screenshots (overview)
 
-  Names that come from the arm model (the prefix is empty, so they are the names Menagerie uses):
+  load_model() in src/robo_cleaner/io/sim.py puts the SO-101 of models/robotstudio_so101 on
+  arm_mount and adds the start postures standby and ready of config/robo_cleaner.toml. On its own
+  this file shows the desk without the arm. scripts/view_scene.py shows both.
+
+  Names that come with the arm (the code adds no prefix, so they are the names Menagerie uses):
     joints and actuators  shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper
     site                  gripperframe (between the jaws), baseframe
     camera                wrist_cam
-  Loading prints one warning about the empty prefix. It concerns saving the model, not running it.
-
-  What was run on 2026-12-01 (MuJoCo 4.0.1, mujoco-menagerie 2026.11.4, Python 3.14.10 and 3.15.2, Windows 11):
-    - scripts/check_scene.py: every line passed
-    - scripts/render_scene.py: wrote docs/img/scene_v0.png and docs/img/scene_v0_top.png
-    - in the ROS 2 container of the course (Python 3.14.4, with MuJoCo 3.17.0 and with 4.0.1):
-      scripts/check_scene.py, every line passed
-  What was not run: the viewer (python -m mujoco.viewer).
 
   Units: m, kg, rad, s.
 -->
 <mujoco model="desk_tidy_v0">
-  <!-- The same values as so101.xml of the arm model. An attached model does not bring its options. -->
+  <!-- The same values as so101.xml. The arm does not bring its options into the scene. -->
   <option timestep="0.005" integrator="implicitfast" cone="elliptic" impratio="10" iterations="10" ls_iterations="20"/>
 
   <visual>
@@ -35,7 +28,6 @@
   </visual>
 
   <asset>
-    <model name="so101" file="../.menagerie/models/robotstudio_so101/so101.xml"/>
     <texture type="skybox" builtin="gradient" rgb1="0.95 0.95 1" rgb2="0.6 0.7 0.8" width="256" height="256"/>
     <texture name="grid" type="2d" builtin="checker" rgb1="0.25 0.3 0.35" rgb2="0.75 0.75 0.75" width="256" height="256"/>
     <material name="floor_material" texture="grid" texrepeat="8 8"/>
@@ -58,11 +50,10 @@
     <geom name="floor" type="plane" size="2 2 0.1" material="floor_material"/>
     <geom name="desk" type="box" pos="0.35 0 0.2" size="0.45 0.5 0.2" rgba="0.75 0.6 0.45 1"/>
 
-    <!-- Arm: the origin of its base body sits on the desk top, as the base sits on the floor in the
-         model's own scene.xml. The pan axis is 0.0388 in front of that origin. -->
-    <frame name="arm_mount" pos="0 0 0.4">
-      <attach model="so101" body="base" prefix=""/>
-    </frame>
+    <!-- The arm goes here. The origin of its base sits on the desk top, as it sits on the floor in
+         the model's own scene.xml. The pan axis is 0.0388 in front of that origin.
+         Keep this body before all others: the joints of the arm must come first in qpos. -->
+    <body name="arm_mount" pos="0 0 0.4"/>
 
     <!-- Bins: a floor plate and four walls, fixed to the desk. Inside 0.11 x 0.11, wall height 0.03. -->
     <body name="bin_red" pos="0.07 -0.17 0.4" childclass="bin">
@@ -103,26 +94,4 @@
     </body>
   </worldbody>
 
-  <keyframe>
-    <!-- qpos: 6 joints of the arm (pan, lift, elbow, wrist_flex, wrist_roll, gripper), then 5 blocks x (x y z qw qx qy qz).
-         ctrl: the same 6 joints. -->
-    <!-- standby: the arm is folded over its base, gripper up, so that the top camera sees the blocks and the bins. -->
-    <key name="standby"
-         qpos="0 -1.74 1.57 -1.65 1.57 0
-               0.185 0.165 0.42 0.9914449 0 0 0.1305262
-               0.165 0.055 0.425 0.9659258 0 0 -0.2588190
-               0.165 -0.055 0.42 0.8660254 0 0 0.5
-               0.185 -0.165 0.425 0.7071068 0 0 0.7071068
-               0.26 0 0.415 0.9848078 0 0 0.1736482"
-         ctrl="0 -1.74 1.57 -1.65 1.57 0"/>
-    <!-- ready: jaws pointing down and open, gripper frame 0.065 above the desk, 0.18 in front of the pan axis. -->
-    <key name="ready"
-         qpos="0 -0.22 0.32 1.47 0 1.0
-               0.185 0.165 0.42 0.9914449 0 0 0.1305262
-               0.165 0.055 0.425 0.9659258 0 0 -0.2588190
-               0.165 -0.055 0.42 0.8660254 0 0 0.5
-               0.185 -0.165 0.425 0.7071068 0 0 0.7071068
-               0.26 0 0.415 0.9848078 0 0 0.1736482"
-         ctrl="0 -0.22 0.32 1.47 0 1.0"/>
-  </keyframe>
 </mujoco>

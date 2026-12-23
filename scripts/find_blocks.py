@@ -9,8 +9,7 @@ their exposure, joint readings and joint commands:
               places blocks and bins at random, and keeps the truth for the check.
   Controller  the functions below it. They get the arm model on its own (so101.xml), the
               pictures, the exact intrinsics (a real camera needs a lens calibration for
-              them) and the joint readings. They never get the scene. Only the path of
-              so101.xml comes from its file.
+              them) and the joint readings. They never get the scene.
 
 The controller finds the camera with printed markers, in two steps:
 
@@ -44,7 +43,7 @@ one what lies in the sun. scripts/compare_lights.py tries this in many kinds of 
 Not everything red is a red block. Every block and every bin gets a confidence: how well
 the known size fits its outline. scripts/compare_things.py tries other things.
 
-Usage (from the repository root, after scripts/fetch_model.py):
+Usage (from the repository root):
     uv run --locked python scripts/find_blocks.py
     uv run --locked python scripts/find_blocks.py --layouts 20 --bump --tag 4x4
 It draws pictures, so it needs a graphics context. On Linux without a screen, set
@@ -59,7 +58,8 @@ from itertools import permutations
 import cv2
 import mujoco as mj
 import numpy as np
-from check_scene import DEFAULT_SCENE, arm_file
+
+from robo_cleaner.io.sim import ARM, load_spec
 
 VIEW = "top"
 WIDTH, HEIGHT = 640, 480
@@ -224,7 +224,7 @@ def to_vector(pose) -> np.ndarray:
 @cache
 def scene_file() -> mj.MjSpec:
     """The scene as it is written. Every World changes its own copy."""
-    return mj.MjSpec.from_file(str(DEFAULT_SCENE))
+    return load_spec()
 
 
 def camera_pose(data, view=VIEW) -> np.ndarray:
@@ -344,12 +344,8 @@ class World:
             body.pos = [*spot, body.pos[2]]
         for name, (x, y, yaw) in layout.items():
             turn = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
-            body, start = spec.body(name), 6 + 7 * BLOCKS.index(name)
+            body = spec.body(name)
             body.pos, body.quat = [x, y, body.pos[2]], turn
-            for key in spec.keys:
-                qpos = np.array(key.qpos)
-                qpos[start : start + 2], qpos[start + 3 : start + 7] = (x, y), turn
-                key.qpos = qpos
         for number, spot, turn in zip(DESK_TAGS, spots, turns, strict=True):
             print_marker(spec, f"desk{number}", TAGS[tag], number, 1.25)
             half = DESK_MARK * 1.25 / 2
@@ -538,7 +534,7 @@ def arm_model(ready=None) -> mj.MjModel:
 
     Ready is the posture from which scripts/pick_poc.py starts to solve a waypoint.
     """
-    spec = mj.MjSpec.from_file(str(arm_file(DEFAULT_SCENE)))
+    spec = mj.MjSpec.from_file(str(ARM))
     if ready is not None:
         spec.add_key(name="ready", qpos=ready, ctrl=ready)
     base = spec.body("base")

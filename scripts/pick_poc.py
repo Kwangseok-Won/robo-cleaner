@@ -8,8 +8,10 @@ come from the camera.
 
 import mujoco as mj
 import numpy as np
-from check_scene import ARM_JOINTS, DEFAULT_SCENE, GRIPPER_JOINT
+from check_scene import ARM_JOINTS, GRIPPER_JOINT
 from check_scene import GRIPPER_SITE as TIP
+
+from robo_cleaner.io.sim import load_model
 
 BLOCK = "block_red_1"
 JAWS = {"gripper", "moving_jaw_so101_v1"}
@@ -256,7 +258,7 @@ def execute(model, data, targets, name=BLOCK):
 
 
 def main():
-    model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
+    model = load_model()
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
     mj.mj_forward(model, data)

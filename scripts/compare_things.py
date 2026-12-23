@@ -12,7 +12,7 @@ cannot hide, so the report counts these places apart. A sticky note with the col
 a bin floor shows whether paper is taken for a bin. No thing stands inside another one.
 The robot gets the exact camera pose here, so the numbers belong to the outlines alone.
 
-Usage (from the repository root, after scripts/fetch_model.py):
+Usage (from the repository root):
     uv run --locked python scripts/compare_things.py
     uv run --locked python scripts/compare_things.py --layouts 10
 It draws pictures, so it needs a graphics context (see scripts/find_blocks.py).

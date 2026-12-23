@@ -33,13 +33,12 @@ MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/muj
 
 ## 처음 한 번
 
-[uv](https://docs.astral.sh/uv/)로 모델을 받고 한 블록 집기 실험을 실행합니다.
+[uv](https://docs.astral.sh/uv/)로 실행 환경을 만들고 한 블록 집기 실험을 실행합니다. 로봇 모델은 [저장소에 들어 있습니다](models/README.md).
 
 ```bash
 git clone https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/pick_by_camera.py
@@ -55,7 +54,7 @@ uv run --locked python scripts/pick_by_camera.py
 <summary>Scene을 열거나 그림으로 저장하기</summary>
 
 ```bash
-uv run --locked python -m mujoco.viewer --mjcf=scenes/desk_v0.xml
+uv run --locked python scripts/view_scene.py
 uv run --locked python scripts/render_scene.py --out overview.png
 uv run --locked python scripts/render_scene.py --key standby --camera top --width 640 --height 480 --out top.png
 ```
@@ -86,7 +85,7 @@ bash scripts/docker.sh
 <details>
 <summary>개발 환경과 부분 실험</summary>
 
-Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 Scene 검사 31개가 통과했습니다.
+로봇을 Scene 파일에서 떼기 전에 Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 Scene 검사 31개가 통과했습니다. 뗀 뒤에는 Linux, CPython 3.15.3에서 통과했습니다.
 
 [개발 환경 명세](docs/env.md)와 [패키지 설정](pyproject.toml)에서 버전을 확인할 수 있습니다.
 
@@ -113,7 +112,7 @@ uv run --locked ruff check .
 
 ## 문서와 일차
 
-[산출물 목록](docs/register.md)에서 문서별 버전을, [개발 기록](docs/dev_log.md)에서 설계가 바뀐 이유를 확인할 수 있습니다.
+처음이라면 [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)부터 봅니다. [산출물 목록](docs/register.md)에서 문서별 버전을, [개발 기록](docs/dev_log.md)에서 설계가 바뀐 이유를 확인할 수 있습니다.
 
 | 일차 | 주제 | 자료 |
 | --- | --- | --- |
@@ -122,11 +121,11 @@ uv run --locked ruff check .
 | 3 | 성공 기준 | [요구사항](docs/requirements.md) · [판정 함수](src/robo_cleaner/logging/judge.py) · [판정 테스트](tests/unit/test_judge.py) |
 | 4 | Scene과 구조 | [구성표](docs/scene.md) · [XML](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
 | 5 | 기능과 개념 | [기능 분해](docs/functions.md) · [블록도](docs/img/function_blocks.svg) · [개념 설계](docs/concept.md) · [개발 환경](docs/env.md) |
-| 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [모델 받기](docs/scene.md#모델-받기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
+| 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [로봇과 Scene](docs/scene.md#로봇과-scene을-합치기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
 | 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
-| 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [설정 숫자](config/robo_cleaner.toml) · [명세 양식](docs/spec/_template.md)<br />[카메라로 위치 구하기](docs/vision.md) · [로드맵](docs/roadmap.md) |
+| 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [로드맵](docs/roadmap.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
@@ -137,18 +136,17 @@ uv run --locked ruff check .
 
 | 폴더 | 내용 |
 | --- | --- |
-| [src/robo_cleaner/](src/robo_cleaner/) | 감지·판단·행동·안전·기록·연결 여섯 층.<br />지금은 판정 함수만 있습니다 |
-| [config/](config/) · [models/](models/) · [scenes/](scenes/) | 설정 숫자, 로봇 모델의 자리, Scene XML |
-| [tests/](tests/) | 단위·전이·통합·시스템 테스트.<br />지금은 단위 테스트 U-01과 설치·동기화 도구의 테스트가 있습니다 |
-| [scripts/](scripts/) | 부분 실험과 설치 코드 |
+| [src/robo_cleaner/](src/robo_cleaner/) | 감지·판단·행동·안전·기록·연결 여섯 층.<br />어떤 파일이 있는지는 [구조 대응표](docs/structure.md)에 있습니다 |
+| [config/](config/) · [models/](models/) · [scenes/](scenes/) | 설정 숫자, 로봇 모델, 로봇이 없는 Scene XML |
+| [tests/](tests/) | 단위·전이·통합·시스템 테스트와 동기화 도구의 테스트 |
+| [scripts/](scripts/) | 부분 실험과 동기화 도구 |
 | [docs/](docs/) · [docs/spec/](docs/spec/) · [docs/img/](docs/img/) | 설계 문서, 코드 명세, 실험 그림 |
 | [static/](static/) | 교안에서 참고한 그림 |
-| [logs/](logs/) · [results/](results/) | 05 스테이지부터 실행할 때 남길 기록 |
+| [logs/](logs/) · [results/](results/) | 실행할 때 생기는 기록. git에는 올리지 않습니다 |
 
 - 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다.
   - 과정의 개발 환경 표는 확인이 필요합니다.
-- 6일차 외부 모델은 [설치 코드](scripts/fetch_model.py)로 `.menagerie/models/`에 받습니다.
-  - 이 제출 방식은 과정에 확인해야 합니다.
+- 4일차부터 내려받아 쓰던 로봇 모델은 10일차 교안 10쪽에 따라 [`models/`](models/README.md)에 뒀습니다.
 - 7일차에는 4일차의 XML과 배치를 유지하고 Scene 구성표에 구동과 촬영 조건을 추가했습니다.
 - 9일차 모듈과 일정은 개발 계획입니다.
 - [로드맵](docs/roadmap.md)은 교안이 요구하지 않는 문서입니다.

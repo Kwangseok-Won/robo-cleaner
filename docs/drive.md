@@ -12,15 +12,14 @@
 
 ## 어깨가 블록 하나를 버틸 수 있나
 
-저장소 루트에서 실행합니다. 모델을 이미 받았다면 첫 줄은 파일을 검증합니다.
+저장소 루트에서 실행합니다.
 
 ```sh
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/pick_poc.py
 ```
 
-[Scene](../scenes/desk_v0.xml)에 붙인 [SO-101 모델](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다.
+[Scene](scene.md)에 붙인 [SO-101 모델](../models/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다.
 
 - 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다.
 - [D06의 ⑤와 ⑦](architecture.md#인터페이스-표)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.

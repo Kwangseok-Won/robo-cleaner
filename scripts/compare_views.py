@@ -14,7 +14,7 @@ for less and less knowledge about the blocks:
 The first four use the camera above the desk (top). The front camera is a trial: it is
 not in the scene file, and nobody has decided to buy a second camera.
 
-Usage (from the repository root, after scripts/fetch_model.py):
+Usage (from the repository root):
     uv run --locked python scripts/compare_views.py
     uv run --locked python scripts/compare_views.py --layouts 20
 It draws pictures, so it needs a graphics context (see scripts/find_blocks.py).

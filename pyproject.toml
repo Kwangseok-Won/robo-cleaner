@@ -1,15 +1,15 @@
 [project]
 name = "robo-cleaner"
 version = "0.1.0"
-description = "Add your description here"
+description = "A robot arm that tidies a desk in MuJoCo"
 readme = "README.md"
 requires-python = ">=3.15"
 authors = [{ name = "Kwangseok-Won", email = "kngskwon@gmail.com" }]
+# Exact versions: the results in docs/ depend on them.
 dependencies = [
-  "mujoco>=4.1.0",
-  "mujoco-menagerie>=2026.11.4",
-  "numpy>=2.5.5",
-  "opencv-python-headless>=5.1.0.95",
+  "mujoco==4.1.0",
+  "numpy==2.5.5",
+  "opencv-python-headless==5.1.0.95",
 ]
 
 [project.scripts]
@@ -29,6 +29,8 @@ build-backend = "uv_build"
 # tests/unit/test_judge.py, which only people edit, imports the module by its bare name: from judge import ...
 pythonpath = ["src/robo_cleaner/logging"]
 testpaths = ["tests"]
+# io/sim.py turns this warning off, but pytest sets its own filters.
+filterwarnings = ["ignore:Attaching a spec with an empty prefix"]
 
 [tool.ty.environment]
 # The same folder for the type checker that .vscode/extensions.json recommends.

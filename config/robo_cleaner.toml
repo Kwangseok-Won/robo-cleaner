@@ -1,5 +1,5 @@
 # Numbers that the design documents give the controller, one table per layer (docs/structure.md).
-# Nothing reads this file yet. src/robo_cleaner/config.py will, once its spec is approved.
+# src/robo_cleaner/config.py reads them. The end of a key names its unit: _m, _s, _rad, _deg, _px.
 #
 # The documents decide these values: to change one, change its document as well.
 # "tentative" marks what the document itself calls provisional or a candidate.
@@ -10,6 +10,7 @@
 # candidate stands here.
 
 control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
+episode_limit_s = 120.0  # R-03. fsm.py stops there, judge.py fails an episode that took longer
 desk_top_m = 0.400  # top of the desk in world coordinates. perception.py and arm.py. docs/scene.md
 bin_inside_m = 0.110  # inner side of a bin. perception.py, fsm.py, arm.py and episode_judge.py. docs/scene.md
 bin_wall_height_m = 0.030  # top of its walls above the desk. perception.py and arm.py. docs/scene.md
@@ -22,9 +23,15 @@ red = [0.060, 0.040, 0.040]
 green = [0.050, 0.035, 0.050]
 blue = [0.050, 0.050, 0.030]
 
+[posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them.
+# docs/drive.md and docs/sensors.md hold results that were measured in these two.
+standby = [0.0, -1.74, 1.57, -1.65, 1.57, 0.0]  # folded over the base, for every picture. arm.py
+ready = [0.0, -0.22, 0.32, 1.47, 0.0, 1.0]  # jaws open, pointing down, 0.065 m above the desk
+
 [io]  # sim.py
 image_width_px = 640  # docs/sensors.md, first candidate, tentative
 image_height_px = 480  # as above
+resend_period_s = 0.5  # wall clock, while no valid command comes. S-03 in docs/risk.md, tentative
 
 [io.random_layout]  # where reset() may put the blocks. docs/scene.md, tentative
 radius_min_m = 0.130  # from the shoulder_pan axis to the centre of a block
@@ -40,7 +47,6 @@ desk_markers_min = 2  # with fewer of them in view there is no camera pose
 
 [decision]  # fsm.py
 confidence_min = 0.8  # below it, a thing or a bin is left alone. docs/vision.md, tentative
-episode_limit_s = 120.0  # R-03. logging/judge.py holds the same limit for the verdict
 attempts_per_object = 2  # R-04: the first try and one retry
 finish_resends = 1  # docs/architecture.md, tentative
 
@@ -55,8 +61,6 @@ check = 3.0
 [control]  # arm.py. docs/behavior.md
 reach_check_height_m = 0.465  # fingertip height at which each candidate is checked
 reach_margin_m = 0.020  # checked this far inside and outside the goal radius as well, tentative
-# Posture for every picture, shoulder_pan to gripper. Same as the key standby of scenes/desk_v0.xml.
-standby_rad = [0.0, -1.74, 1.57, -1.65, 1.57, 0.0]
 
 [safety]  # safety.py
 # in_workspace: the fingertip (site gripperframe) in world coordinates. R-05, tentative.
@@ -70,9 +74,10 @@ x_max_m = 0.80
 y_min_m = -0.50
 y_max_m = 0.50
 # watchdog: wall-clock time without a valid command. S-03 in docs/risk.md, tentative.
-resend_period_s = 0.5
 stop_after_s = 2.0
 
-[logging]  # episode_judge.py
+[logging]  # judge.py and episode_judge.py
+correct_min = 3  # R-01: of the 4 objects, in the bin of their kind
+dropped_max = 0  # R-02
 drop_height_m = 0.40  # a block whose centre goes below this has fallen off the desk. T-03
 blue_shift_max_m = 0.005  # between the first and the last centre of the blue block. R-07

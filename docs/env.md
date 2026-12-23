@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 개발 작성 · 개인 검토 · 상태 작성 · v0.7
+03 Design · 10일차 개정 · 개발 작성 · 개인 검토 · 상태 작성 · v0.8
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -19,8 +19,8 @@
 | 운영 체제 | Windows 11에서 돌려 보았습니다([README의 "처음 한 번"](../README.md#처음-한-번)에 접어 둔 "개발 환경과 부분 실험").<br />Linux에서는 `--locked`를 붙인 [AGENTS.md](../AGENTS.md)의 명령으로 검사합니다 |
 | 파이썬 환경 | uv. Python 3.15입니다(`.python-version`).<br />`pyproject.toml`은 3.15 이상을 적습니다.<br />강의 예제(vol3)의 `pyproject.toml`과 다릅니다. |
 | 시뮬레이터 | MuJoCo 4.1.0입니다(`uv.lock`).<br />ROS 2 Lyrical을 씁니다. |
-| 주요 라이브러리 | numpy 2.5.5, mujoco-menagerie 2026.11.4, opencv-python-headless 5.1.0.95입니다(`uv.lock`).<br />OpenCV는 10일차에 더했습니다. 마커를 읽고 사진에서 물건을 찾는 데 씁니다.<br />matplotlib과 scipy는 프로젝트의 uv 환경에 없습니다.<br />Docker 이미지에서 ROS 2가 쓰는 Python 3.14에는 numpy와 scipy가 들어 있습니다([docker/Dockerfile](../docker/Dockerfile), [docker/README.md](../docker/README.md)).<br />개발 도구는 pytest 9.2.0과 ruff 0.17.6입니다 |
-| 모델 파일 | MJCF. `scenes/desk_v0.xml`이 SO-101 모델(`robotstudio_so101`의 `so101.xml`)을 참조합니다.<br />이 Scene은 MuJoCo 4.1.0에서 검사했습니다(`scripts/check_scene.py`) |
+| 주요 라이브러리 | numpy 2.5.5, opencv-python-headless 5.1.0.95입니다(`uv.lock`).<br />MuJoCo와 이 두 라이브러리는 `pyproject.toml`에도 정확한 버전으로 적습니다(10일차 교안 15쪽). 시뮬레이션의 수치가 버전에 따라 달라질 수 있습니다.<br />OpenCV는 10일차에 더했습니다. 마커를 읽고 사진에서 물건을 찾는 데 씁니다.<br />matplotlib과 scipy는 프로젝트의 uv 환경에 없습니다.<br />Docker 이미지에서 ROS 2가 쓰는 Python 3.14에는 numpy와 scipy가 들어 있습니다([docker/Dockerfile](../docker/Dockerfile), [docker/README.md](../docker/README.md)).<br />개발 도구는 pytest 9.2.0과 ruff 0.17.6입니다 |
+| 모델 파일 | MJCF. SO-101 모델은 [`models/robotstudio_so101/`](../models/README.md)에, 작업 환경은 `scenes/desk_v0.xml`에 있습니다.<br />둘을 합친 Scene은 MuJoCo 4.1.0에서 검사했습니다(`scripts/check_scene.py`) |
 | 코드 작성 | AI 코딩 에이전트. 작업 지침은 [AGENTS.md](../AGENTS.md)에 있습니다 |
 | 저장소 | https://github.com/Kwangseok-Won/robo-cleaner |
 

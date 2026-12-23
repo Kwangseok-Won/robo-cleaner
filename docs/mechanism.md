@@ -10,7 +10,7 @@
 
 ## 어떤 팔과 기준점을 썼나
 
-[Scene](../scenes/desk_v0.xml)은 [Menagerie의 SO-101](https://github.com/google-deepmind/mujoco_menagerie/blob/main/robotstudio_so101/so101.xml)을 고정한 채 사용합니다. 별도 모델을 복사하지 않습니다.
+[Scene](scene.md)에서는 [Menagerie의 SO-101](../models/robotstudio_so101/so101.xml)을 고치지 않고 책상에 고정해 씁니다.
 
 팔의 다섯 관절로 손끝 위치와 방향을 정하고 여섯째 관절로 집게를 여닫습니다.
 
@@ -164,7 +164,6 @@ MuJoCo에서 `mj_forward`를 부른 뒤 각 관절의 월드 좌표 `xanchor`를
 
 ```bash
 uv sync --locked
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py

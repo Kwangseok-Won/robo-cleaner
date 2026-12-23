@@ -5,7 +5,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 10일차까지 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에는 아직 판정 함수만 있고 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -80,17 +80,27 @@ uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S 
 
 [구조 대응표](docs/structure.md)가 파일마다 층과 폴더를 정합니다. 10일차 교안의 표준 구조를 따릅니다.
 
-- 새 모듈은 `src/robo_cleaner/`의 층 폴더에 둡니다. 층을 건너뛰지 않습니다. 감지는 행동을 부르지 않고 판단만 행동을 부릅니다. `mujoco`는 `io/`에서만 가져옵니다. 예외는 [층 규칙](docs/structure.md#층-규칙)에 있습니다.
+- 새 모듈은 `src/robo_cleaner/`의 층 폴더에 둡니다. 층을 건너뛰지 않습니다. 감지는 행동을 부르지 않고 판단만 행동을 부릅니다. `src/`에서 `mujoco`는 `io/`에서만 가져옵니다. 예외는 [층 규칙](docs/structure.md#층-규칙)에 있습니다.
 - 물건, 수납장, 카메라의 위치는 사진에서 구합니다. 제어 쪽 코드는 시뮬레이터의 실제 좌표나 Scene 파일에 적힌 위치를 읽지 않습니다. 팔의 치수와 작업 영역처럼 실물에서도 미리 알 수 있는 값만 모델과 설정 파일에서 읽습니다. [카메라 실험](docs/vision.md)이 본보기입니다.
-- 크기, 속도, 거리, 시간은 `config/robo_cleaner.toml`에서 읽고 코드에 쓰지 않습니다. 값을 바꾸면 근거 문서와 함께 고칩니다.
-- 모듈마다 QA의 테스트, `docs/spec/`의 명세, 사람의 검토, 코드, pytest, 명세로 점검하는 순서를 지킵니다. 명세는 [양식](docs/spec/_template.md)을 복사해 쓰고, 승인받기 전에는 그 모듈의 코드를 쓰지 않습니다.
-- 모듈을 구현하는 동안 `tests/`를 고치지 않습니다. 빠진 테스트는 명세에 적어 QA에게 알립니다.
+- 크기, 속도, 거리, 시간은 `config/robo_cleaner.toml`에 두고 `robo_cleaner.config.load_config()`로 읽습니다. 코드에 쓰지 않습니다. 값을 바꾸면 근거 문서와 함께 고칩니다.
+- 로봇 모델은 `models/<로봇>/`에, 로봇이 없는 작업 환경은 `scenes/`에 둡니다. 둘을 합친 모델은 `robo_cleaner.io.sim.load_model()`로 읽습니다. `scenes/desk_v0.xml`만 열면 로봇이 없습니다. 모델에서 관절과 물체는 번호가 아니라 이름으로 찾습니다.
 - 실행은 `uv run --locked robo-cleaner`로 합니다. `python src/robo_cleaner/run.py`처럼 파일을 직접 실행하면 `logging/` 폴더가 표준 모듈 `logging`을 가립니다. 표준 `logging`을 쓰는 코드나 라이브러리를 가져오는 순간 오류가 납니다.
+
+## 모듈을 만드는 순서
+
+QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기록 순서를 지킵니다. 단계별 설명과 요청문은 [명세 안내](docs/spec/README.md)에 있습니다.
+
+- 요청 하나에 모듈 하나만 다룹니다. 그 모듈의 테스트, 명세와 코드는 한 브랜치에 둡니다. 명세를 요청받으면 명세만 쓰고 코드는 쓰지 않습니다.
+- 명세는 [양식](docs/spec/_template.md)을 복사해 쓰고 상태를 초안으로 둡니다. 승인은 사람이 합니다. 승인받기 전에는 그 모듈의 코드를 쓰지 않습니다. 명세가 설계 문서와 다르면 명세부터 고칩니다.
+- 모듈을 구현하는 동안 `tests/`를 고치지 않습니다. 빠진 테스트는 명세의 "확인할 테스트"에 "없음"으로 적어 QA에게 알립니다.
+- 테스트가 실패하면 까닭부터 설명하고 코드를 고칩니다. 테스트가 명세와 다르면 코드를 거기에 맞추지 않고 QA에게 알립니다.
+- 코드를 낼 때 pytest의 첫 결과와 마지막 결과를 붙이고, 명세의 "점검 결과"에 규칙마다 코드의 어디인지 적습니다. 같은지 다른지는 사람이 대조해 정합니다.
+- 합치기 전에 [개발 기록](docs/dev_log.md)에 모듈마다 테스트, 요청, 첫 결과, 검토에서 본 것, 조치를 한 줄로 적습니다.
 
 ## 변경과 검증
 
 - [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
-- Scene을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), 검사 스크립트와 그림을 함께 대조합니다. `.menagerie/`와 `.venv/`는 각자 아래 명령으로 만듭니다.
+- Scene을 바꾸면 [구성표](docs/scene.md), [XML](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서와 README의 설명은 한국어로 씁니다.
 - 개인 실습은 [자습서 브랜치](https://github.com/Kwangseok-Won/robo-cleaner/tree/tutorials/robot-simulation/tutorials)에서 이어 갑니다. 팀 프로젝트의 `main`에는 실습 파일을 넣지 않습니다.
@@ -100,7 +110,6 @@ uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S 
 uv sync --locked
 uv run --locked pytest -q tests
 uv run --locked ruff check .
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py

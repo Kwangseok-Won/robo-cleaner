@@ -9,8 +9,10 @@ import math
 import mujoco as mj
 import numpy as np
 from check_reach import HOVER, DownwardArm
-from check_scene import DEFAULT_SCENE, GRIPPER_JOINT, GRIPPER_SITE
+from check_scene import GRIPPER_JOINT, GRIPPER_SITE
 from pick_poc import waypoint
+
+from robo_cleaner.io.sim import load_model
 
 
 def probe(arm, radius_mm, *, yaw_deg=None, roll_deg=None):
@@ -45,7 +47,7 @@ def probe(arm, radius_mm, *, yaw_deg=None, roll_deg=None):
         (model.geom_bodyid == model.body("upper_arm").id) & (model.geom_contype != 0)
     )
     gap = min(mj.mj_geomDistance(model, data, g, camera, 1.0, None) for g in upper)
-    root = model.body("base").id
+    root = model.body("base").rootid[0]
     contact = False
     for c in data.contact:
         if c.dist >= 0 or root not in model.body_rootid[model.geom_bodyid[c.geom]]:
@@ -63,7 +65,7 @@ def probe(arm, radius_mm, *, yaw_deg=None, roll_deg=None):
 
 
 def main():
-    arm = DownwardArm(mj.MjModel.from_xml_path(str(DEFAULT_SCENE)))
+    arm = DownwardArm(load_model())
     straight = probe(arm, 130, yaw_deg=0)
     rotated = probe(arm, 130, yaw_deg=60)
     farther = probe(arm, 131, yaw_deg=60)

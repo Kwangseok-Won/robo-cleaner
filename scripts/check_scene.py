@@ -14,32 +14,30 @@ when a line fails.
 After the two numbers it checks
     - the names and the numbers of the arm joints, actuators, sites, cameras and
       keyframes
-    - the arm model files against the digests recorded when they were fetched
+    - the arm model files against the digest of the folder in MuJoCo Menagerie
     - the options, joint ranges, actuator gains and force limits against so101.xml
     - the two bins of the tidying rule and their floor geoms
     - overlap and bounce: from the state the scene file describes and from every
       keyframe, one second of simulated time. A block that moves more than 1 mm or
       a contact other than a block on the desk fails.
 
-The scene reads the arm from the folder .menagerie/. When that folder is missing,
-the script prints a FAIL line and the command that fills the folder
-(scripts/fetch_model.py), and stops.
-Loading prints one warning about an empty prefix on the error stream. It concerns
-saving the model to a file, which this project does not do.
+src/robo_cleaner/io/sim.py puts the arm of models/ into the scene. Loading prints one
+warning about an empty prefix on the error stream. It concerns saving the model to a
+file, which this project does not do.
 """
 
 import hashlib
-import json
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
-import mujoco_menagerie as mm
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SCENE = ROOT / "scenes" / "desk_v0.xml"
+from robo_cleaner.io.sim import ARM, SCENE, load_model
+
+# SHA-256 over the name and the bytes of every file in models/robotstudio_so101, as
+# commit 79a68d43 of MuJoCo Menagerie has them.
+ARM_DIGEST = "8f00b2c907770e62dae57aa27b80338de4f8de1367880babc81be74b3ae184e0"
 
 ARM_JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")
 GRIPPER_JOINT = "gripper"
@@ -73,25 +71,20 @@ OPTION_FIELDS = (
 Result = tuple[bool, str]
 
 
-def arm_file(scene: Path) -> Path:
-    """The arm model file that the scene attaches (asset/model in the scene file)."""
-    element = ET.parse(scene).getroot().find("./asset/model")
-    return (scene.parent / element.get("file")).resolve()
-
-
 def check_arm_files(folder: Path) -> Result:
-    """Compare the arm model files with the digests recorded when they were fetched."""
-    record = json.loads((folder / ".complete").read_text())
-    if record["oid"] != mm.get("robotstudio_so101").oid:
-        return False, "unexpected SO-101 version, run scripts/fetch_model.py again"
-    changed = [
-        name
-        for name, digest in record["files"].items()
-        if not (folder / name).is_file()
-        or hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest
-    ]
-    text = f"arm model {folder.name}: {len(record['files'])} files match their digests"
-    return (not changed, text if not changed else f"{text}: NOT {changed}")
+    """The folder of the arm model must be the one of Menagerie, unchanged."""
+    names = sorted(
+        path.relative_to(folder).as_posix()
+        for path in folder.rglob("*")
+        if path.is_file()
+    )
+    digest = hashlib.sha256()
+    for name in names:
+        digest.update(name.encode() + b"\0" + (folder / name).read_bytes())
+    found = digest.hexdigest()
+    same = found == ARM_DIGEST
+    verdict = "as in Menagerie" if same else f"NOT as in Menagerie, digest {found}"
+    return same, f"arm model {folder.name}: {len(names)} files {verdict}"
 
 
 def check_arm_copy(model: mujoco.MjModel, alone: mujoco.MjModel) -> list[Result]:
@@ -221,16 +214,9 @@ def check_state(
 
 
 def main() -> int:
-    scene = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SCENE
-    arm_xml = arm_file(scene)
-    if not (arm_xml.parent / ".complete").is_file():
-        print(f"FAIL arm model folder {arm_xml.parent.name} is missing or incomplete:")
-        print(
-            "     run  uv run python scripts/fetch_model.py  (needs the network once)"
-        )
-        return 1
+    scene = Path(sys.argv[1]) if len(sys.argv) > 1 else SCENE
     # A syntax error in the scene file stops here with a message.
-    model = mujoco.MjModel.from_xml_path(str(scene))
+    model = load_model(scene)
     blocks = block_names(model)
     masses = [float(model.body(block).mass[0]) for block in blocks]
     print(len(blocks), round(sum(masses), 3))
@@ -251,8 +237,8 @@ def main() -> int:
         (GRIPPER_SITE in sites, f"sites {sites}"),
         (EXPECTED_CAMERAS.issubset(cameras), f"cameras {cameras}"),
         (EXPECTED_KEYFRAMES.issubset(keyframes), f"keyframes {keyframes}"),
-        check_arm_files(arm_xml.parent),
-        *check_arm_copy(model, mujoco.MjModel.from_xml_path(str(arm_xml))),
+        check_arm_files(ARM.parent),
+        *check_arm_copy(model, mujoco.MjModel.from_xml_path(str(ARM))),
         *check_bins(model),
     ]
     desk = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "desk")

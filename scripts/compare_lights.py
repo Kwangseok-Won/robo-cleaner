@@ -15,7 +15,7 @@ the blocks. In the last two, the shade has another colour than the light. There 
 things are left alone. The same happens to a block when the folded arm may hide more
 than a quarter of its outline. The robot would have to look again from another posture.
 
-Usage (from the repository root, after scripts/fetch_model.py):
+Usage (from the repository root):
     uv run --locked python scripts/compare_lights.py
     uv run --locked python scripts/compare_lights.py --layouts 20
 It draws pictures, so it needs a graphics context (see scripts/find_blocks.py).

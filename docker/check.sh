@@ -33,7 +33,6 @@ PY
 uv run --locked robo-cleaner
 uv run --locked pytest -q tests
 uv run --locked ruff check --no-cache .
-uv run --locked python scripts/fetch_model.py
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py

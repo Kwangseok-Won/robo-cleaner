@@ -1,7 +1,7 @@
 """Check 21 independent SO-101 targets in desk_v0.xml, without moving the scene.
 
-Run after scripts/fetch_model.py and scripts/check_scene.py. This checks a
-downward gripper pose on the ready branch, not collisions, paths or grasps.
+Run after scripts/check_scene.py. This checks a downward gripper pose on the ready
+branch, not collisions, paths or grasps.
 """
 
 import math
@@ -9,13 +9,9 @@ from itertools import combinations, product
 
 import mujoco as mj
 import numpy as np
-from check_scene import (
-    ARM_JOINTS,
-    DEFAULT_SCENE,
-    EXPECTED_BINS,
-    EXPECTED_BLOCKS,
-    GRIPPER_SITE,
-)
+from check_scene import ARM_JOINTS, EXPECTED_BINS, EXPECTED_BLOCKS, GRIPPER_SITE
+
+from robo_cleaner.io.sim import load_model
 
 HOVER = 0.465  # World z in m, 65 mm above the desk
 MARGIN = 0.020  # Radial reserve on each side of a target at the hover height
@@ -153,7 +149,7 @@ def check_layout_limits(arm, bins):
 
 
 def main() -> int:
-    model = mj.MjModel.from_xml_path(str(DEFAULT_SCENE))
+    model = load_model()
     arm = DownwardArm(model)
     data = arm.data
     blocks = {name: data.body(name).xpos.copy() for name in sorted(EXPECTED_BLOCKS)}

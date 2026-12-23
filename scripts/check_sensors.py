@@ -1,15 +1,14 @@
 """Check scene v0 camera geometry and joint feedback without a graphics context.
 
-Run after scripts/fetch_model.py. Ray tests use the known scene to assess the
-sensor layout. They do not detect objects in an image or run a task episode.
+Ray tests use the known scene to assess the sensor layout. They do not detect
+objects in an image or run a task episode.
 """
-
-from pathlib import Path
 
 import mujoco as mj
 import numpy as np
 
-SCENE = Path(__file__).resolve().parents[1] / "scenes" / "desk_v0.xml"
+from robo_cleaner.io.sim import load_model
+
 WIDTH, HEIGHT = 640, 480
 PRINCIPAL = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
 BLOCKS = (
@@ -96,7 +95,7 @@ def check_face(model: mj.MjModel, data: mj.MjData, name: str, focal: float) -> i
 
 
 def main() -> None:
-    model = mj.MjModel.from_xml_path(str(SCENE))
+    model = load_model()
     data = mj.MjData(model)
     focal = focal_length(model)
     print(f"top {WIDTH}x{HEIGHT}, f={focal:.3f} px")
