@@ -1,0 +1,47 @@
+<mujoco model="seesaw">
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="2 2 0.1"
+          material="tiles"/>
+
+    <!-- A plank of 2 m. It turns about its middle. -->
+    <body name="plank" pos="0 0 0.4">
+      <joint name="pivot" type="hinge" axis="0 1 0"
+             range="-0.25 0.25" damping="0.5"/>
+      <geom name="plank" type="box" size="1 0.05 0.01"
+            rgba="0.14 0.39 0.63 1"/>
+
+      <!-- Two boxes, fixed to the plank. The first number of
+           pos says how far from the pivot they are, in m. -->
+      <body name="left" pos="-0.4 0 0">
+        <geom name="left" type="box" size="0.05 0.05 0.05"
+              mass="1" rgba="0.03 0.47 0.42 1"/>
+      </body>
+      <body name="right" pos="0.4 0 0">
+        <geom name="right" type="box" size="0.05 0.05 0.1"
+              mass="2" rgba="0.03 0.47 0.42 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light, first view and the stand. Nothing below changes the motion. -->
+  <statistic center="0 0 0.3" extent="1.65"/>
+  <visual>
+    <global azimuth="90" elevation="-15" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.05 -1" diffuse="0.3 0.3 0.3"/>
+    <body name="stand">
+      <geom type="box" pos="0 0 0.19" size="0.025 0.025 0.19" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" fromto="0 -0.06 0.4  0 0.06 0.4" size="0.018" rgba="0.45 0.52 0.55 1" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>

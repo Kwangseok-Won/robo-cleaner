@@ -2,10 +2,11 @@
 
 코드를 실행하기 전에 결과를 예상해 보고, 출력과 비교하며 혼자 실습합니다.
 
-**공 하나를 떨어뜨리는 실험**에서 출발해 **로봇의 손끝을 목표까지 움직이는 프로그램**을 완성합니다. 이어서 20cm 진자를 MuJoCo에서 제어하고 Gazebo에서 움직인 뒤 RViz2로 자세를 확인합니다. 파이썬의 변수, 함수, 반복문을 읽을 수 있다면 시작할 수 있습니다. 모든 실습은 시뮬레이션에서 진행하며 실제 로봇은 필요 없습니다.
+**공 하나를 떨어뜨리는 실험**에서 출발해 **로봇의 손끝을 목표까지 움직이는 프로그램**을 완성합니다. 이어서 20cm 진자를 MuJoCo에서 제어하고 Gazebo에서 움직인 뒤 RViz2로 자세를 확인합니다. 파이썬의 변수, 함수, 반복문을 읽을 수 있다면 시작할 수 있습니다. **MuJoCo가 처음이라면** [00 · MuJoCo 처음부터](00-mujoco/README.md)로 시작하세요. XML과 물리를 몰라도 따라 할 수 있는 열세 단원입니다. 모든 실습은 시뮬레이션에서 진행하며 실제 로봇은 필요 없습니다.
 
 | 순서 | 실습 질문 | 실행하면서 볼 값 |
 | --- | --- | --- |
+| [00 · MuJoCo 처음부터](00-mujoco/README.md) | 공중에 놓은 공이 왜 떨어지지 않을까요? | Scene 파일, 공의 높이, 관절각과 토크 |
 | [01 · MuJoCo 입문](01-mujoco/README.md) | 공은 낙하하는데 책상 위 블록은 왜 가만히 있을까요? | 물체의 높이와 시뮬레이션 시간 |
 | [01 실습 · 두 관절 로봇팔](01-control/README.md) | 손끝이 목표에 멈추려면 각도와 토크를 어떻게 명령해야 할까요? | 역기구학, 위치 서보와 모터 PID의 시간별 오차 |
 | [02 · MJWarp와 CUDA](02-warp/README.md) | SO-101 책상을 2개, 64개로 늘리면 어떻게 될까요? | 월드 수, 위치 오차, 초당 처리량 |
@@ -43,7 +44,7 @@ git status -sb
 
 1–5장의 CPU 실습은 아래 순서로 준비합니다. Docker를 쓴다면 이 브랜치에서 [이미지를 빌드해 실행하는 방법](../docker/README.md#4-자습서-실행)을 따르세요. 배포 태그 `docker-lyrical-v1`의 이미지는 자습서가 추가되기 전 버전입니다.
 
-1. `uv --version`으로 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 있는지 확인하세요. uv가 파이썬과 패키지를 프로젝트별 폴더에 준비합니다. 첫 설치와 로봇 모델 다운로드에는 인터넷이 필요합니다.
+1. `uv --version`으로 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 있는지 확인하세요. uv가 파이썬과 패키지를 내려받아 준비합니다. 첫 설치와 로봇 모델 다운로드에는 인터넷이 필요합니다.
 2. 아래 명령을 한 줄씩 실행합니다. 첫 줄은 정해진 버전을 설치하고, 둘째 줄은 SO-101을 내려받아 무결성을 검사합니다. 셋째 줄이 첫 실습입니다.
 
 ```sh
@@ -67,7 +68,7 @@ uv sync --project tutorials/04-robotics --locked
 
 | 실습 | uv가 선택하는 디렉터리 | 주요 버전 |
 | --- | --- | --- |
-| 01, 두 관절 제어 실습, 원본 Scene 검사, 05와 카메라 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
+| 00, 01, 두 관절 제어 실습, 원본 Scene 검사, 05와 카메라 | 저장소 루트 | Python 3.15, MuJoCo 4.1.0 |
 | 01의 URDF 변환, 02, 03 | `tutorials/` | Python 3.14, MuJoCo 4.1.0, MJWarp 4.1.0, Warp 1.20.1, Gymnasium 1.4.0, mjcf-to-urdf 0.1.1 |
 | 04 | `tutorials/04-robotics/` | Python 3.13, MuJoCo 3.3.7, Gymnasium 1.4.0, Gymnasium-Robotics 1.4.2 |
 
@@ -79,7 +80,7 @@ uv sync --project tutorials/04-robotics --locked
 sh tutorials/check.sh
 ```
 
-`PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`, `PASS 05`, `PASS camera`가 보이면 CPU 실습이 끝난 것입니다. 1장과 2장, 5장 카메라 실습을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
+`PASS 00`, `PASS 01`, `PASS model`, `PASS control`, `PASS 02`, `PASS 03`, `PASS 04`, `PASS 05`, `PASS camera`가 보이면 CPU 실습이 끝난 것입니다. 0장과 1장, 2장, 5장 카메라 실습을 실행할 때는 스크립트가 SO-101 모델을 확인하고, 없으면 내려받습니다. 특정 장만 다시 확인할 때는 `sh tutorials/check.sh 03`처럼 번호를 붙이세요. **GPU 검사는 별도**입니다. [2장의 장치 조건](02-warp/README.md)을 확인한 뒤 `sh tutorials/check.sh cuda`를 실행하세요. GPU가 없을 때는 오류로 끝납니다.
 
 1–2장의 책상 실습은 이 저장소의 SO-101 Scene을 쓰고 3–4장은 Gymnasium이 제공하는 별도 환경을 사용합니다. 4장의 Fetch 로봇은 오차에 비례해 움직입니다. 이 예제의 성공은 SO-101의 물건 정리 테스트나 강화학습 훈련 결과를 뜻하지 않습니다.
 

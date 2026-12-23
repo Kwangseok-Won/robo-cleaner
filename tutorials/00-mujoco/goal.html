@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>목표까지 남은 각도와 모터의 토크 · MuJoCo 처음부터 11단원</title>
+<style>
+/* Same look as the other pages of this course. Every thing keeps one colour, in the picture and in the sum.
+   Blue: the bar. Rust: the goal, as in strong_motor.xml. Amber: the gap between the two. Teal: the motor. Dark: the weight, as in floor.html. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --bar:#2464a2;--amber:#e6a81a;--amber-edge:#b27c00;--amber-ink:#7a5100}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{color:var(--teal);font-size:15px}
+.dim,small,.note{color:var(--dim)}
+small,.note{font-size:15px;line-height:1.45}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.bench{display:grid;gap:16px}
+.bench{grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+section,figure,details{border-radius:16px;background:#fff;border:1px solid var(--rule);padding:clamp(14px,1.7vw,18px) clamp(14px,1.9vw,20px)}
+figure{grid-row:span 2}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+
+/* The picture. One unit of the drawing is one millimetre, and (0, 0) is the hinge. */
+svg{display:block;overflow:visible;width:100%;max-width:512px;height:auto;max-height:max(300px,100vh - 40px);margin:auto;user-select:none;-webkit-user-select:none}
+svg text{font:600 15px system-ui,sans-serif;fill:var(--dim);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+svg .number{font-size:22px;font-weight:750;fill:var(--ink)}
+#angle{font-size:32px}
+.key{stroke-width:5;stroke-linecap:round}
+.arrow{stroke:#fff;stroke-width:3;stroke-linejoin:round;paint-order:stroke}
+.motor{fill:var(--teal)}
+.weight{fill:var(--ink)}
+#goal-word{fill:var(--rust)}
+#handle,#anywhere{cursor:grab;touch-action:none;outline:none}
+#handle:active{cursor:grabbing}
+#handle:focus-visible #focus{stroke:#0061bd}
+#halo{transform-origin:0 200px;animation:call 1.8s ease-out infinite}
+.used #halo,.used #hint{display:none}
+@keyframes call{from{transform:scale(.6);opacity:1}to{transform:scale(1.3);opacity:0}}
+figcaption{min-height:22px;margin-top:4px}
+
+/* Who sets the torque: the hand or the rule */
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;cursor:pointer}
+button:hover{border-color:var(--teal)}
+.choice{display:grid;grid-template-columns:1fr 1fr;margin:8px 0 10px;padding:3px;border-radius:12px;background:var(--sky)}
+.choice button{min-height:42px;border-color:transparent;background:none}
+.choice button[aria-pressed=true]{background:#fff;border-color:var(--rule);color:var(--teal);box-shadow:0 1px 2px #192f3822}
+.sum{display:grid;grid-template-columns:1.6em 1fr 3.7em 1fr 2.4em 1fr 3.4em 1fr 3.4em;grid-template-rows:20px 25px 18px;margin:4px 0 8px;text-align:center}
+.sum span{display:grid;grid-row:1/-1;grid-template-rows:subgrid;white-space:nowrap}
+.sum small{font-size:14px;line-height:18px}
+.sum i{grid-row:2;font-style:normal;color:var(--dim)}
+.gap{color:var(--amber-ink)}
+.torque{color:var(--teal)}
+.idle{opacity:.55}
+
+/* Sliders */
+label{font-weight:700}
+output{font-weight:750;font-size:21px;line-height:1.4;color:var(--teal)}
+input[type=range]{--thumb:28px;display:block;width:100%;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-moz-range-track{height:4px;border-radius:2px;background:#c3d5d1}
+input::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-12px;border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+input[type=range]:focus-visible{outline:none}
+input:focus-visible::-webkit-slider-thumb{outline:3px solid #0061bd;outline-offset:2px}
+input:focus-visible::-moz-range-thumb{outline:3px solid #0061bd;outline-offset:2px}
+.ticks{position:relative;height:20px;font-size:14px;line-height:20px;color:var(--dim)}
+.ticks span{position:absolute;left:calc(14px + var(--at)*(100% - 28px));transform:translateX(-50%);white-space:nowrap}
+.ticks+.row{margin-top:8px}
+input[type=number]{width:4.6em;height:41px;padding:0 8px;border:1px solid #9fb3b5;border-radius:10px;background:#fff;color:var(--ink);
+  font:inherit;font-weight:700;text-align:center;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{appearance:none}
+.typed{white-space:nowrap}
+.typed input{margin-right:4px;color:var(--teal);font-size:21px;font-weight:750} /* room for the ring of the focus */
+table{width:100%;margin-top:16px;border-collapse:collapse}
+:is(th,td){padding:4px 0;border-top:1px solid var(--rule);text-align:left}
+#empty{padding-top:8px;border-top:1px solid var(--rule)}
+th{border:0;font-size:15px;font-weight:400;color:var(--dim)}
+#command-90{width:100%;margin-top:12px;background:var(--teal);border-color:var(--teal);color:#fff}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:10px 0 10px 40px;border-top:1px solid var(--rule)}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{grid-column:1/-1;color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+.guess{margin:-7px 0;font-weight:400;color:var(--dim);white-space:nowrap}
+.guess input{margin:0 6px}
+.done .guess{margin:0}
+[data-t=command]:not(.done)~[data-t=close] .guess{display:none} /* one question at a time */
+
+/* The command for MuJoCo */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:14px 0 12px;padding:12px 14px;border-radius:10px;background:#17272e;color:#eaf3f1;font:15px/1.7 ui-monospace,Consolas,Menlo,monospace;
+  white-space:pre-wrap}
+pre span{display:block}
+pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
+details .row{align-items:center;gap:8px 20px}
+details button{flex:none}
+
+@media(max-width:860px){
+  main,.bench{gap:14px}
+  .bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  figure{grid-column:1/-1;grid-row:auto}
+}
+@media(max-width:640px){
+  main,.bench{gap:12px}
+  .bench{grid-template-columns:minmax(0,1fr)}
+  .todo li{grid-template-columns:minmax(0,1fr)}
+  .guess{margin:4px 0}
+  details .row{flex-wrap:wrap}
+}
+@media(max-width:640px) and (min-height:600px){ /* phone: the picture stays in view while the sliders are moved */
+  :root{scroll-padding-top:calc(100vw + 20px)}
+  figure{position:sticky;top:0;z-index:2;box-shadow:0 8px 8px -6px #192f3826}
+}
+@media(max-width:480px){svg text{font-size:20px} svg .number{font-size:26px} #angle{font-size:36px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>MuJoCo 처음부터 11단원 · 목표와 제어</strong>
+  <h1>목표에 가까워지면 모터의 토크는 커질까요, 작아질까요?</h1>
+  <p class="dim">모터는 막대를 들어 올리고 무게는 끌어 내립니다. 화살표가 길수록 토크가 큽니다. 먼저 손으로, 그다음 규칙으로 토크를 정해 보세요.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="bench">
+    <figure>
+      <svg id="picture" viewBox="-264 -238 492 488" role="group" aria-label="관절에 매달린 막대와 목표, 모터의 토크와 무게의 토크를 앞에서 본 그림">
+        <!-- the way of the end of the bar, with a tick every 15 degrees -->
+        <path d="M0 200A200 200 0 0 1 0 -200" fill="none" stroke="#bfd3cf" stroke-width="3"/>
+        <g id="ticks" stroke="#9fb3b5" stroke-width="2"></g>
+        <text class="mark" x="0" y="250" text-anchor="middle">0</text>
+        <text class="mark" x="-243" y="5" text-anchor="end">90</text>
+        <text x="10" y="-203">180</text>
+        <!-- the gap between bar and goal, how far the bar has been, the goal -->
+        <path id="fan" fill="var(--amber)" fill-opacity=".2"/>
+        <path id="beyond" fill="none" stroke="#9fb3b5" stroke-width="5" stroke-dasharray="3 5"/>
+        <path id="gap" fill="none" stroke="var(--amber)" stroke-width="13"/>
+        <g id="goal" stroke="var(--rust)">
+          <path d="M0 0V212" stroke-width="2.5" stroke-dasharray="7 5"/>
+          <path d="M0 212V234" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <!-- support, bar and both arrows; this group turns with the bar -->
+        <rect x="-30" y="-20" width="60" height="40" rx="6" fill="#73858c"/>
+        <g id="bar">
+          <circle id="halo" cy="200" r="34" fill="none" stroke="var(--amber)" stroke-width="4"/>
+          <rect x="-10" width="20" height="200" fill="var(--bar)"/>
+          <path d="M0 200V230" stroke="var(--bar)" stroke-width="3"/>
+          <path id="motor" class="arrow motor"/>
+          <path id="weight" class="arrow weight"/>
+          <path id="cut" stroke="#fff" stroke-width="4" d="M-88 -14l-8 28M-99 -14l-8 28"/>
+        </g>
+        <circle r="12" fill="#fff" stroke="var(--ink)" stroke-width="4.5"/>
+        <!-- words and numbers -->
+        <text id="goal-word" text-anchor="middle"></text>
+        <text id="motor-word" class="motor" text-anchor="middle">모터</text>
+        <text id="weight-word" class="weight" text-anchor="middle">무게</text>
+        <text x="54" y="-178">막대의 각도<tspan x="54" dy="1.1em" class="number" id="angle"></tspan></text>
+        <g transform="translate(54 -98)"><path class="key" stroke="var(--amber)" d="M-11 -11V24"/>
+          <text>목표까지 남은 각도<tspan x="0" dy="1.15em" class="number" id="gap-degrees"></tspan></text></g>
+        <g transform="translate(54 -32)"><path class="key" stroke="var(--teal)" d="M-11 -11V24"/>
+          <text>모터의 토크<tspan x="0" dy="1.15em" class="number" id="motor-torque"></tspan></text></g>
+        <g transform="translate(54 34)"><path class="key" stroke="var(--ink)" d="M-11 -11V24"/>
+          <text>무게의 토크<tspan x="0" dy="1.15em" class="number" id="weight-torque"></tspan></text></g>
+        <text id="farthest" x="-260" y="-221">가장 멀리<tspan x="-260" dy="1.15em" class="number" id="top"></tspan></text>
+        <!-- where the reader expects the end -->
+        <circle id="ring" cy="200" r="16" fill="none" stroke="var(--amber-edge)" stroke-width="3" stroke-dasharray="7 4.8" display="none"/>
+        <!-- what the pointer can hold: the end and most of the bar; a bar that turns round and round can be caught anywhere -->
+        <circle id="anywhere" r="230" fill="transparent" display="none"/>
+        <g id="handle" role="slider" tabindex="0" aria-label="막대. 화살표 키로 돌리고 Enter 키로 놓습니다." aria-valuemin="-30" aria-valuemax="170">
+          <rect x="-24" y="50" width="48" height="150" fill="transparent"/>
+          <circle cy="200" r="36" fill="transparent"/>
+          <circle cy="200" r="15" fill="var(--amber)" stroke="#fff" stroke-width="3"/>
+          <circle id="focus" cy="200" r="20" fill="none" stroke="transparent" stroke-width="3"/>
+        </g>
+        <text id="hint" x="-72" y="240" text-anchor="middle">끌어 보세요</text>
+      </svg>
+      <figcaption class="note" id="caption"></figcaption>
+    </figure>
+
+    <section>
+      <h2 id="who">모터의 토크 정하기</h2>
+      <div class="choice" role="group" aria-labelledby="who">
+        <button id="by-hand" aria-pressed="true">손으로</button><button id="by-rule" aria-pressed="false">규칙으로</button>
+      </div>
+      <p class="note" data-for="hand">모터는 정한 토크를 계속 냅니다. 막대가 어디에 있는지는 보지 않습니다.</p>
+      <div data-for="rule" hidden>
+        <div class="sum">
+          <span><small>kp</small><b id="sum-kp"></b></span><i>×</i>
+          <span><small>오차</small><b class="gap" id="sum-gap"></b><small>rad</small></span><i>−</i>
+          <span class="brake"><small>kv</small><b id="sum-kv"></b></span><i class="brake">×</i>
+          <span class="brake"><small>각속도</small><b id="sum-speed"></b><small>rad/s</small></span><i>=</i>
+          <span><small>토크</small><b class="torque" id="sum-torque"></b><small>N·m</small></span>
+        </div>
+        <p class="note">오차는 목표까지 남은 각도입니다. 모터는 0.002초마다 오차를 다시 재서 토크를 새로 정합니다.</p>
+      </div>
+    </section>
+
+    <section>
+      <div data-for="hand">
+        <div class="row"><label for="torque">모터의 토크</label>
+          <span class="typed"><input type="number" id="torque-typed" min="0" max="0.3" step="0.001" aria-label="모터의 토크 (N·m)" autocomplete="off" inputmode="decimal"> N·m</span></div>
+        <input type="range" id="torque" min="0" max="0.3" step="0.001" autocomplete="off">
+        <div class="ticks" aria-hidden="true"><span style="--at:0">0</span><span style="--at:.3333">0.1</span><span style="--at:.6667">0.2</span><span style="--at:1">0.3</span></div>
+        <table><thead><tr><th>모터의 토크</th><th>막대가 멈춘 각도</th></tr></thead><tbody id="tries"></tbody></table>
+        <p class="note" id="empty">토크를 바꾸면 결과가 한 줄씩 쌓입니다.</p>
+      </div>
+      <div data-for="rule" hidden>
+        <div class="row"><span><label for="kp">kp</label> <small>클수록 목표 쪽으로 세게 밉니다</small></span><output for="kp" id="kp-now"></output></div>
+        <input type="range" id="kp" min="1" max="15" step="1" autocomplete="off">
+        <div class="ticks" aria-hidden="true"><span style="--at:0">1</span><span style="--at:.2857">5</span><span style="--at:.6429">10</span><span style="--at:1">15</span></div>
+        <div class="row"><span><label for="kv">kv</label> <small>클수록 움직임을 세게 막습니다</small></span><output for="kv" id="kv-now"></output></div>
+        <input type="range" id="kv" min="0" max="0.5" step="0.02" autocomplete="off">
+        <div class="ticks" aria-hidden="true"><span style="--at:0">0</span><span style="--at:.2">0.1</span><span style="--at:.4">0.2</span><span style="--at:.6">0.3</span><span style="--at:.8">0.4</span><span style="--at:1">0.5</span></div>
+        <button id="command-90">90도 명령하기</button>
+      </div>
+      <p id="say" class="unseen" role="status"></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>해 볼 일</h2>
+    <ol class="todo" id="todo" aria-live="polite">
+      <li data-t="hand"><span>모터의 토크를 <b>손으로</b> 정해 막대를 45도에 세워 보세요. 토크가 얼마여야 할까요?</span>
+        <p>0.208N·m이면 45도에 멈춥니다. 그 각도에서 무게의 토크가 0.208N·m이기 때문입니다. 90도에도 세울 수 있는지 같은 방법으로 해 보세요.</p></li>
+      <li data-t="command"><span><b>규칙으로</b>를 누르고, kp가 2일 때 막대가 멈출 각도를 예상한 뒤 <b>90도 명령하기</b>를 누르세요.</span>
+        <label class="guess">예상 <input type="number" step="any" autocomplete="off" inputmode="decimal" id="guess">도</label>
+        <p>81.7도입니다. 90도에 가까워질수록 무게의 토크는 커지고 모터의 토크는 작아집니다. 두 토크가 같아지는 곳에서 막대가 멈춥니다. 막대를 끌어 90도에 대고 모터의 화살표를 보세요.</p></li>
+      <li data-t="close"><span>멈춘 막대의 오차를 2도보다 작게 줄여 보세요. kp를 얼마로 높여야 할까요?</span>
+        <label class="guess">예상 <input type="number" step="any" autocomplete="off" inputmode="decimal"></label>
+        <p>kp가 9이면 1.9도입니다. 무게의 토크는 거의 그대로인데, kp가 크면 작은 오차로도 그만한 토크가 나옵니다.</p></li>
+      <li data-t="brake"><span>90도를 지나치지 않으면서 오차가 2도보다 작은 곳에 멈추게 해 보세요. kv를 높인 뒤 <b>90도 명령하기</b>를 다시 누르세요.</span>
+        <p>kv × 각속도만큼 빼는 토크를 제동 토크라고 합니다. 막대가 도는 동안에만 생기므로 멈춘 막대의 오차는 그대로입니다.</p></li>
+    </ol>
+  </section>
+
+  <details id="repeat">
+    <summary>MuJoCo에서 같은 값으로 확인하기</summary>
+    <pre id="command"></pre>
+    <div class="row"><p class="note" id="expect"></p><button id="copy">명령 복사</button></div>
+  </details>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+const DEGREE = Math.PI / 180; // rad
+
+/* ---- Physics: one step of MuJoCo 4.1.0 for the bar of strong_motor.xml and servo.xml ---- */
+const STEP = 0.002;             // s, length of a step
+const LEVEL = 0.3 * 9.81 * 0.1; // N·m, torque of the weight when the bar is level: 0.3 kg, 0.1 m from the hinge to its middle
+const INERTIA = 0.00401;        // kg·m², how much the bar resists a change of its angular speed
+const DAMPING = 0.02;           // N·m for every rad/s, damping of the joint
+
+const weight = angle => LEVEL * Math.sin(angle); // N·m, turns the bar back down
+function step({ angle, speed }, motor) {         // rad, rad/s, and the torque of the motor in N·m
+  const torque = motor - weight(angle) - DAMPING * speed;
+  speed += STEP * torque / (INERTIA + STEP * DAMPING);
+  return { angle: angle + STEP * speed, speed };
+}
+
+/* ---- State ---- */
+const now = {
+  angle: 0, speed: 0,
+  hand: true,                // who sets the torque: the hand (true) or the rule (false)
+  torque: 0.1, kp: 2, kv: 0, // what the sliders say
+  goal: 45,                  // degrees
+  rest: 0,                   // rad, where the bar can come to rest with these settings
+  quiet: 0,                  // s, how long it has been there
+  since: 0,                  // s, time since the bar was let go
+  held: false,               // the reader holds the bar
+  over: false,               // the bar has turned right over
+  top: null,                 // rad, largest angle since the command; null once a slider or the bar was touched
+};
+const gap = () => now.goal * DEGREE - now.angle;
+const motor = () => (now.hand ? now.torque : now.kp * gap() - now.kv * now.speed);
+const resting = () => now.quiet > 0.2;
+
+function restAngle() { // where the motor turns as hard as the weight; NaN if it is stronger than the weight at every angle
+  if (now.hand) return Math.asin(now.torque / LEVEL);
+  const goal = now.goal * DEGREE;
+  let angle = goal;
+  for (let i = 0; i < 40; i++) angle = goal - weight(angle) / now.kp; // the gap that stays = torque of the weight ÷ kp
+  return angle;
+}
+
+/* ---- How numbers are written ---- */
+const signed = (n, digits) => (Number(n.toFixed(digits)) < 0 ? "−" : "") + Math.abs(n).toFixed(digits); // real minus sign, no "−0"
+
+/* ---- The picture ---- */
+const picture = byId("picture");
+const LENGTH = 300;  // length of an arrow for 1 N·m
+const LONGEST = 150; // an arrow for more than 0.5 N·m is cut
+const EDGE = 17;     // where arrows begin: beside the round end of the bar
+const set = (id, attributes) => { for (const name in attributes) byId(id).setAttribute(name, attributes[name]); };
+const seen = visible => ({ visibility: visible ? "visible" : "hidden" });
+const polar = (radius, angle) => [-radius * Math.sin(angle), radius * Math.cos(angle)]; // 0 is down, larger angles go to the left
+function arc(radius, from, to) {
+  const long = Math.abs(to - from) > Math.PI ? 1 : 0, way = to > from ? 1 : 0;
+  return `${polar(radius, from).join(" ")}A${radius} ${radius} 0 ${long} ${way} ${polar(radius, to).join(" ")}`;
+}
+// Puts an upright word beside the point (x, y): "space" away from it in the direction (dx, dy).
+function beside(id, x, y, dx, dy, space) {
+  const { width, height } = byId(id).getBBox();
+  const far = space + (Math.abs(dx) * width + Math.abs(dy) * height * 0.7) / 2; // letters fill 70% of the line
+  set(id, { x: Math.max(x + far * dx, width / 2 - 272), y: y + far * dy + height * 0.3 }); // not over the edge of the card
+}
+// An arrow from the end of the bar, at right angles to it. A torque above 0 points to larger angles.
+function arrow(name, torque, angle, radius, outside) {
+  const size = Math.min(Math.abs(torque) * LENGTH, LONGEST), way = torque > 0 ? 1 : -1;
+  const head = Math.min(22, size), half = head * 0.55, shaft = Math.min(4.5, half), tip = EDGE + size;
+  set(name, {
+    d: size < 1 ? "" : `M${-EDGE} ${-shaft}H${head - tip}V${-half}L${-tip} 0L${head - tip} ${half}V${shaft}H${-EDGE}Z`,
+    transform: `translate(0 ${radius}) scale(${way} 1)`,
+  });
+  // its name: beside the middle of the arrow, on the side of the hinge or outside
+  const along = way * (EDGE + Math.max(size / 2, 14)), side = outside ? 1 : -1;
+  const [x, y] = polar(radius, angle), [dx, dy] = polar(side, angle);
+  beside(name + "-word", x - along * Math.cos(angle), y - along * Math.sin(angle), dx, dy, 15);
+  set(name + "-word", seen(size >= 1));
+}
+
+function draw() {
+  const angle = now.angle + owed * now.speed, goal = now.goal * DEGREE, torque = motor(); // owed: time since the last step
+  set("bar", { transform: `rotate(${angle / DEGREE})` });
+  set("handle", { transform: `rotate(${angle / DEGREE})` });
+  set("goal", { transform: `rotate(${now.goal})` });
+  const open = !now.over && Math.abs(goal - angle) > 0.0005;
+  set("fan", { d: open ? `M0 0L${arc(200, angle, goal)}Z` : "" });
+  set("gap", { d: open ? `M${arc(223, angle, goal)}` : "" });
+  const beyond = now.top !== null && now.top > goal + 0.0005; // the bar has passed the goal
+  set("beyond", { d: beyond ? `M${arc(223, goal, now.top)}` : "" });
+  set("farthest", seen(beyond));
+
+  // both arrows lie in one line, or side by side when they point the same way
+  const same = torque * weight(angle) < 0, apart = same ? Math.min(13, Math.abs(torque) * LENGTH * 0.4) : 0;
+  arrow("motor", torque, angle, 200 + apart, same);
+  arrow("weight", -weight(angle), angle, 200 - apart, false);
+  set("cut", { ...seen(Math.abs(torque) * LENGTH > LONGEST), transform: byId("motor").getAttribute("transform") });
+
+  // the name of the goal: beside the dashed line, where the bar is not
+  const [x, y] = polar(92, goal), away = angle > goal ? 1 : -1;
+  beside("goal-word", x, y, away * Math.cos(goal), away * Math.sin(goal), 16);
+  // a number of the scale gives way to the name of the motor
+  const name = byId("motor-word").getBBox();
+  for (const mark of picture.querySelectorAll(".mark")) {
+    const box = mark.getBBox(), dx = box.x + box.width / 2 - name.x - name.width / 2;
+    const covered = Math.abs(dx) < (box.width + name.width) / 2 && Math.abs(box.y - name.y) < name.height * 0.8;
+    mark.setAttribute("visibility", covered ? "hidden" : "visible");
+  }
+}
+
+function write() { // all numbers of one moment
+  const degrees = now.angle / DEGREE, torque = motor();
+  const texts = {
+    "angle": signed(degrees, 1) + "도",
+    "gap-degrees": signed(now.goal - degrees, 1) + "도",
+    "motor-torque": signed(torque, 3) + "N·m",
+    "weight-torque": signed(weight(now.angle), 3) + "N·m",
+    "top": signed((now.top ?? 0) / DEGREE, 1) + "도",
+    "goal-word": `목표 ${now.goal}도`,
+    "sum-kp": now.kp, "sum-gap": signed(gap(), 4), "sum-kv": now.kv, "sum-speed": signed(now.speed, 2), "sum-torque": signed(torque, 3),
+    "kp-now": now.kp, "kv-now": now.kv,
+    "caption": caption(Math.abs(torque) * LENGTH > LONGEST),
+  };
+  for (const id in texts) byId(id).textContent = texts[id];
+  for (const part of document.querySelectorAll(".brake")) part.classList.toggle("idle", !now.kv);
+  set("anywhere", { display: now.over ? "inline" : "none" });
+  const spoken = `${texts.angle}, 모터의 토크 ${texts["motor-torque"]}, 무게의 토크 ${texts["weight-torque"]}`;
+  set("handle", { "aria-valuenow": Math.round(degrees), "aria-valuetext": spoken });
+}
+function caption(cut) { // one line, also on a phone
+  if (now.held && !now.hand && Math.abs(gap()) < 0.5 * DEGREE) return "오차가 0이라 모터의 토크도 0입니다.";
+  if (now.held && cut) return "긴 화살표는 가운데를 끊어 그립니다.";
+  if (now.held) return grip === null ? "Enter 키를 누르면 막대를 놓습니다." : "막대를 잡고 있습니다. 놓으면 움직입니다.";
+  if (now.over) return "막대가 계속 돕니다. 눌러서 잡으세요.";
+  if (!resting()) return now.hand ? "실제와 같은 속도로 움직입니다." : "처음 0.5초는 5배 느리게 보여 줍니다.";
+  return now.hand || now.goal ? "두 토크가 같아 막대가 멈춰 있습니다." : "목표가 0도라 모터의 토크도 0입니다.";
+}
+
+/* ---- Time ---- */
+let frame = 0;   // the next picture that was asked for
+let before;      // ms, time of the last picture
+let owed = 0;    // s, time that has passed since the last step
+let written = 0; // ms, when the numbers were written
+let asked;       // timer for the ticks
+
+function advance() { // one step
+  Object.assign(now, step(now, motor()));
+  now.since += STEP;
+  if (now.hand && Math.abs(now.angle) > Math.PI) { // over the top: count from the start again
+    now.angle -= 2 * Math.PI * Math.sign(now.angle);
+    if (!now.over) note("넘어감");
+    now.over = true;
+  } else if (now.speed <= 0) now.over = false; // it swings back, so it no longer turns round and round
+  if (now.top !== null) now.top = Math.max(now.top, now.angle);
+  const still = Math.abs(now.speed) < 0.01 && Math.abs(now.angle - now.rest) < 0.0007;
+  now.quiet = still ? now.quiet + STEP : 0;
+}
+function wake() { // time runs until the bar rests
+  clearTimeout(asked);
+  now.quiet = owed = 0;
+  now.rest = restAngle();
+  if (calm.matches) { // no motion wanted: show the end at once
+    for (let i = 0; i < 20 / STEP && !resting(); i++) advance();
+    return arrive();
+  }
+  draw();
+  write();
+  if (frame) return;
+  before = undefined;
+  frame = requestAnimationFrame(tick);
+}
+function tick(ms) {
+  frame = 0;
+  if (now.held) return;
+  const slow = !now.hand && now.since < 0.5; // the first swing is too fast for the eye
+  owed += Math.min((ms - (before ?? ms)) / 1000, 0.05) * (slow ? 0.2 : 1);
+  before = ms;
+  for (; owed >= STEP && !resting(); owed -= STEP) advance();
+  if (resting()) return arrive();
+  draw();
+  if (ms - written > 90) { write(); written = ms; } // slow enough to be read
+  frame = requestAnimationFrame(tick);
+}
+function arrive() {
+  owed = 0;
+  if (resting()) {
+    Object.assign(now, { angle: now.rest, speed: 0, over: false }); // what is left of the swing is less than a pixel
+    if (now.top !== null) now.top = Math.max(now.top, now.angle);
+    if (now.hand) note(signed(now.angle / DEGREE, 1) + "도");
+    byId("say").textContent = `막대가 ${signed(now.angle / DEGREE, 1)}도에서 멈췄습니다. 모터의 토크 ${signed(motor(), 3)}N·m`;
+    writeCommand();
+    if (calm.matches) asked = setTimeout(check, 600); // a slider that is still on its way does not count
+    else check();
+  }
+  draw();
+  write();
+}
+
+/* ---- What the reader does ---- */
+function release(angle) {
+  Object.assign(now, { angle, speed: 0, since: 0, held: false });
+  wake();
+}
+function stand() { // the bar is at rest from the start
+  cancelAnimationFrame(frame);
+  frame = 0;
+  now.rest = restAngle();
+  now.quiet = 1;
+  arrive();
+}
+function act() { // every action ends what the last one has left behind
+  picture.classList.add("used");
+  now.top = null;
+  if (now.hand) now.goal = item("hand").classList.contains("done") ? 90 : 45; // after 45 degrees the reader tries 90
+  if (guessed?.isConnected === false) set("ring", { display: "none" });        // the question of this guess has been answered
+}
+
+function resume() { // a slider has been moved
+  act();
+  if (now.held) take(now.angle / DEGREE);
+  else wake();
+}
+
+function setMode(hand) {
+  if (hand === now.hand) return;
+  now.hand = hand;
+  act();
+  if (hand) setTorque(Math.min(now.torque, 0.294)); // with more the bar cannot rest anywhere
+  else now.goal = 0; // like ctrl in a new MjData
+  now.over = false;
+  set("by-hand", { "aria-pressed": hand });
+  set("by-rule", { "aria-pressed": !hand });
+  for (const part of document.querySelectorAll("[data-for]")) part.hidden = (part.dataset.for === "hand") !== hand;
+  stand();
+}
+byId("by-hand").onclick = () => setMode(true);
+byId("by-rule").onclick = () => setMode(false);
+
+function setTorque(value) {
+  if (!Number.isNaN(value)) now.torque = Math.min(0.3, Math.max(0, Math.round(1000 * value) / 1000));
+  byId("torque").value = now.torque;
+  byId("torque-typed").value = now.torque.toFixed(3);
+  resume();
+}
+byId("torque").oninput = event => setTorque(event.target.valueAsNumber);
+byId("torque-typed").onchange = event => setTorque(event.target.valueAsNumber);
+byId("torque-typed").onclick = event => event.target.select(); // what is typed next replaces the old number
+
+for (const id of ["kp", "kv"]) byId(id).oninput = event => {
+  now[id] = event.target.valueAsNumber;
+  resume();
+};
+byId("command-90").onclick = () => { // the bar hangs down, then 90 degrees are commanded
+  act();
+  now.goal = 90;
+  now.top = 0;
+  release(0);
+};
+
+/* ---- Holding the bar with mouse, finger or keys ---- */
+const handle = byId("handle");
+let grip = null; // rad, between the pointer and the bar while the pointer holds it
+function take(degrees) {
+  clearTimeout(asked);
+  owed = 0;
+  Object.assign(now, { angle: Math.min(170, Math.max(-30, degrees)) * DEGREE, speed: 0, quiet: 0, held: true, over: false });
+  act();
+  draw();
+  write();
+}
+function pointerAngle(event) {
+  const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(picture.getScreenCTM().inverse());
+  return Math.atan2(-at.x, at.y); // 0 straight below the hinge, larger to the left
+}
+function follow(event) {
+  let angle = pointerAngle(event) + grip;
+  if (angle - now.angle > Math.PI) angle -= 2 * Math.PI; // the pointer went round the top
+  if (now.angle - angle > Math.PI) angle += 2 * Math.PI;
+  const degrees = angle / DEGREE;
+  take(Math.abs(degrees - now.goal) < 1.2 ? now.goal : degrees); // close to the goal the bar catches
+}
+function grab(event, distance) {
+  if (event.button !== 0 || grip !== null) return;
+  document.activeElement?.blur(); // a torque that was just typed counts, and the keyboard of a phone closes
+  handle.setPointerCapture(event.pointerId);
+  grip = distance;
+  follow(event);
+}
+handle.onpointerdown = event => grab(event, now.angle - pointerAngle(event));
+byId("anywhere").onpointerdown = event => grab(event, 0);
+handle.onpointermove = event => { if (grip !== null) follow(event); };
+for (const end of ["pointerup", "pointercancel"]) handle.addEventListener(end, () => {
+  if (grip === null) return;
+  grip = null;
+  release(now.angle);
+});
+for (const id of ["handle", "anywhere"]) { // a finger turns the bar and does not scroll
+  byId(id).addEventListener("touchstart", event => event.preventDefault(), { passive: false });
+}
+handle.onkeydown = event => {
+  const move = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[event.key];
+  if (move) take(Math.round(now.angle / DEGREE) + move);
+  else if (now.held && ["Enter", " ", "Escape"].includes(event.key)) release(now.angle);
+  else return;
+  event.preventDefault();
+};
+handle.onblur = () => { if (now.held && grip === null) release(now.angle); };
+
+/* ---- The table of what was tried by hand ---- */
+const tries = [];
+function note(result) {
+  const torque = now.torque.toFixed(3) + "N·m";
+  if (tries.at(-1)?.torque === torque) tries.pop();
+  tries.push({ torque, result });
+  byId("empty").hidden = tries.length > 1;
+  byId("tries").innerHTML = tries.slice(-4).map(row => `<tr><td>${row.torque}</td><td>${row.result}</td></tr>`).join("");
+}
+
+/* ---- Things to try. They are asked only when the bar rests by itself. ---- */
+const item = name => document.querySelector(`#todo [data-t="${name}"]`);
+function done(name) {
+  if (item(name).classList.contains("done")) return;
+  item(name).classList.add("done");
+  const field = item(name).querySelector("input");
+  if (field?.value) field.replaceWith(field.value.replace("-", "−")); // the guess stays, to be compared with the answer
+  else if (field) field.parentNode.remove();
+  if (name === "brake") byId("repeat").open = true;
+}
+function check() {
+  const left = Math.abs(gap()) / DEGREE;
+  if (now.hand && Math.abs(now.angle / DEGREE - 45) < 1) done("hand");
+  if (now.hand || now.goal !== 90) return;
+  if (now.kp === 2) done("command");
+  if (left < 2) done("close");
+  if (left < 2 && now.top !== null && now.top < 90 * DEGREE) done("brake"); // from the command to the rest without passing the goal
+}
+
+/* ---- A guess: the dashed ring shows where the reader expects the end of the bar. ---- */
+let guessed;
+byId("guess").oninput = event => {
+  guessed = event.target;
+  const degrees = guessed.valueAsNumber, possible = Math.abs(degrees) <= 180; // false for an empty field as well
+  set("ring", { display: possible ? "inline" : "none", transform: `rotate(${possible ? degrees : 0})` });
+};
+
+/* ---- The command: the last setting with which the bar came to rest ---- */
+function writeCommand() {
+  const angle = (now.angle / DEGREE).toFixed(1);
+  const program = now.hand ? [
+    `model = mujoco.MjModel.from_xml_path('tutorials/00-mujoco/strong_motor.xml')`,
+    `data = mujoco.MjData(model)`,
+    `data.joint('pivot').qpos[0] = <mark>${now.angle.toFixed(4)}</mark>`,
+    `data.actuator('drive').ctrl[0] = <mark>${now.torque.toFixed(3)}</mark>`,
+    `mujoco.mj_step(model, data, nstep=2500)`,
+    `angle = math.degrees(data.joint('pivot').qpos[0])`,
+    `print(f'{angle:.1f} deg')"`,
+  ] : [
+    `spec = mujoco.MjSpec.from_file('tutorials/00-mujoco/servo.xml')`,
+    `spec.actuator('target').set_to_position(kp=<mark>${now.kp}</mark>, kv=<mark>${now.kv}</mark>)`,
+    `model = spec.compile()`,
+    `data = mujoco.MjData(model)`,
+    `data.actuator('target').ctrl[0] = math.radians(<mark>${now.goal}</mark>)`,
+    `mujoco.mj_step(model, data, nstep=2500)`,
+    `mujoco.mj_forward(model, data)`,
+    `angle = math.degrees(data.joint('pivot').qpos[0])`,
+    `torque = data.actuator('target').force[0]`,
+    `print(f'{angle:.1f} deg  {torque:.3f} N m')"`,
+  ];
+  byId("command").innerHTML = `<span>${[`uv run --locked python -c "import math, mujoco`, ...program].join("; </span><span>")}</span>`;
+  byId("expect").textContent = now.hand
+    ? `저장소 루트에서 실행하세요. 색칠한 두 수는 지금의 각도(rad)와 모터의 토크입니다. 5초 뒤에도 ${angle} deg가 나오면 이 토크로 버티는 것입니다.`
+    : `저장소 루트에서 실행하세요. 색칠한 수는 지금의 kp, kv와 목표입니다. ${angle} deg  ${motor().toFixed(3)} N m가 나오면 이 그림과 같은 곳에 멈춘 것입니다.`;
+}
+byId("copy").onclick = async () => {
+  let said = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(byId("command").textContent);
+  } catch { // no access to the clipboard: select the text instead
+    getSelection().selectAllChildren(byId("command"));
+    said = "Ctrl+C를 누르세요";
+  }
+  byId("copy").textContent = said;
+  setTimeout(() => { byId("copy").textContent = "명령 복사"; }, 2500);
+};
+
+/* ---- Start ---- */
+byId("ticks").innerHTML = Array.from({ length: 13 }, (_, i) => `<path d="M0 ${i % 3 ? 206 : 203}V212" transform="rotate(${15 * i})"/>`).join("");
+for (const id of ["torque", "kp", "kv"]) byId(id).value = now[id];
+byId("torque-typed").value = now.torque.toFixed(3);
+stand();
+
+// The wheel scrolls the page. It does not change the number in a field that has just been typed into.
+for (const field of document.querySelectorAll("input[type=number]")) field.onwheel = () => field.blur();
+</script>
+</body>
+</html>

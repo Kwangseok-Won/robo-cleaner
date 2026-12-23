@@ -1,0 +1,42 @@
+<mujoco model="table">
+  <!-- Lengths in metres, angles in degrees. Tiles: 0.1 m. -->
+  <worldbody>
+    <geom name="floor" type="plane" size="2 2 0.1" material="tiles"/>
+
+    <body name="table" pos="0 0 0.4" euler="0 0 0">
+      <geom name="top" type="box" size="0.35 0.25 0.02"
+            rgba="0.45 0.52 0.55 0.3" castshadow="false"/>
+      <geom name="leg" type="cylinder" size="0.03 0.19"
+            pos="0 0 -0.21" rgba="0.45 0.52 0.55 1"/>
+      <body name="cup" pos="0.2 0 0.07">
+        <geom name="cup" type="cylinder" size="0.04 0.05"
+              rgba="0.14 0.39 0.63 1"/>
+        <site name="handle" pos="0.05 0 0" size="0.015"
+              rgba="0.90 0.66 0.10 1"/>
+      </body>
+    </body>
+
+    <body name="other_cup" pos="-0.2 0.2 0.47">
+      <geom name="other_cup" type="cylinder" size="0.04 0.05"
+            rgba="0.67 0.24 0.06 1"/>
+    </body>
+  </worldbody>
+
+  <!-- Looks only: sky, floor tiles, light and views. Nothing below changes the motion. -->
+  <statistic center="0.5 0 0.25" extent="1.55" meansize="0.2"/>
+  <visual>
+    <global azimuth="90" elevation="-20" offwidth="1600" offheight="1000"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+    <rgba haze="0.93 0.95 0.95 1"/>
+    <scale framelength="1" framewidth="0.05"/>
+  </visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.93 0.95 0.95" rgb2="0.80 0.87 0.88" width="256" height="1536"/>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.90 0.93 0.92" rgb2="0.82 0.87 0.86" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.1 -1" diffuse="0.3 0.3 0.3"/>
+    <camera name="above" pos="0 0 1.6"/>
+  </worldbody>
+</mujoco>

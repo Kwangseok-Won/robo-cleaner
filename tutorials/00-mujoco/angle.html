@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>막대의 각도와 끝점 · MuJoCo 처음부터 6단원</title>
+<style>
+/* Same look as the other pages of this course. Every length keeps one colour, in the picture and in the comparison.
+   Blue: the bar. Amber: its end, the path of the end and the radian. Rust: sideways. Teal: downwards. */
+:root{color-scheme:light;--ink:#192f38;--dim:#4a626c;--teal:#08776c;--rust:#ac3c10;--rule:#d5e3e0;--sky:#e4efed;--page:#f1f5f4;
+  --bar:#2464a2;--amber:#e6a81a;--amber-edge:#b27c00;--amber-ink:#7a5100}
+*{box-sizing:border-box;min-width:0}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,ul,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{color:var(--teal);font-size:15px}
+.dim,.note{color:var(--dim)}
+.note{font-size:15px;line-height:1.45}
+main{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:16px}
+section,figure,details{border-radius:16px;background:#fff;border:1px solid var(--rule);padding:clamp(14px,1.7vw,18px) clamp(14px,1.9vw,20px)}
+figure{grid-row:span 2}
+.goals,details{grid-column:1/-1}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+:focus-visible{outline:3px solid #0061bd;outline-offset:2px}
+
+/* The picture. One unit of the drawing is one millimetre, and (0, 0) is the hinge. It never gets taller than the window. */
+svg{display:block;width:100%;max-width:540px;height:auto;max-height:max(300px,100vh - 40px);margin:auto;user-select:none;-webkit-user-select:none}
+svg text{font:600 15px system-ui,sans-serif;fill:var(--dim);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+svg .number{font-size:21px;font-weight:750;fill:var(--ink)}
+#degrees{font-size:26px}
+.guide{fill:none;stroke:#80999a;stroke-width:1.5;stroke-dasharray:6 5}
+.length{fill:none;stroke-width:8}
+.key{stroke-width:5;stroke-linecap:round}
+#handle{cursor:grab;touch-action:none}
+#handle:active{cursor:grabbing}
+#halo{transform-origin:0 200px;animation:call 1.8s ease-out infinite}
+.used #halo,.used #hint{display:none}
+@keyframes call{from{transform:scale(.6);opacity:1}to{transform:scale(1.3);opacity:0}}
+
+/* The slider has a place for every stop. Its thumb stands above the numbers of the seven columns below it. */
+label{font-weight:700}
+output{font-weight:750;font-size:clamp(17px,5vw,21px);white-space:nowrap}
+.reading{flex-wrap:nowrap;gap:6px}
+.radian{color:var(--amber-ink)}
+#angle{--thumb:28px;display:block;width:calc(600%/7 + var(--thumb));height:44px;margin:0 calc(100%/14 - var(--thumb)/2);
+  appearance:none;background:none;cursor:pointer}
+#angle::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#c3d5d1}
+#angle::-moz-range-track{height:4px;border-radius:2px;background:#c3d5d1}
+#angle::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-12px;border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+#angle::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid #fff;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 1px var(--teal),0 1px 4px #0004}
+#angle:focus-visible{outline:none}
+#angle:focus-visible::-webkit-slider-thumb{outline:3px solid #0061bd;outline-offset:2px}
+#angle:focus-visible::-moz-range-thumb{outline:3px solid #0061bd;outline-offset:2px}
+.ticks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:8px;text-align:center;font-size:14px;line-height:20px;color:var(--dim)}
+
+/* The same lengths laid flat below the bar. A lane is 1.6 bars long and the dashed line marks one bar. */
+.compare{display:flex;flex-direction:column}
+.lanes{flex:1;display:grid;grid-auto-rows:minmax(42px,1fr);list-style:none}
+.lanes li{display:grid;grid-template-columns:5em minmax(0,1fr) 3.8em;align-items:center;gap:0 8px}
+.lane{position:relative;display:flex;align-items:center;height:100%}
+.lane::after{content:"";position:absolute;left:62.5%;top:0;bottom:0;border-left:1.5px dashed #80999a}
+.lane i{height:18px;border-radius:0 4px 4px 0}
+.lanes b{text-align:right}
+
+/* Things to try: the page ticks them by itself. */
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:10px 0 10px 40px;border-top:1px solid var(--rule)}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:#fff}
+.todo p{grid-column:1/-1;color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+/* The place for a guess: only in the first thing that is still to do. */
+.guess{margin:-7px 0;font-weight:400;color:var(--dim);white-space:nowrap}
+.guess input{width:4.4em;height:41px;margin:0 6px;padding:0 8px;border:1px solid #9fb3b5;border-radius:10px;background:#fff;color:var(--ink);
+  font:inherit;font-weight:700;text-align:center;appearance:textfield}
+.guess input::-webkit-inner-spin-button{appearance:none}
+.done .guess{margin:0}
+.todo li:not(.done)~li:not(.done) .guess{display:none}
+
+/* The command for MuJoCo */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:14px 0 12px;padding:12px 14px;border-radius:10px;background:#17272e;color:#eaf3f1;font:15px/1.7 ui-monospace,Consolas,Menlo,monospace;
+  white-space:pre-wrap}
+pre span{display:block}
+pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:#f6f9f9;color:var(--ink);
+  font:inherit;font-weight:700;cursor:pointer}
+button:hover{border-color:var(--teal)}
+details .row{align-items:center;gap:8px 16px;flex-wrap:nowrap}
+details button{flex:none}
+
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;gap:14px}
+  figure{grid-column:1/-1;grid-row:auto}
+  output{font-size:18px}
+}
+@media(max-width:640px){
+  main{grid-template-columns:minmax(0,1fr);gap:12px}
+  output{font-size:clamp(17px,5vw,21px)}
+  .todo li{grid-template-columns:minmax(0,1fr)}
+  .guess{margin:4px 0}
+  details .row{flex-wrap:wrap}
+}
+@media(max-width:480px){svg text{font-size:20px} svg .number{font-size:26px} #degrees{font-size:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>MuJoCo 처음부터 6단원 · 각도와 라디안</strong>
+  <h1>막대를 돌리면 끝점은 어디에 있을까요?</h1>
+  <p class="dim">길이 0.2m인 막대가 관절에 매달려 있습니다. 노란 끝점을 끌어 막대를 돌리고, 끝점이 지나간 길을 막대의 길이와 비교해 보세요.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <figure>
+    <svg id="picture" viewBox="-284 -62 522 450" role="img"
+      aria-label="관절에 매달린 막대를 앞에서 본 그림. 끝점이 지나간 길, 옆으로 간 길이, 아래로 남은 길이를 보여 줍니다.">
+      <!-- grid of 5 cm, floor with tiles of 10 cm, axes -->
+      <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+        <path d="M0 50V0H50" fill="none" stroke="#dfe9e7" stroke-width="1.5"/></pattern></defs>
+      <rect x="-230" y="-50" width="460" height="400" fill="url(#grid)"/>
+      <path d="M-230 354H-200M-100 354H0M100 354H200" stroke="#c6d6d3" stroke-width="8"/>
+      <path d="M-200 354H-100M0 354H100M200 354H230" stroke="#e3ecea" stroke-width="8"/>
+      <path d="M-230 -52V350H232M-235 -44L-230 -52L-225 -44M224 345L232 350L224 355" fill="none" stroke="#748b91" stroke-width="1.5"/>
+      <text x="-218" y="-38">z (m)</text>
+      <g text-anchor="end"><text x="-238" y="5">0.35</text><text x="-238" y="105">0.25</text><text x="-238" y="205">0.15</text><text x="-238" y="355">0</text></g>
+      <g text-anchor="middle"><text x="-100" y="378">−0.1</text><text x="0" y="378">0</text><text x="100" y="378">+0.1</text><text x="206" y="378">x (m)</text></g>
+      <!-- where the end can go, straight down from the hinge, from the end to both axes -->
+      <path d="M200 0A200 200 0 0 1 -200 0" fill="none" stroke="#bfd3cf" stroke-width="3"/>
+      <path class="guide" d="M0 0V350"/>
+      <path class="guide" id="guides"/>
+      <!-- the angle, the bar and the three lengths -->
+      <path id="wedge" fill="#192f38" fill-opacity=".13"/>
+      <path class="length path" stroke="var(--amber-edge)" style="stroke-width:10"/>
+      <path class="length path" stroke="var(--amber)" style="stroke-width:7"/>
+      <rect id="bar" x="-10" width="20" height="200" fill="var(--bar)"/>
+      <path class="length down" stroke="#fff" style="stroke-width:12"/>
+      <path class="length down" stroke="var(--teal)"/>
+      <path class="length" id="side" stroke="var(--rust)"/>
+      <circle r="12" fill="#fff" stroke="var(--ink)" stroke-width="4.5"/>
+      <!-- words and numbers; those with a colour key always stand on the side where the bar is not -->
+      <text id="degrees" class="number" y="-28" text-anchor="middle"></text>
+      <text id="hint" x="-108" y="211" text-anchor="end">끌어 보세요</text>
+      <g id="labels">
+        <text y="5"><tspan data-x="22">관절</tspan></text>
+        <g id="down-label"><path class="key" stroke="var(--teal)" d="M14 -8V26"/>
+          <text><tspan data-x="24">아래로 남은 길이</tspan><tspan data-x="24" dy="1.15em" class="number" id="down-m"></tspan></text></g>
+        <g transform="translate(0 238)"><path class="key" stroke="var(--amber)" d="M14 -8V26"/>
+          <text><tspan data-x="24">끝점이 지나간 길</tspan><tspan data-x="24" dy="1.15em" class="number" id="path-m"></tspan></text></g>
+        <g transform="translate(0 308)"><path class="key" stroke="var(--rust)" d="M14 -8V26"/>
+          <text><tspan data-x="24">옆으로 간 길이</tspan><tspan data-x="24" dy="1.15em" class="number" id="side-m"></tspan></text></g>
+      </g>
+      <!-- where the reader expects the end -->
+      <circle id="ring" cy="200" r="15" fill="none" stroke="var(--amber-edge)" stroke-width="3" stroke-dasharray="7 4.8" display="none"/>
+      <!-- what the pointer can hold: the end and most of the bar -->
+      <g id="handle">
+        <circle id="halo" cy="200" r="30" fill="none" stroke="var(--amber)" stroke-width="5"/>
+        <rect x="-24" y="50" width="48" height="150" fill="transparent"/>
+        <circle cy="200" r="36" fill="transparent"/>
+        <circle cy="200" r="15" fill="var(--amber)" stroke="#fff" stroke-width="3"/>
+        <circle cy="200" r="14" fill="none" stroke="var(--amber-edge)" stroke-width="1.5"/>
+      </g>
+    </svg>
+    <figcaption class="note">MuJoCo의 처음 화면과 같은 쪽에서 본 모습입니다.</figcaption>
+  </figure>
+
+  <section aria-label="각도 조절">
+    <div class="row reading"><label for="angle">각도</label><output for="angle"><span id="degree"></span> = <span class="radian" id="radian"></span></output></div>
+    <input type="range" id="angle" min="0" step="1" autocomplete="off">
+    <div class="ticks" aria-hidden="true"><span>−90</span><span>−60</span><span>−30</span><span>0</span><span>30</span><span>60</span><span>90</span></div>
+    <p><b class="radian">라디안</b>으로 잰 각도는 끝점이 지나간 길을 막대의 길이로 나눈 수입니다.</p>
+    <p class="note">끝점을 왼쪽으로 보내면 +, 오른쪽으로 보내면 −입니다.</p>
+  </section>
+
+  <section class="compare">
+    <h2>막대 길이의 몇 배일까요?</h2>
+    <ul class="lanes">
+      <li><span>막대 0.2m</span><span class="lane"><i data-of="bar" style="background:var(--bar)"></i></span><b></b></li>
+      <li><span>지나간 길</span><span class="lane"><i data-of="path" style="background:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber-edge)"></i></span><b class="radian"></b></li>
+      <li><span>옆으로</span><span class="lane"><i data-of="side" style="background:var(--rust)"></i></span><b></b></li>
+      <li><span>아래로</span><span class="lane"><i data-of="down" style="background:var(--teal)"></i></span><b></b></li>
+    </ul>
+  </section>
+
+  <section class="goals">
+    <h2>해 볼 일</h2>
+    <ol class="todo" id="todo" aria-live="polite">
+      <li data-t="radian">끝점이 지나간 길을 막대의 길이와 같은 0.2m로 만들어 보세요. 몇&nbsp;도를 돌려야 할까요?
+        <label class="guess">예상 <input type="number" step="any" autocomplete="off" inputmode="decimal" data-degrees="1">도</label>
+        <p>57.3도입니다. 끝점이 막대의 길이만큼 지나가는 이 각도가 1라디안입니다.</p></li>
+      <li data-t="left">끝점을 왼쪽으로 막대 길이의 절반인 0.1m 보내 보세요. 90도의 절반인 45도를 돌리면 될까요?
+        <label class="guess">예상 <input type="number" step="any" autocomplete="off" inputmode="decimal" data-degrees="1">도</label>
+        <p>30도입니다. 끝점은 처음에는 거의 옆으로 움직이고, 막대가 수평에 가까워지면 거의 위로 움직입니다.</p></li>
+      <li data-t="right">이번에는 오른쪽으로 0.1m 보내 보세요. 몇&nbsp;라디안을 돌려야 할까요?
+        <label class="guess">예상 <input type="number" step="any" autocomplete="off" data-degrees="57.29578">라디안</label>
+        <p>−0.5236라디안, 즉 −30도입니다. 끝점의 높이는 30도일 때와 같습니다.</p></li>
+    </ol>
+  </section>
+
+  <details>
+    <summary>MuJoCo에서 같은 각도로 확인하기</summary>
+    <pre id="command"></pre>
+    <div class="row"><p class="note" id="expect"></p><button id="copy">명령 복사</button></div>
+  </details>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const signed = (n, digits) => (n < 0 ? "−" : "") + Math.abs(n).toFixed(digits); // real minus sign, no "-0"
+
+/* ---- Geometry of the bar in bar.xml: metres and radians. A positive angle moves the end to the left, to -x. ---- */
+const LENGTH = 0.2; // from the hinge to the end of the bar
+const HINGE = 0.35; // height of the hinge
+function measure(angle) {
+  const x = -LENGTH * Math.sin(angle);
+  const down = LENGTH * Math.cos(angle);
+  return { bar: LENGTH, path: LENGTH * Math.abs(angle), side: Math.abs(x), down, x, z: HINGE - down };
+}
+
+/* ---- The stops of the slider: every whole degree and, between 57 and 58, exactly one radian. ---- */
+const RADIAN = 180 / Math.PI; // degrees
+const stops = [-RADIAN, RADIAN];
+for (let degree = -90; degree <= 90; degree++) stops.push(degree);
+stops.sort((a, b) => a - b);
+
+const picture = byId("picture");
+const slider = byId("angle");
+let now; // the lengths that are on the screen
+
+function draw() {
+  const degree = stops[slider.value];
+  const angle = degree / RADIAN;
+  now = measure(angle);
+
+  // Picture
+  const x = 1000 * now.x, y = 1000 * now.down; // place of the end, in millimetres from the hinge
+  const sweep = angle < 0 ? 0 : 1; // which way round an arc is drawn
+  const free = angle < 0 ? -1 : 1; // side without the bar: 1 right, -1 left
+  for (const id of ["bar", "handle"]) byId(id).setAttribute("transform", `rotate(${degree})`);
+  for (const line of picture.querySelectorAll(".path")) line.setAttribute("d", `M0 200A200 200 0 0 ${sweep} ${x} ${y}`);
+  for (const line of picture.querySelectorAll(".down")) line.setAttribute("d", `M0 0V${y}`);
+  byId("wedge").setAttribute("d", `M0 0V80A80 80 0 0 ${sweep} ${0.4 * x} ${0.4 * y}Z`);
+  byId("side").setAttribute("d", `M0 350H${x}`);
+  byId("guides").setAttribute("d", `M-230 ${y}H${Math.max(x, 0)}M${x} ${y}V350`);
+  byId("labels").setAttribute("text-anchor", free > 0 ? "start" : "end");
+  byId("down-label").setAttribute("transform", `translate(0 ${Math.max(y / 2 - 10, 50)})`);
+  for (const line of picture.querySelectorAll("[data-x]")) line.setAttribute("x", free * line.dataset.x);
+  for (const key of picture.querySelectorAll(".key")) key.setAttribute("transform", `scale(${free} 1)`);
+  for (const name of ["down", "path", "side"]) byId(name + "-m").textContent = now[name].toFixed(4) + "m";
+
+  // Angle in both units
+  const degrees = signed(degree, Number.isInteger(degree) ? 0 : 1) + "도";
+  const radians = signed(angle, 4) + "라디안";
+  byId("degrees").textContent = byId("degree").textContent = degrees;
+  byId("radian").textContent = radians;
+  slider.setAttribute("aria-valuetext", `${degrees}, ${radians}. 옆으로 ${now.side.toFixed(4)}m, 아래로 ${now.down.toFixed(4)}m`);
+
+  // Comparison with the bar
+  for (const flat of document.querySelectorAll(".lane i")) {
+    const times = now[flat.dataset.of] / LENGTH;
+    flat.style.width = `${62.5 * times}%`;
+    flat.parentNode.nextElementSibling.textContent = times.toFixed(4);
+  }
+
+  // Command
+  const typed = angle.toFixed(5); // with four decimals the last digit of x or z would sometimes differ from the picture
+  const answer = measure(Number(typed));
+  byId("command").innerHTML = [
+    `uv run --locked python -c "import mujoco`,
+    `model = mujoco.MjModel.from_xml_path('tutorials/00-mujoco/bar.xml')`,
+    `data = mujoco.MjData(model)`,
+    `data.joint('pivot').qpos[0] = <mark>${typed}</mark>`,
+    `mujoco.mj_forward(model, data)`,
+    `tip = data.site('tip').xpos`,
+    `print(f'x={tip[0]:.4f} m  z={tip[2]:.4f} m')"`,
+  ].map((line, i, all) => `<span>${line}${i < all.length - 1 ? "; " : ""}</span>`).join("");
+  byId("expect").textContent = `저장소 루트에서 실행하세요. 색칠한 수는 지금의 각도를 라디안으로 적은 것입니다. x=${answer.x.toFixed(4)} m  z=${answer.z.toFixed(4)} m가 나오면 이 그림의 끝점과 같은 위치입니다.`;
+}
+
+/* ---- Things to try. One is ticked when the bar has rested there for a moment, not when it only passes by. ---- */
+const near = (a, b) => Math.abs(a - b) < 0.0005; // half a millimetre
+const goals = {
+  radian: () => near(now.path, LENGTH),
+  left: () => near(now.x, -LENGTH / 2),
+  right: () => near(now.x, LENGTH / 2),
+};
+let rest;
+function turned() {
+  picture.classList.add("used");
+  draw();
+  clearTimeout(rest);
+  rest = setTimeout(() => {
+    for (const name in goals) if (goals[name]()) done(document.querySelector(`#todo [data-t="${name}"]`));
+  }, 600);
+  if (guessed?.isConnected === false) byId("ring").setAttribute("display", "none"); // its question has been answered
+}
+function done(item) {
+  const field = item.querySelector("input");
+  if (field?.value) field.replaceWith(field.value.replace("-", "−")); // the guess stays, to be compared with the answer
+  else if (field) field.parentNode.remove();
+  item.classList.add("done");
+}
+
+/* ---- A guess: the dashed ring shows where the reader expects the end, before the bar gets there. ---- */
+let guessed; // the field that was filled in last
+byId("todo").addEventListener("input", event => {
+  guessed = event.target;
+  const degree = guessed.valueAsNumber * guessed.dataset.degrees;
+  const possible = Math.abs(degree) <= 90; // false for an empty field as well
+  byId("ring").setAttribute("display", possible ? "inline" : "none");
+  if (possible) byId("ring").setAttribute("transform", `rotate(${degree})`);
+});
+
+/* ---- Turning. One degree is only two or three pixels wide, so mouse and finger catch at the angles of the lesson. ---- */
+const catches = [-90, -60, -RADIAN, -30, 0, 30, RADIAN, 60, 90];
+function turnTo(degree) {
+  degree = catches.find(angle => Math.abs(angle - degree) < 1.2) ?? degree;
+  slider.value = stops.reduce((best, stop, i) => (Math.abs(stop - degree) < Math.abs(stops[best] - degree) ? i : best), 0);
+  turned();
+}
+
+let sliding = false; // the arrow keys do not catch: they reach every stop
+slider.addEventListener("pointerdown", () => { sliding = true; });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { sliding = false; });
+slider.addEventListener("input", () => (sliding ? turnTo(stops[slider.value]) : turned()));
+
+const handle = byId("handle");
+let grip = null; // degrees between the pointer and the bar while the bar is held
+function pointerAngle(event) {
+  const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(picture.getScreenCTM().inverse());
+  return Math.atan2(-at.x, at.y) * RADIAN; // 0 straight below the hinge, positive to the left
+}
+handle.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || grip !== null) return;
+  handle.setPointerCapture(event.pointerId);
+  document.activeElement.blur(); // closes the keyboard of a phone after a guess
+  grip = stops[slider.value] - pointerAngle(event);
+});
+handle.addEventListener("pointermove", event => {
+  if (grip === null) return;
+  const degree = pointerAngle(event) + grip;
+  turnTo(Math.abs(degree) <= 90 ? degree : 90 * Math.sign(stops[slider.value] || degree)); // above the hinge: stay at the end
+});
+for (const end of ["pointerup", "pointercancel"]) handle.addEventListener(end, () => { grip = null; });
+handle.addEventListener("touchstart", event => event.preventDefault(), { passive: false }); // a finger turns the bar and does not scroll
+
+/* ---- Copying the command ---- */
+byId("copy").addEventListener("click", async () => {
+  let said = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(byId("command").textContent);
+  } catch { // no access to the clipboard: select the text instead
+    getSelection().selectAllChildren(byId("command"));
+    said = "Ctrl+C를 누르세요";
+  }
+  byId("copy").textContent = said;
+  setTimeout(() => { byId("copy").textContent = "명령 복사"; }, 2500);
+});
+
+slider.max = stops.length - 1;
+slider.value = stops.indexOf(20);
+draw();
+
+// The wheel scrolls the page. It does not change the number in a field that has just been typed into.
+for (const field of document.querySelectorAll("input[type=number]")) field.onwheel = () => field.blur();
+</script>
+</body>
+</html>
