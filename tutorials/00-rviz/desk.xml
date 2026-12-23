@@ -1,0 +1,38 @@
+<mujoco model="desk">
+  <!-- The bar of the earlier lessons: include puts that file in here. -->
+  <include file="../01-mujoco/pendulum.xml"/>
+
+  <worldbody>
+    <!-- The table top is at height 0. Size 0 0: drawn without an end. -->
+    <geom name="table" type="plane" size="0 0 0.1" material="tiles"/>
+
+    <!-- 6 x 4 x 4 cm and 5 x 5 x 3 cm. size is half of that, in m. -->
+    <geom name="red" type="box" pos="0.15 -0.15 0.02"
+          size="0.03 0.02 0.02" rgba="0.8 0.15 0.1 1"/>
+    <geom name="blue" type="box" pos="-0.15 -0.15 0.015"
+          size="0.025 0.025 0.015" rgba="0.15 0.35 0.85 1"/>
+
+    <!-- A camera looks along the -z of its own frame: top, which has no
+         euler, looks straight down. front is turned by 0.7854 rad, 45
+         degrees, and sees the bar and the blocks at a slant. (Angles
+         are in rad here because pendulum.xml says so.)
+         For lesson 9: fovy is how much a camera sees from top to bottom,
+         always in degrees. 53.13 is 1 m at a distance of 1 m. -->
+    <camera name="front" pos="0 -0.6 0.6" euler="0.7854 0 0" fovy="53.13"/>
+    <camera name="top" pos="0 0 0.8" fovy="53.13"/>
+  </worldbody>
+
+  <!-- Looks only: first view, light, table tiles of 0.1 m. -->
+  <statistic center="0 -0.1 0.16" extent="0.55"/>
+  <visual>
+    <global azimuth="90" elevation="-25"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.25 0.25 0.25" specular="0 0 0"/>
+  </visual>
+  <asset>
+    <texture name="tiles" type="2d" builtin="checker" rgb1="0.80 0.68 0.54" rgb2="0.74 0.61 0.47" width="512" height="512"/>
+    <material name="tiles" texture="tiles" texrepeat="10 10" texuniform="true" specular="0"/>
+  </asset>
+  <worldbody>
+    <light type="directional" pos="0 0 3" dir="0 0.3 -1" diffuse="0.4 0.4 0.4" specular="0 0 0" castshadow="false"/>
+  </worldbody>
+</mujoco>

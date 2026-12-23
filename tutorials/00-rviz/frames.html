@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기준 프레임 · RViz2 처음부터 3단원</title>
+<style>
+/* Same look as the other pages of these courses, here for a light and a dark screen. Every thing keeps the colour it has in RViz2.
+   Blue: the bar. Orange: the ball, and the message that places it. Red and blue lines: x and z of a frame. Teal: the Fixed Frame, and what the reader sets. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#192f38,#e4ecea);--dim:light-dark(#4a626c,#a5b8ba);--teal:light-dark(#08776c,#5fcbbb);
+  --on-teal:light-dark(#fff,#0c1c1f);--orange:light-dark(#a34a00,#ffb27a);--blue:light-dark(#1f66ad,#8cc0ff);
+  --green:light-dark(#1d7a3e,#7fd39a);--x:light-dark(#c02f28,#ff9188);--z:light-dark(#3b55d6,#a5b6ff);
+  --rule:light-dark(#d5e3e0,#30444b);--edge:light-dark(#9fb3b5,#6b848a);--sky:light-dark(#e4efed,#24393f);
+  --page:light-dark(#f1f5f4,#0f191d);--card:light-dark(#fff,#18272d);--field:light-dark(#f6f9f9,#20333a);
+  --track:light-dark(#c3d5d1,#42595f);--ring:light-dark(#0061bd,#9ccbff);--screen:light-dark(#17272e,#0a1316);--mono:ui-monospace,Consolas,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--page)}
+body{--side:clamp(14px,2.6vw,32px);max-width:1080px;margin:auto;padding:clamp(14px,2.2vw,28px) var(--side);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,ul,figure,pre{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2,summary{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header b{color:var(--ink)}
+header strong{display:block;color:var(--teal);font-size:15px;line-height:1.5;text-wrap:balance}
+.dim,small{color:var(--dim)}
+small{font-size:15px;font-weight:400}
+code{font:.94em var(--mono)}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.lab{display:grid;gap:16px}
+.lab{grid-template-columns:minmax(0,1.76fr) minmax(0,1fr);align-items:start}
+.bench{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+section,figure,details{border-radius:16px;background:var(--card);border:1px solid var(--rule);padding:clamp(14px,1.7vw,18px) clamp(14px,1.9vw,20px)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:var(--field);color:var(--ink);
+  font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--teal)}
+
+/* The picture is dark on every screen, as in RViz2. One unit of the drawing is one pixel; layout() sets the height. */
+figure{position:relative;grid-column:1/-1;padding:0;overflow:hidden}
+#picture{display:block;width:100%;height:var(--high,390px);background:#303030;user-select:none;-webkit-user-select:none}
+#picture text{font:600 15px system-ui,sans-serif;fill:#fff}
+#floor{fill:none;stroke:#6b6b6d;stroke-width:1}
+.axis{stroke-width:3.5;stroke-linecap:round}
+.axis.x{stroke:#f03a34} .axis.y{stroke:#2c8a35} .axis.z{stroke:#5b78ff}
+.reach{stroke-width:2.5;stroke-dasharray:5 4}
+.reach.x{stroke:#ffa79f} .reach.z{stroke:#b9c6ff}
+.of-x{color:var(--x)} .of-z{color:var(--z)} /* the letters have the colours of the axes */
+#names rect,#names tspan{display:none}
+#names .fixed rect{display:inline;fill:#0b8577}
+#names .fixed tspan{display:inline;font-weight:400}
+#pin{fill:none;stroke:#4fe0cd;stroke-width:2.5}
+#terminal{position:absolute;inset:auto 0 0;margin:0;padding:4px 12px 5px;border-radius:0;background:#0c1417f0;color:#dbe6e5;font:14px/20px var(--mono)}
+#terminal b{margin-right:8px;font:600 14px/20px system-ui,sans-serif;color:#9fb7b8}
+#terminal.quiet{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#terminal .cut{display:none}
+
+/* The place of the ball: in a corner of the picture */
+#places{position:absolute;top:10px;left:10px;padding:4px 8px 6px;color:#eef3f2;font-size:15px;line-height:22px;text-shadow:0 0 3px #303030,0 0 3px #303030;--sent:#ffb27a;--x:#ff9188;--z:#a5b6ff} /* a ball behind it can be seen */
+#places table{border-collapse:collapse}
+#places :is(th,td){min-width:4em;padding:0;text-align:right;font-weight:400}
+#places th:first-child{text-align:left;white-space:nowrap}
+#places thead th{font-weight:700}
+#places td:last-child{padding-left:12px;text-align:left}
+#places .sent{color:var(--sent)}
+#places .sent td:last-child::after{content:"메시지"}
+
+/* Three cards for the three programs that decide */
+.bench section{padding-block:10px 12px}
+.bench h2{flex:none;font-size:17px;line-height:30px;white-space:nowrap}
+#displays{grid-row:span 2}
+.row{display:flex;justify-content:space-between;align-items:center;gap:0 10px}
+.line{min-height:28px;font-size:15px;line-height:23px}
+.line>:first-child{flex:none}
+.name{font-weight:700;color:var(--blue)}
+.off .name{color:var(--dim)}
+.good::before{content:"✓";margin-right:6px;font-weight:800;color:var(--green)}
+#marker{min-height:46px;cursor:pointer}
+input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--teal);cursor:pointer}
+#status{padding-left:20px}
+#topic{min-height:46px;padding-left:20px}
+.choice{display:flex;padding:3px;border-radius:12px;background:var(--sky)}
+.choice button{flex:1;min-width:43px;min-height:40px;padding:4px 2px;border-color:transparent;background:none;font:600 15px var(--mono)}
+.choice button[aria-pressed=true]{background:var(--card);border-color:var(--rule);color:var(--teal);box-shadow:0 1px 2px #0003}
+#fixed{flex:0 1 190px}
+#frame{flex:0 1 240px}
+#frame [aria-pressed=true]{color:var(--orange)}
+.turn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 14px}
+.value{display:grid;grid-template-columns:1.1em 5.4em minmax(0,1fr);align-items:center;gap:0 8px;--set:var(--orange)}
+output{font-weight:750;font-size:19px;line-height:30px;color:var(--teal);white-space:nowrap}
+input[type=number]{width:100%;height:40px;padding:0 4px;border:1px solid var(--edge);border-radius:10px;background:var(--card);color:var(--orange);
+  font:700 17px var(--mono);text-align:center;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{appearance:none}
+input[type=range]{--thumb:26px;display:block;width:100%;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--track)}
+input::-moz-range-track{height:4px;border-radius:2px;background:var(--track)}
+input::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-11px;border:4px solid var(--card);border-radius:50%;
+  background:var(--set,var(--teal));box-shadow:0 0 0 1px var(--set,var(--teal)),0 1px 4px #0004}
+input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid var(--card);border-radius:50%;
+  background:var(--set,var(--teal));box-shadow:0 0 0 1px var(--set,var(--teal)),0 1px 4px #0004}
+input[type=range]:focus-visible{outline:none}
+input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--ring);outline-offset:2px}
+input:focus-visible::-moz-range-thumb{outline:3px solid var(--ring);outline-offset:2px}
+.ticks{position:relative;height:18px;margin-top:-8px;font-size:14px;line-height:18px;color:var(--dim);pointer-events:none}
+.ticks span{position:absolute;left:calc(13px + var(--at)*(100% - 26px));transform:translateX(-50%);white-space:nowrap}
+
+/* Things to try: the page ticks them by itself. Where the list is too far away, the next one stands below the picture. */
+#next{grid-column:1/-1;display:flex;align-items:center;min-height:46px;font-size:16px;line-height:1.35}
+#try>b:first-child{color:var(--teal)}
+#told{flex:1;padding:4px 10px;color:var(--teal)}
+@media(min-width:1021px){#next{display:none}}
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);font-size:16px;line-height:1.55;text-wrap:pretty;scroll-margin-top:12px}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:var(--on-teal)}
+.todo li.done{animation:reached 2s} /* a short glow, because the eyes are on the picture */
+@keyframes reached{from{background:var(--sky)}}
+.todo p{color:var(--teal);font-weight:600}
+.todo li:not(.done) p{display:none}
+
+/* The same ball in the real window */
+summary{display:flex;align-items:center;min-height:44px;margin:-7px 0;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:8px;height:8px;margin:0 14px 0 4px;border:solid var(--teal);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}
+[open]>summary::before{transform:rotate(45deg)}
+pre{margin:6px 0 4px;padding:10px 14px;border-radius:10px;background:var(--screen);color:#eaf3f1;font:15px/1.6 var(--mono);white-space:pre-wrap}
+pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
+.start{margin-top:8px;font-size:16px;color:var(--dim)}
+.steps{padding:12px 0 0 24px}
+.steps li{margin-top:12px;font-size:16px}
+.steps .row{gap:4px 12px}
+.steps button{flex:none}
+.steps li:first-child{margin-top:0}
+.facts{padding-left:20px}
+.facts li{margin-top:6px;font-size:16px}
+
+@media(min-width:1021px) and (min-height:660px){.bench{position:sticky;top:8px}} /* stays in view beside the list */
+@media(min-width:701px) and (max-height:900px){ /* the window of a laptop: picture and cards on one screen */
+  body{padding-top:12px}
+  header{margin-bottom:10px}
+}
+@media(max-width:1020px){main,.lab{gap:14px} .lab{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+  body{padding-inline:0} /* the picture goes from edge to edge */
+  body>:not(main){padding-inline:var(--side)}
+  main>:not(.lab),.lab>section,.bench>:not(figure,#next,.unseen){margin-inline:var(--side)}
+  main,.lab{gap:12px}
+  .bench{display:flex;flex-direction:column;gap:12px}
+  .steps .row{flex-wrap:wrap}
+  #places{position:static;order:1;padding:10px 14px;border:1px solid var(--rule);border-radius:16px;background:var(--card);color:inherit;text-shadow:none;--sent:var(--orange);--x:inherit;--z:inherit}
+  figure{border-width:0;border-radius:0}
+  #terminal .rest{display:none} #terminal .cut{display:inline} /* the whole command stands in the section to open */
+  #next{min-height:92px;margin-block:-12px;padding:0 var(--side);background:var(--page);font-size:15px} /* room for the longest thing to try: four lines */
+}
+@media(max-width:700px) and (min-height:600px){ /* phone: the picture and the thing to try stay in view while the cards are used */
+  :root{scroll-padding-top:calc(var(--high) + 100px)}
+  figure,#next{position:sticky;top:0;z-index:2}
+  #next{top:var(--high);box-shadow:0 8px 8px -6px #0003}
+}
+@media(prefers-reduced-motion:reduce){#run,.moving{display:none} *{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>RViz2 처음부터 3단원 · 기준 프레임</strong>
+  <h1>기준 프레임을 바꾸면 무엇이 서 있고 무엇이 움직일까요?</h1>
+  <p class="dim">막대의 각도는 시뮬레이터가, 기준 프레임(<b>Fixed Frame</b>)은 RViz2가, 공의 자리는 터미널 2의 메시지가 정합니다. 하나씩 바꿔 보세요.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="lab">
+    <div class="bench">
+      <figure>
+        <svg id="picture" role="img" aria-label="RViz2의 창을 본뜬 그림. 격자, 받침대에 매달린 막대, 프레임 base, arm, tip의 축, 주황색 공">
+          <defs><radialGradient id="round" cx=".45" cy=".42" r=".6"><stop stop-color="#ff9a3c"/><stop offset=".6" stop-color="#f0770f"/><stop offset="1" stop-color="#a04600"/></radialGradient></defs>
+          <circle id="below" fill="url(#round)"/>
+          <path id="floor"/>
+          <g id="holder"></g>
+          <circle id="end" fill="url(#round)"/>
+          <g id="bar"></g>
+          <g id="axes"></g>
+          <path id="pin" d="M-10 0A10 10 0 0 0 10 0A10 10 0 0 0 -10 0H-17M10 0H17M0 -10V-17M0 10V17"/>
+          <g id="names"></g>
+          <path id="reach-x" class="reach x"/>
+          <path id="reach-z" class="reach z"/>
+          <circle id="ball" fill="url(#round)"/>
+          <g id="away"><path d="M-8 -9L8 0L-8 9Z" fill="#ff9a3c"/></g>
+        </svg>
+        <pre id="terminal" class="quiet"><b>터미널 1</b>$ rviz2 -d logs/bar.rviz<span class="rest"> --ros-args -p use_sim_time:=true</span><span class="cut"> …</span></pre>
+      </figure>
+      <div id="places">
+        <b>공의 자리(m)</b>
+        <table>
+          <thead><tr><th></th><th class="of-x">x</th><th class="of-z">z</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div id="next"><p id="try"></p><button id="told" hidden></button></div>
+
+      <section id="displays">
+        <h2>RViz2의 창 <small>Displays</small></h2>
+        <div class="row line"><span>Fixed Frame</span><div class="choice" id="fixed" role="group" aria-label="Fixed Frame, 기준 프레임"></div></div>
+        <p class="line good">Global Status: Ok</p>
+        <p class="row line"><span><b class="name">TF</b> › tip</span><span id="tip-now"></span></p>
+        <label class="row line" id="marker"><b class="name">Marker</b><input type="checkbox" id="on" checked autocomplete="off"></label>
+        <div id="status"><p class="line good">Status: Ok</p><p class="line" id="topic"></p></div>
+      </section>
+
+      <section id="simulator">
+        <div class="row"><h2>시뮬레이터 <small><label for="angle">막대 각도</label></small></h2><output id="angle-now" for="angle"></output></div>
+        <div class="turn">
+          <div><input type="range" id="angle" min="-1" max="1" step="0.05" dir="rtl" autocomplete="off">
+            <div class="ticks" aria-hidden="true"><span style="--at:0">1</span><span style="--at:.25">0.5</span><span style="--at:.5">0</span><span style="--at:.75">−0.5</span><span style="--at:1">−1</span></div></div>
+          <button id="run">흔들기</button>
+        </div>
+      </section>
+
+      <section id="message">
+        <h2>터미널 2 <small>1초에 10번 보내는 메시지</small></h2>
+        <div class="row line"><code>frame_id</code><div class="choice" id="frame" role="group" aria-label="메시지의 frame_id"></div></div>
+        <div class="value"><label for="x" class="of-x"><code>x</code></label><input type="number" id="x-typed" step="any" autocomplete="off" aria-label="메시지의 x(m) 입력">
+          <input type="range" id="x" min="-0.2" max="0.2" step="0.005" autocomplete="off" aria-label="메시지의 x(m)"></div>
+        <div class="value"><label for="z" class="of-z"><code>z</code></label><input type="number" id="z-typed" step="any" autocomplete="off" aria-label="메시지의 z(m) 입력">
+          <input type="range" id="z" min="-0.2" max="0.3" step="0.005" autocomplete="off" aria-label="메시지의 z(m)"></div>
+      </section>
+      <p id="spoken" class="unseen" role="status"></p>
+    </div>
+
+    <section>
+      <h2>해 볼 일</h2>
+      <ol class="todo" id="todo" aria-live="polite">
+        <li data-t="floor"><span class="moving"><b>흔들기</b>를 눌러 </span>막대를 흔드세요. 화면에서는 막대가 서 있고 격자가 흔들리게 하려면 <b>Fixed Frame</b>을 무엇으로 바꿔야 할까요?
+          <p>막대에 붙은 <code>tip</code>입니다. 이 프레임을 화면에 붙박으면 막대가 서고, <code>base</code>에 딸린 격자와 받침대가 흔들립니다. <code>arm</code>도 막대에 붙어 있어 똑같습니다. 시뮬레이터에서는 바뀐 것이 없고 막대가 여전히 흔들립니다.</p></li>
+        <li data-t="put">막대를 0.5rad에 세우고 <b>Fixed Frame</b>과 <code>frame_id</code>를 모두 <code>base</code>로 두세요. 공을 막대 끝에 놓으려면 x와 z는 얼마일까요?
+          <p>x는 −0.096, z는 0.174입니다. <code>base</code>에서 잰 <code>tip</code>의 자리라서 <b>TF</b> 줄에도 같은 수가 있습니다. ROS 2 과정 6단원에서 손으로 계산한 위치입니다.</p></li>
+        <li data-t="behind">메시지는 그대로 두고 막대를 −0.5rad로 보내세요. 공도 따라갈까요?
+          <p>공은 그 자리에 남습니다. 메시지에는 <code>base</code>에서 잰 자리만 적혀 있고, <code>base</code>는 움직이지 않습니다. 막대 끝이 떠나도 메시지의 두 수는 그대로입니다.</p></li>
+        <li data-t="hang">막대를 어디로 움직여도 공이 끝에 붙어 있게 하세요. 메시지의 <code>frame_id</code>, x, z를 어떻게 적을까요?
+          <p><code>frame_id</code>를 <code>tip</code>으로, x와 z를 0으로 적습니다. 메시지는 늘 같은데 공은 막대를 따라갑니다. 터미널 2에서 1초에 열 번 보내고, RViz2가 받을 때마다 <code>tip</code>의 자리를 TF에서 찾아 그리기 때문입니다. 한 번만 보낼 때는 <code>frame_locked: true</code>를 적어야 따라갑니다.</p></li>
+        <li data-t="middle">이번에는 x와 z만 바꿔, 막대를 움직여도 공이 막대 한가운데에 있게 하세요. 얼마로 적을까요?
+          <p><code>tip</code>에서 재면 x는 0, z는 0.1입니다. <code>tip</code>의 z축은 막대를 따라 관절 쪽을 향하고, 막대와 함께 기웁니다. <b>공의 자리</b> 표를 보세요. 같은 공을 <code>arm</code>에서 재면 막대가 움직여도 두 수가 그대로이고, <code>base</code>에서 재면 막대의 각도에 따라 바뀝니다.</p></li>
+        <li data-t="both"><b>Fixed Frame</b>을 <code>tip</code>으로 바꾸고, 공은 격자와 함께 흔들리게 하세요. <code>frame_id</code>는 무엇이어야 할까요?
+          <p><code>base</code>입니다. <code>frame_id</code>는 공의 자리를 어느 프레임에서 잴지 정하고, <b>Fixed Frame</b>은 어느 프레임을 화면에 붙박을지 정합니다. 하나를 바꿔도 다른 하나는 그대로입니다.</p></li>
+        <li data-t="gone"><code>frame_id</code>에 <code>tip</code>을 <code>tpi</code>로 잘못 적어 보내세요. 공이 사라질까요? 그대로 있으면 <b>Marker</b>의 체크를 껐다 켜고 <b>Topic</b>을 읽으세요.
+          <p>RViz2는 <code>tpi</code>가 어디인지 몰라 새 메시지를 그리지 못합니다. 남아 있던 공은 옛 메시지로 그린 것입니다. 창은 모두 Ok라고 하지만 <b>Topic</b>에 받은 수가 없습니다. 어떤 이름을 모르는지는 터미널 1에 나옵니다.</p></li>
+      </ol>
+    </section>
+  </div>
+
+  <details>
+    <summary>같은 공을 진짜 RViz2에서 보기</summary>
+    <p class="start">3단원의 막대와 창이 실행 중이면 3번부터 하세요.</p>
+    <ol class="steps">
+      <li>터미널 4에서 흔들리는 막대를 실행합니다.
+        <pre>ros2 launch tutorials/00-rviz/swing.launch.yaml</pre></li>
+      <li>터미널 1에서 설정 파일을 복사하고 RViz2를 실행합니다.
+        <pre>cp tutorials/00-rviz/bar.rviz logs/bar.rviz</pre>
+        <pre>rviz2 -d logs/bar.rviz --ros-args -p use_sim_time:=true</pre></li>
+      <li><div class="row"><span>아래 내용을 복사해 편집기에 붙여 넣고, 저장소의 <code>logs/page_ball.yaml</code>로 저장합니다. 색칠한 값이 지금 이 페이지의 메시지입니다.</span><button id="copy">내용 복사</button></div>
+        <pre id="message-file"></pre></li>
+      <li>터미널 2에서 메시지를 보냅니다. 파일을 고치면 <code>Ctrl+C</code>로 끝내고 다시 보냅니다.
+        <pre>ros2 topic pub --rate 10 --print 0 /ball visualization_msgs/msg/Marker "$(cat logs/page_ball.yaml)"</pre></li>
+      <li>창에 <code>/ball</code>을 듣는 <b>Marker</b>가 없으면 더하고, <b>Fixed Frame</b>을 <span id="same-fixed"></span> 바꿉니다. 다 보았으면 터미널 2에서 <code>Ctrl+C</code>로 끝냅니다.</li>
+    </ol>
+  </details>
+
+  <section>
+    <h2>이 페이지와 진짜 RViz2</h2>
+    <ul class="facts">
+      <li>이 페이지는 RViz2가 하는 일을 스스로 계산해 그리고, 진짜 창은 3단원의 명령으로 엽니다. 자리는 <code>tf2_echo</code>와, 그림과 글자는 RViz2 15.3.2의 창과 맞춰 보았습니다.</li>
+      <li>터미널 2에서는 메시지를 1초에 열 번 보내고, 공은 메시지가 올 때마다 새 자리에 그려집니다. 그래서 <code>frame_locked</code> 줄이 없어도 막대를 따라가지만 조금 늦고, <b>Fixed Frame</b>을 바꾸면 다음 메시지가 올 때까지 사라집니다. RViz2에서도 그렇습니다.</li>
+      <li><b>Topic</b> 줄의 <code>hz</code>는 받은 수를 <b>Marker</b>를 켠 뒤로 지난 시간으로 나눈 값입니다. <b>Fixed Frame</b>을 바꾸면 수는 1부터 다시 세고 시간은 이어서 재므로, 1초에 열 번 보내도 10보다 훨씬 작게 나옵니다. RViz2에서도 그렇습니다. 수가 커지는지만 보세요.</li>
+      <li>막대는 <code>swing.launch.yaml</code>의 막대처럼 4초에 한 번 왕복하고, 양쪽으로 0.51rad까지 갑니다.</li>
+      <li>RViz2는 시점을 그대로 둔 채 고른 프레임의 원점을 화면의 같은 곳에 놓습니다. 그래서 <b>Fixed Frame</b>을 바꾸는 순간 막대가 위나 아래로 옮겨 갑니다. 이 페이지는 막대가 제자리에 보이도록 시점도 함께 옮기고, 조금 옆에서 보는 진짜 창과 달리 정면에서 봅니다.</li>
+      <li>점선은 메시지의 x와 z입니다. <code>frame_id</code>의 원점에서 x축을 따라 x만큼, z축을 따라 z만큼 가면 공이 있습니다. y축은 화면 안쪽을 향하고 y는 늘 0입니다. RViz2는 이 점선도, 기준 프레임의 동그라미도 그리지 않습니다.</li>
+      <li>터미널 1에서는 창이 열릴 때 나오는 줄을, <b>Status</b> 아래에서는 <b>Array Topic</b> 줄을 뺐습니다.</li>
+    </ul>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- 1. Where things are: the frames of tutorials/07-rviz/pendulum.urdf. A place is [x, z] in m; y points into the picture and stays 0. ---- */
+const HINGE = 0.35;  // m, from base up to the hinge, where arm begins
+const LENGTH = 0.2;  // m, from the hinge down to tip
+const add = ([a, b], [c, d]) => [a + c, b + d];
+// A place in a frame that is turned by this angle, along the axes of base. A positive angle takes the tip to the left.
+const turned = ([x, z], angle) => [x * Math.cos(angle) + z * Math.sin(angle), z * Math.cos(angle) - x * Math.sin(angle)];
+// The origin of every frame, measured from base, and its turn
+const FRAMES = {
+  base: () => [[0, 0], 0],
+  arm: angle => [[0, HINGE], angle],
+  tip: angle => [add([0, HINGE], turned([0, -LENGTH], angle)), angle],
+};
+// A place that is measured from one frame, now measured from another one: this is what RViz2 finds out with TF.
+function measured(place, from, to, angle) {
+  const [origin, turn] = FRAMES[from](angle), [newOrigin, newTurn] = FRAMES[to](angle);
+  const [x, z] = add(origin, turned(place, turn));
+  return turned([x - newOrigin[0], z - newOrigin[1]], -newTurn);
+}
+
+/* ---- 2. What RViz2 does with a message: its display Marker, version 15.3.2 ---- */
+const RATE = 10;     // messages per second, as with --rate 10
+const QUEUE = 10;    // so many messages from an unknown frame wait. When one more comes, terminal 1 says so,
+const QUIET = 2.5;   // but no sooner than this many seconds after its last line.
+const said = { time: -9, frame: "" };
+// on: the tick, and since when. count, topic: the row Topic. waiting: messages from an unknown frame. told: terminal 1 has spoken about them.
+// ball: what is drawn, as three places measured from the Fixed Frame: the origin of the frame, x along its x axis, then z along its z axis.
+const marker = {};
+const wipe = topic => Object.assign(marker, { count: 0, topic, waiting: 0, told: false, ball: null });
+function listen(on, time) { // the tick is set or taken away
+  wipe(on ? "OK" : "");
+  Object.assign(marker, { on, since: time });
+}
+function receive({ frame, x, z }, fixed, angle, time) {
+  if (!marker.on) return;
+  if (frame in FRAMES) {
+    marker.count++;
+    marker.topic = `${marker.count} messages received at ${(marker.count / (time - marker.since)).toFixed(1)} hz.`;
+    marker.ball = [[0, 0], [x, 0], [x, z]].map(place => measured(place, frame, fixed, angle)); // it stays there until the next message
+  } else if (++marker.waiting > QUEUE) {
+    marker.waiting = QUEUE;
+    if (time - said.time < QUIET) return;
+    Object.assign(said, { time, frame });
+    marker.told = true;
+  }
+}
+
+/* ---- 3. The state, and the clock that moves it on ---- */
+const now = { angle: 0.5, fixed: "base", frame: "base", x: 0.1, z: 0.05 }; // what the reader has set
+const SWING = 0.512, PERIOD = 4; // rad and s, the swing of tutorials/00-rviz/swing.launch.yaml
+let time = 0;                    // s since the page was opened
+let swing = null;                // while the bar swings: when and where it began
+let changed = 0;                 // s, when the reader last changed something
+const range = {};                // the lowest and highest angle since the Fixed Frame ("fixed") and the message ("message") were changed
+const forget = name => { range[name] = [now.angle, now.angle]; };
+
+function turnBar(angle) {
+  now.angle = angle;
+  for (const seen of Object.values(range)) [seen[0], seen[1]] = [Math.min(seen[0], angle), Math.max(seen[1], angle)];
+}
+function startSwing() { // from any angle into the steady swing
+  const phase = Math.asin(Math.min(Math.max(now.angle / SWING, -1), 1));
+  swing = { since: time, phase, more: now.angle - SWING * Math.sin(phase) };
+}
+let last, next = 0.05;           // ms of the last picture; s when the next message comes
+function step(ms) {
+  const passed = Math.min((ms - (last ?? ms)) / 1000, 0.1);
+  last = ms;
+  time += passed;
+  if (swing) {
+    const t = time - swing.since;
+    turnBar(SWING * Math.sin(2 * Math.PI * t / PERIOD + swing.phase) + swing.more * Math.exp(-t / 0.3));
+  }
+  lean(passed);
+  while (next <= time) {
+    next += 1 / RATE;
+    receive(now, now.fixed, now.angle, time);
+    showNumbers();
+  }
+  draw();
+  check();
+  requestAnimationFrame(step);
+}
+
+/* ---- 4. The picture: the view Orbit of RViz2, from the front and a little from above ---- */
+const VIEW = { distance: 0.7, pitch: 0.22, middle: 0.17 }; // m, rad, m above base. The view is 45 degrees high.
+const picture = byId("picture");
+const set = (id, attributes) => { for (const name in attributes) byId(id).setAttribute(name, attributes[name]); };
+const move = (id, [x, y], more = "") => set(id, { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})${more}` });
+const shown = visible => ({ display: visible ? "inline" : "none" });
+const write = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
+let width = 0, height = 0;       // pixels
+let leaning = 0;                 // 0: base stands upright on the screen, 1: the bar does. In between only for a moment
+function lean(passed) {
+  const goal = now.fixed === "base" ? 0 : 1, most = calm.matches ? 1 : passed / 0.35;
+  leaning += Math.min(Math.max(goal - leaning, -most), most);
+}
+// Where a place [x, y, z] measured from base is seen, in pixels, and how many pixels 1 m has there
+function see([x, y, z]) {
+  const [right, up] = add(turned([x, z - HINGE], -leaning * now.angle), [0, HINGE - VIEW.middle]);
+  const cos = Math.cos(VIEW.pitch), sin = Math.sin(VIEW.pitch);
+  const scale = height / 2 / Math.tan(Math.PI / 8) / (VIEW.distance + y * cos - up * sin);
+  return [width / 2 + scale * right, height / 2 - scale * (up * cos + y * sin), scale];
+}
+const from = frame => ([x, y, z]) => { const [a, b] = measured([x, z], frame, "base", now.angle); return [a, y, b]; };
+const line = places => "M" + places.map(place => see(place).slice(0, 2).map(n => n.toFixed(1)).join(" ")).join("L");
+
+const GRID = Array.from({ length: 13 }, (_, i) => (i - 6) * 0.05).flatMap(m => [[[m, -0.3, 0], [m, 0.3, 0]], [[-0.3, m, 0], [0.3, m, 0]]]);
+// Front, right, left, top and bottom of a box: its corners in the order in which they go round clockwise when the side can be seen
+const SIDES = [
+  [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1]], [[1, -1, 1], [1, 1, 1], [1, 1, -1], [1, -1, -1]], [[-1, 1, 1], [-1, -1, 1], [-1, -1, -1], [-1, 1, -1]],
+  [[-1, 1, 1], [1, 1, 1], [1, -1, 1], [-1, -1, 1]], [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]]];
+function box(frame, middle, size, front, dark) {
+  return SIDES.map((side, i) => {
+    const corners = side.map(corner => from(frame)(corner.map((sign, k) => middle[k] + sign * size[k] / 2)));
+    const [[ax, ay], [bx, by], [cx, cy]] = corners.map(see);
+    return (bx - ax) * (cy - ay) > (cx - ax) * (by - ay) ? `<path fill="${i ? dark : front}" d="${line(corners)}Z"/>` : "";
+  }).join("");
+}
+
+let drawn = "";
+function draw() {
+  const state = [now.angle, now.fixed, now.frame in FRAMES, leaning, width, height, marker.ball].join();
+  if (state === drawn) return; // nothing has moved
+  drawn = state;
+  set("floor", { d: GRID.map(line).join("") });
+  byId("holder").innerHTML = box("base", [0, 0.041, HINGE], [0.06, 0.06, 0.04], "#aaa", "#4a4a4a");
+  const [endX, endY, endScale] = see(from("tip")([0, 0, 0]));
+  set("end", { cx: endX.toFixed(1), cy: endY.toFixed(1), r: (0.01 * endScale).toFixed(1) }); // the small ball of the tip, almost hidden in the bar
+  byId("bar").innerHTML = box("arm", [0, 0, -LENGTH / 2], [0.02, 0.02, LENGTH], "#2f79d9", "#183d70");
+  for (const name in FRAMES) {
+    const start = from(name)([0, 0, 0]);
+    for (const [axis, end] of [["x", [0.05, 0, 0]], ["y", [0, 0.05, 0]], ["z", [0, 0, 0.05]]]) set(`${name}-${axis}`, { d: line([start, from(name)(end)]) });
+    move(`${name}-name`, see(from(name)([0.03, 0, -0.022])));
+  }
+  move("pin", see(from(now.fixed)([0, 0, 0])));
+  drawBall();
+}
+function drawBall() {
+  const way = marker.ball?.map(([x, z]) => from(now.fixed)([x, 0, z])), under = Boolean(way) && way[2][2] < 0; // under the floor, its lines run over the ball
+  const known = way && now.frame in FRAMES; // the dotted lines belong to the message that is being sent, an old ball has none
+  for (const [id, visible] of [["ball", way && !under], ["below", under], ["reach-x", known], ["reach-z", known]]) set(id, shown(visible));
+  const [x, y, scale] = way ? see(way[2]) : [0, 0, 0], edge = [Math.min(Math.max(x, 16), width - 16), Math.min(Math.max(y, 16), height - 44)];
+  const outside = Boolean(way) && (x < -8 || x > width + 8 || y < -8 || y > height + 8); // then an arrow at the edge points to it
+  set("away", shown(outside));
+  if (!way) return;
+  set(under ? "below" : "ball", { cx: x.toFixed(1), cy: y.toFixed(1), r: (0.02 * scale).toFixed(1) });
+  set("reach-x", { d: line(way.slice(0, 2)) });
+  set("reach-z", { d: line(way.slice(1)) });
+  if (outside) move("away", edge, `rotate(${Math.round(Math.atan2(y - edge[1], x - edge[0]) * 180 / Math.PI)})`);
+}
+function layout() {
+  const { matches: wide } = matchMedia("(min-width:1021px)");
+  width = picture.getBoundingClientRect().width;
+  height = Math.round(wide ? Math.min(Math.max(innerHeight - 466, 300), 430) : Math.min(width * 0.74, Math.max(innerHeight * 0.42, 230)));
+  document.documentElement.style.setProperty("--high", `${height}px`);
+  set("picture", { viewBox: `0 0 ${width} ${height}` });
+}
+
+/* ---- 5. The cards and the terminal ---- */
+const signed = (n, digits = 3) => (Number(n.toFixed(digits)) < 0 ? "−" : "") + Math.abs(n).toFixed(digits); // a real minus sign, and no "−0.000"
+function showNumbers() { // with every message
+  if (swing) showAngle();
+  const [x, z] = measured([0, 0], "tip", now.fixed, now.angle);
+  byId("tip-now").innerHTML = `<span class="of-x">X</span> <b>${signed(x)}</b>&ensp;<span class="of-z">Z</span> <b>${signed(z)}</b>`;
+  write("topic", marker.topic && `Topic: ${marker.topic}`);
+  for (const name in FRAMES) {
+    const row = byId(`from-${name}`), place = now.frame in FRAMES ? measured([now.x, now.z], now.frame, name, now.angle).map(n => signed(n)) : ["?", "?"];
+    row.className = name === now.frame ? "sent" : "";
+    [row.cells[1].textContent, row.cells[2].textContent] = place;
+  }
+  byId("terminal").className = time - said.time > QUIET + 0.5 ? "quiet" : ""; // as long as it speaks, all of its line can be read
+  if (said.time > (said.shown ?? 0)) {
+    said.shown = said.time;
+    const clock = (Date.now() / 1000).toFixed(3) + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+    byId("terminal").innerHTML = `<b>터미널 1</b>[INFO] [${clock}] [rviz]: Message Filter dropping message: frame '<mark>${said.frame}</mark>' at time 0.000 for reason 'discarding message because the queue is full'`;
+  }
+}
+function showAngle() {
+  const slider = byId("angle"), text = `${signed(now.angle, 2)}rad`;
+  slider.step = swing ? "any" : 0.05;
+  slider.value = now.angle;
+  slider.setAttribute("aria-valuetext", text);
+  write("angle-now", text);
+}
+function showSettings() {
+  showAngle();
+  write("run", swing ? "멈추기" : "흔들기");
+  for (const name of ["fixed", "frame"]) for (const button of byId(name).children) button.setAttribute("aria-pressed", button.value === now[name]);
+  for (const name in FRAMES) {
+    set(`${name}-name`, { class: name === now.fixed ? "fixed" : "" });
+    byId(`${name}-name`).firstChild.setAttribute("width", byId(`${name}-name`).lastChild.getComputedTextLength() + 18);
+  }
+  byId("marker").classList.toggle("off", !marker.on);
+  byId("status").style.visibility = marker.on ? "visible" : "hidden";
+  const number = n => `<mark>${Number.isInteger(n) ? n.toFixed(1) : n}</mark>`;
+  byId("message-file").innerHTML = `header:\n  frame_id: <mark>${now.frame}</mark>\ntype: 2  # a ball\npose:\n  position: {x: ${number(now.x)}, y: 0.0, z: ${number(now.z)}}  # m, the middle of the ball
+scale: {x: 0.04, y: 0.04, z: 0.04}  # m, from side to side\ncolor: {r: 1.0, g: 0.45, b: 0.05, a: 1.0}`;
+  byId("same-fixed").innerHTML = `<code>${now.fixed}</code>${now.fixed === "base" ? "로" : "으로"}`;
+}
+
+/* ---- 6. What the reader changes ---- */
+let waiting;
+function change(values) {
+  if ("angle" in values) { swing = null; turnBar(values.angle); }
+  Object.assign(now, values);
+  if ("fixed" in values) { wipe(""); forget("fixed"); } // a new Fixed Frame wipes what is drawn, and the row Topic as well
+  if ("frame" in values || "x" in values || "z" in values) forget("message");
+  changed = time;
+  if (time - praised > 3) tell(false); // the finger may still be on the slider that has done it
+  showSettings();
+  clearTimeout(waiting);
+  waiting = setTimeout(speak, 700);
+}
+function speak() { // for screen readers
+  const place = now.frame in FRAMES ? `공은 ${now.frame}에서 재어 x ${signed(now.x)}, z ${signed(now.z)}에 있습니다.` : `${now.frame}라는 프레임은 없습니다.`;
+  write("spoken", `기준 프레임 ${now.fixed}. ${swing ? "막대가 흔들립니다." : `막대의 각도 ${signed(now.angle, 2)}rad.`} ${marker.on ? place : "Marker의 체크가 꺼져 있습니다."}`);
+}
+function choices(name, words) {
+  byId(name).innerHTML = words.map(word => `<button value="${word}">${word}</button>`).join("");
+  for (const button of byId(name).children) button.onclick = () => {
+    if (name === "frame") picked = true;
+    if (now[name] !== button.value) change({ [name]: button.value });
+  };
+}
+choices("fixed", Object.keys(FRAMES));
+choices("frame", [...Object.keys(FRAMES), "tpi"]);
+const onSlider = angle => Math.round(angle * 20) / 20; // a place where the slider can stand
+byId("angle").oninput = event => change({ angle: onSlider(event.target.valueAsNumber) });
+byId("run").onclick = () => {
+  if (swing) return change({ angle: onSlider(now.angle) });
+  startSwing();
+  change({});
+};
+byId("on").onchange = event => {
+  listen(event.target.checked, time);
+  change({});
+};
+const rounded = n => Math.round(Math.min(Math.max(n, -0.5), 0.5) * 1000) / 1000 + 0; // whole millimetres, in m; + 0 makes 0 out of -0
+for (const name of ["x", "z"]) {
+  const slider = byId(name), typed = byId(`${name}-typed`);
+  slider.oninput = () => {
+    change({ [name]: rounded(slider.valueAsNumber) });
+    typed.value = now[name].toFixed(3);
+  };
+  typed.oninput = () => {
+    if (!Number.isFinite(typed.valueAsNumber)) return; // empty, or only a minus so far
+    change({ [name]: rounded(typed.valueAsNumber) });
+    slider.value = now[name];
+  };
+  typed.onchange = () => { typed.value = now[name].toFixed(3); };
+  typed.onpaste = event => { // the numbers on this page have a real minus sign: a field for numbers would drop it without a word
+    event.preventDefault();
+    const number = parseFloat(event.clipboardData.getData("text").trim().replace("−", "-"));
+    if (!Number.isFinite(number)) return;
+    typed.value = number;
+    typed.oninput();
+    typed.onchange();
+  };
+  typed.onwheel = () => typed.blur(); // the wheel scrolls the page and does not change the number
+}
+// The first touch of a finger sets a slider, even if the finger then scrolls the page. The browser reports that with pointercancel: back to the old value.
+for (const name of ["angle", "x", "z"]) {
+  const slider = byId(name), typed = byId(`${name}-typed`);
+  let value, swung;
+  slider.onpointerdown = () => { [value, swung] = [now[name], swing]; };
+  slider.onpointercancel = () => {
+    change({ [name]: value });
+    slider.value = value;
+    if (typed) typed.value = value.toFixed(3);
+    if (swung) { swing = swung; showSettings(); }
+  };
+}
+
+byId("copy").onclick = async () => {
+  let done = "복사했습니다";
+  try {
+    await navigator.clipboard.writeText(`${byId("message-file").textContent}\n`);
+  } catch { // not allowed here: mark the text so that Ctrl+C works
+    getSelection().selectAllChildren(byId("message-file"));
+    done = "Ctrl+C를 누르세요";
+  }
+  write("copy", done);
+  setTimeout(() => write("copy", "내용 복사"), 2500);
+};
+
+/* ---- 7. Things to try ---- */
+const item = name => document.querySelector(`#todo [data-t="${name}"]`);
+const isDone = name => item(name).classList.contains("done");
+const near = ([a, b], [c, d]) => Math.hypot(a - c, b - d) < 0.005; // m
+let placed = "";                 // the message that has put the ball on the tip
+let picked = false;              // has the reader pressed a frame_id? At first the ball hangs on base without that
+function check() {
+  if (!marker.on) return;
+  const { angle, fixed, frame, x, z } = now, message = `${frame} ${x} ${z}`;
+  const swung = name => range[name][1] - range[name][0] >= 0.5; // rad, since the change
+  const rests = !swing && time - changed > 0.6;                 // a value that was only passed does not count
+  const place = marker.ball && frame in FRAMES && measured([x, z], frame, "tip", angle), onTip = place && near(place, [0, 0]);
+  const found = {
+    floor: fixed !== "base" && swung("fixed"),
+    put: onTip && frame === "base" && fixed === "base" && Math.abs(angle - 0.5) < 0.03 && rests,
+    behind: isDone("put") && marker.ball && message === placed && range.message[0] < -0.45,
+    hang: onTip && frame !== "base" && swung("message"),
+    middle: place && frame !== "base" && near(place, [0, LENGTH / 2]) && swung("message"),
+    both: marker.ball && picked && frame === "base" && fixed !== "base" && swung("message") && swung("fixed"),
+    gone: marker.told && !marker.ball && !(frame in FRAMES),
+  };
+  const reached = Object.keys(found).filter(name => found[name] && !isDone(name));
+  if (found.put && message !== placed) { placed = message; forget("message"); } // also when the reader corrects it later
+  if (!reached.length) return;
+  for (const name of reached) item(name).classList.add("done");
+  propose(reached);
+}
+let praised = -9;                // s, when that button came
+const tell = told => { byId("told").hidden = !told; byId("try").hidden = told; };
+const numberOf = name => [...item(name).parentNode.children].indexOf(item(name)) + 1;
+function propose(reached) { // for narrow windows: the next thing to try, or a button that leads to the explanation of the last one
+  const open = document.querySelector("#todo li:not(.done)")?.cloneNode(true);
+  open?.querySelector("p").remove();
+  byId("try").innerHTML = open ? `<b>해 볼 일 ${numberOf(open.dataset.t)}.</b> ${open.innerHTML.trim()}` : "다른 값도 시험해 보세요.";
+  if (!reached) return;
+  write("told", `✓ 해 볼 일 ${numberOf(reached[0])} · 까닭 읽기`);
+  tell(true);
+  praised = time;
+  byId("told").onclick = () => {
+    tell(false);
+    item(reached[0]).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    item(reached[0]).focus({ preventScroll: true });
+  };
+}
+for (const li of document.querySelectorAll("#todo li")) li.tabIndex = -1;
+
+/* ---- 8. Start ---- */
+byId("axes").innerHTML = Object.keys(FRAMES).flatMap(name => ["y", "z", "x"].map(axis => `<path id="${name}-${axis}" class="axis ${axis}"/>`)).join("");
+byId("names").innerHTML = Object.keys(FRAMES).map(name => `<g id="${name}-name"><rect x="-9" y="-12" height="24" rx="12"/><text dy="5"><tspan>기준 </tspan>${name}</text></g>`).join("");
+document.querySelector("#places tbody").innerHTML = Object.keys(FRAMES).map(name => `<tr id="from-${name}"><th><code>${name}</code>에서</th><td></td><td></td><td></td></tr>`).join("");
+for (const name of ["x", "z"]) { byId(name).value = now[name]; byId(`${name}-typed`).value = now[name].toFixed(3); }
+byId("on").checked = true;
+listen(true, 0);
+forget("fixed");
+forget("message");
+layout();
+showSettings();
+propose();
+addEventListener("resize", layout);
+new ResizeObserver(layout).observe(picture);
+requestAnimationFrame(step);
+</script>
+</body>
+</html>

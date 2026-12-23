@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>픽셀과 깊이 · RViz2 처음부터 10단원</title>
+<style>
+/* Same look as the other pages of these courses, by day and by night: light-dark(day, night). Things have the colours of the photograph.
+   Amber: what the pixel tells, a direction. Teal: a depth that was measured. Violet: a depth that is only believed. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#192f38,#e4ecea);--dim:light-dark(#4a626c,#a5b8ba);--teal:light-dark(#08776c,#5fcbbb);--on-teal:light-dark(#fff,#0c1c1f);
+  --amber:light-dark(#e6a81a,#dba425);--ray:light-dark(#a06d00,#f0b93c);--amber-ink:light-dark(#7a5100,#f2c25c);--violet:light-dark(#6d3fb8,#c7abf8);
+  --red:light-dark(#cf2a1e,#ff6f61);--blue:light-dark(#2a5fdc,#7ea6ff);
+  --rule:light-dark(#d5e3e0,#30444b);--sky:light-dark(#e4efed,#24393f);--page:light-dark(#f1f5f4,#0f191d);--card:light-dark(#fff,#18272d);
+  --field:light-dark(#f6f9f9,#20333a);--track:light-dark(#c3d5d1,#42595f);--ring:light-dark(#0061bd,#8cc4ff);--mono:ui-monospace,Consolas,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--page)}
+body{max-width:1080px;margin:auto;padding:clamp(14px,2.2vw,28px) clamp(14px,2.6vw,32px);background:var(--page);color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p,ol,ul,figure{margin:0;padding:0}
+h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:2px 0 6px;text-wrap:balance}
+h2{font-size:19px;font-weight:700}
+header{margin-bottom:16px}
+header strong{display:block;color:var(--teal);font-size:15px;line-height:1.5}
+header b{color:var(--ink)}
+a{color:var(--teal)}
+.dim,small,.note{color:var(--dim)}
+small,.note{font-size:15px;line-height:1.45}
+code{font:.92em var(--mono)}
+code,.one{white-space:nowrap}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* for screen readers */
+main,.lab,.bench{display:grid;gap:16px}
+.lab{grid-template-columns:minmax(0,1.76fr) minmax(0,1fr);align-items:start}
+section,figure{--top:clamp(14px,1.7vw,18px);--side:clamp(14px,1.9vw,20px);padding:var(--top) var(--side);border:1px solid var(--rule);border-radius:16px;background:var(--card)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+
+/* The pictures. One unit of a drawing is one pixel of the screen; the script lays them out for the width they get. */
+figure{position:relative}
+svg{display:block;font-size:15px;user-select:none;-webkit-user-select:none}
+svg text{font-family:system-ui,sans-serif;font-weight:600;fill:var(--dim);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+image{image-rendering:pixelated}
+#picture{width:100%;overflow:visible;cursor:pointer;touch-action:pan-y pinch-zoom}
+#photo{position:absolute;left:var(--side);top:calc(var(--top) + 20px);overflow:visible;cursor:pointer}
+#photo rect{fill:none;stroke:#192f38;stroke-width:1.5}
+#photo #photo-row-word{fill:#192f38;stroke:none}
+#zoom{border-radius:10px;outline:1.5px solid var(--dim);cursor:pointer}
+.wide #zoom{position:absolute;right:var(--side);top:var(--top)}
+.view{fill:var(--amber);fill-opacity:.1}
+.red{fill:color-mix(in srgb,var(--red) 32%,var(--card));stroke:var(--red);stroke-width:2}
+.blue{fill:color-mix(in srgb,var(--blue) 32%,var(--card));stroke:var(--blue);stroke-width:2}
+.seen{fill:var(--amber);fill-opacity:.5}
+.ray,.beyond{fill:none;stroke:var(--ray);stroke-width:2}
+.beyond{stroke-width:1.5;stroke-dasharray:3 4}
+.cells{fill:none;stroke:#0004}
+.cell{fill:none;stroke:var(--ink);stroke-width:2}
+.level{fill:none;stroke:var(--now);stroke-width:1.5;stroke-dasharray:7 5}
+.legs{fill:none;stroke:var(--now);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.plumb{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:2 3}
+.off{fill:none;stroke:var(--violet);stroke-width:3}
+.found{fill:var(--card);stroke:var(--now);stroke-width:3}
+.touched{fill:var(--ink)}
+svg .now{fill:var(--now)}
+.camera{fill:var(--dim)}
+#handle{cursor:grab;touch-action:none;outline:none}
+#handle:active{cursor:grabbing}
+#handle:focus-visible .focus{stroke:var(--ring)}
+#key{display:flex;gap:2px 14px;font-weight:600}
+#key span::before{content:"";display:inline-block;box-sizing:border-box;width:9px;height:9px;margin:0 9px 1px 3px;border-radius:50%;background:var(--ink)}
+#key span+span::before{width:15px;height:15px;margin:0 6px -2px 0;border:3px solid var(--now);background:none}
+.wide #key{position:absolute;right:var(--side);top:calc(var(--top) + 168px);flex-direction:column}
+.wide figcaption{position:absolute;left:var(--side);top:calc(var(--top) + 146px);width:158px}
+.pick{display:flex;justify-content:center;gap:8px}
+#column{grid-area:pick;justify-self:center} #less{grid-area:less} #more{grid-area:more} #zoom{grid-area:zoom}
+figure:not(.wide){display:grid;grid-template:"view view view" "pick pick pick" "less zoom more" "key key key" "words words words"/46px minmax(0,1fr) 46px;gap:0 8px;align-items:center}
+figure:not(.wide) .pick{display:contents}
+figure:not(.wide) #picture{grid-area:view}
+figure:not(.wide) #key{grid-area:key;justify-content:center;margin-top:6px}
+figure:not(.wide) figcaption{grid-area:words}
+
+/* Violet or teal: how the depth was found */
+[data-way]{--now:var(--dim)}
+:is([data-way=table],[data-way=block]){--now:var(--violet)}
+[data-way=measured]{--now:var(--teal)}
+
+button{min-height:46px;padding:4px 16px;border:1px solid var(--rule);border-radius:10px;background:var(--field);color:var(--ink);
+  font:inherit;font-weight:700;line-height:1.25;cursor:pointer}
+button:hover{border-color:var(--teal)}
+.pick button{flex:none;width:46px;padding:0}
+input[type=range]{--thumb:28px;flex:none;display:block;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--track)}
+input::-moz-range-track{height:4px;border-radius:2px;background:var(--track)}
+input::-webkit-slider-thumb{appearance:none;width:var(--thumb);height:var(--thumb);margin-top:-12px;border:4px solid var(--card);border-radius:50%;
+  background:var(--amber);box-shadow:0 0 0 1px var(--ray),0 1px 4px #0004}
+input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:4px solid var(--card);border-radius:50%;
+  background:var(--amber);box-shadow:0 0 0 1px var(--ray),0 1px 4px #0004}
+input[type=range]:focus-visible{outline:none}
+input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--ring);outline-offset:2px}
+input:focus-visible::-moz-range-thumb{outline:3px solid var(--ring);outline-offset:2px}
+
+/* The depth, and what follows from it */
+#card{padding-block:12px}
+.how{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.choice{flex:1;display:flex;padding:3px;border-radius:12px;background:var(--sky)}
+.choice button{flex:auto;min-height:42px;padding:4px 8px;border-color:transparent;background:none}
+.choice button[aria-pressed=true]{background:var(--card);border-color:var(--rule);color:var(--now);box-shadow:0 1px 2px #0003}
+.sum{display:grid;grid-template-columns:auto 32px auto 32px auto;grid-template-rows:repeat(3,auto);justify-content:start}
+.sum>span{display:grid;grid-row:1/-1;grid-template-rows:subgrid;white-space:nowrap}
+.sum b{font-size:22px;line-height:1.35}
+.sum i{grid-row:2;align-self:center;text-align:center;font-style:normal;font-size:20px;color:var(--dim)}
+#way{color:var(--amber-ink)}
+#depth{color:var(--now)}
+#numbers{margin-top:4px}
+#numbers>span{display:inline-block} /* a line of its own where there is room */
+#say{min-height:54px;margin-top:8px}
+
+/* Things to try: the page ticks them by itself. */
+#next{display:flex;align-items:center;gap:10px;min-height:46px;margin-bottom:6px;font-size:16px;line-height:1.35}
+#next p{flex:1}
+#told{flex:none;padding:4px 10px;font-size:15px;color:var(--teal)}
+@media(min-width:1021px){#next{display:none}}
+.todo{list-style:none;counter-reset:t}
+.todo li{position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--rule);font-size:16px;line-height:1.55;text-wrap:pretty;scroll-margin-top:12px}
+.todo li:first-child{border-top:0}
+.todo li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;
+  display:grid;place-items:center;background:var(--sky);color:var(--teal);font-weight:750;font-size:15px}
+.todo li.done::before{content:"✓";background:var(--teal);color:var(--on-teal)}
+.todo p{color:var(--teal);font-weight:650}
+.todo li:not(.done) p{display:none}
+.facts{padding-left:20px}
+.facts li{margin-top:6px;font-size:16px}
+#on{margin-top:12px}
+
+@media(min-width:1021px) and (min-height:640px){.bench{position:sticky;top:8px}} /* stays in view beside the list */
+@media(min-width:641px) and (max-height:880px){ /* the window of a laptop: picture and numbers on one screen */
+  body{padding-top:12px}
+  header{margin-bottom:10px}
+  .bench{gap:10px}
+  figure{padding-bottom:6px}
+  #card{padding-block:10px 6px}
+}
+@media(max-width:1020px){main,.lab,.bench{gap:14px} .lab{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  main,.lab,.bench{gap:12px}
+  #next{min-height:62px;font-size:15px} /* room for the longest text beside the button, so that the choice below stays where it is */
+  .how{display:block}
+  .choice{display:grid;grid-template-columns:1fr 1fr;margin-top:4px}
+  .choice button{font-size:16px}
+  .sum{grid-template:repeat(3,auto) 6px repeat(3,auto)/auto 28px auto} /* the direction in a line of its own */
+  .sum>span:first-child{grid-area:1/1/4/4}
+  .sum>i:first-of-type{grid-area:2/3;justify-self:end}
+  .sum>span{grid-row:5/8}
+  .sum>i{grid-row:6}
+}
+@media(max-width:425px){
+  #next{min-height:102px}
+  .sum{grid-template-columns:auto 22px auto}
+  .sum b{font-size:20px}
+  #say{min-height:108px}
+}
+@media(max-width:335px){.sum small{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>RViz2 처음부터 10단원 · 픽셀과 깊이</strong>
+  <h1>픽셀 하나로 물체의 자리를 알 수 있을까요?</h1>
+  <p class="dim">사진을 이루는 네모난 칸 하나가 <span class="one"><b>픽셀</b>(pixel)입니다.</span> 픽셀을 고르면 카메라가 그 픽셀로 보는 방향, <b>시선</b>이 그려집니다.</p>
+</header>
+<noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
+<main>
+  <div class="lab">
+    <div class="bench" id="bench" data-way="unknown">
+      <figure id="figure">
+        <svg id="picture" role="group" aria-label="카메라와 책상을 옆에서 본 그림">
+          <g id="side"/>
+          <g id="camera"><path class="camera" d="M-17 -31q0 -4 4 -4h26q4 0 4 4v15q0 4 -4 4h-26q-4 0 -4 -4zM-6 -12h12l6 10h-24z"/><text id="camera-word"/><text id="camera-high"/></g>
+          <text id="row-word"/><text id="ray-word"/><text id="hint"/><text id="depth-word" class="now"/><text id="x-word" class="now"/>
+          <g id="handle" role="slider" tabindex="0" aria-label="고리. 시선 위의 한 자리" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="70">
+            <circle r="24" fill="transparent"/><circle class="focus" r="16" fill="none" stroke="transparent" stroke-width="3"/><text class="now" y="5.5" text-anchor="middle">?</text>
+          </g>
+        </svg>
+        <svg id="photo" viewBox="0 0 160 120" role="img" aria-label="카메라가 위에서 찍은 사진. 가운데에 받침대와 막대가 있고, 그 아래의 83번 줄에는 왼쪽에 파란 블록, 오른쪽에 빨간 블록이 있습니다.">
+          <image width="160" height="120"/><rect x="-1.5" y="81" width="163" height="5"/><rect id="photo-cell" y="81" width="5" height="5"/><text id="photo-word"/><text id="photo-row-word"/>
+        </svg>
+        <div class="pick"><button id="less" aria-label="왼쪽 픽셀">←</button><input type="range" id="column" min="0" max="159" step="1" autocomplete="off" aria-label="83번 줄에서 고른 픽셀"><button id="more" aria-label="오른쪽 픽셀">→</button></div>
+        <svg id="zoom" role="img" aria-label="시선이 닿은 곳을 크게 본 그림"><g id="near"/><text id="miss" class="now"/></svg>
+        <p class="note" id="key"><span>실제 자리</span><span id="key-found"></span></p>
+        <figcaption class="note"><span id="given"></span> 옆모습은 우리만 볼 수 있습니다.</figcaption>
+      </figure>
+
+      <section id="card">
+        <div id="next"><p id="try"></p><button id="told" hidden></button></div>
+        <div class="how"><b id="how">깊이</b><div class="choice" role="group" aria-labelledby="how"><button data-way="unknown">모름</button><button data-way="table">책상이라고 믿기</button><button data-way="block">빨간 블록이라고 믿기</button><button data-way="measured">깊이 재기</button></div></div>
+        <div class="sum">
+          <span><small>방향</small><b id="way"></b><small id="way-note"></small></span><i>×</i>
+          <span><small>깊이, 아래로 잰 거리</small><b id="depth"></b><small id="depth-note"></small></span><i>=</i>
+          <span><small>자리</small><b id="x"></b><small>카메라 아래가 0</small></span>
+        </div>
+        <p class="note" id="numbers">79.5는 사진의 가운데, 120은 초점 거리(1m 앞의 1m가 차지하는 픽셀 수)입니다. <span>사진의 가로세로가 9단원의 절반(<span class="one">160 × 120</span>)이라서 초점 거리도 240의 절반입니다.</span></p>
+        <p id="say"></p>
+      </section>
+      <p id="spoken" class="unseen" role="status"></p>
+    </div>
+
+    <section>
+      <h2>해 볼 일</h2>
+      <ol class="todo" id="todo" aria-live="polite">
+        <li data-t="hit">빨간 블록의 윗면이 찍힌 픽셀을 고르세요.
+          <p>시선이 처음 닿은 것의 색이 픽셀에 찍힙니다. 이 픽셀에 든 것은 빨간색뿐이고, 얼마나 먼 곳의 빨강인지는 적혀 있지 않습니다.</p></li>
+        <li data-t="many"><b>모름</b>으로 둔 채 시선 위의 <b>?</b> 고리를 끌어, x가 0.10m쯤인 자리를 찾으세요. 찍히는 픽셀이 바뀔까요?
+          <p>바뀌지 않습니다. 책상에서 <span class="one"><span id="up"></span>cm(0.8m − <span id="deep"></span>m)</span> 위에 떠 있는 물체도 똑같이 <span id="same"></span>번에 찍힙니다. 픽셀 하나는 방향만 알려 주므로, 하나만으로는 자리를 알 수 없습니다.</p></li>
+        <li data-t="measure">103번을 고르고 <b>깊이 재기</b>를 누르세요. 블록의 가운데는 x가 0.150m인 곳입니다. 그 값이 그대로 나올까요?
+          <p>0.149m가 나옵니다. 방향에 깊이를 곱하면 자리가 한 곳으로 정해집니다. 픽셀 하나는 여기서 6.3mm 폭을 봅니다(확대한 그림의 노란 띠). 시선은 그 가운데를 지나서 103번은 0.149m, 104번은 0.155m에 닿고, 0.150m에 닿는 시선은 없습니다.</p></li>
+        <li data-t="table">이번에는 재지 않고 <b>책상이라고 믿기</b>를 누르세요. 찾은 자리는 실제 자리에서 어느 쪽으로 벗어날까요?
+          <p>오른쪽으로 <span id="missed"></span>mm 벗어났습니다. 깊이를 0.04m 길게 믿었고, 시선은 1m 내려갈 때마다 오른쪽으로 <span id="per"></span>m 갑니다. 그래서 <span id="product"></span>m만큼 더 갔습니다.</p></li>
+        <li data-t="block">깊이를 재지 않고도 실제 자리를 맞힐 수 있을까요? 무엇이라고 믿어야 할지 고르세요.
+          <p>높이가 0.04m인 것을 알면 깊이는 0.8 − 0.04 = 0.760m입니다. 깊이를 재는 대신 높이를 알아도 자리가 한 곳으로 정해집니다.</p></li>
+        <li data-t="middle"><b>빨간 블록이라고 믿기</b>를 그대로 두고, 책상이 찍힌 픽셀 가운데 x가 가장 적게 벗어나는 픽셀을 찾으세요. 믿음이 틀렸는데도 거의 벗어나지 않는 까닭은 무엇일까요?
+          <p>줄의 가운데인 79번과 80번에서 0.2mm만 벗어납니다. 옆에서 보면 이 시선은 거의 곧게 내려가므로, 깊이를 잘못 알아도 x는 거의 그대로입니다. 가장자리로 갈수록 시선이 기울어, 159번에서는 26.5mm 벗어납니다.</p></li>
+      </ol>
+    </section>
+  </div>
+
+  <section>
+    <h2>이 페이지와 실제 실행</h2>
+    <ul class="facts">
+      <li>이 페이지는 스스로 계산한 수를 보여 주고, 진짜로 재는 일은 10단원에서 <code>depth.py</code>가 합니다. 사진은 MuJoCo의 카메라 <code>top</code>이 찍은 것이고, 그 카메라가 잰 깊이와 픽셀 160개를 모두 맞춰 보았습니다. 지금 고른 픽셀은 그 프로그램에서 <code id="real"></code>이고 값은 <code id="real-value"></code>입니다.</li>
+      <li>책상 밑의 띠는 사진의 83번 줄을 책상 크기로 늘인 것입니다. 빨간 칸이 블록보다 바깥쪽으로 밀린 만큼이, 블록을 책상이라고 믿을 때 벗어나는 거리입니다. 블록 가장자리의 칸은 책상도 함께 보아 색이 섞였고, 깊이는 칸의 가운데를 지나는 시선으로 잽니다.</li>
+      <li>옆모습에는 사진의 83번 줄에 찍힌 것만 그렸습니다. 사진 가운데의 받침대와 막대는 이 줄에 없습니다.</li>
+      <li>깊이(depth)는 카메라가 보는 방향으로 잰 거리입니다. 이 카메라는 바로 아래를 보므로 곧게 아래로 잽니다. 비스듬한 시선의 길이는 이보다 깁니다.</li>
+      <li>픽셀이 0번부터 159번까지라서 가운데는 79번과 80번 사이인 79.5입니다. 사진의 세로 방향도 줄 번호와 그 가운데인 59.5로 똑같이 구하고, 깊이를 틀리게 알면 그쪽으로도 벗어납니다.</li>
+      <li>MuJoCo의 카메라에는 렌즈가 없고 잰 깊이도 정확합니다. 실제 카메라의 렌즈는 곧은 선을 조금 휘게 하고, 거리를 재는 카메라의 깊이에는 오차와 빈 곳이 있습니다.</li>
+    </ul>
+    <p id="on">깊이를 재지 못하는 카메라는 어떻게 할까요? 5번처럼 물체의 높이를 미리 알고 자리를 구합니다. <a href="../05-camera/README.md">05 선택 실습 · 사진 속 파란 블록은 책상 어디에 있을까?</a>에서 이 저장소의 책상을 찍은 사진으로 해 보세요.</p>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const every = selector => document.querySelectorAll(selector);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+/* ---- 1. Geometry: what row 83 meets in the photograph of the camera top of tutorials/00-rviz/desk.xml.
+   Metres. x to the right, 0 straight below the camera. The depth is measured from the camera straight down. ---- */
+const CAMERA = 0.8;  // m, height of the camera above the table
+const FOCAL = 120;   // pixels that 1 m covers at a distance of 1 m
+const MIDDLE = 79.5; // the columns run from 0 to 159
+const RED = 0.04;    // m, height of the red block
+const BLOCKS = [
+  { name: "red", from: 0.12, to: 0.18, height: RED },
+  { name: "blue", from: -0.175, to: -0.125, height: 0.03 },
+];
+const slope = column => (column - MIDDLE) / FOCAL; // m to the right for every metre down
+
+// The first thing on the ray through the middle of a pixel.
+function hit(column) {
+  const way = slope(column);
+  for (const { name, from, to, height } of BLOCKS) {
+    const top = CAMERA - height, x = way * top;
+    if (x >= from && x <= to) return { depth: top, what: name };
+    const wall = (way > 0 ? from : to) / way; // depth at which the ray meets the side that looks towards the middle
+    if (wall > top && wall < CAMERA) return { depth: wall, what: name + " side" };
+  }
+  return { depth: CAMERA, what: "table" };
+}
+
+/* ---- 2. State ---- */
+const now = { column: 112, way: "unknown", height: 0.4 }; // way: how the depth is found; height: of the ring, while the depth is unknown
+const found = () => ({ unknown: CAMERA - now.height, table: CAMERA, block: CAMERA - RED, measured: hit(now.column).depth })[now.way];
+const missed = () => 1000 * slope(now.column) * (found() - hit(now.column).depth); // mm, from the true place to the one that was found
+const doubt = () => (now.way === "unknown" ? "?" : "");
+let shown = found(); // m, the depth in the pictures. It glides to the one that was found.
+
+/* ---- 3. The pictures: the table seen from the side, and the same enlarged where the ray ends ---- */
+const PHOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAB4CAMAAABCfAldAAAAXVBMVEUXNoQdRKcpYes3ivk7es1YjtlcEQtcfqxck91ggrF6k7iCnMGKioqRfnKUX0qWjoWXjZSbk4qdHRSfhmurlHmwhmqwl3y0ZU68m3e8pInMrYnQjG7Va1LZSjfdKRwS7LfkAAAA60lEQVR42u3auQ6CQBRAUVxQ3PcNl///TCVIIbGwUHyac9sJyamGNwNJXrR/LH/sq6sJICAgICAgIOBvA8OJaquAgICAgICAgD8ONLACAgICAoYAbmf3FvcO0YDjWoCADd9uHerAbbCBFRAQEBAQ8M+B+bpo0L3VXxXFvDzKOrfSwLdbnwC+9eCTFsAs8KkuPHCYplk2ci4GBAQEBAT075bPsX8PnJRFBc5bZcnklWenVZvmgO2y1kvA3rJqFxR4qToBAgI+3WbOVcfGNup5mVedf7dM1ICAgICAgICABlZAQEBAQEBAwE+uXgGQ/DuMF7Qt+QAAAABJRU5ErkJggg=="; // 160 x 120 pixels, taken by MuJoCo with the camera top
+const set = (element, attributes) => { for (const name in attributes) element.setAttribute(name, attributes[name]); };
+const write = (id, text) => { if (byId(id).textContent !== text) byId(id).textContent = text; };
+const signed = (n, digits) => (Number(n.toFixed(digits)) < 0 ? "−" : "") + Math.abs(n).toFixed(digits); // real minus sign, no "−0"
+const metres = n => signed(n, 3) + "m";
+const word = (id, x, y, side, text) => { // side: 1 the text begins at x, -1 it ends there, 0 its middle is there
+  set(byId(id), { x, y, "text-anchor": ["end", "middle", "start"][side + 1] });
+  if (text !== undefined) write(id, text);
+};
+const picture = byId("picture"), photo = byId("photo"), zoom = byId("zoom"), figure = byId("figure");
+
+// (0, 0) of both groups lies on the table, straight below the camera. The strip below the table is the row of the photograph.
+const side = { group: byId("side"), strip: 14, ring: 8 }, near = { group: byId("near"), strip: 18, ring: 7 };
+for (const view of [side, near]) {
+  view.group.innerHTML = `<path class="view"/><path class="red"/><path class="blue"/>
+    <svg class="row" viewBox="0 83 160 1" preserveAspectRatio="none"><image width="160" height="120"/></svg><path class="cells"/>
+    <path class="seen"/><path class="beyond"/><path class="ray"/><path class="level"/><path class="plumb"/><path class="legs"/><path class="off"/>
+    <rect class="cell"/><circle class="found"/><circle class="touched" r="4"/><text class="number" text-anchor="middle"/>`;
+  for (const part of view.group.children) view[part.classList[0]] = part;
+}
+for (const image of every("image")) image.setAttribute("href", PHOTO);
+
+const TOP = 37; // px, from the upper edge of the picture to the camera
+let wide;       // is there room beside the view of the camera for the enlarged part?
+let room = {};  // width of the picture and height of the window for which everything was laid out
+const slack = matchMedia("(pointer:coarse)").matches ? 120 : 0; // px, on a tablet the address bar comes and goes
+function layout() { // everything that stands still
+  const { width, height } = picture.getBoundingClientRect();
+  if (width === room.width && Math.abs(innerHeight - room.height) <= slack) return;
+  room = { width, height: innerHeight };
+  wide = width >= 560;
+  figure.classList.toggle("wide", wide);
+
+  // The view of the camera takes the height that the window has left. The 100 px are its words, the camera and the gaps.
+  const head = document.querySelector(".lab").getBoundingClientRect().top + scrollY; // px, what stands above the picture
+  const others = head + figure.offsetHeight - height + byId("card").offsetHeight + 100;
+  const high = Math.min(Math.max(innerHeight - others, 204), 400);
+  side.scale = wide ? Math.min(high / CAMERA, (width - 136) / 159 * FOCAL / CAMERA) : (width - 28) / 160 * FOCAL / CAMERA; // 136 px: the two buttons beside the slider
+  side.middle = width / 2;
+  side.floor = TOP + CAMERA * side.scale;
+  set(picture, { viewBox: `0 0 ${width} ${side.floor + side.strip + 20}` });
+  set(side.group, { transform: `translate(${side.middle} ${side.floor})` });
+  set(byId("camera"), { transform: `translate(${side.middle} ${TOP})` });
+  word("camera-word", wide ? -24 : 24, -21, wide ? -1 : 1, "카메라");
+  word("camera-high", wide ? -24 : 24, -3, wide ? -1 : 1, "높이 0.8m");
+
+  near.width = wide ? Math.min(208, width / 2 - 90) : width - 108;
+  near.height = wide ? 160 : 134;
+  near.floor = near.height - near.strip - 22;
+  near.scale = near.floor / 0.056; // it shows what lies less than 5.6 cm above the table
+  set(zoom, { width: near.width, height: near.height, viewBox: `0 0 ${near.width} ${near.height}` });
+
+  const small = wide ? 1 : 0.56; // the photograph
+  Object.assign(photo.style, { width: 160 * small + "px", fontSize: 15 / small + "px" });
+  word("photo-word", 0, -7 / small, 1, wide ? "카메라가 찍은 사진" : "사진");
+  word("photo-row-word", 3, 86 + 15 / small, 1, "83번 줄");
+
+  for (const view of [side, near]) {
+    const { scale, strip } = view, end = CAMERA * scale * 80 / FOCAL; // each pixel of the strip lies where its ray meets the table
+    view.cellWidth = end / 80;
+    set(view.view, { d: `M0 ${-CAMERA * scale}L${-end} 0H${end}Z` });
+    for (const { name, from, to, height } of BLOCKS) set(view[name], { d: `M${from * scale} 0V${-height * scale}H${to * scale}V0Z` });
+    set(view.row, { x: -end, y: 0, width: 2 * end, height: strip });
+    set(view.found, { r: view.ring });
+  }
+  set(near.cells, { d: Array.from({ length: 161 }, (_, i) => `M${(i - 80) * near.cellWidth} 0v${near.strip}`).join("") });
+  byId("column").style.width = 159 * side.cellWidth + 28 + "px"; // the knob stands below its pixel
+  draw();
+}
+
+function draw() { // everything that moves
+  const { column, way } = now, tilt = slope(column), end = hit(column).depth, believed = way === "table" || way === "block";
+  for (const view of [side, near]) {
+    const { scale, cellWidth } = view, up = depth => (depth - CAMERA) * scale, at = (depth, part = 0) => `${slope(column + part) * depth * scale} ${up(depth)}`;
+    set(view.ray, { d: `M${at(0)}L${at(end)}` });
+    set(view.beyond, { d: `M${at(end)}L${at(CAMERA)}` });
+    set(view.level, { d: believed ? `M${-0.56 * scale} ${up(shown)}H${0.56 * scale}` : "" });
+    set(view.touched, { transform: `translate(${at(end)})` });
+    set(view.found, { transform: `translate(${at(shown)})` });
+    set(view.cell, { x: (column - 80) * cellWidth, y: 0, width: cellWidth, height: view.strip });
+    set(view.number, { x: (column - MIDDLE) * cellWidth, y: view.strip + 17 });
+    view.number.textContent = column + (view === side && wide && cellWidth > 2 ? "번 픽셀" : "번");
+    if (view === near) set(view.seen, { d: `M0 ${up(0)}L${at(end, -0.5)}L${at(end, 0.5)}Z` }); // all that this one pixel sees
+  }
+  drawSide(tilt);
+  drawNear(tilt, end, believed && Math.abs(missed()) > 0.05);
+}
+function drawSide(tilt) { // from the camera down by the depth, then sideways to the place
+  const { scale, middle, floor, ring } = side, x = tilt * shown * scale, y = floor + (shown - CAMERA) * scale;
+  const out = tilt > 0 ? 1 : -1, long = out * x - ring - 3, head = 7 * out;
+  set(side.legs, { d: `M0 ${3 - CAMERA * scale}V${y - floor - 1}m-5 -8l5 8l5 -8`
+    + (long > 2 ? `M0 ${y - floor}h${out * long}` : "") + (long > 18 ? `m${-head} -5l${head} 5l${-head} 5` : "") });
+
+  // Words. The depth stands beside its arrow, but below the words of the camera, not on the photograph (on a phone) and not on the enlarged part (in a wide window).
+  const least = !wide ? 106 : out < 0 ? 178 : 56, half = Math.max(TOP + shown / 2 * scale, least), above = Math.min(y, floor - 0.045 * scale) - 7;
+  word("depth-word", middle - 9 * out, half, -out, `깊이 ${metres(found())}${doubt()}`);
+  write("x-word", `${wide || doubt() ? "x " : ""}${metres(tilt * found())}${doubt()}`);
+  const inside = out * x > byId("x-word").getComputedTextLength(); // above the arrow if it is long enough
+  if (doubt()) word("x-word", middle - 9 * out, Math.max(Math.min(y + 5, above), half + 20), -out);
+  else word("x-word", middle + (inside ? x / 2 : x + (wide ? 13 : 11) * out), above, inside ? 0 : out);
+  const low = wide ? 48 : 70; // px below the camera
+  word("ray-word", middle + tilt * low + 9 * out, TOP + low, out, Math.abs(shown * scale - low) > 24 ? "시선" : "");
+  const left = now.column >= 80; // at the end of the strip where the number of the pixel is not
+  word("row-word", middle + (left ? -80 : 80) * side.cellWidth, floor + side.strip + 17, left ? 1 : -1, room.width > 270 ? "사진의 83번 줄" : "83번 줄");
+  set(byId("photo-cell"), { x: now.column - 2 });
+
+  const height = Math.round(100 * now.height);
+  set(handle, { transform: `translate(${middle + x} ${y})`, display: doubt() ? "inline" : "none",
+    "aria-valuenow": height, "aria-valuetext": `높이 ${height}cm, x ${metres(tilt * found())}` });
+  const useful = doubt() && isDone("hit") && !lifted && out > 0 && x + (wide ? 200 : 90) < middle; // now it is the turn of the ring, and there is room
+  word("hint", middle + x + 15, Math.max(y + 27, wide ? 178 : 0), 1, useful ? "끌어 보세요" : "");
+}
+function drawNear(tilt, end, wrong) { // from the true place straight down or up, then sideways by what was missed
+  const { scale, floor, ring } = near, middle = near.width / 2 - tilt * (CAMERA - RED / 2) * scale;
+  const x = tilt * shown * scale, y = (shown - CAMERA) * scale, trueX = tilt * end * scale, out = Math.sign(missed());
+  set(near.group, { transform: `translate(${middle} ${floor})` });
+  set(near.plumb, { d: wrong ? `M${trueX} ${(end - CAMERA) * scale}V${y}` : "" });
+  set(near.off, { d: wrong ? `M${trueX} ${y}H${x - out * ring}` : "" });
+  write("miss", wrong ? Math.abs(missed()).toFixed(1) + "mm" : "");
+  const beside = near.width / 2 + out * (near.width / 2 - middle - x) > byId("miss").getComputedTextLength() + 16; // beside the ring if it has room there
+  word("miss", middle + (beside ? x + 13 * out : (x + trueX) / 2), floor + y - (beside ? 6 : 9), beside ? out : 0);
+}
+
+/* ---- 4. Numbers and sentences ---- */
+const NAMES = { table: "책상", red: "빨간 블록의 윗면", "red side": "빨간 블록의 옆면", blue: "파란 블록의 윗면" };
+const towards = n => (n > 0 ? "오른쪽으로" : "왼쪽으로");
+function tell() {
+  const { column, way } = now, tilt = slope(column), { depth, what } = hit(column), miss = missed();
+  byId("bench").dataset.way = way;
+  for (const button of every("button[data-way]")) button.setAttribute("aria-pressed", button.dataset.way === way);
+  set(byId("column"), { "aria-valuetext": column + "번 픽셀" });
+  write("way", `(${column} − 79.5) ÷ 120`);
+  write("way-note", `1m 내려가면 ${towards(tilt)} ${Math.abs(tilt).toFixed(3)}m`);
+  write("depth", metres(found()) + doubt());
+  write("depth-note", { unknown: "고리가 있는 곳", table: "0.8 − 높이 0", block: "0.8 − 높이 0.04", measured: "카메라가 잰 값" }[way]);
+  write("x", `x ${metres(tilt * found())}${doubt()}`);
+  write("key-found", way === "unknown" ? "추측한 자리" : "찾은 자리");
+  write("given", way === "measured" ? "이제 픽셀마다 깊이도 받습니다." : "프로그램이 받는 것은 사진뿐입니다.");
+  write("say", {
+    unknown: `깊이를 모르면 자리가 정해지지 않습니다. 시선 위에 있는 것은 어느 높이에 있어도 ${column}번 픽셀에 찍힙니다.`,
+    measured: `카메라에서 ${NAMES[what]}까지 잰 깊이입니다. 시선 위에서 깊이가 이만큼인 자리는 한 곳뿐입니다.`,
+  }[way] ?? (Math.abs(miss) < 0.05 ? `맞게 믿었습니다. 이 픽셀에 찍힌 것은 ${NAMES[what]}입니다. 찾은 자리가 실제 자리와 같습니다.`
+    : `이 픽셀에 찍힌 것은 사실 ${NAMES[what]}입니다. 찾은 자리가 실제 자리에서 ${towards(miss)} ${Math.abs(miss).toFixed(1)}mm 벗어났습니다.`));
+  write("real", `depth[83][${column}]`);
+  write("real-value", depth.toFixed(3) + " m");
+}
+
+/* ---- 5. What the reader does ---- */
+let frame = 0, waiting;
+function change(what, slowly) {
+  Object.assign(now, what);
+  byId("told").hidden = true;
+  byId("column").value = now.column;
+  tell();
+  cancelAnimationFrame(frame);
+  const from = shown, begin = performance.now();
+  const glide = ms => { // the ring moves along the ray
+    const part = slowly && !calm.matches ? Math.min(1, Math.max(0, ms - begin) / 400) : 1;
+    shown = from + (found() - from) * part * (2 - part);
+    draw();
+    if (part < 1) frame = requestAnimationFrame(glide);
+  };
+  glide(begin);
+  clearTimeout(waiting);
+  waiting = setTimeout(settle, 600); // a pixel that was only passed does not count
+}
+const pick = column => change({ column: Math.min(159, Math.max(0, Math.round(column))) });
+byId("column").oninput = event => pick(event.target.valueAsNumber);
+let old; // The first touch of a finger sets the slider, even if the finger then scrolls the page. The browser reports that with pointercancel.
+byId("column").onpointerdown = () => { old = now.column; };
+byId("column").onpointercancel = () => pick(old);
+byId("less").onclick = () => pick(now.column - 1);
+byId("more").onclick = () => pick(now.column + 1);
+for (const button of every("button[data-way]")) button.onclick = () => change({ way: button.dataset.way }, true);
+
+// A click into the photograph or into the enlarged strip chooses the pixel there. In the side view the ray goes through the pointer.
+const point = (event, svg) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+photo.onclick = event => pick(Math.floor(point(event, photo).x));
+zoom.onclick = event => {
+  const middle = near.width / 2 + slope(now.column) * RED / 2 * near.scale; // of the pixel that is chosen now
+  pick(now.column + (point(event, zoom).x - middle) / near.cellWidth);
+};
+let holder = null; // the mouse or finger that holds the ray, and where it began
+function aim(event) {
+  const { x, y } = point(event, picture), depth = Math.min(CAMERA, Math.max(0.1, (y - TOP) / side.scale));
+  pick(MIDDLE + (x - side.middle) / side.scale / depth * FOCAL);
+}
+picture.onpointerdown = event => {
+  if (event.button !== 0 || holder || event.target.closest("#handle")) return;
+  holder = { id: event.pointerId, x: event.clientX, sure: event.pointerType !== "touch" }; // a finger may only want to scroll
+  picture.setPointerCapture(holder.id);
+  if (holder.sure) aim(event);
+};
+picture.onpointermove = event => {
+  if (event.pointerId !== holder?.id) return;
+  if (Math.abs(event.clientX - holder.x) > 8) holder.sure = true;
+  if (holder.sure) aim(event);
+};
+picture.onpointerup = event => {
+  if (event.pointerId !== holder?.id) return;
+  aim(event);
+  holder = null;
+};
+picture.onpointercancel = event => { if (event.pointerId === holder?.id) holder = null; };
+
+// The ring moves along the ray in steps of 1 cm of height.
+const handle = byId("handle");
+let grip = null; // cm, between the pointer and the ring while the pointer holds it
+let lifted = false; // has the reader moved it?
+const pointerHeight = event => 100 * (side.floor - point(event, picture).y) / side.scale;
+function lift(height) {
+  lifted = true;
+  change({ height: Math.min(70, Math.max(0, Math.round(height))) / 100 });
+}
+handle.onpointerdown = event => {
+  if (event.button !== 0) return;
+  handle.setPointerCapture(event.pointerId);
+  grip = 100 * now.height - pointerHeight(event);
+};
+handle.onpointermove = event => { if (grip !== null) lift(pointerHeight(event) + grip); };
+handle.onpointerup = handle.onpointercancel = () => { grip = null; };
+handle.addEventListener("touchstart", event => event.preventDefault(), { passive: false }); // a finger moves the ring and does not scroll
+handle.onkeydown = event => {
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: -99, End: 99 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  lift(100 * now.height + step);
+};
+
+/* ---- 6. Things to try ---- */
+const item = name => document.querySelector(`#todo [data-t="${name}"]`);
+const isDone = name => item(name).classList.contains("done");
+const numberOf = name => [...item(name).parentNode.children].indexOf(item(name)) + 1;
+function settle() {
+  const { column, way, height } = now, tilt = slope(column), red = hit(column).what === "red";
+  write("spoken", `${column}번 픽셀. 깊이 ${byId("depth").textContent}, ${byId("x").textContent}. ${byId("say").textContent}`);
+  const reached = {
+    hit: red,
+    many: way === "unknown" && Math.abs(tilt * found() - 0.1) < 0.0013, // above the red block one step of the ring moves x by 1.6 to 2.3 mm
+    measure: way === "measured" && column === 103,
+    table: way === "table" && red,
+    block: way === "block" && red,
+    middle: way === "block" && Math.abs(column - MIDDLE) < 1,
+  };
+  const names = Object.keys(reached).filter(name => reached[name] && !isDone(name));
+  if (names.includes("many")) {
+    write("up", String(Math.round(100 * height)));
+    write("deep", found().toFixed(2));
+    write("same", String(column));
+  }
+  if (names.includes("table")) {
+    write("missed", missed().toFixed(1));
+    write("per", tilt.toFixed(3));
+    write("product", `${tilt.toFixed(3)} × 0.04 = ${(tilt * RED).toFixed(4)}`);
+  }
+  for (const name of names) item(name).classList.add("done");
+  propose(names);
+  draw(); // the ring may now say that it can be dragged
+}
+function propose(reached) { // for narrow windows: the next thing to try, and a button that leads to the explanation of the last one
+  const open = document.querySelector("#todo li:not(.done)")?.cloneNode(true);
+  open?.querySelector("p").remove();
+  write("try", open ? `해 볼 일 ${numberOf(open.dataset.t)}. ${open.textContent.trim().split(/(?<=요[.?]) /)[0]}` : "다른 픽셀도 골라 보세요.");
+  if (!reached.length) return;
+  write("told", `✓ 해 볼 일 ${numberOf(reached[0])}`);
+  byId("told").hidden = false;
+  byId("told").onclick = () => {
+    item(reached[0]).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    item(reached[0]).focus({ preventScroll: true });
+  };
+}
+for (const li of every("#todo li")) li.tabIndex = -1;
+
+/* ---- Start ---- */
+tell();
+propose([]);
+layout();
+change({});
+new ResizeObserver(layout).observe(picture);
+addEventListener("resize", layout);
+</script>
+</body>
+</html>
