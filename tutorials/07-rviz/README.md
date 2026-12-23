@@ -65,6 +65,8 @@ rviz2 -d tutorials/07-rviz/pendulum.rviz
 
 위쪽에서 **Move Camera**를 선택하고 마우스 왼쪽 버튼으로 끌어 시점을 돌려 보세요. 가운데 버튼으로 끌면 중심이 이동하고 휠을 굴리면 확대·축소됩니다. 시점이 바뀌어도 바닥의 `base` 축을 보면 방향을 알 수 있습니다.
 
+창을 닫을 때 `Save changes to tutorials/07-rviz/pendulum.rviz?`라고 물으면 **Discard**를 누르세요. GNOME 데스크톱에서는 **Close without Saving**으로 표시됩니다. 기본 단추인 **Save**를 누르면 지금의 시점과 표시 항목이 설정 파일에 저장됩니다. 이미 눌렀다면 `git restore tutorials/07-rviz/pendulum.rviz`로 되돌립니다.
+
 ### D · 끝점 위치 읽기
 
 ```bash
@@ -141,7 +143,7 @@ base ─── pivot (revolute) ───▶ arm ─── tip_fixed (fixed) ─
 - `arm`의 원점은 회전 중심입니다. 막대의 중심은 여기서 막대 방향으로 0.1m 떨어져 있습니다.
 - `tip`의 원점은 주황색 구의 중심입니다. [MJCF](../01-mujoco/pendulum.xml)의 측정점 `site`를 RViz2에서도 찾도록 고정 관절과 링크를 추가했습니다. [1장의 변환 결과](../01-mujoco/urdf.md)에는 이 측정점이 빠집니다.
 
-**D에서만** `Ctrl+C`로 `tf2_echo`를 멈추고 아래 명령을 한 줄씩 실행합니다. A와 B는 계속 켜 둡니다.
+**D에서만** `Ctrl+C`로 `tf2_echo`를 멈추고 아래 명령을 한 줄씩 실행합니다. A와 B는 계속 켜 둡니다. `Unknown topic`이나 `does not appear to be published yet`이 나오거나 발행자·구독자 수가 0이면 5초쯤 뒤 같은 명령을 다시 실행하세요.
 
 ```bash
 ros2 topic info /joint_states --verbose
@@ -178,7 +180,7 @@ C에서 기존 RViz2를 닫고 `rviz2`만 실행합니다. 이전 설정이 남�
 
 1. 왼쪽 **Displays → Global Options → Fixed Frame**에 `base`를 입력합니다. 이 진자의 프레임 목록에는 `map`이 없습니다.
 2. **Add → By display type**에서 **Grid**를 골라 **OK**를 누릅니다. **Plane**을 `XY`, **Cell Size**를 `0.05`로 설정합니다.
-3. 같은 방법으로 **RobotModel**을 추가합니다. **Description Source**를 `Topic`, **Description Topic**을 `/robot_description`으로 지정합니다. 토픽 옆 삼각형을 펼쳐 **Durability Policy**가 `Transient Local`인지 확인합니다.
+3. 같은 방법으로 **RobotModel**을 추가합니다. **Description Source**를 `Topic`, **Description Topic**을 `/robot_description`으로 지정합니다. 토픽 옆 삼각형을 펼쳐 **Durability Policy**가 `Volatile`로 보이면 `Transient Local`로 바꿉니다.
 4. **TF**를 추가하고 **Show Names**와 **Show Axes**를 켭니다. **Show Arrows**는 끄고 **Marker Scale**을 `0.25`로 줄이면 작은 진자도 잘 보입니다.
 5. **Views → Current View**에서 `Orbit`을 선택합니다. **Distance**를 `0.8`, **Focal Point**의 Z를 `0.19`로 바꾸고 시점을 돌려 보세요. **File → Save Config As**로 자신의 설정을 다른 파일에 저장하면 다음에 `rviz2 -d`로 다시 열 수 있습니다.
 
@@ -191,7 +193,7 @@ C에서 기존 RViz2를 닫고 `rviz2`만 실행합니다. 이전 설정이 남�
 | `Fixed Frame` 오류가 계속됩니다. | C에서 `base`의 철자를 확인하고 D에서 `ros2 topic echo /tf --once`를 실행합니다. 응답이 없으면 A와 B의 실행 여부, 도메인 번호, `pivot` 철자와 `stamp: now`를 확인합니다. |
 | 축은 보이는데 막대가 보이지 않습니다. | **RobotModel → Visual Enabled**를 켭니다. 4절의 `/robot_description` 출력과 5절의 토픽 설정을 비교합니다. |
 | 각도가 바뀌지 않거나 튑니다. | D에서 `ros2 topic info /joint_states --verbose`로 발행자가 한 개인지 확인합니다. 이전 실습에서 켜 둔 관절 발행기가 있으면 해당 터미널에서 종료합니다. |
-| 창을 열 수 없거나 화면이 비어 있습니다. | 데스크톱이나 컨테이너의 GUI 연결을 확인합니다. 창은 열리지만 진자를 놓쳤다면 C를 닫고 2절의 `-d` 명령으로 카메라까지 복원합니다. |
+| 창을 열 수 없거나 화면이 비어 있습니다. | 데스크톱이나 컨테이너의 GUI 연결을 확인합니다. 창은 열리지만 진자를 놓쳤다면 C를 저장하지 않고 닫은 뒤 2절의 `-d` 명령으로 카메라까지 복원합니다. 다시 열어도 진자가 없으면 창을 닫고 2절의 `git restore` 명령으로 설정 파일을 되돌린 뒤 다시 엽니다. |
 
 **마치기** · 세 각도에서 끝점 좌표를 확인하고 `arm` 기준 거리와 `base` 기준 높이의 차이를 설명할 수 있으면 됩니다. D와 B에서 실행 중인 명령을 `Ctrl+C`로 멈추고 C의 창을 닫은 뒤 A도 종료하세요.
 
