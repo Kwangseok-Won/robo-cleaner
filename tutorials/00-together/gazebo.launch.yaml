@@ -1,0 +1,33 @@
+# Start the bar of Gazebo so that ROS 2 programs can hear and push it.
+# From the repository root:
+#
+#   ros2 launch tutorials/00-together/gazebo.launch.yaml
+#
+# Add world:=logs/bar.sdf for a world of your own. The window is a program of its own:
+# type gz sim -g in another terminal, whenever you want to look.
+launch:
+  - arg:
+      name: world
+      default: tutorials/00-gazebo/bar.sdf
+
+  # The server moves the bar. When it ends, everything ends.
+  - executable:
+      name: gazebo
+      cmd: gz sim -s -r $(var world)
+      output: screen
+      on_exit: shutdown
+
+  # Carries the angle and the time to ROS 2 and the torque to Gazebo.
+  - node:
+      pkg: ros_gz_bridge
+      exec: parameter_bridge
+      param:
+        - name: config_file
+          value: tutorials/00-together/bridge.yaml
+
+  # Takes the torque out of every command and keeps the time limit.
+  # use_sim_time: its 0.5 s are seconds of the bar, not of the clock on the wall.
+  - executable:
+      name: motor
+      cmd: python3 tutorials/00-together/motor.py --ros-args -p use_sim_time:=true
+      output: screen

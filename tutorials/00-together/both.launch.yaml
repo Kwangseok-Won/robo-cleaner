@@ -1,0 +1,16 @@
+# Start two bars, one computed by Gazebo and one by MuJoCo. From the repository root:
+#
+#   ros2 launch tutorials/00-together/both.launch.yaml
+#
+# Both obey the torque on /joint_command. world:=FILE.sdf gives Gazebo another world.
+launch:
+  # The bar of Gazebo, as in lesson 2.
+  - include:
+      file: tutorials/00-together/gazebo.launch.yaml
+
+  # The simulator of the ROS 2 course. -r old:=new gives its topics other names: each
+  # bar tells its own angle, and the only /clock is the one of Gazebo.
+  - executable:
+      name: mujoco
+      cmd: python3 tutorials/00-ros2/simulator.py --ros-args -r joint_states:=mujoco/joint_states -r /clock:=/mujoco/clock
+      output: screen

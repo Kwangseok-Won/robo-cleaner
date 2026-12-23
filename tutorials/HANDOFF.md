@@ -23,6 +23,7 @@ PR의 대상 브랜치도 `tutorials/robot-simulation`으로 지정합니다.
 | `00-mujoco/` | 단원별 XML과 파이썬, `lab.html` | `sh tutorials/check.sh 00` | 단원에 적은 출력, 모든 XML의 컴파일, 실험실과 파일의 Scene 일치 |
 | `00-ros2/` | 노드 프로그램, `pendulum.launch.yaml`, `topics.html` | `bash tutorials/00-ros2/run.sh --check` | 두 목표의 각도와 끝점 좌표, 명령이 끊긴 뒤의 토크, launch로 시작한 프로그램의 종료 |
 | `00-gazebo/` | 월드 파일(`*.sdf`), `gz.sh`, `parts.html` | `bash tutorials/00-gazebo/run.sh --check` | 단원에 적은 높이와 각도, 일부러 틀리게 적은 월드의 증상, 종료 후 프로세스 정리. `bar.sdf`를 고치면 몇 줄만 다른 `bar_goal.sdf`, `bar_sensor.sdf`, `broken.sdf`도 함께 고침 |
+| `00-together/` | `bridge.yaml`, `motor.py`, 두 시뮬레이터를 비교하는 프로그램, launch 파일, `gains.html` | `bash tutorials/00-together/run.sh --check` | 같은 스텝에서 두 시뮬레이터의 각도, 명령이 끊긴 뒤의 토크, 짐을 단 막대의 각도. `other_bar.sdf`와 `robot.sdf`는 `00-gazebo/bar.sdf`와 몇 줄만 다름 |
 | `01-mujoco/` | `step.py` | `sh tutorials/check.sh 01` | 0.1초 후 공과 블록의 높이 |
 | `01-mujoco/` 모델링 | `swing.py`, `inspect_scene.py`, `convert.py` | `sh tutorials/check.sh model` | 진자 좌표, 접촉력, URDF 왕복 결과 |
 | `01-control/` | `track.py`, 세 XML, `replay.html` | `sh tutorials/check.sh control` | 2,001개 목표점 복원, 서보와 PD 일치, PID 최종 오차 |
@@ -72,7 +73,7 @@ uv run --locked python scripts/check_scene.py
 sh tutorials/check.sh
 ```
 
-[ROS 2 설치](ros2.md)를 마친 Bash에서는 다음 명령도 확인합니다. `PASS gazebo`와 `PASS bridge`가 나와도
+[ROS 2 설치](ros2.md)를 마친 Bash에서는 다음 명령도 확인합니다. `PASS gazebo`, `PASS together`, `PASS bridge`가 나와도
 [Gazebo](06-gazebo/README.md)와 [RViz2](07-rviz/README.md)의 창은 따로 열어 봅니다.
 표시 설정을 바꾸면 해당 장의 스크린샷도 갱신합니다.
 
@@ -80,6 +81,7 @@ sh tutorials/check.sh
 source /opt/ros/lyrical/setup.bash
 gz sdf -k tutorials/06-gazebo/pendulum.sdf
 bash tutorials/00-gazebo/run.sh --check
+bash tutorials/00-together/run.sh --check
 bash tutorials/08-bridge/run.sh --check
 ```
 

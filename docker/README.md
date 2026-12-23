@@ -92,7 +92,7 @@ bash scripts/docker.sh sh tutorials/check.sh
 - `tutorials/` 환경의 Python 3.14는 uv가 따로 내려받은 것입니다. ROS가 쓰는 Ubuntu의 Python 3.14와 섞이지 않습니다.
 - 전체 검사는 4코어 가상 머신에서 1분에서 1분 30초쯤 걸렸습니다. 대부분은 2장에서 Warp가 CPU용 커널(kernel)을 컴파일하는 시간입니다. 컴파일 결과는 컨테이너의 홈 디렉터리에 저장되고 컨테이너와 함께 사라집니다. 2장을 여러 번 실행할 때는 셸을 열어 둔 채 반복합니다. 같은 셸에서 2장을 다시 실행하면 약 4초가 걸렸습니다.
 - [ROS 2 입문 과정](../tutorials/00-ros2/README.md)은 5단원의 액션과 7단원의 RViz2 창을 빼고 컨테이너에서 실행할 수 있습니다. `bash scripts/docker.sh bash tutorials/00-ros2/run.sh --check`의 마지막 줄이 `PASS nodes`이면 통과입니다.
-- Gazebo와 RViz2는 이미지에 없습니다. [Gazebo 입문 과정](../tutorials/00-gazebo/README.md)과 6–8장은 [ROS 2 환경 준비](../tutorials/ros2.md)에 따라 Ubuntu에 설치해 실습합니다.
+- Gazebo와 RViz2는 이미지에 없습니다. [Gazebo 입문 과정](../tutorials/00-gazebo/README.md)과 6–8장은 [ROS 2 환경 준비](../tutorials/ros2.md)에 따라 Ubuntu에 설치해 실습합니다. [세 프로그램을 함께 쓰는 과정](../tutorials/00-together/README.md)도 마찬가지입니다.
 - GPU와 CUDA는 검증 범위에 포함되지 않습니다. 실행 스크립트가 GPU를 컨테이너에 전달하지 않으므로 `sh tutorials/check.sh cuda`는 오류로 끝납니다. GPU 실습은 [2장의 안내](../tutorials/02-warp/README.md)대로 Docker 밖에서 진행합니다.
 - 저장소를 연결하지 않고 이미지에 포함된 코드로 확인하려면 `docker run --rm --network none robo-cleaner:lyrical sh tutorials/check.sh`를 실행합니다.
 

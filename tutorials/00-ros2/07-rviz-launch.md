@@ -327,7 +327,7 @@ pkill -INT -f "robot_state_publisher"
 
 ROS 2 과정은 여기까지입니다. 다음은 [00 · Gazebo 처음부터](../00-gazebo/README.md)입니다. **Gazebo**는 MuJoCo처럼 움직임을 계산하는 시뮬레이터입니다. 이 과정의 막대를 Gazebo로 옮기고, 거기서 토크를 보내고 각도를 읽습니다. 저장소의 Docker 이미지에는 Gazebo도 RViz2도 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
 
-[06 · Gazebo](../06-gazebo/README.md)와 [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 그 과정을 마친 뒤에 읽습니다. 아래 두 글은 지금 읽어도 됩니다.
+그다음 [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)에서는 이 과정의 제어기로 Gazebo의 막대를 움직입니다. [06 · Gazebo](../06-gazebo/README.md)와 [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 두 과정을 마친 뒤에 읽습니다. 아래 두 글은 지금 읽어도 됩니다.
 
 | 읽을 곳 | 알아 둘 것 |
 | --- | --- |

@@ -10,6 +10,7 @@
 - [단위](#단위)
 - [ROS 2 과정에서 배우는 말](#ros-2-과정에서-배우는-말)
 - [Gazebo 과정에서 배우는 말](#gazebo-과정에서-배우는-말)
+- [함께 쓰기 과정에서 배우는 말](#함께-쓰기-과정에서-배우는-말)
 
 ## 우리말로 찾기
 
@@ -280,7 +281,7 @@
 | 각도의 단위 | 파일의 `euler`와 관절의 `range`는 `<compiler>`의 `angle`을 따르고, 적지 않으면 도 | `qpos`, `ctrl`, 센서값, 파이썬의 함수는 언제나 라디안. 파일에 적는 키프레임의 값과 `ctrlrange`도 라디안 |
 | 매개변수 | 노드가 내놓은 설정. 대부분 실행 중에 다른 터미널에서 바꿀 수 있음 | 파이썬에서 함수의 괄호 안에 적는 이름 |
 | 명령 | 터미널에 입력하는 줄 | 시뮬레이터에 토크를 부탁하는 메시지 |
-| 모델 | `MjModel`. 파일에서 불러온 값 전체 | 로봇이나 물체 하나. '로봇팔 모델'과 [Gazebo](../00-gazebo/01-first-world.md)에서 쓰는 뜻 |
+| 모델 | `MjModel`. 파일에서 불러온 값 전체 | 로봇이나 물체 하나. '로봇팔 모델'과 [Gazebo](../00-gazebo/01-first-world.md)에서 쓰는 뜻. 함께 쓰기 과정에서는 앞의 것을 MuJoCo 모델이라고 적음 |
 | 모터 | `motor` 태그. 정해 준 힘이나 토크를 내는 구동기 | 로봇에 달린 부품. `position` 태그로 적을 때도 많음. Gazebo 과정에서는 토크로 관절을 미는 플러그인 |
 | 목표 | 제어기가 막대를 보내려는 각도 | 액션으로 맡기는 일 |
 | 무게 | 중력이 물체를 당기는 힘. 단위는 N | 일상에서는 질량. 13단원의 '들 수 있는 무게'처럼 kg으로 적음 |
@@ -446,3 +447,41 @@
 | `revolute`, `prismatic`, `fixed` | `type`의 값 | 회전 관절, 직선 관절, 움직이지 않게 잇는 관절 | [4](../00-gazebo/04-joints.md) |
 | `Twist` | 메시지 형식 | 곧게 가는 속도와 각속도를 담음 | [8](../00-gazebo/08-sensor.md) |
 | `world` | 부모의 이름 | 관절의 부모로 적는 움직이지 않는 땅 | [4](../00-gazebo/04-joints.md) |
+
+## 함께 쓰기 과정에서 배우는 말
+
+[MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)의 단원에서 설명한 말입니다. 마지막 칸의 숫자는 그 과정의 단원입니다.
+
+| 말 | 뜻 | 단원 |
+| --- | --- | --- |
+| 남은 흔들림(`still swings`) | 마지막 1초 동안 가장 높은 각도와 가장 낮은 각도의 차이 | [4](../00-together/04-try-gains.md) |
+| 네 숫자 | 메시지가 지나는 차례대로 센 말하는 쪽과 듣는 쪽의 수. 0이 처음 나오는 자리가 끊긴 곳 | [1](../00-together/01-bridge.md) |
+| 답하는 간격 | 제어기가 한 번 답하고 다음에 답할 때까지의 시간. 그동안 모터는 같은 토크로 밂 | [4](../00-together/04-try-gains.md) |
+| 드라이버(driver) | 실제 모터를 움직이는 프로그램 | [6](../00-together/06-one-command.md) |
+| 로봇의 자리 | 각도를 말하고 토크를 듣는 쪽. 시뮬레이터나 실제 로봇이 들어감 | [6](../00-together/06-one-command.md) |
+| 록스텝(lockstep) | 답을 받은 다음에만 시간을 진행하는 방법 | [6](../00-together/06-one-command.md) |
+| 모델의 오차 | MuJoCo 모델에 적은 것과 실제 막대의 차이 | [5](../00-together/05-unknown-load.md) |
+| 모터 노드(`motor.py`) | 제어기의 명령에서 토크를 꺼내 Gazebo의 모터에 보내고, 명령이 끊기면 0을 보내는 노드 | [2](../00-together/02-same-controller.md) |
+| 브리지(bridge) | 한쪽의 토픽에서 들은 메시지를 다른 쪽의 형식으로 바꿔, 그쪽의 토픽으로 말해 주는 프로그램 | [1](../00-together/01-bridge.md) |
+| 약속 | 말하는 쪽과 듣는 쪽이 똑같이 정해 둔 이름, 형식, 단위, 부호, 0rad인 자세 | [2](../00-together/02-same-controller.md) |
+| 옛 답 | 다음 답이 올 때까지 이어지는, 조금 전 각도에 맞춘 토크 | [4](../00-together/04-try-gains.md) |
+| 짐(load) | 로봇이 든 물건 | [5](../00-together/05-unknown-load.md) |
+
+| 이름 | 종류 | 뜻 | 단원 |
+| --- | --- | --- | --- |
+| `@`, `[`, `]` | 브리지에 적는 표시 | `@` 뒤는 ROS 2의 형식. `[`는 ROS 2로, `]`는 Gazebo로 옮김 | [1](../00-together/01-bridge.md) |
+| `-r 원래 이름:=새 이름` | 명령 뒤에 적는 것 | 토픽의 이름을 바꿔 실행함. `--ros-args` 뒤에 적음 | [3](../00-together/03-two-bars.md) |
+| `--field` | `ros2 topic echo` 뒤에 적는 것 | 메시지에서 필드 하나만 보여 줌 | [6](../00-together/06-one-command.md) |
+| `$(equals ...)` | launch 파일 | 두 값이 같은지 봄. `if`와 함께 써서 같을 때만 실행함 | [6](../00-together/06-one-command.md) |
+| `asked` | `motor.py`의 출력 | Gazebo에 부탁한 토크. 모터가 실제로 낸 토크와 다를 수 있음 | [2](../00-together/02-same-controller.md) |
+| `choice` | launch 파일 | `:=` 뒤에 적을 수 있는 값의 목록 | [6](../00-together/06-one-command.md) |
+| `config_file` | 브리지의 매개변수 | 옮길 토픽을 적은 파일 | [1](../00-together/01-bridge.md) |
+| `direction` | `bridge.yaml` | 옮기는 방향. `GZ_TO_ROS`나 `ROS_TO_GZ` | [1](../00-together/01-bridge.md) |
+| `file` | `model_controller.py`의 매개변수 | 제어기가 불러올 MuJoCo 파일. 시작할 때 한 번만 불러옴 | [5](../00-together/05-unknown-load.md) |
+| `gz sim -r` | 터미널 명령 | 시간이 흐르는 채로 시작함 | [1](../00-together/01-bridge.md) |
+| `HOLD` | `try_gains.py` | 토크 하나로 진행하는 스텝의 수 | [4](../00-together/04-try-gains.md) |
+| `if`, `len`, `!=` | 파이썬 | 조건이 맞을 때만 실행함, 목록에 든 값의 개수, 같지 않다는 조건 | [2](../00-together/02-same-controller.md) |
+| `include` | launch 파일 | 다른 launch 파일을 통째로 불러옴 | [3](../00-together/03-two-bars.md) |
+| `on_exit: shutdown` | launch 파일 | 이 프로그램이 끝나면 나머지도 모두 끝냄 | [2](../00-together/02-same-controller.md) |
+| `sim:=`, `model:=` | launch 명령 뒤에 적는 것 | 로봇의 자리에 넣을 시뮬레이터, 제어기가 불러올 MuJoCo 모델 | [6](../00-together/06-one-command.md) |
+| `world:=` | launch 명령 뒤에 적는 것 | Gazebo가 불러올 월드 | [2](../00-together/02-same-controller.md) |
