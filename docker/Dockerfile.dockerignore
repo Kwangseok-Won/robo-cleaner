@@ -16,6 +16,8 @@
 !scripts/find_blocks.py
 !scripts/compare_views.py
 !scripts/pick_by_camera.py
+!scripts/check_camera.py
+!scripts/draw_photos.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
 !tests/unit

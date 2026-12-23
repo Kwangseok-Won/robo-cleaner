@@ -43,6 +43,8 @@ uv run --locked python scripts/find_blocks.py --layouts 2 --bump
 uv run --locked python scripts/compare_views.py --layouts 1
 uv run --locked python scripts/pick_by_camera.py --layouts 2
 uv run --locked python scripts/pick_by_camera.py --tolerance
+uv run --locked python scripts/draw_photos.py /tmp/photos --camera webcam
+uv run --locked python scripts/check_camera.py /tmp/photos/webcam
 uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png
 test -s /tmp/robo-cleaner.png
 echo "PASS ROS 2 + MuJoCo"
