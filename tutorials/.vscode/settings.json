@@ -1,0 +1,14 @@
+{
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.associations": {
+        "*.mjcf": "xml",
+        "*.urdf": "xml"
+    },
+    "xml.fileAssociations": [
+        {
+            "pattern": "*.xml",
+            "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd"
+        }
+    ]
+}
