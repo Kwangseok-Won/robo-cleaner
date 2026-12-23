@@ -23,8 +23,8 @@ red = [0.060, 0.040, 0.040]
 green = [0.050, 0.035, 0.050]
 blue = [0.050, 0.050, 0.030]
 
-[posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them.
-# docs/drive.md and docs/sensors.md hold results that were measured in these two.
+[posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them. docs/behavior.md
+# Results measured with them: docs/mechanism.md, drive.md, sensors.md and vision.md.
 standby = [0.0, -1.74, 1.57, -1.65, 1.57, 0.0]  # folded over the base, for every picture. arm.py
 ready = [0.0, -0.22, 0.32, 1.47, 0.0, 1.0]  # jaws open, pointing down, 0.065 m above the desk
 
