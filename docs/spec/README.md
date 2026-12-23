@@ -87,10 +87,10 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `io/sim.py`의 로봇과 Scene 합치기 | [sim.md](sim.md) | 초안 | U-11 | [D07](../scene.md) | W01 |
 | `io/sim.py`의 `reset`, `advance`, `capture` | sim.md에 더할 예정 | 없음 | U-07 | [D07](../scene.md)의 배치 조건,<br />[D06](../architecture.md)의 ①, ⑤–⑧과 "시뮬레이션과 시간" | W01 |
 | `safety/safety.py` | safety.md | 없음 | U-02, U-03 | [D03](../requirements.md)의 R-05,<br />[D08](../risk.md)의 S-01, S-03 | W03 |
-| `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D06의 ①, ②, ⑦ | W02 |
+| `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
 | `control/arm.py` | arm.md | 없음 | U-06 | [동작 설계](../behavior.md)의 "어느 변을 잡을까", [기구 설계](../mechanism.md), [구동](../drive.md),<br />D08의 S-01, S-02, S-05, D06의 ③–⑤, ⑦ | W03 |
 | `logging/judge.py` | [judge.md](judge.md) | 초안 | U-01 | D03의 "판정 함수" | W04 |
-| `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
+| `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-05, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
 | `logging/logger.py` | logger.md | 없음 | U-09 | D03의 R-06, D06의 ⑨ | W04 |
 | `decision/fsm.py` | fsm.md | 없음 | D04의<br />S-01–S-23 | [동작 설계](../behavior.md)의 전이표, D08의 S-04, S-05 | W05 |
 | `run.py` | run.md | 없음 | I-01–I-05 | [데이터 흐름](../software.md#모듈-사이의-데이터-흐름).<br />`uv run --locked robo-cleaner --seed 3`으로 한 에피소드를 돌리고 결과를 JSON 한 줄로 냅니다(10일차 교안 15쪽, 16쪽) | W05 |
@@ -101,4 +101,4 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 - `config.py`와 `io/sim.py`는 교안 8쪽과 10쪽의 구조를 갖추려고 만들면서 위의 순서를 지키지 못했습니다. 테스트 U-11과 U-12를 QA가 아니라 에이전트가 썼고, 명세를 승인받기 전에 코드를 썼습니다. U-11은 코드를 돌려 본 뒤 틀린 비교 하나를 고쳤습니다.
 - QA가 두 테스트를, 개발·QA가 명세와 코드를 검토한 뒤 상태를 승인으로 바꿉니다.
 
-승인한 명세에 함수를 더하거나 규칙을 고치면 초안으로 되돌리고 다시 검토합니다. "점검 결과"를 채울 때는 그대로 둡니다.
+승인한 명세에서 "점검 결과" 말고 다른 칸을 고치면 초안으로 되돌리고 다시 검토합니다.
