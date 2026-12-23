@@ -113,6 +113,7 @@ HUES = {  # OpenCV hue ranges, 0 to 179
     "green": ((45, 80),),
     "blue": ((100, 125),),
 }
+STRONG, FADED = 140, 60  # saturation of a block, and of its edge, 0 to 255
 BIN_SIDE = 0.110  # inner side of a bin, metres
 BIN_WALL, BIN_FLOOR = 0.030, 0.005  # top of its walls and of its floor above the desk
 SQUARE = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * BIN_SIDE / 2
@@ -607,14 +608,20 @@ def take_view(photo, tag) -> View:
         burnt = (longer.max(axis=2) >= BURNT).astype(np.uint8)
         burnt = cv2.dilate(burnt, np.ones((5, 5)))[..., None] > 0
         picture = np.where(burnt, picture, longer)
-    paper = np.array([paper_color(middle, corners) for corners in markers.values()])
+    picture = whiten(picture, middle, markers)
+    # Where several pictures show a marker, the first one has the sharpest corners.
+    others = {**find_markers(short, TAGS[tag]), **find_markers(long, TAGS[tag])}
+    return View(picture, {**others, **markers}, exposure)
+
+
+def whiten(picture, lit_paper, markers) -> np.ndarray:
+    """The picture as white light would show it. Lit_paper shows the paper best."""
+    paper = np.array([paper_color(lit_paper, corners) for corners in markers.values()])
     lit = paper[paper.max(axis=1) >= paper.max() / 2].mean(axis=0)
     picture = picture * (lit.max() / lit)
     # A colour that is too bright now gets darker. Cutting it off would change its hue.
     picture = picture / np.maximum(picture.max(axis=2, keepdims=True) / 255, 1)
-    # Where several pictures show a marker, the first one has the sharpest corners.
-    others = {**find_markers(short, TAGS[tag]), **find_markers(long, TAGS[tag])}
-    return View(picture.astype(np.uint8), {**others, **markers}, exposure)
+    return picture.astype(np.uint8)
 
 
 def find_markers(color, dictionary) -> dict:
@@ -727,20 +734,22 @@ def tinted(hue, ranges) -> np.ndarray:
     return np.logical_or.reduce([(hue >= a) & (hue <= b) for a, b in ranges])
 
 
-def find_outlines(photo, camera, arm_mask) -> dict:
+def find_outlines(photo, camera, arm_mask, limits=None) -> dict:
     """Outlines of the strongly coloured patches in one picture, by colour.
 
     At the edge of a block the colour fades into the colour of the desk. So a patch
     starts from the strong pixels and grows by up to two pixels while the hue stays.
+    Limits holds the hues, the strong and the faded saturation of every colour.
     """
     hue, saturation, value = cv2.split(cv2.cvtColor(photo, cv2.COLOR_RGB2HSV))
+    limits = limits or {name: (ranges, STRONG, FADED) for name, ranges in HUES.items()}
     outlines = {}
-    for name, ranges in HUES.items():
+    for name, (ranges, full, least) in limits.items():
         tint = tinted(hue, ranges)
-        strong = (tint & (saturation >= 140) & (value >= DARK)).astype(np.uint8)
+        strong = (tint & (saturation >= full) & (value >= DARK)).astype(np.uint8)
         strong = cv2.morphologyEx(strong, cv2.MORPH_OPEN, np.ones((3, 3)))
         near = cv2.dilate(strong, np.ones((5, 5))) > 0
-        faded = near & tint & (saturation >= 60) & (value >= DARK)
+        faded = near & tint & (saturation >= least) & (value >= DARK)
         patches = ((strong > 0) | faded).astype(np.uint8)
         _, labels, stats, _ = cv2.connectedComponentsWithStats(patches)
         outlines[name] = []
