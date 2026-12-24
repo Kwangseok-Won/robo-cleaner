@@ -1,5 +1,19 @@
 # robo-cleaner · 책상 정리 로봇팔
 
+**SO-101이 두 층에서 위 상자만 들어 공중에서 뒤집었습니다.**<br />
+[핵심 영상 · 9초](docs/img/air_turn.mp4) · [90°와 180° 비교](docs/air_turn.md) · [탑 실험 난이도](docs/roadmap.md#탑-실험-난이도)
+
+| 수직으로 들기 | 옆면이 위로 | 밑면이 위로 |
+| :---: | :---: | :---: |
+| ![들어 올린 상자](docs/img/air_0.png) | ![90° 기울이기](docs/img/air_90.png) | ![180° 뒤집기](docs/img/air_180.png) |
+
+MuJoCo에서 두 턱으로 쥔 채 90.04°와 179.53–179.56°까지 돌렸습니다. 뒤집은 채 내려놓기와 실물 구동은 남았습니다.
+
+- [높이](docs/tower_height.md) · 평행과 교차 모두 3층 위에 한 개를 더 놓았습니다. 5층에서 아래 상자가 밀렸습니다.
+- [집게 경로](docs/tower_paths.md) · 두 층 탑을 양방향으로 돌고 좌우로 넘었습니다.
+- [쌍둥이 탑](docs/tower_bridge.md) · 두 층 탑 두 개에 다리를 놓았습니다. 꼭대기와 다리 방향 8가지가 모두 통과했습니다.
+
+### 윗면을 유지하고 옮기기
 **두 층에서 맨 위 상자만 집어 옮깁니다.**<br />
 [SO-101](models/README.md)이 카메라 한 대로 탑을 찾습니다. 상자를 수직으로 든 뒤 방향을 유지하거나 손목을 시계 방향으로 90° 돌립니다.
 
@@ -21,12 +35,13 @@
 git clone https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
+uv run --locked python scripts/air_turn.py --angle 180
 uv run --locked python scripts/top_box.py home
 uv run --locked python scripts/top_box.py desk --angle -90 --tag 4x4
 uv run --locked python scripts/top_box.py bin --angle -90 --out results/top
 ```
 
-`PASS top box`가 뜨면 성공입니다. 마지막 명령은 `results/top/`에 카메라 입력과 결과를 저장합니다.
+뒤집기는 `PASS in-air turn`, 옮기기는 `PASS top box`로 확인합니다. 마지막 명령은 `results/top/`에 카메라 입력과 결과를 저장합니다.
 
 ### 상판에서 집어 손목 돌리기
 
@@ -224,6 +239,7 @@ uv run --locked ruff check .
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
+| 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
 | 맨 위 상자 | 두 층에서 위 상자만 옮기기 | [실험](docs/top_box.md) · [영상](docs/img/top_box.mp4) |
 | 손목 회전 | 제자리, 수납장, 다른 상자 위 | [실험](docs/wrist_place.md) · [영상](docs/img/wrist.mp4) |
 | 굴려 쌓기 | 90°와 180° | [Scene](scenes/roll_stack.xml) · [실험](docs/roll_stack.md) · [왕복 영상](docs/img/return.mp4) |

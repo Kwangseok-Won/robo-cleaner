@@ -1,6 +1,6 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.20
+D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.21
 
 ## 공통 탁자
 
@@ -26,6 +26,8 @@ D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 �
 
 | 실험 | Scene | 구성 |
 | --- | --- | --- |
+| [공중 회전](air_turn.md) · [빈 집게 경로](tower_paths.md) | [top_box.xml](../scenes/top_box.xml) | 수납장을 빼고 두 층 탑에서 시작합니다 |
+| [높이](tower_height.md) · [다리 놓기](tower_bridge.md) | [stack_boxes.xml](../scenes/stack_boxes.xml) | 실행할 때 자유롭게 움직이는 받침 상자를 추가합니다. 다리 실험은 2층 탑 두 개와 상판 위의 상자 한 개로 시작합니다 |
 | [맨 위 상자만 옮기기](top_box.md) | [top_box.xml](../scenes/top_box.xml) | 같은 단색 상자 두 개를 긴 변이 y축과 평행하게 쌓습니다. 두 상자 모두 움직일 수 있습니다 |
 | [손목 회전](wrist_place.md) | 제자리와 수납장은 `pick_place.xml`, 쌓기는 `stack_boxes.xml` | 5번의 긴 변을 y축에 맞춰 시작합니다 |
 | [굴려 쌓기](roll_stack.md) | [roll_stack.xml](../scenes/roll_stack.xml) | 같은 단색 상자 두 개. 집을 상자의 긴 변은 x축에 나란히 놓고, 집게 끝으로 −y 방향으로 굴립니다 |

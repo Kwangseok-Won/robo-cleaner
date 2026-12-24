@@ -153,3 +153,58 @@ sidestep_m = 0.067
 grip_shift_m = 0.002
 turn_tangent_m = -0.004
 straight_offset_m = [-0.001, -0.003]
+
+[air_turn]  # Fixed grasp, pitch in degrees from horizontal toward the desk.
+shoulder_rad = [-1.1, -1.25]
+elbow_rad = [0.9, 1.0]
+pitch_deg = [3.4, -86.0]
+roll_rad = 0.049
+swing_s = 0.84
+pause_s = 0.80
+
+[tower_bridge]  # Two free towers, two levels each. See docs/tower_bridge.md.
+# Scene data only. Offsets relative to the shoulder pan axis.
+spacing_m = 0.070
+midpoints_m = [[0.190, 0.072], [0.018, -0.177]]
+source_radius_m = 0.200
+source_yaw_rad = -0.40
+# Inclined grasp and nominal release. Offsets indexed by final long axis (X, Y).
+pitch_offset_rad = -0.35
+grip_height_m = 0.024
+lift_height_m = 0.130
+release_height_m = 0.112
+release_offsets_m = [[0.003, -0.006], [-0.003, -0.003]]
+wait_s = 0.50
+
+[tower_paths]  # Two-tier fly-by, relative to the observed tower. docs/tower_paths.md
+orbit_radius_m = 0.080
+orbit_height_m = 0.045
+orbit_s = 5.0
+orbit_flex_rad = 1.60
+roll_bias_rad = 0.45
+roll_amplitude_rad = 0.75
+roll_phase_rad = 1.20
+arch_radius_m = 0.100
+arch_start_m = 0.035
+arch_s = 3.0
+arch_flex_rad = 1.55
+arch_roll_rad = -0.50
+clearance_min_m = 0.008
+
+[tower_height]  # Separate attempts to add the last box. See docs/tower_height.md.
+parallel_offset_m = [-0.002, -0.005]
+crossed_offset_m = [-0.002, 0.002]
+# Test fixtures for the inclined grasp. The planner uses only the image.
+source_m = [0.235, -0.090]
+support_m = [0.220, 0.130]
+# Total levels 3, 4, 5. Pitch is measured from the downward grasp.
+grip_deg = [18, 24, 24]
+transport_deg = [18, 29, 45]
+release_deg = [18, 24, 38]
+carry_m = [0.124, 0.160, 0.204]
+release_extra_m = [0.007, 0.009, 0.013]
+descend_s = 0.70
+lift_s = 0.80
+wait_s = 1.50
+static_s = 3.0
+static_offsets_m = [0.002, 0.005]

@@ -19,6 +19,14 @@
 !scripts/pick_place.py
 !scripts/wrist_place.py
 !scripts/top_box.py
+!scripts/air_turn.py
+!tests/integration/test_air_turn.py
+!scripts/tower_height.py
+!tests/integration/test_tower_height.py
+!scripts/tower_paths.py
+!tests/integration/test_tower_paths.py
+!scripts/tower_bridge.py
+!tests/integration/test_tower_bridge.py
 !scenes/top_box.xml
 !tests/integration/test_top_box.py
 !scripts/roll_stack.py
