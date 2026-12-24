@@ -1,6 +1,7 @@
 """Roll a free box on the desk, reacquire its marker, then stack it with SO-101."""
 
 import argparse
+import copy
 import csv
 from pathlib import Path
 
@@ -81,14 +82,36 @@ def roll_angle(data):
     return degrees + 360 if degrees < -90 else degrees
 
 
+def measure_hold(model, data, target):
+    """Keep the current servo commands in a copy, without pausing the task."""
+    trial = copy.copy(data)
+    start = roll_angle(trial)
+    peak = abs(start - target)
+    for _ in range(round(stack.STACK["stable_s"] / model.opt.timestep)):
+        mj.mj_step(model, trial)
+        mj.mj_forward(model, trial)
+        peak = max(peak, abs(roll_angle(trial) - target))
+    return {
+        "target_deg": target,
+        "time_s": f"{data.time:.3f}",
+        "initial_deg": f"{start:.3f}",
+        "final_deg": f"{roll_angle(trial):.3f}",
+        "peak_error_deg": f"{peak:.3f}",
+        "final_jaws": len(touching(model, trial, "box")[0] & JAWS),
+        "within_tolerance": int(peak <= stack.STACK["alignment_max_deg"]),
+    }
+
+
 def save_snapshot(path, rgb):
     if not cv2.imwrite(str(path), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)):
         raise OSError(f"Cannot write {path}")
 
 
-def run(angle, tag="apriltag", out=None, on_step=None):
+def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
     if angle not in (90, 180):
         raise ValueError("Choose 90 or 180 degrees")
+    if probe_hold and not out:
+        raise ValueError("--probe-hold requires --out")
     model = make_model(tag)
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
@@ -99,6 +122,7 @@ def run(angle, tag="apriltag", out=None, on_step=None):
     np.testing.assert_allclose(steps * dt, PERIOD)
     support = data.geom("support").xpos[:2].copy()
     trace = []
+    holds = []
     if out:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
@@ -157,6 +181,8 @@ def run(angle, tag="apriltag", out=None, on_step=None):
                         hit = bool(touching(model, data, "box")[0] & JAWS)
                     if next_mark < target and roll_angle(data) >= next_mark:
                         print(f"Crossed {next_mark} deg at {data.time:.3f} s")
+                        if probe_hold:
+                            holds.append(measure_hold(model, data, next_mark))
                         next_mark += 15
             if not hit or "desk" not in touching(model, data, "box")[1]:
                 raise RuntimeError("Expected a jaw-driven turn and desk contact")
@@ -173,6 +199,13 @@ def run(angle, tag="apriltag", out=None, on_step=None):
                     ("time_s", "stage", "roll_deg", "jaws", "desk", "support")
                 )
                 writer.writerows(trace)
+            if holds:
+                with (out / "hold.csv").open(
+                    "w", newline="", encoding="utf-8"
+                ) as stream:
+                    report = csv.DictWriter(stream, list(holds[0]), lineterminator="\n")
+                    report.writeheader()
+                    report.writerows(holds)
     error = check_pose(model, data, angle)
     print(
         f"PASS roll and stack ({angle} deg, {tag}, {data.time:.2f} s, "
@@ -189,10 +222,13 @@ def main():
     parser.add_argument(
         "--out", type=Path, help="Save overhead inputs, final view and roll.csv"
     )
+    parser.add_argument(
+        "--probe-hold", action="store_true", help="Measure mid-roll drift in hold.csv"
+    )
     args = parser.parse_args()
     if args.sheet:
-        if args.angle or args.out:
-            parser.error("Use --sheet separately from --angle and --out")
+        if args.angle or args.out or args.probe_hold:
+            parser.error("Use --sheet separately from the motion options")
         pick.sheet(
             args.sheet, args.tag, stack=True, extra_faces={7: "SIDE", 8: "BOTTOM"}
         )
@@ -200,7 +236,7 @@ def main():
     if not args.angle:
         parser.error("Choose --angle 90 or --angle 180")
     try:
-        run(args.angle, args.tag, args.out)
+        run(args.angle, args.tag, args.out, probe_hold=args.probe_hold)
     except (ValueError, RuntimeError, OSError, cv2.error) as error:
         parser.exit(1, f"STOP: {error}\n")
 

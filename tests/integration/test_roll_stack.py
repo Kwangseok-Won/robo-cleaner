@@ -1,5 +1,6 @@
 """Check face selection and stability independently of the motion planner."""
 
+import csv
 import os
 import sys
 
@@ -98,3 +99,21 @@ def test_target_face_on_free_stack(experiment, angle, tag):
             bodies, geoms = touching(model, data, name)
             assert base in geoms
             assert not bodies & JAWS
+
+
+@needs_camera
+def test_hold_probes_never_pause_the_real_episode(experiment, tmp_path):
+    _, normal = experiment.run(180)
+    _, sampled = experiment.run(180, out=tmp_path, probe_hold=True)
+    assert sampled.time == normal.time
+    np.testing.assert_allclose(sampled.qpos, normal.qpos, atol=1e-9)
+    with (tmp_path / "hold.csv").open(encoding="utf-8") as stream:
+        samples = {int(r["target_deg"]): r for r in csv.DictReader(stream)}
+    assert list(samples) == [15, 30, 45, 60, 75, 105, 120, 135, 150, 165]
+    for angle in (45, 135):
+        assert float(samples[angle]["peak_error_deg"]) < 5
+        assert int(samples[angle]["final_jaws"]) > 0
+    for angle in (75, 165):
+        assert float(samples[angle]["peak_error_deg"]) > 5
+        assert float(samples[angle]["final_deg"]) == pytest.approx(angle + 15, abs=1)
+        assert int(samples[angle]["final_jaws"]) == 0

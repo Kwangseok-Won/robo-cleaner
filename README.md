@@ -20,10 +20,10 @@ git clone https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
 uv run --locked python scripts/roll_stack.py --angle 90 --out results/roll_90
-uv run --locked python scripts/roll_stack.py --angle 180 --out results/roll_180
+uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out results/roll_180
 ```
 
-`PASS roll and stack`이 나오면 성공입니다. 결과 폴더에 촬영한 사진과 5ms 간격의 각도·접촉 기록(`roll.csv`)이 남습니다.
+`PASS roll and stack`이 나오면 성공입니다. 결과 폴더에 촬영한 사진과 5ms 간격의 각도·접촉 기록(`roll.csv`)이 남습니다. `--probe-hold`는 [중간 각도를 0.5초간 유지할 수 있는지](docs/roll_stack.md#중간-각도도-유지할-수-있나)도 확인합니다.
 
 <details>
 <summary>기본 쌓기 · 굴리지 않고 바로 쌓기</summary>
