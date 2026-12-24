@@ -1,6 +1,6 @@
 # 부품표 · 책상 정리 로봇팔
 
-03 Design ⑥ · 7일차 작성 · 10일차 개정 · PM 작성 · 개인 검토 · 상태 작성 · v0.8 · 관련 R-01, R-05, R-07
+03 Design ⑥ · 7일차 작성 · 10일차 개정 · PM 작성 · 개인 검토 · 상태 작성 · v0.9 · 관련 R-01, R-05, R-07
 
 부품표(bill of materials, BOM)는 [Scene D07](scene.md)과 [구동·전원 검토](drive.md), [센서 설계](sensors.md)를 연결합니다.
 
@@ -23,7 +23,7 @@
 | 손목 카메라 | 세로 화각 61° | 미정.<br />쓸지 정하지 않았습니다 | `wrist_cam` | [센서](sensors.md#어떤-센서로-위치를-구하나) |
 | 테스트용 블록 | 각 0.1kg,<br />빨강 2개와 초록 2개, 파랑 1개 | 5개 | `block_red_*`,<br />`block_green_*`,<br />`block_blue_0` | [Scene](scene.md#구성표) |
 | 수납장 | 안쪽 11 × 11cm, 벽 높이 3cm | 2개 | `bin_red`, `bin_green` | [Scene](scene.md#구성표) |
-| 책상 | 윗면 90 × 100cm, 높이 0.40m | 1개 | `desk` | [Scene](scene.md#구성표) |
+| 회의용 탁자 | 아모스아인스가구 AM7T-106MP<br />가로 1,000 × 깊이 600 × 높이 720mm, 파티클보드 두께 23mm | 1개 | [공통 상판과 바닥](scene.md#공통-탁자). 다리와 부속품은 생략 | [규격과 고정 조건](setup.md#am7t-106mp-배치) |
 
 ## 실물 확인이 필요한 것
 

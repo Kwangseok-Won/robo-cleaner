@@ -24,6 +24,9 @@ Python 3.15.2. It drew both pictures into another folder. They show the same sce
 as the committed files, but pixels differ, most of them by one or two levels. 1,143
 pixels of the overview picture and 654 of the top picture differ by more than ten
 levels (at most 94 and 66), mostly on the edges of the arm.
+
+Both comparisons predate the AM7T-106MP tabletop. The current pictures were
+rendered with that table on Linux using MuJoCo 4.1.0.
 """
 
 import argparse

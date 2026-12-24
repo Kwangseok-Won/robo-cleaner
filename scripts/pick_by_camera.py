@@ -48,7 +48,7 @@ from find_blocks import (
     planned_camera,
     take_view,
 )
-from pick_poc import execute, plan
+from pick_poc import Workspace, execute, plan
 
 from robo_cleaner.config import load_config
 from robo_cleaner.io.sim import load_model
@@ -90,9 +90,12 @@ def true_red_blocks(world) -> dict:
 
 def attempt(world, arm, reds, goal, grasp) -> str:
     """Pick the nearest red block in reach. Returns "ok" or what went wrong."""
+    workspace = Workspace.from_model(world.model)
     for spot, long_side in sorted(reds, key=lambda red: np.linalg.norm(red[0] - PAN)):
         with contextlib.suppress(ValueError):
-            steps = joint_targets(arm, spot, long_side, goal, grasp)
+            steps = joint_targets(
+                arm, spot, long_side, goal, grasp, workspace=workspace
+            )
             break
     else:
         return "no red block in reach"

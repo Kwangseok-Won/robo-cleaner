@@ -6,60 +6,105 @@ scripts/pick_by_camera.py runs the same motion and the same check with poses tha
 come from the camera.
 """
 
+from dataclasses import dataclass
+from functools import cache
+
 import mujoco as mj
 import numpy as np
 from check_scene import ARM_JOINTS, GRIPPER_JOINT
 from check_scene import GRIPPER_SITE as TIP
 
-from robo_cleaner.io.sim import load_model
+from robo_cleaner.config import load_config
+from robo_cleaner.io.sim import SCENE, load_model
 
 BLOCK = "block_red_1"
 JAWS = {"gripper", "moving_jaw_so101_v1"}
-PAN = np.array([0.0388, 0.0])  # D03 workspace origin, metres
-DESK_MIN = np.array([-0.10, -0.50])
-DESK_MAX = np.array([0.80, 0.50])
-DESK_TOP = 0.40
+SAFETY = load_config()["safety"]
+PAN = np.array([SAFETY["axis_x_m"], SAFETY["axis_y_m"]])
+RADIUS = SAFETY["radius_max_m"]
 OPEN, CLOSED = 0.50, 0.34  # empirical commands for the 40 mm side, radians
 PERIOD = 0.02  # D06 provisional control cycle, seconds
 
 
+@dataclass(frozen=True, eq=False)
+class Workspace:
+    """R-05 limits measured once for one stationary, axis-aligned tabletop."""
+
+    lower: np.ndarray
+    upper: np.ndarray
+    top: float
+
+    @classmethod
+    def from_model(cls, model):
+        desk = model.geom("desk")
+        if (
+            desk.type[0] != mj.mjtGeom.mjGEOM_BOX
+            or desk.bodyid[0] != 0
+            or np.any(np.abs(desk.quat[1:]) > 1e-12)
+            or not np.isfinite(np.r_[desk.pos, desk.size, desk.quat]).all()
+            or not (desk.size > 0).all()
+        ):
+            raise ValueError("Expected a fixed, axis-aligned box named desk")
+        # A world geom has world coordinates. Round only the measured edges
+        # to suppress subtraction noise at closed limits (e.g. 0.2 - 0.3).
+        low = np.round(desk.pos - desk.size, 12)
+        high = np.round(desk.pos + desk.size, 12)
+        return cls(low[:2], high[:2], float(high[2]))
+
+    def contains(self, xyz):
+        point = np.asarray(xyz)
+        xy = point[:2]
+        return bool(
+            point.shape == (3,)
+            and np.isfinite(point).all()
+            and point[2] >= self.top
+            and (xy >= self.lower).all()
+            and (xy <= self.upper).all()
+            and np.linalg.norm(xy - PAN) <= RADIUS
+        )
+
+
+@cache
+def default_workspace():
+    """For standalone probes without a live scene, use the shared Scene v0 table."""
+    return Workspace.from_model(mj.MjModel.from_xml_path(str(SCENE)))
+
+
 def in_workspace(xyz):
-    """R-05: intersect the closed cylinder with the area over the desk."""
-    xy = np.asarray(xyz[:2])
-    return bool(
-        np.isfinite(xyz).all()
-        and xyz[2] >= DESK_TOP
-        and (xy >= DESK_MIN).all()
-        and (xy <= DESK_MAX).all()
-        and np.linalg.norm(xy - PAN) <= 0.30
-    )
+    """Check a point against the default table outside an active experiment."""
+    return default_workspace().contains(xyz)
 
 
 def check_workspace(model, data):
-    """Match D03 to the scene and probe each active boundary independently."""
-    desk = model.geom("desk")
-    np.testing.assert_equal(desk.type[0], int(mj.mjtGeom.mjGEOM_BOX))
-    np.testing.assert_allclose(data.geom("desk").xmat.reshape(3, 3), np.eye(3))
-    center = data.geom("desk").xpos
-    np.testing.assert_allclose(center[:2] - desk.size[:2], DESK_MIN)
-    np.testing.assert_allclose(center[:2] + desk.size[:2], DESK_MAX)
-    np.testing.assert_allclose(center[2] + desk.size[2], DESK_TOP)
-    cases = [
-        ([-0.10, 0, 0.40], True),
-        ([-0.20, 0, 0.40], False),  # Inside the cylinder, behind the desk.
-        ([0.0388, 0.30, 0.40], True),
-        ([0.0388, 0.301, 0.40], False),
-        ([0.0388, 0, 0.399], False),
-    ]
-    for point, expected in cases:
-        if in_workspace(point) != expected:
-            raise RuntimeError(f"Unexpected R-05 result for {point}")
+    """Check the mounted table and probe the active R-05 limits before motion."""
+    area = Workspace.from_model(model)
+    desk = data.geom("desk")
+    np.testing.assert_allclose(desk.xpos, model.geom("desk").pos)
+    np.testing.assert_allclose(desk.xmat.reshape(3, 3), np.eye(3))
+    if not area.contains([*PAN, area.top]):
+        raise ValueError("Shoulder axis outside the desk")
+    if area.contains([*PAN, area.top - 0.001]):
+        raise RuntimeError("R-05 accepted a point below the tabletop")
+    for edge, step in (
+        (np.maximum(area.lower, PAN - RADIUS), -0.001),
+        (np.minimum(area.upper, PAN + RADIUS), 0.001),
+    ):
+        for i, value in enumerate(edge):
+            point = np.array([*PAN, area.top])
+            point[i] = value
+            outside = point.copy()
+            outside[i] += step
+            if not area.contains(point) or area.contains(outside):
+                raise RuntimeError(f"Unexpected R-05 result at {point}")
     print("PASS R-05 desk, radius and height probes")
+    return area
 
 
-def waypoint(model, xyz, yaw, gap):
+def waypoint(model, xyz, yaw, gap, *, workspace=None):
     """Solve the five arm angles in scratch data. Yaw is the jaw axis heading."""
-    if not in_workspace(xyz):
+    if workspace is None:
+        workspace = Workspace.from_model(model)
+    if not workspace.contains(xyz):
         raise ValueError(f"Target outside workspace: {xyz}")
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
@@ -100,6 +145,7 @@ def plan(
     yaw=-np.pi / 6,
     goal=(0.07, -0.17),
     *,
+    workspace=None,
     opened=OPEN,
     closed=CLOSED,
     shift=0.005,
@@ -112,14 +158,16 @@ def plan(
     The defaults are the fixed layout of desk_v0.xml, where the short axis of the red
     block is at -30 degrees, and the jaw angles and heights of the day 6 experiment.
     """
+    if workspace is None:
+        workspace = Workspace.from_model(model)
     # Offset toward the fixed jaw to clear the block on descent.
     x, y = np.asarray(block) - shift * np.array([np.cos(yaw), np.sin(yaw)])
 
     def pick(z, gap):
-        return waypoint(model, [x, y, z], yaw, gap)
+        return waypoint(model, [x, y, z], yaw, gap, workspace=workspace)
 
     def place(z, gap):
-        return waypoint(model, [*goal, z], place_yaw, gap)
+        return waypoint(model, [*goal, z], place_yaw, gap, workspace=workspace)
 
     return [
         ("approach", 1.0, pick(lift, opened)),
@@ -197,7 +245,8 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
     else:
         blocks = [model.body(name).id]
         bin_name = "bin"
-    if not in_workspace(tip):
+    workspace = Workspace.from_model(model)
+    if not workspace.contains(tip):
         raise ValueError("Tip outside the workspace")
     others = [i for i in blocks if i != model.geom(name).bodyid[0]]
     others_start = data.xpos[others].copy()
@@ -228,15 +277,14 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
             simultaneous[count] += 1
             if count > len(peak_axes):
                 peak_stage = stage
-                peak_axes = [
-                    model.actuator(i).name for i in np.flatnonzero(saturated)
-                ]
+                peak_axes = [model.actuator(i).name for i in np.flatnonzero(saturated)]
             peak_speed = np.maximum(peak_speed, np.abs(data.qvel[: model.nu]))
             mj.mj_forward(model, data)
-            if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < DESK_TOP:
-                raise RuntimeError(
-                    f"Workspace violation or fall at {data.time:.3f} s"
-                )
+            if (
+                not workspace.contains(tip)
+                or np.min(data.xpos[blocks, 2]) < workspace.top
+            ):
+                raise RuntimeError(f"Workspace violation or fall at {data.time:.3f} s")
             max_r = max(max_r, np.linalg.norm(tip[:2] - PAN))
             min_z = min(min_z, tip[2])
             if stage == "carry":
@@ -248,9 +296,9 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
                 clearance = min(clearance, bottom - wall_top)
         if stage == "lift" and single is not None:
             bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
-            if bottom - DESK_TOP < single["lift_min_m"]:
+            if bottom - workspace.top < single["lift_min_m"]:
                 raise RuntimeError("Box did not clear the desk")
-            print(f"Lift: {(bottom - DESK_TOP) * 1000:.2f} mm above desk")
+            print(f"Lift: {(bottom - workspace.top) * 1000:.2f} mm above desk")
         if snapshot is not None:
             snapshot(stage)
         print(f"{stage:8}  t={data.time:.2f} s  {name}={block.xpos.round(5)} m")

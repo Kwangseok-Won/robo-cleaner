@@ -18,7 +18,6 @@ from pick_poc import (
     TIP,
     check_workspace,
     drive_stage,
-    in_workspace,
     touching,
 )
 
@@ -39,7 +38,7 @@ def locate(image, tag, *, box_id=pick.BOX):
     return spot, yaw, goal, angle
 
 
-def plan_stack(spot, yaw, goal, angle):
+def plan_stack(spot, yaw, goal, angle, *, workspace):
     """Align the short sides, then lower onto the support instead of the desk."""
     arm = pick.arm_model(READY)
     z = pick.DESK + 1.5 * HEIGHT + STACK["release_offset_m"]
@@ -48,7 +47,14 @@ def plan_stack(spot, yaw, goal, angle):
         target = (angle + turn + np.pi) % (2 * np.pi) - np.pi
         try:
             steps = joint_targets(
-                arm, spot, yaw, goal, "wider", place_z=z, place_yaw=target
+                arm,
+                spot,
+                yaw,
+                goal,
+                "wider",
+                place_z=z,
+                place_yaw=target,
+                workspace=workspace,
             )
         except ValueError:
             continue
@@ -95,11 +101,11 @@ def check_stack(model, data, *, up=(0, 0, 1)):
 
 def move(model, data, observation, on_step=None, *, up=(0, 0, 1), unfold=True):
     """Plan on the isolated arm. Actual positions only enter the checks below."""
-    targets = plan_stack(*observation)
+    workspace = check_workspace(model, data)
+    targets = plan_stack(*observation, workspace=workspace)
     # After a roll the arm is already above the work surface.
     if not unfold and targets[0][0] == "unfold":
         targets = targets[1:]
-    check_workspace(model, data)
     dt = model.opt.timestep
     steps = round(PERIOD / dt)
     np.testing.assert_allclose(steps * dt, PERIOD)
@@ -112,9 +118,9 @@ def move(model, data, observation, on_step=None, *, up=(0, 0, 1), unfold=True):
         for _ in drive_stage(model, data, duration, target, steps):
             mj.mj_forward(model, data)
             drift = max(drift, np.linalg.norm(lower.xpos[:2] - start))
-            if not in_workspace(data.site(TIP).xpos):
+            if not workspace.contains(data.site(TIP).xpos):
                 raise RuntimeError("Workspace violation")
-            if min(upper.xpos[2], lower.xpos[2]) < pick.DESK:
+            if min(upper.xpos[2], lower.xpos[2]) < workspace.top:
                 raise RuntimeError("Box fell off the desk")
             if drift > STACK["support_shift_max_m"]:
                 raise RuntimeError("Support shifted too far")

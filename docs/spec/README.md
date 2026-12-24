@@ -1,6 +1,6 @@
 # 코드 명세와 모듈을 만드는 순서
 
-04 Development · 10일차 작성 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.1 · 관련 R-01–R-07
+04 Development · 10일차 작성 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-01–R-07
 
 [구조 대응표](../structure.md) · [모듈 표](../software.md#모듈과-함수) · [테스트 목록 D04](../tests.md) · [명세 양식](_template.md) · [점검표 양식](_check_template.md) · [개발 기록](../dev_log.md)
 
@@ -35,7 +35,7 @@ AGENTS.md를 따라 아래 모듈의 코드 명세를 docs/spec/_template.md 양
 
 할 일: src/robo_cleaner/safety/safety.py의 in_workspace, watchdog. 명세는 docs/spec/safety.md
 함수: docs/software.md의 모듈 표
-근거: docs/requirements.md의 R-05와 작업 영역, docs/risk.md의 S-01과 S-03
+근거: docs/requirements.md의 R-05와 작업 영역, docs/scene.md의 공통 탁자, docs/risk.md의 S-01과 S-03
 테스트: docs/tests.md의 U-02, U-03
 환경: docs/env.md
 ```
@@ -62,7 +62,7 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | --- | --- |
 | 함수 | 이름, 데이터와 단위가 [인터페이스 표](../architecture.md#인터페이스-표), [모듈 표](../software.md#모듈과-함수)와 같은지 |
 | 규칙 | 설계 문서의 어느 문장에서 왔는지 찾을 수 있고 뜻이 같은지. 확인할 테스트가 "없음"이면 QA가 더합니다 |
-| 설정값 | 숫자를 코드에 쓰지 않고 [설정 파일](../../config/robo_cleaner.toml)에서 읽는지 |
+| 설정값 | 각 값의 출처가 [설정 파일](../../config/robo_cleaner.toml), 로봇 모델, [공통 탁자](../scene.md#공통-탁자) 중 어디인지 |
 | 하지 않는 것 | 다른 층의 일을 하지 않는지 |
 
 ## 받은 코드를 볼 때
@@ -73,20 +73,20 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | --- | --- |
 | 테스트를 고쳤나 | `git status --short tests`와 `git diff --stat <테스트를 쓴 커밋> -- tests`가 비어 있는지 봅니다.<br />바뀌었으면 되돌리고 다시 요청합니다 |
 | 명세와 같은가 | 규칙 한 줄마다 코드에서 찾아 같음, 다름, 없음으로 적습니다. 명세에 없는 동작이 코드에 있으면 추가 동작으로 적고, 설계에 넣을지 정합니다.<br />전이표처럼 줄이 많으면 [점검표](_check_template.md)를 `docs/spec/fsm_check.md`로 복사해 씁니다 |
-| 숫자가 박혀 있나 | 코드의 숫자가 설정 파일이나 로봇 모델에서 왔는지 봅니다 |
+| 숫자가 박혀 있나 | 설정이나 모델을 바꿨을 때도 이전 숫자를 쓰는 곳이 있는지 봅니다 |
 | 경계와 예외 | `None`, 빈 목록과 경계 값에서 어떻게 되는지 봅니다 |
 | 제자리에 있나 | 파일이 [구조 대응표](../structure.md)의 폴더에 있고 [층 규칙](../structure.md#층-규칙)을 지키는지 봅니다.<br />`git grep -nw mujoco -- src`에 `io/`의 파일만 나와야 합니다 |
 
 ## 명세 목록
 
-처음 해 볼 모듈로는 `safety/safety.py`를 권합니다. 시뮬레이터가 필요 없어 W01을 기다리지 않아도 되고, 필요한 숫자가 설정 파일에 모두 있습니다. QA가 U-02와 U-03의 테스트부터 씁니다.
+처음 해 볼 모듈로는 `safety/safety.py`를 권합니다. QA가 U-02와 U-03의 테스트부터 씁니다. 회전축·반경과 정지 시간은 설정에서 읽고, 상판 경계와 윗면 높이는 [공통 탁자](../scene.md#공통-탁자)에서 구합니다. 단위 테스트에서는 이 경계값을 직접 주면 W01 전에 검사할 수 있습니다.
 
 | 모듈 | 명세 | 상태 | 테스트 | 요청에 붙일 근거 | [작업](../wbs.md#무엇이-끝나면-다음-작업을-시작하나) |
 | --- | --- | --- | --- | --- | --- |
 | `config.py` | [config.md](config.md) | 초안 | U-12 | 10일차 교안 8쪽 | W01 |
 | `io/sim.py`의 로봇과 Scene 합치기 | [sim.md](sim.md) | 초안 | U-11 | [D07](../scene.md) | W01 |
 | `io/sim.py`의 `reset`, `advance`, `capture` | sim.md에 더할 예정 | 없음 | U-07 | [D07](../scene.md)의 배치 조건,<br />[D06](../architecture.md)의 ①, ⑤–⑧과 "시뮬레이션과 시간" | W01 |
-| `safety/safety.py` | safety.md | 없음 | U-02, U-03 | [D03](../requirements.md)의 R-05,<br />[D08](../risk.md)의 S-01, S-03 | W03 |
+| `safety/safety.py` | safety.md | 없음 | U-02, U-03 | [D03](../requirements.md)의 R-05, [D07](../scene.md#공통-탁자)의 상판,<br />[D08](../risk.md)의 S-01, S-03 | W03 |
 | `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
 | `control/arm.py` | arm.md | 없음 | U-06 | [동작 설계](../behavior.md)의 "어느 변을 잡을까", [기구 설계](../mechanism.md), [구동](../drive.md),<br />D08의 S-01, S-02, S-05, D06의 ③–⑤, ⑦ | W03 |
 | `logging/judge.py` | [judge.md](judge.md) | 초안 | U-01 | D03의 "판정 함수" | W04 |

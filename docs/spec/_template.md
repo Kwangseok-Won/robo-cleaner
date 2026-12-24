@@ -31,7 +31,7 @@
 
 ## 설정값
 
-`config/robo_cleaner.toml`에서 읽을 키를 `safety.z_min_m`처럼 적습니다. 로봇 모델에서 읽는 값도 적습니다.
+`config/robo_cleaner.toml`에서 읽을 키를 `safety.radius_max_m`처럼 적습니다. 로봇 모델과 공통 탁자에서 읽는 값도 적습니다.
 
 ## 하지 않는 것
 

@@ -20,8 +20,9 @@ from pick_poc import (
     PAN,
     PERIOD,
     TIP,
+    check_workspace,
+    default_workspace,
     drive_stage,
-    in_workspace,
     touching,
     waypoint,
 )
@@ -47,7 +48,7 @@ def make_model(destination, angle, tag):
     return pick.make_model(tag, stack=stacking, spec=spec)
 
 
-def plan(destination, angle, observation, undo=False):
+def plan(destination, angle, observation, undo=False, *, workspace=None):
     """Compensate for the offset between the wrist axis and the gripping site."""
     spot, yaw, goal, *support = observation
     turn = np.deg2rad(angle)
@@ -77,12 +78,14 @@ def plan(destination, angle, observation, undo=False):
         goal = goal + np.array([[c, -s], [s, c]]) @ offset
 
     arm = pick.arm_model(READY)
+    if workspace is None:
+        workspace = default_workspace()
     high = pick.DESK + TASK["lift_height_m"]
     low = pick.DESK + TASK["grip_height_m"]
     opened = grip["opened"]
 
     def target(xy, height, heading, gap=CLOSED):
-        return waypoint(arm, [*xy, height], heading, gap)
+        return waypoint(arm, [*xy, height], heading, gap, workspace=workspace)
 
     closed = target(start, low, jaw)
     lifted = target(spot + TASK["lift_tangent_m"] * tangent, high, jaw)
@@ -134,7 +137,7 @@ def check_placement(model, data, destination, origin):
     return offset
 
 
-def execute(model, data, moves, destination, angle, undo, on_step):
+def execute(model, data, moves, destination, angle, undo, on_step, workspace):
     dt = model.opt.timestep
     steps = round(PERIOD / dt)
     np.testing.assert_allclose(steps * dt, PERIOD)
@@ -151,11 +154,11 @@ def execute(model, data, moves, destination, angle, undo, on_step):
     for stage, duration, target in moves:
         for _ in drive_stage(model, data, duration, target, steps):
             mj.mj_forward(model, data)
-            if data.time > pick.CONFIG["episode_limit_s"] or not in_workspace(
+            if data.time > pick.CONFIG["episode_limit_s"] or not workspace.contains(
                 data.site(TIP).xpos
             ):
                 raise RuntimeError("Time or workspace limit exceeded")
-            if box.xpos[2] < pick.DESK:
+            if box.xpos[2] < workspace.top:
                 raise RuntimeError("Dropped box")
             if support is not None and (
                 np.linalg.norm(support.xpos[:2] - base)
@@ -256,8 +259,11 @@ def run(destination, angle, tag="apriltag", out=None, on_step=None, *, undo=Fals
 
         locate = stack.locate if destination == "stack" else pick.locate
         observation = locate(save("top", "top"), tag)
-        moves = plan(destination, angle, observation, undo)
-        trace = execute(model, data, moves, destination, angle, undo, on_step)
+        workspace = check_workspace(model, data)
+        moves = plan(destination, angle, observation, undo, workspace=workspace)
+        trace = execute(
+            model, data, moves, destination, angle, undo, on_step, workspace
+        )
         if out:
             save("result", "overview")
             with (Path(out) / "wrist.csv").open(
