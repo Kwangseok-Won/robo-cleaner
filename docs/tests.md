@@ -1,6 +1,6 @@
 # D04 테스트 목록과 요구사항 추적표
 
-D04 갱신 · 10일차 개정 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.22 · 관련 R-01–R-07 / T-01–T-08
+D04 갱신 · 10일차 개정 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.23 · 관련 R-01–R-07 / T-01–T-08
 
 [요구사항 명세](requirements.md) · [기능 분해](functions.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [개발 계획](wbs.md)
 
@@ -64,6 +64,19 @@ D04 갱신 · 10일차 개정 · QA·운영 작성 · 개인 검토 · 상태 �
 ```bash
 MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_top_box.py
 ```
+
+## 탑 실험
+
+기존 46건과 따로 확인합니다. [공중 회전 기준](requirements.md#공중에서-기울이기와-뒤집기)과 [탑 실험 기준](requirements.md#탑-실험)을 적용합니다.
+
+| 실험 | 고정 배치에서 확인한 동작 | 중단하거나 거절할 경우 |
+| --- | --- | --- |
+| [공중 회전](air_turn.md) | 90°·180°와 마커 두 종류로 4건 통과 | [수평 회전만 한 상자](../tests/integration/test_air_turn.py)를 뒤집기로 판정할 때 |
+| [집게 경로](tower_paths.md) | 한 바퀴와 넘기를 양방향, 마커 두 종류로 8건 통과 | [덜 돌거나 반대로 돈 경로](../tests/integration/test_tower_paths.py) |
+| [높이](tower_height.md) | 평행·교차로 2–4층에 놓기 6건 통과 | [5층에서 받침이 밀림](../tests/integration/test_tower_height.py) |
+| [다리](tower_bridge.md) | 두 꼭대기와 다리 방향 8가지 통과 | [한쪽만 받치거나 꼭대기가 한 층인 경우](../tests/integration/test_tower_bridge.py) |
+
+높이와 다리는 AprilTag를 씁니다. 높이 실험은 5층에서 중단하는지도 검사합니다. 팔 없이 미리 쌓아 둔 탑은 110가지 배치에서 3초, 10초, 30초 뒤의 지지 상태를 비교합니다.
 
 ## 단색 상자 통합 테스트
 

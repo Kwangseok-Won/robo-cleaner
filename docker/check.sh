@@ -43,6 +43,7 @@ uv run --locked python scripts/roll_stack.py --angle 180
 uv run --locked python scripts/roll_stack.py --angle 90 --return-to-start
 uv run --locked python scripts/wrist_place.py bin --angle -90
 uv run --locked python scripts/top_box.py bin --angle -90
+uv run --locked python scripts/air_turn.py --angle 180
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py --layouts 2 --bump

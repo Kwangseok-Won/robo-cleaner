@@ -100,8 +100,12 @@ def check_workspace(model, data):
     return area
 
 
-def waypoint(model, xyz, yaw, gap, *, workspace=None):
-    """Solve the five arm angles in scratch data. Yaw is the jaw axis heading."""
+def waypoint(model, xyz, yaw, gap, *, workspace=None, pitch_offset=0.0):
+    """Solve the five arm angles, with pitch offset in radians from down.
+
+    Yaw is the jaw axis heading in the downward pose. With a tilted tool it
+    specifies the same nominal roll, not the projected world heading.
+    """
     if workspace is None:
         workspace = Workspace.from_model(model)
     if not workspace.contains(xyz):
@@ -111,7 +115,7 @@ def waypoint(model, xyz, yaw, gap, *, workspace=None):
     q = data.qpos[:6]
     site = data.site(TIP)
     # At pitch sum pi/2 the tip points down. Its local +z is the closing axis.
-    q[3] = np.pi / 2 - q[1] - q[2]
+    q[3] = np.pi / 2 + pitch_offset - q[1] - q[2]
     q[0] = q[4] = 0
     mj.mj_forward(model, data)
     axis = site.xmat.reshape(3, 3)[:, 2]
@@ -121,7 +125,7 @@ def waypoint(model, xyz, yaw, gap, *, workspace=None):
     jac = np.empty((3, model.nv))
     for _ in range(12):
         # Opposite pan and roll axes. Eliminate two unknowns before solving.
-        q[3] = np.pi / 2 - q[1] - q[2]
+        q[3] = np.pi / 2 + pitch_offset - q[1] - q[2]
         q[4] = yaw + q[0] - offset
         mj.mj_forward(model, data)
         delta = xyz - site.xpos
