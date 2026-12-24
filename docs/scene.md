@@ -1,9 +1,10 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.17 · 파일 scenes/roll_stack.xml, scenes/stack_boxes.xml, scenes/pick_place.xml, scenes/desk_v0.xml
+D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.18 · 파일 scenes/roll_stack.xml, scenes/stack_boxes.xml, scenes/pick_place.xml, scenes/desk_v0.xml
 
 | 실험 | Scene | 구성 |
 | --- | --- | --- |
+| [손목 회전](wrist_place.md) | 제자리와 수납장은 `pick_place.xml`, 쌓기는 `stack_boxes.xml` | 5번의 긴 변을 y축에 맞춰 시작합니다 |
 | [굴려 쌓기](roll_stack.md) | [roll_stack.xml](../scenes/roll_stack.xml) | 같은 단색 상자 두 개. 집을 상자의 긴 변은 x축에 나란히 놓고, 집게 끝으로 −y 방향으로 굴립니다 |
 | [상자 두 개 쌓기](stack_boxes.md) | [stack_boxes.xml](../scenes/stack_boxes.xml) | 같은 색의 60 × 40 × 40mm 상자 두 개, 각 100g. 둘 다 고정하지 않습니다. 수납장은 없습니다 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [pick_place.xml](../scenes/pick_place.xml) | 60 × 40 × 40mm 상자 한 개, 안쪽 110 × 110mm 수납장 한 개. 위 카메라 한 대로 마커를 읽습니다 |
@@ -11,8 +12,10 @@ D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 �
 
 [수납장에 넣기](../scripts/pick_place.py)와 [쌓기](../scripts/stack_boxes.py)는 실행할 때 팔과 [마커 여섯 장](setup.md#마커-인쇄와-배치)을 붙입니다. 6번은 수납장 바닥 또는 아래 상자 윗면에 붙입니다.
 
+[손목 회전](../scripts/wrist_place.py)은 Scene을 만들 때 5번 방향을 +90°로 정합니다. 쌓기에서는 6번의 긴 변을 −90° 회전용은 x축, −180° 회전용은 y축에 맞춥니다. 동작 중 두 상자는 모두 자유롭게 움직입니다.
+
 [굴려 쌓기](../scripts/roll_stack.py)는 집을 상자의 중심을 상판 위 20mm, (x, y) = (180, 40)mm에 둡니다.
-윗면(5번)에 더해 옆면(+y)에 7번, 밑면(−z)에 8번을 붙입니다. 90°씩 굴리면 차례로 7번과 8번이 위를 향합니다.
+윗면(5번)에 더해 옆면(+y)에 7번, 밑면(−z)에 8번을 붙입니다. 90°씩 굴리면 차례로 7번과 8번이 위를 향합니다. 역굴리기에서는 +y 방향으로 밀어 5번이 위로 돌아오게 합니다.
 
 아래 구성표와 그림, 검사 명령은 **색 분류용 Scene v0** 기준입니다. 양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다.
 

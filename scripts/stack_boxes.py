@@ -59,19 +59,24 @@ def plan_stack(spot, yaw, goal, angle):
     raise ValueError("No reachable grasp and placement for these box poses")
 
 
+def check_rest(model, data, name, required):
+    """Require load-bearing contact, release and a bound on corner speed."""
+    bodies, geoms = touching(model, data, name)
+    if required not in geoms or bodies & JAWS:
+        raise RuntimeError(f"Invalid support or gripper contact on {name}")
+    velocity = data.joint(f"{name}_free").qvel
+    speed = np.linalg.norm(velocity[:3]) + np.linalg.norm(
+        velocity[3:]
+    ) * np.linalg.norm(SIZE / 2)
+    if not speed < pick.TASK["rest_speed_m_s"]:
+        raise RuntimeError(f"{name} is still moving")
+
+
 def check_stack(model, data, *, up=(0, 0, 1)):
     """Check load-bearing contacts and alignment, not just final centre heights."""
     upper, lower = data.geom("box"), data.geom("support")
-    for name, required in (("box", "support"), ("support", "desk")):
-        bodies, geoms = touching(model, data, name)
-        if required not in geoms or bodies & JAWS:
-            raise RuntimeError(f"Invalid support or gripper contact on {name}")
-        velocity = data.joint(f"{name}_free").qvel
-        speed = np.linalg.norm(velocity[:3]) + np.linalg.norm(
-            velocity[3:]
-        ) * np.linalg.norm(SIZE / 2)
-        if not speed < pick.TASK["rest_speed_m_s"]:
-            raise RuntimeError(f"{name} is still moving")
+    check_rest(model, data, "box", "support")
+    check_rest(model, data, "support", "desk")
     offset = np.linalg.norm(upper.xpos[:2] - lower.xpos[:2])
     rise = upper.xpos[2] - lower.xpos[2]
     a, b = (g.xmat.reshape(3, 3) for g in (upper, lower))
@@ -88,9 +93,12 @@ def check_stack(model, data, *, up=(0, 0, 1)):
     return offset, rise, angle
 
 
-def move(model, data, observation, on_step=None, *, up=(0, 0, 1)):
+def move(model, data, observation, on_step=None, *, up=(0, 0, 1), unfold=True):
     """Plan on the isolated arm. Actual positions only enter the checks below."""
     targets = plan_stack(*observation)
+    # After a roll the arm is already above the work surface.
+    if not unfold and targets[0][0] == "unfold":
+        targets = targets[1:]
     check_workspace(model, data)
     dt = model.opt.timestep
     steps = round(PERIOD / dt)
