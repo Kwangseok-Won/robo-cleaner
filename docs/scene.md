@@ -1,13 +1,15 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.15 · 파일 scenes/pick_place.xml, scenes/desk_v0.xml
+D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.16 · 파일 scenes/stack_boxes.xml, scenes/pick_place.xml, scenes/desk_v0.xml
 
 | 실험 | Scene | 구성 |
 | --- | --- | --- |
+| [상자 두 개 쌓기](stack_boxes.md) | [stack_boxes.xml](../scenes/stack_boxes.xml) | 같은 색의 60 × 40 × 40mm 상자 두 개, 각 100g. 둘 다 고정하지 않습니다. 수납장은 없습니다 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [pick_place.xml](../scenes/pick_place.xml) | 60 × 40 × 40mm 상자 한 개, 안쪽 110 × 110mm 수납장 한 개. 위 카메라 한 대로 마커를 읽습니다 |
 | 색 분류 | [desk_v0.xml](../scenes/desk_v0.xml) | 블록 다섯 개, 수납장 두 개 |
 
-단색 상자의 Scene을 실행하면 [실험 코드](../scripts/pick_place.py)가 팔과 [마커 여섯 장](setup.md#마커-인쇄와-배치)을 붙입니다.
+[쌓기](../scripts/stack_boxes.py)와 [수납장에 넣기](../scripts/pick_place.py)는 실행할 때 팔과 [마커 여섯 장](setup.md#마커-인쇄와-배치)을 붙입니다.
+6번 마커는 쌓을 때 아래 상자 윗면에, 수납장에 넣을 때 수납장 바닥에 붙습니다.
 
 아래 구성표와 그림, 검사 명령은 **색 분류용 Scene v0** 기준입니다. 양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다.
 

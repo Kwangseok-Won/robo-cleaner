@@ -60,13 +60,13 @@ GRASPS = {
 }
 
 
-def joint_targets(arm, spot, long_side, goal, grasp):
+def joint_targets(arm, spot, long_side, goal, grasp, **placement):
     """Close the jaws on the short side. Take the direction that the wrist can reach."""
     reasons = []
     for turn in (-np.pi / 2, np.pi / 2):
         yaw = (long_side + turn + np.pi) % (2 * np.pi) - np.pi
         try:
-            steps = plan(arm, spot, yaw, goal, **GRASPS[grasp])
+            steps = plan(arm, spot, yaw, goal, **GRASPS[grasp], **placement)
             return [("unfold", 1.5, READY), *steps]
         except ValueError as reason:
             reasons.append(str(reason))

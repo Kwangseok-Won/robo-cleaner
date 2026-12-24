@@ -96,3 +96,12 @@ box_marker_m = 0.030
 box_paper_m = 0.038
 max_reprojection_px = 2.0
 max_marker_error_m = 0.003
+
+[stack_boxes]  # Two free boxes. Dimensions and marker sizes come from pick_place.
+# Extra height compensates for the grip offset and sag before opening the jaws.
+release_offset_m = 0.006
+center_max_m = 0.005
+support_shift_max_m = 0.005
+height_error_max_m = 0.001
+alignment_max_deg = 5.0
+stable_s = 0.5

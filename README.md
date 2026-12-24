@@ -1,16 +1,15 @@
 # robo-cleaner · 책상 정리 로봇팔
 
-**단안 카메라 한 대로 단색 상자 하나를 찾아 수납장 하나에 넣습니다.**<br />
-MuJoCo에서 [SO-101](models/README.md)이 마커로 상자와 수납장 위치를 찾습니다. 색은 구분하지 않습니다.
+**카메라 한 대로 같은 크기의 단색 상자 두 개를 찾아 쌓습니다.**<br />
+[SO-101](models/README.md)이 5번 상자를 들어 6번 위에 놓습니다. 아래 상자도 자유롭게 움직입니다.
 
-| 카메라 입력 | 집어 올리기 | 수납장에 놓기 |
+| 카메라 입력 | 집어 올리기 | 쌓은 뒤 |
 | :---: | :---: | :---: |
-| ![책상과 상자, 수납장에 붙인 마커 여섯 개](docs/img/pick_top.png) | ![그리퍼가 단색 상자를 들어 올린 모습](docs/img/pick_lift.png) | ![수납장에 안착한 상자](docs/img/pick_settle.png) |
+| ![책상과 두 상자에 붙인 마커 여섯 개](docs/img/stack_top.png) | ![오른쪽 상자를 들어 올리는 팔](docs/img/stack_carry.png) | ![집게가 물러난 뒤 두 층으로 쌓인 상자](docs/img/stack_settle.png) |
 
-고정 배치에서 **AprilTag와 ArUco 모두 7.30초**에 안착했습니다. 운반 중 벽 위 여유는 최소 22mm였습니다.<br />
-마커별로 한 번씩 실행한 시뮬레이션 결과입니다. 실물은 아직 확인하지 않았습니다.
+**[MuJoCo 영상 보기 · 10초](docs/img/stack_boxes.mp4)** · [측정 결과](docs/stack_boxes.md) · [카메라 설치와 상자 제작](docs/setup.md) · [난이도 순서](docs/roadmap.md#쌓기와-회전)
 
-[실험과 판정](docs/pick_place.md) · [카메라 설치와 상자 제작](docs/setup.md) · [다음 과제인 쌓기와 회전](docs/roadmap.md#쌓기와-회전)
+고정 배치에서 AprilTag와 ArUco 모두 **7.30초**에 안착을 확인했습니다. 두 중심의 수평 거리는 각각 2.68mm와 2.70mm였습니다. 실물은 아직 확인하지 않았습니다.
 
 ## 처음 한 번
 
@@ -20,10 +19,25 @@ MuJoCo에서 [SO-101](models/README.md)이 마커로 상자와 수납장 위치�
 git clone https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
+uv run --locked python scripts/stack_boxes.py --out results/stack
+```
+
+[쌓기 실험](scripts/stack_boxes.py)이 성공하면 `PASS two boxes stacked`가 표시됩니다. `results/stack/`에 입력 사진과 동작 그림 세 장이 남습니다.
+
+<details>
+<summary>첫 과제 · 상자 하나를 수납장에 넣기</summary>
+
+| 카메라 입력 | 집어 올리기 | 수납장에 놓기 |
+| :---: | :---: | :---: |
+| ![책상과 상자, 수납장에 붙인 마커 여섯 개](docs/img/pick_top.png) | ![그리퍼가 단색 상자를 들어 올린 모습](docs/img/pick_lift.png) | ![수납장에 안착한 상자](docs/img/pick_settle.png) |
+
+[수납장 실험](docs/pick_place.md)에서도 두 마커 모두 7.30초에 안착했습니다. 운반 중 벽 위 여유는 최소 22mm였습니다.
+
+```bash
 uv run --locked python scripts/pick_place.py --out results/pick
 ```
 
-[실험](scripts/pick_place.py)이 성공하면 `PASS one box in one bin`이 표시됩니다. `results/pick/`에 입력 사진과 동작 그림 세 장이 남습니다.
+</details>
 
 <details>
 <summary>Scene v0 · 색 분류 실험과 이전 결과</summary>
@@ -144,6 +158,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
+| 쌓기 | 같은 상자 두 개 | [Scene](scenes/stack_boxes.xml) · [실험](docs/stack_boxes.md) · [영상](docs/img/stack_boxes.mp4) |
 | 범위 변경 | 한 상자 집어 옮기기 | [Scene](scenes/pick_place.xml) · [실험](docs/pick_place.md) · [실물 준비](docs/setup.md) |
 
 <details>

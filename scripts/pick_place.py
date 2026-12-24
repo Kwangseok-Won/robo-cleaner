@@ -32,19 +32,19 @@ from robo_cleaner.io.sim import load_spec
 CONFIG = load_config()
 TASK = CONFIG["pick_place"]
 DESK = CONFIG["desk_top_m"]
-BOX, BIN = 5, 6
-IDS = (*DESK_TAGS, BOX, BIN)
+BOX, DESTINATION = 5, 6
+IDS = (*DESK_TAGS, BOX, DESTINATION)
 SQUARE = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]]) / 2
 
 
-def sizes(number):
+def sizes(number, stack=False):
     """Side lengths of the black square and of the cutout, in metres."""
-    if number == BOX:
+    if number == BOX or (stack and number == DESTINATION):
         return TASK["box_marker_m"], TASK["box_paper_m"]
     return TASK["marker_m"], TASK["paper_m"]
 
 
-def sheet(path, tag):
+def sheet(path, tag, *, stack=False):
     """A4, vector cells on white paper. Keep all labels outside the cutouts."""
     words = cv2.aruco.getPredefinedDictionary(TAGS[tag])
     cells = words.markerSize + 2
@@ -59,8 +59,10 @@ def sheet(path, tag):
     ]
     for i, number in enumerate(IDS):
         x, y = 58 + 94 * (i % 2), 60 + 85 * (i // 2)
-        black, paper = np.multiply(sizes(number), 1000)
-        name = {BOX: "BOX", BIN: "BIN"}.get(number, "DESK")
+        black, paper = np.multiply(sizes(number, stack), 1000)
+        name = {BOX: "BOX", DESTINATION: "SUPPORT" if stack else "BIN"}.get(
+            number, "DESK"
+        )
         image = cv2.aruco.generateImageMarker(words, number, cells)
         # One path avoids hairline gaps between adjacent cells when printing.
         ink = "".join(f"M{c} {r}h1v1h-1z" for r, c in np.argwhere(image == 0))
@@ -89,13 +91,14 @@ def sheet(path, tag):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def make_model(tag):
+def make_model(tag, *, stack=False):
     """Only the simulation knows where the camera, box and bin start."""
-    spec = load_spec(ROOT / "scenes" / "pick_place.xml")
+    scene = "stack_boxes.xml" if stack else "pick_place.xml"
+    spec = load_spec(ROOT / "scenes" / scene)
 
     def stick(body, number, position):
         name = f"marker_{number}"
-        black, paper = sizes(number)
+        black, paper = sizes(number, stack)
         print_marker(spec, name, TAGS[tag], number, paper / black)
         body.add_geom(
             name=name,
@@ -110,18 +113,25 @@ def make_model(tag):
 
     for number, xy in zip(DESK_TAGS, TASK["desk_xy_m"], strict=True):
         stick(spec.worldbody, number, [*xy, DESK])
-    stick(spec.body("box"), BOX, [0, 0, TASK["box_size_m"][2] / 2])
-    stick(spec.body("bin"), BIN, [0, 0, CONFIG["bin_floor_height_m"]])
+    boxes = {"box": BOX}
+    if stack:
+        boxes["support"] = DESTINATION
+    else:
+        stick(spec.body("bin"), DESTINATION, [0, 0, CONFIG["bin_floor_height_m"]])
+    for body, number in boxes.items():
+        stick(spec.body(body), number, [0, 0, TASK["box_size_m"][2] / 2])
     model = spec.compile()
-    np.testing.assert_allclose(model.body("box").mass[0], TASK["box_mass_kg"])
-    np.testing.assert_allclose(model.geom("box").size * 2, TASK["box_size_m"])
-    np.testing.assert_allclose(
-        model.geom("bin_floor").size[:2] * 2, CONFIG["bin_inside_m"]
-    )
+    for name in boxes:
+        np.testing.assert_allclose(model.body(name).mass[0], TASK["box_mass_kg"])
+        np.testing.assert_allclose(model.geom(name).size * 2, TASK["box_size_m"])
+    if not stack:
+        np.testing.assert_allclose(
+            model.geom("bin_floor").size[:2] * 2, CONFIG["bin_inside_m"]
+        )
     return model
 
 
-def locate(image, tag):
+def marker_poses(image, tag, *, stack=False):
     """Unproject marker corners onto their measured planes. No colour or depth."""
     if image.shape != (HEIGHT, WIDTH, 3):
         raise ValueError("Wrong image size for this camera calibration")
@@ -148,14 +158,21 @@ def locate(image, tag):
         axis = points[1] - points[0] + points[2] - points[3]
         yaw = np.arctan2(axis[1], axis[0])
         c, s = np.cos(yaw), np.sin(yaw)
-        expected = center + sizes(number)[0] * SQUARE @ [[c, s], [-s, c]]
+        expected = center + sizes(number, stack)[0] * SQUARE @ [[c, s], [-s, c]]
         error = np.linalg.norm(expected - points, axis=1).max()
         if not np.isfinite(error) or error > TASK["max_marker_error_m"]:
             raise ValueError(f"Inconsistent marker {number}")
         return center, yaw
 
-    spot, yaw = pose(BOX, TASK["box_size_m"][2])
-    goal, angle = pose(BIN, CONFIG["bin_floor_height_m"])
+    height = TASK["box_size_m"][2]
+    return (
+        *pose(BOX, height),
+        *pose(DESTINATION, height if stack else CONFIG["bin_floor_height_m"]),
+    )
+
+
+def locate(image, tag):
+    spot, yaw, goal, angle = marker_poses(image, tag)
     # Require enough space for the box in any orientation beside the bin.
     c, s = np.cos(angle), np.sin(angle)
     offset = (spot - goal) @ [[c, -s], [s, c]]
