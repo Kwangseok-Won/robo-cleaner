@@ -18,6 +18,9 @@
 !scripts/pick_by_camera.py
 !scripts/pick_place.py
 !scripts/wrist_place.py
+!scripts/top_box.py
+!scenes/top_box.xml
+!tests/integration/test_top_box.py
 !scripts/roll_stack.py
 !scenes/roll_stack.xml
 !tests/integration/test_wrist_place.py

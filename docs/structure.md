@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.9 · 관련 R-01–R-07
+04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.10 · 관련 R-01–R-07
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -31,6 +31,7 @@
 | 설계 문서의 것 | 자리 | 지금 |
 | --- | --- | --- |
 | [기구](mechanism.md): SO-101<br />(위팔 116mm, 아래팔 135mm) | [`models/robotstudio_so101/`](../models/README.md) | 있음. 라이선스와 함께 둠 |
+| [맨 위 상자만 옮기기](top_box.md) | [scripts/top_box.py](../scripts/top_box.py)와 [scenes/top_box.xml](../scenes/top_box.xml) | 있음. 제자리, 탑 옆 상판, 수납장에 놓기 |
 | [손목 회전](wrist_place.md) | [scripts/wrist_place.py](../scripts/wrist_place.py)와 기존 수납장·쌓기 Scene | 있음. 집기와 운반 사이에 손목을 돌림 |
 | [굴려 쌓기](roll_stack.md) | [scripts/roll_stack.py](../scripts/roll_stack.py)와 [scenes/roll_stack.xml](../scenes/roll_stack.xml) | 있음. 옆면과 밑면에 마커를 더 붙임 |
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
@@ -44,12 +45,13 @@
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
 | 단위 테스트 U | `tests/unit/` | [일부 있음](tests.md#단위-테스트). QA가 코드보다 먼저 씀 |
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
-| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py) 있음. Scene v0의 I 번호 테스트는 예정 |
+| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py) 있음. Scene v0의 I 번호 테스트는 예정 |
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. QA가 12일차에 씀 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/`, `results/` | git에서 제외 |
 
 - 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다. 쌓을 때의 높이와 정렬 허용 오차는 `[stack_boxes]`, 손목을 돌릴 때의 보정값은 `[wrist_place]`, 굴릴 때의 집게 위치와 동작 시간은 `[roll_stack]`에서 읽습니다.
+- 맨 위 상자를 집을 때의 접근 거리와 들어 올릴 손끝 높이, 위치 보정값은 `[top_box]`에서 읽습니다.
 - Scene v0의 촬영 크기는 640×480픽셀로 두었습니다(잠정). 6일차 실험에만 쓴 값과 [아직 정하지 못한 값](architecture.md#정하지-못한-것)은 설정 파일에 넣지 않았습니다.
 
 ## 층 규칙
@@ -74,7 +76,7 @@
 
 코드부터 읽지 않고 바깥에서 안으로 들어갑니다(10일차 교안 29쪽).
 
-1. [README](../README.md)에서 [수납장에 넣기](pick_place.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
+1. [README](../README.md)에서 [수납장에 넣기](pick_place.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md), [맨 위 상자만 옮기기](top_box.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
 2. 이 문서에서 인식, 이동, 판정 같은 모듈이 어느 층과 폴더에 있는지 봅니다.
 3. [`pyproject.toml`](../pyproject.toml)과 [`config/`](../config/robo_cleaner.toml)에서 의존성, 실행 명령의 이름, 바꿀 수 있는 숫자를 봅니다.
 4. [`run.py`](../src/robo_cleaner/run.py)에서 감지, 판단, 행동이 한 주기에 어떻게 이어지는지 봅니다. 지금은 틀만 있어 [데이터 흐름](software.md#모듈-사이의-데이터-흐름)을 대신 봅니다.

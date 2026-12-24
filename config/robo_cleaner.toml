@@ -146,3 +146,10 @@ carry_s = 1.20
 lower_s = 0.60
 release_s = 0.30
 retreat_s = 0.50
+
+[top_box]  # Top of a two-box tower. Heights measured above the tabletop.
+lift_height_m = 0.088
+sidestep_m = 0.067
+grip_shift_m = 0.002
+turn_tangent_m = -0.004
+straight_offset_m = [-0.001, -0.003]

@@ -5,7 +5,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
-현재 목표는 [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)입니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
+현재 목표는 [맨 위 상자만 옮기기](docs/top_box.md)입니다. [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)도 확인합니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
 색 분류와 4개 중 3개를 세는 판정은 Scene v0의 비교 기준으로 보존합니다.
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
@@ -104,7 +104,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 
 - [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [공통 상판](scenes/table.xml), [Scene v0](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
-- R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py)와 기존 34건을 다시 확인합니다.
+- R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서와 README의 설명은 한국어로 씁니다.
 - 개인 실습은 [자습서 브랜치](https://github.com/Kwangseok-Won/robo-cleaner/tree/tutorials/robot-simulation/tutorials)에서 이어 갑니다. 팀 프로젝트의 `main`에는 실습 파일을 넣지 않습니다.
@@ -132,11 +132,14 @@ uv run --locked python scripts/roll_stack.py --angle 180 --return-to-start
 uv run --locked python scripts/wrist_place.py home --angle -90 --undo
 uv run --locked python scripts/wrist_place.py bin --angle -45
 uv run --locked python scripts/wrist_place.py stack --angle -180
+uv run --locked python scripts/top_box.py home
+uv run --locked python scripts/top_box.py desk --angle -90 --tag 4x4
+uv run --locked python scripts/top_box.py bin --angle -90
 ```
 
 카메라와 렌더링을 쓰는 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
 
-[단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커로 수납장은 `PASS one box in one bin`, [쌓기](tests/integration/test_stack_boxes.py)는 `PASS two boxes stacked`를 확인합니다. [굴려 쌓기](tests/integration/test_roll_stack.py)는 두 각도에서 `PASS roll and stack`과 `PASS roll and return`을 확인합니다. [손목 회전](tests/integration/test_wrist_place.py)은 세 목적지에서 `PASS wrist`를 확인합니다.
+[단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커로 수납장은 `PASS one box in one bin`, [쌓기](tests/integration/test_stack_boxes.py)는 `PASS two boxes stacked`를 확인합니다. [굴려 쌓기](tests/integration/test_roll_stack.py)는 두 각도에서 `PASS roll and stack`과 `PASS roll and return`을 확인합니다. [손목 회전](tests/integration/test_wrist_place.py)은 세 목적지에서 `PASS wrist`를 확인합니다. [맨 위 상자](tests/integration/test_top_box.py)는 세 목적지와 두 각도에서 `PASS top box`를 확인합니다.
 
 Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
