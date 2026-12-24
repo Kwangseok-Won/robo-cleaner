@@ -23,7 +23,7 @@ bash scripts/docker.sh check
 
 빌드하면 `robo-cleaner:lyrical` 태그가 새 이미지를 가리킵니다. 다른 버전의 이미지가 같은 태그를 쓰고 있었다면 다시 빌드하세요. 검사할 때는 컨테이너의 외부 네트워크를 끕니다.
 
-**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md)와 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
+**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [뒤집어 쌓기](../docs/roll_stack.md)와 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
 ### 배포 버전 v1만 실행하기
 

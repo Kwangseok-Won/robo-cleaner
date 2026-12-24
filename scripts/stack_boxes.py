@@ -31,9 +31,9 @@ def make_model(tag):
     return pick.make_model(tag, stack=True)
 
 
-def locate(image, tag):
+def locate(image, tag, *, box_id=pick.BOX):
     """Only the fixed desk references and the known box dimensions are needed."""
-    spot, yaw, goal, angle = pick.marker_poses(image, tag, stack=True)
+    spot, yaw, goal, angle = pick.marker_poses(image, tag, stack=True, box_id=box_id)
     if np.linalg.norm(spot - goal) <= np.linalg.norm(SIZE[:2]):
         raise ValueError("Boxes too close for the initial grasp")
     return spot, yaw, goal, angle
@@ -59,7 +59,7 @@ def plan_stack(spot, yaw, goal, angle):
     raise ValueError("No reachable grasp and placement for these box poses")
 
 
-def check_stack(model, data):
+def check_stack(model, data, *, up=(0, 0, 1)):
     """Check load-bearing contacts and alignment, not just final centre heights."""
     upper, lower = data.geom("box"), data.geom("support")
     for name, required in (("box", "support"), ("support", "desk")):
@@ -77,7 +77,7 @@ def check_stack(model, data):
     a, b = (g.xmat.reshape(3, 3) for g in (upper, lower))
     axes = abs(a[:, 0] @ b[:, 0])
     angle = np.rad2deg(np.arccos(np.clip(axes, 0, 1)))
-    upright = min(a[2, 2], b[2, 2])
+    upright = min(a[2] @ up, b[2, 2])
     if not (
         offset <= STACK["center_max_m"]
         and abs(rise - HEIGHT) <= STACK["height_error_max_m"]
@@ -88,7 +88,7 @@ def check_stack(model, data):
     return offset, rise, angle
 
 
-def move(model, data, observation, on_step=None):
+def move(model, data, observation, on_step=None, *, up=(0, 0, 1)):
     """Plan on the isolated arm. Actual positions only enter the checks below."""
     targets = plan_stack(*observation)
     check_workspace(model, data)
@@ -120,14 +120,14 @@ def move(model, data, observation, on_step=None):
                     if clearance <= 0:
                         raise RuntimeError("Carried box too low")
             if stage == "settle":
-                check_stack(model, data)
+                check_stack(model, data, up=up)
                 stable += 1
             if on_step:
                 on_step(stage)
         print(f"{stage:8}  t={data.time:.2f} s")
 
     np.testing.assert_allclose(stable * dt, STACK["stable_s"])
-    offset, rise, angle = check_stack(model, data)
+    offset, rise, angle = check_stack(model, data, up=up)
     print(f"Minimum clearance: {clearance * 1000:.2f} mm")
     print(f"Maximum support shift: {drift * 1000:.3f} mm")
     print(

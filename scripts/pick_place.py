@@ -33,18 +33,17 @@ CONFIG = load_config()
 TASK = CONFIG["pick_place"]
 DESK = CONFIG["desk_top_m"]
 BOX, DESTINATION = 5, 6
-IDS = (*DESK_TAGS, BOX, DESTINATION)
 SQUARE = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]]) / 2
 
 
 def sizes(number, stack=False):
     """Side lengths of the black square and of the cutout, in metres."""
-    if number == BOX or (stack and number == DESTINATION):
+    if number == BOX or (stack and number not in DESK_TAGS):
         return TASK["box_marker_m"], TASK["box_paper_m"]
     return TASK["marker_m"], TASK["paper_m"]
 
 
-def sheet(path, tag, *, stack=False):
+def sheet(path, tag, *, stack=False, extra_faces=None):
     """A4, vector cells on white paper. Keep all labels outside the cutouts."""
     words = cv2.aruco.getPredefinedDictionary(TAGS[tag])
     cells = words.markerSize + 2
@@ -57,19 +56,23 @@ def sheet(path, tag, *, stack=False):
         '<rect width="210" height="297" fill="white"/>',
         f'<text x="22" y="14" font-size="5">SO-101  /  {label}  /  A4 at 100%</text>',
     ]
-    for i, number in enumerate(IDS):
-        x, y = 58 + 94 * (i % 2), 60 + 85 * (i // 2)
+    names = {BOX: "BOX", DESTINATION: "SUPPORT" if stack else "BIN"}
+    rows = (60, 145, 230)
+    if extra_faces:
+        names.update(extra_faces)
+        rows = (58, 134, 196, 246)
+    for i, number in enumerate((*DESK_TAGS, *names)):
+        x, y = 58 + 94 * (i % 2), rows[i // 2]
         black, paper = np.multiply(sizes(number, stack), 1000)
-        name = {BOX: "BOX", DESTINATION: "SUPPORT" if stack else "BIN"}.get(
-            number, "DESK"
-        )
+        name = names.get(number, "DESK")
+        label_y = -paper / 2 - 3 if extra_faces else -35
         image = cv2.aruco.generateImageMarker(words, number, cells)
         # One path avoids hairline gaps between adjacent cells when printing.
         ink = "".join(f"M{c} {r}h1v1h-1z" for r, c in np.argwhere(image == 0))
         lines += [
             f'<g transform="translate({x} {y})">',
             (
-                f'<text y="-35" text-anchor="middle" font-size="4">'
+                f'<text y="{label_y}" text-anchor="middle" font-size="4">'
                 f"{number}   {name}   /   {black:g} mm</text>"
             ),
             (
@@ -91,35 +94,53 @@ def sheet(path, tag, *, stack=False):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def make_model(tag, *, stack=False):
+def stick(spec, tag, body, number, position, *, stack, quat=(1, 0, 0, 0)):
+    """Attach massless, visual-only paper at its centre pose."""
+    name = f"marker_{number}"
+    black, paper = sizes(number, stack)
+    print_marker(spec, name, TAGS[tag], number, paper / black)
+    body.add_geom(
+        name=name,
+        type=mj.mjtGeom.mjGEOM_BOX,
+        size=[paper / 2, paper / 2, PAPER / 2],
+        pos=position,
+        quat=quat,
+        material=name,
+        contype=0,
+        conaffinity=0,
+        mass=0,
+    )
+
+
+def make_model(tag, *, stack=False, spec=None):
     """Only the simulation knows where the camera, box and bin start."""
     scene = "stack_boxes.xml" if stack else "pick_place.xml"
-    spec = load_spec(ROOT / "scenes" / scene)
-
-    def stick(body, number, position):
-        name = f"marker_{number}"
-        black, paper = sizes(number, stack)
-        print_marker(spec, name, TAGS[tag], number, paper / black)
-        body.add_geom(
-            name=name,
-            type=mj.mjtGeom.mjGEOM_BOX,
-            size=[paper / 2, paper / 2, PAPER / 2],
-            pos=[*position[:2], position[2] + PAPER / 2],
-            material=name,
-            contype=0,
-            conaffinity=0,
-            mass=0,
-        )
+    if spec is None:
+        spec = load_spec(ROOT / "scenes" / scene)
 
     for number, xy in zip(DESK_TAGS, TASK["desk_xy_m"], strict=True):
-        stick(spec.worldbody, number, [*xy, DESK])
+        stick(spec, tag, spec.worldbody, number, [*xy, DESK + PAPER / 2], stack=stack)
     boxes = {"box": BOX}
     if stack:
         boxes["support"] = DESTINATION
     else:
-        stick(spec.body("bin"), DESTINATION, [0, 0, CONFIG["bin_floor_height_m"]])
+        stick(
+            spec,
+            tag,
+            spec.body("bin"),
+            DESTINATION,
+            [0, 0, CONFIG["bin_floor_height_m"] + PAPER / 2],
+            stack=False,
+        )
     for body, number in boxes.items():
-        stick(spec.body(body), number, [0, 0, TASK["box_size_m"][2] / 2])
+        stick(
+            spec,
+            tag,
+            spec.body(body),
+            number,
+            [0, 0, (TASK["box_size_m"][2] + PAPER) / 2],
+            stack=stack,
+        )
     model = spec.compile()
     for name in boxes:
         np.testing.assert_allclose(model.body(name).mass[0], TASK["box_mass_kg"])
@@ -131,12 +152,12 @@ def make_model(tag, *, stack=False):
     return model
 
 
-def marker_poses(image, tag, *, stack=False):
+def marker_poses(image, tag, *, stack=False, box_id=BOX):
     """Unproject marker corners onto their measured planes. No colour or depth."""
     if image.shape != (HEIGHT, WIDTH, 3):
         raise ValueError("Wrong image size for this camera calibration")
     found = find_markers(image, TAGS[tag], unique=True)
-    missing = set(IDS) - found.keys()
+    missing = {*DESK_TAGS, box_id, DESTINATION} - found.keys()
     if missing:
         raise ValueError(f"Missing marker IDs: {sorted(missing)}")
     desk = {
@@ -166,7 +187,7 @@ def marker_poses(image, tag, *, stack=False):
 
     height = TASK["box_size_m"][2]
     return (
-        *pose(BOX, height),
+        *pose(box_id, height),
         *pose(DESTINATION, height if stack else CONFIG["bin_floor_height_m"]),
     )
 
