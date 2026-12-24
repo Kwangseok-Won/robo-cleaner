@@ -5,6 +5,9 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
+현재 목표는 [단색 상자 한 개](docs/requirements.md#단색-상자-한-개)를 [수납장 한 개에 넣는 실험](docs/pick_place.md)입니다.
+색 분류와 4개 중 3개를 세는 판정은 Scene v0의 비교 기준으로 보존합니다.
+
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
@@ -84,7 +87,7 @@ uv run --offline --no-project --no-config --isolated --python 3.15 python -I -S 
 - 물건, 수납장, 카메라의 위치는 사진에서 구합니다. 제어 쪽 코드는 시뮬레이터의 실제 좌표나 Scene 파일에 적힌 위치를 읽지 않습니다. 팔의 치수와 작업 영역처럼 실물에서도 미리 알 수 있는 값만 모델과 설정 파일에서 읽습니다. [카메라 실험](docs/vision.md)이 본보기입니다.
 - 크기, 속도, 거리, 시간은 `config/robo_cleaner.toml`에 두고 `robo_cleaner.config.load_config()`로 읽습니다. 코드에 쓰지 않습니다. 값을 바꾸면 근거 문서와 함께 고칩니다.
 - 로봇 모델은 `models/<로봇>/`에, 로봇이 없는 작업 환경은 `scenes/`에 둡니다. 둘을 합친 모델은 `robo_cleaner.io.sim.load_model()`로 읽습니다. `scenes/desk_v0.xml`만 열면 로봇이 없습니다. 모델에서 관절과 물체는 번호가 아니라 이름으로 찾습니다.
-- 실행은 `uv run --locked robo-cleaner`로 합니다. `python src/robo_cleaner/run.py`처럼 파일을 직접 실행하면 `logging/` 폴더가 표준 모듈 `logging`을 가립니다. 표준 `logging`을 쓰는 코드나 라이브러리를 가져오는 순간 오류가 납니다.
+- 패키지 진입점은 `uv run --locked robo-cleaner`로 확인합니다. 단색 상자 실험은 `uv run --locked python scripts/pick_place.py`로 실행합니다. `python src/robo_cleaner/run.py`처럼 파일을 직접 실행하면 `logging/` 폴더가 표준 모듈 `logging`을 가립니다. 표준 `logging`을 쓰는 코드나 라이브러리를 가져오는 순간 오류가 납니다.
 
 ## 모듈을 만드는 순서
 
@@ -118,11 +121,15 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py
 uv run --locked python scripts/pick_by_camera.py
+uv run --locked python scripts/pick_place.py
+uv run --locked python scripts/pick_place.py --tag 4x4
 ```
 
-마지막 두 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
+마지막 네 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
 
-Scene 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
+[단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커 모두 `PASS one box in one bin`을 확인합니다.
+
+Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
 ## 인수인계
 

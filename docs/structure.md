@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.4 · 관련 R-01–R-07
+04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.5 · 관련 R-01–R-07
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -31,7 +31,8 @@
 | 설계 문서의 것 | 자리 | 지금 |
 | --- | --- | --- |
 | [기구](mechanism.md): SO-101<br />(위팔 116mm, 아래팔 135mm) | [`models/robotstudio_so101/`](../models/README.md) | 있음. 라이선스와 함께 둠 |
-| 4일차 [Scene](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
+| [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 색 분류와 별도로 실행 |
+| 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
 | 숫자: 작업 영역, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 책상 윗면의 높이, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
 | 상태 머신의 시작점 | [`src/robo_cleaner/run.py`](../src/robo_cleaner/run.py) | 틀만 있음 |
@@ -39,12 +40,13 @@
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
 | 단위 테스트 U | `tests/unit/` | [일부 있음](tests.md#단위-테스트). QA가 코드보다 먼저 씀 |
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
-| 통합 테스트 I | `tests/integration/` | 비어 있음. QA가 11일차에 씀 |
+| 통합 테스트 | `tests/integration/` | [단색 상자 한 개](../tests/integration/test_pick_place.py)는 있음. Scene v0의 I 번호 테스트는 예정 |
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. QA가 12일차에 씀 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/`, `results/` | git에서 제외 |
 
-설정 파일에는 문서가 제어기의 값으로 정했거나 잠정으로 제안한 숫자만 옮겼습니다. 한 블록 실험에만 쓴 값과 [아직 정하지 못한 값](architecture.md#정하지-못한-것)은 넣지 않았습니다. 촬영 크기만은 첫 후보인 640×480픽셀을 잠정으로 넣었습니다.
+- 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다.
+- Scene v0의 촬영 크기는 640×480픽셀로 두었습니다(잠정). 6일차 실험에만 쓴 값과 [아직 정하지 못한 값](architecture.md#정하지-못한-것)은 설정 파일에 넣지 않았습니다.
 
 ## 층 규칙
 
@@ -68,7 +70,7 @@
 
 코드부터 읽지 않고 바깥에서 안으로 들어갑니다(10일차 교안 29쪽).
 
-1. [README](../README.md)에서 무엇을 하는 로봇인지, 어떻게 설치하고 실행하는지 봅니다.
+1. [README](../README.md)에서 [단색 상자 실험](pick_place.md)을 실행합니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
 2. 이 문서에서 인식, 이동, 판정 같은 모듈이 어느 층과 폴더에 있는지 봅니다.
 3. [`pyproject.toml`](../pyproject.toml)과 [`config/`](../config/robo_cleaner.toml)에서 의존성, 실행 명령의 이름, 바꿀 수 있는 숫자를 봅니다.
 4. [`run.py`](../src/robo_cleaner/run.py)에서 감지, 판단, 행동이 한 주기에 어떻게 이어지는지 봅니다. 지금은 틀만 있어 [데이터 흐름](software.md#모듈-사이의-데이터-흐름)을 대신 봅니다.
@@ -89,7 +91,7 @@
 | 성공과 실패가 이상하게 나옵니다 | 기록 | `logging/judge.py`, `logging/episode_judge.py` → 설정의 `[logging]`, `episode_limit_s` |
 | 속도, 거리, 시간을 바꾸고 싶습니다 | | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)과 그 줄에 적힌 문서.<br />코드는 고치지 않습니다 |
 | 로봇의 치수나 관절이 다릅니다 | | [`models/robotstudio_so101/so101.xml`](../models/robotstudio_so101/so101.xml) |
-| 책상, 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
+| Scene v0의 책상, 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
 | 실물 로봇으로 옮깁니다 | 연결 | `io/`만 바꿉니다 |
 | 어디서 시작되는지 찾습니다 | | [`pyproject.toml`](../pyproject.toml)의 `[project.scripts]` → `run.py`의 `main()` |
 | 함수가 할 일과 맞는 기준을 찾습니다 | | `docs/spec/<모듈>.md`와 `tests/` |
@@ -109,7 +111,7 @@
 
 - 동기화 도구의 테스트는 로봇의 테스트가 아니어서 `tests/` 바로 아래에 뒀습니다.
 - `docker/`, `static/`은 교안의 구조에 없지만 그대로 뒀습니다.
-- `scripts/`의 실험은 그때의 조건을 코드에 적어 둡니다. 설정 파일을 바꿔도 문서에 적은 결과를 다시 확인할 수 있게 하려는 것입니다. 시작 자세만은 설정의 `posture_rad`에서 읽으므로, 이 값을 바꾸면 실험을 다시 하고 문서의 결과도 고칩니다.
+- Scene v0의 `scripts/` 실험은 그때의 조건을 코드에 적어 둡니다. 설정 파일을 바꿔도 문서에 적은 결과를 다시 확인할 수 있게 하려는 것입니다. 시작 자세만은 설정의 `posture_rad`에서 읽으므로, 이 값을 바꾸면 실험을 다시 하고 문서의 결과도 고칩니다.
 
 ## 아직 정하지 않은 것
 

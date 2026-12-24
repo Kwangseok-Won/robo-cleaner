@@ -37,6 +37,7 @@ uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
+uv run --locked python scripts/pick_place.py
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py --layouts 2 --bump

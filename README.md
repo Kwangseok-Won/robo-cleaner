@@ -1,15 +1,40 @@
-# robo-cleaner: 책상 정리 로봇팔
+# robo-cleaner · 책상 정리 로봇팔
 
-MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotstudio_so101) 로봇팔로 블록을 정리합니다.<br />
-빨간 블록과 초록 블록은 같은 색 수납장에 넣고, 파란 블록은 그대로 둡니다.
+**단안 카메라 한 대로 단색 상자 하나를 찾아 수납장 하나에 넣습니다.**<br />
+MuJoCo에서 [SO-101](models/README.md)이 마커로 상자와 수납장 위치를 찾습니다. 색은 구분하지 않습니다.
 
-**한 에피소드의 목표**는 120초 안에 대상 4개 중 3개 이상을 정리하는 것입니다. 낙하는 0회여야 합니다.
+| 카메라 입력 | 집어 올리기 | 수납장에 놓기 |
+| :---: | :---: | :---: |
+| ![책상과 상자, 수납장에 붙인 마커 여섯 개](docs/img/pick_top.png) | ![그리퍼가 단색 상자를 들어 올린 모습](docs/img/pick_lift.png) | ![수납장에 안착한 상자](docs/img/pick_settle.png) |
+
+고정 배치에서 **AprilTag와 ArUco 모두 7.30초**에 안착했습니다. 운반 중 벽 위 여유는 최소 22mm였습니다.<br />
+마커별로 한 번씩 실행한 시뮬레이션 결과입니다. 실물은 아직 확인하지 않았습니다.
+
+[실험과 판정](docs/pick_place.md) · [카메라 설치와 상자 제작](docs/setup.md) · [다음 과제인 쌓기와 회전](docs/roadmap.md#쌓기와-회전)
+
+## 처음 한 번
+
+[uv](https://docs.astral.sh/uv/)로 실행합니다. 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다.
+
+```bash
+git clone https://github.com/Kwangseok-Won/robo-cleaner.git
+cd robo-cleaner
+uv sync --locked
+uv run --locked python scripts/pick_place.py --out results/pick
+```
+
+[실험](scripts/pick_place.py)이 성공하면 `PASS one box in one bin`이 표시됩니다. `results/pick/`에 입력 사진과 동작 그림 세 장이 남습니다.
+
+<details>
+<summary>Scene v0 · 색 분류 실험과 이전 결과</summary>
+
+기존 [Scene v0](scenes/desk_v0.xml)는 블록 다섯 개와 수납장 두 개를 씁니다. 120초 안에 네 대상 중 세 개를 정리하는 목표는 이 배치에만 적용합니다.
 
 | Scene v0 · 준비 자세 | 위 카메라 · 대기 자세 |
 | :---: | :---: |
 | <img src="docs/img/scene_v0.png" width="420" alt="책상에 고정한 SO-101과 블록 다섯 개, 수납장 두 개"> | <img src="docs/img/scene_v0_top.png" width="420" alt="팔을 뒤로 접어 블록 다섯 개가 모두 보이는 모습"> |
 
-## 10일차까지의 시뮬레이션 결과
+### 10일차까지의 시뮬레이션 결과
 
 - [고정한 일반 카메라 한 대와 관절각만으로](docs/vision.md) 블록을 찾아 빨간 블록 한 개를 수납장에 넣었습니다.
   - 블록과 수납장의 위치도, 카메라가 달린 자리도 미리 알려 주지 않았습니다. 블록의 색과 크기, 40mm 블록에 맞춘 집는 높이처럼 [미리 적어 둔 값](docs/vision.md#무엇을-숨기고-시작하나)은 있습니다.
@@ -31,14 +56,7 @@ MuJoCo에서 책상에 고정한 [SO-101](https://github.com/google-deepmind/muj
 
 [요구사항 테스트](docs/requirements.md#테스트) T-01–T-08은 아직 실행하지 않았습니다.
 
-## 처음 한 번
-
-[uv](https://docs.astral.sh/uv/)로 실행 환경을 만들고 한 블록 집기 실험을 실행합니다. 로봇 모델은 [저장소에 들어 있습니다](models/README.md).
-
 ```bash
-git clone https://github.com/Kwangseok-Won/robo-cleaner.git
-cd robo-cleaner
-uv sync --locked
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/pick_by_camera.py
@@ -50,8 +68,7 @@ uv run --locked python scripts/pick_by_camera.py
 
 [카메라로 집는 실험](scripts/pick_by_camera.py)은 `PASS one red block per layout, seen by one plain camera`로 끝납니다. 사진을 그리느라 몇 분이 걸릴 수 있습니다. 화면이 없는 Linux에서는 [실행 방법](docs/vision.md#다시-확인하기)대로 `MUJOCO_GL=egl`을 앞에 붙입니다.
 
-<details>
-<summary>Scene을 열거나 그림으로 저장하기</summary>
+### Scene v0를 열거나 그림으로 저장하기
 
 ```bash
 uv run --locked python scripts/view_scene.py
@@ -83,7 +100,7 @@ bash scripts/docker.sh
 </details>
 
 <details>
-<summary>개발 환경과 부분 실험</summary>
+<summary>개발 환경과 Scene v0 부분 실험</summary>
 
 로봇을 Scene 파일에서 떼기 전에 Windows 11, CPython 3.15.2, MuJoCo 4.1.0에서 Scene 검사 31개가 통과했습니다. 뗀 뒤에는 Linux, CPython 3.15.3에서 통과했습니다.
 
@@ -118,15 +135,16 @@ uv run --locked ruff check .
 | 일차 | 주제 | 자료 |
 | --- | --- | --- |
 | 1 | 팀과 저장소 | [팀 차터](docs/charter.md) · [산출물 목록](docs/register.md) · [저장소 주소](docs/register.md#repository) |
-| 2 | 문제 정의 | [정리할 물건과 남겨 둘 물건](docs/problem.md) |
-| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [판정 함수](src/robo_cleaner/logging/judge.py) · [판정 테스트](tests/unit/test_judge.py) |
-| 4 | Scene과 구조 | [구성표](docs/scene.md) · [XML](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
+| 2 | 문제 정의 | [문제 정의](docs/problem.md) |
+| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [Scene v0 판정 함수](src/robo_cleaner/logging/judge.py) · [Scene v0 판정 테스트](tests/unit/test_judge.py) |
+| 4 | Scene과 구조 | [구성표](docs/scene.md) · [Scene v0](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
 | 5 | 기능과 개념 | [기능 분해](docs/functions.md) · [블록도](docs/img/function_blocks.svg) · [개념 설계](docs/concept.md) · [개발 환경](docs/env.md) |
 | 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [로봇과 Scene](docs/scene.md#로봇과-scene을-합치기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
 | 7 | 구동과 센서 | [구동과 전원](docs/drive.md) · [센서](docs/sensors.md) · [부품표](docs/bom.md) · [촬영 조건](docs/scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](docs/img/scene_v0_top.png) |
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
+| 범위 변경 | 한 상자 집어 옮기기 | [Scene](scenes/pick_place.xml) · [실험](docs/pick_place.md) · [실물 준비](docs/setup.md) |
 
 <details>
 <summary>폴더 구성과 교안에서 달라진 점</summary>
@@ -156,7 +174,7 @@ uv run --locked ruff check .
 </details>
 
 <details>
-<summary>요구사항과 테스트, 인터페이스, 기능의 대응 관계</summary>
+<summary>Scene v0의 요구사항과 테스트, 인터페이스, 기능의 대응 관계</summary>
 
 [인터페이스](docs/architecture.md#인터페이스-표)는 ①–⑨로 표시합니다.
 

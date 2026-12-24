@@ -624,7 +624,7 @@ def whiten(picture, lit_paper, markers) -> np.ndarray:
     return picture.astype(np.uint8)
 
 
-def find_markers(color, dictionary) -> dict:
+def find_markers(color, dictionary, *, unique=False) -> dict:
     """Four corners in pixels of every marker, by its number."""
     options = cv2.aruco.DetectorParameters()
     options.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_APRILTAG
@@ -636,6 +636,8 @@ def find_markers(color, dictionary) -> dict:
     )
     if not len(corners):
         return {}
+    if unique and len(np.unique(ids)) != len(ids):
+        raise ValueError("Duplicate marker ID")
     # This method counts from the corner of the first pixel, K from its centre.
     corners = np.reshape(corners, (-1, 4, 2)) - 0.5
     return dict(zip(np.ravel(ids).tolist(), corners.astype(float), strict=True))

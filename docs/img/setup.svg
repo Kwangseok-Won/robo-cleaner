@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="508" viewBox="0 0 1100 508" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">위 카메라의 시야와 마커를 붙일 높이</title>
+  <desc id="desc">카메라를 상판에서 650mm 위에 수직으로 고정합니다. 세로 화각 50도에서 보이는 상판의 폭은 약 606mm입니다. 마커는 상자 윗면과 수납장 안쪽 바닥 중앙에 붙입니다. 상판에서 각각 40mm, 5mm 높이입니다.</desc>
+  <defs>
+    <style>
+      text { font-family:"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; font-size:18px; fill:#193b40 }
+      .title { font-size:23px; font-weight:bold }
+      .center { text-anchor:middle }
+      .end { text-anchor:end }
+      .label { fill:#07696c; font-weight:bold }
+      .note { fill:#485e68; font-size:16px }
+      .measure { stroke:#45636e; stroke-width:1.5; fill:none }
+      .edge { stroke:#07797a; stroke-width:2; fill:none }
+      .surface { stroke:#283e50; stroke-width:2; fill:#dfedf3 }
+      .tag { fill:#a24713; font-weight:bold }
+    </style>
+  </defs>
+  <rect width="1100" height="508" fill="#fff"/>
+  <path d="M510 22V486" stroke="#cedce1" stroke-width="2"/>
+  <text class="title" x="28" y="44">카메라를 옆에서 보면</text>
+  <text class="title" x="540" y="44">마커를 붙일 면</text>
+
+  <!-- A vertical section of the 50-degree field of view. -->
+  <path d="M249 115L114 405H384Z" fill="#e3f4f1"/>
+  <path d="M114 405L249 115L384 405M226 165A55 55 0 0 0 272 165" class="edge"/>
+  <path d="M249 115V405" class="measure" stroke-dasharray="6 6"/>
+  <rect x="244" y="62" width="10" height="23" fill="#84999f"/>
+  <rect x="210" y="78" width="78" height="26" rx="5" fill="#283e50"/>
+  <rect x="228" y="104" width="42" height="11" fill="#07797a"/>
+  <path d="M295 115H425M420 115V405M415 405H425" class="measure"/>
+  <text class="center label" x="452" y="263" transform="rotate(-90 452 263)">상판에서 650mm</text>
+  <rect x="221" y="180" width="56" height="31" rx="6" fill="#fff"/>
+  <text class="center label" x="249" y="202">50°</text>
+  <path d="M267 405V387H249" class="measure"/>
+  <text class="label" x="277" y="390">90°</text>
+  <rect x="62" y="405" width="340" height="12" fill="#cbd7dc"/>
+  <path d="M114 427V442M384 427V442M114 435H384" class="measure"/>
+  <text class="center label" x="249" y="467">화면 위에서 아래까지 약 606mm</text>
+
+  <!-- Lengthwise section of the box. Highlighted strips show marker positions. -->
+  <text x="540" y="92" class="label">상자</text>
+  <text x="540" y="119" class="note">폭 40mm</text>
+  <rect x="728" y="112" width="192" height="128" class="surface"/>
+  <rect x="776" y="106" width="96" height="6" fill="#a24713"/>
+  <text class="center tag" x="824" y="92">윗면 중앙 · 5번</text>
+  <path d="M935 112H951M935 240H951M943 112V240" class="measure"/>
+  <text x="962" y="183">40mm</text>
+  <path d="M728 253V269M920 253V269M728 261H920" class="measure"/>
+  <text class="center" x="824" y="288">60mm</text>
+
+  <!-- Bin section with 5 mm walls and a 5 mm floor. -->
+  <text x="540" y="345" class="label">수납장</text>
+  <path d="M632 345H648V425H1000V345H1016V441H632Z" class="surface"/>
+  <path d="M648 315V331M1000 315V331M648 323H1000" class="measure"/>
+  <text class="center" x="824" y="351">안쪽 110mm</text>
+  <path d="M605 345H621M605 441H621M613 345V441" class="measure"/>
+  <text x="603" y="399" class="end">30mm</text>
+  <rect x="744" y="419" width="160" height="6" fill="#a24713"/>
+  <text class="center tag" x="824" y="404">바닥 중앙 · 6번</text>
+  <path d="M918 433L944 469H961" class="measure"/>
+  <text x="967" y="476">두께 5mm</text>
+</svg>

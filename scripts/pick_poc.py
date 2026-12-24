@@ -150,12 +150,13 @@ def touching(model, data, name=BLOCK):
     return bodies, geoms
 
 
-def execute(model, data, targets, name=BLOCK):
-    """Drive the joint targets from the current state and check the named red block.
+def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
+    """Drive the joint targets from the current state and check the selected block.
 
     The check reads the true state of the simulation. It raises RuntimeError when the
     tip leaves the workspace, a block falls, the grip is lost, another block moves by
-    more than 5 mm or the block does not rest in the red bin.
+    more than 5 mm or the block does not rest in the bin.
+    Pass the pick_place settings for the single-box scene, otherwise check Scene v0.
     """
     # The commands below use the fixed order of the attached arm.
     np.testing.assert_equal(model.nu, 6)
@@ -170,14 +171,25 @@ def execute(model, data, targets, name=BLOCK):
     tip = data.site(TIP).xpos
     block = data.geom(name)
     size = model.geom(name).size
-    blue = data.body("block_blue_0").xpos
-    blue_start = blue.copy()
-    blocks = [i for i in range(model.nbody) if model.body(i).name.startswith("block_")]
-    if not in_workspace(tip) or len(blocks) != 5:
-        raise ValueError("Expected a tip in the workspace and five blocks of Scene v0")
+    if single is None:
+        blocks = [
+            i for i in range(model.nbody) if model.body(i).name.startswith("block_")
+        ]
+        if len(blocks) != 5:
+            raise ValueError("Expected five blocks of Scene v0")
+        blue = data.body("block_blue_0").xpos
+        blue_start = blue.copy()
+        bin_name = "bin_red"
+    else:
+        blocks = [model.body(name).id]
+        bin_name = "bin"
+    if not in_workspace(tip):
+        raise ValueError("Tip outside the workspace")
     others = [i for i in blocks if i != model.geom(name).bodyid[0]]
     others_start = data.xpos[others].copy()
-    bin_ids = np.flatnonzero(model.geom_bodyid == model.body("bin_red").id)
+    floor_name = bin_name + "_floor"
+    bin_ids = np.flatnonzero(model.geom_bodyid == model.body(bin_name).id)
+    bin_ids = bin_ids[model.geom_contype[bin_ids] != 0]
     np.testing.assert_allclose(
         data.geom_xmat[bin_ids], np.eye(3).reshape(1, 9).repeat(len(bin_ids), axis=0)
     )
@@ -226,22 +238,28 @@ def execute(model, data, targets, name=BLOCK):
                     held += 1
                     bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
                     clearance = min(clearance, bottom - wall_top)
+        if stage == "lift" and single is not None:
+            bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
+            if bottom - DESK_TOP < single["lift_min_m"]:
+                raise RuntimeError("Box did not clear the desk")
+            print(f"Lift: {(bottom - DESK_TOP) * 1000:.2f} mm above desk")
+        if snapshot is not None:
+            snapshot(stage)
         print(f"{stage:8}  t={data.time:.2f} s  {name}={block.xpos.round(5)} m")
 
     np.testing.assert_allclose(data.time - begin, sum(t for _, t, _ in targets))
     # Test the entire box footprint, floor support, release and final rest.
-    floor = data.geom("bin_red_floor")
+    floor = data.geom(floor_name)
     extent = abs(block.xmat.reshape(3, 3)) @ size
     bounds = abs(block.xpos[:2] - floor.xpos[:2]) + extent[:2]
-    inside = np.all(bounds <= model.geom("bin_red_floor").size[:2])
+    inside = np.all(bounds <= model.geom(floor_name).size[:2])
     bodies, geoms = touching(model, data, name)
-    placed = inside and "bin_red_floor" in geoms and not (bodies & JAWS)
+    placed = inside and floor_name in geoms and not (bodies & JAWS)
     # Bound the speed of any corner by translation plus angular speed times radius.
     velocity = data.joint(model.body(name).jntadr[0]).qvel
     speed = np.linalg.norm(velocity[:3]) + np.linalg.norm(
         velocity[3:]
     ) * np.linalg.norm(size)
-    drift = np.linalg.norm(blue - blue_start)
     print(f"Peak joint speeds (rad/s): {peak_speed.round(4)}")
     print(
         f"Peak simultaneous torque limits: {len(peak_axes)} axes, "
@@ -250,6 +268,12 @@ def execute(model, data, targets, name=BLOCK):
     )
     print(f"carry: {held} steps with both jaws, above wall {clearance * 1000:.2f} mm")
     print(f"tip: min z={min_z:.5f} m, max r={max_r:.5f} m")
+    if single is not None:
+        print(f"Box speed bound={speed:.2e} m/s, placed={placed}")
+        if not (held and clearance > 0 and placed and speed < single["rest_speed_m_s"]):
+            raise RuntimeError("Pick or placement check failed")
+        return
+    drift = np.linalg.norm(blue - blue_start)
     print(f"blue drift={drift * 1000:.3f} mm, red speed bound={speed:.2e} m/s")
     if np.linalg.norm(data.xpos[others] - others_start, axis=1).max() > 0.005:
         raise RuntimeError("Pushed another block by more than 5 mm")
