@@ -1,5 +1,33 @@
 # robo-cleaner · 책상 정리 로봇팔
 
+**단색 상자 하나를 90° 또는 180° 굴려 같은 상자 위에 쌓습니다.**<br />
+[SO-101](models/README.md)이 책상 위에서 한 상자를 굴립니다. 카메라 한 대로 새 윗면을 확인한 뒤 다른 상자 위에 놓습니다.
+
+| 한 번 굴리기 | 두 번째 굴리기 | 밑면을 위로 쌓은 뒤 |
+| :---: | :---: | :---: |
+| ![처음 윗면이 옆으로 넘어가는 순간](docs/img/roll_45.png) | ![처음 밑면이 위로 올라오는 순간](docs/img/roll_135.png) | ![8번 마커가 위를 향한 채 쌓인 상자](docs/img/roll_final.png) |
+
+**[90° 기울여 쌓기 영상](docs/img/tilt_90.mp4)** · **[180° 뒤집어 쌓기 영상](docs/img/tilt_180.mp4)** · [측정 결과](docs/roll_stack.md) · [15°씩 살펴보기](docs/roadmap.md#기울이는-각도를-더-나누면) · [실물 준비](docs/setup.md)
+
+고정 배치에서 AprilTag와 ArUco로 각각 확인했습니다. MuJoCo에서 90°는 **14.34초**, 180°는 **21.38초**가 걸렸습니다. 실물로는 아직 확인하지 않았습니다.
+
+## 처음 한 번
+
+[uv](https://docs.astral.sh/uv/)로 실행합니다. 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다.
+
+```bash
+git clone https://github.com/Kwangseok-Won/robo-cleaner.git
+cd robo-cleaner
+uv sync --locked
+uv run --locked python scripts/roll_stack.py --angle 90 --out results/roll_90
+uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out results/roll_180
+```
+
+`PASS roll and stack`이 나오면 성공입니다. 결과 폴더에 촬영한 사진과 5ms 간격의 각도·접촉 기록(`roll.csv`)이 남습니다. `--probe-hold`는 [중간 각도를 0.5초간 유지할 수 있는지](docs/roll_stack.md#중간-각도도-유지할-수-있나)도 확인합니다.
+
+<details>
+<summary>기본 쌓기 · 굴리지 않고 바로 쌓기</summary>
+
 **카메라 한 대로 같은 크기의 단색 상자 두 개를 찾아 쌓습니다.**<br />
 [SO-101](models/README.md)이 5번 상자를 들어 6번 위에 놓습니다. 아래 상자도 자유롭게 움직입니다.
 
@@ -11,18 +39,13 @@
 
 고정 배치에서 AprilTag와 ArUco 모두 **7.30초**에 안착을 확인했습니다. 두 중심의 수평 거리는 각각 2.68mm와 2.70mm였습니다. 실물은 아직 확인하지 않았습니다.
 
-## 처음 한 번
-
-[uv](https://docs.astral.sh/uv/)로 실행합니다. 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다.
-
 ```bash
-git clone https://github.com/Kwangseok-Won/robo-cleaner.git
-cd robo-cleaner
-uv sync --locked
 uv run --locked python scripts/stack_boxes.py --out results/stack
 ```
 
 [쌓기 실험](scripts/stack_boxes.py)이 성공하면 `PASS two boxes stacked`가 표시됩니다. `results/stack/`에 입력 사진과 동작 그림 세 장이 남습니다.
+
+</details>
 
 <details>
 <summary>첫 과제 · 상자 하나를 수납장에 넣기</summary>
@@ -158,6 +181,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
+| 굴려 쌓기 | 90°와 180° | [Scene](scenes/roll_stack.xml) · [실험](docs/roll_stack.md) · [마커](static/roll_markers.pdf) |
 | 쌓기 | 같은 상자 두 개 | [Scene](scenes/stack_boxes.xml) · [실험](docs/stack_boxes.md) · [영상](docs/img/stack_boxes.mp4) |
 | 범위 변경 | 한 상자 집어 옮기기 | [Scene](scenes/pick_place.xml) · [실험](docs/pick_place.md) · [실물 준비](docs/setup.md) |
 

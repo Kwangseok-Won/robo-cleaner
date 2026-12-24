@@ -17,6 +17,9 @@
 !scripts/compare_views.py
 !scripts/pick_by_camera.py
 !scripts/pick_place.py
+!scripts/roll_stack.py
+!scenes/roll_stack.xml
+!tests/integration/test_roll_stack.py
 !scripts/stack_boxes.py
 !scenes/stack_boxes.xml
 !tests/integration/test_stack_boxes.py
