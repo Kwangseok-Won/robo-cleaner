@@ -5,7 +5,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
-현재 목표는 [상자를 90° 또는 180° 굴려 쌓기](docs/roll_stack.md)입니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
+현재 목표는 [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)입니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
 색 분류와 4개 중 3개를 세는 판정은 Scene v0의 비교 기준으로 보존합니다.
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
@@ -127,11 +127,15 @@ uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/stack_boxes.py --tag 4x4
 uv run --locked python scripts/roll_stack.py --angle 90
 uv run --locked python scripts/roll_stack.py --angle 180
+uv run --locked python scripts/roll_stack.py --angle 180 --return-to-start
+uv run --locked python scripts/wrist_place.py home --angle -90 --undo
+uv run --locked python scripts/wrist_place.py bin --angle -45
+uv run --locked python scripts/wrist_place.py stack --angle -180
 ```
 
-마지막 여덟 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
+카메라와 렌더링을 쓰는 명령은 그림을 그리므로 화면이 없는 Linux에서는 아래처럼 `MUJOCO_GL=egl`이나 `xvfb-run`을 함께 씁니다.
 
-[단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커로 수납장은 `PASS one box in one bin`, [쌓기](tests/integration/test_stack_boxes.py)는 `PASS two boxes stacked`를 확인합니다. [굴려 쌓기](tests/integration/test_roll_stack.py)는 두 각도에서 `PASS roll and stack`을 확인합니다.
+[단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커로 수납장은 `PASS one box in one bin`, [쌓기](tests/integration/test_stack_boxes.py)는 `PASS two boxes stacked`를 확인합니다. [굴려 쌓기](tests/integration/test_roll_stack.py)는 두 각도에서 `PASS roll and stack`과 `PASS roll and return`을 확인합니다. [손목 회전](tests/integration/test_wrist_place.py)은 세 목적지에서 `PASS wrist`를 확인합니다.
 
 Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
@@ -159,6 +163,11 @@ Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니�
 - 발표와 자습에 필요한 목표, Scene, 실험 결과, 실행 방법을 짧게 씁니다.
 - 실험으로 확인한 결과와 설계 단계의 기능을 구분합니다. 긴 표와 보충 설명은 접거나 상세 문서로 연결합니다.
 - 에이전트 설정, 동기화, 인수인계는 `AGENTS.md`에서 관리합니다.
+
+## 인쇄용 마커
+
+- 프로젝트 최종 단계가 끝나거나 사용자가 인쇄용 마커를 요청할 때만 내려받을 ArUco·AprilTag 인쇄본을 생성하고 첨부합니다.
+- 그전에는 새 PDF의 인쇄용 마커 안내에 “인쇄용 Marker 는 요청할 때 제공하겠음”이라고만 씁니다. 시뮬레이션에서 인식에 쓰는 마커는 유지합니다.
 
 ## 문서의 용어
 

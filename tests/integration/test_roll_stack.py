@@ -71,7 +71,15 @@ def test_unrolled_box_does_not_show_target_marker(experiment):
 def test_target_face_on_free_stack(experiment, angle, tag):
     from pick_poc import JAWS, touching
 
-    model, data = experiment.run(angle, tag=tag)
+    phases = []
+
+    def observe(model, data, stage):
+        if not phases or phases[-1] != stage:
+            phases.append(stage)
+
+    model, data = experiment.run(angle, tag=tag, on_step=observe)
+    assert phases.count("unfold") <= 1
+    assert "fold" not in phases
     assert 0 < data.time <= 120
     upper, lower = data.geom("box"), data.geom("support")
     start = model.joint("support_free").qposadr[0]
@@ -117,3 +125,78 @@ def test_hold_probes_never_pause_the_real_episode(experiment, tmp_path):
         assert float(samples[angle]["peak_error_deg"]) > 5
         assert float(samples[angle]["final_deg"]) == pytest.approx(angle + 15, abs=1)
         assert int(samples[angle]["final_jaws"]) == 0
+
+
+@needs_camera
+@pytest.mark.parametrize("tag", ["apriltag", "4x4"])
+@pytest.mark.parametrize("angle", [90, 180])
+def test_roll_back_to_start(experiment, angle, tag, tmp_path):
+    import cv2
+    import stack_boxes
+    from pick_poc import JAWS, TIP, in_workspace, touching
+
+    phases = []
+    scans = []
+    contacts = []
+
+    def observe(model, data, stage):
+        assert in_workspace(data.site(TIP).xpos)
+        assert (
+            np.linalg.norm(data.geom("support").xpos[:2] - origin(model, "support"))
+            <= 0.005
+        )
+        if not phases or phases[-1] != stage:
+            phases.append(stage)
+            if stage == "touch":
+                contacts.append(False)
+            if stage == "scan":
+                scans.append(None)
+        if stage in ("touch", "push", "roll"):
+            contacts[-1] |= bool(touching(model, data, "box")[0] & JAWS)
+        if stage == "scan":
+            scans[-1] = data.geom("box").xmat[6:].copy()
+
+    def origin(model, name):
+        start = model.joint(f"{name}_free").qposadr[0]
+        return model.key("standby").qpos[start : start + 2]
+
+    model, data = experiment.run(
+        angle, tag=tag, out=tmp_path, on_step=observe, return_to_start=True
+    )
+    assert 0 < data.time <= 120
+    assert phases.count("unfold") <= 1
+    assert "fold" not in phases
+    side, bottom, top = np.eye(3)[1], -np.eye(3)[2], np.eye(3)[2]
+    expected = [side, top] if angle == 90 else [side, bottom, side, top]
+    markers = [("top_0", 5), ("top_90", 7)]
+    if angle == 180:
+        markers.extend([("top_180", 8), ("back_90", 7)])
+    markers.append(("back_0", 5))
+    for name, marker in markers:
+        image = cv2.imread(str(tmp_path / f"{name}.png"))
+        stack_boxes.locate(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), tag, box_id=marker)
+    assert contacts == [True] * len(expected)
+    assert len(scans) == len(expected)
+    limit = np.cos(np.deg2rad(5))
+    for normal, face in zip(scans, expected, strict=True):
+        assert normal @ face >= limit
+
+    for _ in range(round(0.5 / model.opt.timestep)):
+        mj.mj_step(model, data)
+        mj.mj_forward(model, data)
+        for name in ("box", "support"):
+            geom = data.geom(name)
+            assert np.linalg.norm(geom.xpos[:2] - origin(model, name)) <= 0.005
+            assert geom.xpos[2] == pytest.approx(0.42, abs=0.001)
+            assert (np.trace(geom.xmat.reshape(3, 3)) - 1) / 2 >= limit
+            bodies, geoms = touching(model, data, name)
+            assert "desk" in geoms
+            assert not bodies & JAWS
+
+    # A level upper face cannot mask a wrong location or rotation about z.
+    center = data.geom("box").xpos.copy()
+    offset = center + np.array([0.006, 0, 0])
+    with pytest.raises(RuntimeError, match="original pose"):
+        experiment.check_return(model, data, {"box": (offset, np.eye(3))})
+    with pytest.raises(RuntimeError, match="original pose"):
+        experiment.check_return(model, data, {"box": (center, np.diag([-1, -1, 1]))})

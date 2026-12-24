@@ -123,4 +123,30 @@ touch_s = 0.24
 push_s = 0.44
 roll_s = 0.44
 clear_s = 0.42
+# Offset from the predicted centre after each roll, toward marker +y.
+scan_offset_m = 0.060
+sidestep_s = 0.48
 scan_s = 0.30
+
+[wrist_place]  # In-air yaw after the grasp. Calibrated on the fixed setup in docs/wrist_place.md.
+grip_height_m = 0.022
+lift_height_m = 0.078
+lift_tangent_m = 0.003
+turn_tangent_m = -0.009
+turn_radius_max_m = 0.020
+bin_release_extra_m = 0.002
+# Release offsets in the final jaw frame. Only for transport to a second location.
+acute_offset_m = [-0.002, -0.002]
+half_turn_offset_m = [-0.003, 0.006]
+unfold_s = 1.50
+approach_s = 1.00
+descend_s = 0.60
+close_s = 0.40
+hold_s = 0.10
+lift_s = 0.60
+turn_s = 0.86
+center_s = 0.32
+carry_s = 1.20
+lower_s = 0.60
+release_s = 0.30
+retreat_s = 0.50

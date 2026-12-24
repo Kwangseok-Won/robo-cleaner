@@ -1,8 +1,9 @@
-"""Roll a free box on the desk, reacquire its marker, then stack it with SO-101."""
+"""Roll a free box on the desk, reacquire its marker, then stack it or roll back."""
 
 import argparse
 import copy
 import csv
+from itertools import pairwise
 from pathlib import Path
 
 import cv2
@@ -17,7 +18,6 @@ from robo_cleaner.config import ROOT
 from robo_cleaner.io.sim import load_spec
 
 ROLL = pick.CONFIG["roll_stack"]
-STANDBY = np.array(pick.CONFIG["posture_rad"]["standby"])
 # The outward normal and marker that should face up at each quarter turn.
 FACES = {0: ((0, 0, 1), 5), 90: ((0, 1, 0), 7), 180: ((0, 0, -1), 8)}
 
@@ -51,28 +51,56 @@ def check_pose(model, data, angle):
     return error
 
 
-def roll_path(arm, spot, yaw):
-    """Push across the short side. Raise the tips to follow the climbing edge."""
+def roll_path(arm, spot, yaw, *, direction=1, first=True):
+    """Push across the short side, reversing the push for a return roll."""
     long_axis = np.array([np.cos(yaw), np.sin(yaw)])
     short_axis = np.array([-np.sin(yaw), np.cos(yaw)])
     origin = spot + ROLL["jaw_offset_m"] * long_axis
 
     def tip(side, height):
-        xy = origin + ROLL[side] * short_axis
+        xy = origin + direction * ROLL[side] * short_axis
         return waypoint(arm, [*xy, pick.DESK + ROLL[height]], yaw, ROLL["jaw_gap_rad"])
 
-    return [
-        ("unfold", ROLL["unfold_s"], READY),
+    # A quarter turn shifts the centre by one side length without slip.
+    # This estimate only clears the camera view. Measure again before moving.
+    view_xy = origin + (ROLL["scan_offset_m"] - direction * stack.SIZE[1]) * short_axis
+    view = waypoint(
+        arm, [*view_xy, pick.DESK + ROLL["hover_m"]], yaw, ROLL["jaw_gap_rad"]
+    )
+    path = [
         ("align", ROLL["align_s"], tip("approach_m", "hover_m")),
         ("descend_roll", ROLL["descend_s"], tip("approach_m", "start_height_m")),
         ("touch", ROLL["touch_s"], tip("contact_m", "start_height_m")),
         ("push", ROLL["push_s"], tip("push_m", "raised_height_m")),
         ("roll", ROLL["roll_s"], tip("roll_m", "raised_height_m")),
         ("clear", ROLL["clear_s"], tip("roll_m", "hover_m")),
-        ("return", ROLL["align_s"], READY),
-        ("fold", ROLL["unfold_s"], STANDBY),
-        ("scan", ROLL["scan_s"], STANDBY),
+        ("sidestep", ROLL["sidestep_s"], view),
+        ("scan", ROLL["scan_s"], view),
     ]
+    if first:
+        path.insert(0, ("unfold", ROLL["unfold_s"], READY))
+    return path
+
+
+def pose_error(box, reference):
+    """Measure 3D centre drift and full rotation, including yaw."""
+    center, axes = reference
+    distance = np.linalg.norm(box.xpos - center)
+    relative = box.xmat.reshape(3, 3) @ axes.T
+    cosine = (np.trace(relative) - 1) / 2
+    return distance, np.rad2deg(np.arccos(np.clip(cosine, -1, 1)))
+
+
+def check_return(model, data, initial):
+    """Verify both free boxes against their original positions and orientations."""
+    for name, reference in initial.items():
+        stack.check_rest(model, data, name, "desk")
+        distance, error = pose_error(data.geom(name), reference)
+        if not (
+            distance <= stack.STACK["center_max_m"]
+            and error <= stack.STACK["alignment_max_deg"]
+        ):
+            raise RuntimeError(f"{name} did not return to its original pose")
 
 
 def roll_angle(data):
@@ -107,7 +135,15 @@ def save_snapshot(path, rgb):
         raise OSError(f"Cannot write {path}")
 
 
-def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
+def run(
+    angle,
+    tag="apriltag",
+    out=None,
+    on_step=None,
+    *,
+    probe_hold=False,
+    return_to_start=False,
+):
     if angle not in (90, 180):
         raise ValueError("Choose 90 or 180 degrees")
     if probe_hold and not out:
@@ -120,7 +156,12 @@ def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
     dt = model.opt.timestep
     steps = round(PERIOD / dt)
     np.testing.assert_allclose(steps * dt, PERIOD)
-    support = data.geom("support").xpos[:2].copy()
+    # Reference values are for scoring only. Waypoints use the camera frames.
+    initial = {
+        name: (data.geom(name).xpos.copy(), data.geom(name).xmat.reshape(3, 3).copy())
+        for name in ("box", "support")
+    }
+    support = initial["support"][0][:2]
     trace = []
     holds = []
     if out:
@@ -156,11 +197,12 @@ def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
 
     with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as camera:
 
-        def observe(degrees):
+        def observe(degrees, returning=False):
             camera.update_scene(data, camera="top")
             image = camera.render()
             if out:
-                save_snapshot(out / f"top_{degrees}.png", image)
+                prefix = "back" if returning else "top"
+                save_snapshot(out / f"{prefix}_{degrees}.png", image)
             marker = FACES[degrees][1]
             result = stack.locate(image, tag, box_id=marker)
             print(
@@ -170,29 +212,57 @@ def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
             return result
 
         observation = observe(0)
-        for target in range(90, angle + 1, 90):
+        turns = list(range(0, angle + 1, 90))
+        if return_to_start:
+            turns.extend(range(angle - 90, -1, -90))
+        for current, target in pairwise(turns):
             hit = False
-            next_mark = target - 75
-            for stage, duration, q in roll_path(arm, *observation[:2]):
+            direction = 1 if target > current else -1
+            next_mark = current + direction * 15
+            path = roll_path(
+                arm, *observation[:2], direction=direction, first=current == 0
+            )
+            for stage, duration, q in path:
                 for _ in drive_stage(model, data, duration, q, steps):
                     mj.mj_forward(model, data)
                     monitor(stage)
                     if stage in ("touch", "push", "roll") and not hit:
                         hit = bool(touching(model, data, "box")[0] & JAWS)
-                    if next_mark < target and roll_angle(data) >= next_mark:
+                    if (
+                        next_mark != target
+                        and direction * (roll_angle(data) - next_mark) >= 0
+                    ):
                         print(f"Crossed {next_mark} deg at {data.time:.3f} s")
                         if probe_hold:
                             holds.append(measure_hold(model, data, next_mark))
-                        next_mark += 15
-            if not hit or "desk" not in touching(model, data, "box")[1]:
-                raise RuntimeError("Expected a jaw-driven turn and desk contact")
+                        next_mark += direction * 15
+            if not hit:
+                raise RuntimeError("Expected a jaw-driven turn")
+            stack.check_rest(model, data, "box", "desk")
             error = check_pose(model, data, target)
             print(f"Roll {target} deg, face error {error:.2f} deg at {data.time:.2f} s")
-            observation = observe(target)
-        stack.move(model, data, observation, monitor, up=FACES[angle][0])
+            observation = observe(target, returning=direction < 0)
+        if return_to_start:
+            stable = 0
+            for _ in drive_stage(
+                model, data, stack.STACK["stable_s"], data.ctrl.copy(), steps
+            ):
+                mj.mj_forward(model, data)
+                monitor("settle")
+                check_return(model, data, initial)
+                stable += 1
+            np.testing.assert_allclose(stable * dt, stack.STACK["stable_s"])
+            print(f"Stable for {stable} steps ({stable * dt:.2f} s)")
+        else:
+            stack.move(
+                model, data, observation, monitor, up=FACES[angle][0], unfold=False
+            )
         if out:
             camera.update_scene(data, camera="overview")
-            save_snapshot(out / "stack.png", camera.render())
+            save_snapshot(
+                out / ("return.png" if return_to_start else "stack.png"),
+                camera.render(),
+            )
             with (out / "roll.csv").open("w", newline="", encoding="utf-8") as stream:
                 writer = csv.writer(stream, lineterminator="\n")
                 writer.writerow(
@@ -206,9 +276,14 @@ def run(angle, tag="apriltag", out=None, on_step=None, *, probe_hold=False):
                     report = csv.DictWriter(stream, list(holds[0]), lineterminator="\n")
                     report.writeheader()
                     report.writerows(holds)
-    error = check_pose(model, data, angle)
+    error = check_pose(model, data, 0 if return_to_start else angle)
+    if return_to_start:
+        for name, reference in initial.items():
+            distance, rotation = pose_error(data.geom(name), reference)
+            print(f"{name} return error: {distance * 1000:.3f} mm, {rotation:.2f} deg")
+    result = "return" if return_to_start else "stack"
     print(
-        f"PASS roll and stack ({angle} deg, {tag}, {data.time:.2f} s, "
+        f"PASS roll and {result} ({angle} deg, {tag}, {data.time:.2f} s, "
         f"face error {error:.2f} deg)"
     )
     return model, data
@@ -225,9 +300,14 @@ def main():
     parser.add_argument(
         "--probe-hold", action="store_true", help="Measure mid-roll drift in hold.csv"
     )
+    parser.add_argument(
+        "--return-to-start",
+        action="store_true",
+        help="Roll back on the desk instead of stacking",
+    )
     args = parser.parse_args()
     if args.sheet:
-        if args.angle or args.out or args.probe_hold:
+        if args.angle or args.out or args.probe_hold or args.return_to_start:
             parser.error("Use --sheet separately from the motion options")
         pick.sheet(
             args.sheet, args.tag, stack=True, extra_faces={7: "SIDE", 8: "BOTTOM"}
@@ -236,7 +316,13 @@ def main():
     if not args.angle:
         parser.error("Choose --angle 90 or --angle 180")
     try:
-        run(args.angle, args.tag, args.out, probe_hold=args.probe_hold)
+        run(
+            args.angle,
+            args.tag,
+            args.out,
+            probe_hold=args.probe_hold,
+            return_to_start=args.return_to_start,
+        )
     except (ValueError, RuntimeError, OSError, cv2.error) as error:
         parser.exit(1, f"STOP: {error}\n")
 
