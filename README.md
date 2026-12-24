@@ -1,15 +1,15 @@
 # robo-cleaner · 책상 정리 로봇팔
 
-**상자를 집고, 손목을 돌리고, 원하는 자리에 놓습니다.**<br />
-[SO-101](models/README.md)이 위 카메라 한 대로 단색 상자를 찾습니다. 쥔 채 수평으로 돌리면 윗면은 그대로입니다. 책상 위에서 굴리면 윗면이 바뀝니다.
+**두 층에서 맨 위 상자만 집어 옮깁니다.**<br />
+[SO-101](models/README.md)이 카메라 한 대로 탑을 찾습니다. 상자를 수직으로 든 뒤 방향을 유지하거나 손목을 시계 방향으로 90° 돌립니다.
 
-| 제자리 · −90° | 수납장 · −45° | 다른 상자 위 · −180° |
+| 제자리 · 교차해 쌓기 | 탑 옆 상판 | 수납장 안 |
 | :---: | :---: | :---: |
-| ![원래 자리에 방향을 바꿔 놓은 상자](docs/img/wrist_home.png) | ![수납장에 비스듬히 놓은 상자](docs/img/wrist_bin.png) | ![반 바퀴 돌린 뒤 쌓은 상자](docs/img/wrist_stack.png) |
+| ![서로 직각으로 쌓인 두 상자](docs/img/top_home.png) | ![상판에 내려놓은 위 상자](docs/img/top_desk.png) | ![위 상자만 넣은 수납장](docs/img/top_bin.png) |
 
-**[손목 회전 영상](docs/img/wrist.mp4)** · [측정 결과](docs/wrist_place.md) · [난이도 순서](docs/roadmap.md#쌓기와-회전) · [실물 준비](docs/setup.md)
+**[방향 유지와 90° 회전 비교 · 27초](docs/img/top_box.mp4)** · [측정 결과](docs/top_box.md) · [난이도 순서](docs/roadmap.md#쌓기와-회전) · [실물 준비](docs/setup.md)
 
-[AM7T-106MP 탁자](docs/setup.md#am7t-106mp-배치)에서 단색 상자 과제 17가지를 AprilTag와 ArUco로 한 번씩 실행했습니다. MuJoCo에서 [34건](docs/tests.md#공통-탁자와-작업-영역)이 통과했습니다. 실물 검증은 남아 있습니다.
+[AM7T-106MP 탁자](docs/setup.md#am7t-106mp-배치)에서 AprilTag와 ArUco로 [기존 동작 34건](docs/tests.md#공통-탁자와-작업-영역)과 [맨 위 상자 12건](docs/tests.md#맨-위-상자만-옮기기)이 모두 통과했습니다. MuJoCo 고정 배치 결과입니다. 실물 검증은 남아 있습니다.
 
 [상판 크기](scenes/table.xml)를 바꾸면 [작업 경계](docs/scene.md#공통-탁자)를 다시 계산합니다. 팔의 최대 작업 반경은 300mm입니다.
 
@@ -21,6 +21,22 @@
 git clone https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
+uv run --locked python scripts/top_box.py home
+uv run --locked python scripts/top_box.py desk --angle -90 --tag 4x4
+uv run --locked python scripts/top_box.py bin --angle -90 --out results/top
+```
+
+`PASS top box`가 뜨면 성공입니다. 마지막 명령은 `results/top/`에 카메라 입력과 결과를 저장합니다.
+
+### 상판에서 집어 손목 돌리기
+
+| 제자리 · −90° | 수납장 · −45° | 다른 상자 위 · −180° |
+| :---: | :---: | :---: |
+| ![원래 자리에 방향을 바꿔 놓은 상자](docs/img/wrist_home.png) | ![수납장에 비스듬히 놓은 상자](docs/img/wrist_bin.png) | ![반 바퀴 돌린 뒤 쌓은 상자](docs/img/wrist_stack.png) |
+
+**[손목 회전 영상](docs/img/wrist.mp4)** · [측정 결과](docs/wrist_place.md) · [난이도 순서](docs/roadmap.md#쌓기와-회전) · [실물 준비](docs/setup.md)
+
+```bash
 uv run --locked python scripts/wrist_place.py home --angle -90 --out results/home
 uv run --locked python scripts/wrist_place.py bin --angle -45 --out results/bin
 uv run --locked python scripts/wrist_place.py stack --angle -180 --out results/stack_turn
@@ -208,6 +224,7 @@ uv run --locked ruff check .
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
+| 맨 위 상자 | 두 층에서 위 상자만 옮기기 | [실험](docs/top_box.md) · [영상](docs/img/top_box.mp4) |
 | 손목 회전 | 제자리, 수납장, 다른 상자 위 | [실험](docs/wrist_place.md) · [영상](docs/img/wrist.mp4) |
 | 굴려 쌓기 | 90°와 180° | [Scene](scenes/roll_stack.xml) · [실험](docs/roll_stack.md) · [왕복 영상](docs/img/return.mp4) |
 | 쌓기 | 같은 상자 두 개 | [Scene](scenes/stack_boxes.xml) · [실험](docs/stack_boxes.md) · [영상](docs/img/stack_boxes.mp4) |

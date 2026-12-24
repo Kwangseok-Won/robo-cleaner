@@ -78,7 +78,7 @@ def check_rest(model, data, name, required):
         raise RuntimeError(f"{name} is still moving")
 
 
-def check_stack(model, data, *, up=(0, 0, 1)):
+def check_stack(model, data, *, up=(0, 0, 1), axis_angle=0):
     """Check load-bearing contacts and alignment, not just final centre heights."""
     upper, lower = data.geom("box"), data.geom("support")
     check_rest(model, data, "box", "support")
@@ -92,7 +92,7 @@ def check_stack(model, data, *, up=(0, 0, 1)):
     if not (
         offset <= STACK["center_max_m"]
         and abs(rise - HEIGHT) <= STACK["height_error_max_m"]
-        and angle <= STACK["alignment_max_deg"]
+        and abs(angle - axis_angle) <= STACK["alignment_max_deg"]
         and upright >= np.cos(np.deg2rad(STACK["alignment_max_deg"]))
     ):
         raise RuntimeError("Boxes are not upright and aligned")

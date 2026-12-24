@@ -22,7 +22,7 @@ def workspace(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "scene", ["desk_v0", "pick_place", "stack_boxes", "roll_stack"]
+    "scene", ["desk_v0", "pick_place", "stack_boxes", "roll_stack", "top_box"]
 )
 def test_am7_table_and_camera_heights(workspace, scene):
     model = load_model(ROOT / "scenes" / f"{scene}.xml")

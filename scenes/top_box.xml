@@ -1,0 +1,58 @@
+<!-- The workspace alone. scripts/top_box.py adds the SO-101 and six
+     non-colliding paper markers before compiling the model. Units: m, kg, s. -->
+<mujoco model="top_box">
+  <!-- The same values as so101.xml. The arm does not bring its options into the scene. -->
+  <option timestep="0.005" integrator="implicitfast" cone="elliptic" impratio="10" iterations="10" ls_iterations="20"/>
+
+  <visual>
+    <global offwidth="960" offheight="720"/>
+    <headlight diffuse="0.45 0.45 0.45" ambient="0.25 0.25 0.25" specular="0 0 0"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.95 0.95 1" rgb2="0.6 0.7 0.8" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.25 0.3 0.35" rgb2="0.75 0.75 0.75" width="256" height="256"/>
+    <material name="floor_material" texture="grid" texrepeat="8 8"/>
+  </asset>
+
+  <default>
+    <default class="block">
+      <geom type="box" mass="0.1" friction="0.5 0.005 0.0001"/>
+    </default>
+    <default class="bin">
+      <geom type="box" rgba="0.82 0.82 0.85 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0.4 -0.3 2.2" dir="-0.1 0.1 -1" specular="0.1 0.1 0.1"/>
+    <camera name="top" pos="0.12 0 1.05" fovy="50"/>
+    <camera name="overview" pos="0.74 0.26 0.9" xyaxes="-0.376 0.926 0.000 -0.514 -0.209 0.832" fovy="45"/>
+
+    <include file="table.xml"/>
+
+    <!-- The arm goes here. The origin of its base sits on the desk top, as it sits on the floor in
+         the model's own scene.xml. The pan axis is 0.0388 in front of that origin.
+         Keep this body before all others: the joints of the arm must come first in qpos. -->
+    <body name="arm_mount" pos="0 0 0.4"/>
+
+    <!-- Bin: a floor plate and four walls, fixed to the desk. Inside 0.11 x 0.11, wall height 0.03. -->
+    <body name="bin" pos="0.07 -0.17 0.4" childclass="bin">
+      <geom name="bin_floor" pos="0 0 0.0025" size="0.055 0.055 0.0025" rgba="0.82 0.82 0.85 1"/>
+      <geom pos="0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="-0.0575 0 0.015" size="0.0025 0.06 0.015"/>
+      <geom pos="0 0.0575 0.015" size="0.055 0.0025 0.015"/>
+      <geom pos="0 -0.0575 0.015" size="0.055 0.0025 0.015"/>
+    </body>
+
+    <body name="support" pos="0.19 -0.08 0.42" quat="1 0 0 1" childclass="block">
+      <freejoint name="support_free"/>
+      <geom name="support" size="0.03 0.02 0.02" rgba="0.13 0.61 0.66 1"/>
+    </body>
+
+    <body name="box" pos="0.19 -0.08 0.46" quat="1 0 0 1" childclass="block">
+      <freejoint name="box_free"/>
+      <geom name="box" size="0.03 0.02 0.02" rgba="0.13 0.61 0.66 1"/>
+    </body>
+  </worldbody>
+</mujoco>
