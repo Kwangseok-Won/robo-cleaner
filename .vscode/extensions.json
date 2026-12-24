@@ -16,6 +16,7 @@
         "astral-sh.ty",
         "pflannery.vscode-versionlens",
         "redhat.vscode-xml",
-        "mermaidchart.vscode-mermaid-chart"
+        "mermaidchart.vscode-mermaid-chart",
+        "assettoollabs.mesh-viewer-vscode"
     ]
 }
