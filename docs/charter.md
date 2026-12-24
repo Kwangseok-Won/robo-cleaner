@@ -1,35 +1,34 @@
 # D02 팀 차터: 책상 정리 로봇팔
 
-D02 · 팀 차터 · 상태 작성 · v0.8
+D02 · 팀 차터 · 상태 작성 · v0.9
 
 양식은 1일차 교안 11쪽의 예시문(로봇 A)을 따랐습니다. 교안은 차터를 반 쪽에 쓰라고 합니다.
 
 ## 목표 한 줄
 
-SO101 로봇 팔이 도달할 수 있는 영역에 흩어진 물건을 카메라로 찾아 종류별로 정리하는 과제를 MuJoCo 시뮬레이션으로 입증합니다.
+MuJoCo에서 책상에 고정한 SO-101이 카메라 한 대로 단색 상자 한 개를 찾아 열린 수납장 한 개에 옮깁니다.
 
 ## 범위
 
 | 구분 | 내용 |
 | --- | --- |
-| 한다(In) | 0. 여러 에피소드 평가, 결과 기록 <br /> 1. 고정한 일반 카메라 한 대로 물건과 수납장 찾기, 색으로 종류 구분, 집기와 놓기, 집기 실패 시 재시도, 정리 규칙에 없는 물건은 그대로 두기 <br /> 2. 육면체가 아닌 물건, 겹쳐 쌓인 물건 <br /> 3. 여러 형태의 수납장, 모양이 다른 손잡이 여닫기, 서랍 안 물건 정리 <br /> 4. 웹 관제, 모바일 원격제어와 알림 <br /> 5. 바퀴로 이동하기 (3륜, 4륜, 무한궤도 등), 충전 위치로 복귀, 장애물 회피, 지형지물 극복 (벽 밀기 등) <br /> 6. 집 안 정리, 사용자에게 물건을 가져다 주는 배달 심부름 |
-| 안 한다(Out) | 천이나 케이블처럼 모양이 변하는 물건, 실물 로봇 |
+| 지금 할 일 | 0. 에피소드별 결과 기록과 비교<br />1. 고정한 단안 카메라와 마커로 위치 찾기, 집어 옮기기, 놓고 안착 확인하기 |
+| 성공한 뒤에 할 일 | 1단계에서 같은 상자를 더 놓고 [쌓기와 회전](roadmap.md#쌓기와-회전)을 연습합니다. |
+| 이후 후보 | 2. 모양이 다른 상자와 물건<br />3. 여러 형태의 수납장과 손잡이<br />4. 웹 관제와 원격제어<br />5. 바퀴와 충전<br />6. 집 안 정리와 심부름 |
+| 제외 | 색에 따른 분류, 천이나 케이블처럼 모양이 변하는 물건, 실물 로봇 구동 |
 
-위 번호는 기능 묶음이자 개발하는 순서입니다. [로드맵](roadmap.md)의 단계 번호와 같고, 묶음 0은 모든 단계에서 함께 씁니다.
+번호는 [로드맵](roadmap.md#단계)과 같습니다. 묶음 0은 모든 단계에서 함께 씁니다.
 
-10일차에 순서를 바꿨습니다. 3과 4에 있던 바퀴와 충전을 5로 미루고, 그 앞에 여러 모양의 물건, 손잡이가 있는 수납장, 웹 관제를 넣었습니다.
-
-실물에서도 쓸 수 있는 센서만 씁니다. 깊이 카메라는 쓰지 않습니다. 손목 카메라를 쓸지는 아직 정하지 않았고, 고정 카메라 한 대로 부족한 일이 드러나면 정합니다.
-
-[요구사항 명세](requirements.md)에서 이번 단계의 우선순위와 합격 기준을 정합니다.
+[단색 상자 한 개의 합격 기준](requirements.md#단색-상자-한-개)부터 확인합니다.
+[실물 준비](setup.md)는 팔을 움직이지 않고 할 수 있습니다. 깊이 카메라는 쓰지 않습니다. 가림이나 높이 측정이 문제가 되면 두 번째 시점을 검토합니다.
 
 ## 플랫폼 결정
 
-교재에서 사용한 6-DoF 예제 팔에 평행 집게(parallel gripper)를 달아놓은 책상 정리 과제를 기반으로 [개조](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기)합니다.
+교재의 6자유도 예제 팔과 평행 집게(parallel gripper)로 하던 책상 정리 과제를 [SO-101에 맞게 바꿉니다](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#218-so-101로-옮기기).
 
 - [15장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/15-manipulation.md)
 
-- 근거: [교재 원고 21장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md)이 같은 일을 이 팔로 합니다.
+- 근거: [교재 원고 21장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md)에서 예제 팔로 물건을 집고 놓는 과정을 설명합니다.
   - [원고 21.7절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/21-desk-tidy-robot.md#217-평가-여러-판으로-재기)은 시뮬레이션을 20회 실행해 블록 80개를 모두 정리했다고 적고 있습니다.
 
 ## 역할

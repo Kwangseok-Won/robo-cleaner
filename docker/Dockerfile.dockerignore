@@ -16,6 +16,9 @@
 !scripts/find_blocks.py
 !scripts/compare_views.py
 !scripts/pick_by_camera.py
+!scripts/pick_place.py
+!scenes/pick_place.xml
+!tests/integration/test_pick_place.py
 !scripts/check_camera.py
 !scripts/draw_photos.py
 !scripts/render_scene.py
