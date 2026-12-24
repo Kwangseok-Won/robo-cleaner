@@ -104,6 +104,8 @@ def plan(
     closed=CLOSED,
     shift=0.005,
     lift=0.48,
+    place_z=0.431,
+    place_yaw=-np.pi / 2,
 ):
     """Joint targets that move a 40 mm high block. The jaws close along yaw.
 
@@ -117,7 +119,7 @@ def plan(
         return waypoint(model, [x, y, z], yaw, gap)
 
     def place(z, gap):
-        return waypoint(model, [*goal, z], -np.pi / 2, gap)
+        return waypoint(model, [*goal, z], place_yaw, gap)
 
     return [
         ("approach", 1.0, pick(lift, opened)),
@@ -126,8 +128,8 @@ def plan(
         ("hold", 0.1, pick(0.42, closed)),
         ("lift", 0.6, pick(lift, closed)),
         ("carry", 1.2, place(lift, closed)),
-        ("lower", 0.6, place(0.431, closed)),
-        ("release", 0.3, place(0.431, opened)),
+        ("lower", 0.6, place(place_z, closed)),
+        ("release", 0.3, place(place_z, opened)),
         ("retreat", 0.5, place(lift, opened)),
         ("settle", 0.5, place(lift, opened)),
     ]
@@ -148,6 +150,18 @@ def touching(model, data, name=BLOCK):
             bodies.add(model.body(model.geom_bodyid[other]).name)
             geoms.add(model.geom(other).name)
     return bodies, geoms
+
+
+def drive_stage(model, data, duration, goal, steps):
+    """Interpolate joint commands. Yield after each physics step, before mj_forward."""
+    start = data.ctrl.copy()
+    cycles = round(duration / PERIOD)
+    for cycle in range(1, cycles + 1):
+        u = cycle / cycles
+        data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
+        for _ in range(steps):
+            mj.mj_step(model, data)
+            yield
 
 
 def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
@@ -206,38 +220,32 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
     peak_axes = []
     peak_stage = None
     for stage, duration, goal in targets:
-        start = data.ctrl.copy()
-        cycles = round(duration / PERIOD)
-        for cycle in range(1, cycles + 1):
-            u = cycle / cycles
-            data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
-            for _ in range(steps):
-                mj.mj_step(model, data)
-                # With implicitfast, read the applied torques before mj_forward
-                # recomputes them for the next state.
-                saturated = np.any(data.actuator_force[:, None] == limits, axis=1)
-                count = int(saturated.sum())
-                simultaneous[count] += 1
-                if count > len(peak_axes):
-                    peak_stage = stage
-                    peak_axes = [
-                        model.actuator(i).name for i in np.flatnonzero(saturated)
-                    ]
-                peak_speed = np.maximum(peak_speed, np.abs(data.qvel[: model.nu]))
-                mj.mj_forward(model, data)
-                if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < DESK_TOP:
-                    raise RuntimeError(
-                        f"Workspace violation or fall at {data.time:.3f} s"
-                    )
-                max_r = max(max_r, np.linalg.norm(tip[:2] - PAN))
-                min_z = min(min_z, tip[2])
-                if stage == "carry":
-                    bodies, _ = touching(model, data, name)
-                    if not JAWS.issubset(bodies):
-                        raise RuntimeError(f"Lost jaw contact at {data.time:.3f} s")
-                    held += 1
-                    bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
-                    clearance = min(clearance, bottom - wall_top)
+        for _ in drive_stage(model, data, duration, goal, steps):
+            # With implicitfast, read the applied torques before mj_forward
+            # recomputes them for the next state.
+            saturated = np.any(data.actuator_force[:, None] == limits, axis=1)
+            count = int(saturated.sum())
+            simultaneous[count] += 1
+            if count > len(peak_axes):
+                peak_stage = stage
+                peak_axes = [
+                    model.actuator(i).name for i in np.flatnonzero(saturated)
+                ]
+            peak_speed = np.maximum(peak_speed, np.abs(data.qvel[: model.nu]))
+            mj.mj_forward(model, data)
+            if not in_workspace(tip) or np.min(data.xpos[blocks, 2]) < DESK_TOP:
+                raise RuntimeError(
+                    f"Workspace violation or fall at {data.time:.3f} s"
+                )
+            max_r = max(max_r, np.linalg.norm(tip[:2] - PAN))
+            min_z = min(min_z, tip[2])
+            if stage == "carry":
+                bodies, _ = touching(model, data, name)
+                if not JAWS.issubset(bodies):
+                    raise RuntimeError(f"Lost jaw contact at {data.time:.3f} s")
+                held += 1
+                bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
+                clearance = min(clearance, bottom - wall_top)
         if stage == "lift" and single is not None:
             bottom = block.xpos[2] - abs(block.xmat.reshape(3, 3)[2]) @ size
             if bottom - DESK_TOP < single["lift_min_m"]:
