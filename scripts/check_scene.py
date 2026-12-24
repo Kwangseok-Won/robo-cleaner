@@ -56,7 +56,6 @@ BLOCK_MASS_KG = 0.1
 EXPECTED_ACTUATORS = 6
 SETTLE_S = 1.0
 MAX_DRIFT_M = 0.001
-DESK_TOP_Z = 0.40
 BIN_INNER_HALF_M = 0.055
 EXPECTED_BINS = ("bin_red", "bin_green")  # the bins the tidying rule of R-01 names
 OPTION_FIELDS = (
@@ -209,7 +208,10 @@ def check_state(
             f"{name}: gripper frame {frame} m moved {frame_mm:.3f} mm",
         ),
         (not other, f"{name}: contacts other than block on desk: {other or 'none'}"),
-        (lowest > DESK_TOP_Z, f"{name}: lowest block centre at z = {lowest:.3f} m"),
+        (
+            lowest > model.geom_pos[desk, 2] + model.geom_size[desk, 2],
+            f"{name}: lowest block centre at z = {lowest:.3f} m",
+        ),
     ]
 
 

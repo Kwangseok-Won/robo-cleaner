@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.8 · 관련 R-01–R-07
+04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.9 · 관련 R-01–R-07
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -36,7 +36,8 @@
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 색 분류와 별도로 실행 |
 | 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
-| 숫자: 작업 영역, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 책상 윗면의 높이, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
+| [공통 탁자와 바닥](scene.md#공통-탁자) | [scenes/table.xml](../scenes/table.xml) | 있음. [실험 코드](../scripts/pick_poc.py)가 모델에서 상판 경계와 윗면 높이를 구함 |
+| 숫자: 회전축 위치와 반경 제한, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 인식용 책상 윗면의 월드 좌표 z, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
 | 상태 머신의 시작점 | [`src/robo_cleaner/run.py`](../src/robo_cleaner/run.py) | 틀만 있음 |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
@@ -94,7 +95,8 @@
 | 성공과 실패가 이상하게 나옵니다 | 기록 | `logging/judge.py`, `logging/episode_judge.py` → 설정의 `[logging]`, `episode_limit_s` |
 | 속도, 거리, 시간을 바꾸고 싶습니다 | | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)과 그 줄에 적힌 문서.<br />코드는 고치지 않습니다 |
 | 로봇의 치수나 관절이 다릅니다 | | [`models/robotstudio_so101/so101.xml`](../models/robotstudio_so101/so101.xml) |
-| Scene v0의 책상, 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
+| 탁자 크기를 바꾸고 싶습니다 | | [table.xml](../scenes/table.xml)의 중심과 반크기를 [계산식](scene.md#공통-탁자)에 맞춥니다. |
+| Scene v0의 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
 | 실물 로봇으로 옮깁니다 | 연결 | `io/`만 바꿉니다 |
 | 어디서 시작되는지 찾습니다 | | [`pyproject.toml`](../pyproject.toml)의 `[project.scripts]` → `run.py`의 `main()` |
 | 함수가 할 일과 맞는 기준을 찾습니다 | | `docs/spec/<모듈>.md`와 `tests/` |
@@ -114,10 +116,11 @@
 
 - 동기화 도구의 테스트는 로봇의 테스트가 아니어서 `tests/` 바로 아래에 뒀습니다.
 - `docker/`, `static/`은 교안의 구조에 없지만 그대로 뒀습니다.
-- Scene v0의 `scripts/` 실험은 그때의 조건을 코드에 적어 둡니다. 설정 파일을 바꿔도 문서에 적은 결과를 다시 확인할 수 있게 하려는 것입니다. 시작 자세만은 설정의 `posture_rad`에서 읽으므로, 이 값을 바꾸면 실험을 다시 하고 문서의 결과도 고칩니다.
+- Scene v0의 `scripts/` 실험은 그때의 조건을 코드에 적어 둡니다. 설정 파일을 바꿔도 문서에 적은 결과를 다시 확인할 수 있게 하려는 것입니다. 단, 시작 자세는 `[posture_rad]`, 회전축과 반경은 `[safety]`, 상판은 `table.xml`에서 읽습니다. 이 값을 바꾸면 실험을 다시 하고 문서의 결과도 고칩니다.
 
 ## 아직 정하지 않은 것
 
+- 안전 감시 모듈은 초기화할 때 상판 경계와 윗면 높이를 받아 손끝 좌표를 검사할 계획입니다. `io/sim.py`가 모델에서 이 값을 읽어 넘기는 방법은 명세에서 정합니다.
 - `arm`은 경로를 계산할 때, `perception`은 보정할 때와 팔이 가린 곳을 계산할 때 팔의 치수와 모양을 씁니다. 둘 다 [모델에서 읽기로](architecture.md#시뮬레이션과-시간) 했습니다. `mujoco`를 `io/`에서만 쓰려면 `io/sim.py`가 이 값을 읽어 넘겨야 합니다. 세 모듈의 명세에서 정합니다.
 - 카메라 보정은 에피소드와 따로 한 번 실행합니다. 팔을 16가지 자세로 움직이고 사진과 함께 관절각을 읽어야 하므로 감지 층 혼자서는 할 수 없습니다. 실행하는 명령, 팔을 움직이는 방법, 책상 마커의 좌표를 저장할 파일은 `perception.py`, `arm.py`, `sim.py`의 명세에서 함께 정합니다.
 - ROS 2 노드를 둘 폴더는 [W07](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 정합니다. 교안 9쪽은 실물 로봇 저장소가 여러 프로그램을 함께 띄우는 launch 파일을 `launch/`에, 모터와 센서의 드라이버를 `hardware/`에 둔다고 적습니다.

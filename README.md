@@ -9,7 +9,9 @@
 
 **[손목 회전 영상](docs/img/wrist.mp4)** · [측정 결과](docs/wrist_place.md) · [난이도 순서](docs/roadmap.md#쌓기와-회전) · [실물 준비](docs/setup.md)
 
-MuJoCo 고정 배치에서 손목 회전 11가지를 AprilTag와 ArUco로 한 번씩 확인했습니다. 22회 모두 놓은 뒤 중심 오차가 5mm 이내였습니다. 실물 검증은 남아 있습니다.
+[AM7T-106MP 탁자](docs/setup.md#am7t-106mp-배치)에서 단색 상자 과제 17가지를 AprilTag와 ArUco로 한 번씩 실행했습니다. MuJoCo에서 [34건](docs/tests.md#공통-탁자와-작업-영역)이 통과했습니다. 실물 검증은 남아 있습니다.
+
+[상판 크기](scenes/table.xml)를 바꾸면 [작업 경계](docs/scene.md#공통-탁자)를 다시 계산합니다. 팔의 최대 작업 반경은 300mm입니다.
 
 ## 처음 한 번
 
@@ -205,6 +207,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
+| 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 손목 회전 | 제자리, 수납장, 다른 상자 위 | [실험](docs/wrist_place.md) · [영상](docs/img/wrist.mp4) |
 | 굴려 쌓기 | 90°와 180° | [Scene](scenes/roll_stack.xml) · [실험](docs/roll_stack.md) · [왕복 영상](docs/img/return.mp4) |
 | 쌓기 | 같은 상자 두 개 | [Scene](scenes/stack_boxes.xml) · [실험](docs/stack_boxes.md) · [영상](docs/img/stack_boxes.mp4) |

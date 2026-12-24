@@ -207,13 +207,15 @@ def locate(image, tag):
 def move(model, data, observation, snapshot=None):
     """Plan with the arm alone, then verify the motion in the full simulation."""
     spot, yaw, goal = observation
-    steps = joint_targets(arm_model(READY), spot, yaw, goal, "wider")
+    workspace = check_workspace(model, data)
+    steps = joint_targets(
+        arm_model(READY), spot, yaw, goal, "wider", workspace=workspace
+    )
     print(
         f"Box {spot.round(5)} m, yaw {np.rad2deg(yaw):.2f} deg, bin {goal.round(5)} m"
     )
     if sum(duration for _, duration, _ in steps) > CONFIG["episode_limit_s"]:
         raise ValueError("Planned episode too long")
-    check_workspace(model, data)
     execute(model, data, steps, "box", single=TASK, snapshot=snapshot)
 
 

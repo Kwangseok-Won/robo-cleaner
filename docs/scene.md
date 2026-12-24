@@ -1,6 +1,28 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.18 · 파일 scenes/roll_stack.xml, scenes/stack_boxes.xml, scenes/pick_place.xml, scenes/desk_v0.xml
+D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.19
+
+## 공통 탁자
+
+모든 Scene은 [table.xml](../scenes/table.xml)의 상판(`desk`)과 바닥(`floor`)을 불러옵니다.
+[AM7T-106MP](setup.md#am7t-106mp-배치)의 가로는 y축 1,000mm, 깊이는 x축 600mm입니다. 상판 두께는 23mm입니다.
+
+| 기준 | 월드 좌표(m) |
+| --- | --- |
+| 바닥 → 상판 윗면 | z = −0.320 → 0.400 (바닥에서 720mm) |
+| 상판 중심 `pos` | (0.200, 0, 0.3885) |
+| 상판 반크기 `size` | (0.300, 0.500, 0.0115) |
+| 가까운 변 → 먼 변 | x = −0.100 → 0.500 |
+| 오른쪽 변 → 왼쪽 변 | y = −0.500 → 0.500 |
+
+**다른 크기의 탁자**를 쓸 때도 받침 원점을 가까운 변에서 100mm 안쪽, 가로 중앙에 둘 수 있습니다.
+가로 W, 깊이 D를 m로 바꾼 뒤 `desk`의 x·y 중심을 `(D/2 − 0.100, 0)`, 반크기를 `(D/2, W/2)`로 정합니다.
+높이 H, 상판 두께 T도 m로 씁니다. 바닥은 z = 0.400 − H, 상판의 z 중심은 0.400 − T/2, 반두께는 T/2로 두면 윗면이 z = 0.400m에 유지됩니다.
+
+[작업 영역 검사](../scripts/pick_poc.py)는 월드에 고정하고 회전하지 않은 직육면체 상판만 받습니다. 모델마다 네 변과 윗면 높이를 계산합니다. 회전축이 상판 밖이면 멈춥니다. [R-05](requirements.md)의 반경 제한은 그대로입니다.
+탁자가 작아지면 마커·상자·수납장과 받침이 여전히 상판 위에 있는지, 카메라에 들어오는지 다시 확인합니다. 배치는 자동으로 옮기지 않습니다.
+
+## 실험별 배치
 
 | 실험 | Scene | 구성 |
 | --- | --- | --- |
@@ -19,7 +41,9 @@ D07 · Scene 구성표 · 10일차 개정 · 시뮬레이션 작성 · 개인 �
 
 아래 구성표와 그림, 검사 명령은 **색 분류용 Scene v0** 기준입니다. 양식은 4일차 교안 12쪽의 예시문(로봇 A)을 따랐습니다.
 
-6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 10일차에는 위 카메라를 깊이가 없는 일반 카메라로 바꾸고, Scene 파일에서 로봇을 떼어 `models/`로 옮겼습니다. 고정 배치와 Scene을 그린 두 그림은 그대로입니다.
+6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 10일차에는 위 카메라를 깊이가 없는 일반 카메라로 바꾸고, Scene 파일에서 로봇을 떼어 `models/`로 옮겼습니다.
+
+수납·쌓기·손목 회전·굴리기 문서의 사진과 영상은 탁자를 바꾸기 전 기록입니다. 아래 Scene v0 그림은 AM7T-106MP로 다시 그렸습니다.
 
 Scene 파일의 길이는 m, 질량은 kg입니다.
 
@@ -34,14 +58,14 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
 | --- | --- |
 | 로봇 모델 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)(`robotstudio_so101`의 `so101.xml`).<br />관절 5개와 집게 1개입니다.<br />모델은 `models/`에 있고, Scene 파일에는 로봇을 붙일 자리 `arm_mount`만 있습니다 |
 | 작업 물체 | 각 0.1kg<br />빨강 2개: 6 × 4 × 4cm<br />초록 2개: 5 × 3.5 × 5cm<br />파랑 1개: 5 × 5 × 3cm<br /> 빨강과 초록은 정리할 물건이고,<br />파랑은 정리 규칙에 없는 물건입니다 |
-| 고정물 | 책상(윗면 높이 0.40m, 90 × 100cm)<br />정리 수납장 2개(안쪽 11 × 11cm, 벽 높이 3cm, 바닥판 두께 0.5cm, 빨강용과 초록용) |
+| 고정물 | [공통 탁자](#공통-탁자)(가로 100 × 깊이 60cm, 윗면 z = 0.40m)<br />정리 수납장 2개(안쪽 11 × 11cm, 벽 높이 3cm, 바닥판 두께 0.5cm, 빨강용과 초록용) |
 | 센서 | 위 카메라 `top`(일반 컬러, 책상을 수직으로 내려다봄)<br />손목 카메라 `wrist_cam`(모델의 것, 쓸지 정하지 않음)<br />관절의 각도와 속도<br />구동기의 토크(torque).<br />손가락 접촉 센서는 없습니다 |
 | 무작위로 바꿀 값 | 블록의 위치와 방향(-90부터 90도까지)<br />위치의 구간은 회전축에서 0.130–0.225m<br />앞에서 좌우 50도 안,<br />블록 중심끼리 100mm 이상,<br />수납장 외곽을 포함한 직사각형에서 블록 중심까지 37mm 이상입니다(잠정) |
 | 플랫폼 결정 | [MuJoCo Menagerie의 SO-101](https://live.mujoco.org/?model=github:google-deepmind/mujoco_menagerie/main/robotstudio_so101/scene.xml)로 정했습니다 |
 
 수납장은 위가 열린 낮은 상자입니다. Scene 파일과 코드에서는 `bin_red`, `bin_green`이라는 이름입니다.
 
-10일차의 [카메라 실험](vision.md)은 이 조건으로 블록을 무작위로 놓습니다. 에피소드를 시작할 때 쓸 무작위 배치(`io/sim.py`의 `reset`)는 아직 구현하지 않았습니다. [기구 설계](mechanism.md)에 배치 조건의 근거와 손목 각도에 따른 한계를 적었습니다.
+10일차의 [카메라 실험](vision.md)은 이 조건으로 블록을 무작위로 놓습니다. 카드로 카메라를 보정할 때만 [블록 중심을 먼 변에서 50mm 안쪽](../scripts/find_blocks.py)에 둡니다(AM7T-106MP에서 x = 0.450m). 에피소드를 시작할 때 쓸 무작위 배치(`io/sim.py`의 `reset`)는 아직 구현하지 않았습니다. [기구 설계](mechanism.md)에 배치 조건의 근거와 손목 각도에 따른 한계를 적었습니다.
 
 ## 구동과 촬영 조건
 
@@ -59,11 +83,12 @@ Scene 파일의 길이는 m, 질량은 kg입니다.
 | 무엇 | 어디 |
 | --- | --- |
 | 로봇의 모양, 관절, 구동기 | [`models/robotstudio_so101/`](../models/README.md) |
-| 책상, 블록, 수납장, 카메라와 `arm_mount` | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) |
+| 탁자·바닥 | [`scenes/table.xml`](../scenes/table.xml) |
+| 블록, 수납장, 카메라와 `arm_mount` | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)에서 공통 탁자를 포함합니다 |
 | 시작 자세 `standby`와 `ready`의 관절각 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)의 `posture_rad` |
-| 셋을 합치는 `load_model()` | [`src/robo_cleaner/io/sim.py`](../src/robo_cleaner/io/sim.py), [명세](spec/sim.md) |
+| 로봇과 Scene을 합치는 `load_model()` | [`src/robo_cleaner/io/sim.py`](../src/robo_cleaner/io/sim.py), [명세](spec/sim.md) |
 
-- 검사와 실험은 모두 `io/sim.py`로 로봇과 Scene을 합쳐 씁니다. Scene 파일만 열면 로봇이 없는 책상이 나옵니다.
+- 검사와 실험은 모두 `io/sim.py`로 로봇과 Scene을 합쳐 씁니다. 실험별 XML만 열면 로봇이 없는 책상이 나옵니다. `table.xml`은 여기에 포함하는 파일입니다.
 - `arm_mount`는 Scene 파일에서 다른 물체(`body`)보다 먼저 적습니다. 그래야 모든 관절의 값을 담은 배열 `qpos`에서 팔의 관절 여섯 개가 맨 앞에 옵니다.
 - 전에 받아 둔 `.menagerie/` 폴더는 이제 쓰지 않습니다. 지워도 됩니다.
 

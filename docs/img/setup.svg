@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="508" viewBox="0 0 1100 508" role="img" aria-labelledby="title desc" lang="ko">
   <title id="title">위 카메라의 시야와 마커를 붙일 높이</title>
-  <desc id="desc">카메라를 상판에서 650mm 위에 수직으로 고정합니다. 세로 화각 50도에서 보이는 상판의 폭은 약 606mm입니다. 마커는 상자 윗면과 수납장 안쪽 바닥 중앙에 붙입니다. 상판에서 각각 40mm, 5mm 높이입니다.</desc>
+  <desc id="desc">카메라를 상판에서 650mm 위에 수직으로 고정합니다. AM7T-106MP에서 렌즈 높이는 바닥 기준 1,370mm입니다. 세로 화각 50도에서 보이는 상판의 폭은 약 606mm입니다. 마커는 상자 윗면과 수납장 안쪽 바닥 중앙에 붙입니다. 상판에서 각각 40mm, 5mm 높이입니다.</desc>
   <defs>
     <style>
       text { font-family:"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; font-size:18px; fill:#193b40 }
@@ -17,7 +17,7 @@
   </defs>
   <rect width="1100" height="508" fill="#fff"/>
   <path d="M510 22V486" stroke="#cedce1" stroke-width="2"/>
-  <text class="title" x="28" y="44">카메라를 옆에서 보면</text>
+  <text class="title" x="28" y="44">카메라 시야와 탁자 가로폭</text>
   <text class="title" x="540" y="44">마커를 붙일 면</text>
 
   <!-- A vertical section of the 50-degree field of view. -->
@@ -29,11 +29,12 @@
   <rect x="228" y="104" width="42" height="11" fill="#07797a"/>
   <path d="M295 115H425M420 115V405M415 405H425" class="measure"/>
   <text class="center label" x="452" y="263" transform="rotate(-90 452 263)">상판에서 650mm</text>
+  <text class="note" x="28" y="101">바닥에서 1,370mm</text>
   <rect x="221" y="180" width="56" height="31" rx="6" fill="#fff"/>
   <text class="center label" x="249" y="202">50°</text>
   <path d="M267 405V387H249" class="measure"/>
   <text class="label" x="277" y="390">90°</text>
-  <rect x="62" y="405" width="340" height="12" fill="#cbd7dc"/>
+  <rect x="26" y="405" width="446" height="10" fill="#cbd7dc"/>
   <path d="M114 427V442M384 427V442M114 435H384" class="measure"/>
   <text class="center label" x="249" y="467">화면 위에서 아래까지 약 606mm</text>
 

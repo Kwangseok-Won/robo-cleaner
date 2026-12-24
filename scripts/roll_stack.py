@@ -12,7 +12,7 @@ import numpy as np
 import pick_place as pick
 import stack_boxes as stack
 from pick_by_camera import READY
-from pick_poc import JAWS, PERIOD, TIP, drive_stage, in_workspace, touching, waypoint
+from pick_poc import JAWS, PERIOD, TIP, check_workspace, drive_stage, touching, waypoint
 
 from robo_cleaner.config import ROOT
 from robo_cleaner.io.sim import load_spec
@@ -51,7 +51,7 @@ def check_pose(model, data, angle):
     return error
 
 
-def roll_path(arm, spot, yaw, *, direction=1, first=True):
+def roll_path(arm, spot, yaw, *, workspace, direction=1, first=True):
     """Push across the short side, reversing the push for a return roll."""
     long_axis = np.array([np.cos(yaw), np.sin(yaw)])
     short_axis = np.array([-np.sin(yaw), np.cos(yaw)])
@@ -59,13 +59,23 @@ def roll_path(arm, spot, yaw, *, direction=1, first=True):
 
     def tip(side, height):
         xy = origin + direction * ROLL[side] * short_axis
-        return waypoint(arm, [*xy, pick.DESK + ROLL[height]], yaw, ROLL["jaw_gap_rad"])
+        return waypoint(
+            arm,
+            [*xy, pick.DESK + ROLL[height]],
+            yaw,
+            ROLL["jaw_gap_rad"],
+            workspace=workspace,
+        )
 
     # A quarter turn shifts the centre by one side length without slip.
     # This estimate only clears the camera view. Measure again before moving.
     view_xy = origin + (ROLL["scan_offset_m"] - direction * stack.SIZE[1]) * short_axis
     view = waypoint(
-        arm, [*view_xy, pick.DESK + ROLL["hover_m"]], yaw, ROLL["jaw_gap_rad"]
+        arm,
+        [*view_xy, pick.DESK + ROLL["hover_m"]],
+        yaw,
+        ROLL["jaw_gap_rad"],
+        workspace=workspace,
     )
     path = [
         ("align", ROLL["align_s"], tip("approach_m", "hover_m")),
@@ -152,6 +162,7 @@ def run(
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
     mj.mj_forward(model, data)
+    workspace = check_workspace(model, data)
     arm = pick.arm_model(READY)
     dt = model.opt.timestep
     steps = round(PERIOD / dt)
@@ -171,9 +182,9 @@ def run(
     def monitor(stage):
         if data.time > pick.CONFIG["episode_limit_s"]:
             raise RuntimeError("Episode timed out")
-        if not in_workspace(data.site(TIP).xpos):
+        if not workspace.contains(data.site(TIP).xpos):
             raise RuntimeError("Workspace violation")
-        if min(data.geom(name).xpos[2] for name in ("box", "support")) < pick.DESK:
+        if min(data.geom(name).xpos[2] for name in ("box", "support")) < workspace.top:
             raise RuntimeError("Box fell off the desk")
         if (
             np.linalg.norm(data.geom("support").xpos[:2] - support)
@@ -220,7 +231,11 @@ def run(
             direction = 1 if target > current else -1
             next_mark = current + direction * 15
             path = roll_path(
-                arm, *observation[:2], direction=direction, first=current == 0
+                arm,
+                *observation[:2],
+                direction=direction,
+                first=current == 0,
+                workspace=workspace,
             )
             for stage, duration, q in path:
                 for _ in drive_stage(model, data, duration, q, steps):

@@ -327,15 +327,17 @@ class World:
         bins = np.array([[0.07, -0.17], [0.07, 0.17]])
         bins += rng.uniform(-0.015, 0.015, (2, 2)) * moved
         layout = random_layout(rng, bins)
-        if card:  # the blocks wait at the far end of the desk, out of reach
-            layout = {n: (0.70, 0.15 * i - 0.30, 0) for i, n in enumerate(BLOCKS)}
+        spec = scene_file().copy()
+        if card:  # Park all blocks just inside the far edge for calibration.
+            desk = spec.geom("desk")
+            x = desk.pos[0] + desk.size[0] - 0.05
+            layout = {n: (x, 0.15 * i - 0.30, 0) for i, n in enumerate(BLOCKS)}
         spots = [[-0.05, -0.19], [-0.05, 0.19], [0.35, -0.19], [0.35, 0.19]]
         spots += rng.uniform(-0.01, 0.01, (4, 2))
         turns = np.deg2rad(rng.uniform(-10, 10, 4))
         shift = shift + rng.uniform(-0.01, 0.01, 3) * bump
         tilt = tilt + np.deg2rad(rng.uniform(-1, 1, 3)) * bump
         self.rng = np.random.default_rng([seed, card])
-        spec = scene_file().copy()
         plan, quat, camera = planned_camera(), np.zeros(4), spec.camera(VIEW)
         axes = cv2.Rodrigues(tilt)[0] @ plan[:3, :3] @ np.diag([1, -1, -1])
         mj.mju_mat2Quat(quat, axes.ravel())

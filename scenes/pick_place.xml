@@ -29,8 +29,8 @@
     <camera name="top" pos="0.12 0 1.05" fovy="50"/>
     <camera name="overview" pos="0.74 0.26 0.9" xyaxes="-0.376 0.926 0.000 -0.514 -0.209 0.832" fovy="45"/>
 
-    <geom name="floor" type="plane" size="2 2 0.1" material="floor_material"/>
-    <geom name="desk" type="box" pos="0.35 0 0.2" size="0.45 0.5 0.2" rgba="0.75 0.6 0.45 1"/>
+    <include file="table.xml"/>
+
 
     <!-- The arm goes here. The origin of its base sits on the desk top, as it sits on the floor in
          the model's own scene.xml. The pan axis is 0.0388 in front of that origin.

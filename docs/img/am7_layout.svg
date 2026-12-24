@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 1680 1188" role="img" aria-labelledby="title desc" lang="ko">
+<title id="title">AM7T-106MP 위 로봇팔과 단색 상자 배치</title>
+<desc id="desc">가로 1,000mm, 깊이 600mm. 로봇 뒤에 서서 가까운 왼쪽 모서리부터 오른쪽과 맞은편으로 잽니다. 받침은 500, 100mm 지점입니다. 렌즈 바로 아래는 500, 220mm입니다.</desc>
+<g font-family="Noto Sans, Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+<rect x="0" y="0" width="1680" height="1188" fill="#ffffff"/>
+<rect x="0" y="0" width="1680" height="11" fill="#006f6b"/>
+<text x="66" y="65" text-anchor="start" font-size="21" font-weight="700" fill="#006f6b" letter-spacing="1.5">ROBO-CLEANER     /     SO-101</text>
+<text x="1614" y="65" text-anchor="end" font-size="20" font-weight="700" fill="#4b6373" letter-spacing="1.4">AM7T-106MP</text>
+<text x="64" y="136" text-anchor="start" font-size="49" font-weight="700" fill="#142f41" letter-spacing="-1">회의용 탁자 위 로봇팔 배치도</text>
+<text x="66" y="185" text-anchor="start" font-size="24" font-weight="400" fill="#4b6373">아모스아인스가구 AM7T-106MP    /    가로 1,000 × 깊이 600 × 높이 720 mm    /    상판 두께 23 mm · 파티클보드</text>
+<path d="M65,211 L1615,211" stroke="#142f41" stroke-width="2.5" fill="none"/>
+<path d="M125,313 L125,258" stroke="#4b6373" stroke-width="1.35" fill="none"/>
+<path d="M1125,313 L1125,258" stroke="#4b6373" stroke-width="1.35" fill="none"/>
+<path d="M625.0,266 L125,266" stroke="#4b6373" stroke-width="1.7" fill="none"/>
+<path d="M125,266 l12.0,5.400 l-1.323e-15,-10.8 Z" fill="#4b6373"/>
+<path d="M625.0,266 L1125,266" stroke="#4b6373" stroke-width="1.7" fill="none"/>
+<path d="M1125,266 l-12.0,-5.4 l-0.0,10.8 Z" fill="#4b6373"/>
+<text x="625.0" y="256" text-anchor="middle" font-size="23" font-weight="700" fill="#4b6373">1,000 mm</text>
+<path d="M125,313 L73,313" stroke="#4b6373" stroke-width="1.35" fill="none"/>
+<path d="M125,913 L73,913" stroke="#4b6373" stroke-width="1.35" fill="none"/>
+<path d="M81,613.0 L81,313" stroke="#4b6373" stroke-width="1.7" fill="none"/>
+<path d="M81,313 l-5.400,12.0 l10.8,6.613e-16 Z" fill="#4b6373"/>
+<path d="M81,613.0 L81,913" stroke="#4b6373" stroke-width="1.7" fill="none"/>
+<path d="M81,913 l5.400,-12.0 l-10.8,6.613e-16 Z" fill="#4b6373"/>
+<text x="70" y="613.0" text-anchor="middle" font-size="22" font-weight="700" fill="#4b6373" transform="rotate(-90 70 613.0)">600 mm</text>
+<rect x="125" y="313" width="1000" height="600" fill="#f5f4ee"/>
+<rect x="321.900" y="313" width="606.200" height="600" fill="#e0f3ef"/>
+<path d="M225,913 L225,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M325,913 L325,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M425,913 L425,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M525,913 L525,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M625,913 L625,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M725,913 L725,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M825,913 L825,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M925,913 L925,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M1025,913 L1025,313" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M125,813 L1125,813" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M125,713 L1125,713" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M125,613 L1125,613" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M125,513 L1125,513" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M125,413 L1125,413" stroke="#c8d8d7" stroke-width="1.1" stroke-dasharray="5 5" fill="none"/>
+<path d="M321.900,913 L321.900,313" stroke="#0c8f83" stroke-width="2.3" stroke-dasharray="9 6" fill="none"/>
+<path d="M928.100,913 L928.100,313" stroke="#0c8f83" stroke-width="2.3" stroke-dasharray="9 6" fill="none"/>
+<text x="223" y="370" text-anchor="middle" font-size="21" font-weight="500" fill="#4b6373">화면 밖</text>
+<text x="223" y="410" text-anchor="middle" font-size="22" font-weight="700" fill="#4b6373">약 197</text>
+<text x="1027" y="370" text-anchor="middle" font-size="21" font-weight="500" fill="#4b6373">화면 밖</text>
+<text x="1027" y="410" text-anchor="middle" font-size="22" font-weight="700" fill="#4b6373">약 197</text>
+<path d="M505,366 L322,366" stroke="#006f6b" stroke-width="1.9" fill="none"/>
+<path d="M322,366 l12.0,5.400 l-1.323e-15,-10.8 Z" fill="#006f6b"/>
+<path d="M745,366 L928,366" stroke="#006f6b" stroke-width="1.9" fill="none"/>
+<path d="M928,366 l-12.0,-5.4 l-0.0,10.8 Z" fill="#006f6b"/>
+<text x="625" y="373" text-anchor="middle" font-size="23" font-weight="700" fill="#006f6b">카메라 시야 약 606</text>
+<rect x="125" y="313" width="1000" height="600" fill="none" stroke="#142f41" stroke-width="3"/>
+<path d="M225,913 L225,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="225" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">100</text>
+<path d="M325,913 L325,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="325" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">200</text>
+<path d="M425,913 L425,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="425" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">300</text>
+<path d="M525,913 L525,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="525" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">400</text>
+<path d="M625,913 L625,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="625" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">500</text>
+<path d="M725,913 L725,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="725" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">600</text>
+<path d="M825,913 L825,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="825" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">700</text>
+<path d="M925,913 L925,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="925" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">800</text>
+<path d="M1025,913 L1025,921" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1025" y="947" text-anchor="middle" font-size="18" font-weight="500" fill="#4b6373">900</text>
+<path d="M1125,813 L1132,813" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1138" y="820" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">100</text>
+<path d="M1125,713 L1132,713" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1138" y="720" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">200</text>
+<path d="M1125,613 L1132,613" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1138" y="620" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">300</text>
+<path d="M1125,513 L1132,513" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1138" y="520" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">400</text>
+<path d="M1125,413 L1132,413" stroke="#4b6373" stroke-width="1.5" fill="none"/>
+<text x="1138" y="420" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">500</text>
+<circle cx="125" cy="913" r="6" fill="#142f41"/>
+<text x="118" y="945" text-anchor="middle" font-size="18" font-weight="700" fill="#142f41">0</text>
+<path d="M125,913 L232,913" stroke="#142f41" stroke-width="3" fill="none"/>
+<path d="M232,913 l-14.0,-6.3 l-0.0,12.6 Z" fill="#142f41"/>
+<path d="M125,913 L125,811" stroke="#142f41" stroke-width="3" fill="none"/>
+<path d="M125,811 l-6.300,14.0 l12.6,7.715e-16 Z" fill="#142f41"/>
+<text x="237" y="900" text-anchor="start" font-size="20" font-weight="700" fill="#142f41">U</text>
+<text x="137" y="822" text-anchor="start" font-size="20" font-weight="700" fill="#142f41">V</text>
+<path d="M625,913 L625,446" stroke="#006f6b" stroke-width="1.6" stroke-dasharray="7 5" fill="none"/>
+<rect x="353" y="831" width="64" height="64" fill="#ffffff" stroke="#006f6b" stroke-width="1.8"/>
+<circle cx="385" cy="863" r="20" fill="#006f6b"/>
+<text x="385" y="871" text-anchor="middle" font-size="23" font-weight="700" fill="#ffffff">1</text>
+<rect x="353" y="466" width="64" height="64" fill="#ffffff" stroke="#006f6b" stroke-width="1.8"/>
+<circle cx="385" cy="498" r="20" fill="#006f6b"/>
+<text x="385" y="506" text-anchor="middle" font-size="23" font-weight="700" fill="#ffffff">2</text>
+<rect x="833" y="466" width="64" height="64" fill="#ffffff" stroke="#006f6b" stroke-width="1.8"/>
+<circle cx="865" cy="498" r="20" fill="#006f6b"/>
+<text x="865" y="506" text-anchor="middle" font-size="23" font-weight="700" fill="#ffffff">3</text>
+<rect x="833" y="831" width="64" height="64" fill="#ffffff" stroke="#006f6b" stroke-width="1.8"/>
+<circle cx="865" cy="863" r="20" fill="#006f6b"/>
+<text x="865" y="871" text-anchor="middle" font-size="23" font-weight="700" fill="#ffffff">4</text>
+<path transform="translate(625,813)" d="M-32.2,-64.2 -55.4,-24.4 -55.4,-14.4 -43.2,6.6 -43.0,21.2 -41.4,22.4 42.0,22.2 43.2,20.6 43.2,6.6 55.4,-14.4 55.4,-24.4 32.8,-63.6 31.2,-64.6 23.6,-64.4 10.6,-42.6 10.4,-21.0 9.2,-19.4 6.8,-21.8 2.4,-24.2 -2.4,-24.2 -6.8,-21.8 -9.2,-19.4 -10.0,-20.0 -10.4,-21.0 -10.6,-42.6 -22.8,-63.6 -24.2,-64.6 -31.2,-64.6Z" fill="#ffcd76" stroke="#ac4d16" stroke-width="2"/>
+<circle cx="625" cy="813" r="6" fill="#ffffff" stroke="#142f41" stroke-width="2"/>
+<path d="M612,813 L638,813" stroke="#142f41" stroke-width="1.6" fill="none"/>
+<path d="M625,800 L625,826" stroke="#142f41" stroke-width="1.6" fill="none"/>
+<circle cx="625" cy="774.165" r="5" fill="#142f41"/>
+<polyline points="625,813 532,797 454,797" fill="none" stroke="#ac4d16" stroke-width="1.8"/>
+<circle cx="625" cy="813" r="3.5" fill="#ac4d16"/>
+<text x="446" y="804" text-anchor="end" font-size="21" font-weight="700" fill="#ac4d16">받침 원점</text>
+<path d="M638,813 L728,813" stroke="#ac4d16" stroke-width="1.35" fill="none"/>
+<path d="M638,913 L728,913" stroke="#ac4d16" stroke-width="1.35" fill="none"/>
+<path d="M720,863.0 L720,813" stroke="#ac4d16" stroke-width="1.7" fill="none"/>
+<path d="M720,813 l-5.400,12.0 l10.8,6.613e-16 Z" fill="#ac4d16"/>
+<path d="M720,863.0 L720,913" stroke="#ac4d16" stroke-width="1.7" fill="none"/>
+<path d="M720,913 l5.400,-12.0 l-10.8,6.613e-16 Z" fill="#ac4d16"/>
+<text x="709" y="863.0" text-anchor="middle" font-size="22" font-weight="700" fill="#ac4d16" transform="rotate(-90 709 863.0)">100</text>
+<polyline points="625,774.165 555,724 497,724" fill="none" stroke="#4b6373" stroke-width="1.8"/>
+<circle cx="625" cy="774.165" r="3.5" fill="#4b6373"/>
+<text x="489" y="731" text-anchor="end" font-size="21" font-weight="700" fill="#4b6373">회전축</text>
+<circle cx="625" cy="693" r="13" fill="#ffffff" stroke="#006f6b" stroke-width="2.5"/>
+<circle cx="625" cy="693" r="4" fill="#006f6b"/>
+<path d="M606,693 L644,693" stroke="#006f6b" stroke-width="1.6" fill="none"/>
+<path d="M625,674 L625,712" stroke="#006f6b" stroke-width="1.6" fill="none"/>
+<polyline points="613,693 539,659 409,659" fill="none" stroke="#006f6b" stroke-width="1.8"/>
+<circle cx="613" cy="693" r="3.5" fill="#006f6b"/>
+<text x="402" y="666" text-anchor="end" font-size="21" font-weight="700" fill="#006f6b">렌즈 수직 아래</text>
+<rect x="735" y="683" width="120" height="120" fill="#90a8b6" stroke="#142f41" stroke-width="2"/>
+<rect x="740" y="688" width="110" height="110" fill="#ffffff" stroke="#142f41" stroke-width="1.6"/>
+<circle cx="795" cy="743" r="17" fill="#142f41"/>
+<text x="795" y="750" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">6</text>
+<polyline points="855,743 925,743 953,743" fill="none" stroke="#142f41" stroke-width="1.8"/>
+<circle cx="855" cy="743" r="3.5" fill="#142f41"/>
+<text x="960" y="750" text-anchor="start" font-size="21" font-weight="700" fill="#142f41">수납장 중심</text>
+<text x="961" y="778" text-anchor="start" font-size="17" font-weight="500" fill="#4b6373">외곽 120 × 120</text>
+<rect x="650" y="628" width="60" height="40" fill="#006f6b" stroke="#142f41" stroke-width="1.5" rx="2" transform="rotate(30 680 648)"/>
+<text x="680" y="655" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">5</text>
+<polyline points="690,632 754,578 818,578" fill="none" stroke="#142f41" stroke-width="1.8"/>
+<circle cx="690" cy="632" r="3.5" fill="#142f41"/>
+<text x="826" y="584" text-anchor="start" font-size="21" font-weight="700" fill="#142f41">기본 집기</text>
+<rect x="565" y="603" width="40" height="60" fill="#fff8eb" stroke="#ac4d16" stroke-width="2.4" rx="1" stroke-dasharray="6 3"/>
+<text x="585" y="640" text-anchor="middle" font-size="20" font-weight="700" fill="#ac4d16">5</text>
+<polyline points="569,615 527,579 476,579" fill="none" stroke="#ac4d16" stroke-width="1.8"/>
+<circle cx="569" cy="615" r="3.5" fill="#ac4d16"/>
+<text x="468" y="586" text-anchor="end" font-size="21" font-weight="700" fill="#ac4d16">굴리기 시작</text>
+<text x="1200" y="269" text-anchor="start" font-size="28" font-weight="700" fill="#142f41">모서리에서 잰 중심 좌표</text>
+<text x="1200" y="307" text-anchor="start" font-size="21" font-weight="400" fill="#4b6373">팔 뒤에 서서 앞을 봅니다.</text>
+<text x="1200" y="338" text-anchor="start" font-size="21" font-weight="400" fill="#4b6373">가까운 쪽 왼쪽 모서리가 (0, 0)입니다.</text>
+<rect x="1200" y="363" width="414" height="48" fill="#142f41"/>
+<text x="1213" y="395" text-anchor="start" font-size="21" font-weight="700" fill="#ffffff">위치</text>
+<text x="1510" y="395" text-anchor="end" font-size="21" font-weight="700" fill="#ffffff">U →</text>
+<text x="1595" y="395" text-anchor="end" font-size="21" font-weight="700" fill="#ffffff">V ↑</text>
+<rect x="1200" y="411" width="414" height="45" fill="#dbf2ed"/>
+<text x="1213" y="441" text-anchor="start" font-size="20" font-weight="600" fill="#142f41">받침 원점</text>
+<text x="1510" y="441" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">500</text>
+<text x="1595" y="441" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">100</text>
+<path d="M1200,456 L1614,456" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="486" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">어깨 회전축</text>
+<text x="1510" y="486" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">500</text>
+<text x="1595" y="486" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">138.8</text>
+<path d="M1200,501 L1614,501" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<rect x="1200" y="501" width="414" height="45" fill="#dbf2ed"/>
+<text x="1213" y="531" text-anchor="start" font-size="20" font-weight="600" fill="#142f41">렌즈 수직 아래</text>
+<text x="1510" y="531" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">500</text>
+<text x="1595" y="531" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">220</text>
+<path d="M1200,546 L1614,546" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="576" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">1   왼쪽 가까운 쪽</text>
+<text x="1510" y="576" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">260</text>
+<text x="1595" y="576" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">50</text>
+<path d="M1200,591 L1614,591" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="621" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">2   왼쪽 먼 쪽</text>
+<text x="1510" y="621" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">260</text>
+<text x="1595" y="621" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">415</text>
+<path d="M1200,636 L1614,636" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="666" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">3   오른쪽 먼 쪽</text>
+<text x="1510" y="666" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">740</text>
+<text x="1595" y="666" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">415</text>
+<path d="M1200,681 L1614,681" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="711" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">4   오른쪽 가까운 쪽</text>
+<text x="1510" y="711" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">740</text>
+<text x="1595" y="711" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">50</text>
+<path d="M1200,726 L1614,726" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="756" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">5   기본 집기</text>
+<text x="1510" y="756" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">555</text>
+<text x="1595" y="756" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">265</text>
+<path d="M1200,771 L1614,771" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="801" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">5   굴리기 시작</text>
+<text x="1510" y="801" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">460</text>
+<text x="1595" y="801" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">280</text>
+<path d="M1200,816 L1614,816" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1213" y="846" text-anchor="start" font-size="20" font-weight="400" fill="#142f41">6   목표 중심</text>
+<text x="1510" y="846" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">670</text>
+<text x="1595" y="846" text-anchor="end" font-size="21" font-weight="700" fill="#142f41">170</text>
+<path d="M1200,861 L1614,861" stroke="#c7d5da" stroke-width="1.3" fill="none"/>
+<text x="1200" y="904" text-anchor="start" font-size="20" font-weight="700" fill="#006f6b">U는 오른쪽, V는 먼 쪽으로 잽니다.</text>
+<text x="1200" y="936" text-anchor="start" font-size="18" font-weight="400" fill="#4b6373">프로젝트 좌표에서 U = 500 − y, V = 100 + x</text>
+<rect x="65" y="981" width="1550" height="100" fill="#f0f5f6"/>
+<text x="88" y="1020" text-anchor="start" font-size="22" font-weight="700" fill="#006f6b">배치 순서</text>
+<text x="246" y="1020" text-anchor="start" font-size="22" font-weight="500" fill="#142f41">① 받침과 렌즈 위치를 맞춥니다.     ② 기준점 1–4를 놓습니다.     ③ 5번은 실험에 맞는 한 곳만 씁니다.</text>
+<text x="245" y="1055" text-anchor="start" font-size="21" font-weight="400" fill="#4b6373">손목 회전은 기본 집기와 같은 자리에서 긴 변을 가로로 맞춥니다. 쌓기와 왕복 굴리기는 6번에 수납장 대신 아래 상자를 놓습니다.</text>
+<path d="M65,1107 L1615,1107" stroke="#142f41" stroke-width="2" fill="none"/>
+<text x="66" y="1153" text-anchor="start" font-size="19" font-weight="400" fill="#4b6373">조달청 목록정보시스템   /   물품식별번호 24850531     ·     단색 상자 기본 배치   /   로봇을 놓은 쪽이 그림 아래입니다.</text>
+<text x="1614" y="1153" text-anchor="end" font-size="19" font-weight="700" fill="#006f6b">A3 100% 출력 시 평면도 1:4    /    단위 mm</text>
+</g></svg>

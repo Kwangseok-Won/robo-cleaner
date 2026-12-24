@@ -1,6 +1,6 @@
 # D05 개발 계획과 완료 기준
 
-D05 갱신 · 10일차 개정 · PM 작성 · 개인 검토 · 상태 작성 · v0.22 · 관련 R-01 – R-07 / T-01 – T-08
+D05 갱신 · 10일차 개정 · PM 작성 · 개인 검토 · 상태 작성 · v0.23 · 관련 R-01 – R-07 / T-01 – T-08
 
 [팀 차터](charter.md) · [테스트 목록](tests.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [동작 설계](behavior.md) · [위험 목록](plan.md)
 
@@ -81,15 +81,15 @@ W01부터 W10까지는 이 프로젝트의 선행 관계를 나타냅니다.
 | [손목 회전 실험](wrist_place.md) | v0.1 | 들고 돌린 뒤 놓는 순서, 손목과 상자의 회전량, 목적지별 안착 |
 | [굴리기 실험](roll_stack.md) | v0.3 | 90°마다 윗면을 확인하고 쌓기 정렬 또는 처음 위치와 자세의 복원을 검사 |
 | [쌓기 실험](stack_boxes.md) | v0.2 | 두 상자의 정렬과 집게를 뗀 뒤의 안착 |
-| [집기 실험](pick_place.md) · [실물 준비](setup.md) | v0.1 · v0.4 | 한 상자 안착과 마커 배치 |
+| [집기 실험](pick_place.md) · [실물 준비](setup.md) | v0.1 · v0.5 | 한 상자 안착과 마커 배치 |
 | [문제 정의 D01](problem.md) · [팀 차터 D02](charter.md) | v0.11 · v0.11 | 정리 대상과 담당 역할 |
-| [요구사항 D03](requirements.md) | v0.17 | 단색 상자의 합격 기준과 Scene v0의 R·T 기록 |
-| [기능 분해](functions.md) · [개념 설계](concept.md) · [개발 환경](env.md) | v0.12 · v0.11 · v0.8 | 기능별 근거와 실행 환경 |
-| [Scene D07](scene.md) · [기구 설계](mechanism.md) | v0.18 · v0.9 | 배치, 손끝 기준점과 도달 거리 |
-| [구동](drive.md) · [센서](sensors.md) · [부품표](bom.md) | v0.9 · v0.10 · v0.8 | 관절 제한, 촬영 조건과 모델 사양 |
-| [동작](behavior.md) · [안전 D08](risk.md) | v0.12 · v0.11 | 전이표와 정지 조건 |
+| [요구사항 D03](requirements.md) | v0.18 | 단색 상자의 합격 기준과 Scene v0의 R·T 기록 |
+| [기능 분해](functions.md) · [개념 설계](concept.md) · [개발 환경](env.md) | v0.12 · v0.12 · v0.9 | 기능별 근거와 실행 환경 |
+| [Scene D07](scene.md) · [기구 설계](mechanism.md) | v0.19 · v0.9 | 배치, 손끝 기준점과 도달 거리 |
+| [구동](drive.md) · [센서](sensors.md) · [부품표](bom.md) | v0.9 · v0.11 · v0.9 | 관절 제한, 촬영 조건과 모델 사양 |
+| [동작](behavior.md) · [안전 D08](risk.md) | v0.12 · v0.12 | 전이표와 정지 조건 |
 | [시스템 구조 D06](architecture.md) · [소프트웨어 구조 D06](software.md) | v1.4 · v1.3 | 인터페이스와 함수 입출력 |
-| [테스트 목록 D04](tests.md) · [위험 목록 D05](plan.md) | v0.20 · v0.6 | 테스트 조건과 남은 위험 |
+| [테스트 목록 D04](tests.md) · [위험 목록 D05](plan.md) | v0.21 · v0.6 | 테스트 조건과 남은 위험 |
 
 **기준을 바꿀 때**는 무엇을 왜 바꿀지 PM에게 요청합니다.
 

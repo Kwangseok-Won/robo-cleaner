@@ -31,6 +31,8 @@
 !scripts/draw_photos.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
+!scenes/table.xml
+!tests/integration/test_table_workspace.py
 !tests/unit
 !docker/check.sh
 !docker/Dockerfile
