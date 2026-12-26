@@ -1,8 +1,8 @@
 # 조명과 카메라 수에 따른 수납장 선택
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D04 · R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 D04 · R-02, R-03, R-05
 
-**8번 바닥에 그림자가 생기면 7번을 고릅니다.** 모든 격자가 어두워지면 카메라가 세 대여도 멈춥니다. 빈 곳은 위에서 찾고, 다른 시점은 집을 상자의 높이를 확인하는 데 씁니다.
+**기본 배치는 Galaxy S8+ 한 대입니다.** [상판의 조준점](sensor_installation.md#탁자에-기준점-두-곳-표시하기) 위 650mm에서 수직 아래를 봅니다. 8번 바닥에 그림자가 생기면 7번을 고릅니다. 모든 격자가 어두워지면 카메라가 세 대여도 멈춥니다. 빈 곳은 위에서 찾고, 다른 시점은 집을 상자의 높이를 확인하는 데 씁니다.
 
 [수납장 세 개](multi_bin.md)에 같은 규격의 상자를 씁니다. 6번에만 상자가 있습니다. 아래 결과는 MuJoCo에서 집기 전 사진으로 경로를 정하는 단계까지 확인했습니다. 안착은 [기존 단안 실험](multi_bin.md#mujoco-결과)에서 봅니다.
 
@@ -92,13 +92,13 @@
 
 ```bash
 uv run --locked pytest -q tests/integration/test_bin_lighting.py tests/integration/test_bin_views.py
-uv run --locked python scripts/bin_views.py --views 1 --occupied 6 --tower
+uv run --locked python scripts/bin_views.py --occupied 6 --tower
 uv run --locked python scripts/bin_views.py --views 2 --occupied 6 --tower --light warm
 uv run --locked python scripts/bin_views.py --views 3 --occupied 6 --tower --out results/views
 uv run --locked python scripts/bin_views.py --views 3 --occupied 6 --tower --light dim
 ```
 
-마지막 명령은 `STOP: No empty bin`과 종료 코드 1을 기대합니다. `--tower`를 빼면 상판에서 집습니다. `--tag 4x4`는 ArUco입니다. [실험 코드](../scripts/bin_views.py)는 목적지만 제안합니다. 실제 사진 수신과 로봇 구동은 포함하지 않습니다.
+기본값은 상부 한 대입니다. 두 대와 세 대는 높이를 교차 확인할 때 지정합니다. 마지막 명령은 `STOP: No empty bin`과 종료 코드 1을 기대합니다. `--tower`를 빼면 상판에서 집습니다. `--tag 4x4`는 ArUco입니다. [실험 코드](../scripts/bin_views.py)는 목적지만 제안합니다. 실제 사진 수신과 로봇 구동은 포함하지 않습니다.
 
 ## 실물에서 확인할 순서
 

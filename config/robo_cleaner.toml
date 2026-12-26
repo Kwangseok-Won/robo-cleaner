@@ -3,11 +3,9 @@
 #
 # The documents decide these values: to change one, change its document as well.
 # "tentative" marks what the document itself calls provisional or a candidate.
-# Not here: the dimensions of the arm (they stay in so101.xml), where the blocks, the bins and the
-# camera are (the controller finds that in the picture), values tried only in the experiments
-# (scripts/pick_poc.py, scripts/pick_by_camera.py), and what docs/architecture.md lists as
-# undecided. The image size is the one exception: the final size is undecided, so its first
-# candidate stands here.
+# Arm dimensions stay in so101.xml. Fixture positions in [multi_bin] and [bin_views]
+# are for rendering and diagnostics only. The controller locates objects, bins and
+# cameras from images. The final image size remains undecided in docs/architecture.md.
 
 control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
 episode_limit_s = 120.0  # R-03. fsm.py stops there, judge.py fails an episode that took longer
@@ -223,7 +221,8 @@ sample_radius_px = 1
 [bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
 size_px = [960, 720]
 height_tolerance_m = 0.005
-# Render fixture only. Positions and aim relative to the base on the tabletop.
+# Positions and aim relative to the base on the tabletop. Start with the overhead S8+
+# at 650 mm above the surface. The other cameras are optional height checks.
 aim_m = [0.120, 0.000, 0.000]
 s8 = { fovy_deg = 53, position_m = [0.120, 0.000, 0.650] }
 s6 = { fovy_deg = 43, position_m = [0.650, 0.000, 0.620] }

@@ -22,11 +22,25 @@ def views(monkeypatch):
     return bin_views
 
 
+def test_default_overhead_s8(views):
+    """Use only the rear lens, vertically above the documented tabletop point."""
+    np.testing.assert_allclose(views.SETUP["aim_m"], [0.120, 0, 0])
+    np.testing.assert_allclose(views.SETUP["s8"]["position_m"], [0.120, 0, 0.650])
+    assert views.SETUP["s8"]["fovy_deg"] == 53
+    frames = views.capture("apriltag", True, (6,))
+    assert list(frames) == ["s8"]
+    assert frames["s8"].shape == (720, 960, 3)
+    seen, heights = views.inspect_views(frames, "apriltag", True)
+    assert heights == {}
+    assert seen.empty == (7, 8)
+    assert views.bins.plan(seen, None, True, views.default_workspace())[0] == 8
+
+
 @pytest.mark.parametrize("light", ["lamp", "cold", "warm", "dim"])
 @pytest.mark.parametrize("tag", ["apriltag", "4x4"])
 @pytest.mark.parametrize("tower, height", [(False, 0.040), (True, 0.080)])
 def test_one_to_three_views(views, tag, tower, height, light):
-    frames = views.capture(tag, tower, (6,), light=light)
+    frames = views.capture(tag, tower, (6,), views=3, light=light)
     area = views.default_workspace()
     active = {}
     for name in ("s8", "s6", "grand"):
@@ -49,8 +63,8 @@ def test_one_to_three_views(views, tag, tower, height, light):
 
 
 def test_missing_dark_or_mismatched_views_stop(views):
-    frames = views.capture("apriltag", True, (6,))
-    single = views.capture("apriltag", False, (6,))
+    frames = views.capture("apriltag", True, (6,), views=3)
+    single = views.capture("apriltag", False, (6,), views=3)
     for bad in [
         {},
         {"s6": frames["s6"]},
@@ -66,8 +80,8 @@ def test_missing_dark_or_mismatched_views_stop(views):
 
 
 def test_auxiliary_views_cannot_clear_an_occupied_bin(views):
-    current = views.capture("4x4", True, (6, 7, 8))
-    previous = views.capture("4x4", True, ())
+    current = views.capture("4x4", True, (6, 7, 8), views=3)
+    previous = views.capture("4x4", True, (), views=3)
     for image in (current["s8"], previous["s8"] // 2):
         mixed = {**previous, "s8": image}
         seen, _ = views.inspect_views(mixed, "4x4", True)

@@ -13,6 +13,7 @@ from pick_poc import default_workspace
 
 SETUP = pick.CONFIG["bin_views"]
 VIEWS = ("s8", "s6", "grand")
+DEFAULT_VIEWS = 1
 PRESETS = ("lamp", "warm", "cold", "dim")
 WIDTH, HEIGHT = SETUP["size_px"]
 PAPER_TOP = pick.DESK + pick.PAPER
@@ -28,7 +29,7 @@ def illuminate(model, preset):
         channel[:] = channel * light.level * light.color
 
 
-def capture(tag, tower, occupied, views=3, light="lamp"):
+def capture(tag, tower, occupied, views=DEFAULT_VIEWS, light="lamp"):
     """Render successive views of one frozen scene with no physics steps."""
     if views not in (1, 2, 3):
         raise ValueError("Expected one to three views")
@@ -134,7 +135,13 @@ def inspect_views(frames, tag, tower):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--views", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument(
+        "--views",
+        type=int,
+        choices=(1, 2, 3),
+        default=DEFAULT_VIEWS,
+        help="Start with the overhead S8+ alone, then add front and side views.",
+    )
     parser.add_argument("--tag", choices=TAGS, default="apriltag")
     parser.add_argument("--light", choices=PRESETS, default="lamp")
     parser.add_argument("--tower", action="store_true")

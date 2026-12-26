@@ -14,7 +14,9 @@
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
 ```
 
-**[조명과 카메라 1–3대](docs/bin_views.md)** · 8번 바닥에 그림자가 지면 7번을 골랐습니다. 보조 카메라는 상자 높이를 확인합니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
+**첫 설치는 Galaxy S8+ 한 대입니다.** 상판 위 650mm에서 수직으로 내려다봅니다. [설치 도면과 점검표](static/sensor_installation.pdf)
+
+[조명과 카메라 1–3대](docs/bin_views.md) · 8번 바닥에 그림자가 지면 7번을 골랐습니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
 
 ### 공중 회전과 탑 실험
 
