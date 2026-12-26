@@ -219,3 +219,12 @@ cell_m = 0.015
 dark_max = 80
 bright_min = 135
 sample_radius_px = 1
+
+[bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
+size_px = [960, 720]
+height_tolerance_m = 0.005
+# Render fixture only. Positions and aim relative to the base on the tabletop.
+aim_m = [0.120, 0.000, 0.000]
+s8 = { fovy_deg = 53, position_m = [0.120, 0.000, 0.650] }
+s6 = { fovy_deg = 43, position_m = [0.650, 0.000, 0.620] }
+grand = { fovy_deg = 50, position_m = [0.120, -0.500, 0.880] }

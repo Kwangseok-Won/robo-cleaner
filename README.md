@@ -14,6 +14,8 @@
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
 ```
 
+**[조명과 카메라 1–3대](docs/bin_views.md)** · 8번 바닥에 그림자가 지면 7번을 골랐습니다. 보조 카메라는 상자 높이를 확인합니다. [가상 카메라 실험](scripts/bin_views.py)은 집기 전까지 진행합니다.
+
 ### 공중 회전과 탑 실험
 
 **SO-101이 두 층에서 위 상자만 들어 공중에서 뒤집었습니다.**<br />
