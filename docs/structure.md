@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.12 · 관련 R-01–R-07
+04 Development · 10일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.13 · 관련 R-01–R-07
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -37,6 +37,7 @@
 | [손목 회전](wrist_place.md) | [scripts/wrist_place.py](../scripts/wrist_place.py)와 기존 수납장·쌓기 Scene | 있음. 집기와 운반 사이에 손목을 돌림 |
 | [굴려 쌓기](roll_stack.md) | [scripts/roll_stack.py](../scripts/roll_stack.py)와 [scenes/roll_stack.xml](../scenes/roll_stack.xml) | 있음. 옆면과 밑면에 마커를 더 붙임 |
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
+| [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 색 분류와 별도로 실행 |
 | 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
@@ -54,6 +55,7 @@
 | 실행할 때 생기는 기록 | `logs/`, `results/` | git에서 제외 |
 
 - 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다. 쌓을 때의 높이와 정렬 허용 오차는 `[stack_boxes]`, 손목을 돌릴 때의 보정값은 `[wrist_place]`, 굴릴 때의 집게 위치와 동작 시간은 `[roll_stack]`에서 읽습니다.
+- `[bin_views]`의 촬영 위치와 조준점은 가상 사진을 만드는 데만 씁니다. 사진 판독에는 렌즈별 화각과 상판 마커, 높이 허용 오차를 씁니다.
 - 빈 수납장을 찾을 때 쓰는 테두리 판의 크기와 바닥 격자, 밝기 기준은 `[multi_bin]`에서 읽습니다. 수납장 좌표는 실험 배치에만 씁니다.
 - 탑 실험은 `[air_turn]`, `[tower_paths]`, `[tower_height]`, `[tower_bridge]`에서 각각 회전 목표, 경로, 층별 자세, 두 탑 배치를 읽습니다.
 - 맨 위 상자를 집을 때의 접근 거리와 들어 올릴 손끝 높이, 위치 보정값은 `[top_box]`에서 읽습니다.
