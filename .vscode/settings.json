@@ -10,7 +10,7 @@
     },
     "xml.fileAssociations": [
         {
-            "pattern": "desk_v0.xml",
+            "pattern": "**/models/robotstudio_so101/*.xml",
             "systemId": "https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd"
         }
     ]
