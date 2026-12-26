@@ -14,7 +14,7 @@
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
 ```
 
-**[조명과 카메라 1–3대](docs/bin_views.md)** · 8번 바닥에 그림자가 지면 7번을 골랐습니다. 보조 카메라는 상자 높이를 확인합니다. [가상 카메라 실험](scripts/bin_views.py)은 집기 전까지 진행합니다.
+**[조명과 카메라 1–3대](docs/bin_views.md)** · 8번 바닥에 그림자가 지면 7번을 골랐습니다. 보조 카메라는 상자 높이를 확인합니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
 
 ### 공중 회전과 탑 실험
 
