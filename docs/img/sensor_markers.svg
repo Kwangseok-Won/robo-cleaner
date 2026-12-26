@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="506" viewBox="0 0 1000 506" role="img" lang="ko" font-family="Noto Sans CJK KR, Malgun Gothic, sans-serif">
+<title>두 층 상자와 수납장 세 개의 배치</title><desc>상판 가운데 부분만 확대했습니다. 1과 4가 가까운 변에 놓입니다. 6번만 채워 8번 선택을 확인합니다.</desc>
+<rect width="1000" height="506" fill="#f5f9fa"/>
+<rect x="14" y="14" width="972" height="450" rx="0" fill="white" stroke="none" stroke-width="2"/>
+<line x1="14" y1="464" x2="986" y2="464" stroke="#143344" stroke-width="3"/>
+<text x="34" y="53" font-size="21" fill="#47616F" text-anchor="start" font-weight="700">상판 중앙 확대</text>
+<text x="35" y="88" font-size="20" fill="#47616F" text-anchor="start" font-weight="400">맞은편</text>
+<line x1="52" y1="218" x2="52" y2="135" stroke="#143344" stroke-width="3"/>
+<line x1="52" y1="135" x2="58.0031" y2="146.531" stroke="#143344" stroke-width="3"/>
+<line x1="52" y1="135" x2="45.9969" y2="146.531" stroke="#143344" stroke-width="3"/>
+<text x="72" y="149" font-size="20" fill="#143344" text-anchor="start" font-weight="700">V</text>
+<line x1="52" y1="218" x2="134" y2="218" stroke="#143344" stroke-width="3"/>
+<line x1="134" y1="218" x2="122.469" y2="224.003" stroke="#143344" stroke-width="3"/>
+<line x1="134" y1="218" x2="122.469" y2="211.997" stroke="#143344" stroke-width="3"/>
+<text x="143" y="225" font-size="20" fill="#143344" text-anchor="start" font-weight="700">U</text>
+<text x="500" y="494" font-size="20" fill="#47616F" text-anchor="middle" font-weight="700">가까운 변  ·  팔 뒤</text>
+<rect x="228" y="382" width="64" height="64" rx="1" fill="#eef2f5" stroke="#47616F" stroke-width="1.5"/>
+<rect x="235" y="389" width="50" height="50" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
+<text x="260" y="422" font-size="25" fill="white" text-anchor="middle" font-weight="700">1</text>
+<rect x="228" y="17" width="64" height="64" rx="1" fill="#eef2f5" stroke="#47616F" stroke-width="1.5"/>
+<rect x="235" y="24" width="50" height="50" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
+<text x="260" y="57" font-size="25" fill="white" text-anchor="middle" font-weight="700">2</text>
+<rect x="708" y="17" width="64" height="64" rx="1" fill="#eef2f5" stroke="#47616F" stroke-width="1.5"/>
+<rect x="715" y="24" width="50" height="50" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
+<text x="740" y="57" font-size="25" fill="white" text-anchor="middle" font-weight="700">3</text>
+<rect x="708" y="382" width="64" height="64" rx="1" fill="#eef2f5" stroke="#47616F" stroke-width="1.5"/>
+<rect x="715" y="389" width="50" height="50" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
+<text x="740" y="422" font-size="25" fill="white" text-anchor="middle" font-weight="700">4</text>
+<rect x="610" y="234" width="120" height="120" rx="2" fill="#e8f3fe" stroke="#175EAC" stroke-width="3"/>
+<rect x="650" y="354" width="40" height="40" rx="1" fill="#175EAC" stroke="#175EAC" stroke-width="1"/>
+<text x="670" y="382" font-size="23" fill="white" text-anchor="middle" font-weight="700">6</text>
+<rect x="640" y="274" width="60" height="40" rx="4" fill="#bdd8ef" stroke="#175EAC" stroke-width="2"/>
+<text x="670" y="301" font-size="18" fill="#143344" text-anchor="middle" font-weight="700">점유</text>
+<rect x="270" y="234" width="120" height="120" rx="2" fill="#e8f3fe" stroke="#175EAC" stroke-width="3"/>
+<rect x="310" y="354" width="40" height="40" rx="1" fill="#175EAC" stroke="#175EAC" stroke-width="1"/>
+<text x="330" y="382" font-size="23" fill="white" text-anchor="middle" font-weight="700">7</text>
+<text x="330" y="301" font-size="19" fill="#175EAC" text-anchor="middle" font-weight="700">비움</text>
+<rect x="357" y="90" width="120" height="120" rx="2" fill="#e8f3fe" stroke="#175EAC" stroke-width="3"/>
+<rect x="397" y="210" width="40" height="40" rx="1" fill="#175EAC" stroke="#175EAC" stroke-width="1"/>
+<text x="417" y="238" font-size="23" fill="white" text-anchor="middle" font-weight="700">8</text>
+<text x="417" y="157" font-size="19" fill="#175EAC" text-anchor="middle" font-weight="700">비움</text>
+<rect x="550" y="154" width="60" height="40" rx="2" fill="#007568" stroke="#007568" stroke-width="2"/>
+<text x="580" y="182" font-size="22" fill="white" text-anchor="middle" font-weight="700">5</text>
+<line x1="611" y1="174" x2="683" y2="174" stroke="#007568" stroke-width="2"/>
+<text x="696" y="181" font-size="21" fill="#007568" text-anchor="start" font-weight="700">두 층 탑</text>
+<rect x="488" y="352" width="24" height="24" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
+<text x="500" y="410" font-size="21" fill="#143344" text-anchor="middle" font-weight="700">B   팔 받침</text>
+<circle cx="500" cy="244" r="6" fill="white" stroke="#007568" stroke-width="3"/>
+<text x="500" y="278" font-size="20" fill="#007568" text-anchor="middle" font-weight="700">P</text>
+<text x="957" y="343" font-size="22" fill="#175EAC" text-anchor="end" font-weight="700">6번 수납장</text>
+<text x="957" y="375" font-size="20" fill="#175EAC" text-anchor="end" font-weight="400">테두리 번호</text>
+<line x1="693" y1="374" x2="830" y2="374" stroke="#175EAC" stroke-width="2"/>
+<text x="35" y="400" font-size="20" fill="#143344" text-anchor="start" font-weight="700">상판 기준점</text>
+<line x1="37" y1="414" x2="213" y2="414" stroke="#47616F" stroke-width="2"/>
+</svg>

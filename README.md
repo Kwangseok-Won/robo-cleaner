@@ -8,7 +8,7 @@
 
 테두리 마커로 번호를 읽고 바닥 격자로 빈 곳을 찾습니다. 7번과 8번 중 탑에 가까운 8번을 골랐습니다. MuJoCo에서 자동 선택 52건을 모두 통과했고, 모두 찬 12건은 집기 전에 멈췄습니다.
 
-[선택 기준과 결과](docs/multi_bin.md) · [3단계 난이도](docs/roadmap.md#수납장-선택-난이도) · [배치 방법](docs/setup.md#수납장-두-개와-세-개)
+[선택 기준과 결과](docs/multi_bin.md) · [3단계 난이도](docs/roadmap.md#수납장-선택-난이도) · [배치 방법](docs/setup.md#수납장-두-개와-세-개) · [센서 설치 가이드](docs/sensor_installation.md)
 
 ```bash
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins

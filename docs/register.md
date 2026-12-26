@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-10일차 기준 · 상태 작성 · v0.35
+10일차 기준 · 상태 작성 · v0.36
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -37,7 +37,7 @@
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | R-01, R-07 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | R-01, R-07 |
 | 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [multi_bin.md](multi_bin.md), [실험](../scripts/multi_bin.py) | R-02, R-03, R-05 |
-| 없음 | 조명과 카메라 수에 따른 수납장 선택 | Bin Lighting and Camera Views | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [bin_views.md](bin_views.md), [실험](../scripts/bin_views.py) | R-02, R-03, R-05 |
+| 없음 | 조명과 카메라 수에 따른 수납장 선택 | Bin Lighting and Camera Views | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [bin_views.md](bin_views.md), [실험](../scripts/bin_views.py) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 한 개 옮기기 | Pick and Place | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [pick_place.md](pick_place.md), [실험](../scripts/pick_place.py) | R-02, R-03, R-05 |
 | 없음 | 공중에서 기울이기와 뒤집기 | In-Air Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [air_turn.md](air_turn.md), [실험](../scripts/air_turn.py), [영상](img/air_turn.mp4) | R-02, R-03, R-05 |
 | 없음 | 탑 주위 집게 경로 | Tower Clearance | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [tower_paths.md](tower_paths.md), [실험](../scripts/tower_paths.py) | R-02, R-03, R-05 |
@@ -47,7 +47,8 @@
 | 없음 | 손목 회전 | Wrist Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [wrist_place.md](wrist_place.md), [실험](../scripts/wrist_place.py), [영상](img/wrist.mp4) | R-02, R-03, R-05 |
 | 없음 | 굴리기와 복원 | Roll and Stack or Return | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [roll_stack.md](roll_stack.md), [실험](../scripts/roll_stack.py), [90° 영상](img/tilt_90.mp4), [180° 영상](img/tilt_180.mp4), [왕복 영상](img/return.mp4) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 두 개 쌓기 | Box Stacking | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [stack_boxes.md](stack_boxes.md), [실험](../scripts/stack_boxes.py), [영상](img/stack_boxes.mp4), [마커](../static/stack_markers.pdf) | R-02, R-03, R-05 |
-| 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.9 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg) | R-05 |
+| 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [sensor_installation.md](sensor_installation.md), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
+| 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.10 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg) | R-05 |
 
 일차별 변경과 확인하지 못한 항목은 [개발 기록](dev_log.md)에 남겼습니다.
 
