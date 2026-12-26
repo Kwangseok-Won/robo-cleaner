@@ -1,6 +1,8 @@
 <!-- The workspace alone. scripts/roll_stack.py adds the SO-101 and eight
      non-colliding paper markers before compiling the model. Units: m, kg, s. -->
-<mujoco model="roll_stack">
+<mujoco xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd"
+        model="roll_stack">
   <!-- The same values as so101.xml. The arm does not bring its options into the scene. -->
   <option timestep="0.005" integrator="implicitfast" cone="elliptic" impratio="10" iterations="10" ls_iterations="20"/>
 

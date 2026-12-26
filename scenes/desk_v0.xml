@@ -18,7 +18,9 @@
 
   Units: m, kg, rad, s.
 -->
-<mujoco model="desk_tidy_v0">
+<mujoco xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/google-deepmind/mujoco/main/src/xml/generated/mjcf.xsd"
+        model="desk_tidy_v0">
   <!-- The same values as so101.xml. The arm does not bring its options into the scene. -->
   <option timestep="0.005" integrator="implicitfast" cone="elliptic" impratio="10" iterations="10" ls_iterations="20"/>
 
