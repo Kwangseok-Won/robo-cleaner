@@ -1,5 +1,21 @@
 # robo-cleaner · 책상 정리 로봇팔
 
+**SO-101이 빈 수납장을 골라 맨 위 상자를 옮깁니다.**
+
+| 단안 카메라 입력 · 6번은 사용 중 | 8.30초 후 · 8번에 안착 |
+| :---: | :---: |
+| ![6번 바닥만 가려진 수납장 세 개](docs/img/bin_input.png) | ![8번에 넣고 아래 상자는 남긴 모습](docs/img/bin_result.png) |
+
+테두리 마커로 번호를 읽고 바닥 격자로 빈 곳을 찾습니다. 7번과 8번 중 탑에 가까운 8번을 골랐습니다. MuJoCo에서 자동 선택 52건을 모두 통과했고, 모두 찬 12건은 집기 전에 멈췄습니다.
+
+[선택 기준과 결과](docs/multi_bin.md) · [3단계 난이도](docs/roadmap.md#수납장-선택-난이도) · [배치 방법](docs/setup.md#수납장-두-개와-세-개)
+
+```bash
+uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
+```
+
+### 공중 회전과 탑 실험
+
 **SO-101이 두 층에서 위 상자만 들어 공중에서 뒤집었습니다.**<br />
 [핵심 영상 · 9초](docs/img/air_turn.mp4) · [90°와 180° 비교](docs/air_turn.md) · [탑 실험 난이도](docs/roadmap.md#탑-실험-난이도)
 
@@ -239,6 +255,7 @@ uv run --locked ruff check .
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
+| 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
 | 맨 위 상자 | 두 층에서 위 상자만 옮기기 | [실험](docs/top_box.md) · [영상](docs/img/top_box.mp4) |
 | 손목 회전 | 제자리, 수납장, 다른 상자 위 | [실험](docs/wrist_place.md) · [영상](docs/img/wrist.mp4) |

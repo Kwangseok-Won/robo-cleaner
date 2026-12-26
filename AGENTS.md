@@ -5,7 +5,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 작업 시작
 
-현재 목표는 [공중에서 뒤집기](docs/air_turn.md)와 [탑 실험](docs/roadmap.md#탑-실험-난이도)입니다. [맨 위 상자만 옮기기](docs/top_box.md)의 수직 들기를 재사용합니다. [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)도 확인합니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
+현재 목표는 [빈 수납장 선택](docs/multi_bin.md)입니다. [공중에서 뒤집기](docs/air_turn.md)와 [탑 실험](docs/roadmap.md#탑-실험-난이도)도 유지합니다. [맨 위 상자만 옮기기](docs/top_box.md)의 수직 들기를 재사용합니다. [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)도 확인합니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
 색 분류와 4개 중 3개를 세는 판정은 Scene v0의 비교 기준으로 보존합니다.
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
@@ -105,6 +105,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 - [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [공통 상판](scenes/table.xml), [Scene v0](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
 - R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
+- [수납장 선택](tests/integration/test_multi_bin.py)에서 테두리 번호와 빈자리를 사진으로 판정합니다. 초기 배치에만 쓰는 수납장 좌표와 점유 목록을 제어 입력으로 넘기지 않습니다. 모두 찼을 때는 집기 전에 멈춰야 합니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서와 README의 설명은 한국어로 씁니다.
 - 개인 실습은 [자습서 브랜치](https://github.com/Kwangseok-Won/robo-cleaner/tree/tutorials/robot-simulation/tutorials)에서 이어 갑니다. 팀 프로젝트의 `main`에는 실습 파일을 넣지 않습니다.
@@ -123,6 +124,7 @@ uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py
 uv run --locked python scripts/pick_by_camera.py
 uv run --locked python scripts/pick_place.py
+uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
 uv run --locked python scripts/pick_place.py --tag 4x4
 uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/stack_boxes.py --tag 4x4
