@@ -94,10 +94,10 @@ def sheet(path, tag, *, stack=False, extra_faces=None):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def stick(spec, tag, body, number, position, *, stack, quat=(1, 0, 0, 0)):
+def stick(spec, tag, body, number, position, *, stack, quat=(1, 0, 0, 0), small=False):
     """Attach massless, visual-only paper at its centre pose."""
     name = f"marker_{number}"
-    black, paper = sizes(number, stack)
+    black, paper = sizes(BOX if small else number, stack)
     print_marker(spec, name, TAGS[tag], number, paper / black)
     body.add_geom(
         name=name,
@@ -152,25 +152,20 @@ def make_model(tag, *, stack=False, spec=None):
     return model
 
 
-def marker_poses(
-    image, tag, *, stack=False, box_id=BOX, planes=None, verify_box_height=False
-):
-    """Unproject marker corners onto their measured planes. No colour or depth."""
+def calibrate_frame(image, tag, required, max_height):
+    """Check marker IDs and estimate camera pose from measured desk corners."""
     if image.shape != (HEIGHT, WIDTH, 3):
         raise ValueError("Wrong image size for this camera calibration")
     found = find_markers(image, TAGS[tag], unique=True)
-    missing = {*DESK_TAGS, box_id, DESTINATION} - found.keys()
+    missing = {*DESK_TAGS, *required} - found.keys()
     if missing:
         raise ValueError(f"Missing marker IDs: {sorted(missing)}")
     desk = {
         number: np.column_stack((xy + SQUARE * sizes(number)[0], [DESK + PAPER] * 4))
         for number, xy in zip(DESK_TAGS, TASK["desk_xy_m"], strict=True)
     }
-    box_height = TASK["box_size_m"][2]
-    if planes is None:
-        planes = (box_height, box_height if stack else CONFIG["bin_floor_height_m"])
     camera = look_again(found, desk)
-    if not np.isfinite(camera).all() or camera[2, 3] <= DESK + max(planes) + PAPER:
+    if not np.isfinite(camera).all() or camera[2, 3] <= DESK + max_height + PAPER:
         raise ValueError("Invalid camera pose")
     for number, corners in desk.items():
         residual = in_picture(camera, corners) - found[number]
@@ -178,31 +173,55 @@ def marker_poses(
         if not np.isfinite(error) or error > TASK["max_reprojection_px"]:
             raise ValueError("Inconsistent desk markers")
 
-    def pose(number, height):
-        points = on_plane(camera, found[number], DESK + height + PAPER)[:, :2]
-        if verify_box_height and number == box_id:
-            # The known square shrinks when projected onto a plane too high.
-            # Estimate its actual plane by similar triangles. Require the
-            # intended tier to be closer than either neighbouring tier.
-            sides = np.linalg.norm(np.roll(points, 1, axis=0) - points, axis=1)
-            scale = sides.mean() / sizes(number, stack)[0]
-            if not np.isfinite(scale) or scale <= 0:
-                raise ValueError("Invalid box marker scale")
-            lens = camera[2, 3] - DESK - PAPER
-            estimate = lens - (lens - height) / scale
-            if not abs(estimate - height) < box_height / 2:
-                raise ValueError("Ambiguous box height")
-        center = points.mean(axis=0)
-        axis = points[1] - points[0] + points[2] - points[3]
-        yaw = np.arctan2(axis[1], axis[0])
-        c, s = np.cos(yaw), np.sin(yaw)
-        expected = center + sizes(number, stack)[0] * SQUARE @ [[c, s], [-s, c]]
-        error = np.linalg.norm(expected - points, axis=1).max()
-        if not np.isfinite(error) or error > TASK["max_marker_error_m"]:
-            raise ValueError(f"Inconsistent marker {number}")
-        return center, yaw
+    return camera, found
 
-    return (*pose(box_id, planes[0]), *pose(DESTINATION, planes[1]))
+
+def marker_pose(camera, found, number, height, side, *, verify_height=False):
+    """Recover one square center and heading on the measured plane."""
+    points = on_plane(camera, found[number], DESK + height + PAPER)[:, :2]
+    if verify_height:
+        # The known square shrinks when projected onto a plane too high.
+        # Estimate its actual plane by similar triangles. Require the
+        # intended tier to be closer than either neighbouring tier.
+        sides = np.linalg.norm(np.roll(points, 1, axis=0) - points, axis=1)
+        scale = sides.mean() / side
+        if not np.isfinite(scale) or scale <= 0:
+            raise ValueError("Invalid box marker scale")
+        lens = camera[2, 3] - DESK - PAPER
+        estimate = lens - (lens - height) / scale
+        if not abs(estimate - height) < TASK["box_size_m"][2] / 2:
+            raise ValueError("Ambiguous box height")
+    center = points.mean(axis=0)
+    axis = points[1] - points[0] + points[2] - points[3]
+    yaw = np.arctan2(axis[1], axis[0])
+    c, s = np.cos(yaw), np.sin(yaw)
+    expected = center + side * SQUARE @ [[c, s], [-s, c]]
+    error = np.linalg.norm(expected - points, axis=1).max()
+    if not np.isfinite(error) or error > TASK["max_marker_error_m"]:
+        raise ValueError(f"Inconsistent marker {number}")
+    return center, yaw
+
+
+def marker_poses(
+    image, tag, *, stack=False, box_id=BOX, planes=None, verify_box_height=False
+):
+    """Unproject marker corners onto their measured planes. No colour or depth."""
+    box_height = TASK["box_size_m"][2]
+    if planes is None:
+        planes = (box_height, box_height if stack else CONFIG["bin_floor_height_m"])
+    camera, found = calibrate_frame(image, tag, (box_id, DESTINATION), max(planes))
+    source = marker_pose(
+        camera,
+        found,
+        box_id,
+        planes[0],
+        sizes(box_id, stack)[0],
+        verify_height=verify_box_height,
+    )
+    goal = marker_pose(
+        camera, found, DESTINATION, planes[1], sizes(DESTINATION, stack)[0]
+    )
+    return (*source, *goal)
 
 
 def locate(image, tag):

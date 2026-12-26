@@ -38,6 +38,7 @@ uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/pick_place.py
+uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
 uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/roll_stack.py --angle 180
 uv run --locked python scripts/roll_stack.py --angle 90 --return-to-start

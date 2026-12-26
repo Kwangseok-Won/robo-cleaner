@@ -17,6 +17,9 @@
 !scripts/compare_views.py
 !scripts/pick_by_camera.py
 !scripts/pick_place.py
+!scripts/multi_bin.py
+!scripts/bin_motion.py
+!tests/integration/test_multi_bin.py
 !scripts/wrist_place.py
 !scripts/top_box.py
 !scripts/air_turn.py

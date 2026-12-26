@@ -208,3 +208,14 @@ lift_s = 0.80
 wait_s = 1.50
 static_s = 3.0
 static_offsets_m = [0.002, 0.005]
+
+[multi_bin]  # Rim IDs and positive evidence of free space. docs/multi_bin.md
+# Simulation fixture only. Motion uses the centers inferred from the image.
+sites_m = [[0.070, -0.170], [0.070, 0.170], [0.214, 0.083]]
+tab_m = 0.040
+tab_thickness_m = 0.003
+grid_cells = 6
+cell_m = 0.015
+dark_max = 80
+bright_min = 135
+sample_radius_px = 1

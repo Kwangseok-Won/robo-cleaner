@@ -1,0 +1,267 @@
+"""Choose an open bin from a single image of its rim ID and floor pattern."""
+
+import argparse
+from dataclasses import dataclass
+from itertools import combinations
+from pathlib import Path
+
+import cv2
+import mujoco as mj
+import numpy as np
+import pick_place as pick
+import stack_boxes as stack
+from bin_motion import body_name, plan, trial
+from pick_poc import Workspace
+
+TASK = pick.CONFIG["multi_bin"]
+FLOOR = pick.CONFIG["bin_floor_height_m"]
+RIM = pick.CONFIG["bin_wall_height_m"]
+HALF = pick.CONFIG["bin_inside_m"] / 2 + pick.TASK["wall_thickness_m"]
+OFFSET = HALF + TASK["tab_m"] / 2
+BIN_IDS = (6, 7, 8)
+
+
+@dataclass(frozen=True)
+class Observation:
+    spot: np.ndarray
+    yaw: float
+    bins: dict[int, np.ndarray]
+    empty: tuple[int, ...]
+
+
+def grid():
+    """Return centers of floor cells relative to the bin and their polarity."""
+    n = TASK["grid_cells"]
+    cells = np.indices((n, n)).reshape(2, -1).T
+    return (cells - (n - 1) / 2) * TASK["cell_m"], cells.sum(axis=1) % 2 == 1
+
+
+def decorate(spec, body, tag, number):
+    """A rigid exterior tab supports a small tag. The floor has no identity."""
+    thickness = TASK["tab_thickness_m"]
+    body.add_geom(
+        name=f"tab_{number}",
+        type=mj.mjtGeom.mjGEOM_BOX,
+        pos=[-OFFSET, 0, RIM - thickness / 2],
+        size=[TASK["tab_m"] / 2, TASK["tab_m"] / 2, thickness / 2],
+        rgba=[0.82, 0.82, 0.85, 1],
+    )
+    pick.stick(
+        spec,
+        tag,
+        body,
+        number,
+        [-OFFSET, 0, RIM + pick.PAPER / 2],
+        stack=False,
+        small=True,
+    )
+    cells, bright = grid()
+    for xy, white in zip(cells, bright, strict=True):
+        value = 0.95 if white else 0.025
+        body.add_geom(
+            type=mj.mjtGeom.mjGEOM_BOX,
+            pos=[*xy, FLOOR + pick.PAPER / 2],
+            size=[TASK["cell_m"] / 2, TASK["cell_m"] / 2, pick.PAPER / 2],
+            contype=0,
+            conaffinity=0,
+            mass=0,
+            rgba=[value, value, value, 1],
+        )
+
+
+def build(tag, ids, tower, swap, occupied=()):
+    """Construct a test fixture. The controller gets a photograph only."""
+    if tuple(ids) not in (BIN_IDS[:2], BIN_IDS):
+        raise ValueError("Expected bins 6, 7 and optionally 8")
+    if not set(occupied) <= set(ids) or len(occupied) != len(set(occupied)):
+        raise ValueError("Invalid occupied bins")
+    scene = "top_box.xml" if tower else "pick_place.xml"
+    spec = pick.load_spec(pick.ROOT / "scenes" / scene)
+    layout = dict(zip(ids, TASK["sites_m"][: len(ids)], strict=True))
+    if swap:
+        layout[6], layout[7] = layout[7], layout[6]
+    primary = spec.body("bin")
+    primary.pos[:2] = layout[6]
+    walls = list(primary.geoms)
+    for number, xy in layout.items():
+        body = primary
+        if number != 6:
+            body = spec.worldbody.add_body(name=body_name(number), pos=[*xy, pick.DESK])
+            for g in walls:
+                body.add_geom(
+                    name=body_name(number) + "_floor" if g.name else "",
+                    type=g.type,
+                    pos=g.pos,
+                    size=g.size,
+                    rgba=g.rgba,
+                )
+        decorate(spec, body, tag, number)
+        if number in occupied:
+            name = f"stored_{number}"
+            stored = spec.worldbody.add_body(
+                name=name, pos=[*xy, pick.DESK + FLOOR + stack.HEIGHT / 2]
+            )
+            stored.add_freejoint(name=name + "_free")
+            prototype = spec.geom("box")
+            stored.add_geom(
+                name=name,
+                type=prototype.type,
+                size=prototype.size,
+                mass=pick.TASK["box_mass_kg"],
+                friction=prototype.friction,
+                rgba=prototype.rgba,
+            )
+    for number, xy in zip(pick.DESK_TAGS, pick.TASK["desk_xy_m"], strict=True):
+        pick.stick(
+            spec,
+            tag,
+            spec.worldbody,
+            number,
+            [*xy, pick.DESK + pick.PAPER / 2],
+            stack=False,
+        )
+    pick.stick(
+        spec,
+        tag,
+        spec.body("box"),
+        pick.BOX,
+        [0, 0, (stack.HEIGHT + pick.PAPER) / 2],
+        stack=False,
+    )
+    return spec.compile()
+
+
+def start(model):
+    data = mj.MjData(model)
+    mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
+    mj.mj_forward(model, data)
+    return data
+
+
+def floor_visible(gray, camera, center):
+    """Every projected patch must show its expected bright or dark cell."""
+    cells, bright = grid()
+    points = np.column_stack(
+        (center + cells, np.full(len(cells), pick.DESK + FLOOR + pick.PAPER))
+    )
+    uv = np.rint(pick.in_picture(camera, points))
+    r = TASK["sample_radius_px"]
+    if (
+        not np.isfinite(uv).all()
+        or (uv < r).any()
+        or (uv >= np.array(gray.shape[::-1]) - r).any()
+    ):
+        return False
+    offsets = np.indices((2 * r + 1, 2 * r + 1)).reshape(2, -1) - r
+    x, y = uv.astype(int).T[:, :, None] + offsets[:, None, :]
+    samples = gray[y, x]
+    return bool(
+        (samples[bright] >= TASK["bright_min"]).all()
+        and (samples[~bright] <= TASK["dark_max"]).all()
+    )
+
+
+def sense(image, tag, ids, tower):
+    """Use measured marker planes, never the positions used to build the scene."""
+    height = stack.HEIGHT * (1 + tower)
+    camera, found = pick.calibrate_frame(image, tag, (*ids, pick.BOX), max(height, RIM))
+    if set(found) != {*pick.DESK_TAGS, pick.BOX, *ids}:
+        raise ValueError("Unexpected marker IDs")
+    side = pick.TASK["box_marker_m"]
+    spot, yaw = pick.marker_pose(
+        camera, found, pick.BOX, height, side, verify_height=True
+    )
+    centers = {}
+    for number in ids:
+        rim, heading = pick.marker_pose(camera, found, number, RIM, side)
+        if abs(heading) > np.deg2rad(stack.STACK["alignment_max_deg"]):
+            raise ValueError("Rim marker is not aligned")
+        centers[number] = rim + np.array([OFFSET, 0])
+    for a, b in combinations(centers.values(), 2):
+        if np.max(abs(a - b)) <= 2 * HALF:
+            raise ValueError("Overlapping bins")
+    for center in centers.values():
+        if (
+            np.linalg.norm(np.maximum(abs(spot - center) - HALF, 0))
+            <= np.linalg.norm(stack.SIZE[:2]) / 2
+        ):
+            raise ValueError("Box too near a bin")
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    empty = tuple(i for i in ids if floor_visible(gray, camera, centers[i]))
+    return Observation(spot, yaw, centers, empty)
+
+
+def save(path, image):
+    if not cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR)):
+        raise OSError(path)
+
+
+def run(
+    tag="apriltag", count=3, tower=False, swap=False, occupied=(), target=None, out=None
+):
+    """Set up an independent episode. Fixture occupancy is never passed to plan."""
+    if count not in (2, 3):
+        raise ValueError("Use two or three bins")
+    ids = BIN_IDS[:count]
+    model = build(tag, ids, tower, swap, occupied)
+    data = start(model)
+    with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
+        renderer.update_scene(data, camera="top")
+        image = renderer.render()
+        if out is not None:
+            out = Path(out)
+            out.mkdir(parents=True, exist_ok=True)
+            save(out / "top.png", image)
+        observation = sense(image, tag, ids, tower)
+        chosen, moves = plan(observation, target, tower, Workspace.from_model(model))
+        result = trial(model, data, moves, ids, chosen, tower)
+        result["empty"] = observation.empty
+        if out is not None:
+            renderer.update_scene(data, camera="overview")
+            save(out / "settled.png", renderer.render())
+    return model, data, result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bins", type=int, choices=(2, 3), default=3)
+    parser.add_argument(
+        "--occupied",
+        type=int,
+        nargs="+",
+        choices=BIN_IDS,
+        default=(),
+        help="Put an unmarked box in each of these bins before taking the photo",
+    )
+    parser.add_argument(
+        "--target",
+        type=int,
+        choices=BIN_IDS,
+        help="Require this bin instead of choosing the nearest reachable empty bin",
+    )
+    parser.add_argument("--tower", action="store_true", help="Pick only the upper box")
+    parser.add_argument("--swap", action="store_true", help="Exchange bins 6 and 7")
+    parser.add_argument("--tag", choices=pick.TAGS, default="apriltag")
+    parser.add_argument("--out", type=Path, help="Save the camera input and outcome")
+    args = parser.parse_args()
+    try:
+        _, _, r = run(
+            args.tag,
+            args.bins,
+            args.tower,
+            args.swap,
+            args.occupied,
+            args.target,
+            args.out,
+        )
+    except (ValueError, RuntimeError, cv2.error) as exc:
+        parser.exit(1, f"STOP: {exc}\n")
+    print(f"Visible empty bins: {r['empty']}")
+    print(
+        f"PASS bin {r['target']} in {r['time_s']:.2f}s, "
+        f"center error {r['max_error_mm']:.2f} mm, clearance {r['min_gap_mm']:.2f} mm"
+    )
+
+
+if __name__ == "__main__":
+    main()
