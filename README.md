@@ -14,6 +14,8 @@
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
 ```
 
+마지막 [실행 기록](docs/multi_bin.md#에피소드별-기록)은 `results/bins/latest.json`에서 봅니다. 사진과 정지 사유는 에피소드별로 남습니다.
+
 **첫 설치는 Galaxy S8+ 한 대입니다.** 상판 위 650mm에서 수직으로 내려다봅니다. [설치 도면과 점검표](static/sensor_installation.pdf)
 
 [조명과 카메라 1–3대](docs/bin_views.md) · 8번 바닥에 그림자가 지면 7번을 골랐습니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
@@ -209,7 +211,7 @@ bash scripts/docker.sh
 
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 마지막 명령은 컨테이너 셸을 엽니다.
 
-[Docker 사용법](docker/README.md)에서 오프라인 실행 방법과 v1 이미지의 적용 범위를 확인하세요.
+[Docker 사용법](docker/README.md)에서 오프라인 실행 방법과 배포 파일의 구성·출처를 확인하세요.
 
 </details>
 

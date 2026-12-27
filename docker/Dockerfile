@@ -2,6 +2,9 @@ FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678
 FROM ros:lyrical-ros-base@sha256:2c189bf7c3778598c7e3146caaad8a5bef6c68a35994656ba1374248e8bab65f
 # ROS uses Ubuntu's system Python. Keep the project interpreter separate.
 RUN apt-get update -o APT::Update::Error-Mode=any \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade --no-install-recommends \
+        linux-libc-dev libc6 libc6-dev libc-bin libc-dev-bin libc-gconv-modules-extra \
+        passwd login.defs libdbus-1-3 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         python3-numpy python3-scipy \
         ros-lyrical-robot-state-publisher ros-lyrical-joint-state-publisher \

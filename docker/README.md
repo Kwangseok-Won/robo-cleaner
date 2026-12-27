@@ -25,6 +25,43 @@ bash scripts/docker.sh check
 
 **마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 5개를 찾고 임시 노드를 생성합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
+### 배포 이미지 검증 · v3부터
+
+[배포 목록](https://github.com/Kwangseok-Won/robo-cleaner/releases)에서 같은 태그의 파일 6개를 한 폴더에 받습니다. Linux x86-64 또는 WSL 2의 Bash에서 최신 GitHub CLI와 Docker를 사용합니다.
+
+| 파일 | 확인할 내용 |
+| --- | --- |
+| `robo-cleaner-lyrical.tar.gz`와 `.tar.gz.sha256` | 이미지와 전송 중 파일 손상 여부 |
+| `robo-cleaner-lyrical.cdx.json` | CycloneDX 소프트웨어 구성 명세서(SBOM) |
+| `robo-cleaner-lyrical.trivy.json` | 검사 시점의 HIGH·CRITICAL 취약점과 해당 패키지 |
+| `provenance.sigstore.json` | 압축 파일과 두 보고서를 빌드한 워크플로의 출처 증명 |
+| `sbom.sigstore.json` | 같은 압축 파일에 연결한 SBOM 증명 |
+
+`tag`를 내려받은 버전에 맞춥니다. 아래 검증에 성공하면 이미지를 불러와 네트워크 없이 실행합니다.
+
+```bash
+(
+  set -e
+  repo=Kwangseok-Won/robo-cleaner
+  tag=docker-lyrical-v3
+  policy=(--repo "$repo" --source-ref "refs/tags/$tag" --signer-workflow "$repo/.github/workflows/docker-release.yml")
+  sha256sum -c robo-cleaner-lyrical.tar.gz.sha256
+  for file in robo-cleaner-lyrical.{tar.gz,cdx.json,trivy.json}; do
+    gh attestation verify "$file" "${policy[@]}" --bundle provenance.sigstore.json
+  done
+  gh attestation verify robo-cleaner-lyrical.tar.gz "${policy[@]}" \
+    --bundle sbom.sigstore.json --predicate-type https://cyclonedx.org/bom
+  docker load -i robo-cleaner-lyrical.tar.gz
+  docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+)
+```
+
+- [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)는 신뢰 자료를 받을 때 네트워크를 사용할 수 있습니다. 오프라인 PC로 옮기기 전에 검증하세요.
+- [배포 워크플로](../.github/workflows/docker-release.yml)는 테스트한 로컬 이미지에 [Trivy 검사](release_scan.sh)와 SBOM 생성을 따로 실행합니다. 검사 오류, 필수 구성 요소 누락, 서명 또는 검증 실패 시 게시하지 않습니다.
+- 빌드할 때 기존 검사에서 수정 버전이 확인된 Ubuntu 패키지를 [갱신](Dockerfile)합니다. ROS와 Python 의존성은 따로 관리합니다.
+- 취약점은 패키지별로 세며 건수만으로 배포를 막지 않습니다. 실행 전에 보고서의 영향과 수정 버전을 확인하세요. 출처 증명은 취약점이 없음을 보장하지 않습니다.
+- 구성 목록은 이미지에서 탐지한 패키지 기준입니다. [로봇 모델](../models/README.md)의 출처와 라이선스는 별도로 확인합니다. v1과 v2에는 보고서와 증명이 없습니다.
+
 ### 배포 버전 v1만 실행하기
 
 Linux x86-64용 [v1 릴리스](https://github.com/Kwangseok-Won/robo-cleaner/releases/tag/docker-lyrical-v1)에서 `robo-cleaner-lyrical.tar.gz`와 `robo-cleaner-lyrical.tar.gz.sha256`을 같은 폴더에 저장합니다. 압축 파일은 약 585 MiB입니다. 아래 명령을 그 폴더에서 순서대로 실행하세요. 해시가 일치해야 다음 단계로 넘어갑니다. `docker load`는 기존에 같은 이름과 태그가 있으면 새 이미지에 태그를 연결합니다.

@@ -25,14 +25,22 @@ permissions:
 jobs:
   linux-amd64:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2
       # A fresh runner has no layer cache, so every line of docker/Dockerfile runs.
       - name: Build and test without runtime network access
         run: |
           bash scripts/docker.sh build
           bash scripts/docker.sh check
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+      - name: Test scan changes without signing or publishing
+        shell: bash
+        run: |
+          # The first parent of GitHub's PR merge commit is the base revision.
+          if ! git diff --quiet HEAD^1 HEAD -- docker/release_scan.sh .github/workflows/docker-{check,release}.yml; then
+            bash docker/release_scan.sh dist
+          fi

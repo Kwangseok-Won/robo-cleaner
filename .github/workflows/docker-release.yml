@@ -3,43 +3,104 @@ on:
   push:
     tags: ['docker-lyrical-v[0-9]*']
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   linux-amd64:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Build and test without runtime network access
-        run: |
-          bash scripts/docker.sh build
-          bash scripts/docker.sh check
-          docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
-      - name: Package the tested image
         shell: bash
         run: |
+          [[ "$GITHUB_REF_NAME" =~ ^docker-lyrical-v[0-9]+$ ]]
+          bash scripts/docker.sh build
+          docker image inspect --format '{{.Id}}' robo-cleaner:lyrical > "$RUNNER_TEMP/image-id"
+          bash scripts/docker.sh check
+          docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+      - name: Scan the tested image and export its CycloneDX inventory
+        run: bash docker/release_scan.sh dist
+      - name: Package the same local image
+        shell: bash
+        working-directory: dist
+        run: |
+          docker image inspect --format '{{.Id}}' robo-cleaner:lyrical | diff "$RUNNER_TEMP/image-id" -
           docker image save robo-cleaner:lyrical | gzip -1 > robo-cleaner-lyrical.tar.gz
           sha256sum robo-cleaner-lyrical.tar.gz > robo-cleaner-lyrical.tar.gz.sha256
-      - name: Publish the image and SHA-256 checksum
+      - name: Attest build provenance for the archive and reports
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/robo-cleaner-lyrical.tar.gz
+            dist/robo-cleaner-lyrical.cdx.json
+            dist/robo-cleaner-lyrical.trivy.json
+      - name: Bind the CycloneDX inventory to the downloadable archive
+        id: sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/robo-cleaner-lyrical.tar.gz
+          sbom-path: dist/robo-cleaner-lyrical.cdx.json
+      - name: Verify both signed bundles before publishing
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+          SBOM: ${{ steps.sbom.outputs.bundle-path }}
+        run: |
+          cp "$PROVENANCE" provenance.sigstore.json
+          cp "$SBOM" sbom.sigstore.json
+          policy=(--repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF"
+                  --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/docker-release.yml")
+          for file in robo-cleaner-lyrical.{tar.gz,cdx.json,trivy.json}; do
+            gh attestation verify "$file" "${policy[@]}" --bundle provenance.sigstore.json
+          done
+          gh attestation verify robo-cleaner-lyrical.tar.gz "${policy[@]}" \
+            --bundle sbom.sigstore.json --predicate-type https://cyclonedx.org/bom
+      - name: Publish the tested archive, reports and attestations
+        shell: bash
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          아래 이미지와 체크섬 파일을 내려받아 같은 폴더에서 실행하세요. Linux x86-64 또는 WSL 2의 Linux 컨테이너를 사용합니다.
+          {
+            echo "CycloneDX 구성 요소 $(cat component-count.txt)개 · Trivy HIGH/CRITICAL 발견 $(cat finding-count.txt)건"
+            cat <<'NOTES'
+
+          취약점 수는 검사 시점의 패키지별 보고 건수입니다. 발견한 항목은 보고서에 공개하며, 건수로 배포를 차단하지 않습니다.
+
+          Linux x86-64 또는 WSL 2의 Linux 컨테이너를 사용합니다. 모든 파일을 같은 폴더에 저장하고 최신 GitHub CLI와 Docker로 확인하세요.
+
           ```bash
+          (
+          set -e
           sha256sum -c robo-cleaner-lyrical.tar.gz.sha256
+          NOTES
+            printf 'repo=%s\ntag=%s\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+            cat <<'NOTES'
+          policy=(--repo "$repo" --source-ref "refs/tags/$tag" --signer-workflow "$repo/.github/workflows/docker-release.yml")
+          gh attestation verify robo-cleaner-lyrical.tar.gz "${policy[@]}" --bundle provenance.sigstore.json
+          gh attestation verify robo-cleaner-lyrical.tar.gz "${policy[@]}" --bundle sbom.sigstore.json --predicate-type https://cyclonedx.org/bom
           docker load -i robo-cleaner-lyrical.tar.gz
           docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
+          )
           ```
+
           마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 정상입니다.
           NOTES
-          echo >> "$RUNNER_TEMP/notes.md"
-          echo "[저장소 코드로 실행하는 방법]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docker/README.md)" >> "$RUNNER_TEMP/notes.md"
+            echo
+            echo "[검사 방법과 범위]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docker/README.md)"
+          } > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
             --title "ROS 2 Lyrical + MuJoCo ($GITHUB_REF_NAME, Linux amd64)" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            robo-cleaner-lyrical.tar.gz robo-cleaner-lyrical.tar.gz.sha256
+            robo-cleaner-lyrical.{tar.gz,tar.gz.sha256,cdx.json,trivy.json} \
+            provenance.sigstore.json sbom.sigstore.json

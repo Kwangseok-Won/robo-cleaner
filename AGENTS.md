@@ -151,6 +151,12 @@ uv run --locked python scripts/top_box.py bin --angle -90
 
 Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
 
+### 변경 관리
+
+- [PR 양식](.github/pull_request_template.md)에 사용자가 볼 변화, 확인한 사례, 남은 일을 먼저 적습니다. 사람에게 필요한 설명은 한국어로 짧게 씁니다. 문서 개정 번호와 Python·Docker 버전은 따로 관리합니다.
+- 빠른 검사만 원하면 `uvx pre-commit run --all-files`로 [Ruff 검사](.pre-commit-config.yaml)를 실행합니다. 파일을 자동 수정하지 않습니다. Git 훅 설치는 선택 사항입니다. 같은 복제본에 Husky와 중복 설치하지 않습니다.
+- [웹 관제](docs/roadmap.md#첫-화면을-만들-때)에서 표를 고른 뒤 설치한 버전에 맞는 지침만 사용합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)의 `ag-dev`는 구현용, `ag-update`는 업그레이드 검토용입니다. [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills)을 고르면 해당 패키지의 지침을 사용합니다. 외부 지침으로 이 파일을 덮어쓰지 않습니다.
+
 ## 인수인계
 
 진행 중인 작업은 브랜치에 커밋해 GitHub에 올립니다. 마지막 커밋 기준으로 아래 내용을 PR 본문이나 댓글에 적습니다.

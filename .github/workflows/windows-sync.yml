@@ -5,6 +5,7 @@ on:
       - scripts/sync_main.py
       - tests/test_sync_main.py
       - .github/workflows/windows-sync.yml
+      - .github/workflows/docker-release.yml
 
 permissions:
   contents: read

@@ -1,0 +1,10 @@
+# Optional, check-only hook. CI still runs the full suite.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Check Python changes with the project's locked Ruff
+        entry: uv run --locked ruff check --no-fix
+        language: system
+        types: [python]
+        require_serial: true
