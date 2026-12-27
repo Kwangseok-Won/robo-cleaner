@@ -1,9 +1,12 @@
 """Choose an open bin from a single image of its rim ID and floor pattern."""
 
 import argparse
+import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from itertools import combinations
 from pathlib import Path
+from uuid import uuid4
 
 import cv2
 import mujoco as mj
@@ -196,9 +199,79 @@ def save(path, image):
         raise OSError(path)
 
 
+class Episode:
+    """Own one run's photos. Readers only need the last complete JSON record."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.directory = self.root / str(uuid4())
+        self.directory.mkdir(parents=True)
+        self.started_at = datetime.now(UTC).isoformat()
+        self.photos = {"top": None, "settled": None}
+
+        # Keep pre-episode outputs, but never attribute them to a new run.
+        legacy = self.root / f"legacy-{self.directory.name}"
+        for name in self.photos:
+            old = self.root / f"{name}.png"
+            if old.is_file() and not old.is_symlink():
+                legacy.mkdir(exist_ok=True)
+                old.rename(legacy / old.name)
+
+    def capture(self, name, image, sim_time):
+        timestamp = datetime.now(UTC).isoformat()
+        path = self.directory / f"{name}.png"
+        pending = path.with_suffix(".tmp.png")
+        save(pending, image)
+        pending.replace(path)
+        self.photos[name] = {
+            "path": path.relative_to(self.root).as_posix(),
+            "captured_at": timestamp,
+            "sim_time_s": float(sim_time),
+        }
+
+    def publish(self, status, *, result=None, reason=None):
+        if status != "PASS":
+            self.photos["settled"] = None
+        record = {
+            "episode_id": self.directory.name,
+            "started_at": self.started_at,
+            "finished_at": datetime.now(UTC).isoformat(),
+            "status": status,
+            "stop_reason": reason,
+            "result": result,
+            "photos": self.photos,
+        }
+        payload = json.dumps(record, indent=2, allow_nan=False) + "\n"
+        # The temporary file belongs to this run, including for concurrent writers.
+        pending = self.directory / "pending.json"
+        for path in (self.directory / "episode.json", self.root / "latest.json"):
+            pending.write_text(payload, encoding="utf-8", newline="\n")
+            pending.replace(path)
+
+
 def run(
     tag="apriltag", count=3, tower=False, swap=False, occupied=(), target=None, out=None
 ):
+    """Keep output optional, including for callers that expect an exception."""
+    record = Episode(out) if out is not None else None
+    try:
+        model, data, result = _execute(
+            tag, count, tower, swap, occupied, target, record
+        )
+    except (ValueError, RuntimeError) as exc:
+        if record:
+            record.publish("STOP", reason=str(exc))
+        raise
+    except Exception as exc:
+        if record:
+            record.publish("ERROR", reason=str(exc) or type(exc).__name__)
+        raise
+    if record:
+        record.publish("PASS", result=result)
+    return model, data, result
+
+
+def _execute(tag, count, tower, swap, occupied, target, record):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
     if count not in (2, 3):
         raise ValueError("Use two or three bins")
@@ -208,17 +281,15 @@ def run(
     with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
         renderer.update_scene(data, camera="top")
         image = renderer.render()
-        if out is not None:
-            out = Path(out)
-            out.mkdir(parents=True, exist_ok=True)
-            save(out / "top.png", image)
+        if record:
+            record.capture("top", image, data.time)
         observation = sense(image, tag, ids, tower)
         chosen, moves = plan(observation, target, tower, Workspace.from_model(model))
         result = trial(model, data, moves, ids, chosen, tower)
         result["empty"] = observation.empty
-        if out is not None:
+        if record:
             renderer.update_scene(data, camera="overview")
-            save(out / "settled.png", renderer.render())
+            record.capture("settled", renderer.render(), data.time)
     return model, data, result
 
 
@@ -242,7 +313,9 @@ def main():
     parser.add_argument("--tower", action="store_true", help="Pick only the upper box")
     parser.add_argument("--swap", action="store_true", help="Exchange bins 6 and 7")
     parser.add_argument("--tag", choices=pick.TAGS, default="apriltag")
-    parser.add_argument("--out", type=Path, help="Save the camera input and outcome")
+    parser.add_argument(
+        "--out", type=Path, help="Save episode photos, episode.json and latest.json"
+    )
     args = parser.parse_args()
     try:
         _, _, r = run(
@@ -254,8 +327,10 @@ def main():
             args.target,
             args.out,
         )
-    except (ValueError, RuntimeError, cv2.error) as exc:
+    except (ValueError, RuntimeError) as exc:
         parser.exit(1, f"STOP: {exc}\n")
+    except (OSError, cv2.error, mj.FatalError) as exc:
+        parser.exit(2, f"ERROR: {exc}\n")
     print(f"Visible empty bins: {r['empty']}")
     print(
         f"PASS bin {r['target']} in {r['time_s']:.2f}s, "
