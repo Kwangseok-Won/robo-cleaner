@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-10일차 기준 · 상태 작성 · v0.38
+10일차 기준 · 상태 작성 · v0.39
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -17,8 +17,8 @@
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 작성 | v0.11 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.11 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.21 | [requirements.md](requirements.md) | R-01–R-07 |
-| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.26 | [tests.md](tests.md) | R-01–R-07 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.27 | [wbs.md](wbs.md) | R-01–R-07 |
+| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.27 | [tests.md](tests.md) | R-01–R-07 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.28 | [wbs.md](wbs.md) | R-01–R-07 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.6 | [plan.md](plan.md) | R-01–R-07 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.4 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.22 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
@@ -36,7 +36,7 @@
 | 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.2 | [모듈을 만드는 순서](spec/README.md),<br />[명세 양식](spec/_template.md), [점검표 양식](spec/_check_template.md),<br />[config.md](spec/config.md), [judge.md](spec/judge.md), [sim.md](spec/sim.md) | R-01–R-07 |
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | R-01, R-07 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | R-01, R-07 |
-| 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [multi_bin.md](multi_bin.md), [실험](../scripts/multi_bin.py) | R-02, R-03, R-05 |
+| 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [multi_bin.md](multi_bin.md), [실험](../scripts/multi_bin.py) | R-02, R-03, R-05 |
 | 없음 | 조명과 카메라 수에 따른 수납장 선택 | Bin Lighting and Camera Views | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [bin_views.md](bin_views.md), [실험](../scripts/bin_views.py), [조합표](../static/camera_matrix.xlsx) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 한 개 옮기기 | Pick and Place | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [pick_place.md](pick_place.md), [실험](../scripts/pick_place.py) | R-02, R-03, R-05 |
 | 없음 | 공중에서 기울이기와 뒤집기 | In-Air Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [air_turn.md](air_turn.md), [실험](../scripts/air_turn.py), [영상](img/air_turn.mp4) | R-02, R-03, R-05 |

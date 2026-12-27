@@ -1,6 +1,6 @@
 # 수납장 2개와 3개에서 빈 곳 고르기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.1 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02, R-03, R-05
 
 **6번에는 이미 상자가 있습니다.** SO-101이 단안 카메라 사진 한 장에서 빈 수납장 7번과 8번을 찾았습니다. 탑에 더 가까운 8번을 골라 맨 위 상자만 옮겼습니다.
 
@@ -30,7 +30,29 @@ uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out 
 
 - `--occupied 6`은 사진을 찍기 전에 6번에 무표식 상자를 넣습니다. [인식과 제어](../scripts/multi_bin.py)는 어디에 상자를 넣었는지 전달받지 않습니다.
 - `--tower`를 빼면 상판에서 집습니다. `--swap`은 6번과 7번의 위치를 맞바꿉니다. 기본 마커는 AprilTag입니다.
-- 결과 폴더는 실행마다 새로 정합니다. 마지막 명령은 `top.png`와 `settled.png`를 저장합니다. `--occupied 6 7 8`로 바꾸면 `STOP: No empty bin`과 종료 코드 1을 확인할 수 있습니다.
+- `--out`을 생략하면 사진과 실행 기록을 파일로 남기지 않습니다.
+
+## 에피소드별 기록
+
+**같은 출력 폴더를 다시 써도 사진이 섞이지 않습니다.** 위의 마지막 명령으로 8번에 상자를 넣은 뒤 세 곳을 모두 채워 다시 실행해 보세요.
+
+```bash
+uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 7 8 --tower --out results/bins
+```
+
+`STOP: No empty bin`이 나오면 집기 전에 멈춘 것입니다. `results/bins/latest.json`을 열어 `status`와 `stop_reason`을 확인합니다.
+
+| 상태 | 종료 코드 | 기록에서 볼 것 |
+| --- | ---: | --- |
+| `PASS` | 0 | `result.target`은 선택한 수납장 번호입니다. `stop_reason`은 `null`입니다. |
+| `STOP` | 1 | 위 예에서는 `stop_reason`이 `No empty bin`입니다. `result`와 `photos.settled`는 `null`입니다. |
+| `ERROR` | 2 | 저장 오류 등으로 실행을 마치지 못했습니다. 기록 자체를 쓰지 못하면 터미널에서 원인을 확인합니다. |
+
+- 한 번 실행할 때마다 고유 ID(`episode_id`)를 부여합니다. `<episode_id>/episode.json`에 기록을 남기고, 마지막으로 저장을 마친 기록을 `latest.json`에도 씁니다.
+- `photos.top`은 집기 전 입력, `photos.settled`는 안착 후 사진입니다. 각 사진에는 `--out` 기준 상대 경로(`path`), 촬영 시각(`captured_at`, UTC), 시뮬레이션 시각(`sim_time_s`, 초)이 있습니다. 저장한 사진이 없으면 해당 값은 `null`입니다.
+- 이전 버전이 출력 폴더 바로 아래에 남긴 `top.png`와 `settled.png`는 `legacy-*` 폴더로 옮겨 보존합니다.
+
+이 기록은 빈 수납장 선택 실험용입니다. [W04의 공통 사건 기록과 판정 결과 CSV 저장](wbs.md)은 별도 작업입니다.
 
 ## MuJoCo 결과
 
