@@ -296,7 +296,7 @@ uv run --locked pytest -q tests/integration/test_bin_observation.py tests/integr
 
 | 대상 | 확인한 결과 |
 | --- | --- |
-| [실행기 2건](../tests/integration/qa_run.py) · [추가 8건](../tests/integration/test_launcher.py) | 처음에는 교안 경로가 없고 잘못된 시드를 허용했습니다. 구현 후 두 진입점에서 시드 0의 15단계, 시각, 안착과 누적 결과가 일치합니다. 설치 명령으로 시드 5를 두 번 실행해 첫 사본을 대조했습니다. 저장 오류 때는 직전 CSV를 유지합니다. |
+| [실행기 2건](../tests/integration/qa_run.py) · [추가 10건](../tests/integration/test_launcher.py) | 처음에는 교안 경로가 없고 잘못된 시드를 허용했습니다. 구현 후 두 진입점에서 시드 0의 15단계, 시각, 안착과 누적 결과가 일치합니다. 설치 명령으로 시드 5를 두 번 실행해 첫 사본을 대조했습니다. 재생 파일 저장이나 단계 CSV 교체가 실패하면 직전 CSV를 유지하고 최신 상태에 `ERROR`를 남깁니다. |
 | [I-01 · 촬영과 선택](../tests/integration/test_bin_capture.py) | 시각이 같아도 다른 ID나 촬영 순번은 거절합니다. 사진·카메라 정보·관절각의 시각이 다르거나 렌즈가 가려지면 새 목표 없이 멈춥니다. 정상 재선택은 [8번 → 7번 → 정지](#집기-전-재촬영과-재판단)에서 확인했습니다. |
 | [I-02 · 이동과 감시](../tests/integration/test_bin_safety.py) | 경계 밖 목표는 첫 동작 전에 거절합니다. 놓침과 영역 이탈이 겹치면 `out_of_bounds`로 멈춥니다. 진행 중인 목표 UUID로 취소하거나 유효 명령이 2초 동안 없으면 손끝과 집게를 더 움직이지 않습니다. 감시 테스트는 단조 시계의 입력을 바꿉니다. |
 | [I-03 · 관측과 판정](../tests/integration/test_bin_observation.py) | 실제 한 에피소드의 물리 표본에 벽 걸침·낙하 중·집게 접촉을 따로 재현해 실패를 확인했습니다. 중간 또는 마지막 표본 누락은 판정 불가입니다. 집기 전 정지에는 안착 사진과 판정 행이 없습니다. |

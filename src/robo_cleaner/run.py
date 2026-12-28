@@ -46,44 +46,43 @@ def main(seed: int = 0, *, record: bool = False) -> dict:
     occupied = random.Random(seed).choice([(), (6,), (6, 8)])
     bins, replay = _experiment()
     frames = []
-    trace = model = None
+    summary = model = None
 
     def sample(stage, active, data):
         nonlocal model
         model = active
         frames.append(replay.snapshot(stage, active, data))
 
-    def capture(photos, *, sample):
-        nonlocal trace
-        trace = bins.BinRecord(photos, sample=sample)
-        return trace
+    def save_artifacts(trace):
+        nonlocal summary
+        directory = trace.photos.directory
+        if record:
+            replay.save_frames(directory, model, frames)
+        result = {"seed": seed, "bin_id": trace.bin_id, **trace.result}
+        (directory / "summary.json").write_text(
+            json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
+        )
+        _publish(seed, trace)
+        summary = result
 
     try:
-        model, _, metrics = bins.run(
+        _, _, metrics = bins.run(
             tower=True,
             occupied=occupied,
             out=RUNS,
             log=True,
             sample=sample if record else None,
-            record_factory=capture,
+            save_artifacts=save_artifacts,
         )
     except bins.MotionError:
         # A failed move can still have an authoritative, logged verdict.
-        if trace is None or trace.result is None:
+        if summary is None:
             raise
     else:
         if "unconfirmed" in metrics:
             raise RuntimeError(metrics["unconfirmed"])
-    if trace is None or trace.result is None:
+    if summary is None:
         raise RuntimeError("Missing finish decision")
-    summary = {"seed": seed, "bin_id": trace.bin_id, **trace.result}
-    directory = trace.photos.directory
-    if record:
-        replay.save_frames(directory, model, frames)
-    (directory / "summary.json").write_text(
-        json.dumps(summary, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
-    )
-    _publish(seed, trace)
     return summary
 
 

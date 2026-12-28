@@ -268,27 +268,38 @@ def run(
     sample=None,
     change_moves=None,
     record_factory=BinRecord,
+    save_artifacts=None,
 ):
     """Keep output optional, including for callers that expect an exception."""
     record = Episode(out) if out is not None else None
     trace = record_factory(record, sample=sample) if log else None
+
+    def publish(status, **fields):
+        if record is None:
+            return
+        # The motion verdict survives storage failures, but the run is incomplete.
+        if save_artifacts and status != "ERROR" and trace and trace.result:
+            try:
+                save_artifacts(trace)
+            except Exception as exc:
+                record.publish("ERROR", reason=str(exc) or type(exc).__name__)
+                raise
+        record.publish(status, **fields)
+
     try:
         model, data, result = _execute(
             tag, count, tower, swap, occupied, target, record, trace, change_moves
         )
     except (ValueError, RuntimeError) as exc:
-        if record:
-            record.publish("STOP", reason=str(exc))
+        publish("STOP", reason=str(exc))
         raise
     except Exception as exc:
-        if record:
-            record.publish("ERROR", reason=str(exc) or type(exc).__name__)
+        publish("ERROR", reason=str(exc) or type(exc).__name__)
         raise
-    if record:
-        if "unconfirmed" in result:
-            record.publish("ERROR", reason=result["unconfirmed"])
-        else:
-            record.publish("PASS", result=result)
+    if "unconfirmed" in result:
+        publish("ERROR", reason=result["unconfirmed"])
+    else:
+        publish("PASS", result=result)
     return model, data, result
 
 

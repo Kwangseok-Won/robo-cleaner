@@ -123,7 +123,7 @@ def test_artifact_failure_cannot_publish_pass(tmp_path, monkeypatch, failure):
         monkeypatch.setattr(replay, "save_frames", fail_frames)
     else:
         monkeypatch.setattr(Path, "replace", replace_except_shortcut)
-    with pytest.raises(OSError, match="Cannot save frames|Locked shortcut"):
+    with pytest.raises(OSError, match=r"Cannot save frames|Locked shortcut"):
         run.main(0, record=True)
     assert shortcut.read_text() == "previous\n"
     latest = json.loads(Path("results/runs/latest.json").read_text())

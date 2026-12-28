@@ -43,12 +43,12 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 
 ## 점검 결과
 
-최초 인수 검사 2건은 교안 진입점이 없고 잘못된 시드도 허용해 실패했습니다. [추가 검사 8건](../../tests/integration/test_launcher.py)과 함께 다시 실행해 10건을 통과했습니다.
+최초 인수 검사 2건은 교안 진입점이 없고 잘못된 시드도 허용해 실패했습니다. [추가 검사 10건](../../tests/integration/test_launcher.py)에는 저장 오류 두 가지도 포함합니다. 실행기 검사 12건을 통과했습니다.
 
 | 규칙 | 코드에서 찾은 곳 | 확인 결과 |
 | --- | --- | --- |
 | R1 | [교안 진입점](../../src/run.py)과 [설치 명령](../../pyproject.toml) → [`cli` → `main`](../../src/robo_cleaner/run.py) | 모듈 실행도 같은 경로를 사용합니다. 시드 오류 때 로그 폴더를 만들지 않습니다. |
 | R2 | `main` → [`build`, `sense`, `plan`](../../scripts/multi_bin.py) | 시드 0·1·5에서 8·6·7번을 골랐습니다. 초기 점유 번호는 모델을 만들 때만 사용합니다. |
 | R3 | [`BinRecord.emit`](../../scripts/bin_record.py) → `_publish` | 0초의 선택과 대기를 포함해 15행입니다. 같은 시드로 다시 실행해도 첫 사본은 유지합니다. |
-| R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. |
+| R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료 저장이나 CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. |
 | R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. |

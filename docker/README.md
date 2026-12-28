@@ -27,7 +27,7 @@ bash scripts/docker.sh check
 
 ### 이미지에서 공통 실행기 사용하기
 
-v4부터 이미지 안에 [공통 실행기](../docs/integration.md#시드로-한-에피소드-실행하기)가 있습니다. 결과를 호스트에 보관하려면 저장소에서 다음 명령을 실행합니다.
+v4부터 이미지 안에 [공통 실행기](../docs/integration.md#시드로-한-에피소드-실행하기)가 있습니다. `bash scripts/docker.sh check`는 실행기와 수납장 선택 실험의 기록을 컨테이너 안의 임시 폴더에 씁니다. 결과를 호스트에 보관하려면 저장소에서 다음 명령을 실행합니다.
 
 ```bash
 bash scripts/docker.sh uv run --locked robo-cleaner --seed 0 --record
