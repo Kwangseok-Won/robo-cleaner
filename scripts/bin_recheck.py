@@ -5,6 +5,7 @@ import hashlib
 from itertools import count
 from pathlib import Path
 
+import bin_capture
 import mujoco as mj
 import multi_bin as bins
 import numpy as np
@@ -33,16 +34,18 @@ def observe(image, tag, area, previous):
 
 def log_capture(record, scan, tag, image, sequence):
     """Emit transitions in observation order, even when the clock is stopped."""
-    photo = record.photos[scan["photo"]]
+    photo = record.photos.get(scan["photo"]) or {}
     shared = {
         "episode_id": record.directory.name,
         "event": "transition",
         "attempt": 0,
         "capture_seq": scan["seq"],
-        "photo": photo["path"],
-        "captured_at": photo["captured_at"],
-        "sim_time_s": photo["sim_time_s"],
-        "rgb_sha256": hashlib.sha256(image.tobytes()).hexdigest(),
+        "photo": photo.get("path"),
+        "captured_at": photo.get("captured_at"),
+        "sim_time_s": scan["sim_time_s"],
+        "rgb_sha256": hashlib.sha256(image.tobytes()).hexdigest()
+        if image is not None
+        else None,
         "tag": tag,
         "ids": scan["ids"],
         "empty": scan["empty"],
@@ -92,12 +95,32 @@ def run(tag, out):
             for name, remove in changes:
                 for surface in remove:
                     model.geom(surface).rgba[3] = 0
-                renderer.update_scene(data, camera="top")
-                image = renderer.render()
-                record.capture(name, image, data.time)
-                previous = scans[-1]["target"] if scans else None
-                scan = observe(image, tag, area, previous)
-                scans.append(dict(scan, seq=len(scans) + 1, photo=name))
+                seq = len(scans) + 1
+                try:
+                    image = bin_capture.read(renderer, data, record.directory.name, seq)
+                except ValueError as exc:
+                    # Reject a stale packet before saving it as a new exposure.
+                    image = None
+                    scan = {
+                        "ids": [],
+                        "empty": None,
+                        "bins": {},
+                        "target": None,
+                        "decision": "STOP",
+                        "reason": str(exc),
+                    }
+                else:
+                    record.capture(name, image, data.time)
+                    previous = scans[-1]["target"] if scans else None
+                    scan = observe(image, tag, area, previous)
+                scans.append(
+                    dict(
+                        scan,
+                        seq=seq,
+                        sim_time_s=data.time,
+                        photo=name if image is not None else None,
+                    )
+                )
                 np.testing.assert_array_equal(data.qpos, initial)
                 log_capture(record, scans[-1], tag, image, sequence)
                 if scan["decision"] == "STOP":

@@ -203,14 +203,17 @@ def touching(model, data, name=BLOCK):
     return bodies, geoms
 
 
-def drive_stage(model, data, duration, goal, steps):
+def drive_stage(model, data, duration, goal, steps, *, before_step=None):
     """Interpolate joint commands. Yield after each physics step, before mj_forward."""
     start = data.ctrl.copy()
     cycles = round(duration / PERIOD)
     for cycle in range(1, cycles + 1):
         u = cycle / cycles
-        data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
-        for _ in range(steps):
+        for step in range(steps):
+            if before_step is not None:
+                before_step()
+            if step == 0:
+                data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
             mj.mj_step(model, data)
             yield
 

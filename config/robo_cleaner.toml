@@ -220,6 +220,9 @@ cell_m = 0.015
 dark_max = 80
 bright_min = 135
 sample_radius_px = 1
+# T-05: measured at the end of hold with the simulated 40 mm box.
+empty_angle_error_rad = 0.01
+empty_torque_max_nm = 0.05
 
 [bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
 size_px = [960, 720]

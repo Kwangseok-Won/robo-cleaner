@@ -8,6 +8,7 @@ from itertools import combinations
 from pathlib import Path
 from uuid import uuid4
 
+import bin_capture
 import cv2
 import mujoco as mj
 import numpy as np
@@ -299,21 +300,54 @@ def _execute(tag, count, tower, swap, occupied, target, record, trace, change_mo
     model = build(tag, ids, tower, swap, occupied)
     data = start(model)
     with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
-        renderer.update_scene(data, camera="top")
-        image = renderer.render()
-        if record:
-            record.capture("top", image, data.time)
+        key = (
+            trace.episode_id
+            if trace
+            else record.directory.name
+            if record
+            else str(uuid4())
+        )
+        area = Workspace.from_model(model)
+
+        def scan(sequence, name):
+            image = bin_capture.read(renderer, data, key, sequence)
+            if record:
+                record.capture(name, image, data.time)
+            return sense(image, tag, ids, tower)
+
         try:
-            observation = sense(image, tag, ids, tower)
-            chosen, moves = plan(
-                observation, target, tower, Workspace.from_model(model)
-            )
+            observation = scan(1, "top")
+            chosen, moves = plan(observation, target, tower, area)
         except ValueError as exc:
             if trace:
                 trace.emit("SELECT", "stopped", str(exc))
             raise
         if trace:
             trace.selected(observation, chosen, model, data)
+
+        def replan(attempt):
+            # Stay on this clock. Never move on an old observation or after CHECK.
+            name = f"rescan_{attempt}"
+            photo = None
+            try:
+                fresh = scan(attempt + 1, name)
+                if record:
+                    photo = record.photos[name]["path"]
+                if attempt >= pick.CONFIG["decision"]["attempts_per_object"]:
+                    if trace:
+                        trace.reselected(fresh, chosen, photo=photo)
+                    return chosen, ()
+                number, next_moves = plan(fresh, chosen, tower, area)
+            except ValueError as exc:
+                if trace:
+                    trace.reselected(None, None, reason=str(exc), photo=photo)
+                raise
+            if trace:
+                trace.reselected(fresh, number, photo=photo)
+            if change_moves is not None:
+                next_moves = change_moves(next_moves)
+            return number, next_moves
+
         if change_moves is not None:
             moves = change_moves(moves)
         try:
@@ -325,6 +359,7 @@ def _execute(tag, count, tower, swap, occupied, target, record, trace, change_mo
                 chosen,
                 tower,
                 observe=trace.observe if trace else None,
+                replan=replan,
             )
         except MotionError as exc:
             if trace:
