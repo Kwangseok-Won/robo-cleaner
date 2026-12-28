@@ -31,14 +31,29 @@ fi
 if [[ ${1:-} == replay ]]; then
     shift
     headless=false
+    latest=false
+    recheck=false
     for option in "$@"; do
         case "$option" in
             --headless) headless=true ;;
-            --recheck) ;;
-            *) echo "Usage: bash scripts/docker.sh replay [--recheck] [--headless]" >&2; exit 2 ;;
+            --recheck) recheck=true ;;
+            --latest) latest=true ;;
+            *) echo "Usage: bash scripts/docker.sh replay [--recheck [--latest]] [--headless]" >&2; exit 2 ;;
         esac
     done
-    # Use the image's own bag and preset. Do not expose the host checkout to RViz.
+    if [[ $latest == true ]]; then
+        if [[ $recheck != true ]]; then
+            echo "--latest requires --recheck." >&2
+            exit 2
+        fi
+        if [[ ! -f results/recheck/latest.json || ! -f logs/events.jsonl ]]; then
+            echo "Missing recheck log or photos. Run scripts/bin_recheck.py first." >&2
+            exit 1
+        fi
+        options+=(--mount "type=bind,src=$PWD/results/recheck,dst=/input/recheck,readonly"
+                  --mount "type=bind,src=$PWD/logs/events.jsonl,dst=/input/events.jsonl,readonly")
+    fi
+    # Replay never needs write access to the host checkout.
     mapfile -t inputs < <(grep -Ev '^[[:space:]]*(#|$)' docker/inputs.list)
     if ! sha256sum "${inputs[@]}" | diff -q - <(docker run --rm --network none \
             --entrypoint cat "$image" /opt/robo-cleaner/inputs.sha256); then

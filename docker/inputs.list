@@ -13,3 +13,4 @@ docker/demo/recheck.mcap
 docker/demo/bin8.rviz
 docker/replay.sh
 docker/play_episode.py
+docker/recheck_bag.py

@@ -1,4 +1,4 @@
-"""Play the bundled bag after RViz subscribes. Use ROS system Python in Docker."""
+"""Play a recorded episode after RViz subscribes. Use ROS system Python in Docker."""
 
 import hashlib
 import json
@@ -8,6 +8,7 @@ import sys
 import time
 
 import rclpy
+from recheck_bag import DISPLAY_INTERVAL_S, check_trace
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
@@ -17,7 +18,7 @@ verify = sys.argv[2] == "verify"
 recheck = sys.argv[3] == "recheck"
 camera = "/camera/top/image_raw" if recheck else "/episode/overview"
 expected = (
-    ["SELECT", "REROUTE", "STOP"]
+    ["SCAN", "SELECT", "SCAN", "SELECT", "SCAN", "STOP"]
     if recheck
     else [
         "capture",
@@ -76,9 +77,13 @@ def stage(message):
         print("Episode", event["episode_id"])
     events.append(event)
     if recheck:
-        scan = event["detail"]
-        detail = scan.get("reason", f"bin {scan['target']}")
-        print(f"Capture {event['seq']}: {event['stage']}  {detail}")
+        detail = event["reason"]
+        if event["bin_id"] is not None:
+            detail = f"bin {event['bin_id']}"
+        print(
+            f"Capture {event['capture_seq']}, event {event['seq']}: "
+            f"{event['stage']} -> {event['next_stage']}  {detail}"
+        )
         return
     detail = event["detail"] if event["stage"] in ("sense", "select", "PASS") else ""
     print(f"{event['sim_time_s']:5.2f}s  {event['stage']}", detail)
@@ -112,11 +117,11 @@ with rclpy.init():
         "ros2",
         "bag",
         "play",
-        "docker/demo/recheck.mcap" if recheck else "docker/demo/bin8.mcap",
+        sys.argv[4],
         "--delay",
         "1",
         "--wait-for-all-acked",
-        "2000",
+        "8000",
         "--progress-bar-update-rate",
         "0",
     ]
@@ -148,17 +153,7 @@ with rclpy.init():
     ):
         sys.exit("Mismatched episode IDs or sequence numbers.")
     if recheck:
-        scans = [e["detail"] for e in events]
-        if (
-            [s["target"] for s in scans] != [8, 7, None]
-            or [s["empty"] for s in scans] != [[7, 8], [7], None]
-            or any(e["sim_time_s"] != 0 for e in events)
-            or result["status"] != "STOP"
-            or result["result"] is not None
-            or result["stop_reason"] != "Missing marker IDs: [8]"
-            or result["stop_reason"] != scans[-1]["reason"]
-        ):
-            sys.exit("Incorrect target, stale placement, or unexpected stop.")
+        check_trace(events, result)
     elif (
         result["status"] != "PASS"
         or result["result"]["target"] != 8
@@ -168,12 +163,19 @@ with rclpy.init():
         sys.exit("Unexpected final placement.")
     if verify:
         stamps = [s.sec * 10**9 + s.nanosec for s in images]
-        period = 2_000_000_000 if recheck else 50_000_000
+        period = DISPLAY_INTERVAL_S * 10**9 if recheck else 50_000_000
         if stamps != [i * period for i in range(frame_count)] or images != markers:
             sys.exit("Missing or unsynchronized image and marker frames.")
         if recheck and (
-            rgb != [e["rgb_sha256"] for e in events]
+            rgb != [e["rgb_sha256"] for e in events[::2]]
             or len(set(rgb)) != 3
+            or not all(
+                f"E{a['seq']:02}-{b['seq']:02}" in captions
+                and f"{a['stage']}/{b['stage']}/{b['next_stage']}" in captions
+                for a, b, captions in zip(
+                    events[::2], events[1::2], labels, strict=True
+                )
+            )
             or "BIN-8" not in labels[0]
             or "BIN-7" not in labels[1]
             or "TARGET-CLEARED" not in labels[2]

@@ -58,6 +58,7 @@
 !docker/demo/bin8.rviz
 !docker/replay.sh
 !docker/play_episode.py
+!docker/recheck_bag.py
 !docker/Dockerfile
 !docker/Dockerfile.dockerignore
 !docker/inputs.list
