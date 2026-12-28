@@ -96,7 +96,7 @@ echo "DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
 WSL을 업데이트한 뒤 새 터미널을 엽니다. 실행 중인 WSL을 종료하기 전에는 작업을 저장하세요.
 
 WSL 2에서 RViz2가 `Unable to create the rendering window`로 끝나면 같은 터미널에서 `export QT_QPA_PLATFORM=xcb`를
-실행하고 다시 여세요. RViz2는 X11로만 그리는데, WSL 2에서는 이를 스스로 알아내지 못합니다. 입문 과정의 `ros.sh`와
+실행하고 다시 여세요. RViz2는 창을 여는 두 방식 X11과 Wayland 가운데 X11로만 그리는데, WSL 2에서는 X11(`xcb`)을 쓰도록 정해 주어야 합니다. 입문 과정의 `ros.sh`와
 `gz.sh`는 이 값을 미리 정해 두므로 따로 입력하지 않아도 됩니다.
 
 창은 열리는데 OpenGL 오류가 난다면 같은 터미널에서 `export LIBGL_ALWAYS_SOFTWARE=1`을 실행하고

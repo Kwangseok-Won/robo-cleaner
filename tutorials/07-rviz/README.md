@@ -6,7 +6,7 @@
 
 RViz2는 ROS 2로 들어온 데이터를 3차원 화면에 그립니다. [6장](../06-gazebo/README.md)에서는 Gazebo에 **목표 각도**를 보냈습니다. 이번에는 Gazebo를 끈 채 터미널에서 **현재 각도**를 직접 입력합니다. 같은 각도를 계속 보내면 기울어진 막대가 그대로 멈춰 있습니다.
 
-RViz2가 처음이면 [00 · RViz2 처음부터](../00-rviz/README.md)를 먼저 읽으세요. 이 장은 그 과정을 한 장으로 줄인 글입니다. 과정을 마쳤다면 4절에서 각도 하나가 화면에 닿기까지의 토픽을 한 번에 되짚어 보세요.
+RViz2가 처음이면 [00 · RViz2 처음부터](../00-rviz/README.md)를 먼저 읽으세요. 이 장은 그 과정의 1, 3, 4단원에서 하는 일을 짧게 줄인 글이고, 도형과 클릭과 카메라는 나오지 않습니다. 과정을 마쳤다면 4절에서 각도 하나가 어느 토픽을 거쳐 화면에 그려지는지 한 번에 되짚어 보세요.
 
 ## 1. 네 터미널 준비하기
 
@@ -53,6 +53,8 @@ ros2 topic pub --rate 10 /joint_states sensor_msgs/msg/JointState \
 
 ### C · 화면 열기
 
+WSL 2에서는 C에서 `export QT_QPA_PLATFORM=xcb`부터 실행하세요. 까닭은 [화면을 열 수 있는지 확인하기](../ros2.md#4-화면을-열-수-있는지-확인하기)에 있습니다.
+
 ```bash
 rviz2 -d tutorials/07-rviz/pendulum.rviz
 ```
@@ -61,11 +63,11 @@ rviz2 -d tutorials/07-rviz/pendulum.rviz
 
 | 항목 | 화면에서 찾을 것 |
 | --- | --- |
-| Grid | 한 칸이 0.05m인 바닥 격자입니다. 격자면의 높이는 0m입니다. |
+| Grid | 한 칸이 0.05m인 격자입니다. 높이 0m를 나타냅니다. |
 | RobotModel | URDF의 `visual`에 정의한 받침대, 막대, 끝점입니다. |
 | TF | 각 좌표계의 원점과 축입니다. 빨강은 +X, 초록은 +Y, 파랑은 +Z입니다. |
 
-위쪽에서 **Move Camera**를 선택하고 마우스 왼쪽 버튼으로 끌어 시점을 돌려 보세요. 가운데 버튼으로 끌면 중심이 이동하고 휠을 굴리면 확대·축소됩니다. 놓친 막대를 다시 찾는 방법은 [RViz2 입문 1단원](../00-rviz/README.md#단원)에 있습니다. 시점이 바뀌어도 바닥의 `base` 축을 보면 방향을 알 수 있습니다.
+위쪽에서 **Move Camera**를 선택하고 마우스 왼쪽 버튼으로 끌어 시점을 돌려 보세요. 가운데 버튼으로 끌면 중심이 이동하고 휠을 굴리면 확대·축소됩니다. 막대를 놓쳤다면 저장하지 않고 창을 닫은 뒤 위의 `-d` 명령으로 다시 여세요. 이 창에는 RViz2 과정에서 클릭하던 **Start view**가 없습니다. 시점이 바뀌어도 격자 한가운데의 `base` 축을 보면 방향을 알 수 있습니다.
 
 창을 닫을 때 `Save changes to tutorials/07-rviz/pendulum.rviz?`라고 물으면 **Discard**를 누르세요. GNOME 데스크톱에서는 **Close without Saving**으로 표시됩니다. 기본 단추인 **Save**를 누르면 지금의 시점과 표시 항목이 설정 파일에 저장됩니다. 이미 눌렀다면 `git restore tutorials/07-rviz/pendulum.rviz`로 되돌립니다.
 
@@ -162,7 +164,7 @@ ros2 topic echo /tf_static --once --qos-durability transient_local --qos-reliabi
 | `/tf` | A가 관절 상태로 계산한 `base` → `arm` 변환입니다. 회전 중심의 높이는 0.35m로 일정하고 `rotation`이 각도에 따라 바뀝니다. |
 | `/tf_static` | A가 보내는 `arm` → `tip` 변환입니다. `arm` 기준으로 `translation.z`는 항상 −0.2m입니다. |
 
-`--once`는 메시지를 한 번 받고 끝냅니다. `/robot_description`과 `/tf_static`은 값이 바뀌지 않는 동안 다시 보낼 필요가 없습니다. 그래서 통신 설정(QoS)에 `transient_local`을 지정해 발행자가 보관 중인 값을 뒤늦게 구독해도 받습니다. 양쪽의 설정이 어긋나면 생기는 일은 [RViz2 입문 8단원](../00-rviz/README.md#단원)에서 봅니다. RViz2의 **RobotModel**은 설명 토픽에서 모양을 읽고 TF를 이용해 각 링크를 화면의 기준 좌표계인 **Fixed Frame**에 배치합니다.
+`--once`는 메시지를 한 번 받고 끝냅니다. `/robot_description`과 `/tf_static`은 값이 바뀌지 않는 동안 다시 보낼 필요가 없습니다. 그래서 통신 설정(QoS)에 `transient_local`을 지정해 발행자가 보관 중인 값을 뒤늦게 구독해도 받습니다. `reliable`은 전해지지 않은 메시지를 다시 보내 달라는 설정입니다. 양쪽의 설정이 어긋나면 생기는 일은 [RViz2 과정 8단원](../00-rviz/08-picture.md)에서 봅니다. RViz2의 **RobotModel**은 설명 토픽에서 모양을 읽고 TF를 이용해 각 링크를 화면의 기준 좌표계인 **Fixed Frame**에 배치합니다.
 
 ## 5. 두 가지 연습
 
@@ -192,10 +194,10 @@ C에서 기존 RViz2를 닫고 `rviz2`만 실행합니다. 이전 설정이 남�
 | --- | --- |
 | `ros2` 또는 패키지를 못 찾습니다. | 해당 터미널에서 1절의 `source`를 실행합니다. 설치 경로가 없으면 [설치 안내](../ros2.md)에서 패키지를 확인합니다. |
 | `cat`에서 파일을 못 찾거나 `robot_description`이 비었다고 나옵니다. | A에서 저장소 루트로 이동해 1절의 `ls`부터 다시 확인합니다. |
-| `Fixed Frame` 오류가 계속됩니다. 순서대로 찾는 방법은 [RViz2 입문 2단원](../00-rviz/README.md#단원)에 있습니다. | C에서 `base`의 철자를 확인하고 D에서 `ros2 topic echo /tf --once`를 실행합니다. 응답이 없으면 A와 B의 실행 여부, 도메인 번호, `pivot` 철자와 `stamp: now`를 확인합니다. |
+| `Fixed Frame` 오류가 계속됩니다. | C에서 `base`의 철자를 확인하고 D에서 `ros2 topic echo /tf --once`를 실행합니다. 응답이 없으면 A와 B의 실행 여부, 도메인 번호, `pivot` 철자와 `stamp: now`를 확인합니다. 이 오류를 읽는 방법은 [RViz2 과정 3단원](../00-rviz/03-fixed-frame.md#3-없는-이름을-적고-오류-읽기)에 있습니다. |
 | 축은 보이는데 막대가 보이지 않습니다. | **RobotModel → Visual Enabled**를 켭니다. 4절의 `/robot_description` 출력과 5절의 토픽 설정을 비교합니다. |
 | 각도가 바뀌지 않거나 튑니다. | D에서 `ros2 topic info /joint_states --verbose`로 발행자가 한 개인지 확인합니다. 이전 실습에서 켜 둔 관절 발행기가 있으면 해당 터미널에서 종료합니다. |
-| 창을 열 수 없거나 화면이 비어 있습니다. | 데스크톱이나 컨테이너의 GUI 연결을 확인합니다. 창은 열리지만 진자를 놓쳤다면 C를 저장하지 않고 닫은 뒤 2절의 `-d` 명령으로 카메라까지 복원합니다. 다시 열어도 진자가 없으면 창을 닫고 2절의 `git restore` 명령으로 설정 파일을 되돌린 뒤 다시 엽니다. |
+| 창을 열 수 없거나 화면이 비어 있습니다. | WSL 2에서 `Unable to create the rendering window`가 나오면 C에서 `export QT_QPA_PLATFORM=xcb`를 실행하고 다시 엽니다. 그 밖에는 데스크톱이나 컨테이너의 GUI 연결을 확인합니다. 창은 열리지만 진자를 놓쳤다면 C를 저장하지 않고 닫은 뒤 2절의 `-d` 명령으로 시점까지 되돌립니다. 다시 열어도 진자가 없으면 창을 닫고 2절의 `git restore` 명령으로 설정 파일을 되돌린 뒤 다시 엽니다. |
 
 **마치기** · 세 각도에서 끝점 좌표를 확인하고 `arm` 기준 거리와 `base` 기준 높이의 차이를 설명할 수 있으면 됩니다. D와 B에서 실행 중인 명령을 `Ctrl+C`로 멈추고 C의 창을 닫은 뒤 A도 종료하세요.
 

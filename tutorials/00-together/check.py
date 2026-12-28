@@ -823,11 +823,18 @@ def gap_between(frames, *names):
     return 1000 * math.dist(*places)
 
 
+def bar_of_mujoco():
+    """Height of the hinge and length of the bar in m."""
+    model = mujoco.MjModel.from_xml_path(MODEL)
+    height, tip = model.body("arm").pos[2], model.site("tip").pos[2]
+    return round(float(height), 6), round(float(-tip), 6)
+
+
 def slow_motion(topic):
     """Play both simulators for slow_motion.py and look at the bars that it draws."""
     mujoco = node.create_publisher(JointState, "slow/mujoco", 100)
     gazebo = node.create_publisher(JointState, "slow/gazebo", 100)
-    pushes, drawn = [], []
+    pushes, drawn, sizes = [], [], set()
     for _ in range(2):  # the program waits until both simulators listen
         node.create_subscription(JointState, "slow/command", pushes.append, 100)
 
@@ -840,6 +847,8 @@ def slow_motion(topic):
             hinge, tip = bars[name].points
             angle = math.atan2(hinge.x - tip.x, hinge.z - tip.z)
             drawn.append((name, angle, bars[name].color.a))
+            length = math.dist((hinge.x, hinge.z), (tip.x, tip.z))
+            sizes.add((round(hinge.z, 6), round(length, 6)))
 
     node.create_subscription(MarkerArray, topic, look, 100)
 
@@ -880,6 +889,11 @@ def slow_motion(topic):
             and all(0.2 < a[2] < 0.6 and b[2] == 1 for a, b in pairs)
         ),
         "lesson 7: slow_motion.py draws angles of equal times, their gap enlarged",
+        0,
+    )
+    expect(
+        lambda: sizes == {bar_of_mujoco()},
+        "slow_motion.py draws the bars as long and as high as in bar_motor.xml",
         0,
     )
     line = "difference up to 0.0500 rad, 10.0 mm at the tip"

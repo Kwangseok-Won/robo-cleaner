@@ -44,7 +44,8 @@ PASS bridge
 
 **터미널 A**에서 실행합니다. Gazebo는 서버만 켜고 화면은 RViz2 하나만 엽니다.
 회색 받침대 아래에 파란 막대가 수직으로 매달리고 **Global Status**가 **Ok**로 바뀔 때까지 기다리세요.
-창이 비어 있으면 [RViz2 입문 2단원](../00-rviz/README.md#단원)의 순서로 까닭을 찾습니다.
+막대가 보이지 않으면 [RViz2 과정 2단원](../00-rviz/02-not-visible.md#5-안-보일-때-보는-순서-정하기)의 순서로 까닭을 찾습니다.
+이 창에는 **Start view**가 없으니, 시점을 잃었다면 A에서 `Ctrl+C`를 누르고 다시 실행하세요.
 
 ```bash
 bash tutorials/08-bridge/run.sh
@@ -168,7 +169,7 @@ ros2 run robot_state_publisher robot_state_publisher --ros-args \
   -p use_sim_time:=true
 ```
 
-**D · 화면 표시** · 화면이 없으면 이 단계만 건너뜁니다.
+**D · 화면 표시** · 화면이 없으면 이 단계만 건너뜁니다. WSL 2에서는 `export QT_QPA_PLATFORM=xcb`부터 실행합니다.
 
 ```bash
 rviz2 -d tutorials/07-rviz/pendulum.rviz --ros-args -p use_sim_time:=true
