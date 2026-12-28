@@ -1,0 +1,82 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Time
+    Name: Time
+    SyncMode: 0
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Image
+      Name: SO-101 overview
+      Enabled: true
+      Topic:
+        Value: /episode/overview
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Stage and gripper path
+      Enabled: true
+      Topic:
+        Value: /episode/markers
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Value: true
+    - Class: rviz_default_plugins/Grid
+      Name: Desk plane
+      Enabled: true
+      Cell Size: 0.05
+      Plane: XY
+      Plane Cell Count: 12
+      Reference Frame: <Fixed Frame>
+      Color: 83; 108; 136
+      Alpha: 0.45
+      Offset:
+        X: 0.15
+        Y: 0
+        Z: 0.4
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Name: Camera and gripper frames
+      Enabled: false
+      Frame Timeout: 3600
+      Marker Scale: 0.15
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Frames:
+        All Enabled: true
+      Value: false
+  Enabled: true
+  Global Options:
+    Fixed Frame: world
+    Background Color: 22; 33; 51
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 1.04
+      Focal Point:
+        X: 0.14
+        Y: 0
+        Z: 0.55
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.58
+      Target Frame: <Fixed Frame>
+      Yaw: -0.75
+Window Geometry:
+  Height: 780
+  Width: 1240
+  QMainWindow State: 000000ff00000000fd00000002000000000000024200000276fc0200000002fb0000001e0053004f002d0031003000310020006f0076006500720076006900650077010000003a000001b60000004600fffffffb000000100044006900730070006c00610079007301000001f5000000bb000000b400ffffff00000003000004d80000003cfc0100000001fb0000000800540069006d00650100000000000004d80000026c00ffffff000002910000027600000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000

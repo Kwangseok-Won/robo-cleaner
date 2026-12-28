@@ -99,11 +99,11 @@ uv run --locked python scripts/bin_views.py --tower --light dim --out results/da
 
 ### 전체 테스트에서 재현된 문제
 
-**당시 Windows에서 실행한 결과**
+**Windows에서 실행한 결과**
 
-`uv run --locked pytest -q tests` 결과는 **195건 통과, 2건 실패, 1건 건너뜀**입니다. 건너뛴 항목은 임시 Windows 예약 작업 등록입니다. [수납장](../tests/integration/test_multi_bin.py)·[사진 기록](../tests/integration/test_bin_episodes.py)·[조명](../tests/integration/test_bin_lighting.py)·[시점](../tests/integration/test_bin_views.py) 테스트 파일만 다시 실행하면 52건이 통과했습니다. 이 개수와 위의 자동 안착 52건은 서로 다른 집계입니다.
+재촬영을 추가하기 전 `uv run --locked pytest -q tests` 결과는 **195건 통과, 2건 실패, 1건 건너뜀**입니다. 건너뛴 항목은 임시 Windows 예약 작업 등록입니다. [수납장](../tests/integration/test_multi_bin.py)·[사진 기록](../tests/integration/test_bin_episodes.py)·[조명](../tests/integration/test_bin_lighting.py)·[시점](../tests/integration/test_bin_views.py) 테스트 파일만 다시 실행하면 52건이 통과했습니다. 이 개수와 위의 자동 안착 52건은 서로 다른 집계입니다.
 
-두 실패 조건을 각각 두 번 더 실행해 같은 시각과 값을 확인했습니다. 기존 기록과 달라진 원인을 찾을 때까지 시연 성공 사례에서 제외합니다.
+두 실패 조건을 각각 두 번 더 실행해 같은 시각과 값을 확인했습니다. 재촬영 추가 후에도 Windows에서 두 조건이 다시 실패했습니다. 새 재촬영 테스트 3건은 통과했습니다. 기존 기록과 달라진 원인을 찾을 때까지 시연 성공 사례에서 제외합니다.
 
 | 재현 조건 | 어느 순간에 멈췄나 | 다음 확인 |
 | --- | --- | --- |
@@ -116,7 +116,9 @@ uv run --locked pytest -q "tests/integration/test_tower_bridge.py::test_dual_sup
 
 **WSL 2와 Docker에서 실행한 결과**
 
-U-09 추가 전 커밋 `7173fa2`의 [프로젝트 이미지](../docker/README.md)에서는 **197건 통과, 1건 건너뜀**으로 위 두 조건도 통과했습니다. 환경에 따라 결과가 달라진 원인은 아직 확인하지 못했습니다. 판정 기준은 유지합니다.
+[재촬영을 포함한 코드](https://github.com/Kwangseok-Won/robo-cleaner/commit/2c858e21ef80b323b90a4f69e566ab2f0c8308ee)로 WSL 내부의 작업 사본에서 **200건 통과, 1건 건너뜀**을 확인했습니다. 저장소를 연결하지 않은 이미지 단독 검사에서는 135건이 통과했습니다. 두 환경 모두 안착과 집기 전 정지 재생, Ruff와 ROS 2·MuJoCo 검사를 통과했습니다. 공통 로거 테스트는 별도 브랜치에 있습니다.
+
+재촬영 실험과 U-09 추가 전 커밋 `7173fa2`의 [프로젝트 이미지](../docker/README.md)에서는 **197건 통과, 1건 건너뜀**으로 위 두 조건도 통과했습니다. 환경에 따라 결과가 달라진 원인은 아직 확인하지 못했습니다. 판정 기준은 유지합니다.
 
 `/mnt/c`에서는 pytest 뒤에 Ruff가 실행 권한 오류(`EXE002`) 57건을 보고했습니다. 같은 커밋을 `git archive`로 WSL 내부에 풀어 Git의 파일 권한을 유지하고 `bash scripts/docker.sh build`와 `bash scripts/docker.sh check`를 다시 실행했습니다. Ruff부터 Scene 검사와 렌더링까지 통과했고 마지막 줄은 `PASS ROS 2 + MuJoCo`였습니다.
 

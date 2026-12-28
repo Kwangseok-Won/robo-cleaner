@@ -9,6 +9,8 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
         python3-numpy python3-scipy \
         ros-lyrical-robot-state-publisher ros-lyrical-joint-state-publisher \
         ros-lyrical-tf2-ros-py ros-lyrical-xacro ros-lyrical-urdfdom-py \
+        ros-lyrical-rviz2 ros-lyrical-rosbag2-storage-mcap \
+        fonts-dejavu-core xvfb xauth \
         libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /usr/local/libexec/uv
@@ -18,7 +20,10 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/robo-cleaner/venv \
 WORKDIR /src
 # Only the files listed in Dockerfile.dockerignore enter the build context.
 COPY --chmod=u=rwX,go=rX . .
-RUN --mount=type=secret,id=ca_bundle bash docker/prepare.sh
+# WSL mounts of NTFS may mark every Python source executable.
+RUN --mount=type=secret,id=ca_bundle \
+    find scripts src tests docker -type f -name '*.py' -exec chmod a-x {} + \
+    && bash docker/prepare.sh
 # Run the prepared environment even when /src is a different user's checkout.
 ENV UV_OFFLINE=1 UV_NO_SYNC=1
 CMD ["bash"]

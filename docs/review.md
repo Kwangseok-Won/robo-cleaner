@@ -9,12 +9,12 @@
 [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치합니다. uv가 [Python 3.15와 MuJoCo 4.1.0](env.md)을 준비합니다. 아래 MuJoCo 실험에는 실물 로봇, Docker, ROS 2가 필요 없습니다.
 
 ```bash
-git clone --depth 1 https://github.com/Kwangseok-Won/robo-cleaner.git
+git clone --depth 1 --branch codex/day11-integration-demo https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
 ```
 
-기본 명령은 `main`을 받습니다. [PR #61](https://github.com/Kwangseok-Won/robo-cleaner/pull/61) 병합 전에 시연용 코드와 문서를 함께 받으려면 첫 줄의 `--depth 1` 뒤에 `--branch codex/day11-integration-demo`를 붙입니다.
+[PR #61](https://github.com/Kwangseok-Won/robo-cleaner/pull/61)의 시연 브랜치입니다. 변경이 `main`에 반영된 뒤에는 첫 줄에서 `--branch codex/day11-integration-demo`를 뺍니다.
 
 ## 집기 전에 세 번 촬영하기
 
@@ -34,7 +34,7 @@ uv run --locked python scripts/bin_recheck.py --out results/recheck
 
 `results/recheck/latest.json`의 `observations`에서 각 촬영의 `photo` 값을 확인하고 `photos`에서 같은 이름의 사진 경로를 찾습니다. 마지막 `target`은 `null`이어야 합니다. 선택을 취소했으므로 팔은 움직이지 않고 안착 사진도 없습니다.
 
-이미 기록한 실험은 [WSL과 Docker](../docker/README.md#재촬영과-집기-전-정지)로 재생할 수 있습니다. 처음 한 번 `bash scripts/docker.sh build` 후 `bash scripts/docker.sh replay --recheck`를 실행하세요. 화면 없이 검사할 때는 `bash scripts/docker.sh replay --recheck --headless`의 마지막 줄에서 `PASS RViz 2 replay (pre-grasp STOP)`을 확인합니다.
+이미 기록한 실험은 [WSL과 Docker](../docker/README.md#재촬영과-집기-전-정지)로 재생할 수 있습니다. 처음 한 번 `bash scripts/docker.sh build` 후 `bash scripts/docker.sh replay --recheck`를 실행하세요. 화면 없이 검사할 때는 `bash scripts/docker.sh replay --recheck --headless` 출력에서 `PASS RViz 2 replay (pre-grasp STOP)`을 확인합니다.
 
 ## 같은 배치에서 두 번 실행하기
 

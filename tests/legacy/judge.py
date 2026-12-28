@@ -1,8 +1,10 @@
-"""Success condition of one episode: R-01 to R-03. Spec: docs/spec/judge.md."""
+"""Retired day 3 rule, preserved only for tests/unit/test_judge.py.
+
+The historical test used three correct placements, zero drops and a 120 s limit.
+These values are independent of the active task. See docs/spec/judge.md.
+"""
 
 from collections.abc import Mapping
-
-from robo_cleaner.config import load_config
 
 
 def judge_episode(
@@ -11,7 +13,7 @@ def judge_episode(
     dropped: int,
     elapsed_s: float,
 ) -> bool:
-    """Return True when one episode meets R-01, R-02 and R-03.
+    """Evaluate the original four-object exercise for the archived tests.
 
     Args:
         targets: object name -> the bin the tidying rule assigns to it.
@@ -20,10 +22,5 @@ def judge_episode(
         dropped: how many objects fell off the desk.
         elapsed_s: simulated time from the start of the episode to its end (s).
     """
-    config = load_config()
     correct = sum(1 for name, goal in targets.items() if placed.get(name) == goal)
-    return (
-        correct >= config["logging"]["correct_min"]
-        and dropped <= config["logging"]["dropped_max"]
-        and elapsed_s <= config["episode_limit_s"]
-    )
+    return correct >= 3 and dropped <= 0 and elapsed_s <= 120.0

@@ -144,9 +144,9 @@ uv run --locked python scripts/pick_place.py --out results/pick
 </details>
 
 <details>
-<summary>Scene v0 · 색 분류 실험과 이전 결과</summary>
+<summary>Scene v0 · 기구와 카메라 검사</summary>
 
-기존 [Scene v0](scenes/desk_v0.xml)는 블록 다섯 개와 수납장 두 개를 씁니다. 120초 안에 네 대상 중 세 개를 정리하는 목표는 이 배치에만 적용합니다.
+기존 [Scene v0](scenes/desk_v0.xml)는 블록 다섯 개와 수납장 두 개를 씁니다. 이 배치에서 팔의 도달 범위와 가림, 카메라의 위치 추정 오차를 측정합니다.
 
 | Scene v0 · 준비 자세 | 위 카메라 · 대기 자세 |
 | :---: | :---: |
@@ -154,37 +154,29 @@ uv run --locked python scripts/pick_place.py --out results/pick
 
 ### 10일차까지의 시뮬레이션 결과
 
-- [고정한 일반 카메라 한 대와 관절각만으로](docs/vision.md) 블록을 찾아 빨간 블록 한 개를 수납장에 넣었습니다.
-  - 블록과 수납장의 위치도, 카메라가 달린 자리도 미리 알려 주지 않았습니다. 블록의 색과 크기, 40mm 블록에 맞춘 집는 높이처럼 [미리 적어 둔 값](docs/vision.md#무엇을-숨기고-시작하나)은 있습니다.
-  - 무작위 배치 20개에서 블록 위치의 오차는 중앙값 0.4mm, 최대 0.9mm였습니다. 관절 영점이 정확할 때의 값이고, 영점이 틀리면 [최대 10mm까지 커집니다](docs/vision.md#얼마나-정확한가).
-  - 배치마다 빨간 블록 두 개 가운데 하나만 집었고, 배치 20개에서 모두 성공했습니다. 들 수 있는 거리에 빨간 블록이 없던 배치 하나는 뺐습니다.
-  - 빛의 세기를 5%에서 400%까지 바꾸고 창가의 그림자를 드리워도 [찾았습니다](docs/vision.md#빛이-달라지면). 전등과 창가 빛처럼 색이 다른 빛이 섞이면 수납장을 놓칩니다.
-  - 색이 같은 캔이나 공은 [신뢰도](docs/vision.md#목표가-아닌-사물은-어떻게-거르나)가 낮아 집지 않습니다. 높이만 다른 상자는 구별하지 못합니다.
-  - 위에서 찍은 한 대로는 [높이를 믿을 만큼 재지 못합니다](docs/vision.md#한-대로-어디까지-되나). 손목 카메라나 두 번째 카메라를 쓸지는 아직 정하지 않았습니다.
-- 위치를 미리 지정한 [6일차 실험](docs/mechanism.md)에서는 빨간 블록 한 개를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다.
+- [카메라 위치 추정 실험](docs/vision.md)에서 관절 영점이 정확할 때 무작위 배치 20개의 블록 위치 오차는 중앙값 0.4mm, 최대 0.9mm였습니다.
+- 위치를 미리 지정한 [6일차 기구 실험](docs/mechanism.md)에서는 긴 블록 한 개를 옮기고 안착을 확인하기까지 **5.80초**가 걸렸습니다.
 - 손목 관절각 0°에서 손끝이 [목표 21곳](docs/img/reach.png)에 모두 닿았습니다.
-- 준비 자세에서는 파란 블록 윗면의 8.71%만 보였습니다.
+- 준비 자세에서는 정사각형 블록 윗면의 8.71%만 보였습니다.
   - [대기 자세](docs/sensors.md#위-카메라의-시야와-가림)에서는 100% 보였습니다.
 
 ![왼쪽은 팔이 손잡이가 달린 마커 카드를 물고 카메라에 보여 주는 모습, 오른쪽은 사진에서 찾은 물건의 자리를 선으로 그린 모습](docs/img/camera_only.png)
 
 왼쪽은 마커 카드를 보여 주며 카메라가 어디에 달렸는지 재는 모습입니다. 마커는 교재의 표식으로, 번호를 흑백 무늬로 적은 정사각형입니다. 오른쪽 사진의 검은 선은 마커로 구한 카메라 포즈(위치와 방향)로, 분홍 선은 Scene 파일에 적힌 카메라 포즈로 계산한 물건의 자리입니다.
 
-블록 네 개를 차례로 옮기는 제어기와 [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
-
-[요구사항 테스트](docs/requirements.md#테스트) T-01–T-08은 아직 실행하지 않았습니다.
+[프로젝트 ROS 2 노드](docs/architecture.md)는 설계 단계입니다. [RViz 2 재생](docker/README.md#wsl에서-한-에피소드-재생하기)은 기록한 에피소드를 사용합니다.
 
 ```bash
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/pick_poc.py
-uv run --locked python scripts/pick_by_camera.py
+uv run --locked python scripts/pick_by_camera.py --tolerance
 ```
 
 [Scene 검사](scripts/check_scene.py)의 `5 0.5`는 블록 5개와 총질량 0.5kg을 뜻합니다.
 
 [집기 실험](scripts/pick_poc.py)이 성공하면 마지막 줄에 `PASS one-block mechanism check (known poses)`가 나옵니다.
 
-[카메라로 집는 실험](scripts/pick_by_camera.py)은 `PASS one red block per layout, seen by one plain camera`로 끝납니다. 사진을 그리느라 몇 분이 걸릴 수 있습니다. 화면이 없는 Linux에서는 [실행 방법](docs/vision.md#다시-확인하기)대로 `MUJOCO_GL=egl`을 앞에 붙입니다.
+[위치 오차 실험](scripts/pick_by_camera.py)은 고정 배치의 집기 위치와 각도를 조금씩 바꾸며 안착할 수 있는 범위를 출력합니다.
 
 ### Scene v0를 열거나 그림으로 저장하기
 
@@ -203,7 +195,7 @@ uv run --locked python scripts/render_scene.py --key standby --camera top --widt
 <details>
 <summary>Docker로 실행하기 · WSL2 또는 Linux</summary>
 
-저장소 루트에서 ROS 2 Lyrical과 MuJoCo가 담긴 [이미지를 빌드](scripts/docker.sh)합니다.
+저장소 루트에서 ROS 2 Lyrical, RViz 2와 MuJoCo가 담긴 [이미지를 빌드](scripts/docker.sh)합니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -212,6 +204,8 @@ bash scripts/docker.sh
 ```
 
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 마지막 명령은 컨테이너 셸을 엽니다.
+
+WSLg에서 `bash scripts/docker.sh replay --recheck`로 [세 번의 촬영과 집기 전 정지](docker/README.md#재촬영과-집기-전-정지)를 봅니다. `bash scripts/docker.sh replay`를 실행하면 [수납장 선택부터 안착까지 한 에피소드](docker/README.md#wsl에서-한-에피소드-재생하기)를 볼 수 있습니다. 화면 없이 확인할 때는 `--headless`를 붙이세요.
 
 [Docker 사용법](docker/README.md)에서 오프라인 실행 방법과 배포 파일의 구성·출처를 확인하세요.
 
@@ -254,7 +248,7 @@ uv run --locked ruff check .
 | --- | --- | --- |
 | 1 | 팀과 저장소 | [팀 차터](docs/charter.md) · [산출물 목록](docs/register.md) · [저장소 주소](docs/register.md#repository) |
 | 2 | 문제 정의 | [문제 정의](docs/problem.md) |
-| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [Scene v0 판정 함수](src/robo_cleaner/logging/judge.py) · [Scene v0 판정 테스트](tests/unit/test_judge.py) |
+| 3 | 성공 기준 | [요구사항](docs/requirements.md) · [수납장 안착과 정지](docs/tests.md#빈-수납장-선택) |
 | 4 | Scene과 구조 | [구성표](docs/scene.md) · [Scene v0](scenes/desk_v0.xml) · [시스템 구조](docs/architecture.md) · [안전 개념](docs/architecture.md#d08-안전-개념) |
 | 5 | 기능과 개념 | [기능 분해](docs/functions.md) · [블록도](docs/img/function_blocks.svg) · [개념 설계](docs/concept.md) · [개발 환경](docs/env.md) |
 | 6 | 기구 설계 | [집기 실험](docs/mechanism.md) · [로봇과 Scene](docs/scene.md#로봇과-scene을-합치기) · [도달 범위](docs/img/reach.png) · [배치 조건](docs/scene.md#구성표) |
@@ -262,7 +256,8 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
-| 11 준비 | 통합과 데모 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-첫-사진-확인하기) |
+| 11일차 준비 | 통합과 데모 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-첫-사진-확인하기) |
+| 11일차 준비 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](docs/multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](docker/README.md#재촬영과-집기-전-정지) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
@@ -308,14 +303,13 @@ S 번호는 D08에서 안전 항목, D04에서 상태 전이 테스트를 가리
 
 | 정리 조건 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 형태 비교 |
 | --- | --- | --- | --- | --- | --- | --- |
-| "종류에 맞는 수납장에" | R-01 | T-01, T-02 | ①, ②, ③, ⑥, ⑧ | | F-01, F-02, F-04, F-06, F-07 | 사용 |
+| 빈 수납장에 안착하거나 집기 전 정지 | [수납장 선택](docs/requirements.md#빈-수납장-선택) | [선택·재판단](docs/tests.md#빈-수납장-선택) | ①, ②, ③, ⑥, ⑧ | S-04 | F-01, F-02, F-04, F-06, F-07 | 사용 |
 | "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 | F-04, F-05, F-07 | |
 | "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 | F-03, F-05, F-07 | 사용 |
 | (실패해도 에피소드를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
 | (안전) | R-05 | T-06 | ③, ④, ⑤, ⑦, ⑧ | S-01, S-03 | F-09 | 사용 |
 | (여러 에피소드의 기록) | R-06 | T-07 | ⑧, ⑨ | | F-10 | |
-| "그대로 둡니다" | R-07 | T-08 | ②, ③, ⑧, ⑨ | S-05 | F-01, F-02, F-07 | |
 
-[개념 설계](docs/concept.md)에서는 R-01, R-03, R-05로 세 가지 후보를 비교해 책상에 고정한 SO-101을 골랐습니다.
+[개념 설계](docs/concept.md)에서는 상자 한 개의 수납 가능성, R-03, R-05로 세 가지 후보를 비교해 책상에 고정한 SO-101을 골랐습니다.
 
 </details>

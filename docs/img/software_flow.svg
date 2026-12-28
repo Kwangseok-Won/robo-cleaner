@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1560" height="920" viewBox="0 0 1560 920" role="img" aria-labelledby="title desc" lang="ko">
   <title id="title">책상 정리 로봇팔의 소프트웨어 구조</title>
-  <desc id="desc">촬영, 인식, 상태 머신, 경로 선택, 이동과 집기가 이어집니다. MuJoCo가 돌려준 관절 상태는 경로 선택과 이동에 씁니다. 블록의 실제 좌표는 판정기에만 전달합니다. 판정기가 Must 조건의 충족 여부를 확인하고 기록 모듈이 결과를 저장합니다.</desc>
+  <desc id="desc">촬영, 인식, 상태 머신, 경로 선택, 이동과 집기가 이어집니다. MuJoCo가 돌려준 관절 상태는 경로 선택과 이동에 씁니다. 상자 자세와 접촉 표본는 판정기에만 전달합니다. 판정기가 수납 결과, 낙하와 시간를 확인하고 기록 모듈이 결과를 저장합니다.</desc>
   <defs>
     <style>
       text { font-family: "Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; text-anchor:middle; fill:#193b40 }
@@ -64,7 +64,7 @@
   <text x="303" y="279" class="edge">영상</text>
   <path class="line" d="M579 250H655"/>
   <text x="617" y="236" class="edge">②</text>
-  <text x="617" y="279" class="edge">목록</text>
+  <text x="617" y="279" class="edge">빈자리</text>
   <path class="line" d="M893 250H969"/>
   <text x="931" y="236" class="edge">③</text>
   <text x="931" y="279" class="edge">목표</text>
@@ -113,7 +113,7 @@
   <text x="654" y="498" class="edge">⑧ 종료 요청</text>
   <text x="654" y="525" class="edge">처리 응답</text>
   <path class="line log" d="M1453 576V668H847V726"/>
-  <text x="1150" y="656" class="edge result">⑧ 블록의 실제 위치 · 회전</text>
+  <text x="1150" y="656" class="edge result">⑧ 실제 자세 · 속도 · 접촉</text>
   <g transform="translate(382 728)">
     <rect x="-148" y="0" width="296" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
     <text y="28" class="label result">기록</text>
@@ -125,13 +125,13 @@
     <rect x="-149" y="0" width="298" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
     <text y="34" class="label result">판정 입력 집계</text>
     <text y="70" class="file result">episode_judge.py</text>
-    <text y="99" class="func result">observe() · finish()</text>
+    <text y="99" class="func result">observe()</text>
   </g>
   <g transform="translate(1354 728)">
     <rect x="-174" y="0" width="348" height="120" rx="8" fill="#f2f6ff" stroke="#8da5ca" stroke-width="2"/>
-    <text y="34" class="label result">Must 판정</text>
-    <text y="70" class="file result">judge.py</text>
-    <text y="99" class="func result">judge_episode()</text>
+    <text y="34" class="label result">수납 · 낙하 · 시간 확인</text>
+    <text y="70" class="file result">episode_judge.py</text>
+    <text y="99" class="func result">finish()</text>
   </g>
   <text x="90" y="797" class="label">각 모듈</text>
   <path class="line log" d="M140 790H232"/>
@@ -141,6 +141,6 @@
   <text x="585" y="817" class="edge result">측정값</text>
   <path class="line assess" d="M938 790H1178"/>
   <text x="1058" y="775" class="edge result">판정 입력</text>
-  <text x="1058" y="819" class="edge result">R-01–R-03 충족 여부</text>
+  <text x="1058" y="819" class="edge result">결과 · 사유</text>
   <text x="780" y="891" class="note">관절 상태는 팔 제어에 사용합니다. 블록의 실제 좌표는 판정기에만 보냅니다.</text>
 </svg>

@@ -6,9 +6,9 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 ## 작업 시작
 
 현재 목표는 [빈 수납장 선택](docs/multi_bin.md)입니다. [공중에서 뒤집기](docs/air_turn.md)와 [탑 실험](docs/roadmap.md#탑-실험-난이도)도 유지합니다. [맨 위 상자만 옮기기](docs/top_box.md)의 수직 들기를 재사용합니다. [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)도 확인합니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
-색 분류와 4개 중 3개를 세는 판정은 Scene v0의 비교 기준으로 보존합니다.
+색 분류 에피소드는 철회했습니다. 목적지는 상자와 수납장의 번호, 빈자리와 도달 가능 여부로 선택합니다. Scene v0는 기구와 센서 검사용입니다.
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 판정 함수, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 수납장 선택과 안착 판정, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -114,7 +114,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 
 ## 변경과 검증
 
-- [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 판정 함수는 R-01–R-03을 다루며 R-05 안전 기준은 별도로 확인합니다.
+- [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 철회한 기준의 회귀 검사만 [별도 파일](tests/legacy/judge.py)로 유지합니다. 현행 안착·정지 조건은 [요구사항](docs/requirements.md#빈-수납장-선택)을 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [공통 상판](scenes/table.xml), [Scene v0](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
 - R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
 - [수납장 선택](tests/integration/test_multi_bin.py)에서 테두리 번호와 빈자리를 사진으로 판정합니다. 초기 배치에만 쓰는 수납장 좌표와 점유 목록을 제어 입력으로 넘기지 않습니다. 모두 찼을 때는 집기 전에 멈춰야 합니다.
@@ -134,7 +134,7 @@ uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py
-uv run --locked python scripts/pick_by_camera.py
+uv run --locked python scripts/pick_by_camera.py --tolerance
 uv run --locked python scripts/pick_place.py
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
 uv run --locked python scripts/pick_place.py --tag 4x4
@@ -161,7 +161,7 @@ uv run --locked python scripts/top_box.py bin --angle -90
 
 [단색 상자 테스트](tests/integration/test_pick_place.py)는 그림을 그릴 수 있게 설정하고 실행합니다. 두 마커로 수납장은 `PASS one box in one bin`, [쌓기](tests/integration/test_stack_boxes.py)는 `PASS two boxes stacked`를 확인합니다. [굴려 쌓기](tests/integration/test_roll_stack.py)는 두 각도에서 `PASS roll and stack`과 `PASS roll and return`을 확인합니다. [손목 회전](tests/integration/test_wrist_place.py)은 세 목적지에서 `PASS wrist`를 확인합니다. [맨 위 상자](tests/integration/test_top_box.py)는 세 목적지와 두 각도에서 `PASS top box`를 확인합니다.
 
-Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 정리 작업 T-01–T-08과 구분해 기록합니다.
+Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니다. Linux에서 화면 없이 확인하려면 `MUJOCO_GL=egl uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 이 명령에는 libEGL이 필요합니다. libEGL이 없으면 `xvfb-run -a env MUJOCO_GL=glfw uv run --locked python scripts/render_scene.py --out /tmp/robo-cleaner.png`를 실행합니다. 단위 테스트와 Scene 검사 결과는 실제 수납과 T-03–T-07 검증 결과와 구분해 기록합니다.
 
 ### 변경 관리
 
@@ -208,5 +208,5 @@ Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니�
 - 한국어 문서에서 world frame은 월드 좌표계, world coordinates는 월드 좌표로 씁니다. 이 좌표계를 가리키는 세계 기준, 세계 원점, 세계 축도 월드 기준, 월드 원점, 월드 축으로 씁니다. 현실 세계처럼 일상의 뜻으로 쓰는 세계는 그대로 둡니다.
 - point cloud는 한국어 문서에서도 Point Cloud로 씁니다. 점구름, 점 구름, 포인트 클라우드로 옮기지 않습니다. 영어 문장과 코드에서는 point cloud로 씁니다.
 - 자료의 원제, 직접 인용, 화면과 패키지 이름은 원래 표기를 지킵니다.
-- 문서와 GitHub 이슈·PR에서 범위는 R-01–R-03, 6–9일차처럼 en dash(–)로 쓰거나 ‘부터’, ‘까지’로 풉니다. 물결표가 한 문단에 두 번 나오면 GitHub에서 취소선으로 보일 수 있습니다.
+- 문서와 GitHub 이슈·PR에서 범위는 R-02–R-05, 6–9일차처럼 en dash(–)로 쓰거나 ‘부터’, ‘까지’로 풉니다. 물결표가 한 문단에 두 번 나오면 GitHub에서 취소선으로 보일 수 있습니다.
 - 이 저장소에서는 수치와 단위 기호를 붙여 써도 됩니다(예: 20mm, 0.225m, 2.94N·m). 기존 표기와 인용은 불필요하게 바꾸지 않습니다.
