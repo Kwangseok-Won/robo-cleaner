@@ -96,7 +96,7 @@ def test_reconstruct_attempts_and_immediate_stop_by_episode():
     events = [first, retry, other, stop, finish]
     expected = deepcopy(events)
     for count, event in enumerate(events, start=1):
-        logger.write_event(event)
+        assert logger.write_event(event) is None
         assert read_events() == expected[:count]
     assert not RESULTS.exists() or read_results() == []
 
@@ -172,7 +172,7 @@ def test_results_survive_retransmission_and_keep_safety_separate():
     )
     expected_rows = deepcopy([passed, failed, unknown])
     for result in [passed, failed, unknown, passed.copy()]:
-        logger.write_result(result)
+        assert logger.write_result(result) is None
     rows = read_results()
     assert len(rows) == 3
     for row, expected in zip(rows, expected_rows, strict=True):
@@ -181,19 +181,30 @@ def test_results_survive_retransmission_and_keep_safety_separate():
     assert not EVENTS.exists() or read_events() == []
 
 
-def test_duplicate_or_conflicting_result_after_restart():
+# D06: keep the original result on retries, even across a restart.
+@pytest.mark.parametrize(
+    "conflict",
+    [
+        {"outcome": "failure", "reason": "dropped"},
+        {"reason": "completed"},
+        {"elapsed_s": 119.9},
+        {"safety": "violation"},
+        {"environment": "ros2"},
+    ],
+)
+def test_duplicate_or_conflicting_result_after_restart(conflict):
     # R-06: the file, not the current process, is the source of existing IDs.
     RESULTS.parent.mkdir()
     with RESULTS.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=COLUMNS)
         writer.writeheader()
-        writer.writerow(success())
+        writer.writerow(dict(success(), elapsed_s=120))
     before = RESULTS.read_bytes()
     logger = logger_module()
-    logger.write_result(success())
+    assert logger.write_result(success()) is None
     assert RESULTS.read_bytes() == before
     with pytest.raises(ValueError):
-        logger.write_result(dict(success(), outcome="failure", reason="dropped"))
+        logger.write_result(success() | conflict)
     assert RESULTS.read_bytes() == before
 
 
@@ -244,6 +255,33 @@ def test_invalid_event_keeps_prior_lines(change):
     assert EVENTS.read_bytes() == before
 
 
+# F-10: a retry, a stop and the final transition all retain the cause.
+@pytest.mark.parametrize(
+    ("row", "stage", "destination", "reason"),
+    [
+        (6, "GRASP", "RETRY", ""),
+        (18, "CARRY", "STOP", ""),
+        (22, "STOP", "FINISH", ""),
+        (24, "CARRY", "STOP", "out_of_bounds"),
+    ],
+)
+def test_invalid_transition(row, stage, destination, reason):
+    event = dict(
+        start_event(),
+        event="transition",
+        row=row,
+        stage=stage,
+        next_stage=destination,
+        target="red_1",
+        color="red",
+        attempt=1,
+        reason=reason,
+    )
+    with pytest.raises(ValueError):
+        logger_module().write_event(event)
+    assert not EVENTS.exists() or read_events() == []
+
+
 # R-06: processing status and a missing reason cannot replace a judged result.
 @pytest.mark.parametrize(
     "change",
@@ -255,7 +293,9 @@ def test_invalid_event_keeps_prior_lines(change):
         {"outcome": "failure"},
         {"outcome": "indeterminate"},
         {"safety": ""},
+        {"safety": "safe"},
         {"environment": ""},
+        {"environment": "sim"},
         {"reason": "one\ntwo"},
     ],
 )
