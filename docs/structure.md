@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.17 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 11일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.18 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -48,14 +48,15 @@
 | [공통 탁자와 바닥](scene.md#공통-탁자) | [scenes/table.xml](../scenes/table.xml) | 있음. [실험 코드](../scripts/pick_poc.py)가 모델에서 상판 경계와 윗면 높이를 구함 |
 | 숫자: 회전축 위치와 반경 제한, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 인식용 책상 윗면의 월드 좌표 z, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
-| 상태 머신의 시작점 | [`src/robo_cleaner/run.py`](../src/robo_cleaner/run.py) | 틀만 있음 |
+| 상태 머신의 시작점 | [`src/robo_cleaner/run.py`](../src/robo_cleaner/run.py) | 인사말만 출력. [실행기 초안](spec/run.md)과 [승인 전 QA](tests.md#실행기-승인-전-qa)를 준비함 |
+| 11일차 한 에피소드 | [기존 비교 실험](../scripts/compare_episodes.py), [영상과 기록](demo/day11/) | 고정 배치에서 첫 번째 안착을 추출. [동일 조건으로 다시 실행](integration.md#한-에피소드의-영상과-기록) |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
 | 단위 테스트 U | `tests/unit/` | [일부 있음](tests.md#단위-테스트). [공통 로거 테스트](../tests/unit/test_logger.py)는 코드보다 먼저 에이전트가 작성 |
 | 이전 판정 테스트 호환 | [tests/legacy/judge.py](../tests/legacy/judge.py) | [기존 단위 테스트](../tests/unit/test_judge.py) 전용. 실행 패키지와 현재 판정 흐름에서 제외 |
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
 | 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인 |
-| 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차 준비 중 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
+| 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | Git에서 제외. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
 
