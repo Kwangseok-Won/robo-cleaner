@@ -1,0 +1,297 @@
+"""ROS 2 transport for the bin experiment. Run with Lyrical's system Python."""
+
+import csv
+import hashlib
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import rclpy
+from builtin_interfaces.msg import Time
+from rclpy.executors import SingleThreadedExecutor
+from robo_cleaner_interfaces.srv import JudgeEpisode
+from rosidl_runtime_py.convert import message_to_ordereddict
+from std_msgs.msg import String
+
+from robo_cleaner.config import ROOT, load_config
+from robo_cleaner.logging import logger
+
+DECISION = load_config()["decision"]
+SERVICE = "/judge_episode"
+TOPIC = "/episode_result"
+
+
+def request_bytes(request):
+    # CDR alignment padding can differ even for identical generated messages.
+    return json.dumps(
+        message_to_ordereddict(request),
+        sort_keys=True,
+        allow_nan=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def stamp(ns):
+    seconds, nanos = divmod(ns, 10**9)
+    return Time(sec=seconds, nanosec=nanos)
+
+
+def make_request(task):
+    x, y = task["center"]
+    return JudgeEpisode.Request(
+        episode_id=task["episode_id"],
+        end_stamp=stamp(task["end_ns"]),
+        end_step=task["end_step"],
+        attempts=task["attempts"],
+        holding_known=task["holding_known"],
+        holding=task["holding"],
+        held_object="box" if task["holding"] else "",
+        capture_seq=[1],
+        capture_stamp=[stamp(task["capture_ns"])],
+        target_id=[task["target_id"]],
+        bin_id=[task["bin_id"]],
+        target_x_m=[x],
+        target_y_m=[y],
+        stop_reason=task["stop_reason"],
+    )
+
+
+def decide(req, physics):
+    """Combine trial's contact/rest checks with independent sample coverage."""
+    elapsed_ns = req.end_stamp.sec * 10**9 + req.end_stamp.nanosec
+    if (
+        req.episode_id != physics["episode_id"]
+        or list(req.bin_id) != [physics["bin_id"]]
+        or req.end_step * physics["step_ns"] != elapsed_ns
+        or req.stop_reason != physics["failure"]
+        or req.attempts != 1
+        or list(req.capture_seq) != [1]
+        or any(
+            len(field) != 1
+            for field in (
+                req.capture_stamp,
+                req.target_id,
+                req.target_x_m,
+                req.target_y_m,
+            )
+        )
+    ):
+        raise ValueError("Inconsistent selection or end of trial")
+    safety = "violation" if physics["unsafe"] else "clear"
+    reason = physics["failure"]
+    samples = physics["samples"]
+    if len(samples) != req.end_step + 1 or any(n != s for n, s in enumerate(samples)):
+        outcome, reason = "indeterminate", "missing_samples"
+        if not physics["unsafe"]:
+            safety = "unknown"
+    elif reason:
+        outcome = "failure"
+    elif not req.holding_known:
+        outcome, reason = "indeterminate", "unknown_grip"
+    elif req.holding or req.held_object or physics["jaws"]:
+        outcome, reason = "failure", "still_held"
+    elif physics["stage"] != "settle":
+        outcome, reason = "indeterminate", "missing_settle"
+    else:
+        outcome = "success"
+    return {
+        "episode_id": req.episode_id,
+        "elapsed_s": elapsed_ns / 1e9,
+        "outcome": outcome,
+        "reason": reason,
+        "safety": safety,
+        "environment": "ros2",
+    }
+
+
+class Judge:
+    """Serialize callbacks and cache only completed requests for this session."""
+
+    def __init__(self, node):
+        self.physics = {}
+        self.completed = {}
+        self.requests = []
+        self.refusals = 0
+        self.publisher = node.create_publisher(String, TOPIC, 10)
+        self.server = node.create_service(JudgeEpisode, SERVICE, self.handle)
+
+    def handle(self, request, reply):
+        wire = request_bytes(request)
+        key = request.episode_id
+        reply.success = False
+        if key in self.completed:
+            original, result = self.completed[key]
+            reply.message = "cached" if original == wire else "conflict"
+        elif self.refusals:
+            self.refusals -= 1
+            reply.message = "refused"
+        elif key not in self.physics:
+            reply.message = "unknown_episode"
+        else:
+            try:
+                result = decide(request, self.physics[key])
+            except ValueError:
+                reply.message = "inconsistent_request"
+            else:
+                self.completed[key] = (wire, result)
+                reply.message = "processed"
+        published = reply.message in ("processed", "cached")
+        if published:
+            self.publisher.publish(String(data=json.dumps(result, allow_nan=False)))
+            reply.success = True
+        self.requests.append((wire, reply.success, reply.message, published))
+        return reply
+
+
+def row_count(episode_id):
+    path = Path("logs/results.csv")
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8", newline="") as stream:
+        return sum(r["episode_id"] == episode_id for r in csv.DictReader(stream))
+
+
+class Session:
+    """One ROS graph with task, judge and single-writer logger nodes."""
+
+    def __enter__(self):
+        rclpy.init()
+        self.executor = SingleThreadedExecutor()
+        self.nodes = [
+            rclpy.create_node(name) for name in ("task", "episode_judge", "logger")
+        ]
+        task, judge, sink = self.nodes
+        for node in self.nodes:
+            self.executor.add_node(node)
+        self.judge = Judge(judge)
+        self.client = task.create_client(JudgeEpisode, SERVICE)
+        self.deliveries = []
+        self.subscription = sink.create_subscription(String, TOPIC, self.record, 10)
+        try:
+            self.wait(
+                lambda: (
+                    self.client.service_is_ready()
+                    and self.judge.publisher.get_subscription_count() > 0
+                    and self.subscription.get_publisher_count() > 0
+                ),
+                DECISION["discovery_timeout_s"],
+                "ROS service or result subscriber unavailable",
+            )
+        except BaseException:
+            self.close()
+            raise
+        return self
+
+    def close(self):
+        self.executor.shutdown()
+        for node in self.nodes:
+            node.destroy_node()
+        rclpy.shutdown()
+
+    def __exit__(self, *args):
+        self.close()
+
+    def record(self, message):
+        result = json.loads(message.data)
+        logger.write_result(result)
+        self.deliveries.append(result)
+
+    def wait(self, complete, timeout, error):
+        end = time.monotonic() + timeout
+        while not complete():
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(error)
+            self.executor.spin_once(timeout_sec=remaining)
+
+    def call(self, request, lose_reply):
+        before = len(self.judge.requests)
+        count = len(self.deliveries)
+        timeout = DECISION["finish_response_timeout_s"]
+        future = self.client.call_async(request)
+        if lose_reply:
+            # Spin just the server callback first. Discard its pending reply
+            # before this single-threaded executor can dispatch it to the client.
+            self.wait(
+                lambda: len(self.judge.requests) > before,
+                timeout,
+                "No server callback before loss injection",
+            )
+            if future.done() or not self.judge.requests[-1][3]:
+                raise RuntimeError("Expected a published result and pending reply")
+            self.client.remove_pending_request(future)
+        try:
+            self.wait(future.done, timeout, "JudgeEpisode response timeout")
+        except TimeoutError:
+            response = "timeout"
+        else:
+            response = future.result().message
+        if len(self.judge.requests) != before + 1:
+            raise RuntimeError("Expected exactly one ROS service callback")
+        wire, accepted, message, published = self.judge.requests[-1]
+        if wire != request_bytes(request):
+            raise RuntimeError("Client and server request fields differ")
+        if response != "timeout" and (
+            future.result().success != accepted or response != message
+        ):
+            raise RuntimeError("Service response mismatch")
+        if published:
+            self.wait(
+                lambda: len(self.deliveries) > count,
+                timeout,
+                "No result at the ROS logger",
+            )
+        key = request.episode_id
+        deliveries = [r for r in self.deliveries if r["episode_id"] == key]
+        result = deliveries[-1] if deliveries else None
+        receipt = {
+            "episode_id": key,
+            "request_sha256": hashlib.sha256(wire).hexdigest(),
+            "response": response,
+            "accepted": accepted,
+            "published": published,
+            "cached": message == "cached",
+            "received": len(deliveries),
+            "rows": row_count(key),
+            "outcome": result["outcome"] if result else None,
+        }
+        if response == "timeout":
+            return receipt, {"response": "timeout"}
+        return receipt, {
+            "response": response,
+            "accepted": future.result().success,
+            "result": result,
+        }
+
+    def run(self, case):
+        """The worker waits on the pipe while the task retries a frozen request."""
+        args = [
+            "uv",
+            "run",
+            "--locked",
+            "--project",
+            str(ROOT),
+            "python",
+            str(ROOT / "scripts/judge_trial.py"),
+        ]
+        if case in ("failure", "lost"):
+            args.append("--early-release")
+        if case == "gap":
+            args.append("--gap")
+        self.judge.refusals = {"refused": 1, "twice": 2}.get(case, 0)
+        calls = []
+        with subprocess.Popen(
+            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        ) as worker:
+            for line in worker.stdout:
+                task = json.loads(line)
+                if not calls:
+                    self.judge.physics[task["episode_id"]] = task.pop("physics")
+                request = make_request(task)
+                receipt, reply = self.call(request, case == "lost" and not calls)
+                calls.append(receipt)
+                print(json.dumps(reply), file=worker.stdin, flush=True)
+            if worker.wait() or not calls:
+                raise RuntimeError(f"MuJoCo trial did not complete: {case}")
+        return calls

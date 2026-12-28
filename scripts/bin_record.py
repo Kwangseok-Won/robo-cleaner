@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from pick_poc import TIP, Workspace
 
+from robo_cleaner.config import load_config
 from robo_cleaner.logging import logger
 
 
@@ -120,7 +121,7 @@ class BinRecord:
             self.attempt,
             failure,
         )
-        for number in (1, 2):
+        for number in range(1, 2 + load_config()["decision"]["finish_resends"]):
             try:
                 accepted = self.deliver(request)
                 reason = "request_refused"

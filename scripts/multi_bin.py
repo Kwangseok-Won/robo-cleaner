@@ -266,10 +266,11 @@ def run(
     log=False,
     sample=None,
     change_moves=None,
+    record_factory=BinRecord,
 ):
     """Keep output optional, including for callers that expect an exception."""
     record = Episode(out) if out is not None else None
-    trace = BinRecord(record, sample=sample) if log else None
+    trace = record_factory(record, sample=sample) if log else None
     try:
         model, data, result = _execute(
             tag, count, tower, swap, occupied, target, record, trace, change_moves

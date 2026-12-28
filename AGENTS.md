@@ -8,7 +8,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 현재 목표는 [빈 수납장 선택](docs/multi_bin.md)입니다. [공중에서 뒤집기](docs/air_turn.md)와 [탑 실험](docs/roadmap.md#탑-실험-난이도)도 유지합니다. [맨 위 상자만 옮기기](docs/top_box.md)의 수직 들기를 재사용합니다. [집은 뒤 손목을 돌려 놓기](docs/wrist_place.md)와 [책상에서 굴려 쌓거나 되돌리기](docs/roll_stack.md)도 확인합니다. [기본 쌓기](docs/stack_boxes.md)와 [수납장에 넣기](docs/pick_place.md)도 함께 확인합니다.
 색 분류 에피소드는 철회했습니다. 목적지는 상자와 수납장의 번호, 빈자리와 도달 가능 여부로 선택합니다. Scene v0는 기구와 센서 검사용입니다.
 
-- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 수납장 선택과 안착 판정, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 노드](docs/architecture.md)는 설계 단계입니다.
+- [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 수납장 선택과 안착 판정, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 판정 서비스](docker/README.md#ros-2-판정-서비스-검증)는 수납장 실험과 연결했고, 전체 작업 노드 구성은 [설계](docs/architecture.md) 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
@@ -166,7 +166,7 @@ Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니�
 ### 변경 관리
 
 - [PR 양식](.github/pull_request_template.md)에 사용자가 볼 변화, 확인한 사례, 남은 일을 먼저 적습니다. 사람에게 필요한 설명은 한국어로 짧게 씁니다. 문서 개정 번호와 Python·Docker 버전은 따로 관리합니다.
-- [커밋과 변경 이력](tools/changes/README.md)은 선택 사항입니다. 새 커밋은 `fix(bins): 수납장에 남은 자리가 없으면 이전 안착 사진을 숨김`처럼 유형과 짧은 한국어 설명을 씁니다. 기존 제목은 보존합니다. Commitizen은 입력을 돕고 conventional-changelog는 검토할 초안을 출력합니다.
+- [commitlint](tools/changes/README.md#커밋-메시지-검사하기)로 PR에서 추가한 커밋의 형식을 자동 검사합니다. 로컬 검사와 Commitizen 사용은 선택 사항입니다. 새 커밋은 `fix(bins): 수납장에 남은 자리가 없으면 이전 안착 사진을 숨김`처럼 유형과 짧은 한국어 설명을 씁니다. 기존 제목은 보존합니다. Commitizen은 입력을 돕고 conventional-changelog는 검토할 초안을 출력합니다.
 - 빠른 검사만 원하면 `uvx pre-commit run --all-files`로 [Ruff 검사](.pre-commit-config.yaml)를 실행합니다. 파일을 자동 수정하지 않습니다. Git 훅 설치는 선택 사항입니다. 같은 복제본에 Husky와 중복 설치하지 않습니다.
 - [웹 관제](docs/roadmap.md#첫-화면을-만들-때)에서 표를 고른 뒤 설치한 버전에 맞는 지침만 사용합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)의 `ag-dev`는 구현용, `ag-update`는 업그레이드 검토용입니다. [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills)을 고르면 해당 패키지의 지침을 사용합니다. 외부 지침으로 이 파일을 덮어쓰지 않습니다.
 

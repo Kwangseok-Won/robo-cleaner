@@ -166,7 +166,7 @@ uv run --locked python scripts/pick_place.py --out results/pick
 
 왼쪽은 마커 카드를 보여 주며 카메라가 어디에 달렸는지 재는 모습입니다. 마커는 교재의 표식으로, 번호를 흑백 무늬로 적은 정사각형입니다. 오른쪽 사진의 검은 선은 마커로 구한 카메라 포즈(위치와 방향)로, 분홍 선은 Scene 파일에 적힌 카메라 포즈로 계산한 물건의 자리입니다.
 
-[프로젝트 ROS 2 노드](docs/architecture.md)는 설계 단계입니다. [RViz 2 재생](docker/README.md#wsl에서-한-에피소드-재생하기)은 기록한 에피소드를 사용합니다.
+[ROS 2 판정 서비스](docker/README.md#ros-2-판정-서비스-검증)로 8번 안착과 운반 실패를 판정하고, 응답 유실 뒤 재전송한 결과도 한 행만 기록합니다. [RViz 2 재생](docker/README.md#wsl에서-한-에피소드-재생하기)은 기록한 에피소드를 사용합니다.
 
 ```bash
 uv run --locked python scripts/check_scene.py
@@ -258,7 +258,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
-| 11일차 준비 | 통합과 데모 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [공통 로거](docs/spec/logger.md) · [U-09](tests/unit/test_logger.py) · [I-04와 T-07](docs/tests.md#i-04와-t-07-판정-및-기록-검증) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-한-에피소드-재생하기) |
+| 11일차 준비 | 통합과 데모 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [공통 로거](docs/spec/logger.md) · [U-09](tests/unit/test_logger.py) · [I-04와 T-07](docs/tests.md#i-04와-t-07-판정-및-기록-검증) · [ROS 2 검증 결과](docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-한-에피소드-재생하기) |
 | 11일차 준비 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](docs/multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](docker/README.md#재촬영과-집기-전-정지) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |

@@ -23,7 +23,7 @@ bash scripts/docker.sh check
 
 빌드하면 `robo-cleaner:lyrical` 태그가 새 이미지를 가리킵니다. 다른 버전의 이미지가 같은 태그를 쓰고 있었다면 다시 빌드하세요. 검사할 때는 컨테이너의 외부 네트워크를 끕니다.
 
-**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 7개를 찾고 임시 노드를 생성합니다. [RViz 2 재생](#wsl에서-한-에피소드-재생하기)도 가상 화면에서 확인합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
+**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 7개를 찾고 임시 노드를 생성합니다. [판정 서비스](#ros-2-판정-서비스-검증)로 I-04와 T-07을 검사합니다. [RViz 2 재생](#wsl에서-한-에피소드-재생하기)도 가상 화면에서 확인합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실물 로봇과 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
 ### 배포 이미지 검증 · v3부터
 
@@ -81,6 +81,28 @@ git clone --branch docker-lyrical-v1 https://github.com/Kwangseok-Won/robo-clean
 cd robo-cleaner-v1
 bash scripts/docker.sh check
 ```
+
+## ROS 2 판정 서비스 검증
+
+WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다. 병합 전에는 [PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 `codex/logger-u09` 브랜치를 사용하세요.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh ros2 interface show robo_cleaner_interfaces/srv/JudgeEpisode
+bash scripts/docker.sh judge
+```
+
+- **T-07**에서 8번 안착과 운반 중 집게를 일찍 연 실패를 한 번씩 실행합니다. `logs/events.jsonl`과 `logs/results.csv`의 기존 기록을 보존합니다. `PASS T-07` 뒤에 CSV 데이터 행이 2개 늘고 중복·누락이 각각 0건인지 확인하세요.
+- **I-04**에서 첫 요청 거절, 처리 직후 첫 응답 유실, 연속 거절, 운반 표본 누락을 각각 실행합니다. `results/ros2/<실행 ID>/i04/logs/`에 따로 저장합니다. 유실 때 두 번 받은 결과는 CSV 한 행입니다. 두 번 거절되면 결과 행 없이 `judge_unavailable`과 `r06=failure`가 남아야 합니다.
+- 마지막에 출력된 `results/ros2/<실행 ID>/report.json`에서 요청별 응답과 해당 에피소드의 누적 수신 횟수, CSV 행 수를 [검증 결과](../docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 대조하세요. 같은 폴더에서 여러 기록자를 동시에 실행하지 마세요.
+
+기록을 남기지 않고 검증만 하려면 위의 마지막 명령을 다음으로 바꿉니다. `bash scripts/docker.sh check`에도 이 검사가 포함됩니다.
+
+```bash
+bash scripts/docker.sh judge --isolated
+```
+
+빌드 중 `colcon`으로 [서비스 형식](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv)을 컴파일하고 `/opt/robo-cleaner/interfaces`에 설치합니다. [ROS 2 노드 세 개](../docs/architecture.md#판정-서비스-실험)는 시스템 Python 3.14에서 실행합니다. MuJoCo는 uv의 Python 3.15에서 실행하고 판정 자료를 파이프로 전달합니다. 실행 중 외부 네트워크는 꺼져 있습니다.
 
 ## WSL에서 8번 안착과 운반 실패 비교하기
 
@@ -271,7 +293,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | --- | --- |
 | Docker 데몬에 연결할 수 없음 | Docker Desktop 또는 Docker Engine이 실행 중인지, 현재 배포판의 WSL Integration이 켜졌는지 확인합니다. |
 | `No local X11 display` | WSL의 Ubuntu에서 `echo "$DISPLAY"`와 `ls /tmp/.X11-unix/`로 `:0`과 `X0`을 확인하세요. 화면이 없으면 `bash scripts/docker.sh replay --headless`를 사용합니다. |
-| `Replay image is out of date` | 해당 브랜치의 저장소 루트에서 `bash scripts/docker.sh build` 후 재생합니다. |
+| `The image is out of date` | 해당 브랜치의 저장소 루트에서 `bash scripts/docker.sh build` 후 판정이나 재생을 다시 실행합니다. |
 | `/mnt/c`에서 `check`가 Ruff `EXE002`로 멈춤 | Windows 파일이 모두 실행 가능으로 보이는 경우입니다. WSL 홈 디렉터리에 복제해 검사하세요. 빌드한 이미지 내부는 Python 파일의 실행 권한을 제거하므로 `docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh`로도 확인할 수 있습니다. |
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
 | 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | [빌드에 쓰는 파일](inputs.list)이 이미지를 만들 때와 달라졌습니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |

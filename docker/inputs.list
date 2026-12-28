@@ -8,6 +8,9 @@ docker/Dockerfile
 docker/Dockerfile.dockerignore
 docker/prepare.sh
 docker/uv
+ros2/robo_cleaner_interfaces/CMakeLists.txt
+ros2/robo_cleaner_interfaces/package.xml
+ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv
 docker/demo/bin8.mcap
 docker/demo/recheck.mcap
 docker/demo/bin8.rviz

@@ -1,0 +1,23 @@
+# Retry the complete request unchanged. Stamps are in simulation time.
+string episode_id
+builtin_interfaces/Time end_stamp
+uint64 end_step
+uint32 attempts
+
+# Ignore holding and held_object if the gripper state is unknown.
+bool holding_known
+bool holding
+string held_object
+
+# Parallel selection history. Target centers are camera estimates in world meters.
+uint32[] capture_seq
+builtin_interfaces/Time[] capture_stamp
+uint32[] target_id
+uint32[] bin_id
+float64[] target_x_m
+float64[] target_y_m
+string stop_reason
+---
+# Processing acknowledgement. The verdict is published on episode_result.
+bool success
+string message

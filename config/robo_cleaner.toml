@@ -47,6 +47,8 @@ desk_markers_min = 2  # with fewer of them in view there is no camera pose
 confidence_min = 0.8  # below it, a thing or a bin is left alone. docs/vision.md, tentative
 attempts_per_object = 2  # R-04: the first try and one retry
 finish_resends = 1  # docs/architecture.md, tentative
+finish_response_timeout_s = 2.0  # ROS 2 wall clock, I-04, provisional
+discovery_timeout_s = 15.0  # ROS 2 service and result subscriber, I-04
 
 [decision.state_limit_s]  # docs/behavior.md, tentative
 scan_select = 3.0  # SCAN and SELECT together

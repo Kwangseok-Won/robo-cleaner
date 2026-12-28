@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.16 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.17 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -41,6 +41,7 @@
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
 | [수납장 판정과 기록](tests.md#i-04와-t-07-판정-및-기록-검증) | [bin_record.py](../scripts/bin_record.py), [compare_episodes.py](../scripts/compare_episodes.py) | 있음. 동작 단계와 정지 사유를 기록하고 종료 요청 재전송, 판정 결과의 누락·중복을 확인 |
 | [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생 |
+| [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 한 상자와 한 수납장을 마커로 찾아 운반 |
 | 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
@@ -136,5 +137,5 @@
 - 안전 감시 모듈은 초기화할 때 상판 경계와 윗면 높이를 받아 손끝 좌표를 검사할 계획입니다. `io/sim.py`가 모델에서 이 값을 읽어 넘기는 방법은 명세에서 정합니다.
 - `arm`은 경로를 계산할 때, `perception`은 보정할 때와 팔이 가린 곳을 계산할 때 팔의 치수와 모양을 씁니다. 둘 다 [모델에서 읽기로](architecture.md#시뮬레이션과-시간) 했습니다. `mujoco`를 `io/`에서만 쓰려면 `io/sim.py`가 이 값을 읽어 넘겨야 합니다. 세 모듈의 명세에서 정합니다.
 - 카메라 보정은 에피소드와 따로 한 번 실행합니다. 팔을 16가지 자세로 움직이고 사진과 함께 관절각을 읽어야 하므로 감지 층 혼자서는 할 수 없습니다. 실행하는 명령, 팔을 움직이는 방법, 책상 마커의 좌표를 저장할 파일은 `perception.py`, `arm.py`, `sim.py`의 명세에서 함께 정합니다.
-- ROS 2 노드를 둘 폴더는 [W07](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 정합니다. 교안 9쪽은 실물 로봇 저장소가 여러 프로그램을 함께 띄우는 launch 파일을 `launch/`에, 모터와 센서의 드라이버를 `hardware/`에 둔다고 적습니다.
+- 전체 작업용 ROS 2 노드를 둘 폴더는 [W07](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 정합니다. 교안 9쪽은 실물 로봇 저장소가 여러 프로그램을 함께 띄우는 launch 파일을 `launch/`에, 모터와 센서의 드라이버를 `hardware/`에 둔다고 적습니다.
 - 교안은 `results/`에 무엇을 둘지 적지 않았습니다. 지금은 [실물 카메라로 찍은 사진](camera.md#어떻게-확인하나), 재촬영 기록(`results/recheck/`), 두 에피소드의 사진·자세 표본과 재생 모델(`results/compare/`)을 둡니다. 실제 좌표를 담은 자세 표본은 사후 재생에만 씁니다. [공통 로거](spec/logger.md)는 실행 위치의 `logs/`에 기록합니다. 집기 전 정지는 사건만, 판정이 끝난 운반은 사건과 결과 한 행을 남깁니다.

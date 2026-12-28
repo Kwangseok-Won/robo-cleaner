@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.6 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
@@ -13,6 +13,7 @@
 | 현재 · 직접 실행 | [수납장 실험](../scripts/multi_bin.py) → 공통 로거와 에피소드별 사진(`--out`) | [안착과 집기 전 정지](review.md#남은-공간에-따라-안착과-정지-확인하기)의 판단 근거와 수행 단계를 확인합니다. [데모 영상](integration.md#시연-순서)은 별도 녹화입니다. |
 | 현재 · 재촬영과 재생 | [실험이 저장한 사진 3장](../scripts/bin_recheck.py)과 [공통 로거](../src/robo_cleaner/logging/logger.py)의 사건 6건 → [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) | 촬영별로 8번 선택, 7번 우회, 선택 취소와 정지 사유를 대조합니다. |
 | 현재 · 안착과 운반 실패 | [동작 판정](../scripts/bin_motion.py) → 공통 로거 → `logs/results.csv` | [두 에피소드](#두-에피소드의-운반-비교하기)의 단계와 결과를 RViz 2와 브라우저에서 나란히 봅니다. 집기 전 정지는 결과 행을 만들지 않습니다. |
+| 현재 · ROS 2 판정 | `/judge_episode` → `/episode_result` → `/logger` | [요청별 보고서](demo/ros2_judge.json)에서 응답 유실 뒤 같은 ID로 두 번 전달된 결과가 [CSV](demo/ros2_results.csv)에 한 행만 남는지 확인합니다. |
 | W04–W05 · 웹 연계안 | 저장한 기록 → 읽기 전용 조회 서버 → PC·모바일 화면 | 완료한 사례를 비교합니다. 실시간 표시는 W05의 한 물건 실행과 사건 기록이 연결된 뒤 확인합니다. |
 | W07–W08 · 계획 | ROS 2 작업 노드 → 공통 로거 또는 RViz 2 | 웹에서 사건·결과를 보고 RViz 2에서 영상과 좌표계를 대조합니다. [코어 평가](wbs.md#무엇이-끝나면-다음-작업을-시작하나)를 먼저 진행할 수 있습니다. |
 
@@ -244,7 +245,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | 대상 | 적용 상태와 근거 |
 | --- | --- |
 | Python | [pytest](https://docs.pytest.org/en/stable/explanation/goodpractices.html#choosing-a-test-layout)와 Ruff를 [잠긴 환경](../pyproject.toml)에서 실행합니다. [pre-commit 설정](../.pre-commit-config.yaml)은 자동 수정 없이 Ruff를 실행하는 선택 사항입니다. |
-| 커밋과 변경 이력 | [Commitizen](https://github.com/commitizen/cz-cli)과 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog)를 [선택 도구](../tools/changes/README.md)로 사용합니다. 이 폴더의 [CI](../.github/workflows/changes.yml)는 npm을 유지합니다. |
+| 커밋과 변경 이력 | [commitlint](../tools/changes/README.md#커밋-메시지-검사하기)로 PR의 새 커밋을 검사합니다. [Commitizen](https://github.com/commitizen/cz-cli)과 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog)를 [선택 도구](../tools/changes/README.md)로 사용합니다. 이 폴더의 [CI](../.github/workflows/changes.yml)는 npm을 유지합니다. |
 | Docker 배포 | [Trivy](https://www.trivy.dev/)로 HIGH·CRITICAL 보고서와 [CycloneDX](https://cyclonedx.org/) 구성 명세서(SBOM)를 [따로 생성](../docker/release_scan.sh)합니다. 발견 건수는 공개하며 그 수로 배포를 차단하지 않습니다. |
 | 출처와 SBOM 증명 | [배포 워크플로](../.github/workflows/docker-release.yml)에서 [actions/attest](https://github.com/actions/attest)를 두 번 사용합니다. 압축 파일·보고서의 출처와 압축 파일에 연결한 SBOM을 [각각 검증](../docker/README.md#배포-이미지-검증--v3부터)합니다. `@actions/attest`는 Action 내부에서 사용합니다. |
 
@@ -258,7 +259,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | 웹 의존성 갱신 | [Browserslist DB 갱신](https://github.com/browserslist/update-db#why-you-need-to-call-it-regularly)은 지원 브라우저 자료, [npm-check-updates](https://github.com/raineorshine/npm-check-updates#config-file)는 패키지 버전을 다룹니다. 두 변경을 구분해 잠금 파일과 테스트를 검토합니다. |
 | 웹 패키지가 여러 개로 늘 때 | [pnpm Workspaces](https://pnpm.io/workspaces) 적용 범위를 정하고 반복 빌드 비용이 크면 [Turborepo](https://turborepo.dev/docs/reference/telemetry#disable)를 검토합니다. 사용 통계를 끄는 방법은 [Next.js](https://nextjs.org/telemetry#how-do-i-opt-out)의 `NEXT_TELEMETRY_DISABLED=1`과 `turbo telemetry disable`입니다. 로봇의 사건 기록과 별개입니다. |
 | OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙, [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |
-| 커밋 검사 강화 | [commitlint](https://commitlint.js.org/)는 제목 규칙, [lint-staged](https://github.com/lint-staged/lint-staged#installation-and-setup)는 스테이징한 파일 검사용입니다. [Husky](https://github.com/typicode/husky)와 pre-commit을 같은 복제본에 중복 설치하지 않습니다. [pre-commit.ci](https://pre-commit.ci/#pricing)와 [MegaLinter](https://megalinter.io/latest/)는 기존 CI가 놓치는 검사부터 정합니다. |
+| 커밋 전 파일 검사 | [lint-staged](https://github.com/lint-staged/lint-staged#installation-and-setup)는 스테이징한 파일 검사용입니다. [Husky](https://github.com/typicode/husky)와 pre-commit을 같은 복제본에 중복 설치하지 않습니다. [pre-commit.ci](https://pre-commit.ci/#pricing)와 [MegaLinter](https://megalinter.io/latest/)는 기존 CI가 놓치는 검사부터 정합니다. |
 | 의존성 검사 확대 | [OSV-Scanner](https://google.github.io/osv-scanner/)는 소스 의존성의 알려진 취약점, [Socket CLI](https://docs.socket.dev/docs/socket-cli)는 새 패키지의 위험 신호를 검토할 후보입니다. 현재 이미지 검사와 겹치는 결과를 구분합니다. |
 | 배포 대상 변경 | 받는 쪽에서 요구하면 [SPDX](https://spdx.dev/) 형식을, 컨테이너 레지스트리에 직접 게시하면 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) 서명을 검토합니다. |
 | 버전 자동화 | [semantic-release](https://semantic-release.gitbook.io/semantic-release)와 [bump-everywhere](https://github.com/undergroundwires/bump-everywhere#gitops)는 보류합니다. 문서 개정 번호, Python 패키지 버전, 정수형 `docker-lyrical-vN` 태그의 변경 시점이 서로 다릅니다. |

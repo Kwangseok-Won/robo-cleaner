@@ -1,6 +1,6 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 11일차 준비 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.5 · 관련 R-02–R-06
+03 Design ⑦⑨ · D06 갱신 · 11일차 준비 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.6 · 관련 R-02–R-06
 
 [시스템 구조](architecture.md) · [전이표](behavior.md#상태-전이-테이블) · [테스트 목록](tests.md) · [코드 명세](spec/README.md) · [개발 기준](wbs.md#개발-기준)
 
@@ -34,6 +34,8 @@
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 정지해야 하면 `True` | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
 | 판정 입력 집계 | `episode_judge.py`<br />`observe(sample)`<br />`finish(request)` | ⑧ 매 시각(s)의 스텝 번호와 상자 자세, 속도, 접촉 쌍과 손끝 위치(m), 처음 한 번은 수납장의 위치와 회전도 → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
 | 기록 | [logger.py](../src/robo_cleaner/logging/logger.py)<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·사건 순번·시각(s)·단계·사건·사유 → `logs/events.jsonl`에 한 줄<br />⑨ 판정기가 확정한 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) · [명세](spec/logger.md) · [U-09](../tests/unit/test_logger.py) |
+
+[ROS 2 판정 실험](architecture.md#판정-서비스-실험)은 표의 ⑧ 종료 요청과 ⑨ 결과 기록을 연결합니다. 운반이 끝나거나 중단되면 [`ServiceRecord.deliver`](../scripts/judge_trial.py)가 파이프로 종료 정보를 넘깁니다. [`Session.call`](../docker/judge_episode.py)이 서비스를 호출하면 `Judge.handle`이 수락한 요청을 판정합니다. 이미 판정한 요청을 다시 받으면 저장한 결과를 다시 발행합니다. `Session.record`가 구독한 결과를 `write_result`로 저장합니다. 표의 `episode_judge.py`와 전체 상태 머신은 통합 설계입니다.
 
 ### 모듈 사이의 데이터 흐름
 

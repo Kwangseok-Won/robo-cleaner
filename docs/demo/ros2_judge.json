@@ -1,0 +1,200 @@
+{
+  "T-07": {
+    "before": 5,
+    "after": 7,
+    "cases": {
+      "success": {
+        "episode_id": "e39e23b0-8a46-418a-accd-f005bae619b3",
+        "events": 16,
+        "receipts": [
+          {
+            "episode_id": "e39e23b0-8a46-418a-accd-f005bae619b3",
+            "request_sha256": "a817ebf830ea50c6ef0a8333b3b0f2ac8d71f2e725a1a0525f4740ac53960ae2",
+            "response": "processed",
+            "accepted": true,
+            "published": true,
+            "cached": false,
+            "received": 1,
+            "rows": 1,
+            "outcome": "success"
+          }
+        ],
+        "rows": [
+          {
+            "episode_id": "e39e23b0-8a46-418a-accd-f005bae619b3",
+            "outcome": "success",
+            "elapsed_s": "8.3",
+            "reason": "",
+            "safety": "clear",
+            "environment": "ros2"
+          }
+        ]
+      },
+      "failure": {
+        "episode_id": "3fb32223-2abc-4003-8e56-0723a9ec00ba",
+        "events": 13,
+        "receipts": [
+          {
+            "episode_id": "3fb32223-2abc-4003-8e56-0723a9ec00ba",
+            "request_sha256": "95b2252b4063264db0f69dcee48d78082b0cb9760f4863102097c600f2d01755",
+            "response": "processed",
+            "accepted": true,
+            "published": true,
+            "cached": false,
+            "received": 1,
+            "rows": 1,
+            "outcome": "failure"
+          }
+        ],
+        "rows": [
+          {
+            "episode_id": "3fb32223-2abc-4003-8e56-0723a9ec00ba",
+            "outcome": "failure",
+            "elapsed_s": "5.35",
+            "reason": "Lost grip at carry",
+            "safety": "clear",
+            "environment": "ros2"
+          }
+        ]
+      }
+    }
+  },
+  "I-04": {
+    "before": 0,
+    "after": 3,
+    "cases": {
+      "refused": {
+        "episode_id": "5728bb99-2df1-4abe-81bd-29e53373b3fc",
+        "events": 18,
+        "receipts": [
+          {
+            "episode_id": "5728bb99-2df1-4abe-81bd-29e53373b3fc",
+            "request_sha256": "7107bd3b663dbd56d81f52edadc68fc13546992effbc3ad766ccde854f0a1f4d",
+            "response": "refused",
+            "accepted": false,
+            "published": false,
+            "cached": false,
+            "received": 0,
+            "rows": 0,
+            "outcome": null
+          },
+          {
+            "episode_id": "5728bb99-2df1-4abe-81bd-29e53373b3fc",
+            "request_sha256": "7107bd3b663dbd56d81f52edadc68fc13546992effbc3ad766ccde854f0a1f4d",
+            "response": "processed",
+            "accepted": true,
+            "published": true,
+            "cached": false,
+            "received": 1,
+            "rows": 1,
+            "outcome": "success"
+          }
+        ],
+        "rows": [
+          {
+            "episode_id": "5728bb99-2df1-4abe-81bd-29e53373b3fc",
+            "outcome": "success",
+            "elapsed_s": "8.3",
+            "reason": "",
+            "safety": "clear",
+            "environment": "ros2"
+          }
+        ]
+      },
+      "lost": {
+        "episode_id": "e77343eb-41e3-41c8-9135-d81e42870623",
+        "events": 15,
+        "receipts": [
+          {
+            "episode_id": "e77343eb-41e3-41c8-9135-d81e42870623",
+            "request_sha256": "b9ac4112a7714ca78245706c258d46dd2d6c4fa33ace16c1868da5dc399f42fd",
+            "response": "timeout",
+            "accepted": true,
+            "published": true,
+            "cached": false,
+            "received": 1,
+            "rows": 1,
+            "outcome": "failure"
+          },
+          {
+            "episode_id": "e77343eb-41e3-41c8-9135-d81e42870623",
+            "request_sha256": "b9ac4112a7714ca78245706c258d46dd2d6c4fa33ace16c1868da5dc399f42fd",
+            "response": "cached",
+            "accepted": true,
+            "published": true,
+            "cached": true,
+            "received": 2,
+            "rows": 1,
+            "outcome": "failure"
+          }
+        ],
+        "rows": [
+          {
+            "episode_id": "e77343eb-41e3-41c8-9135-d81e42870623",
+            "outcome": "failure",
+            "elapsed_s": "5.35",
+            "reason": "Lost grip at carry",
+            "safety": "clear",
+            "environment": "ros2"
+          }
+        ]
+      },
+      "twice": {
+        "episode_id": "477cfd82-9ae5-482a-b148-957678959810",
+        "events": 19,
+        "receipts": [
+          {
+            "episode_id": "477cfd82-9ae5-482a-b148-957678959810",
+            "request_sha256": "5460e431d86fda6b63ab468421422478edde0eb3074952a55e426cbcb8eeff4f",
+            "response": "refused",
+            "accepted": false,
+            "published": false,
+            "cached": false,
+            "received": 0,
+            "rows": 0,
+            "outcome": null
+          },
+          {
+            "episode_id": "477cfd82-9ae5-482a-b148-957678959810",
+            "request_sha256": "5460e431d86fda6b63ab468421422478edde0eb3074952a55e426cbcb8eeff4f",
+            "response": "refused",
+            "accepted": false,
+            "published": false,
+            "cached": false,
+            "received": 0,
+            "rows": 0,
+            "outcome": null
+          }
+        ],
+        "rows": []
+      },
+      "gap": {
+        "episode_id": "7437350b-173b-4792-8989-626f3276ac8d",
+        "events": 16,
+        "receipts": [
+          {
+            "episode_id": "7437350b-173b-4792-8989-626f3276ac8d",
+            "request_sha256": "066885934be20d26bb6fddaabc8b6efc009c64b353ec0cd8cdbd74683538a236",
+            "response": "processed",
+            "accepted": true,
+            "published": true,
+            "cached": false,
+            "received": 1,
+            "rows": 1,
+            "outcome": "indeterminate"
+          }
+        ],
+        "rows": [
+          {
+            "episode_id": "7437350b-173b-4792-8989-626f3276ac8d",
+            "outcome": "indeterminate",
+            "elapsed_s": "8.3",
+            "reason": "missing_samples",
+            "safety": "unknown",
+            "environment": "ros2"
+          }
+        ]
+      }
+    }
+  }
+}
