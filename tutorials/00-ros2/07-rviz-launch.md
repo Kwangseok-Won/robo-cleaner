@@ -1,6 +1,6 @@
 # 7 · 화면에 보이는 막대는 지금도 움직이고 있을까요?
 
-[입문 과정 목차](README.md) · [앞 단원 · 막대 끝의 위치](06-frames.md) · [다음 과정 · Gazebo](../00-gazebo/README.md) · [용어 사전](../00-mujoco/words.md)
+[입문 과정 목차](README.md) · [앞 단원 · 막대 끝의 위치](06-frames.md) · [다음 과정 · RViz2](../00-rviz/README.md) · [용어 사전](../00-mujoco/words.md)
 
 이 과정에서 숫자로만 보던 막대를 이제 창을 열어 그림으로 봅니다. 그런데 창에 막대가 서 있으면, 지금도 서 있다고 믿어도 될까요? 프로그램을 모두 명령 하나로 실행하고, 창을 열어 둔 채 시뮬레이터만 끝내서 알아봅니다.
 
@@ -133,7 +133,7 @@ ros2 launch tutorials/00-ros2/pendulum.launch.yaml rviz:=true
 
 ![RViz2 창. 회색 받침대에 매달린 파란 막대의 끝이 왼쪽 아래에 있습니다. 왼쪽 메뉴에 Global Status: Ok가 보입니다.](img/rviz-launch-window.png)
 
-몇 초 뒤 창이 열리고 파란 막대의 끝이 왼쪽에 있으면 맞습니다. 회색 상자는 받침대, 막대 끝에 조금 보이는 주황색 공은 끝점이고, 격자는 높이 0에 있습니다. `base`, `arm`, `tip`은 6단원의 프레임이고, 빨강, 초록, 파랑 선이 차례로 x, y, z축입니다. 시점과 왼쪽 메뉴는 [07 · RViz2](../07-rviz/README.md) 장에서 배우니 그대로 두세요.
+몇 초 뒤 창이 열리고 파란 막대의 끝이 왼쪽에 있으면 맞습니다. 회색 상자는 받침대, 막대 끝에 조금 보이는 주황색 공은 끝점이고, 격자는 높이 0에 있습니다. `base`, `arm`, `tip`은 6단원의 프레임이고, 빨강, 초록, 파랑 선이 차례로 x, y, z축입니다. 시점과 왼쪽 메뉴는 [RViz2 처음부터](../00-rviz/README.md)에서 배우니 그대로 두세요.
 
 터미널 3에서 2절의 명령으로 목표를 −0.5로 바꾸세요. 막대가 오른쪽으로 넘어갑니다. 막대를 움직인 것은 시뮬레이터이고, RViz2는 듣고 그리기만 합니다.
 
@@ -295,6 +295,7 @@ pkill -INT -f "robot_state_publisher"
 | 오류가 없는데 창이 열리지 않습니다. | `rviz:=true`의 철자가 다릅니다. launch는 `rvis:=true`처럼 모르는 이름을 적어도 알려 주지 않습니다. |
 | `package 'rviz2' not found` | Docker 이미지에는 RViz2가 없습니다. `rviz:=true`를 빼고 다시 실행하세요. |
 | `qt.qpa.xcb: could not connect to display` | 화면이 없는 곳에서 실행했습니다. 나머지 세 프로그램은 실행 중이니 창은 그림으로 보세요. 화면이 있는데도 나오면 [화면 확인](../ros2.md#4-화면을-열-수-있는지-확인하기)을 읽으세요. |
+| WSL 2에서 `Unable to create the rendering window`가 나오고 창이 열리지 않습니다. | `ros.sh`를 실행하지 않은 터미널입니다. `source tutorials/00-ros2/ros.sh`를 입력하고 다시 실행하세요. |
 | `Could not open file: ... persistent_settings`, `Stereo is NOT SUPPORTED` | 고장이 아닙니다. 앞의 줄은 RViz2를 처음 열 때만 나옵니다. |
 | 긴 오류가 `is not a valid package name`으로 끝납니다. | 다른 폴더에서 실행했습니다. 저장소 루트로 이동하세요. |
 | `pkill`을 실행했는데 아무것도 끝나지 않습니다. | 따옴표 안의 글자가 다릅니다. `pkill`은 찾지 못해도 아무 말이 없습니다. |
@@ -302,7 +303,7 @@ pkill -INT -f "robot_state_publisher"
 | 5절에서 `TF_OLD_DATA ignoring data from the past`가 여러 줄 나옵니다. | 고장이 아닙니다. RViz2는 시계가 0으로 돌아간 것을 알아챌 때까지 새 위치를 옛것으로 여겨 쓰지 않습니다. |
 | 5절에서 하얀 공이 막대 끝에 그대로 붙어 있습니다. | 4절에서 목표를 0.5로 바꾸지 않아 막대가 같은 자리로 돌아왔습니다. 지금 바꾸면 공만 남습니다. |
 | `Ctrl+C`를 누르거나 창을 닫자 `process has died`가 나옵니다. | 프로그램이 끝나면서 낸 오류입니다. 이미 끝났으니 이어서 하세요. |
-| 창을 닫을 때 `There are unsaved changes.`가 나옵니다. | 저장하지 않고 닫는 단추 **Discard**나 **Close without Saving**을 클릭하세요. 저장하면 [07 · RViz2](../07-rviz/README.md) 장에서 쓸 설정 파일이 바뀝니다. |
+| 창을 닫을 때 `There are unsaved changes.`가 나옵니다. | 저장하지 않고 닫는 단추 **Discard**나 **Close without Saving**을 클릭하세요. 저장하면 뒤에서 다시 쓸 설정 파일이 바뀝니다. |
 
 ## 확인하고 넘어가기
 
@@ -325,14 +326,13 @@ pkill -INT -f "robot_state_publisher"
 
 ## 다음에 읽을 과정
 
-ROS 2 과정은 여기까지입니다. 다음은 [00 · Gazebo 처음부터](../00-gazebo/README.md)입니다. **Gazebo**는 MuJoCo처럼 움직임을 계산하는 시뮬레이터입니다. 이 과정의 막대를 Gazebo로 옮기고, 거기서 토크를 보내고 각도를 읽습니다. 저장소의 Docker 이미지에는 Gazebo도 RViz2도 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
+ROS 2 과정은 여기까지입니다. 다음은 [00 · RViz2 처음부터](../00-rviz/README.md)입니다. 이 단원에서 한 번 열어 본 창에 무엇을 그릴지 직접 정하고, 아무것도 보이지 않으면 까닭을 찾고, 내 프로그램이 계산한 것을 그려 봅니다. 저장소의 Docker 이미지에는 RViz2가 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
 
-그다음 [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)에서는 이 과정의 제어기로 Gazebo의 막대를 움직입니다. [06 · Gazebo](../06-gazebo/README.md)와 [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 두 과정을 마친 뒤에 읽습니다. 아래 두 글은 지금 읽어도 됩니다.
+그다음 [00 · Gazebo 처음부터](../00-gazebo/README.md)에서는 이 과정의 막대를 다른 시뮬레이터 **Gazebo**로 옮기고, [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)에서는 이 과정의 제어기로 그 막대를 움직입니다. Gazebo 과정은 RViz2 과정보다 먼저 읽어도 됩니다. 6–8장은 이 과정들을 마친 뒤에 읽고, 아래의 글은 지금 읽어도 됩니다.
 
 | 읽을 곳 | 알아 둘 것 |
 | --- | --- |
-| [07 · RViz2](../07-rviz/README.md) | 시뮬레이터 대신 손으로 각도를 보냅니다. `transient_local`은 마지막 메시지를 보관하는 QoS 설정, `reliable`은 전해지지 않은 메시지를 다시 보내는 설정입니다. 이 단원 6절의 `ros2 topic echo`는 적지 않아도 말하는 쪽의 설정을 따라 했습니다. |
-| [시스템 설계의 ROS 2 절](../../docs/architecture.md#ros-2-설계) | 이 저장소의 책상 정리 로봇팔 프로그램을 여섯 노드로 나눈 설계입니다. **노드**의 표, **토픽, 서비스, 액션**의 첫 표, **시뮬레이션과 시간**의 첫 줄과 **록스텝**, **시뮬레이션 시각**을 읽으세요. 감싸는 모듈과 수업 코드를 적은 칸은 건너뜁니다. 에피소드는 책상 정리 한 번, 역기구학은 손끝의 위치에서 관절각을 구하는 계산입니다. 제어기의 이름은 `arm`이고, 토크 대신 목표 각도를 `position`에 보냅니다. 시뮬레이터는 명령을 받아야 다음 시각으로 진행합니다. |
+| [시스템 설계의 ROS 2 절](https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/architecture.md#ros-2-설계) | 이 저장소의 책상 정리 로봇팔 프로그램을 여섯 노드로 나눈 설계입니다. **노드**의 표, **토픽, 서비스, 액션**의 첫 표, **시뮬레이션과 시간**의 첫 줄과 **록스텝**, **시뮬레이션 시각**을 읽으세요. 감싸는 모듈과 수업 코드를 적은 칸은 건너뜁니다. 에피소드는 책상 정리 한 번, 역기구학은 손끝의 위치에서 관절각을 구하는 계산입니다. 제어기의 이름은 `arm`이고, 토크 대신 목표 각도를 `position`에 보냅니다. 시뮬레이터는 명령을 받아야 다음 시각으로 진행합니다. |
 
 **막대를 적은 세 파일** · 6단원의 표에 Gazebo의 파일 형식 SDF를 더하면 이렇습니다. 움직임을 계산하려면 질량이 필요하므로 MJCF와 SDF에는 적혀 있고, 이 URDF에는 없습니다.
 
@@ -358,4 +358,4 @@ class Listener(Node):
 
 **이 과정에서 다루지 않은 것** · 노드를 [패키지로 묶기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Creating-Your-First-ROS2-Package.html)(colcon과 workspace), 내 [메시지 형식 만들기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Custom-ROS2-Interfaces.html), 토픽을 [녹화했다가 다시 보내기](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html)(bag)는 다음 과정과 6–8장에 필요하지 않습니다.
 
-마지막으로 하나를 예상해 보세요. 다음 과정에서는 MuJoCo 과정 1단원에서 공중에 떠 있던 공을 Gazebo의 파일에 넣습니다. `<freejoint/>` 같은 줄은 이번에도 없습니다. 공은 떠 있을까요, 떨어질까요? 예상을 적어 두고 [Gazebo 처음부터](../00-gazebo/README.md)의 1단원에서 확인하세요.
+마지막으로 하나를 예상해 보세요. 다음 과정에서는 아무것도 없는 RViz2 창에 공 하나를 보냅니다. MuJoCo 과정 1단원의 공처럼 높이 1m에 있고 받치는 것은 없습니다. 공은 떠 있을까요, 떨어질까요? 예상을 적어 두고 [RViz2 처음부터](../00-rviz/README.md)의 1단원에서 확인하세요.

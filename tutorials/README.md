@@ -15,6 +15,7 @@
 | [05 · MuJoCo 동역학](05-dynamics/README.md) | 관절이 0.9rad까지 돌아가면 그 자세를 유지할 수도 있을까요? | 센서 갱신 시점, 토크 한계, 중력 보상 전후의 오차 |
 | [05 선택 실습 · SO-101 카메라](05-camera/README.md) | 블록 윗면을 책상 높이로 계산하면 몇 mm 어긋날까요? | 픽셀과 월드 좌표, 높이 오차와 가려짐 |
 | [00 · ROS 2 처음부터](00-ros2/README.md) | 제어기를 끄면 막대는 어떻게 될까요? | 토픽과 노드, 명령이 끊긴 뒤의 토크, 끝점의 위치 |
+| [00 · RViz2 처음부터](00-rviz/README.md) | 메시지를 보냈는데 왜 아무것도 보이지 않을까요? | 표시 항목과 기준 프레임, 토크 화살표, 카메라 사진과 Point Cloud |
 | [00 · Gazebo 처음부터](00-gazebo/README.md) | 떠 있던 공을 Gazebo로 옮기면 왜 떨어질까요? | 월드 파일, 서버와 창, 막대의 각도와 토크 |
 | [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](00-together/README.md) | 두 시뮬레이터의 막대는 똑같이 움직일까요? | 브리지, 같은 시각의 두 각도, 제어기의 이득 |
 | [06 · Gazebo](06-gazebo/README.md) | 목표 각도를 바꾸고 250스텝만 진행하면 어디까지 갈까요? | SDF, 시뮬레이션 시계, 실제 관절각 |
@@ -29,12 +30,13 @@
 
 **전에 4장까지 마쳤다면** [5장](05-dynamics/README.md)부터 시작하세요. 1장의 [진자](01-mujoco/pendulum.xml)를 그대로 씁니다. ROS 2와 다른 시뮬레이터를 써 본 적이 있고 Gazebo와 RViz2만 익힐 때는 [ROS 2 준비](ros2.md)를 마치고 6장이나 7장으로 바로 가세요. 8장은 두 장에서 만든 파일을 연결합니다.
 
-**모두 처음이라면** 입문 과정 네 개를 차례로 읽으세요. 앞 과정에서 쓴 막대와 프로그램을 다음 과정에서도 씁니다. 1–5장은 첫 과정을 마치면 언제든 읽을 수 있고, 6–8장은 네 과정을 마친 뒤에 읽으세요.
+**모두 처음이라면** 입문 과정 다섯 개를 차례로 읽으세요. 앞 과정에서 쓴 막대와 프로그램을 다음 과정에서도 씁니다. 1–5장은 첫 과정을 마치면 언제든 읽을 수 있고, 6–8장은 다섯 과정을 마친 뒤에 읽으세요.
 
 1. [00 · MuJoCo 처음부터](00-mujoco/README.md) · 공과 막대를 파일에 적고 움직이는 열세 단원
 2. [00 · ROS 2 처음부터](00-ros2/README.md) · MuJoCo의 막대를 노드로 나누어 보는 일곱 단원
-3. [00 · Gazebo 처음부터](00-gazebo/README.md) · 공과 막대를 Gazebo의 파일로 옮기는 여덟 단원
-4. [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](00-together/README.md) · 제어기 하나로 두 시뮬레이터의 막대를 움직이는 여섯 단원
+3. [00 · RViz2 처음부터](00-rviz/README.md) · 토픽으로 들은 것을 창에 그리고, 보이지 않는 까닭을 찾는 열 단원
+4. [00 · Gazebo 처음부터](00-gazebo/README.md) · 공과 막대를 Gazebo의 파일로 옮기는 여덟 단원
+5. [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](00-together/README.md) · 제어기 하나로 두 시뮬레이터의 막대를 움직이는 일곱 단원
 
 ## 자습서 브랜치 받기
 
@@ -96,7 +98,7 @@ sh tutorials/check.sh
 
 ROS 2 입문 과정은 [ROS 2 준비](ros2.md) 후나 Docker 컨테이너에서 `bash tutorials/00-ros2/run.sh --check`로 확인합니다. 마지막 줄이 `PASS nodes`이면 됩니다.
 
-Gazebo 입문 과정은 [ROS 2 준비](ros2.md) 후 `bash tutorials/00-gazebo/run.sh --check`로 확인합니다. 마지막 줄이 `PASS gazebo`이면 됩니다. 세 프로그램을 함께 쓰는 과정은 `bash tutorials/00-together/run.sh --check`로 확인하고, 마지막 줄은 `PASS together`입니다.
+Gazebo 입문 과정은 [ROS 2 준비](ros2.md) 후 `bash tutorials/00-gazebo/run.sh --check`로 확인합니다. 마지막 줄이 `PASS gazebo`이면 됩니다. RViz2 입문 과정은 `bash tutorials/00-rviz/run.sh --check`로 확인하고, 마지막 줄은 `PASS rviz`입니다. 창은 검사하지 않습니다. 세 프로그램을 함께 쓰는 과정은 `bash tutorials/00-together/run.sh --check`로 확인하고, 마지막 줄은 `PASS together`입니다.
 
 6–8장은 [ROS 2 준비](ros2.md) 후 `bash tutorials/08-bridge/run.sh --check`로 확인합니다.
 화면 없이 Gazebo와 ROS 2를 연결하고 세 목표에서 관절각과 끝점 좌표를 검사합니다.

@@ -44,6 +44,7 @@ PASS bridge
 
 **터미널 A**에서 실행합니다. Gazebo는 서버만 켜고 화면은 RViz2 하나만 엽니다.
 회색 받침대 아래에 파란 막대가 수직으로 매달리고 **Global Status**가 **Ok**로 바뀔 때까지 기다리세요.
+창이 비어 있으면 [RViz2 입문 2단원](../00-rviz/README.md#단원)의 순서로 까닭을 찾습니다.
 
 ```bash
 bash tutorials/08-bridge/run.sh
@@ -89,7 +90,7 @@ ros2 run tf2_ros tf2_echo base tip -p 4 --ros-args -p use_sim_time:=true
 | --- | --- |
 | ![Gazebo에서 아래로 늘어진 막대가 왼쪽으로 기운 모습](../06-gazebo/pendulum.png) | ![같은 각도에서 RViz2가 표시한 막대와 좌표축](../07-rviz/pendulum.png) |
 
-두 그림은 각 장에서 같은 각도로 맞춘 화면입니다. 카메라 위치와 배율이 다릅니다.
+두 그림은 각 장에서 같은 각도로 맞춘 화면입니다. 시점이 서로 다릅니다.
 자세를 비교할 때는 각도와 `base` 기준 끝점 좌표를 사용합니다.
 
 **예측해 보기** · 반대편으로 보낼 때 x와 z 중 어느 값의 부호가 바뀔까요?
