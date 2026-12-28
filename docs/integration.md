@@ -1,6 +1,6 @@
 # 통합과 데모 준비 · 어디에 놓고 언제 멈추나
 
-11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
+11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
 
 **SO-101은 위에서 찍은 사진 한 장으로 7번과 8번이 빈 것을 확인하고, 탑에 가까운 8번으로 맨 위 상자만 옮겼습니다.** 빈 곳을 확인할 수 없을 때는 집기 전에 멈췄습니다. 세 곳이 모두 찼을 때와 조명이 약할 때 같은 정지 사유가 나옵니다. 그래서 결과 옆에 판단에 쓴 사진을 함께 보여 줍니다.
 
@@ -29,6 +29,8 @@
 [공통 실행기](../src/robo_cleaner/run.py)는 인사말만 출력합니다. [기존 계획 3.4](wbs.md#일차별-작업과-산출물)의 모듈 통합, Scene v0의 네 대상 색 분류와 [T-01–T-08](tests.md#요구사항별로-남은-테스트), 30회 평가는 남아 있습니다. 교안 수령 후 제출 형식과 시연 대상, 평가 항목을 대조합니다.
 
 ## 직접 확인하기
+
+처음 받은 환경이라면 [외부 검토 가이드](review.md)에서 안착과 정지만 먼저 확인할 수 있습니다. [단계별 표](demo/bin_stages.csv)와 [MuJoCo WASM 대조 결과](monitoring.md#브라우저에서-자세-대조하기)는 같은 배치를 따로 계측한 자료입니다.
 
 저장소 루트에서 `uv sync --locked` 후 실행합니다. 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다. 영상 재생만 할 때는 위 MP4를 내려받으면 됩니다.
 
@@ -162,8 +164,10 @@ uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out resu
 
 둘 다 [Redux DevTools에서 액션 이력과 상태 변화](https://redux.js.org/style-guide/#use-the-redux-devtools-extension-for-debugging)를 볼 수 있습니다. 되감기는 화면 상태에만 적용합니다. 실제 에피소드는 로봇 쪽 기록에서 다시 엽니다. 사진과 MP4는 경로로 참조하고 영상 원본이나 5ms 표본 전체를 화면 상태에 넣지 않습니다.
 
+[선택·되감기 점검 순서](monitoring.md#화면을-되감을-때)에서 안착 직후 정지를 열면 이전 사진과 3D 자세가 함께 사라지는지 확인합니다.
+
 ### RViz가 도움이 되는 시점
 
 [ROS 2 노드](architecture.md#ros-2-설계)를 연결할 때 **카메라가 본 위치와 팔의 목표가 같은 좌표계에 놓이는지** 확인하는 데 유용합니다. [RViz의 Image·TF·Marker](https://github.com/ros2/rviz/blob/rolling/rviz_default_plugins/plugins_description.xml)로 상부 영상, 월드 좌표계에서 본 `camera_top`, 추정한 목표와 손끝 경로를 대조합니다. 목표와 경로 표시는 별도 발행이 필요합니다. `truth/*`는 판정 전용으로 유지합니다.
 
-현재 모델은 MJCF입니다. [robot_state_publisher](https://github.com/ros/robot_state_publisher)로 팔 전체를 표시하려면 URDF와 `joint_states`의 대응도 필요합니다. W07–W08에서 영상·변환·시각을 [rosbag2](https://github.com/ros2/rosbag2)로 기록해 격리된 환경에서 재생하고, 같은 에피소드의 정지 사유는 로거와 대조합니다. ROS 2와 RViz 연결은 이번에 실행하지 않았습니다.
+현재 모델은 MJCF입니다. [robot_state_publisher](https://github.com/ros/robot_state_publisher)로 팔 전체를 표시하려면 URDF와 `joint_states`의 대응도 필요합니다. [한 시각의 RViz 2 재생 자료](monitoring.md#rviz-2에서-첫-사진-확인하기)는 입력 사진과 카메라 변환을 확인하는 용도입니다. W07–W08에서는 실제 노드가 보내는 영상·변환·시각을 [rosbag2](https://github.com/ros2/rosbag2)로 기록하고 같은 에피소드의 정지 사유를 로거와 대조합니다. ROS 2와 RViz 2 실구동은 미실시입니다.

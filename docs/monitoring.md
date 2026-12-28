@@ -1,8 +1,8 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.1 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 D04–D06, R-06 / T-07
 
-[24초 데모](img/bin_demo.mp4) · [통합 실험](integration.md) · [관제 로드맵](roadmap.md#첫-화면을-만들-때) · [개발 도구와 배포](#개발-도구와-배포)
+[외부 검토](review.md) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-첫-사진-확인하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
 **왜 이번에는 8번으로 옮기지 않았나?** 같은 배치에서 6번만 채운 경우와 세 곳을 모두 채운 경우를 차례로 엽니다. 두 번째 기록에는 정지 사유와 그때의 입력 사진이 보입니다. 앞선 실행의 안착 사진은 첫 번째 ID를 다시 선택할 때만 나타나야 합니다.
 
@@ -28,6 +28,10 @@ flowchart TD
     F --> G["TanStack Table 또는 AG Grid Community"]
     F --> H["TanStack Charts"]
     F --> P["사진과 정지 사유"]
+    A -.->|별도 계측| M["모델과 자세 표본"]
+    M --> E
+    F -->|모델과 표본이 일치할 때| W["MuJoCo WASM · 자세 재생"]
+    W --> I
     G --> I["Next.js · React · shadcn/ui"]
     H --> I
     P --> I
@@ -35,6 +39,46 @@ flowchart TD
 ```
 
 표·그래프·사진은 같은 에피소드를 보여 주는 React 화면의 구성 요소입니다. RViz 2는 [ROS 2의 영상과 변환](architecture.md#ros-2-설계)을 직접 받습니다. 조회 서버가 끊겨도 로봇은 제어와 기록을 계속할 수 있게 분리합니다. 원격 조작과 알림은 후속 과제입니다.
+
+## 브라우저에서 자세 대조하기
+
+**운반은 5.205초부터 6.400초까지 240개 표본입니다.** [단계별 표](demo/bin_stages.csv)에서 `carry` 직후의 `lower`와 `release`를 구분할 수 있습니다. 각 행에 그 단계의 첫 표본과 마지막 표본 시각, 표본 수, 마지막 손끝과 상자 중심의 월드 좌표(m)를 적었습니다. [기존 데모](integration.md#시연-순서)와 같은 조건을 별도로 실행했습니다.
+
+12월 28일 Python과 [공식 MuJoCo WASM](https://github.com/google-deepmind/mujoco/tree/4.1.0/wasm)을 4.1.0으로 맞췄습니다. Windows의 Edge 159에서 단일 스레드 `@mujoco/mujoco`로 확인했습니다. [빌드 설명](https://deepwiki.com/google-deepmind/mujoco/8.2-webassembly-build)과 [공식 사용법](https://github.com/google-deepmind/mujoco/blob/4.1.0/wasm/README.md)을 참고했습니다.
+
+| 배치 | 관절 수 / 전체 자세 길이(`nq`) | 대조한 표본 | 손끝 좌표의 최대 성분 차이 | 상자 중심의 최대 성분 차이 |
+| --- | --- | --- | ---: | ---: |
+| 6번 사용, 8번에 안착 | 9 / 27 | 초기 자세와 5ms마다 1,660개 | 2.22 × 10⁻¹⁶m | 0m |
+| 6·7·8번 모두 사용 | 11 / 41 | 집기 전 초기 자세 1개 | 5.55 × 10⁻¹⁷m | 0m |
+
+1. [수납장 모델 생성](../scripts/multi_bin.py)의 `build`에서 팔, 탑, 수납장, 점유 상자를 합칩니다. [동작 확인](../scripts/bin_motion.py)의 `trial`에서 물리 스텝마다 `mj_forward` 직후 전체 `qpos`와 시각, 단계, `gripperframe`과 `box`의 위치를 별도 계측했습니다. 만석은 같은 초기 배치의 `start`만 대조했습니다.
+2. [메모리에서 생성한 표식](../scripts/find_blocks.py)을 그대로 `MjSpec.to_xml()`에 넘기면 `no support for buffer textures`가 발생했습니다. 표식 8개를 PNG 바이트로 변환해 STL 18개와 함께 가상 파일 시스템에 넣었습니다. Python에서 MJCF를 다시 읽어 텍스처와 관절 순서를 확인한 뒤 같은 자산으로 브라우저에서 모델을 열었습니다.
+3. 관절 이름·순서와 자세 길이를 확인하고 매 표본의 시각과 `qpos`를 넣어 [`mj_forward`](https://mujoco.readthedocs.io/en/stable/APIreference/APIfunctions.html#mj-forward)로 위치를 구했습니다. 표는 MJCF 기준입니다. 같은 버전의 MJB로도 두 배치를 각각 읽었습니다. 저장한 자세에서 위치를 계산하는 검증이며 접촉·힘·제어를 다시 시뮬레이션하거나 3D 화면을 구현한 결과는 아닙니다.
+
+**웹에서 재생할 때**는 에피소드 ID에 모델 식별자, MuJoCo 버전, 관절 순서, 물리 스텝과 전체 자세 파일을 연결합니다. 팔 여섯 축만으로는 자유 관절이 있는 상자의 움직임을 복원할 수 없습니다. 모델이나 표본이 다르면 3D 표시를 비우고 사진과 사유를 유지합니다. 현행 `episode.json`과 위 단계별 표에는 전체 자세가 없습니다. 실제 좌표는 검증·사후 조회에만 사용하며 제어 입력에서 제외합니다.
+
+## RViz 2에서 첫 사진 확인하기
+
+[단일 시점 MCAP](demo/bin_top.mcap)과 [RViz 2 설정](demo/bin_top.rviz)을 함께 받습니다. 6번만 사용하던 에피소드 `4dbe6c64-8bae-4ede-bef0-cf934f40a1a6`의 첫 사진 한 장으로 만들었습니다. ROS 2 노드에서 녹화한 전체 동작은 아직 없습니다.
+
+ROS 2 Lyrical 데스크톱에서 [RViz 2](https://github.com/ros2/rviz/blob/lyrical/rviz_default_plugins/plugins_description.xml)와 rosbag2 MCAP 플러그인이 필요합니다. 제어 노드와 분리한 두 터미널에서 같은 빈 도메인을 사용합니다. 아래 42는 예시입니다. 저장소 루트에서 먼저 RViz 2를 띄웁니다.
+
+```bash
+export ROS_DOMAIN_ID=42
+rviz2 -d docs/demo/bin_top.rviz --ros-args -p use_sim_time:=true
+```
+
+다른 터미널에서 [기록을 확인하고 재생](https://github.com/ros2/rosbag2/blob/lyrical/README.md)합니다.
+
+```bash
+export ROS_DOMAIN_ID=42
+ros2 bag info docs/demo/bin_top.mcap
+ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
+```
+
+- **기대 화면**은 `Fixed Frame = world`, `Top camera`의 640×480 영상과 `Camera pose`의 `world → camera_top`입니다. 사진에는 6번의 상자와 7·8번의 빈 바닥이 보입니다. 한 시점뿐이므로 놓쳤으면 [재생 명령](https://github.com/ros2/rosbag2/blob/lyrical/ros2bag/ros2bag/verb/play.py)을 한 번 더 실행합니다. `/clock`이 들어 있어 `--clock`은 추가하지 않습니다.
+- **파일 검증**에서 `/camera/top/image_raw`, `/camera/top/camera_info`, `/tf`, `/clock`이 각각 1건이었습니다. rosbags와 mcap-ros2-support로 다시 읽었습니다. RGB 921,600바이트가 원본과 같고 [책상 마커로 추정한 변환](../scripts/pick_place.py)의 최대 재투영 오차는 0.386px입니다. 메시지 시각은 시뮬레이션 0초이고 MCAP 기록 시각은 촬영 UTC입니다. RViz 2 실구동은 미확인입니다.
+- **웹과 맞출 기준**은 에피소드 ID와 시뮬레이션 시각입니다. 같은 시각의 사건은 순번으로 구분합니다. 앞으로 에피소드별 기록에 bag 경로와 시작 시각을 남기고 입력 사진과 해당 시각의 TF를 대조합니다. 이 샘플에는 명령, 판정 전용 `truth/*`, 관절, 종료 판정이 없습니다.
 
 ## 화면에서 확인할 네 가지 경우
 
@@ -51,6 +95,14 @@ flowchart TD
 2. **서버에서 읽은 값**은 [TanStack Query](https://tanstack.com/query/latest)가 관리합니다. 목록과 상세의 [조회 키](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)를 `["episodes", filters]`와 `["episode", id]`처럼 나눕니다. ID가 바뀌면 이전 사진을 즉시 지웁니다. [이전 응답을 임시로 보여 주는 기능](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries)은 상세 사진에 쓰지 않습니다. 늦게 도착한 응답의 ID도 확인합니다.
 3. **화면에서 고른 값**은 선택한 ID, 필터, 재생 위치입니다. 한 화면 안에서는 React 상태로 시작하고 여러 화면이 공유할 때 [Zustand와 Redux Toolkit](integration.md#zustand와-redux-toolkit)을 비교합니다. 조회 응답 전체를 두 곳에 저장하지 않습니다.
 4. **시간 축**은 시뮬레이션 초를 씁니다. 촬영 UTC와 마지막 수신 시각은 각각 별도로 표시합니다. [굴리기 기록](integration.md#어느-단계에서-멈췄는지-남기기)의 `time_s`와 `roll_deg`로 먼저 그래프를 검증합니다. 수납장의 사진 두 장으로 중간 경로를 추정하거나 아직 기록하지 않은 토크를 그리지 않습니다.
+
+### 화면을 되감을 때
+
+[Redux DevTools](https://github.com/reduxjs/redux-devtools)로 에피소드 선택과 시간 이동을 확인하는 검토안입니다. 사진·그래프·3D가 선택을 공유하면 [Zustand 미들웨어](https://zustand.docs.pmnd.rs/reference/middlewares/devtools)에 저장소 이름과 액션 이름을 지정합니다. 복잡한 재생 규칙을 리듀서로 검사할 때는 [Redux Toolkit과 DevTools](https://redux.js.org/style-guide/#use-the-redux-devtools-extension-for-debugging)를 검토합니다. [선택 기준](integration.md#zustand와-redux-toolkit)은 같습니다.
+
+1. `viewer/episodeSelected`로 안착 ID를 고르고 `viewer/seek`로 6.100초를 선택합니다. 단계가 `carry`이고 영상·그래프가 같은 ID를 가리켜야 합니다.
+2. 만석 ID로 바꿉니다. 안착 사진과 이전 3D 자세를 즉시 비웁니다. 앞선 요청이 늦게 도착해도 덮어쓰지 않아야 합니다.
+3. DevTools에서 이전 선택으로 돌아가면 ID·필터·재생 위치만 복원합니다. 자료는 해당 ID로 다시 읽습니다. WASM 메모리, 파일 원본, ROS 핸들은 저장소에 넣지 않습니다. 되감기로 로봇 명령, 판정 요청, 파일 쓰기가 발생하면 실패입니다.
 
 ### 연결이 늦거나 끊긴 경우
 
@@ -72,7 +124,7 @@ flowchart TD
 
 ## 웹 관제를 시작할 때
 
-[로드맵에서 정한 구성](roadmap.md#첫-화면을-만들-때)을 기준으로 합니다. 아직 웹 패키지를 설치하거나 조회 API를 만들지 않았습니다.
+[로드맵에서 정한 구성](roadmap.md#첫-화면을-만들-때)을 기준으로 합니다. WASM 검증은 별도 환경에서 진행했습니다. 프로젝트에는 웹 패키지와 조회 API가 아직 없습니다.
 
 | 역할 | 사용할 도구와 범위 | 선택하거나 검증할 일 |
 | --- | --- | --- |
