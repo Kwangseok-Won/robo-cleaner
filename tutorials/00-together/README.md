@@ -31,7 +31,7 @@ flowchart TB
 
 ## 준비
 
-[Gazebo 처음부터](../00-gazebo/README.md)를 마친 사람을 위해 썼습니다. 7단원에는 [RViz2 처음부터](../00-rviz/README.md)의 1–7단원이 필요합니다. 준비는 그 과정과 같습니다. 새 터미널을 열 때마다 저장소 루트에서 아래 한 줄을 입력합니다.
+[Gazebo 처음부터](../00-gazebo/README.md)를 마친 사람을 위해 썼습니다. 준비도 Gazebo 과정과 같습니다. 7단원에는 [RViz2 처음부터](../00-rviz/README.md)의 1–7단원도 필요합니다. 새 터미널을 열 때마다 저장소 루트에서 아래 한 줄을 입력합니다.
 
 ```bash
 source tutorials/00-gazebo/gz.sh

@@ -88,4 +88,4 @@ ROS 2 프로그램은 끝낼 때까지 터미널을 차지하므로 터미널을
 
 ## 다음에 읽을 과정
 
-7단원까지 마치면 [00 · RViz2 처음부터](../00-rviz/README.md)로 가세요. 7단원에서 한 번 열어 본 창에 무엇을 그릴지 직접 정합니다. 그다음은 이 과정의 막대를 다른 시뮬레이터로 옮기는 [00 · Gazebo 처음부터](../00-gazebo/README.md)입니다. [06 · Gazebo](../06-gazebo/README.md), [07 · RViz2](../07-rviz/README.md), [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 그 뒤에 읽습니다. Docker 이미지에는 Gazebo와 RViz2가 없으므로 [ROS 2 준비](../ros2.md)대로 Ubuntu에 설치해야 합니다. 이 저장소의 로봇팔 프로그램을 노드로 어떻게 나눌지는 [시스템 설계의 ROS 2 절](https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/architecture.md#ros-2-설계)에 있습니다.
+7단원까지 마치면 [00 · RViz2 처음부터](../00-rviz/README.md)로 가세요. 7단원에서 한 번 열어 본 창에 무엇을 그릴지 직접 정합니다. 그다음은 이 과정의 막대를 다른 시뮬레이터로 옮기는 [00 · Gazebo 처음부터](../00-gazebo/README.md)입니다. [06 · Gazebo](../06-gazebo/README.md), [07 · RViz2](../07-rviz/README.md), [08 · Gazebo와 RViz2 연결](../08-bridge/README.md)은 그 뒤에 읽습니다. 자습서 브랜치의 Docker 이미지에는 Gazebo와 RViz2가 없으므로 [ROS 2 준비](../ros2.md)대로 Ubuntu에 설치해야 합니다. 이 저장소의 로봇팔 프로그램을 노드로 어떻게 나눌지는 [시스템 설계의 ROS 2 절](https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/architecture.md#ros-2-설계)에 있습니다.

@@ -326,9 +326,9 @@ pkill -INT -f "robot_state_publisher"
 
 ## 다음에 읽을 과정
 
-ROS 2 과정은 여기까지입니다. 다음은 [00 · RViz2 처음부터](../00-rviz/README.md)입니다. 이 단원에서 한 번 열어 본 창에 무엇을 그릴지 직접 정하고, 아무것도 보이지 않으면 까닭을 찾고, 내 프로그램이 계산한 것을 그려 봅니다. 저장소의 Docker 이미지에는 RViz2가 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
+ROS 2 과정은 여기까지입니다. 다음은 [00 · RViz2 처음부터](../00-rviz/README.md)입니다. 이 단원에서 한 번 열어 본 창에 무엇을 그릴지 직접 정하고, 아무것도 보이지 않으면 까닭을 찾고, 내 프로그램이 계산한 것을 그려 봅니다. 자습서 브랜치의 Docker 이미지에는 RViz2가 없으니, 실습하려면 [ROS 2 준비](../ros2.md)에 따라 Ubuntu에 설치하세요.
 
-그다음 [00 · Gazebo 처음부터](../00-gazebo/README.md)에서는 이 과정의 막대를 다른 시뮬레이터 **Gazebo**로 옮기고, [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)에서는 이 과정의 제어기로 그 막대를 움직입니다. Gazebo 과정은 RViz2 과정보다 먼저 읽어도 됩니다. 6–8장은 이 과정들을 마친 뒤에 읽고, 아래의 글은 지금 읽어도 됩니다.
+그다음 [00 · Gazebo 처음부터](../00-gazebo/README.md)에서는 이 과정의 막대를 다른 시뮬레이터 **Gazebo**로 옮기고, [00 · MuJoCo, ROS 2, Gazebo 함께 쓰기](../00-together/README.md)에서는 이 과정의 제어기로 그 막대를 움직입니다. Gazebo 과정은 RViz2 과정보다 먼저 읽어도 됩니다. 6–8장은 RViz2, Gazebo, 함께 쓰기 과정을 모두 마친 뒤에 읽고, 아래의 글은 지금 읽어도 됩니다.
 
 | 읽을 곳 | 알아 둘 것 |
 | --- | --- |
@@ -358,4 +358,4 @@ class Listener(Node):
 
 **이 과정에서 다루지 않은 것** · 노드를 [패키지로 묶기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Creating-Your-First-ROS2-Package.html)(colcon과 workspace), 내 [메시지 형식 만들기](https://docs.ros.org/en/lyrical/ROS-Framework/client-libraries/Working-with-Client-Libraries/Custom-ROS2-Interfaces.html), 토픽을 [녹화했다가 다시 보내기](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html)(bag)는 다음 과정과 6–8장에 필요하지 않습니다.
 
-마지막으로 하나를 예상해 보세요. 다음 과정에서는 아무것도 없는 RViz2 창에 공 하나를 보냅니다. MuJoCo 과정 1단원의 공처럼 높이 1m에 있고 받치는 것은 없습니다. 공은 떠 있을까요, 떨어질까요? 예상을 적어 두고 [RViz2 처음부터](../00-rviz/README.md)의 1단원에서 확인하세요.
+마지막으로 하나를 예상해 보세요. 다음 과정에서는 격자만 있는 RViz2 창에 공 하나를 띄웁니다. MuJoCo 과정 1단원의 공처럼 높이 1m에 있고 받치는 것은 없습니다. 공은 떠 있을까요, 떨어질까요? 예상을 적어 두고 [RViz2 처음부터](../00-rviz/README.md)의 1단원에서 확인하세요.

@@ -170,7 +170,7 @@ pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
 <header>
   <strong>RViz2 처음부터 3단원 · 기준 프레임</strong>
   <h1>기준 프레임을 바꾸면 무엇이 서 있고 무엇이 움직일까요?</h1>
-  <p class="dim">막대의 각도는 시뮬레이터가, 기준 프레임(<b>Fixed Frame</b>)은 RViz2가, 공의 자리는 터미널 2의 메시지가 정합니다. 하나씩 바꿔 보세요.</p>
+  <p class="dim">막대의 각도는 시뮬레이터에서, 기준 프레임(<b>Fixed Frame</b>)은 RViz2의 창에서, 공의 자리는 터미널 2의 메시지에서 정합니다. 하나씩 바꿔 보세요.</p>
 </header>
 <noscript><p>이 페이지는 JavaScript를 켜야 움직입니다.</p></noscript>
 <main>
@@ -276,7 +276,7 @@ pre mark{padding:1px 4px;border-radius:4px;background:#ffd9a8;color:#17272e}
     <ul class="facts">
       <li>이 페이지는 RViz2가 하는 일을 스스로 계산해 그리고, 진짜 창은 3단원의 명령으로 엽니다. 자리는 <code>tf2_echo</code>와, 그림과 글자는 RViz2 15.3.2의 창과 맞춰 보았습니다.</li>
       <li>터미널 2에서는 메시지를 1초에 열 번 보내고, 공은 메시지가 올 때마다 새 자리에 그려집니다. 그래서 <code>frame_locked</code> 줄이 없어도 막대를 따라가지만 조금 늦고, <b>Fixed Frame</b>을 바꾸면 다음 메시지가 올 때까지 사라집니다. RViz2에서도 그렇습니다.</li>
-      <li><b>Topic</b> 줄의 <code>hz</code>는 받은 수를 <b>Marker</b>를 켠 뒤로 지난 시간으로 나눈 값입니다. <b>Fixed Frame</b>을 바꾸면 수는 1부터 다시 세고 시간은 이어서 재므로, 1초에 열 번 보내도 10보다 훨씬 작게 나옵니다. RViz2에서도 그렇습니다. 수가 커지는지만 보세요.</li>
+      <li><b>Topic</b> 줄의 <code>hz</code>는 받은 메시지의 수를 시간으로 나눈 값이고, 시간은 <b>Marker</b>를 켠 때부터 잽니다. <b>Fixed Frame</b>을 바꾸면 수는 1부터 다시 세고 시간은 이어서 재므로, 1초에 열 번 보내도 10보다 훨씬 작게 나옵니다. RViz2에서도 그렇습니다. 수가 커지는지만 보세요.</li>
       <li>막대는 <code>swing.launch.yaml</code>의 막대처럼 4초에 한 번 왕복하고, 양쪽으로 0.51rad까지 갑니다.</li>
       <li>RViz2는 시점을 그대로 둔 채 고른 프레임의 원점을 화면의 같은 곳에 놓습니다. 그래서 <b>Fixed Frame</b>을 바꾸는 순간 막대가 위나 아래로 옮겨 갑니다. 이 페이지는 막대가 제자리에 보이도록 시점도 함께 옮기고, 조금 옆에서 보는 진짜 창과 달리 정면에서 봅니다.</li>
       <li>점선은 메시지의 x와 z입니다. <code>frame_id</code>의 원점에서 x축을 따라 x만큼, z축을 따라 z만큼 가면 공이 있습니다. y축은 화면 안쪽을 향하고 y는 늘 0입니다. RViz2는 이 점선도, 기준 프레임의 동그라미도 그리지 않습니다.</li>

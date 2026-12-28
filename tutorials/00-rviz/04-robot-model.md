@@ -2,7 +2,7 @@
 
 [입문 과정 목차](README.md) · [앞 단원 · 기준 프레임](03-fixed-frame.md) · [다음 단원 · 토크 화살표](05-torque-arrow.md) · [용어 사전](../00-mujoco/words.md)
 
-3단원의 막대는 창을 열자 이미 그려져 있었습니다. 그 모양은 어디에서 오고, 자리는 누가 알려 줄까요? 격자뿐인 창에 막대를 직접 더하되, 처음에는 각도를 일부러 알려 주지 않습니다. 그다음 슬라이더로 각도를 알려 주고, URDF의 숫자 세 개를 고쳐 막대를 길게 그립니다. 끝으로 창을 저장하고, 그림을 시뮬레이터의 막대와 비교합니다.
+3단원의 막대는 창을 열자 이미 그려져 있었습니다. 그 모양은 어디에서 오고, 자리는 누가 알려 줄까요? 격자뿐인 창에 막대를 직접 더하되, 처음에는 각도를 일부러 알려 주지 않습니다. 그다음 슬라이더로 각도를 알려 주고, URDF의 숫자 세 개를 고쳐 막대를 길게 그립니다. 끝으로 창의 설정을 저장하고, 그림을 시뮬레이터의 막대와 비교합니다.
 
 | 이 단원의 파일 | 하는 일 |
 | --- | --- |
@@ -58,7 +58,7 @@ rviz2 -d logs/empty.rviz
 | **Topic** | `1 messages received …` | URDF가 왔습니다. 한 번만 보내므로 1에 멈춰 있어야 맞습니다. |
 | **URDF** | `URDF parsed OK` | 세 부품의 모양을 알아냈습니다. |
 | **base** | `Transform OK` | 기준 프레임 자신이라 잴 것이 없습니다. |
-| **arm**, **tip** | `No transform from [arm] to [base]` | `base`에서 잰 자리, 즉 TF가 없습니다. `arm`에 딸린 `tip`도 함께 모릅니다. |
+| **arm**, **tip** | `No transform from [arm] to [base]` | `base`에서 잰 자리, 즉 TF가 없습니다. `arm`에 딸린 `tip`의 자리도 함께 알 수 없습니다. |
 
 **자리를 한 번도 듣지 못한 부품은 사라지지 않고, 기준 프레임의 원점에 하얗게 그려집니다. 모양은 URDF에서, 자리는 TF에서 옵니다.**
 
@@ -127,7 +127,7 @@ ros2 param set /robot_state_publisher robot_description "$(cat logs/long.urdf)"
 
 `Set parameter successful`이 나오고 막대가 길어지면 맞습니다. 슬라이더도 새 URDF를 듣고 0으로 돌아갑니다.
 
-그런데 공이 보이지 않습니다. **RobotModel** 아래의 **Alpha**를 `0.5`로 바꿔 보세요. 2단원의 `a`와 같은 불투명한 정도입니다. 막대가 흐려지고 그 속에 있던 공이 비칩니다. 새 막대의 끝보다 10cm 위, 고치기 전과 같은 곳입니다.
+그런데 공이 보이지 않습니다. **RobotModel** 아래의 **Alpha**를 `0.5`로 바꿔 보세요. 2단원의 `a`와 같은 불투명한 정도입니다. 막대가 흐려지고 그 속에 있던 공이 비칩니다. 공은 새 막대의 끝보다 10cm 위, 고치기 전과 같은 곳에 있습니다.
 
 공의 자리는 36번째 줄의 관절 `tip_fixed`가 정합니다.
 
@@ -150,13 +150,13 @@ ros2 param set /robot_state_publisher robot_description "$(cat logs/long.urdf)"
 | `arm`의 `<visual>` | RViz2 | 그림의 막대 |
 | 관절 `tip_fixed` | <code>robot_<wbr>state_<wbr>publisher</code> | TF로 알리는 `tip`의 자리 |
 
-막대의 길이는 눈을 위한 수와 계산을 위한 수로 따로 적혀 있고, 두 곳이 어긋나도 오류는 나오지 않습니다. **Alpha**를 `1`로 되돌리세요.
+막대의 길이는 그릴 때 쓰는 수와 자리를 계산할 때 쓰는 수로 따로 적혀 있고, 두 곳이 어긋나도 오류는 나오지 않습니다. **Alpha**를 `1`로 되돌리세요.
 
-## 5. 창을 저장하고 시뮬레이터의 막대와 비교하기
+## 5. 창의 설정을 저장하고 시뮬레이터의 막대와 비교하기
 
 그림의 막대는 30cm가 됐습니다. 시뮬레이터의 막대도 길어질까요?
 
-먼저 창을 저장합니다. 손으로 더한 **RobotModel**은 저장하지 않으면 창과 함께 사라집니다. 창의 제목 `logs/empty.rviz* - RViz`에서 `*`는 저장하지 않은 것이 있다는 표시입니다. **File** → **Save Config**를 클릭하고 `*`가 없어졌는지 보세요.
+먼저 창의 설정을 저장합니다. 손으로 더한 **RobotModel**은 설정을 저장하지 않으면 창과 함께 사라집니다. 창의 제목 `logs/empty.rviz* - RViz`에서 `*`는 저장하지 않은 것이 있다는 표시입니다. **File** → **Save Config**를 클릭하고 `*`가 없어졌는지 보세요.
 
 그다음 터미널 2, 4, 1의 프로그램을 `Ctrl+C`로 끝냅니다. 컴퓨터의 시계로 실행한 슬라이더나 창이 남아 있으면, 시뮬레이터의 각도는 57년 전의 것으로 여겨져 그림에 나타나지 않습니다.
 
@@ -174,9 +174,9 @@ ros2 launch tutorials/00-ros2/pendulum.launch.yaml
 rviz2 -d logs/empty.rviz --ros-args -p use_sim_time:=true
 ```
 
-**RobotModel**은 토픽 이름까지 그대로 있고, 막대는 20cm로 돌아왔습니다. 설정 파일은 무엇을 들을지 적어 두고, 들은 것은 적어 두지 않습니다. 새 `robot_state_publisher`는 저장소의 `pendulum.urdf`를 보냈습니다.
+**RobotModel**은 토픽 이름까지 그대로 있고, 막대는 20cm로 돌아왔습니다. 설정 파일에는 무엇을 들을지가 적혀 있고, 들은 것은 적혀 있지 않습니다. 새 `robot_state_publisher`는 저장소의 `pendulum.urdf`를 보냈습니다.
 
-터미널 3에서 `↑`와 `Enter`로 긴 URDF를 다시 넘기세요. 창의 막대는 30cm가 됩니다. 터미널 4의 `torque`도 커질까요?
+터미널 3에서 `↑`와 `Enter`를 눌러, 막대를 30cm로 고친 URDF를 다시 넘기세요. 창의 막대는 30cm가 됩니다. 터미널 4의 `torque`도 커질까요?
 
 ```text
 [simulator-1] t=19.9 s  angle=+0.5000 rad  torque=+0.1411 N·m
@@ -263,7 +263,7 @@ ros2 param set /robot_state_publisher robot_description "$(cat logs/air.urdf)"
 
 </details>
 
-이제 로봇의 모양과 자리가 어디에서 오는지 가려내고, URDF를 고쳐 그림을 바꾸고, 꾸민 창을 저장할 수 있습니다. 이 저장소의 로봇팔은 MJCF로만 적혀 있어서 이렇게 그리지 못합니다. 로봇팔을 만든 곳이 공개한 [URDF](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO101)가 있지만, 이 저장소에서는 아직 써 보지 않았습니다.
+이제 로봇의 모양과 자리가 어디에서 오는지 가려내고, URDF를 고쳐 그림을 바꾸고, 창의 설정을 저장할 수 있습니다. 이 저장소의 로봇팔은 MJCF로만 적혀 있어서 이렇게 그리지 못합니다. 로봇팔을 만든 곳이 공개한 [URDF](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Simulation/SO101)가 있지만, 이 저장소에서는 아직 써 보지 않았습니다.
 
 다음 단원에서는 0.5rad에 멈춰 선 막대를 다시 봅니다. 막대는 조금도 움직이지 않습니다. 모터는 지금 이 막대를 밀고 있을까요? 민다면 어느 쪽일까요? 예상을 적어 두세요. [다음 단원](05-torque-arrow.md)에서 화살표로 그려 확인합니다.
 

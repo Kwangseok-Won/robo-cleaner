@@ -92,7 +92,7 @@ ros2 param set /controller gravity 0.2943
 
 ## 3. 막대가 가지 못하는 곳 클릭하기
 
-6단원에서처럼 **Publish Point**를 클릭하고, 포인터를 받침대와 같은 높이에서 판의 오른쪽 가장자리 가까이에 올리세요. 창의 맨 아랫줄에서 첫째 수가 0.2보다 크면 됩니다. 클릭하면 파란 막대와 목표 막대는 각각 몇 rad에 설까요? 예상한 뒤 클릭하고, 터미널 1에서 아래의 두 줄을 찾으세요.
+6단원에서처럼 **Publish Point**를 클릭하고, 포인터를 판의 오른쪽 가장자리 가까이, 받침대와 같은 높이에 올리세요. 창의 맨 아랫줄에서 첫째 수가 0.2보다 크면 됩니다. 클릭하면 파란 막대와 목표 막대는 각각 몇 rad에 설까요? 예상한 뒤 클릭하고, 터미널 1에서 아래의 두 줄을 찾으세요.
 
 ```text
 [goal-5] goal=-1.0000 rad
@@ -131,7 +131,7 @@ ros2 param set /controller gravity 0.2943
       namespace: goal
 ```
 
-`namespace`는 이 프로그램의 노드와 토픽 이름 앞에 `/goal`을 붙입니다. 그래서 `/joint_states` 대신 `/goal/joint_states`를 듣습니다. 모든 프로그램이 함께 쓰는 `/tf`는 그대로입니다. 목표 각도는 `goal.py`가 이 토픽으로 보냅니다. 6단원에서 건너뛴 함수 `tell`의 마지막 두 줄입니다.
+`namespace`는 이 프로그램의 노드와 토픽 이름 앞에 `/goal`을 붙입니다. 그래서 `/joint_states` 대신 `/goal/joint_states`를 듣습니다. 모든 프로그램이 함께 쓰는 `/tf`는 그대로입니다. 목표 각도는 `goal.py`가 `/goal/joint_states`로 보냅니다. 6단원에서 건너뛴 함수 `tell`의 마지막 두 줄이 그 일을 합니다.
 
 ```python
     goal.header.stamp = state.header.stamp
@@ -160,13 +160,13 @@ flowchart TB
       file: tutorials/00-ros2/pendulum.launch.yaml
 ```
 
-`include`는 다른 launch 파일에 적힌 것을 그대로 실행합니다. ROS 2 과정 7단원의 파일이 시뮬레이터와 제어기, `robot_state_publisher-4`를 시작했습니다. 창은 파일의 맨 위에 적혀 있고, `-d` 뒤가 창의 설정 파일입니다.
+`include`는 다른 launch 파일에 적힌 것을 그대로 실행합니다. ROS 2 과정 7단원의 파일이 시뮬레이터와 제어기, `robot_state_publisher-4`를 시작했습니다. 창은 `goal.launch.yaml`의 맨 위에 적혀 있고, `-d` 뒤가 창의 설정 파일입니다.
 
 ```yaml
       args: -d tutorials/00-rviz/goal.rviz
 ```
 
-이렇게 적은 파일은 저장소 루트에서 실행해야 찾습니다. 프로그램을 패키지로 묶을 때는 흔히 설정 파일을 패키지의 `rviz` 폴더에 두고, 어디에서든 찾도록 `$(find-pkg-share 패키지이름)/rviz/goal.rviz`로 적습니다([공식 예제](https://docs.ros.org/en/lyrical/Developer-Tools/Launch/Using-ROS2-Launch-For-Large-Projects.html#config-files)).
+이렇게 적으면 저장소 루트에서 실행할 때만 파일을 찾습니다. 프로그램을 패키지로 묶을 때는 흔히 설정 파일을 패키지의 `rviz` 폴더에 두고, 어디에서든 찾도록 `$(find-pkg-share 패키지이름)/rviz/goal.rviz`로 적습니다([공식 예제](https://docs.ros.org/en/lyrical/Developer-Tools/Launch/Using-ROS2-Launch-For-Large-Projects.html#config-files)).
 
 ## 7. 내 프로그램과 창을 명령 하나로 실행하기
 
@@ -201,7 +201,7 @@ cp tutorials/00-rviz/goal.rviz logs/goal.rviz
 ros2 launch logs/goal.launch.yaml
 ```
 
-4. `drawing.py`가 보내는 것을 그릴 표시 항목을 더하고 창을 저장합니다.
+4. `drawing.py`가 보내는 것을 그릴 표시 항목을 더하고 창의 설정을 저장합니다.
 
 끝냈다가 다시 실행하고 3절처럼 클릭하세요. 파란 막대와 목표 막대, 토크 화살표, 끝점이 지나간 길이 한꺼번에 보이면 완성입니다. 길은 20초쯤 뒤에 사라집니다.
 
@@ -262,7 +262,7 @@ ros2 launch logs/goal.launch.yaml
 | 2절에서 목표 막대만 보입니다. | **Bar**의 체크가 꺼져 있습니다. 다시 켜면 내려앉은 파란 막대가 보입니다. |
 | 2절에서 잰 수가 0.1323이 아닙니다. | 먼저 클릭해서 목표가 0.5rad가 아닙니다. 목표가 다르면 모자란 만큼도 다릅니다. 터미널 1에서 끝내고 다시 실행한 뒤 2절부터 하세요. |
 | 7절에서 터미널 1의 목록이 일곱 줄이고 창의 제목도 1절과 같습니다. | 고친 파일을 저장하지 않았거나, 4절에서 열어 둔 저장소의 `goal.launch.yaml`을 고쳤습니다. 저장소의 파일은 되돌려 저장하고 `logs/goal.launch.yaml`을 고치세요. |
-| 7절에서 `Caught multiple exceptions when trying to load file of format [yaml]`이 나오고 아무것도 시작하지 않습니다. | 붙여 넣은 줄의 들여쓰기가 다르거나 `:` 뒤의 빈칸이 빠졌습니다. 맨 끝의 `ParseError`와 `SyntaxError`는 읽지 마세요. <code>in "logs/<wbr>goal.<wbr>launch.<wbr>yaml", line …</code>이 든 마지막 줄에서 번호를 찾습니다. 틀린 곳은 그 줄이나 그 윗줄입니다. |
+| 7절에서 `Caught multiple exceptions when trying to load file of format [yaml]`이 나오고 아무것도 시작하지 않습니다. | 붙여 넣은 줄의 들여쓰기가 다르거나 `:` 뒤의 빈칸이 빠졌습니다. 맨 끝의 `ParseError`와 `SyntaxError`는 읽지 마세요. <code>in "logs/<wbr>goal.<wbr>launch.<wbr>yaml", line …</code>이 든 마지막 줄에서 번호를 찾습니다. 틀린 곳은 파일에서 그 번호의 줄이나 그 윗줄입니다. |
 | 7절에서 판이 없고, 터미널 1의 목록에 `goal`도 없습니다. | 새로 붙인 `executable:` 앞의 `-`가 빠졌습니다. 새 내용이 `goal.py`를 대신하는데 오류는 나오지 않습니다. |
 | `[drawing-6]: process has died`가 나옵니다. | `cmd`에 적은 파일 이름이 다릅니다. 그 윗줄에 찾지 못한 이름이 나옵니다. |
 | 7절에서 **MarkerArray**를 더했는데 화살표도 글자도 없습니다. | `/board_array` 아래의 **MarkerArray**를 골랐습니다. **Displays** 칸 아래의 **Remove**로 지우고 `/drawing` 아래에서 다시 고르세요. |
@@ -284,7 +284,7 @@ ros2 launch logs/goal.launch.yaml
 <summary>답</summary>
 
 1. 파란 막대만 −0.3rad로 갑니다. 이 명령은 제어기의 설정만 바꾸고 `goal.py`에는 알리지 않습니다. 목표 막대는 마지막으로 클릭한 목표에, 클릭한 적이 없으면 0.5rad에 남습니다.
-2. 파란 막대와 함께 내려앉습니다. 목표 막대를 맡은 `robot_state_publisher`도 `/joint_states`를 듣게 되어 실제 각도를 알리기 때문입니다. 두 막대는 늘 겹치고 오류는 나오지 않습니다.
+2. 파란 막대와 함께 내려앉습니다. 목표 막대를 맡은 `robot_state_publisher`도 `/joint_states`를 듣게 되어 실제 각도를 알리기 때문입니다. 멈춘 두 막대는 늘 겹치고 오류는 나오지 않습니다.
 3. 차례로 `goal/tip`, `-0.05`, `true`입니다. 파란 막대만 내려앉으면 공은 목표 막대 곁에 남습니다.
 4. 좁습니다. 남는 오차는 버티는 토크 ÷ `kp`이므로 `kp`가 두 배이면 절반쯤이 됩니다. 막대는 0.4243rad에 서고 사이는 0.0757rad입니다.
 
@@ -292,4 +292,4 @@ ros2 launch logs/goal.launch.yaml
 
 이제 목표와 실제를 한 창에 겹쳐 보고, 내 프로그램과 창을 명령 하나로 실행할 수 있습니다. 여기까지가 이 과정의 뼈대입니다. 8–10단원은 카메라를 다룹니다. 카메라가 급하지 않으면 [Gazebo 과정](../00-gazebo/README.md)으로 먼저 가도 됩니다.
 
-다음 단원에서는 막대를 찍은 사진을 창에 띄웁니다. 창의 사진 속 막대는 왼쪽을, 그려진 막대는 오른쪽을 가리킵니다. 사진을 보내는 프로그램은 실행 중입니다. 어느 쪽이 지금의 막대일까요? 예상을 적어 두세요. [다음 단원](08-picture.md)에서 확인합니다.
+다음 단원에서는 막대를 찍은 사진을 창에 띄웁니다. 창의 사진 속 막대는 왼쪽을, 그린 막대는 오른쪽을 가리킵니다. 사진을 보내는 프로그램은 실행 중입니다. 어느 쪽이 지금의 막대일까요? 예상을 적어 두세요. [다음 단원](08-picture.md)에서 확인합니다.

@@ -24,7 +24,7 @@ PR의 대상 브랜치도 `tutorials/robot-simulation`으로 지정합니다.
 | `00-ros2/` | 노드 프로그램, `pendulum.launch.yaml`, `topics.html` | `bash tutorials/00-ros2/run.sh --check` | 두 목표의 각도와 끝점 좌표, 명령이 끊긴 뒤의 토크, launch로 시작한 프로그램의 종료 |
 | `00-gazebo/` | 월드 파일(`*.sdf`), `gz.sh`, `parts.html` | `bash tutorials/00-gazebo/run.sh --check` | 단원에 적은 높이와 각도, 일부러 틀리게 적은 월드의 증상, 종료 후 프로세스 정리. `bar.sdf`를 고치면 몇 줄만 다른 `bar_goal.sdf`, `bar_sensor.sdf`, `broken.sdf`도 함께 고침 |
 | `00-together/` | `bridge.yaml`, `motor.py`, 두 시뮬레이터를 비교하는 프로그램, launch 파일, 두 막대를 그리는 설정 파일, `gains.html` | `bash tutorials/00-together/run.sh --check` | 같은 스텝에서 두 시뮬레이터의 각도, 명령이 끊긴 뒤의 토크, 짐을 단 막대의 각도. `other_bar.sdf`와 `robot.sdf`는 `00-gazebo/bar.sdf`와 몇 줄만 다름 |
-| `00-rviz/` | 메시지를 보내는 프로그램, 설정 파일(`*.rviz`), launch 파일 | `bash tutorials/00-rviz/run.sh --check` | 단원에 적은 좌표와 메시지, 설정 파일에 적힌 토픽과 프레임의 이름. 창은 따로 열어 봄. `07-rviz/pendulum.urdf`와 `pendulum.rviz`를 고치면 `00-ros2/`, `00-rviz/`, `00-together/`, `08-bridge/`의 창도 함께 확인 |
+| `00-rviz/` | 메시지를 보내는 프로그램, `desk.xml`, 설정 파일(`*.rviz`), launch 파일, `frames.html`, `pixel.html` | `bash tutorials/00-rviz/run.sh --check` | 단원에 적은 좌표와 메시지, 설정 파일에 적힌 토픽과 프레임의 이름. 창은 따로 열어 봄. `07-rviz/pendulum.urdf`와 `pendulum.rviz`를 고치면 `00-ros2/`, `00-rviz/`, `00-together/`, `08-bridge/`의 창도 함께 확인 |
 | `01-mujoco/` | `step.py` | `sh tutorials/check.sh 01` | 0.1초 후 공과 블록의 높이 |
 | `01-mujoco/` 모델링 | `swing.py`, `inspect_scene.py`, `convert.py` | `sh tutorials/check.sh model` | 진자 좌표, 접촉력, URDF 왕복 결과 |
 | `01-control/` | `track.py`, 세 XML, `replay.html` | `sh tutorials/check.sh control` | 2,001개 목표점 복원, 서보와 PD 일치, PID 최종 오차 |
@@ -40,11 +40,13 @@ PR의 대상 브랜치도 `tutorials/robot-simulation`으로 지정합니다.
 
 진자 치수를 고칠 때는 [MJCF](01-mujoco/pendulum.xml), [SDF](06-gazebo/pendulum.sdf), [URDF](07-rviz/pendulum.urdf)와
 [각도 계산기](05-dynamics/pendulum.html)를 함께 고칩니다. 검사 코드 [swing.py](01-mujoco/swing.py), [lab.py](05-dynamics/lab.py),
-[check.py](08-bridge/check.py)에도 같은 치수가 숫자로 들어 있습니다. 막대 길이 0.2m, 그 절반인 0.1m, 회전축 높이 0.35m를
-찾아 맞추고 다음 세 가지는 따로 확인합니다. 입문 과정에서는 `00-gazebo/`와 `00-together/`의 SDF 파일, `00-rviz/`의 `arrow.py`,
-`drawing.py`, `goal.py`, 그리고 대화형 페이지에 같은 치수가 있습니다. 각 과정의 검사가 어긋난 곳을 찾아 줍니다.
+[check.py](08-bridge/check.py)에도 같은 치수가 숫자로 들어 있습니다. 입문 과정에서는 `00-mujoco/`의 `bar.xml`, `bar_motor.xml`,
+`servo.xml`, `strong_motor.xml`, `two_things.xml`, `tip.py`, `00-gazebo/`와 `00-together/`의 SDF 파일, `00-rviz/`의 `arrow.py`,
+`drawing.py`, `goal.py`, `00-together/slow_motion.py`와 대화형 페이지에 있습니다. 입문 과정의 검사는 어긋난 곳을 대부분 찾아 주지만
+`strong_motor.xml`의 회전축 높이처럼 찾지 못하는 곳도 있습니다. 막대 길이 0.2m, 그 절반인 0.1m, 회전축 높이 0.35m를
+찾아 맞추고 다음 세 가지는 따로 확인합니다.
 
-- `run.sh --check`는 끝점을 URDF로 계산하므로 SDF의 치수가 틀려도 통과합니다. SDF는 MJCF와 직접 대조하세요.
+- `08-bridge/run.sh --check`는 끝점을 URDF로 계산하므로 SDF의 치수가 틀려도 통과합니다. SDF는 MJCF와 직접 대조하세요.
   막대 길이를 바꿨다면 `arm`의 관성 `ixx`와 `iyy`도 [6장의 식](06-gazebo/README.md#4-월드-파일을-위에서부터-읽기)으로 다시 계산합니다.
 - 각도 계산기의 그림은 1m를 900픽셀로 그립니다. 그림의 막대와 회전축, 글에 적힌 값도 함께 맞춥니다.
 - `swing.py`와 `lab.py`는 토크 한계 0.2N·m와 제어 시간 3초에 맞춘 검사입니다. 막대 길이가 14–23cm를 벗어나면
