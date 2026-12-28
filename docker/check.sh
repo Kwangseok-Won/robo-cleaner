@@ -31,6 +31,7 @@ with rclpy.init():
     node.destroy_node()
 PY
 bash docker/replay.sh --headless
+bash docker/replay.sh --recheck --headless
 uv run --locked robo-cleaner
 uv run --locked pytest -q tests
 uv run --locked ruff check --no-cache .
@@ -50,7 +51,6 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py --layouts 2 --bump
 uv run --locked python scripts/compare_views.py --layouts 1
-uv run --locked python scripts/pick_by_camera.py --layouts 2
 uv run --locked python scripts/pick_by_camera.py --tolerance
 uv run --locked python scripts/draw_photos.py /tmp/photos --camera webcam
 uv run --locked python scripts/check_camera.py /tmp/photos/webcam

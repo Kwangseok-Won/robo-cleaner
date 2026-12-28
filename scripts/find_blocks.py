@@ -11,6 +11,7 @@ their exposure, joint readings and joint commands:
               pictures, the exact intrinsics (a real camera needs a lens calibration for
               them) and the joint readings. They never get the scene.
 
+The colours below identify patches for pose measurements only. No transfer is planned.
 The controller finds the camera with printed markers, in two steps:
 
   1. Once, when the camera is mounted and before the blocks lie there. The gripper holds
@@ -40,8 +41,8 @@ The light of a room changes. The white paper of the markers sets the exposure an
 the colour of the light. A longer picture shows the dark sides and the shade, a shorter
 one what lies in the sun. scripts/compare_lights.py tries this in many kinds of light.
 
-Not everything red is a red block. Every block and every bin gets a confidence: how well
-the known size fits its outline. scripts/compare_things.py tries other things.
+Confidence measures how well the known size fits each block or bin outline.
+scripts/compare_things.py tries other shapes with the same hue.
 
 Usage (from the repository root):
     uv run --locked python scripts/find_blocks.py
@@ -59,6 +60,7 @@ import cv2
 import mujoco as mj
 import numpy as np
 
+from robo_cleaner.config import load_config
 from robo_cleaner.io.sim import ARM, load_spec
 
 VIEW = "top"
@@ -128,21 +130,23 @@ DIRECTIONS = np.array(
     [[np.cos(a), np.sin(a)] for a in np.linspace(0, 2 * np.pi, 48, endpoint=False)]
 )
 CLOSE = 1.5  # pixels. An outline fits a box in a direction when it is this close.
-SURE = 0.8  # confidence below which the robot leaves a thing alone
+SURE = 0.8  # confidence threshold for the measurement benchmark
 MAX_ERROR = 0.005  # D03 provisional limit for the position of an object, metres
 
 BLOCKS = (
-    "block_red_0",
-    "block_green_0",
-    "block_red_1",
-    "block_green_1",
-    "block_blue_0",
+    "block_long_0",
+    "block_tall_0",
+    "block_long_1",
+    "block_tall_1",
+    "block_square_0",
 )
-BINS = {"red": "bin_red", "green": "bin_green"}
-SIZES = {  # long side, short side and height that somebody measured, metres
-    "red": (0.060, 0.040, 0.040),
-    "green": (0.050, 0.035, 0.050),
-    "blue": (0.050, 0.050, 0.030),
+# Visible hues let the camera test associate patches with calibration objects.
+BINS = {"bin_right": "red", "bin_left": "green"}
+SHAPE_HUES = {"long": "red", "tall": "green", "square": "blue"}
+BLOCK_HUES = {name: SHAPE_HUES[name.split("_")[1]] for name in BLOCKS}
+SIZES = {
+    SHAPE_HUES[shape]: tuple(size)
+    for shape, size in load_config()["block_size_m"].items()
 }
 WAYS = {  # where the camera pose comes from, and the sizes of the blocks if known
     "scene file, known sizes": ("scene file", SIZES),
@@ -167,7 +171,7 @@ class Light:
 
 
 BOARDS = {  # above the camera: middle and half size of every board, metres
-    "half": [((0.34, 0.17), (0.5, 0.4))],  # the side of the green bin is in the shade
+    "half": [((0.34, 0.17), (0.5, 0.4))],  # the side of the left bin is in the shade
     "window": [  # only the middle of the desk is in the sun, the markers are not
         ((-0.189, -0.233), (0.5, 1.033)),
         ((0.880, -0.233), (0.5, 1.033)),
@@ -342,7 +346,7 @@ class World:
         axes = cv2.Rodrigues(tilt)[0] @ plan[:3, :3] @ np.diag([1, -1, -1])
         mj.mju_mat2Quat(quat, axes.ravel())
         camera.pos, camera.quat = plan[:3, 3] + shift, quat
-        for name, spot in zip(BINS.values(), bins, strict=True):
+        for name, spot in zip(BINS, bins, strict=True):
             body = spec.body(name)
             body.pos = [*spot, body.pos[2]]
         for name, (x, y, yaw) in layout.items():
@@ -857,7 +861,7 @@ def find_bins(photo, camera) -> list:
     photo = cv2.GaussianBlur(photo, (0, 0), 1)  # noise changes a pale hue most
     hue, saturation, value = cv2.split(cv2.cvtColor(photo, cv2.COLOR_RGB2HSV))
     bins, clear = [], np.ones(len(DIRECTIONS), bool)
-    for name in BINS:
+    for name in BINS.values():
         pale = tinted(hue, HUES[name]) & (saturation >= 40) & (saturation < 130)
         pale = (pale & (value >= DARK)).astype(np.uint8)
         pale = cv2.morphologyEx(pale, cv2.MORPH_OPEN, np.ones((5, 5)))
@@ -966,7 +970,7 @@ def pair_up(world, blocks, near) -> dict:
 
     match = {}
     for color in HUES:
-        names = [name for name in BLOCKS if name.split("_")[1] == color]
+        names = [name for name in BLOCKS if BLOCK_HUES[name] == color]
         found = [item for item in blocks if item.kind == color]
         found += [None] * (len(names) - len(found))
         ways = permutations(found, len(names))
@@ -994,11 +998,11 @@ def compare(world, blocks, bins, near=np.inf):
         gap = np.linalg.norm(best.center[:2] - geom.xpos[:2])
         long_side = geom.xmat.reshape(3, 3)[:2, 0]
         direction = turn_between(best.yaw, np.arctan2(long_side[1], long_side[0]))
-        square = half[0] == half[1]  # the blue block has no long side
+        square = half[0] == half[1]  # a square top has no long side
         height = abs(best.height - 2 * half[2])
         direction = np.nan if square else direction
         rows.append((1000 * gap, 1000 * height, direction, best.covered))
-    for name, body in BINS.items():
+    for body, name in BINS.items():
         gaps = [
             np.linalg.norm(item.center[:2] - world.data.body(body).xpos[:2])
             for item in bins
@@ -1084,7 +1088,7 @@ def middle_and_worst(values) -> str:
 
 
 def report(layouts, strict=True) -> None:
-    """Print the errors over all layouts and check the way that the robot will use."""
+    """Report pose errors for all layouts and check the main calibration method."""
     print(f"{'':43}position (mm)     height (mm)  direction (deg)")
     print(f"{'camera pose and blocks':39} median     max  median     max     max")
     for way in WAYS:

@@ -82,7 +82,7 @@ def check_targets(
 def main() -> None:
     model = load_model()
     data = mj.MjData(model)
-    payload = model.body("block_red_0").mass[0]
+    payload = model.body("block_long_0").mass[0]
     robot_mass = model.body("base").subtreemass[0]
     g = -model.opt.gravity[2]
     np.testing.assert_allclose(model.opt.gravity, [0, 0, -9.81])

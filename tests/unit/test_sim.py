@@ -57,16 +57,17 @@ def test_config_holds_the_sizes_of_the_scene(model):
     config = load_config()
     desk = model.geom("desk")
     assert desk.pos[2] + desk.size[2] == pytest.approx(config["desk_top_m"])
-    for color, size in config["block_size_m"].items():
+    assert set(config["block_size_m"]) == {"long", "tall", "square"}
+    for shape, size in config["block_size_m"].items():
         blocks = [
             geom
             for geom in map(model.geom, range(model.ngeom))
-            if geom.name.startswith(f"block_{color}_")
+            if geom.name.startswith(f"block_{shape}_")
         ]
         assert blocks
         for block in blocks:
             assert list(2 * block.size) == pytest.approx(size)
-    for name in ("bin_red", "bin_green"):
+    for name in ("bin_right", "bin_left"):
         body, floor = model.body(name), model.geom(f"{name}_floor")
         walls = [
             geom

@@ -8,7 +8,7 @@
 # cameras from images. The final image size remains undecided in docs/architecture.md.
 
 control_period_s = 0.02  # io/sim.py and control/arm.py. docs/architecture.md, tentative
-episode_limit_s = 120.0  # R-03. fsm.py stops there, judge.py fails an episode that took longer
+episode_limit_s = 120.0  # R-03. Includes the final placement check.
 desk_top_m = 0.400  # top of the desk in world coordinates. perception.py and arm.py. docs/scene.md
 bin_inside_m = 0.110  # inner side of a bin. perception.py, fsm.py, arm.py and episode_judge.py. docs/scene.md
 bin_wall_height_m = 0.030  # top of its walls above the desk. perception.py and arm.py. docs/scene.md
@@ -16,10 +16,10 @@ bin_floor_height_m = 0.005  # top of its floor above the desk. perception.py. do
 marker_card_m = 0.060  # black square on the marker card, measured. perception.py. docs/sensors.md
 
 [block_size_m]  # Scene v0: long side, short side, height, measured with a ruler. docs/scene.md
-# One plain camera cannot measure the height, so perception.py needs these. docs/vision.md
-red = [0.060, 0.040, 0.040]
-green = [0.050, 0.035, 0.050]
-blue = [0.050, 0.050, 0.030]
+# Optical calibration targets for scripts/find_blocks.py. docs/vision.md
+long = [0.060, 0.040, 0.040]
+tall = [0.050, 0.035, 0.050]
+square = [0.050, 0.050, 0.030]
 
 [posture_rad]  # shoulder_pan to gripper. io/sim.py starts an episode in one of them. docs/behavior.md
 # Results measured with them: docs/mechanism.md, drive.md, sensors.md and vision.md.
@@ -70,11 +70,12 @@ radius_max_m = 0.30
 # watchdog: wall-clock time without a valid command. S-03 in docs/risk.md, tentative.
 stop_after_s = 2.0
 
-[logging]  # Scene v0: judge.py and episode_judge.py
-correct_min = 3  # R-01: of the 4 objects, in the bin of their kind
+[logging]  # Episode safety observations
 dropped_max = 0  # R-02
 drop_height_m = 0.40  # a block whose centre goes below this has fallen off the desk. T-03
-blue_shift_max_m = 0.005  # between the first and the last centre of the blue block. R-07
+
+[mechanism]  # Fixed-pose clearance check in scripts/pick_poc.py. docs/mechanism.md
+other_shift_max_m = 0.005  # Maximum displacement of any other block on the bench.
 
 [pick_place]  # Current single-box experiment. docs/pick_place.md and docs/setup.md
 box_size_m = [0.060, 0.040, 0.040]

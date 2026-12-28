@@ -18,6 +18,8 @@
 !scripts/pick_by_camera.py
 !scripts/pick_place.py
 !scripts/multi_bin.py
+!scripts/bin_recheck.py
+!tests/integration/test_bin_recheck.py
 !scripts/bin_motion.py
 !tests/integration/test_multi_bin.py
 !tests/integration/test_bin_episodes.py
@@ -49,8 +51,10 @@
 !scenes/table.xml
 !tests/integration/test_table_workspace.py
 !tests/unit
+!tests/legacy/judge.py
 !docker/check.sh
 !docker/demo/bin8.mcap
+!docker/demo/recheck.mcap
 !docker/demo/bin8.rviz
 !docker/replay.sh
 !docker/play_episode.py

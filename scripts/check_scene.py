@@ -16,7 +16,7 @@ After the two numbers it checks
       keyframes
     - the arm model files against the digest of the folder in MuJoCo Menagerie
     - the options, joint ranges, actuator gains and force limits against so101.xml
-    - the two bins of the tidying rule and their floor geoms
+    - the two calibration bins and their floor geoms
     - overlap and bounce: from the state the scene file describes and from every
       keyframe, one second of simulated time. A block that moves more than 1 mm or
       a contact other than a block on the desk fails.
@@ -44,11 +44,11 @@ GRIPPER_JOINT = "gripper"
 GRIPPER_SITE = "gripperframe"
 
 EXPECTED_BLOCKS = {
-    "block_red_0",
-    "block_red_1",
-    "block_green_0",
-    "block_green_1",
-    "block_blue_0",
+    "block_long_0",
+    "block_long_1",
+    "block_tall_0",
+    "block_tall_1",
+    "block_square_0",
 }
 EXPECTED_CAMERAS = {"top", "overview", "wrist_cam"}
 EXPECTED_KEYFRAMES = {"ready", "standby"}
@@ -57,7 +57,7 @@ EXPECTED_ACTUATORS = 6
 SETTLE_S = 1.0
 MAX_DRIFT_M = 0.001
 BIN_INNER_HALF_M = 0.055
-EXPECTED_BINS = ("bin_red", "bin_green")  # the bins the tidying rule of R-01 names
+EXPECTED_BINS = ("bin_right", "bin_left")
 OPTION_FIELDS = (
     "timestep",
     "integrator",
@@ -121,7 +121,7 @@ def check_bins(model: mujoco.MjModel) -> list[Result]:
     found = [name for name in bodies if name.startswith("bin_")]
     side = 2 * BIN_INNER_HALF_M
     results = []
-    # The bins the tidying rule names must exist. A bin of another name is checked too.
+    # Check the two fixture bins and any additional bins in a custom scene.
     for name in [*EXPECTED_BINS, *(n for n in found if n not in EXPECTED_BINS)]:
         if name not in bodies:
             results.append((False, f"{name}: no body of this name in the scene"))

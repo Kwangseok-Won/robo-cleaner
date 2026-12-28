@@ -9,6 +9,7 @@ docker/Dockerfile.dockerignore
 docker/prepare.sh
 docker/uv
 docker/demo/bin8.mcap
+docker/demo/recheck.mcap
 docker/demo/bin8.rviz
 docker/replay.sh
 docker/play_episode.py

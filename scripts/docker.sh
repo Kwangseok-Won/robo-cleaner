@@ -30,10 +30,14 @@ if [[ -t 0 && -t 1 ]]; then
 fi
 if [[ ${1:-} == replay ]]; then
     shift
-    if (( $# > 1 )) || [[ $# == 1 && $1 != --headless ]]; then
-        echo "Usage: bash scripts/docker.sh replay [--headless]" >&2
-        exit 2
-    fi
+    headless=false
+    for option in "$@"; do
+        case "$option" in
+            --headless) headless=true ;;
+            --recheck) ;;
+            *) echo "Usage: bash scripts/docker.sh replay [--recheck] [--headless]" >&2; exit 2 ;;
+        esac
+    done
     # Use the image's own bag and preset. Do not expose the host checkout to RViz.
     mapfile -t inputs < <(grep -Ev '^[[:space:]]*(#|$)' docker/inputs.list)
     if ! sha256sum "${inputs[@]}" | diff -q - <(docker run --rm --network none \
@@ -42,7 +46,7 @@ if [[ ${1:-} == replay ]]; then
         exit 1
     fi
     options+=(--init)
-    if (( $# == 0 )); then
+    if [[ $headless == false ]]; then
         if [[ ! ${DISPLAY:-} =~ ^:([0-9]+)(\.0)?$ || ! -S /tmp/.X11-unix/X${BASH_REMATCH[1]} ]]; then
             echo "No local X11 display. Enable WSLg or run: bash scripts/docker.sh replay --headless" >&2
             exit 1

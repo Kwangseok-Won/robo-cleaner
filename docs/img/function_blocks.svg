@@ -23,29 +23,28 @@
 <rect x="300" y="306" width="130" height="36" rx="18" fill="#ffffff" stroke="#334e68"/>
 </g>
 
-<text x="125" y="92" text-anchor="middle" font-weight="700">F-01 물건 찾기</text>
-<text x="125" y="115" text-anchor="middle" font-size="12" fill="#486581">감지 · R-01, R-07</text>
+<text x="125" y="92" text-anchor="middle" font-weight="700">F-01 상자와 수납장 찾기</text>
+<text x="125" y="115" text-anchor="middle" font-size="12" fill="#486581">감지 · D03 수납</text>
 
-<text x="365" y="85" text-anchor="middle" font-weight="700">F-02 다음 물건과</text>
-<text x="365" y="103" text-anchor="middle" font-weight="700">놓을 수납장 정하기</text>
-<text x="365" y="123" text-anchor="middle" font-size="12" fill="#486581">판단 · R-01, R-07</text>
+<text x="365" y="92" text-anchor="middle" font-weight="700">F-02 빈 수납장 선택</text>
+<text x="365" y="115" text-anchor="middle" font-size="12" fill="#486581">판단 · D03 수납</text>
 
-<text x="605" y="92" text-anchor="middle" font-weight="700">F-03 물건 위로 다가가기</text>
+<text x="605" y="92" text-anchor="middle" font-weight="700">F-03 상자 위로 다가가기</text>
 <text x="605" y="115" text-anchor="middle" font-size="12" fill="#486581">행동 · R-03</text>
 
 <text x="845" y="92" text-anchor="middle" font-weight="700">F-04 집기</text>
-<text x="845" y="115" text-anchor="middle" font-size="12" fill="#486581">행동 · R-01, R-02</text>
+<text x="845" y="115" text-anchor="middle" font-size="12" fill="#486581">행동 · D03 수납, R-02</text>
 
 <text x="845" y="230" text-anchor="middle" font-weight="700">F-05 들어 옮기기</text>
 <text x="845" y="253" text-anchor="middle" font-size="12" fill="#486581">행동 · R-02, R-03</text>
 
 <text x="605" y="230" text-anchor="middle" font-weight="700">F-06 수납장에 놓기</text>
-<text x="605" y="253" text-anchor="middle" font-size="12" fill="#486581">행동 · R-01</text>
+<text x="605" y="253" text-anchor="middle" font-size="12" fill="#486581">행동 · D03 수납</text>
 
 <text x="365" y="230" text-anchor="middle" font-weight="700">F-07 결과 확인</text>
-<text x="365" y="253" text-anchor="middle" font-size="12" fill="#486581">감지 · R-01, R-02, R-03, R-07</text>
+<text x="365" y="253" text-anchor="middle" font-size="12" fill="#486581">감지 · D03 수납, R-02, R-03</text>
 
-<text x="845" y="360" text-anchor="middle" font-weight="700">F-08 실패하면 다시 하기</text>
+<text x="845" y="360" text-anchor="middle" font-weight="700">F-08 재시도 판단</text>
 <text x="845" y="383" text-anchor="middle" font-size="12" fill="#486581">판단 · R-04 · 실패했을 때</text>
 
 <text x="160" y="467" text-anchor="middle" font-weight="700">F-09 작업 영역 감시와 정지</text>
@@ -64,15 +63,21 @@
 <path d="M845,133 V197"/>
 <path d="M739,235 H713"/>
 <path d="M499,235 H473"/>
-<path d="M259,235 H125 V135"/>
+<path d="M345,133 V164 H133 V135"/>
 <path d="M365,271 V303"/>
 </g>
-<text x="135" y="212" font-size="12">옮길 물건이</text>
-<text x="135" y="227" font-size="12">남았으면</text>
-<text x="355" y="292" font-size="12" text-anchor="end">옮길 물건이 없으면</text>
+<text x="239" y="158" font-size="12" text-anchor="middle">집기 전 재촬영</text>
+<rect x="20" y="200" width="210" height="70" rx="8" fill="#fdf3d0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="125" y="230" font-weight="700" text-anchor="middle">집기 전 정지</text>
+<text x="125" y="253" font-size="12" text-anchor="middle">표식 누락 또는 빈자리 미확인</text>
+<path d="M125,271 V324 H298" stroke="#334e68" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<text x="519" y="158" font-size="12" fill="#8d5a0f" text-anchor="middle">경로 거절 시 재선택</text>
 
 <!-- failure -->
 <g stroke="#b7791f" stroke-width="1.6" fill="none" stroke-dasharray="6 4" marker-end="url(#ahy)">
+<path d="M605,133 V164 H433 V135"/>
+<path d="M45,133 V197"/>
+<path d="M268,133 V182 H205 V197"/>
 <path d="M951,97 H975 V365 H953"/>
 <path d="M845,271 V327"/>
 <path d="M739,380 H10 V110 H17"/>
@@ -81,10 +86,10 @@
 <text x="858" y="304" font-size="12" fill="#8d5a0f">F-05 실패</text>
 <text x="968" y="160" font-size="12" fill="#8d5a0f" text-anchor="end">F-04 실패</text>
 <text x="560" y="372" font-size="12" fill="#8d5a0f" text-anchor="middle">F-08에서 F-01로(다시 보기)</text>
-<text x="595" y="338" font-size="12" fill="#8d5a0f" text-anchor="middle">같은 물건에서 두 번째 실패면 F-07로</text>
+<text x="595" y="338" font-size="12" fill="#8d5a0f" text-anchor="middle">두 번째 실패면 F-07로</text>
 
-<text x="620" y="466" font-size="12" fill="#486581">경과 시간이 120초를 넘으면 F-07에서 끝냅니다(R-03).</text>
+<text x="620" y="466" font-size="12" fill="#486581">120초에 미완료라면 동작을 중단합니다(R-03).</text>
 <text x="620" y="486" font-size="12" fill="#486581">F-08은 같은 물건을 한 번 더 시도합니다. 또 실패하면</text>
-<text x="620" y="504" font-size="12" fill="#486581">사유를 남기고 다음 대상으로 넘어가거나 끝냅니다.</text>
+<text x="620" y="504" font-size="12" fill="#486581">F-07에서 결과를 확인하고 사유를 남깁니다.</text>
 <text x="20" y="528" font-size="12" fill="#486581">출처: docs/functions.md의 기능 표와 흐름. 그리는 약속은 5일차 교안 12쪽의 그림과 같습니다.</text>
 </svg>

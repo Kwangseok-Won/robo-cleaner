@@ -1,9 +1,7 @@
-"""Move block_red_1 into bin_red in the fixed Scene v0 using only actuator inputs.
+"""Move block_long_1 into bin_right in the fixed Scene v0 using only actuator inputs.
 
-This is a mechanism test with known poses. It does not test perception or a
-four-block episode. MuJoCo contacts are used for verification, not feedback.
-scripts/pick_by_camera.py runs the same motion and the same check with poses that
-come from the camera.
+This is a mechanism test with known poses. MuJoCo contacts are used only for
+verification. For a marker-guided transfer, run scripts/pick_place.py.
 """
 
 from dataclasses import dataclass
@@ -17,9 +15,10 @@ from check_scene import GRIPPER_SITE as TIP
 from robo_cleaner.config import load_config
 from robo_cleaner.io.sim import SCENE, load_model
 
-BLOCK = "block_red_1"
+BLOCK = "block_long_1"
 JAWS = {"gripper", "moving_jaw_so101_v1"}
-SAFETY = load_config()["safety"]
+CONFIG = load_config()
+SAFETY = CONFIG["safety"]
 PAN = np.array([SAFETY["axis_x_m"], SAFETY["axis_y_m"]])
 RADIUS = SAFETY["radius_max_m"]
 OPEN, CLOSED = 0.50, 0.34  # empirical commands for the 40 mm side, radians
@@ -159,7 +158,7 @@ def plan(
 ):
     """Joint targets that move a 40 mm high block. The jaws close along yaw.
 
-    The defaults are the fixed layout of desk_v0.xml, where the short axis of the red
+    The defaults are the fixed layout of desk_v0.xml, where the short axis of the long
     block is at -30 degrees, and the jaw angles and heights of the day 6 experiment.
     """
     if workspace is None:
@@ -243,9 +242,7 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
         ]
         if len(blocks) != 5:
             raise ValueError("Expected five blocks of Scene v0")
-        blue = data.body("block_blue_0").xpos
-        blue_start = blue.copy()
-        bin_name = "bin_red"
+        bin_name = "bin_right"
     else:
         blocks = [model.body(name).id]
         bin_name = "bin"
@@ -333,11 +330,16 @@ def execute(model, data, targets, name=BLOCK, *, single=None, snapshot=None):
         if not (held and clearance > 0 and placed and speed < single["rest_speed_m_s"]):
             raise RuntimeError("Pick or placement check failed")
         return
-    drift = np.linalg.norm(blue - blue_start)
-    print(f"blue drift={drift * 1000:.3f} mm, red speed bound={speed:.2e} m/s")
-    if np.linalg.norm(data.xpos[others] - others_start, axis=1).max() > 0.005:
-        raise RuntimeError("Pushed another block by more than 5 mm")
-    if not (held and clearance > 0 and placed and speed < 0.001 and drift <= 0.005):
+    drift = np.linalg.norm(data.xpos[others] - others_start, axis=1).max()
+    print(f"Max other block drift={drift * 1000:.3f} mm, speed bound={speed:.2e} m/s")
+    if drift > CONFIG["mechanism"]["other_shift_max_m"]:
+        raise RuntimeError("Another block moved too far")
+    if not (
+        held
+        and clearance > 0
+        and placed
+        and speed < CONFIG["pick_place"]["rest_speed_m_s"]
+    ):
         raise RuntimeError("Pick or placement check failed")
 
 

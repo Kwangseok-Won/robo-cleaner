@@ -97,7 +97,7 @@ bash scripts/docker.sh replay
 | --- | --- |
 | ![9단계에서 SO-101이 상자 하나를 8번으로 옮기는 모습](../docs/img/rviz_bin8_carry.png) | ![13단계를 마치고 8번에 놓인 상자와 PASS를 표시한 화면](../docs/img/rviz_bin8_pass.png) |
 
-왼쪽은 MuJoCo의 전체 화면입니다. 오른쪽의 노란 선은 관절과 손끝을 이은 선이고 하늘색은 손끝이 지나온 경로입니다. 초록색 테두리는 [번호와 격자로 선택한 수납장](../docs/scene.md#표식을-줄이는-실험안)을 강조합니다. 물체 색은 이 선택에 쓰지 않습니다. `Displays`에서 `Camera and gripper frames`를 켜면 카메라와 손끝의 좌표계도 볼 수 있습니다.
+왼쪽은 MuJoCo의 전체 화면입니다. 오른쪽의 노란 선은 관절과 손끝을 이은 선이고 하늘색은 손끝이 지나온 경로입니다. 초록색 테두리는 [번호와 격자로 선택한 수납장](../docs/scene.md#표식을-줄이는-실험)을 강조합니다. 물체 색은 이 선택에 쓰지 않습니다. `Displays`에서 `Camera and gripper frames`를 켜면 카메라와 손끝의 좌표계도 볼 수 있습니다.
 
 | 시뮬레이션 시각 | 터미널과 화면에서 확인할 내용 |
 | --- | --- |
@@ -128,6 +128,32 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --head
 - 재생용 컨테이너에는 저장소를 연결하지 않습니다. 화면을 띄울 때만 X11 소켓 디렉터리를 읽기 전용으로 연결합니다. RViz와 재생기는 네트워크가 차단된 같은 컨테이너에서 실행합니다.
 
 </details>
+
+### 재촬영과 집기 전 정지
+
+[재촬영 실험](../docs/multi_bin.md#집기-전-세-번-촬영하기)을 보려면 WSL의 저장소 루트에서 아래 명령을 실행하세요. 이 버전으로 이미 빌드했다면 두 번째 명령만 실행합니다.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh replay --recheck
+```
+
+왼쪽의 상부 사진과 오른쪽의 판단이 함께 바뀝니다. 화면을 천천히 보려면 터미널에서 스페이스바로 일시 정지·재개합니다. 마지막에 RViz 창을 닫으세요.
+
+| [① 8번 선택](../docs/img/recheck_select.png) | [② 7번 우회](../docs/img/recheck_reroute.png) | [③ 집기 전 정지](../docs/img/recheck_stop.png) |
+| --- | --- | --- |
+| ![7번과 8번의 바닥이 보이고 8번 선택](../docs/img/recheck_select.png) | ![8번 격자가 사라져 7번 우회](../docs/img/recheck_reroute.png) | ![8번 테두리 번호가 사라져 이전 목표 취소](../docs/img/recheck_stop.png) |
+
+[재생 파일](demo/recheck.mcap)은 AprilTag를 쓴 한 에피소드(`aac9537b-fa8a-4145-9285-6b1b1175ecac`)를 담고 있습니다. 팔을 움직이기 전이라 세 사진의 원래 시각은 모두 0초입니다. `/episode/stage`에 원래 시각과 촬영 순번을 남기고, 사진·좌표계·표시의 재생 시각은 0초, 2초, 4초로 맞췄습니다. 0.5배속 화면에서는 4초 간격입니다. 실행할 때마다 같은 기록을 읽습니다.
+
+화면 없이 검사하려면 설치 방식에 맞춰 한 줄만 실행합니다.
+
+```bash
+bash scripts/docker.sh replay --recheck --headless
+docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --recheck --headless
+```
+
+`PASS RViz 2 replay (pre-grasp STOP)`은 세 장의 사진과 판단 순서, 마지막 목표 취소와 정지 사유가 기록에 맞았다는 뜻입니다. 실제 수납 결과는 없습니다. [기본 재생](#wsl에서-한-에피소드-재생하기)은 8번에 안착한 별도 에피소드입니다.
 
 ## 3. 코드 작업과 그림 저장
 
