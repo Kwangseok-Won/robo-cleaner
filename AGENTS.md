@@ -14,42 +14,54 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 ## 로컬 동기화
 
-노트북은 GitHub의 `main`에서 병합된 커밋을 받습니다.
-클라우드 환경을 게시해도 노트북에 예약 작업이 설치되지는 않습니다.
-동기화 도구는 로컬 편집이나 대화 내역을 올리지 않습니다.
+사용자가 요청한 복제본과 방식만 설정합니다. 조회만 요청하면 동기화하지 않습니다.
+클라우드 환경을 게시해도 노트북에 자동으로 설치되지 않습니다.
+Windows 예약 작업과 Codex 시작 훅 중 하나를 고릅니다.
+[동기화 코드](scripts/sync_main.py)와 [테스트](tests/test_sync_main.py)를 먼저 확인합니다.
 
-- 사용자가 요청한 복제본과 동기화 방식만 설정합니다. 읽기만 요청한 경우에는 실행하지 않습니다.
-- Git, uv, Python 3.15를 사용합니다. HTTPS로 복제한 저장소 루트에서 `main`이 `origin/main`을 추적하는지 확인합니다.
-- [설치 코드](scripts/sync_main.py)와 [동기화 테스트](tests/test_sync_main.py)를 검토합니다. 설치한 사본은 자동으로 교체되지 않습니다.
-- 로컬 파일을 강제로 덮어쓰지 않습니다. 자동 커밋, push, reset, stash 생성과 적용은 하지 않습니다.
-- 두 방식 모두 다른 브랜치, 로컬 전용 커밋, 스테이징한 변경, 진행 중인 병합, 새 경로 충돌이 있으면 갱신을 보류합니다.
-- Git은 편집기의 미저장 내용을 감지하지 못합니다. 파일을 저장하고 오래 걸리는 편집은 작업 브랜치에서 진행합니다.
+- Git, uv, Python 3.15를 씁니다. HTTPS로 복제한 저장소의 `main`이 `origin/main`을 추적해야 합니다.
+- `origin/main`까지 fast-forward로만 갱신합니다. 자동 커밋, push, reset, stash는 하지 않습니다.
+- 로컬 편집과 대화 내역을 업로드하지 않습니다. 로컬 파일을 강제로 덮어쓰지 않습니다.
+- 다른 브랜치, 로컬 전용 커밋, 스테이징한 변경, 진행 중인 Git 작업이 있으면 기다립니다.
+- 원격에서 추가한 경로에 로컬 파일이 있으면 멈춥니다. 미추적 파일과 Git이 무시하는 파일도 보호합니다.
+- Git은 편집기에서 아직 저장하지 않은 내용을 볼 수 없습니다. 긴 작업은 별도 브랜치에서 진행합니다.
 
-### Windows에서 병합된 변경 자동으로 받기
+### Windows 자동 동기화 v2
 
-사용자가 로그인한 동안 5분마다 확인합니다. Codex나 VS Code를 닫아도 됩니다.
-노트북이 꺼져 있거나 오프라인이면 연결이 복구된 뒤 다음 실행에서 받습니다.
+로그인 중에는 `robo-cleaner-main-sync`가 5분마다 확인합니다. 편집기와 Codex를 닫아도 됩니다.
+오프라인이면 연결이 돌아온 뒤 다음 주기에 재시도합니다.
 
-1. 대상 복제본의 PowerShell에서 다음 명령을 한 번 실행합니다.
-
-   ```powershell
-   uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install-task
-   ```
-
-2. `robo-cleaner-main-sync` 작업이 현재 사용자 권한으로 등록됩니다. 기존 작업과 다른 설치본은 덮어쓰지 않습니다.
-3. 등록 직후 첫 실행 결과와 `git status -sb`를 확인합니다. 이후에는 `.git/robo-cleaner-scheduled.py` 사본을 실행합니다.
-
-원격과 서로 다른 파일을 편집했다면 스테이징 전 변경을 유지한 채 fast-forward합니다.
-같은 파일을 양쪽에서 수정했다면 겹침이 해소될 때까지 기다립니다.
-
-| 작업 | 방법 |
+| 로컬 편집 | 예약 작업의 처리 |
 | --- | --- |
-| 최근 실행 결과 | `Get-Content .git/robo-cleaner-sync.log`로 마지막 실행 시각과 결과를 봅니다. |
-| `Local sync skipped`가 반복될 때 | `git status -sb`와 `git log --oneline origin/main..HEAD`로 원인을 확인합니다. |
-| 중지·재개 | 작업 스케줄러 라이브러리에서 `robo-cleaner-main-sync`의 사용 여부를 바꿉니다. |
-| 제거 | 사용자가 요청하면 작업을 삭제하고 `.git/robo-cleaner-scheduled.py`와 `.git/robo-cleaner-sync.log`만 지웁니다. |
+| 원격과 다른 파일 | 편집본을 그대로 두고 갱신합니다. |
+| 같은 파일의 서로 다른 부분 | 이전 기준, 편집본, 원격판을 대조합니다. 충돌 없이 합치면 원본을 백업하고 갱신합니다. 편집분은 스테이징하지 않습니다. |
+| 양쪽에서 `.gitignore` 끝에 일반 규칙 추가 | 두 목록을 유지합니다. 예외 규칙이나 이스케이프가 섞이면 보류합니다. |
+| `.vscode/settings.json` | 주석과 서식을 유지합니다. 키가 중복되거나 같은 설정에 서로 다른 값을 지정하면 보류합니다. |
+| 겹치는 줄, 편집한 파일의 삭제·이름 변경, 바이너리 충돌 | 갱신 전에 멈춥니다. 충돌 표시를 작업 파일에 쓰지 않습니다. |
 
-설치 코드를 교체하거나 Git, Python, 복제본 경로를 바꿀 때는 사용자의 요청에 따라 제거 후 다시 등록합니다.
+자동으로 합칠 수 있는 범위는 LF로 관리하는 UTF-8 일반 파일 32개까지이며 파일당 최대 2MiB입니다.
+합친 뒤 `git status -sb`에서 직접 편집한 파일에 `M`이 남을 수 있습니다.
+
+**설치와 확인**
+
+처음 설치할 때만 대상 복제본의 PowerShell에서 아래 명령을 실행합니다.
+
+```powershell
+uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --install-task
+```
+
+현재 사용자 권한으로 등록합니다. 예약 작업은 `.git/robo-cleaner-scheduled.py` 사본을 실행합니다.
+저장소를 갱신해도 설치한 사본은 바뀌지 않습니다. 이미 v2를 설치했다면 그대로 사용합니다.
+
+- `Get-Content .git/robo-cleaner-sync.log`로 마지막 결과를 봅니다. `v2 OK`는 성공, `v2 PAUSED`는 보류입니다.
+- 보류가 계속되면 `git status -sb`와 `git log --oneline origin/main..HEAD`를 확인합니다. 작업 스케줄러에서 일시 중지하거나 재개할 수 있습니다.
+- 기존 v1을 교체할 때는 사용자 요청에 따라 위 명령의 마지막 옵션을 `--upgrade-task`로 바꿉니다. 예약 주기를 유지하고 원본을 `.git/robo-cleaner-scheduled.v1.bak`에 보관합니다. 같은 버전의 `--restore-task`로 되돌립니다. 별도 설치본은 덮어쓰지 않습니다.
+
+**편집본 복구**
+
+- 같은 파일을 합칠 때 `.git/robo-cleaner-backups/<번호>/index.json`에 파일 순서를 기록합니다. 파일 번호는 0부터 시작합니다. 각 폴더의 `local`은 원본, `base`는 이전 기준, `incoming`은 원격판, `merged`는 합친 결과입니다. 개인 설정이 들어갈 수 있으므로 공유하지 않습니다.
+- 도중에 끊기면 다음 실행에서 먼저 복구합니다. 그 사이 다시 고친 파일은 보존합니다. `.git/robo-cleaner-pending.json`이 남아 있으면 예약 작업을 교체하거나 백업을 지우지 않습니다.
+- 제거 요청이 있으면 복구가 끝난 뒤 작업 스케줄러에서 해당 작업을 삭제합니다. 실행 사본과 로그만 지우고 백업은 보존합니다.
 
 ### 로컬 Codex를 열 때만 받기
 

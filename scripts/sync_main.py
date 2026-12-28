@@ -1,26 +1,36 @@
 """Opt-in local synchronization. Run from the root of a normal clone."""
 
 import argparse
+import contextlib
 import csv
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
+BACKUP = Path(".git/robo-cleaner-scheduled.v1.bak")
+# Digest of the unmodified v1 scheduled copy, before overlap support.
+V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
 OPERATIONS = (
     "index.lock",
     "MERGE_HEAD",
+    "REBASE_HEAD",
     "CHERRY_PICK_HEAD",
     "REVERT_HEAD",
     "rebase-apply",
@@ -30,9 +40,70 @@ OPERATIONS = (
 )
 
 
-def git(*args, timeout=None):
+STORE = Path(".git/robo-cleaner-backups")
+JOURNAL = Path(".git/robo-cleaner-pending.json")
+LOCK = Path(".git/robo-cleaner-sync.lock")
+LIMIT = 2 * 1024 * 1024
+
+
+class PauseError(Exception):
+    """Expected safety stop, without disclosing any file content."""
+
+
+def check(condition, message):
+    if not condition:
+        raise PauseError(message)
+
+
+def ordinary(p):
+    return (
+        p.is_file()
+        and not p.is_symlink()
+        and not p.is_junction()
+        and p.stat().st_nlink == 1
+    )
+
+
+def folder(p):
+    return p.is_dir() and not p.is_symlink() and not p.is_junction()
+
+
+def new_file(path, data):
+    with path.open("xb") as fp:
+        fp.write(data)
+        fp.flush()
+        os.fsync(fp.fileno())
+    check(path.read_bytes() == data, "File verification failed.")
+
+
+def publish(path, data):
+    temp = path.with_name(path.name + "." + uuid.uuid4().hex)
+    new_file(temp, data)
+    os.replace(temp, path)
+
+
+@contextlib.contextmanager
+def exclusive():
+    check(not os.path.lexists(LOCK) or ordinary(LOCK), "Check the lock path.")
+    with LOCK.open("a+b") as lock:
+        if not lock.tell():
+            lock.write(b"\0")
+            lock.flush()
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def git(*args, timeout=30):
     return subprocess.check_output(
-        [GIT, "--no-optional-locks", *args],
+        [GIT, "--no-optional-locks", "--literal-pathspecs", *args],
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         stdin=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -41,35 +112,64 @@ def git(*args, timeout=None):
     )
 
 
+def rev(name):
+    return git("rev-parse", "--verify", name).strip().decode("ascii")
+
+
+def names(*args):
+    return {n.decode("utf-8") for n in git(*args).split(b"\0") if n}
+
+
 def ready():
-    if any(
-        key in os.environ
-        for key in (
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_INDEX_FILE",
-            "GIT_COMMON_DIR",
-            "GIT_OBJECT_DIRECTORY",
-            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-        )
-    ):
-        return False
-    if not Path(".git").is_dir() or any(Path(".git", op).exists() for op in OPERATIONS):
-        return False
-    if git("symbolic-ref", "-q", "HEAD").strip() != b"refs/heads/main":
-        return False
-    if (
-        git("rev-parse", "--symbolic-full-name", "@{upstream}").strip()
-        != REMOTE.encode()
-    ):
-        return False
-    urls = git("config", "--get-all", "remote.origin.url").decode().splitlines()
-    if len(urls) != 1 or urls[0].lower().removesuffix(".git") != PROJECT:
-        return False
-    # Reject hidden changes (assume-unchanged or skip-worktree) and sparse trees.
-    return all(
-        row.startswith(b"H ") for row in git("ls-files", "-v", "-z").split(b"\0") if row
+    check(
+        not any(
+            k in os.environ
+            for k in (
+                "GIT_DIR",
+                "GIT_WORK_TREE",
+                "GIT_INDEX_FILE",
+                "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY",
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            )
+        ),
+        "Alternate Git environment.",
     )
+    check(
+        not any(os.path.lexists(Path(".git", item)) for item in OPERATIONS),
+        "Git operation in progress.",
+    )
+    check(
+        git("symbolic-ref", "-q", "HEAD").strip() == b"refs/heads/main", "Not on main."
+    )
+    check(
+        git("rev-parse", "--symbolic-full-name", "@{upstream}").strip()
+        == REMOTE.encode(),
+        "Check main upstream.",
+    )
+    check(
+        Path(git("rev-parse", "--show-toplevel").decode().strip()) == Path.cwd(),
+        "Unexpected Git worktree.",
+    )
+    urls = git("config", "--get-all", "remote.origin.url").decode().splitlines()
+    check(
+        len(urls) == 1 and urls[0].lower().removesuffix(".git") == PROJECT,
+        "Unexpected origin.",
+    )
+    check(
+        git("remote", "get-url", "origin").decode().strip().lower().removesuffix(".git")
+        == PROJECT,
+        "Unexpected origin rewrite.",
+    )
+    check(
+        all(
+            row.startswith(b"H ")
+            for row in git("ls-files", "-v", "-z").split(b"\0")
+            if row
+        ),
+        "Hidden or unresolved index entries.",
+    )
+    check(not git("diff", "--cached", "--name-only", "-z", "--"), "Staged changes.")
 
 
 def tracked_changes():
@@ -88,7 +188,7 @@ def normalize():
         if b"w/crlf" not in attrs and b"w/mixed" not in attrs:
             continue
         path = Path(os.fsdecode(name))
-        if path.is_symlink() or path.stat().st_nlink != 1:
+        if not ordinary(path):
             continue
         original = path.read_bytes()
         data = original.replace(b"\r\n", b"\n")
@@ -103,56 +203,417 @@ def normalize():
     print(f"Converted {len(converted)} tracked files to LF.")
 
 
-def incoming_conflict(target):
-    added = git(
-        "diff",
-        "--no-renames",
-        "--diff-filter=A",
-        "--name-only",
-        "-z",
-        "HEAD",
-        target,
-        "--",
+def safe_path(name):
+    p = Path(name)
+    check(
+        not p.anchor
+        and p.as_posix() == name
+        and len(p.parts) > 0
+        and not any(
+            part.lower() == ".git"
+            or part == ".."
+            or ":" in part
+            or part.endswith((" ", "."))
+            for part in p.parts
+        ),
+        "Invalid relative path.",
     )
-    for name in added.split(b"\0"):
-        if not name:
-            continue
-        path = Path(os.fsdecode(name))
-        if os.path.lexists(path):
-            return True
-        for parent in path.parents:
-            if parent != Path(".") and (
-                parent.is_symlink()
-                or parent.is_junction()
-                or (parent / ".git").exists()
-                or (parent.exists() and not parent.is_dir())
-            ):
-                return True
-    return False
+    check(
+        all(
+            not os.path.lexists(parent)
+            or (
+                folder(parent)
+                and (parent == Path(".") or not os.path.lexists(parent / ".git"))
+            )
+            for parent in p.parents
+        ),
+        "Linked or conflicting parent directory.",
+    )
+    return p
 
 
-def sync(install, scheduled=False):
-    if not ready():
-        return "Requires the main checkout tracking this project's HTTPS origin/main."
+def paths(old, new):
+    incoming = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
+    added = names(
+        "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z", old, new, "--"
+    )
+    dirty = names("diff", "--no-renames", "--name-only", "-z", "--")
+    check(
+        len({n.casefold() for n in incoming | dirty}) == len(incoming | dirty),
+        "Case-insensitive filename collision.",
+    )
+    for name in incoming:
+        p = safe_path(name)
+        if name in added:
+            check(
+                not os.path.lexists(p),
+                "Incoming path overlaps a local file or directory.",
+            )
+        else:
+            check(ordinary(p), "Incoming update to a missing, linked or special file.")
+    both = dirty & incoming
+    if both:
+        modified = names(
+            "diff",
+            "--no-renames",
+            "--diff-filter=M",
+            "--name-only",
+            "-z",
+            old,
+            new,
+            "--",
+        )
+        check(
+            both <= modified and len(both) <= 32,
+            "Rename, deletion or too many overlapping paths.",
+        )
+        check(
+            not any(Path(n).name == ".gitattributes" for n in incoming | dirty),
+            "Attribute change with overlapping edits.",
+        )
+    return sorted(both)
+
+
+def blob(commit, name):
+    key = commit + ":" + name
+    check(int(git("cat-file", "-s", key)) <= LIMIT, "Large overlapping file.")
+    return git("cat-file", "blob", key)
+
+
+def json_settings(data):
+    # Strip comments and trailing commas for validation, never for writing.
+    source = data.decode("utf-8-sig")
+    quoted = r'"(?:\\.|[^"\\])*"'
+    source = re.sub(
+        "(" + quoted + r")|//[^\n]*|/\*.*?\*/",
+        lambda m: m[1] or " ",
+        source,
+        flags=re.DOTALL,
+    )
+    source = re.sub("(" + quoted + r")|,(?=\s*[}\]])", lambda m: m[1] or "", source)
+
+    def unique(items):
+        check(len(dict(items)) == len(items), "Duplicate JSON settings key.")
+        return dict(items)
+
+    value = json.loads(source, object_pairs_hook=unique)
+    check(isinstance(value, dict), "Unexpected VS Code settings format.")
+    return value
+
+
+def validate_settings(base, mine, other, result):
+    # Even a clean text merge can introduce a duplicate key or lose a value.
+    old, local, remote, merged = map(json_settings, (base, mine, other, result))
+    missing = object()
+    for key in old.keys() | local.keys() | remote.keys() | merged.keys():
+        a, b, c, actual = (
+            obj.get(key, missing) for obj in (old, local, remote, merged)
+        )
+        check(a in (b, c) or b == c, "Competing VS Code setting values.")
+        check(actual == (c if a == b else b), "VS Code setting changed unexpectedly.")
+
+
+def combine(name, base, mine, other, scratch):
+    for data in (base, mine, other):
+        check(
+            b"\x00" not in data and b"\r" not in data.replace(b"\r\n", b""),
+            "Binary or unsupported text.",
+        )
+        data.decode("utf-8")
+    check(
+        not (b"\r\n" in mine and b"\n" in mine.replace(b"\r\n", b"")),
+        "Mixed local line endings.",
+    )
+    crlf = b"\r\n" in mine
+    old, local, remote = (x.replace(b"\r\n", b"\n") for x in (base, mine, other))
+    if local == remote or remote == old:
+        return mine
+    if local == old:
+        result = remote
+    elif (
+        Path(name).name == ".gitignore"
+        and (not old or old.endswith(b"\n"))
+        and local.startswith(old)
+        and remote.startswith(old)
+    ):
+        left = local[len(old) :]
+        right = remote[len(old) :]
+        # Negative patterns and escapes can reverse the meaning of the other side.
+        check(
+            all(
+                not s.lstrip().startswith(b"!") and b"\\" not in s
+                for s in (left + b"\n" + right).splitlines()
+            ),
+            "Competing ignore rules.",
+        )
+        if right == left or right.endswith(b"\n" + left):
+            result = remote
+        elif left.endswith(b"\n" + right):
+            result = local
+        else:
+            result = remote + (b"" if remote.endswith(b"\n") else b"\n") + left
+    else:
+        for key, content in (("local", local), ("base", old), ("remote", remote)):
+            new_file(scratch / key, content)
+        try:
+            result = git(
+                "merge-file",
+                "-p",
+                str(scratch / "local"),
+                str(scratch / "base"),
+                str(scratch / "remote"),
+            )
+        except subprocess.CalledProcessError:
+            raise PauseError("Overlapping text edits.") from None
+    if name == ".vscode/settings.json":
+        validate_settings(old, local, remote, result)
+    return result.replace(b"\n", b"\r\n") if crlf else result
+
+
+def prepare(old, new, overlap):
+    edits = {}
+    for name in overlap:
+        path = safe_path(name)
+        check(
+            ordinary(path) and path.stat().st_size <= LIMIT,
+            "Oversized or unusual local file.",
+        )
+        for commit in (old, new):
+            entry = git("ls-tree", "-z", commit, "--", name)
+            check(entry.startswith(b"100644 blob "), "Not an ordinary text file.")
+        attrs = git(
+            "check-attr",
+            "-z",
+            "filter",
+            "working-tree-encoding",
+            "text",
+            "eol",
+            "--",
+            name,
+        ).split(b"\0")[2::3]
+        check(
+            attrs[:2] == [b"unspecified"] * 2
+            and attrs[2] != b"unset"
+            and attrs[3] == b"lf",
+            "Binary file, custom checkout filter or encoding.",
+        )
+        local = path.read_bytes()
+        base = blob(old, name)
+        other = blob(new, name)
+        with tempfile.TemporaryDirectory(dir=Path(".git")) as tmp:
+            merged = combine(name, base, local, other, Path(tmp))
+        edits[name] = (local, base, other, merged)
+    return edits
+
+
+def move(src, dst):
+    # Never replace a late save. Windows rename fails if dst is already taken.
+    if os.name == "nt":
+        src.rename(dst)
+    else:
+        os.link(src, dst)
+        src.unlink()
+
+
+def swap(path, expected, proposed, archive):
+    check(ordinary(path) and path.read_bytes() == expected, "File changed during sync.")
+    check(not os.path.lexists(archive), "Backup file exists.")
+    path.rename(archive)
+    try:
+        check(
+            archive.read_bytes() == expected,
+            "Concurrent edit captured. Original saved.",
+        )
+        move(proposed, path)
+    finally:
+        if not os.path.lexists(path):
+            move(archive, path)
+
+
+def snapshot(old, new, edits):
+    STORE.mkdir(exist_ok=True)
+    check(folder(STORE), "Unexpected backup location.")
+    batch = uuid.uuid4().hex
+    root = STORE / batch
+    root.mkdir()
+    records = []
+    for i, (name, data) in enumerate(edits.items()):
+        slot = root / str(i)
+        slot.mkdir()
+        hashes = {}
+        for field, content in zip(
+            ("local", "base", "incoming", "merged"), data, strict=True
+        ):
+            new_file(slot / field, content)
+            hashes[field] = hashlib.sha256(content).hexdigest()
+        records.append({"path": name, "hashes": hashes})
+    manifest = {"batch": batch, "old": old, "new": new, "files": records}
+    raw = json.dumps(manifest, indent=2).encode()
+    new_file(root / "index.json", raw)
+    check(not os.path.lexists(JOURNAL), "Pending sync already exists.")
+    publish(JOURNAL, raw)
+    return root
+
+
+def verify_backup(slot, hashes, key):
+    path = slot / key
+    check(ordinary(path), "Missing backup file.")
+    data = path.read_bytes()
+    check(hashlib.sha256(data).hexdigest() == hashes[key], "Backup changed.")
+    return data
+
+
+def restore_file(slot, record, arrived, head):
+    path = safe_path(record["path"])
+    check(folder(slot), "Missing backup folder.")
+    hashes = record["hashes"]
+    expected = verify_backup(slot, hashes, "incoming" if arrived else "base")
+    desired = verify_backup(slot, hashes, "merged" if arrived else "local")
+    saved = slot / "original"
+    if os.path.lexists(saved):
+        check(
+            ordinary(saved)
+            and saved.read_bytes() == verify_backup(slot, hashes, "local"),
+            "Original changed.",
+        )
+    # A missing file could be a deliberate deletion while the worker was stopped.
+    check(ordinary(path), "Missing or linked file. Review backup.")
+    current = path.read_bytes()
+    if current == desired:
+        return
+    check(current == expected and saved.exists(), "New edit during sync.")
+    temp = slot / uuid.uuid4().hex
+    new_file(temp, desired)
+    ready()
+    check(rev("HEAD") == head, "Checkout changed during recovery.")
+    swap(path, expected, temp, slot / ("checkout-" + uuid.uuid4().hex))
+    check(path.read_bytes() == desired, "Check the saved original.")
+
+
+def recover():
+    """Replay only a verified plan on its original or fast-forwarded revision."""
+    ready()
+    check(ordinary(JOURNAL), "Check the pending sync file.")
+    raw = JOURNAL.read_bytes()
+    manifest = json.loads(raw)
+    batch = manifest["batch"]
+    check(re.fullmatch("[0-9a-f]{32}", batch), "Unexpected backup ID.")
+    root = STORE / batch
+    index = root / "index.json"
+    check(
+        folder(STORE)
+        and folder(root)
+        and ordinary(index)
+        and index.read_bytes() == raw,
+        "Check the backup index.",
+    )
+    head = rev("HEAD")
+    check(head in (manifest["old"], manifest["new"]), "Checkout changed.")
+    arrived = head == manifest["new"]
+    pending = []
+    for i, record in enumerate(manifest["files"]):
+        try:
+            restore_file(root / str(i), record, arrived, head)
+        except (
+            PauseError,
+            OSError,
+            subprocess.SubprocessError,
+            KeyError,
+            ValueError,
+            TypeError,
+        ):
+            # One late save must not block restoration of unrelated edits.
+            pending.append(str(i))
+    check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
+    check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
+    move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
+    return batch
+
+
+def advance(old, new, overlap, scheduled):
+    edits = prepare(old, new, overlap)
+    ready()
+    check(
+        rev("HEAD") == old and rev(REMOTE) == new and paths(old, new) == overlap,
+        "Checkout changed during preparation.",
+    )
+    root = None
+    if edits:
+        root = snapshot(old, new, edits)
+    try:
+        # Return only the verified overlapping files to the exact clean base.
+        # Keep the original files and independent backup copies outside the worktree.
+        for i, (name, (local, base, _, _)) in enumerate(edits.items()):
+            path = safe_path(name)
+            slot = root / str(i)
+            new_file(slot / "clean", base)
+            swap(path, local, slot / "clean", slot / "original")
+        ready()
+        check(
+            rev("HEAD") == old and rev(REMOTE) == new and not paths(old, new),
+            "Edit or checkout change before fast-forward.",
+        )
+        if not scheduled:
+            check(not tracked_changes(), "Tracked changes found during fetch.")
+        git(
+            "merge",
+            "--ff-only",
+            "--no-autostash",
+            "--no-overwrite-ignore",
+            "--no-edit",
+            "--no-stat",
+            new,
+            timeout=120,
+        )
+    finally:
+        if root is not None:
+            recover()
+    check(rev("HEAD") == new and rev(REMOTE) == new, "Check fast-forward result.")
+    ready()
+    message = "Fast-forwarded to " + new[:12] + "."
+    if root:
+        message += (
+            " Preserved " + str(len(edits)) + " overlapping edits. Backup " + root.name
+        )
+    return message
+
+
+def install_hook():
+    git("diff", "--quiet")
+    git("merge-base", "--is-ancestor", "HEAD", REMOTE)
+    source = reviewed_source()
+    if os.path.lexists(INSTALLED):
+        check(
+            ordinary(INSTALLED) and INSTALLED.read_bytes() == source,
+            "Review the previous installation before replacing it.",
+        )
+    normalize()
+    check(not tracked_changes(), "Check the converted files.")
+    if not INSTALLED.exists():
+        new_file(INSTALLED, source)
+    print("Local helper installed. Check /hooks in Codex CLI.")
+
+
+def reviewed_source():
+    source = Path(__file__).read_bytes()
+    check(
+        source == git("show", "HEAD:scripts/sync_main.py"),
+        "Review local changes to the installer first.",
+    )
+    return source
+
+
+def sync(install, scheduled):
+    ready()
+    if os.path.lexists(JOURNAL):
+        check(scheduled, "Scheduled recovery pending.")
+        batch = recover()
+        raise PauseError(f"Recovered local edits. Backup {batch}. Retry next cycle.")
     if install:
-        git("diff", "--cached", "--quiet")
-        git("diff", "--quiet")
-        git("merge-base", "--is-ancestor", "HEAD", REMOTE)
-        source = Path(__file__).read_bytes()
-        if source != git("show", "HEAD:scripts/sync_main.py"):
-            return "Review local changes to the installer first."
-        normalize()
-    if not scheduled and tracked_changes():
-        return "Tracked changes found."
-    if install:
-        if INSTALLED.exists() and INSTALLED.read_bytes() != source:
-            return "Review the previous installation before replacing it."
-        if not INSTALLED.exists():
-            with INSTALLED.open("xb") as out:
-                out.write(source)
-        print("Local helper installed. Check /hooks in Codex CLI.")
-
-    before = git("rev-parse", "HEAD").decode().strip()
+        install_hook()
+    if not scheduled:
+        check(not tracked_changes(), "Tracked changes found.")
+    old = rev("HEAD")
     git(
         "fetch",
         "--no-tags",
@@ -162,51 +623,22 @@ def sync(install, scheduled=False):
         "--refmap=",
         "origin",
         "refs/heads/main:" + REMOTE,
-        timeout=20,
+        timeout=60 if scheduled else 20,
     )
-    target = git("rev-parse", REMOTE).decode().strip()
-    if before == target:
-        report(f"Local main is current at {before[:12]}.", scheduled)
-        return None
+    new = rev(REMOTE)
+    ready()
+    check(rev("HEAD") == old, "Checkout changed during fetch.")
+    if old == new:
+        return "main = origin/main " + old[:12] + ". Local edits kept."
     try:
-        git("merge-base", "--is-ancestor", before, target)
+        git("merge-base", "--is-ancestor", old, new)
     except subprocess.CalledProcessError:
-        return "Local commits or diverged history. Fast-forward unavailable."
-    if scheduled:
-        if git("diff", "--cached", "--name-only", "-z"):
-            return "Staged changes found."
-        # Git also checks the index and worktree during the actual fast-forward.
-        dirty = git("diff", "--name-only", "-z").split(b"\0")
-        if dirty != [b""]:
-            incoming = git("diff", "--no-renames", "--name-only", "-z", before, target)
-            if set(dirty[:-1]).intersection(incoming.split(b"\0")):
-                return "Local edits overlap incoming changes."
-    elif tracked_changes():
-        return "Tracked changes found during fetch."
-    if incoming_conflict(target):
-        return "Incoming path would overlap a local file or directory."
-    if not ready() or git("rev-parse", "HEAD").decode().strip() != before:
-        return "Checkout changed during sync."
-    git(
-        "merge",
-        "--ff-only",
-        "--no-autostash",
-        "--no-overwrite-ignore",
-        "--no-edit",
-        "--no-stat",
-        target,
-    )
-    report(f"Fast-forwarded local main to {target[:12]}.", scheduled)
-    return None
-
-
-def report(message, scheduled):
-    if scheduled:
-        # pythonw has no console. Keep only the last attempt, without file names.
-        line = f"{datetime.now().isoformat(timespec='seconds')} {message}\n"
-        LOG.write_text(line, encoding="utf-8")
-    else:
-        print(message)
+        raise PauseError("Local commits or divergent history.") from None
+    if not scheduled:
+        check(not tracked_changes(), "Tracked changes found during fetch.")
+    overlap = paths(old, new)
+    check(scheduled or not overlap, "Tracked changes found.")
+    return advance(old, new, overlap, scheduled)
 
 
 def task_xml(root, pythonw, git_exe, sid):
@@ -246,29 +678,24 @@ def task_xml(root, pythonw, git_exe, sid):
 """
 
 
-def install_task():
-    if sys.platform != "win32":
-        sys.exit("Run --install-task on the Windows computer holding the clone.")
-    if not ready():
-        sys.exit(
-            "Run from the main checkout tracking this project's HTTPS origin/main."
-        )
+def task_owner(system):
+    identity = subprocess.check_output(
+        [system / "whoami.exe", "/user", "/fo", "csv", "/nh"], timeout=20
+    )
+    return next(csv.reader([identity.decode("oem")]))
+
+
+def register_task(system, sid):
     # uv run --isolated uses a temporary environment. Pin its base interpreter.
     pythonw = Path(sys.base_prefix) / "pythonw.exe"
     if not pythonw.is_file():
         sys.exit("The Python installation must include pythonw.exe.")
-    system = Path(os.environ["SYSTEMROOT"]) / "System32"
-    identity = subprocess.check_output(
-        [system / "whoami.exe", "/user", "/fo", "csv", "/nh"]
-    )
-    sid = next(csv.reader([identity.decode("ascii", "replace")]))[-1]
-    source = Path(__file__).read_bytes()
-    if WORKER.exists():
-        if WORKER.is_symlink() or WORKER.read_bytes() != source:
-            sys.exit("Review the existing scheduled helper before replacing it.")
-    else:
-        with WORKER.open("xb") as out:
-            out.write(source)
+    source = reviewed_source()
+    if os.path.lexists(WORKER):
+        check(
+            ordinary(WORKER) and WORKER.read_bytes() == source,
+            "Review the existing scheduled helper before replacing it.",
+        )
     with tempfile.TemporaryDirectory() as temp:
         xml = Path(temp) / "task.xml"
         xml.write_text(task_xml(Path.cwd(), pythonw, GIT, sid), encoding="utf-16")
@@ -278,9 +705,105 @@ def install_task():
             stdin=subprocess.DEVNULL,
             check=True,
         )
+    # A failed registration must not reactivate a task whose worker was missing.
+    if not os.path.lexists(WORKER):
+        new_file(WORKER, source)
+    check(ordinary(WORKER) and WORKER.read_bytes() == source, "Worker changed.")
     print(f"Registered {TASK} for {Path.cwd()}.")
+
+
+def verify_task(data, owner):
+    try:
+        task = ElementTree.fromstring(data if b"\0" in data else data.decode("oem"))
+    except ElementTree.ParseError:
+        raise PauseError("Cannot verify the task XML.") from None
+    actions = task.find("{*}Actions")
+    check(actions is not None and len(actions) == 1, "Unexpected task actions.")
+    folder_name = actions.findtext("{*}Exec/{*}WorkingDirectory")
+    command = actions.findtext("{*}Exec/{*}Command", "")
+    args = subprocess.list2cmdline(
+        ["-I", "-S", str(Path.cwd() / WORKER), "--scheduled", GIT]
+    )
+    check(
+        folder_name
+        and Path(folder_name) == Path.cwd()
+        and Path(command).name.lower() == "pythonw.exe"
+        and actions.findtext("{*}Exec/{*}Arguments") == args
+        and task.findtext(".//{*}UserId", "").casefold()
+        in {v.casefold() for v in owner}
+        and task.findtext(".//{*}LogonType") == "InteractiveToken"
+        and task.findtext(".//{*}RunLevel", "LeastPrivilege") == "LeastPrivilege"
+        and task.findtext(".//{*}Repetition/{*}Interval") == "PT5M",
+        "Check the existing five-minute task, folder and command.",
+    )
+
+
+def replace_worker(restore):
+    """Only replace the stock v1 worker or this reviewed version."""
+    source = reviewed_source()
+    check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
+    current = WORKER.read_bytes()
+    old = hashlib.sha256(current).hexdigest() == V1
+    check(old or current == source, "Different worker. Keep the existing copy.")
+    if not restore and old and not os.path.lexists(BACKUP):
+        new_file(BACKUP, current)
+    check(ordinary(BACKUP), "Missing or unsafe v1 backup.")
+    saved = BACKUP.read_bytes()
+    check(hashlib.sha256(saved).hexdigest() == V1, "Unexpected v1 backup.")
+    wanted = saved if restore else source
+    if current != wanted:
+        check(ordinary(WORKER) and WORKER.read_bytes() == current, "Worker changed.")
+        publish(WORKER, wanted)
+    check(WORKER.read_bytes() == wanted, "Worker verification failed.")
+
+
+def configure_task(options):
+    check(sys.platform == "win32", "Run on the Windows computer holding the clone.")
+    with exclusive():
+        ready()
+        check(not os.path.lexists(JOURNAL), "Scheduled recovery pending.")
+        system = Path(os.environ["SYSTEMROOT"]) / "System32"
+        owner = task_owner(system)
+        if options.install_task:
+            register_task(system, owner[-1])
+        else:
+            data = subprocess.check_output(
+                [system / "schtasks.exe", "/Query", "/TN", TASK, "/XML"], timeout=20
+            )
+            verify_task(data, owner)
+            replace_worker(options.restore_task)
+            print("Restored v1." if options.restore_task else "Upgraded to v2.")
+            return
     subprocess.run([sys.executable, "-I", "-S", WORKER, "--scheduled", GIT], check=True)
     print(LOG.read_text(encoding="utf-8").strip())
+
+
+def run(options):
+    scheduled = bool(options.scheduled)
+    try:
+        message = sync(options.install, scheduled)
+        status = "OK"
+    except PauseError as exc:
+        message, status = str(exc), "PAUSED"
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        TypeError,
+        KeyError,
+        RecursionError,
+    ):
+        message, status = "Check Git status, connectivity and backup.", "PAUSED"
+    if status == "PAUSED":
+        message = "Local sync skipped. " + message
+        if os.path.lexists(JOURNAL):
+            message += " Keep .git/robo-cleaner-pending.json and backups."
+    if scheduled:
+        stamp = datetime.now().isoformat(timespec="seconds")
+        publish(LOG, f"{stamp} v2 {status} {message}\n".encode())
+    else:
+        print(message)
+    return int(options.install and status == "PAUSED")
 
 
 if __name__ == "__main__":
@@ -290,19 +813,27 @@ if __name__ == "__main__":
     mode.add_argument(
         "--install-task", action="store_true", help="Schedule on Windows."
     )
+    mode.add_argument(
+        "--upgrade-task", action="store_true", help="Upgrade the stock v1 worker."
+    )
+    mode.add_argument(
+        "--restore-task", action="store_true", help="Restore the v1 backup."
+    )
     mode.add_argument("--scheduled", nargs="?", const="git", metavar="GIT")
     options = parser.parse_args()
-    if options.install_task:
-        os.environ["NODEFAULTCURRENTDIRECTORYINEXEPATH"] = "1"
-        GIT = shutil.which("git") or sys.exit("Git for Windows is required.")
-        install_task()
-        sys.exit(0)
-    if options.scheduled:
-        GIT = options.scheduled
+    os.environ["NODEFAULTCURRENTDIRECTORYINEXEPATH"] = "1"
+    GIT = shutil.which(options.scheduled or "git") or sys.exit("Git is required.")
+    if not folder(Path(".git")):
+        sys.exit("Requires a normal clone.")
+    configure = options.install_task or options.upgrade_task or options.restore_task
     try:
-        reason = sync(options.install, bool(options.scheduled))
-    except OSError, subprocess.SubprocessError, UnicodeError:
-        reason = "Check Git status, connectivity and fast-forward eligibility."
-    if reason:
-        report("Local sync skipped. " + reason, bool(options.scheduled))
-        sys.exit(1 if options.install else 0)
+        if configure:
+            configure_task(options)
+        else:
+            with exclusive():
+                sys.exit(run(options))
+    except (OSError, PauseError, subprocess.SubprocessError, UnicodeError) as exc:
+        if options.install or configure:
+            sys.exit(str(exc))
+        if not options.scheduled:
+            print("Local sync skipped. Busy or unavailable.")
