@@ -59,9 +59,10 @@ def decorate(spec, body, tag, number):
         small=True,
     )
     cells, bright = grid()
-    for xy, white in zip(cells, bright, strict=True):
+    for index, (xy, white) in enumerate(zip(cells, bright, strict=True)):
         value = 0.95 if white else 0.025
         body.add_geom(
+            name=f"grid_{number}_{index}",
             type=mj.mjtGeom.mjGEOM_BOX,
             pos=[*xy, FLOOR + pick.PAPER / 2],
             size=[TASK["cell_m"] / 2, TASK["cell_m"] / 2, pick.PAPER / 2],
@@ -229,7 +230,7 @@ class Episode:
             "sim_time_s": float(sim_time),
         }
 
-    def publish(self, status, *, result=None, reason=None):
+    def publish(self, status, *, result=None, reason=None, observations=None):
         if status != "PASS":
             self.photos["settled"] = None
         record = {
@@ -241,12 +242,15 @@ class Episode:
             "result": result,
             "photos": self.photos,
         }
+        if observations is not None:
+            record["observations"] = observations
         payload = json.dumps(record, indent=2, allow_nan=False) + "\n"
         # The temporary file belongs to this run, including for concurrent writers.
         pending = self.directory / "pending.json"
         for path in (self.directory / "episode.json", self.root / "latest.json"):
             pending.write_text(payload, encoding="utf-8", newline="\n")
             pending.replace(path)
+        return record
 
 
 def run(

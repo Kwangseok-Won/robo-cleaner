@@ -29,6 +29,7 @@ import cv2
 import mujoco as mj
 import numpy as np
 from find_blocks import (
+    BLOCK_HUES,
     BLOCKS,
     CORNERS,
     DESK_TOP,
@@ -128,7 +129,7 @@ def with_outlines(seed, arm, table) -> None:
         }
         for method, boxes in found.items():
             for name in BLOCKS:
-                if name.split("_")[1] == color:
+                if BLOCK_HUES[name] == color:
                     table[method].append(errors(truth[name], boxes))
 
 

@@ -12,13 +12,13 @@ from robo_cleaner.io.sim import load_model
 WIDTH, HEIGHT = 640, 480
 PRINCIPAL = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
 BLOCKS = (
-    "block_red_0",
-    "block_green_0",
-    "block_red_1",
-    "block_green_1",
-    "block_blue_0",
+    "block_long_0",
+    "block_tall_0",
+    "block_long_1",
+    "block_tall_1",
+    "block_square_0",
 )
-FLOORS = ("bin_red_floor", "bin_green_floor")
+FLOORS = ("bin_right_floor", "bin_left_floor")
 
 
 def focal_length(model: mj.MjModel) -> float:

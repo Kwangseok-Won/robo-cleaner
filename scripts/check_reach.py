@@ -167,9 +167,9 @@ def main() -> int:
         print("FAIL wall clearance does not cover arbitrary block rotation")
         return 1
 
-    # The projection of the near red-bin corner is a counterexample to using
+    # The projection of the near corner of the right bin is a counterexample to using
     # only radius and azimuth as placement constraints.
-    corner = bins["bin_red"][1]
+    corner = bins["bin_right"][1]
     direction = ray(-50)
     r = np.clip((corner - arm.axis) @ direction, INNER, OUTER)
     distance = gap(arm.axis + r * direction, bins)

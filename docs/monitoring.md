@@ -1,16 +1,17 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 D04–D06, R-06 / T-07
 
-[외부 검토](review.md) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-첫-사진-확인하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
+[외부 검토](review.md) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
-**왜 이번에는 8번으로 옮기지 않았나?** 같은 배치에서 6번만 채운 경우와 세 곳을 모두 채운 경우를 차례로 엽니다. 두 번째 기록에는 정지 사유와 그때의 입력 사진이 보입니다. 앞선 실행의 안착 사진은 첫 번째 ID를 다시 선택할 때만 나타나야 합니다.
+**왜 8번 대신 7번을 골랐고, 그 뒤에는 왜 집지 않았나?** [같은 에피소드의 사진 세 장](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)을 차례로 엽니다. 8번 바닥의 격자가 먼저 사라지고, 그 뒤에 테두리 마커도 사라집니다. 최종 화면에는 이전 선택을 지우고 정지 사유를 표시합니다.
 
 ## 지금 볼 수 있는 기록과 앞으로 연결할 경로
 
 | 시점 | 자료가 가는 곳 | 확인할 수 있는 범위 |
 | --- | --- | --- |
 | 현재 · 직접 실행 | [MuJoCo 실험](../scripts/multi_bin.py) → 에피소드별 JSON과 사진 → [데모 자료](integration.md#시연-순서) | 한 에피소드의 입력과 최종 결과. 중간 동작 영상은 별도 녹화입니다. |
+| 현재 · 재촬영과 재생 | [집기 전 재촬영](../scripts/bin_recheck.py) → 사진 세 장과 `observations` → [저장한 한 에피소드의 RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) | 같은 ID에서 8번 선택, 7번 우회, 선택 취소와 정지 사유를 대조합니다. |
 | 11일차 준비 · 제안 | 저장된 기록 → 읽기 전용 화면 | 완료한 사례를 비교합니다. 공통 로거와 ROS 2를 기다리지 않고 검토할 수 있습니다. |
 | W04–W05 · 웹 연계안 | Python 코어 → 공통 로거 → 사건과 결과 → 조회 서버 | 어느 단계에서 왜 멈췄는지 추적합니다. 실시간 표시는 W05의 한 물건 실행과 사건 기록이 연결된 뒤 확인합니다. |
 | W07–W08 · 계획 | ROS 2 → 공통 기록 또는 RViz 2 | 웹에서 사건·결과를 보고 RViz 2에서 영상과 좌표계를 대조합니다. [코어 평가](wbs.md#무엇이-끝나면-다음-작업을-시작하나)를 먼저 진행할 수 있습니다. |
@@ -57,13 +58,42 @@ flowchart TD
 
 **웹에서 재생할 때**는 에피소드 ID에 모델 식별자, MuJoCo 버전, 관절 순서, 물리 스텝과 전체 자세 파일을 연결합니다. 팔 여섯 축만으로는 자유 관절이 있는 상자의 움직임을 복원할 수 없습니다. 모델이나 표본이 다르면 3D 표시를 비우고 사진과 사유를 유지합니다. 현행 `episode.json`과 위 단계별 표에는 전체 자세가 없습니다. 실제 좌표는 검증·사후 조회에만 사용하며 제어 입력에서 제외합니다.
 
+## RViz 2에서 한 에피소드 재생하기
+
+WSL의 Ubuntu에서 저장소 루트로 이동합니다. [프로젝트 이미지](../docker/README.md#wsl에서-한-에피소드-재생하기)를 빌드하면 ROS 2 Lyrical과 RViz 2, 재생할 두 기록이 들어 있습니다. 화면을 보려면 WSLg가 필요합니다.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh replay --recheck
+```
+
+[재촬영 기록](../docker/demo/recheck.mcap)의 에피소드 ID는 `aac9537b-fa8a-4145-9285-6b1b1175ecac`입니다. 왼쪽은 판단에 사용한 위 카메라 사진, 오른쪽은 해당 순번의 선택과 정지 사유입니다. 정지하면 창을 닫습니다.
+
+| ① `SELECT` · 8번 | ② `REROUTE` · 7번 | ③ `STOP` · 집기 전 |
+| --- | --- | --- |
+| [![7·8번 바닥 격자가 모두 보이고 8번을 선택한 RViz 2 화면](img/recheck_select.png)](img/recheck_select.png) | [![8번의 바닥만 흰색으로 바뀌고 7번으로 우회한 RViz 2 화면](img/recheck_reroute.png)](img/recheck_reroute.png) | [![8번 테두리 마커까지 사라져 목적지를 지운 RViz 2 화면](img/recheck_stop.png)](img/recheck_stop.png) |
+
+세 번 모두 시뮬레이션 시각은 **0초**입니다. 팔과 상자가 그대로인 상태에서 다시 촬영했습니다. 사진과 표시를 읽을 수 있게 재생용 시각을 0·2·4초로 나눴습니다. 화면의 시간차를 동작 시간에 더하지 않습니다.
+
+화면 없이 두 기록을 각각 검사하려면 다음을 실행합니다.
+
+```bash
+bash scripts/docker.sh replay --recheck --headless
+bash scripts/docker.sh replay --headless
+```
+
+- **재촬영과 정지**는 `PASS RViz 2 replay (pre-grasp STOP)`이 기대값입니다. [검사기](../docker/play_episode.py)는 사건 3건과 결과 1건의 에피소드 ID·순서를 확인합니다. 사진 세 장을 각각 기록의 RGB 해시와 대조하고 시각화 마커가 `BIN-8` → `BIN-7` → `TARGET-CLEARED`로 바뀌는지 확인합니다. 마지막에는 수납장 선택이 없어야 합니다. 재생 검사의 통과와 수납 성공을 구분합니다.
+- **8번 안착**은 `PASS RViz 2 replay (placement)`가 기대값입니다. [별도 에피소드](../docker/demo/bin8.mcap)의 8.30초를 영상 167장과 사건 17건으로 확인합니다. 화면에서 처음부터 보려면 `bash scripts/docker.sh replay`를 실행합니다.
+
+재생은 이미지에 담긴 기록을 읽습니다. [새로 촬영](review.md#집기-전에-세-번-촬영하기)하면 새 ID의 폴더에 기록하고 `latest.json`을 갱신합니다. 이미지 안의 재생 파일은 바뀌지 않습니다. 실물 로봇이나 시뮬레이터에 동작 명령을 보내지 않습니다.
+
 ## RViz 2에서 첫 사진 확인하기
 
-[단일 시점 MCAP](demo/bin_top.mcap)과 [RViz 2 설정](demo/bin_top.rviz)을 함께 받습니다. 6번만 사용하던 에피소드 `4dbe6c64-8bae-4ede-bef0-cf934f40a1a6`의 첫 사진 한 장으로 만들었습니다. ROS 2 노드에서 녹화한 전체 동작은 아직 없습니다.
+사진과 카메라 변환만 따로 대조하던 초기 실험입니다. [단일 시점 MCAP](demo/bin_top.mcap)과 [RViz 2 설정](demo/bin_top.rviz)을 함께 받습니다. 6번만 사용하던 에피소드 `4dbe6c64-8bae-4ede-bef0-cf934f40a1a6`의 첫 사진 한 장으로 만들었습니다. ROS 2 노드에서 녹화한 전체 동작은 아직 없습니다.
 
 ![왼쪽은 상부 카메라의 첫 사진과 이미지 토픽, 오른쪽은 world에서 camera_top까지의 변환](img/bin_rviz2.png)
 
-**화면 없이 확인하려면** [Docker에서 사진 받기](../docker/README.md#ros-2로-시연-사진-한-장-받기)를 실행합니다. 서로 다른 컨테이너를 `--network none`으로 띄우면 도메인 번호를 맞춰도 연결되지 않습니다.
+현재 프로젝트 이미지의 화면 없는 검사는 [한 에피소드 재생](#rviz-2에서-한-에피소드-재생하기)을 사용합니다. 아래 두 명령 묶음은 초기 단일 시점 자료를 직접 확인할 때만 씁니다.
 
 **화면에서 확인하려면** ROS 2 Lyrical의 [RViz 2](https://github.com/ros2/rviz/blob/lyrical/rviz_default_plugins/plugins_description.xml)와 rosbag2 MCAP 플러그인이 필요합니다. 같은 데스크톱 환경에서 터미널 두 개를 열고 각각 `source /opt/ros/lyrical/setup.bash`를 실행합니다. 제어 노드와 분리한 빈 도메인을 사용합니다. 아래 42는 예시입니다. 저장소 루트에서 먼저 RViz 2를 띄웁니다.
 
@@ -86,11 +116,12 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 - **화면 검증**은 교재 이미지의 일회용 컨테이너에 RViz 2 15.3.2와 Xvfb를 추가해 진행했습니다. 재생기와 RViz 2를 그 안에서 함께 실행했습니다. `use_sim_time=true`, 이미지 구독은 `Reliable`·`Volatile`·깊이 5였습니다. 위 캡처는 사진과 TF가 보이도록 창 크기와 시점을 조정한 모습입니다.
 - **웹과 맞출 기준**은 에피소드 ID와 시뮬레이션 시각입니다. 같은 시각의 사건은 순번으로 구분합니다. 앞으로 에피소드별 기록에 bag 경로와 시작 시각을 남기고 입력 사진과 해당 시각의 TF를 대조합니다. 이 샘플에는 명령, 판정 전용 `truth/*`, 관절, 종료 판정이 없습니다.
 
-## 화면에서 확인할 네 가지 경우
+## 화면에서 확인할 다섯 가지 경우
 
 | 조건 | 보일 내용 | 잘못된 표시 |
 | --- | --- | --- |
 | [8번 안착](img/bin_demo_pass.png) | 7·8번 중 8번 선택, 8.30초, 같은 ID의 입력과 안착 사진 | 다른 에피소드의 사진이나 벽시계 경과 시간을 사용 |
+| [세 번 재촬영](#rviz-2에서-한-에피소드-재생하기) | 같은 ID의 촬영 순번 1·2·3, 8번 → 7번 → 목적지 없음, 8번 마커 누락 | 시각이 같은 관측을 하나로 합치거나 이전 7번 선택을 유지 |
 | [만석 정지](img/bin_demo_stop.png) | `STOP`, 확인된 빈 수납장 없음, 안착 사진 없음 | 직전의 8번과 안착 사진을 유지 |
 | [저조도](img/bin_demo_dim.png) | 별도 조명 실험의 입력 사진과 `No empty bin` | 정지 메시지만 보고 실제로 모두 찼다고 단정 |
 | [두 번째 사진 저장 실패](../tests/integration/test_bin_episodes.py) | 기록을 쓸 수 있으면 `ERROR`와 사유. 기록 자체가 없으면 마지막 저장 완료 시각 | 과거 `PASS`를 방금 끝난 실행의 결과로 표시 |
@@ -100,7 +131,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 1. **기록의 출처**는 [에피소드별 파일](multi_bin.md#에피소드별-기록)입니다. `latest.json`은 마지막 저장 완료본을 찾을 때만 씁니다. ID를 선택한 뒤에는 해당 폴더의 `episode.json`을 읽고, 그 안의 경로로 사진을 찾습니다. `photos.settled`가 비어 있으면 사진 칸을 비웁니다. `bin_views.py`는 사진과 콘솔 출력을 남기므로 수납 동작의 에피소드와 구분합니다.
 2. **서버에서 읽은 값**은 [TanStack Query](https://tanstack.com/query/latest)가 관리합니다. 목록과 상세의 [조회 키](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)를 `["episodes", filters]`와 `["episode", id]`처럼 나눕니다. ID가 바뀌면 이전 사진을 즉시 지웁니다. [이전 응답을 임시로 보여 주는 기능](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries)은 상세 사진에 쓰지 않습니다. 늦게 도착한 응답의 ID도 확인합니다.
 3. **화면에서 고른 값**은 선택한 ID, 필터, 재생 위치입니다. 한 화면 안에서는 React 상태로 시작하고 여러 화면이 공유할 때 [Zustand와 Redux Toolkit](integration.md#zustand와-redux-toolkit)을 비교합니다. 조회 응답 전체를 두 곳에 저장하지 않습니다.
-4. **시간 축**은 시뮬레이션 초를 씁니다. 촬영 UTC와 마지막 수신 시각은 각각 별도로 표시합니다. [굴리기 기록](integration.md#어느-단계에서-멈췄는지-남기기)의 `time_s`와 `roll_deg`로 먼저 그래프를 검증합니다. 수납장의 사진 두 장으로 중간 경로를 추정하거나 아직 기록하지 않은 토크를 그리지 않습니다.
+4. **시간 축**은 시뮬레이션 초를 씁니다. 같은 시각의 사진은 `observations[].seq`로 구분하고, 공통 기록에서는 촬영 순번 `capture_seq`와 사건 순번 `seq`를 함께 표시합니다. 촬영 UTC와 마지막 수신 시각은 각각 별도로 표시합니다. [굴리기 기록](integration.md#어느-단계에서-멈췄는지-남기기)의 `time_s`와 `roll_deg`로 먼저 그래프를 검증합니다. 수납장의 사진 두 장으로 중간 경로를 추정하거나 아직 기록하지 않은 토크를 그리지 않습니다.
 
 ### 화면을 되감을 때
 
