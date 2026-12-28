@@ -1,7 +1,9 @@
 """Exercise local synchronization against isolated repositories, without GitHub."""
 
+import hashlib
 import json
 import os
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -49,11 +51,17 @@ def clones(tmp_path, monkeypatch):
     git(upstream, "commit", "-qm", "Original")
     git(tmp_path, "clone", "-q", "-c", "core.autocrlf=true", str(upstream), str(local))
     assert (local / "note.md").read_bytes() == b"old\r\n"
-    git(local, "remote", "set-url", "origin", URL)
-    git(local, "config", f"url.{upstream.as_uri()}.insteadOf", URL)
+    git(local, "remote", "set-url", "origin", upstream.as_uri())
     for path in (".gitattributes", "scripts/sync_main.py", ".codex/hooks.json"):
         (upstream / path).parent.mkdir(exist_ok=True)
         shutil.copyfile(ROOT / path, upstream / path)
+    # Pin the disposable installer to this fixture. Production rejects URL rewrites.
+    installer = upstream / "scripts/sync_main.py"
+    project = URL.removesuffix(".git").lower().encode()
+    assert installer.read_bytes().count(project) == 1
+    installer.write_bytes(
+        installer.read_bytes().replace(project, upstream.as_uri().lower().encode())
+    )
     git(upstream, "add", ".")
     git(upstream, "commit", "-qm", "Add LF and local sync")
     git(local, "pull", "--ff-only")
@@ -111,6 +119,97 @@ def test_scheduled_retries_after_overlap_clears(clones):
     assert b"Fast-forwarded" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
     assert note.read_bytes() == b"new\n"
+
+
+@pytest.fixture
+def editable_files(clones):
+    local, upstream = clones
+    (upstream / ".vscode").mkdir()
+    (upstream / ".vscode/settings.json").write_bytes(
+        b'{\n  "files.eol": "\\n",\n  "xml.fileAssociations": [\n'
+        b'    {"pattern": "desk_v0.xml", "systemId": "https://example.org/mjcf.xsd"}\n'
+        b"  ],\n}\n"
+    )
+    (upstream / ".gitignore").write_bytes(b"cache/\n")
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nOld footer\n")
+    (upstream / "photo.png").write_bytes(b"\x00base")
+    git(upstream, "add", ".")
+    git(upstream, "commit", "-qm", "Add editable files")
+    git(local, "pull", "--ff-only")
+    return local, upstream
+
+
+def test_scheduled_merges_independent_edits_once(editable_files):
+    local, upstream = editable_files
+    settings = ".vscode/settings.json"
+    base = (local / settings).read_bytes()
+    originals = {
+        settings: base.replace(b"{\n", b'{\n  "editor.tabSize": 2, // personal\n'),
+        ".gitignore": b"cache/\nfoo/\n",
+        "guide.md": b"# Local guide\n\nContent\n\nOld footer\n",
+    }
+    for name, data in originals.items():
+        (local / name).write_bytes(data)
+    pattern = b"**/models/robotstudio_so101/*.xml"
+    (upstream / settings).write_bytes(base.replace(b"desk_v0.xml", pattern))
+    # The suffix "foo/" must not be mistaken for a complete line in "bigfoo/".
+    (upstream / ".gitignore").write_bytes(b"cache/\nbigfoo/\n")
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Independent changes")
+
+    assert b"v2 OK" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert git(local, "diff", "--cached", "--name-only") == b""
+    assert git(local, "stash", "list") == b""
+    backups = local / ".git/robo-cleaner-backups"
+    (batch,) = backups.iterdir()
+    records = json.loads((batch / "index.json").read_bytes())["files"]
+    assert {
+        record["path"]: (batch / str(i) / "local").read_bytes()
+        for i, record in enumerate(records)
+    } == originals
+    assert b"v2 OK" in scheduled(local)
+    assert list(backups.iterdir()) == [batch]
+    assert (local / settings).read_bytes() == originals[settings].replace(
+        b"desk_v0.xml", pattern
+    )
+    assert (local / ".gitignore").read_bytes() == b"cache/\nbigfoo/\nfoo/\n"
+    assert (
+        local / "guide.md"
+    ).read_bytes() == b"# Local guide\n\nContent\n\nNew footer\n"
+
+
+@pytest.mark.parametrize("case", ["duplicate_key", "negation", "binary", "ignored"])
+def test_scheduled_conflict_preserves_all_files(editable_files, case):
+    local, upstream = editable_files
+    # A mergeable document must stay untouched if another file is unsafe.
+    guide = b"# Local guide\n\nContent\n\nOld footer\n"
+    (local / "guide.md").write_bytes(guide)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    if case == "duplicate_key":
+        # The same setting on different lines would pass a text-only merge.
+        name = ".vscode/settings.json"
+        base = (local / name).read_bytes()
+        mine = base.replace(b"{\n", b'{\n  "editor.tabSize": 2,\n')
+        theirs = base.replace(b"\n}\n", b'\n  "editor.tabSize": 8,\n}\n')
+    elif case == "negation":
+        name, mine, theirs = ".gitignore", b"cache/\n!foo/\n", b"cache/\nfoo/\n"
+    elif case == "binary":
+        name, mine, theirs = "photo.png", b"\x00local", b"\x00remote"
+    else:
+        name, mine, theirs = "cache/private", b"private", b"remote"
+        for repo in (local, upstream):
+            (repo / "cache").mkdir()
+    (local / name).write_bytes(mine)
+    (upstream / name).write_bytes(theirs)
+    git(upstream, "add", "-f", name)
+    git(upstream, "commit", "-qam", "Competing changes")
+    before = git(local, "rev-parse", "HEAD")
+    assert b"v2 PAUSED" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == before
+    assert git(local, "diff", "--cached", "--name-only") == b""
+    assert (local / name).read_bytes() == mine
+    assert (local / "guide.md").read_bytes() == guide
 
 
 @pytest.mark.parametrize(
@@ -177,6 +276,126 @@ def test_reject_alternate_index(clones, monkeypatch):
     assert git(local, "rev-parse", "HEAD") == before
 
 
+@pytest.mark.parametrize("phase", ["before", "after", "save", "delete", "tamper"])
+def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch, phase):
+    local, upstream = editable_files
+    original = b"cache/\nprivate/\n"
+    (local / ".gitignore").write_bytes(original)
+    (upstream / ".gitignore").write_bytes(b"cache/\nout/\n")
+    (local / "guide.md").write_bytes(b"# Personal\n\nContent\n\nOld footer\n")
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Update both files")
+    before = git(local, "rev-parse", "HEAD")
+    target = git(upstream, "rev-parse", "HEAD")
+
+    # Simulate stopping before or after the fast-forward, before restoring edits.
+    monkeypatch.chdir(local)
+    sync = runpy.run_path(HELPER)["sync"]
+    namespace = sync.__globals__
+    original_git = namespace["git"]
+
+    def interrupted(*args, **kwargs):
+        if phase == "before" and args[0] == "merge":
+            raise InterruptedError
+        return original_git(*args, **kwargs)
+
+    def stop():
+        raise InterruptedError
+
+    namespace.update(git=interrupted, recover=stop)
+    with pytest.raises(InterruptedError):
+        sync(False, True)
+    head = before if phase == "before" else target
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    slot = local / ".git/robo-cleaner-backups" / batch / "0"
+    # The clean-looking intermediate checkout is never for the SessionStart hook.
+    assert b"skipped" in invoke(local, HELPER)
+    assert git(local, "rev-parse", "HEAD") == head
+    assert pending.is_file()
+
+    first = local / ".gitignore"
+    if phase == "save":
+        first.write_bytes(b"new editor save\n")
+    elif phase == "delete":
+        first.unlink()
+    elif phase == "tamper":
+        (slot / "merged").write_bytes(b"not the original merge\n")
+    assert b"v2 PAUSED" in scheduled(local)
+    footer = b"Old" if phase == "before" else b"New"
+    assert (local / "guide.md").read_bytes() == (
+        b"# Personal\n\nContent\n\n" + footer + b" footer\n"
+    )
+    assert git(local, "rev-parse", "HEAD") == head
+    assert not git(local, "diff", "--cached", "--name-only")
+    assert (slot / "local").read_bytes() == original
+    if phase in ("before", "after"):
+        assert not pending.exists()
+        if phase == "before":
+            assert first.read_bytes() == original
+        assert b"v2 OK" in scheduled(local)
+        assert first.read_bytes() == b"cache/\nout/\nprivate/\n"
+        assert git(local, "rev-parse", "HEAD") == target
+    else:
+        assert pending.is_file()
+        if phase == "delete":
+            assert not first.exists()
+        elif phase == "save":
+            assert first.read_bytes() == b"new editor save\n"
+        else:
+            assert first.read_bytes() == b"cache/\nout/\n"
+
+
+def test_refuse_rewritten_origin(clones):
+    local, upstream = clones
+    git(local, "config", "url.file:///other.insteadOf", upstream.as_uri())
+    before = git(local, "rev-parse", "HEAD")
+    assert b"Unexpected origin rewrite" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == before
+
+
+def test_explicit_upgrade_and_restore_preserve_private_workers(clones, monkeypatch):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    script = local / "scripts/sync_main.py"
+    module = runpy.run_path(str(script))
+    change = module["replace_worker"]
+    worker, backup = module["WORKER"], module["BACKUP"]
+    old = b"# old installer\n"
+    monkeypatch.setitem(change.__globals__, "V1", hashlib.sha256(old).hexdigest())
+    worker.write_bytes(old)
+    change(False)
+    change(False)
+    assert worker.read_bytes() == script.read_bytes()
+    assert backup.read_bytes() == old
+    change(True)
+    assert worker.read_bytes() == old
+    backup.write_bytes(b"unverified")
+    with pytest.raises(module["PauseError"]):
+        change(False)
+    assert worker.read_bytes() == old
+    worker.write_bytes(b"separate installation")
+    with pytest.raises(module["PauseError"]):
+        change(False)
+    assert worker.read_bytes() == b"separate installation"
+
+
+def test_verify_scheduled_copy_has_the_right_clone(clones, monkeypatch):
+    local, upstream = clones
+    monkeypatch.chdir(local)
+    module = runpy.run_path("scripts/sync_main.py")
+    verify = module["verify_task"]
+    for root in (local, upstream):
+        xml = module["task_xml"](root, Path("pythonw.exe"), "git", "test")
+        if root == local:
+            verify(xml.encode("utf-16"), ["test"])
+            with pytest.raises(module["PauseError"]):
+                verify(xml.encode("utf-16"), ["other-owner"])
+        else:
+            with pytest.raises(module["PauseError"]):
+                verify(xml.encode("utf-16"), ["test"])
+
+
 @pytest.mark.skipif(
     sys.platform != "win32" or os.environ.get("TEST_WINDOWS_TASK") != "1",
     reason="Registers a temporary task on a disposable Windows runner",
@@ -210,13 +429,20 @@ def test_windows_task(clones):
         assert worker.read_bytes() == (local / "scripts/sync_main.py").read_bytes()
         assert "Fast-forwarded" in log.read_text(encoding="utf-8")
         # Changing the tracked script must not change the task's executable code.
-        (local / "scripts/sync_main.py").write_text("raise RuntimeError()\n")
+        script = local / "scripts/sync_main.py"
+        original = script.read_bytes()
+        edited = b"raise RuntimeError()\n" + original
+        script.write_bytes(edited)
+        suffix = b"\n# Upstream change\n"
+        (upstream / "scripts/sync_main.py").write_bytes(original + suffix)
         (upstream / "note.md").write_bytes(b"next merge\n")
         git(upstream, "commit", "-qam", "Another update")
         task("/Run")
         for _ in range(45):
             time.sleep(1)
-            if (local / "note.md").read_bytes() == b"next merge\n":
+            if (local / "note.md").read_bytes() == b"next merge\n" and not (
+                local / ".git/robo-cleaner-pending.json"
+            ).exists():
                 break
         assert (local / "note.md").read_bytes() == b"next merge\n", (
             log.read_text(encoding="utf-8"),
@@ -224,5 +450,6 @@ def test_windows_task(clones):
         )
         assert git(local, "diff", "--name-only") == b"scripts/sync_main.py"
         assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+        assert script.read_bytes() == edited + suffix
     finally:
         task("/Delete", "/F")
