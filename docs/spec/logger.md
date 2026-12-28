@@ -2,7 +2,7 @@
 
 > 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [D03 R-06](../requirements.md#테스트), [D04 U-09](../tests.md#단위-테스트), [D06 ⑨](../architecture.md#판정과-기록이-듣는-법), [F-10](../behavior.md#공통-중단-조건)
 
-한 에피소드에서 **어느 대상을 몇 번째로 시도했고 어디서 왜 멈췄는가**를 사건으로 추적합니다. 마지막 판정은 같은 ID로 결과 파일에서 찾습니다. 사건만 남은 에피소드의 판정은 미확인입니다.
+한 에피소드에서 **어느 사진으로 목적지를 정했고, 몇 번째 시도에서 왜 멈췄는지** 사건으로 추적합니다. 집기 전에는 시도 횟수를 0으로 둡니다. 마지막 판정은 같은 ID로 결과 파일에서 찾습니다. 사건만 남은 에피소드의 판정은 미확인입니다.
 
 ## 함수
 
@@ -15,33 +15,45 @@
 
 ### 사건 한 줄을 읽는 법
 
-아래는 전이표 18행과 22행의 **예시 입력**입니다. 두 번째 시도 중 작업 영역을 벗어나 정지했습니다. 시계가 멈춰도 순번 19로 종료 전이를 찾을 수 있습니다.
+[빈 수납장 재촬영 실험과 전이표 개정안](https://github.com/Kwangseok-Won/robo-cleaner/pull/63)을 적용한 **입력 예시**입니다. 세 번 모두 시뮬레이션 시각은 0초입니다. 한 사진을 여러 사건이 참조하므로 사건 순번 `seq`와 촬영 순번 `capture_seq`를 구분합니다.
+
+| 촬영 순번 | 사건 순번 | 전이표 행 | 그 사진에서 내린 판단 |
+| --- | --- | --- | --- |
+| 1 | 1·2 | 01 → 10 | 7·8번의 바닥 격자를 확인해 가까운 8번을 고릅니다. |
+| 2 | 3·4 | 01 → 10 | 8번 격자가 사라져 7번으로 바꿉니다. |
+| 3 | 5·6 | 14 → 22 | 8번 테두리 마커도 사라져 이전 선택을 취소하고 집기 전에 정지합니다. 종료 때 정지 사유를 보존합니다. |
 
 ```jsonl
-{"episode_id":"ep-1","seq":18,"sim_time_s":6.12,"stage":"CARRY","event":"transition","row":18,"next_stage":"STOP","target":"red_1","color":"red","attempt":2,"reason":"out_of_bounds"}
-{"episode_id":"ep-1","seq":19,"sim_time_s":6.12,"stage":"STOP","event":"transition","row":22,"next_stage":"FINISH","target":"red_1","color":"red","attempt":2,"reason":"out_of_bounds"}
+{"episode_id":"ep-1","seq":1,"sim_time_s":0.0,"stage":"SCAN","event":"transition","row":1,"next_stage":"SELECT","capture_seq":1,"target":"box","bin_id":null,"attempt":0,"reason":"","photo":"ep-1/top.png","empty":[7,8]}
+{"episode_id":"ep-1","seq":2,"sim_time_s":0.0,"stage":"SELECT","event":"transition","row":10,"next_stage":"SCAN","capture_seq":1,"target":"box","bin_id":8,"attempt":0,"reason":"","photo":"ep-1/top.png","empty":[7,8]}
+{"episode_id":"ep-1","seq":3,"sim_time_s":0.0,"stage":"SCAN","event":"transition","row":1,"next_stage":"SELECT","capture_seq":2,"target":"box","bin_id":null,"attempt":0,"reason":"","photo":"ep-1/no_grid.png","empty":[7]}
+{"episode_id":"ep-1","seq":4,"sim_time_s":0.0,"stage":"SELECT","event":"transition","row":10,"next_stage":"SCAN","capture_seq":2,"target":"box","bin_id":7,"attempt":0,"reason":"","photo":"ep-1/no_grid.png","empty":[7]}
+{"episode_id":"ep-1","seq":5,"sim_time_s":0.0,"stage":"SCAN","event":"transition","row":14,"next_stage":"STOP","capture_seq":3,"target":null,"bin_id":null,"attempt":0,"reason":"Missing marker IDs: [8]","photo":"ep-1/no_marker.png","empty":null}
+{"episode_id":"ep-1","seq":6,"sim_time_s":0.0,"stage":"STOP","event":"transition","row":22,"next_stage":"FINISH","capture_seq":3,"target":null,"bin_id":null,"attempt":0,"reason":"Missing marker IDs: [8]","photo":"ep-1/no_marker.png","empty":null}
 ```
+
+재촬영 실험의 `episode.json`에서 `observations[].seq`는 촬영 순번(`capture_seq`), `observations[].target`은 목적지 번호(`bin_id`)입니다. 위 사건의 `target`은 집을 상자의 이름입니다. `empty=[]`는 유효한 사진에서 빈 곳을 확인하지 못한 경우이고, `empty=null`은 사진 검증에 실패한 경우입니다. `photo`에는 해당 사진의 저장 경로를 담습니다.
 
 | 필드 | 의미와 경계 |
 | --- | --- |
 | `episode_id` | 두 파일에서 쓰는 같은 문자열입니다. 빈 문자열·공백뿐인 값과 줄바꿈은 거절합니다. 같은 시드로 다시 실행해도 새 ID를 발급하는 책임은 실행기에 있습니다. |
 | `seq`, `sim_time_s` | 호출자가 한 에피소드 안에서 1부터 붙이는 정수 순번, 0 이상인 유한한 시뮬레이션 시각(s)입니다. 불리언은 숫자로 받지 않습니다. ROS 2에서는 여러 노드가 각각 부여한 순번 대신 수집 지점에서 한 번 부여할 계획입니다. |
 | `stage`, `event`, `reason` | 현재 단계와 사건 종류는 비어 있지 않은 문자열입니다. `reason`도 문자열이며 항상 보냅니다. 정상 시작 등 사유가 없을 때는 빈 문자열을 씁니다. `stopped`, `error`와 `STOP`·`RETRY`로 가는 전이에는 실제 사유가 필요합니다. `STOP`에서 `FINISH`로 가는 22행에도 원래 정지 사유를 보냅니다. |
-| `event="transition"`일 때 추가 | [전이표](../behavior.md#상태-전이-테이블)의 행 번호 `row`(정수 1–23), 다음 상태 `next_stage`(문자열), 추적 이름 `target`, 추정 색 `color`, 시도 번호 `attempt`(0 이상의 정수)를 보냅니다. 대상 선택 전에는 이름과 색을 `null`, 시도 번호를 0으로 둡니다. 첫 시도는 1입니다. |
+| `event="transition"`일 때 추가 | [전이표](../behavior.md#상태-전이-테이블)의 행 번호 `row`(정수 1–23), 다음 상태 `next_stage`(문자열), 촬영 순번 `capture_seq`, 상자 이름 `target`, 목적지 번호 `bin_id`, 시도 횟수 `attempt`(0 이상의 정수)를 보냅니다. 촬영 전에는 촬영 순번, 상자나 목적지를 확인하지 못하면 해당 값을 `null`로 둡니다. 첫 집기에 들어갈 때 1로 올립니다. |
 | 보충 자료 | 시작 때 시드나 초기 배치, 설정·커밋 식별자, 촬영 때 사진의 상대 경로와 시각, 정지 때 단위가 붙은 측정값과 기준을 보냅니다. 이 값은 호출자가 제공한 JSON 자료형 그대로 보존합니다. 예를 들어 [교차 5층](../integration.md#공통-로거-제안)은 `observed_mm`와 `limit_mm`를 비교합니다. |
 
 ### 결과 한 행을 읽는 법
 
-아래 여섯 필드는 모두 필수입니다. 첫 줄은 열 이름이며 순서를 고정합니다. 이어지는 행은 저장 형식을 보여 주는 예입니다.
+아래 여섯 필드는 모두 필수입니다. 첫 줄은 열 이름이며 순서를 고정합니다. 이어지는 행은 별도 에피소드의 결과 예시입니다. 위 재촬영 실험의 사건 여섯 줄만으로 결과를 만들지 않습니다.
 
 ```csv
 episode_id,outcome,elapsed_s,reason,safety,environment
-ep-1,failure,6.12,insufficient_placements,violation,core
-ep-2,success,120.0,,clear,core
-ep-3,indeterminate,8.3,missing_samples,unknown,ros2
+ep-4,failure,6.12,wrong_bin,clear,core
+ep-5,success,120.0,,clear,core
+ep-6,indeterminate,8.3,missing_samples,unknown,ros2
 ```
 
-- `outcome`은 R-01–R-03의 `success`·`failure` 또는 자료가 부족한 `indeterminate`입니다. `reason`은 판정 근거입니다. 실패·판정 불가에는 비어 있지 않은 사유를 보냅니다. 동작을 중단한 이유는 같은 ID의 사건에서 확인합니다.
+- 수납 과제의 `outcome`은 안착 조건, 낙하(R-02)와 시간(R-03)을 확인한 판정기가 보낸 `success`·`failure` 또는 자료가 부족한 `indeterminate`입니다. `reason`은 판정 근거입니다. 실패·판정 불가에는 비어 있지 않은 사유를 보냅니다. 동작을 중단한 이유는 같은 ID의 사건에서 확인합니다.
 - `elapsed_s`는 0 이상인 유한한 시뮬레이션 경과 시간입니다. 120초를 넘겨도 실제 값을 보존합니다. `safety`는 R-05의 `clear`·`violation`·`unknown`입니다. `environment`는 [실행 환경](../wbs.md)의 `core` 또는 `ros2`입니다.
 - 사유에 쉼표나 큰따옴표가 있으면 CSV 규칙으로 인용합니다. CSV의 문자열에 CR 또는 LF가 있으면 거절합니다. 긴 설명은 사건의 `detail`에 넣습니다.
 
@@ -51,8 +63,8 @@ ep-3,indeterminate,8.3,missing_samples,unknown,ros2
 
 | 번호 | 코드가 지킬 것 | 확인할 테스트 |
 | --- | --- | --- |
-| R1 | 실행 위치에 `logs/`가 없으면 만들고 UTF-8로 기록합니다. 사건은 호출마다 한 줄씩 즉시 읽을 수 있게 씁니다. 다른 에피소드가 끼거나 시각이 같아도 앞의 줄과 보충 자료를 보존합니다(U-09). | U-09 사건 4개 |
-| R2 | 전이와 재시도의 대상·행·횟수·사유를 보존합니다. 사건의 줄바꿈은 JSON 안에서 이스케이프합니다. 처리 오류 사건만으로 결과 행을 만들지 않습니다(F-10, D06 ⑧). | U-09 사건 4개 |
+| R1 | 실행 위치에 `logs/`가 없으면 만들고 UTF-8로 기록합니다. 사건은 호출마다 한 줄씩 즉시 읽을 수 있게 씁니다. 다른 에피소드가 끼거나 시각이 같아도 앞의 줄과 보충 자료를 보존합니다(U-09). | U-09 사건 5개 |
+| R2 | 같은 시각에 반복한 촬영과 선택, 재시도의 대상·목적지·행·횟수·사유를 보존합니다. 사건의 줄바꿈은 JSON 안에서 이스케이프합니다. 처리 오류 사건만으로 결과 행을 만들지 않습니다(F-10, D06 ⑧). | U-09 사건 5개 |
 | R3 | 사건의 필수 키 누락, 잘못된 순번·시각, 빈 단계·종류, 불완전한 전이, 사유가 없는 중단·오류, 중첩 자료의 비유한 수를 거절합니다. 앞의 줄은 유지합니다(U-09). | U-09 사건 키 6개, 잘못된 사건 11개, 전이 사유 누락과 범위 밖 행 4개 |
 | R4 | 결과 파일의 머리글은 한 번 씁니다. 판정 불가도 한 행을 씁니다. 판정, 안전 위반, 실행 환경을 독립적으로 보존합니다(R-06, F-10). | U-09 결과 재전송 1개 |
 | R5 | 재시작해도 기존 CSV의 ID와 나머지 다섯 값을 대조합니다. 경과 시간은 수로 비교합니다. 같은 ID로 내용이 달라지면 `ValueError`를 내고 원본을 유지합니다(D06 ⑧, T-07). | U-09 결과 재전송 1개와 기존 파일 5개 |
@@ -61,13 +73,13 @@ ep-3,indeterminate,8.3,missing_samples,unknown,ros2
 
 ### 검토할 테스트
 
-[U-09 테스트 50개](../../tests/unit/test_logger.py)는 구현에 앞서 에이전트가 작성했습니다. QA 검토 전입니다. 한 테스트가 여러 규칙을 확인합니다.
+[U-09 테스트 51개](../../tests/unit/test_logger.py)는 구현에 앞서 에이전트가 작성했습니다. QA 검토 전입니다. 한 테스트가 여러 규칙을 확인합니다.
 
 ```bash
 uv run --locked pytest -q tests/unit/test_logger.py
 ```
 
-첫 40개에 전이 사유 누락, 재전송 시 한 열만 바뀐 경우 등을 보강했습니다. 현재 50개 모두 `logging/logger.py`가 없어 가져오기 단계에서 실패합니다. 판정 서비스의 응답 유실·재전송은 [I-04](../tests.md#한-에피소드를-돌리기-전에), 성공과 실패를 한 번씩 실행해 실제 행 증가량을 확인하는 일은 [T-07](../requirements.md#테스트)에 남습니다.
+기존 50개에 한 시각에 세 번 촬영한 사건을 보존하는 테스트를 추가했습니다. 사건 26개, 결과 23개, 경로 오류 2개 모두 `logging/logger.py`가 없어 가져오기 단계에서 실패합니다. 판정 서비스의 응답 유실·재전송은 [I-04](../tests.md#한-에피소드를-돌리기-전에), 성공과 실패를 한 번씩 실행해 실제 행 증가량을 확인하는 일은 [T-07](../requirements.md#테스트)에 남습니다.
 
 ## 설정값
 
@@ -76,7 +88,7 @@ uv run --locked pytest -q tests/unit/test_logger.py
 ## 하지 않는 것
 
 - 시계·시드·순번·판정값을 만들거나 전이 가능 여부를 판단하지 않습니다. 단계와 사유는 호출자가 정합니다. 사건은 수신 순서대로 남깁니다. 조회 쪽은 에피소드 ID와 순번으로 겹치는 사건을 대조하고 빠진 순번은 누락으로 표시합니다.
-- 손끝이나 물체의 실제 좌표, Scene 파일, 이미지 원본을 읽지 않습니다. 기존 수납장 실험의 `PASS`·`STOP`·`ERROR`를 Scene v0 판정으로 변환하지 않습니다.
+- 손끝이나 물체의 실제 좌표, Scene 파일, 이미지 원본을 읽지 않습니다. 수납장 실험의 `PASS`·`STOP`·`ERROR`만 보고 결과를 추정하지 않습니다. 예상한 집기 전 정지는 안착 성공으로 세지 않습니다.
 - ROS 2 구독, 재전송 결정, 웹 조회, 여러 프로세스의 동시 쓰기와 전원 차단 복구는 이 모듈의 범위에서 제외합니다. 구현 단계에서 `tests/`를 고치지 않습니다.
 
 ## 점검 결과

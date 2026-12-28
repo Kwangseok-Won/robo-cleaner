@@ -25,7 +25,7 @@ def logger_module():
 
 
 def start_event():
-    # D06: simulation time can start at zero. T-02: retain the initial seed.
+    # D06: simulation time can start at zero. C-01: retain the initial seed.
     return {
         "episode_id": "ep-1",
         "seq": 1,
@@ -73,8 +73,9 @@ def test_reconstruct_attempts_and_immediate_stop_by_episode():
         "event": "transition",
         "row": 6,
         "next_stage": "RETRY",
-        "target": "red_1",
-        "color": "red",
+        "target": "box",
+        "bin_id": 8,
+        "capture_seq": 1,
         "attempt": 1,
         "reason": "empty_grasp",
         "photo": "ep-1/grasp.png",
@@ -84,6 +85,7 @@ def test_reconstruct_attempts_and_immediate_stop_by_episode():
         retry,
         seq=3,
         sim_time_s=6.12,
+        capture_seq=2,
         stage="CARRY",
         row=18,
         next_stage="STOP",
@@ -110,13 +112,52 @@ def test_stop_before_any_target_has_been_selected():
         row=15,
         next_stage="STOP",
         target=None,
-        color=None,
+        bin_id=None,
+        capture_seq=1,
         attempt=0,
         reason="no_empty_bin",
     )
     expected = deepcopy(event)
     logger_module().write_event(event)
     assert read_events() == [expected]
+
+
+def test_recheck_distinguishes_three_captures_at_the_same_sim_time():
+    # D06: multiple transitions can refer to one capture, all before any grasp.
+    first = dict(
+        start_event(),
+        event="transition",
+        row=1,
+        next_stage="SELECT",
+        capture_seq=1,
+        target="box",
+        bin_id=None,
+        attempt=0,
+        photo="ep-1/top.png",
+        empty=[7, 8],
+    )
+    choose = dict(first, seq=2, stage="SELECT", row=10, next_stage="SCAN", bin_id=8)
+    second = dict(first, seq=3, capture_seq=2, photo="ep-1/no_grid.png", empty=[7])
+    reroute = dict(second, seq=4, stage="SELECT", row=10, next_stage="SCAN", bin_id=7)
+    # Row 14: loss of the rim marker invalidates the entire third observation.
+    stop = dict(
+        first,
+        seq=5,
+        row=14,
+        next_stage="STOP",
+        capture_seq=3,
+        target=None,
+        photo="ep-1/no_marker.png",
+        empty=None,
+        reason="Missing marker IDs: [8]",
+    )
+    finish = dict(stop, seq=6, stage="STOP", row=22, next_stage="FINISH")
+    events = [first, choose, second, reroute, stop, finish]
+    logger = logger_module()
+    for event in deepcopy(events):
+        logger.write_event(event)
+    assert read_events() == events
+    assert not RESULTS.exists() or read_results() == []
 
 
 def test_measurements_and_multiline_detail_stay_in_one_event():
@@ -272,8 +313,9 @@ def test_invalid_transition(row, stage, destination, reason):
         row=row,
         stage=stage,
         next_stage=destination,
-        target="red_1",
-        color="red",
+        target="box",
+        bin_id=8,
+        capture_seq=1,
         attempt=1,
         reason=reason,
     )
