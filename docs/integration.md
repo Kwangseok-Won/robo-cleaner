@@ -1,6 +1,6 @@
 # 통합과 데모 준비 · 어디에 놓고 언제 멈추나
 
-11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
+11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
 
 **SO-101은 위에서 찍은 사진 한 장으로 7번과 8번이 빈 것을 확인하고, 탑에 가까운 8번으로 맨 위 상자만 옮겼습니다.** 빈 곳을 확인할 수 없을 때는 집기 전에 멈췄습니다. 세 곳이 모두 찼을 때와 조명이 약할 때 같은 정지 사유가 나옵니다. 그래서 결과 옆에 판단에 쓴 사진을 함께 보여 줍니다.
 
@@ -80,9 +80,11 @@ uv run --locked python scripts/bin_views.py --tower --light dim --out results/da
 
 ### 전체 테스트에서 재현된 문제
 
-`uv run --locked pytest -q tests` 결과는 **195건 통과, 2건 실패, 1건 건너뜀**입니다. 건너뛴 항목은 임시 Windows 예약 작업 등록입니다. [수납장](../tests/integration/test_multi_bin.py)·[사진 기록](../tests/integration/test_bin_episodes.py)·[조명](../tests/integration/test_bin_lighting.py)·[시점](../tests/integration/test_bin_views.py) 테스트 파일만 다시 실행하면 52건이 통과했습니다. 이 개수와 위의 자동 안착 52건은 서로 다른 집계입니다.
+U-09를 추가하기 전 `uv run --locked pytest -q tests` 결과는 **195건 통과, 2건 실패, 1건 건너뜀**입니다. 건너뛴 항목은 임시 Windows 예약 작업 등록입니다. [수납장](../tests/integration/test_multi_bin.py)·[사진 기록](../tests/integration/test_bin_episodes.py)·[조명](../tests/integration/test_bin_lighting.py)·[시점](../tests/integration/test_bin_views.py) 테스트 파일만 다시 실행하면 52건이 통과했습니다. 이 개수와 위의 자동 안착 52건은 서로 다른 집계입니다.
 
-두 실패 조건을 각각 두 번 더 실행해 같은 시각과 값을 확인했습니다. 기존 기록과 달라진 원인을 찾을 때까지 시연 성공 사례에서 제외합니다.
+로거 명세를 준비하며 U-09를 추가한 브랜치에서 전체 테스트를 다시 실행했습니다. **195건 통과, 52건 실패, 1건 건너뜀**입니다. 새로 추가한 50건은 로거 모듈이 없어 가져오기 단계에서 실패했습니다. 기존 실패 두 건의 내용은 아래와 같습니다.
+
+탑 실험의 두 실패 조건을 각각 두 번 더 실행해 같은 시각과 값을 확인했습니다. 기존 기록과 달라진 원인을 찾을 때까지 시연 성공 사례에서 제외합니다.
 
 | 재현 조건 | 어느 순간에 멈췄나 | 다음 확인 |
 | --- | --- | --- |
@@ -121,7 +123,7 @@ uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out resu
 
 ### 공통 로거 제안
 
-[W04의 기록 모듈](structure.md)에서 [D06의 ⑨](architecture.md#판정과-기록이-듣는-법)를 먼저 다룹니다. 아래는 검토할 항목입니다. [명세 목록](spec/README.md#명세-목록)의 `logger.py`는 아직 구현 전입니다.
+[W04의 기록 모듈](structure.md)에서 [D06의 ⑨](architecture.md#판정과-기록이-듣는-법)를 먼저 다룹니다. [공통 로거 명세 초안](spec/logger.md)에서 사건 한 줄과 결과 한 행의 예를 볼 수 있습니다.
 
 | 언제 | 남길 내용 | 나중에 확인할 질문 |
 | --- | --- | --- |
@@ -140,7 +142,7 @@ uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out resu
 {"episode_id":"example-01","seq":18,"sim_time_s":6.12,"stage":"lower","event":"stopped","reason":"support_shift_exceeded","observed_mm":5.04,"limit_mm":5.0}
 ```
 
-다음 순서는 QA의 [U-09 테스트](tests.md#단위-테스트) → `docs/spec/logger.md` 작성과 사람의 승인 → 구현입니다. [I-04](tests.md#한-에피소드를-돌리기-전에)에서 응답 유실과 재전송, 처리 실패를 확인합니다. R-06의 [T-07](requirements.md#테스트)은 성공과 실패 각 한 에피소드 뒤 CSV가 중복·누락 없이 두 행 늘어야 통과합니다. 현재 수납장 JSON만으로는 확인할 수 없습니다.
+[U-09 테스트 50개](../tests/unit/test_logger.py)와 [명세 초안](spec/logger.md)을 준비했습니다. QA가 테스트를 검토하고 사람이 명세를 승인한 뒤 구현합니다. [I-04](tests.md#한-에피소드를-돌리기-전에)에서 응답 유실과 재전송, 처리 실패를 확인합니다. R-06의 [T-07](requirements.md#테스트)은 성공과 실패 각 한 에피소드 뒤 CSV가 중복·누락 없이 두 행 늘어야 통과합니다. 현재 수납장 JSON만으로는 확인할 수 없습니다.
 
 ## 관제를 어디까지 앞당길까
 

@@ -1,6 +1,6 @@
 # 코드 명세와 모듈을 만드는 순서
 
-04 Development · 10일차 작성 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-01–R-07
+04 Development · 10일차 작성 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.3 · 관련 R-01–R-07
 
 [구조 대응표](../structure.md) · [모듈 표](../software.md#모듈과-함수) · [테스트 목록 D04](../tests.md) · [명세 양식](_template.md) · [점검표 양식](_check_template.md) · [개발 기록](../dev_log.md)
 
@@ -20,7 +20,7 @@
 | 6 명세로 점검 | 개발·QA | 규칙마다 코드를 찾아 대조합니다. 다르면 4로 돌아갑니다 | 명세의 "점검 결과" |
 | 7 기록과 합치기 | 개발 | 모듈마다 한 줄을 적고 PR을 합칩니다 | [개발 기록](../dev_log.md), [구조 대응표](../structure.md)의 "지금" 열 |
 
-1–6단계를 한 브랜치에서 차례로 커밋하고, pytest가 통과한 뒤에 합칩니다. 코드 없이 테스트만 합치면 pytest가 그 파일을 읽다가 멈춰 다른 테스트도 돌지 않습니다.
+1–6단계를 한 브랜치에서 차례로 커밋하고, pytest가 통과한 뒤에 합칩니다. 모듈이 없는 상태에서 파일 맨 위에서 가져오면 pytest가 수집 중에 멈춥니다. U-09는 테스트를 실행할 때 가져와 다른 테스트도 실행되게 했습니다.
 
 ## 요청문
 
@@ -91,11 +91,13 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `control/arm.py` | arm.md | 없음 | U-06 | [동작 설계](../behavior.md)의 "어느 변을 잡을까", [기구 설계](../mechanism.md), [구동](../drive.md),<br />D08의 S-01, S-02, S-05, D06의 ③–⑤, ⑦ | W03 |
 | `logging/judge.py` | [judge.md](judge.md) | 초안 | U-01 | D03의 "판정 함수" | W04 |
 | `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-05, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
-| `logging/logger.py` | logger.md | 없음 | U-09 | D03의 R-06, D06의 ⑨ | W04 |
+| `logging/logger.py` | [logger.md](logger.md) | 초안 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
 | `decision/fsm.py` | fsm.md | 없음 | D04의<br />S-01–S-23 | [동작 설계](../behavior.md)의 전이표, D08의 S-04, S-05 | W05 |
 | `run.py` | run.md | 없음 | I-01–I-05 | [데이터 흐름](../software.md#모듈-사이의-데이터-흐름).<br />`uv run --locked robo-cleaner --seed 3`으로 한 에피소드를 돌리고 결과를 JSON 한 줄로 냅니다(10일차 교안 15쪽, 16쪽) | W05 |
 
-상태가 초안인 세 파일은 코드가 이미 있습니다.
+[공통 로거](logger.md)는 테스트와 명세만 준비했습니다. QA가 U-09를 검토하고 개발·QA가 명세를 승인한 뒤 구현합니다.
+
+나머지 초안 세 파일은 코드가 이미 있습니다.
 
 - `judge.py`는 3일차에 만들었습니다.
 - `config.py`와 `io/sim.py`는 교안 8쪽과 10쪽의 구조를 갖추려고 만들면서 위의 순서를 지키지 못했습니다. 테스트 U-11과 U-12를 QA가 아니라 에이전트가 썼고, 명세를 승인받기 전에 코드를 썼습니다. U-11은 코드를 돌려 본 뒤 틀린 비교 하나를 고쳤습니다.
