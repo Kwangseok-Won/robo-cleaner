@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 11일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.18 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 11일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.19 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -48,7 +48,7 @@
 | [공통 탁자와 바닥](scene.md#공통-탁자) | [scenes/table.xml](../scenes/table.xml) | 있음. [실험 코드](../scripts/pick_poc.py)가 모델에서 상판 경계와 윗면 높이를 구함 |
 | 숫자: 회전축 위치와 반경 제한, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 인식용 책상 윗면의 월드 좌표 z, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
-| 상태 머신의 시작점 | [`src/robo_cleaner/run.py`](../src/robo_cleaner/run.py) | 인사말만 출력. [실행기 초안](spec/run.md)과 [승인 전 QA](tests.md#실행기-승인-전-qa)를 준비함 |
+| 공통 실행기 | [`src/run.py`](../src/run.py) → [`robo_cleaner/run.py`](../src/robo_cleaner/run.py) | [시드로 수납 실행](integration.md#시드로-한-에피소드-실행하기) · [통합 결과](tests.md#실행기와-코어-통합-결과) |
 | 11일차 한 에피소드 | [기존 비교 실험](../scripts/compare_episodes.py), [영상과 기록](demo/day11/) | 고정 배치에서 첫 번째 안착을 추출. [동일 조건으로 다시 실행](integration.md#한-에피소드의-영상과-기록) |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
@@ -83,7 +83,7 @@
 
 - `uv run --locked robo-cleaner`로 실행하면 서로 섞이지 않습니다.
 - `python src/robo_cleaner/run.py`처럼 파일을 직접 실행하면 이 폴더가 표준 `logging`을 가립니다.
-  - 지금의 `run.py`는 가져오는 모듈이 없어 조용히 끝납니다. 표준 `logging`이나 이를 쓰는 `asyncio`를 가져오면 오류가 납니다.
+  - 파일을 지정할 때에는 `uv run --locked python src/run.py --seed 0`을 씁니다.
 
 ## 처음 볼 때 읽는 순서
 
@@ -92,7 +92,7 @@
 1. [README](../README.md)에서 [수납장에 넣기](pick_place.md), [빈 수납장 선택](multi_bin.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md), [맨 위 상자만 옮기기](top_box.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
 2. 이 문서에서 인식, 이동, 판정 같은 모듈이 어느 층과 폴더에 있는지 봅니다.
 3. [`pyproject.toml`](../pyproject.toml)과 [`config/`](../config/robo_cleaner.toml)에서 의존성, 실행 명령의 이름, 바꿀 수 있는 숫자를 봅니다.
-4. [`run.py`](../src/robo_cleaner/run.py)에서 감지, 판단, 행동이 한 주기에 어떻게 이어지는지 봅니다. 지금은 틀만 있어 [데이터 흐름](software.md#모듈-사이의-데이터-흐름)을 대신 봅니다.
+4. [실행기](../src/robo_cleaner/run.py)가 [수납장 실험](../scripts/multi_bin.py)의 `run`을 부릅니다. [촬영](../scripts/bin_capture.py), [계획·이동](../scripts/bin_motion.py), [정지 감시](../scripts/bin_guard.py), [판정·기록](../scripts/bin_record.py) 순으로 읽습니다.
 5. [전이표](behavior.md#상태-전이-테이블)와 [명세](spec/README.md#명세-목록)에서 무엇을 판단하는지 봅니다.
 6. 층 폴더를 하나씩 읽습니다.
 7. [`tests/`](tests.md)에서 기대하는 동작의 예를 봅니다.
@@ -113,7 +113,7 @@
 | 탁자 크기를 바꾸고 싶습니다 | | [table.xml](../scenes/table.xml)의 중심과 반크기를 [계산식](scene.md#공통-탁자)에 맞춥니다. |
 | Scene v0의 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
 | 실물 로봇으로 옮깁니다 | 연결 | `io/`만 바꿉니다 |
-| 어디서 시작되는지 찾습니다 | | [`pyproject.toml`](../pyproject.toml)의 `[project.scripts]` → `run.py`의 `main()` |
+| 어디서 시작되는지 찾습니다 | | [`pyproject.toml`](../pyproject.toml)의 `[project.scripts]` → `run.py`의 `cli()` → `main(seed)` |
 | 함수가 할 일과 맞는 기준을 찾습니다 | | `docs/spec/<모듈>.md`와 `tests/` |
 
 - 숫자나 함수가 어디서 쓰이는지는 저장소 전체에서 찾습니다. 예를 들어 `git grep -n confidence_min`을 실행하거나 VS Code에서 `Ctrl+Shift+F`를 누릅니다.
