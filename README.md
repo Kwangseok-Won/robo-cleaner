@@ -2,6 +2,8 @@
 
 **SO-101이 빈 수납장을 골라 맨 위 상자를 옮깁니다.**
 
+**[24초 데모 영상](docs/img/bin_demo.mp4)** · [8번에 놓은 과정과 만석·저조도에서 멈춘 이유](docs/integration.md)
+
 | 단안 카메라 입력 · 6번은 사용 중 | 8.30초 후 · 8번에 안착 |
 | :---: | :---: |
 | ![6번 바닥만 가려진 수납장 세 개](docs/img/bin_input.png) | ![8번에 넣고 아래 상자는 남긴 모습](docs/img/bin_result.png) |
@@ -260,6 +262,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
+| 11 준비 | 통합과 데모 | [시연 순서와 재현 명령](docs/integration.md) · [난이도 기준](docs/integration.md#난이도-기준) · [단계별 기록과 관제 검토](docs/integration.md#어느-단계에서-멈췄는지-남기기) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
