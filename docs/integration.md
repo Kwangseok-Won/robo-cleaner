@@ -1,6 +1,6 @@
 # 통합과 데모 준비 · 어디에 놓고 언제 멈추나
 
-11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
+11일차 교안 수령 전 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.5 · 관련 D03–D06, R-02, R-03, R-05 · 기록 설계 R-06 / T-07
 
 **SO-101은 위에서 찍은 사진 한 장으로 7번과 8번이 빈 것을 확인하고, 탑에 가까운 8번으로 맨 위 상자만 옮겼습니다.** 빈 곳을 확인할 수 없을 때는 집기 전에 멈췄습니다. 세 곳이 모두 찼을 때와 조명이 약할 때 같은 정지 사유가 나옵니다. 그래서 결과 옆에 판단에 쓴 사진을 함께 보여 줍니다.
 
@@ -80,6 +80,8 @@ uv run --locked python scripts/bin_views.py --tower --light dim --out results/da
 
 ### 전체 테스트에서 재현된 문제
 
+**Windows에서 실행한 결과**
+
 U-09를 추가하기 전 `uv run --locked pytest -q tests` 결과는 **195건 통과, 2건 실패, 1건 건너뜀**입니다. 건너뛴 항목은 임시 Windows 예약 작업 등록입니다. [수납장](../tests/integration/test_multi_bin.py)·[사진 기록](../tests/integration/test_bin_episodes.py)·[조명](../tests/integration/test_bin_lighting.py)·[시점](../tests/integration/test_bin_views.py) 테스트 파일만 다시 실행하면 52건이 통과했습니다. 이 개수와 위의 자동 안착 52건은 서로 다른 집계입니다.
 
 로거 명세를 준비하며 U-09를 추가한 브랜치에서 전체 테스트를 다시 실행했습니다. **195건 통과, 52건 실패, 1건 건너뜀**입니다. 새로 추가한 50건은 로거 모듈이 없어 가져오기 단계에서 실패했습니다. 기존 실패 두 건의 내용은 아래와 같습니다.
@@ -94,6 +96,14 @@ U-09를 추가하기 전 `uv run --locked pytest -q tests` 결과는 **195건 �
 ```bash
 uv run --locked pytest -q "tests/integration/test_tower_bridge.py::test_dual_support[90-90-0]" "tests/integration/test_tower_height.py::test_fifth_disturbs_prebuilt_support[True]"
 ```
+
+**WSL 2와 Docker에서 실행한 결과**
+
+U-09 추가 전 커밋 `7173fa2`의 [프로젝트 이미지](../docker/README.md)에서는 **197건 통과, 1건 건너뜀**으로 위 두 조건도 통과했습니다. 환경에 따라 결과가 달라진 원인은 아직 확인하지 못했습니다. 판정 기준은 유지합니다.
+
+`/mnt/c`에서는 pytest 뒤에 Ruff가 실행 권한 오류(`EXE002`) 57건을 보고했습니다. 같은 커밋을 `git archive`로 WSL 내부에 풀어 Git의 파일 권한을 유지하고 `bash scripts/docker.sh build`와 `bash scripts/docker.sh check`를 다시 실행했습니다. Ruff부터 Scene 검사와 렌더링까지 통과했고 마지막 줄은 `PASS ROS 2 + MuJoCo`였습니다.
+
+이후 로거 명세 브랜치에서 `bash scripts/docker.sh uv run --locked pytest -q tests/unit/test_logger.py`로 U-09만 따로 실행했습니다. 50건 모두 Windows와 같은 `ImportError`로 실패했습니다. 위의 197건에는 U-09가 포함되지 않습니다.
 
 ## 난이도 기준
 
@@ -172,4 +182,4 @@ uv run --locked python scripts/roll_stack.py --angle 180 --probe-hold --out resu
 
 [ROS 2 노드](architecture.md#ros-2-설계)를 연결할 때 **카메라가 본 위치와 팔의 목표가 같은 좌표계에 놓이는지** 확인하는 데 유용합니다. [RViz의 Image·TF·Marker](https://github.com/ros2/rviz/blob/rolling/rviz_default_plugins/plugins_description.xml)로 상부 영상, 월드 좌표계에서 본 `camera_top`, 추정한 목표와 손끝 경로를 대조합니다. 목표와 경로 표시는 별도 발행이 필요합니다. `truth/*`는 판정 전용으로 유지합니다.
 
-현재 모델은 MJCF입니다. [robot_state_publisher](https://github.com/ros/robot_state_publisher)로 팔 전체를 표시하려면 URDF와 `joint_states`의 대응도 필요합니다. [한 시각의 RViz 2 재생 자료](monitoring.md#rviz-2에서-첫-사진-확인하기)는 입력 사진과 카메라 변환을 확인하는 용도입니다. W07–W08에서는 실제 노드가 보내는 영상·변환·시각을 [rosbag2](https://github.com/ros2/rosbag2)로 기록하고 같은 에피소드의 정지 사유를 로거와 대조합니다. ROS 2와 RViz 2 실구동은 미실시입니다.
+현재 모델은 MJCF입니다. [robot_state_publisher](https://github.com/ros/robot_state_publisher)로 팔 전체를 표시하려면 URDF와 `joint_states`의 대응도 필요합니다. [한 시각의 RViz 2 재생 자료](monitoring.md#rviz-2에서-첫-사진-확인하기)는 입력 사진과 카메라 변환을 확인하는 용도입니다. W07–W08에서는 실제 노드가 보내는 영상·변환·시각을 [rosbag2](https://github.com/ros2/rosbag2)로 기록하고 같은 에피소드의 정지 사유를 로거와 대조합니다. WSL의 Docker에서 ROS 2 Lyrical로 첫 사진을 재생하고 [RViz 2 화면](img/bin_rviz2.png)에서 사진과 `world → camera_top`을 확인했습니다. 프로젝트 노드의 연속 동작은 아직 기록하지 않았습니다.

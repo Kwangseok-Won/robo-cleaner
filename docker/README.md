@@ -111,6 +111,28 @@ exit
 bash scripts/docker.sh uv run --locked python scripts/check_scene.py
 ```
 
+### ROS 2로 시연 사진 한 장 받기
+
+[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. MCAP은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)에서 시연 브랜치를 확인하세요.
+
+`scripts/docker.sh`는 호출할 때마다 네트워크가 분리된 컨테이너를 만듭니다. 같은 컨테이너에서 먼저 이미지 구독자를 시작하고 재생합니다.
+
+```bash
+bash scripts/docker.sh bash -c '
+set -e
+export ROS_DOMAIN_ID=42
+ros2 bag info docs/demo/bin_top.mcap
+ros2 topic echo /camera/top/image_raw sensor_msgs/msg/Image --qos-reliability reliable --field header --once --timeout 15 &
+listener=$!
+ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
+wait "$listener"
+'
+```
+
+`Messages: 4`와 수신한 헤더의 `frame_id: camera_top`을 확인합니다. 첫 사진만 있으므로 시뮬레이션 시각과 기록 길이는 0초입니다. 재생 명령이 정상 종료되어도 구독자가 사진을 놓칠 수 있습니다.
+
+이 프로젝트의 `robo-cleaner:lyrical`과 교재 실습용 `python-book-ros:lyrical`에서 수신을 확인했습니다. 교재 이미지로 이미 셸을 열었다면 시연 저장소 루트에서 위 명령 중 `set -e` 다음 줄부터 `wait "$listener"`까지 실행합니다. 두 기본 이미지에는 RViz 2가 없습니다. 화면을 보려면 [RViz 2와 재생기를 같은 환경에서 실행](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)합니다.
+
 ## 4. 업데이트와 오프라인 전달
 
 코드와 모델의 변경은 다음 실행에 반영됩니다. uv 환경이나 Docker 설정을 바꾼 뒤에는 인터넷에 연결해 `bash scripts/docker.sh build`로 다시 빌드합니다. 실행 중에는 uv 자동 동기화와 네트워크를 끕니다.
@@ -142,6 +164,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | 증상 | 확인할 내용 |
 | --- | --- |
 | Docker 데몬에 연결할 수 없음 | Docker Desktop 또는 Docker Engine이 실행 중인지, 현재 배포판의 WSL Integration이 켜졌는지 확인합니다. |
+| WSL의 `/mnt/c`에서 Ruff `EXE002`가 여러 파일에 표시됨 | `git ls-files -s tests/unit/test_judge.py`가 `100644`인데 `stat -c %a tests/unit/test_judge.py`가 `777`인지 확인합니다. 이 경우 WSL의 홈 디렉터리에서 같은 버전을 새로 복제하고 그곳에서 빌드와 검사를 진행합니다. 원래 복제본의 권한은 유지합니다. |
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
 | 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | [빌드에 쓰는 파일](inputs.list)이 이미지를 만들 때와 달라졌습니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |
 | [`rclpy`](https://index.ros.org/p/rclpy/#rolling) 또는 `mujoco` 가져오기 실패 | ROS 코드는 `python3`, 시뮬레이션 코드는 `uv run --locked python`으로 실행하는지 확인하세요. |

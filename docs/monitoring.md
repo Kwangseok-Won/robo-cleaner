@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-첫-사진-확인하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
@@ -61,7 +61,11 @@ flowchart TD
 
 [단일 시점 MCAP](demo/bin_top.mcap)과 [RViz 2 설정](demo/bin_top.rviz)을 함께 받습니다. 6번만 사용하던 에피소드 `4dbe6c64-8bae-4ede-bef0-cf934f40a1a6`의 첫 사진 한 장으로 만들었습니다. ROS 2 노드에서 녹화한 전체 동작은 아직 없습니다.
 
-ROS 2 Lyrical 데스크톱에서 [RViz 2](https://github.com/ros2/rviz/blob/lyrical/rviz_default_plugins/plugins_description.xml)와 rosbag2 MCAP 플러그인이 필요합니다. 제어 노드와 분리한 두 터미널에서 같은 빈 도메인을 사용합니다. 아래 42는 예시입니다. 저장소 루트에서 먼저 RViz 2를 띄웁니다.
+![왼쪽은 상부 카메라의 첫 사진과 이미지 토픽, 오른쪽은 world에서 camera_top까지의 변환](img/bin_rviz2.png)
+
+**화면 없이 확인하려면** [Docker에서 사진 받기](../docker/README.md#ros-2로-시연-사진-한-장-받기)를 실행합니다. 서로 다른 컨테이너를 `--network none`으로 띄우면 도메인 번호를 맞춰도 연결되지 않습니다.
+
+**화면에서 확인하려면** ROS 2 Lyrical의 [RViz 2](https://github.com/ros2/rviz/blob/lyrical/rviz_default_plugins/plugins_description.xml)와 rosbag2 MCAP 플러그인이 필요합니다. 같은 데스크톱 환경에서 터미널 두 개를 열고 각각 `source /opt/ros/lyrical/setup.bash`를 실행합니다. 제어 노드와 분리한 빈 도메인을 사용합니다. 아래 42는 예시입니다. 저장소 루트에서 먼저 RViz 2를 띄웁니다.
 
 ```bash
 export ROS_DOMAIN_ID=42
@@ -77,7 +81,9 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 ```
 
 - **기대 화면**은 `Fixed Frame = world`, `Top camera`의 640×480 영상과 `Camera pose`의 `world → camera_top`입니다. 사진에는 6번의 상자와 7·8번의 빈 바닥이 보입니다. 한 시점뿐이므로 놓쳤으면 [재생 명령](https://github.com/ros2/rosbag2/blob/lyrical/ros2bag/ros2bag/verb/play.py)을 한 번 더 실행합니다. `/clock`이 들어 있어 `--clock`은 추가하지 않습니다.
-- **파일 검증**에서 `/camera/top/image_raw`, `/camera/top/camera_info`, `/tf`, `/clock`이 각각 1건이었습니다. rosbags와 mcap-ros2-support로 다시 읽었습니다. RGB 921,600바이트가 원본과 같고 [책상 마커로 추정한 변환](../scripts/pick_place.py)의 최대 재투영 오차는 0.386px입니다. 메시지 시각은 시뮬레이션 0초이고 MCAP 기록 시각은 촬영 UTC입니다. RViz 2 실구동은 미확인입니다.
+- **파일 검증**에서 `/camera/top/image_raw`, `/camera/top/camera_info`, `/tf`, `/clock`이 각각 1건이었습니다. rosbags와 mcap-ros2-support로 다시 읽었습니다. RGB 921,600바이트가 원본과 같고 [책상 마커로 추정한 변환](../scripts/pick_place.py)의 최대 재투영 오차는 0.386px입니다. 메시지 시각은 시뮬레이션 0초이고 MCAP 기록 시각은 촬영 UTC입니다.
+- **수신 검증**은 WSL의 `python-book-ros:lyrical`과 `robo-cleaner:lyrical`에서 각각 세 번 진행했습니다. `Reliable` 구독자가 매번 네 토픽을 받았고 이미지의 RGB 바이트, 시각과 좌표계가 일치했습니다. 별도의 첫 `Best Effort` 구독에서는 재생이 정상 종료됐지만 사진을 놓쳤습니다. 이 결과만으로 원인을 확정할 수 없습니다.
+- **화면 검증**은 교재 이미지의 일회용 컨테이너에 RViz 2 15.3.2와 Xvfb를 추가해 진행했습니다. 재생기와 RViz 2를 그 안에서 함께 실행했습니다. `use_sim_time=true`, 이미지 구독은 `Reliable`·`Volatile`·깊이 5였습니다. 위 캡처는 사진과 TF가 보이도록 창 크기와 시점을 조정한 모습입니다.
 - **웹과 맞출 기준**은 에피소드 ID와 시뮬레이션 시각입니다. 같은 시각의 사건은 순번으로 구분합니다. 앞으로 에피소드별 기록에 bag 경로와 시작 시각을 남기고 입력 사진과 해당 시각의 TF를 대조합니다. 이 샘플에는 명령, 판정 전용 `truth/*`, 관절, 종료 판정이 없습니다.
 
 ## 화면에서 확인할 네 가지 경우
