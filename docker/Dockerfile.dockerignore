@@ -10,6 +10,14 @@
 !ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv
 !models
 !src/robo_cleaner
+!src/run.py
+!tests/integration/qa_run.py
+!tests/integration/test_launcher.py
+!scripts/bin_capture.py
+!tests/integration/test_bin_capture.py
+!scripts/bin_guard.py
+!tests/integration/test_bin_safety.py
+!tests/integration/test_bin_observation.py
 !scripts/check_scene.py
 !scripts/check_reach.py
 !scripts/check_jaw_clearance.py

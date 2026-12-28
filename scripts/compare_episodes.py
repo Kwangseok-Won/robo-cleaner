@@ -39,6 +39,14 @@ def snapshot(stage, model, data):
     }
 
 
+def save_frames(directory, model, frames):
+    """Save the very model used to step these poses, including its marker textures."""
+    mj.mj_saveModel(model, str(directory / "model.mjb"))
+    with (directory / "frames.jsonl").open("x", encoding="utf-8", newline="\n") as f:
+        for frame in frames:
+            f.write(json.dumps(frame, allow_nan=False, separators=(",", ":")) + "\n")
+
+
 def results():
     path = Path("logs/results.csv")
     if not path.exists():

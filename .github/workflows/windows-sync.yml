@@ -4,6 +4,7 @@ on:
     paths:
       - scripts/sync_main.py
       - tests/test_sync_main.py
+      - pyproject.toml  # Includes pytest discovery settings shared with Linux.
       - .github/workflows/windows-sync.yml
       - .github/workflows/docker-release.yml
 
