@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8번 수납장 안착 비교 · Robo Cleaner</title>
+  <link rel="stylesheet" href="/compare.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#14324a"/>
+        <path d="M8 26h12m-6 0-3-11 11-6 5 9m-4 4 4-4 3 4" stroke="white" stroke-width="2.4"/>
+        <circle cx="11" cy="15" r="3.6" fill="#42e0bc"/>
+        <circle cx="22" cy="9" r="2.8" fill="#42e0bc"/>
+      </svg>
+      <strong>Robo Cleaner</strong>
+      <span class="crumb">에피소드 비교</span>
+      <span id="engine" class="mono" role="status">MuJoCo WASM</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <div>
+        <div class="eyebrow">SO-101 &nbsp; / &nbsp; T-07</div>
+        <h1>8번 수납장 안착 비교</h1>
+      </div>
+      <div class="tools">
+        <label><input id="path" type="checkbox" checked>상자 궤적</label>
+        <button id="reset" type="button">
+          <svg viewBox="0 0 24 24"><path d="M3 9V4m0 5h5m-5 0a9 9 0 1 1 1 8"/></svg>
+          시점 초기화
+        </button>
+      </div>
+    </div>
+    <section id="loading" role="status">두 에피소드와 SO-101 모델을 불러오는 중입니다.</section>
+    <div id="viewer" hidden>
+      <section id="panels" aria-label="시뮬레이션 비교"></section>
+      <section class="player" aria-label="동시 재생">
+        <div class="controls">
+          <button id="play" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4v16l13-8z"/></svg>
+            <span>재생</span>
+          </button>
+          <button id="start" type="button" title="처음으로" aria-label="처음으로">
+            <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg>
+          </button>
+          <span class="clock mono"><b id="time"></b> / <span id="end"></span> s</span>
+          <button id="failure" type="button">실패 시점</button>
+          <button id="finish" type="button">최종 판정</button>
+          <select id="rate" aria-label="재생 속도">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option><option value="2">2×</option>
+          </select>
+        </div>
+        <input type="range" min="0" step="0.001" id="seek" aria-label="시뮬레이션 시각(초)">
+        <div id="stages" aria-label="단계 시작으로 이동"></div>
+      </section>
+      <p class="guide">드래그로 회전하고 휠이나 두 손가락으로 확대합니다. 먼저 종료된 에피소드는 마지막 자세를 유지합니다.</p>
+      <div id="logs"></div>
+    </div>
+  </main>
+  <template id="panel">
+    <article>
+      <div class="card-title"><strong></strong><span class="episode mono"></span></div>
+      <div class="viewport">
+        <canvas></canvas>
+        <span class="target">8</span>
+        <span class="grip"></span>
+        <div class="stamp"><b></b><span class="mono"></span></div>
+      </div>
+      <div class="result">
+        <p></p>
+        <small></small>
+      </div>
+    </article>
+  </template>
+  <template id="log">
+    <details>
+      <summary></summary>
+      <ol></ol>
+    </details>
+  </template>
+  <script type="module" src="/compare.js"></script>
+</body>
+</html>

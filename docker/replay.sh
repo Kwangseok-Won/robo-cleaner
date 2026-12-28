@@ -5,10 +5,12 @@ cd /src
 
 mode=show
 demo=bin8
+config=bin8
 latest=false
 remap=()
 for option in "$@"; do
     case "$option" in
+        --compare) config=compare ;;
         --recheck) demo=recheck; remap=(-r /episode/overview:=/camera/top/image_raw) ;;
         --latest) latest=true ;;
         --headless) mode=headless ;;
@@ -16,6 +18,13 @@ for option in "$@"; do
         *) echo "Unsupported replay option: $option" >&2; exit 2 ;;
     esac
 done
+if [[ $config == compare ]]; then
+    if [[ $demo == recheck || $latest == true ]]; then
+        echo "--compare cannot be combined with --recheck or --latest." >&2
+        exit 2
+    fi
+    demo=compare
+fi
 if [[ $latest == true && $demo != recheck ]]; then
     echo "--latest requires --recheck." >&2
     exit 2
@@ -36,8 +45,11 @@ echo '{}' > "$HOME/.rviz2/persistent_settings"
 bag="docker/demo/${demo}.mcap"
 if [[ $latest == true ]]; then
     bag=$(python3 docker/recheck_bag.py /input/recheck /input/events.jsonl "$HOME/recheck")
+elif [[ $demo == compare ]]; then
+    # play_episode.py builds a temporary MCAP from the logged pair.
+    bag="$HOME/compare"
 fi
-rviz2 -d /src/docker/demo/bin8.rviz --ros-args "${remap[@]}" -p use_sim_time:=true &
+rviz2 -d "/src/docker/demo/$config.rviz" --ros-args "${remap[@]}" -p use_sim_time:=true &
 viewer=$!
 trap 'kill "$viewer" 2>/dev/null || true; wait "$viewer" 2>/dev/null || true' EXIT
 trap 'exit 130' INT TERM

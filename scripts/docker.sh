@@ -33,14 +33,27 @@ if [[ ${1:-} == replay ]]; then
     headless=false
     latest=false
     recheck=false
+    compare=false
     for option in "$@"; do
         case "$option" in
             --headless) headless=true ;;
             --recheck) recheck=true ;;
+            --compare) compare=true ;;
             --latest) latest=true ;;
-            *) echo "Usage: bash scripts/docker.sh replay [--recheck [--latest]] [--headless]" >&2; exit 2 ;;
+            *) echo "Usage: bash scripts/docker.sh replay [--compare | --recheck [--latest]] [--headless]" >&2; exit 2 ;;
         esac
     done
+    if [[ $compare == true ]]; then
+        if [[ $recheck == true || $latest == true ]]; then
+            echo "--compare cannot be combined with --recheck or --latest." >&2
+            exit 2
+        fi
+        if [[ ! -f results/compare/compare.json ]]; then
+            echo "Missing comparison. Run scripts/compare_episodes.py first." >&2
+            exit 1
+        fi
+        options+=(--mount "type=bind,src=$PWD/results/compare/compare.json,dst=/input/compare.json,readonly")
+    fi
     if [[ $latest == true ]]; then
         if [[ $recheck != true ]]; then
             echo "--latest requires --recheck." >&2

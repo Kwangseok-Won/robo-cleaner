@@ -79,7 +79,7 @@ ep-6,indeterminate,8.3,missing_samples,unknown,ros2
 uv run --locked pytest -q tests/unit/test_logger.py
 ```
 
-기존 50개에 한 시각에 세 번 촬영한 사건을 보존하는 테스트를 추가했습니다. Windows와 WSL Docker에서 사건 26개, 결과 23개, 경로 오류 2개 모두 `logging/logger.py`가 없어 가져오기 단계에서 실패합니다. 판정 서비스의 응답 유실·재전송은 [I-04](../tests.md#한-에피소드를-돌리기-전에), 성공과 실패를 한 번씩 실행해 실제 행 증가량을 확인하는 일은 [T-07](../requirements.md#테스트)에 남습니다.
+기존 50개에 한 시각에 세 번 촬영한 사건을 보존하는 테스트를 추가했습니다. 구현 전 Windows와 WSL Docker에서 사건 26개, 결과 23개, 경로 오류 2개 모두 `logging/logger.py`가 없어 가져오기 단계에서 실패했습니다. 이후 [코어의 I-04와 T-07](../tests.md#i-04와-t-07-판정-및-기록-검증)에서 판정 응답 유실과 재전송, 두 에피소드의 실제 CSV 행 증가량을 별도로 확인했습니다. ROS 2 서비스 통신은 아직 검증하지 않았습니다.
 
 ## 설정값
 

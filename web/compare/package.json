@@ -1,0 +1,10 @@
+{
+  "name": "robo-cleaner-compare",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node verify.mjs" },
+  "dependencies": {
+    "@mujoco/mujoco": "4.1.0",
+    "three": "0.180.0"
+  }
+}

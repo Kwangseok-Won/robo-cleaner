@@ -8,7 +8,9 @@ import sys
 import time
 
 import rclpy
+from compare_bag import Comparison
 from recheck_bag import DISPLAY_INTERVAL_S, check_trace
+from rosbag2_interfaces.srv import Resume
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
@@ -16,6 +18,8 @@ from visualization_msgs.msg import MarkerArray
 viewer = int(sys.argv[1])
 verify = sys.argv[2] == "verify"
 recheck = sys.argv[3] == "recheck"
+comparison = Comparison("/input/compare.json") if sys.argv[3] == "compare" else None
+bag_path = comparison.build(sys.argv[4]) if comparison else sys.argv[4]
 camera = "/camera/top/image_raw" if recheck else "/episode/overview"
 expected = (
     ["SCAN", "SELECT", "SCAN", "SELECT", "SCAN", "STOP"]
@@ -57,6 +61,9 @@ def image(message):
 
 
 def marker_array(message):
+    if comparison:
+        markers.append(message)
+        return
     if any(m.text for m in message.markers):
         markers.append(message.markers[0].header.stamp)
         if recheck:
@@ -64,6 +71,12 @@ def marker_array(message):
 
 
 def complete():
+    if comparison:
+        return (
+            len(results) >= len(comparison.results)
+            and len(events) >= len(comparison.events)
+            and (not verify or len(markers) >= len(comparison.markers))
+        )
     if not results or len(events) < len(expected):
         return False
     if not verify:
@@ -73,6 +86,15 @@ def complete():
 
 def stage(message):
     event = json.loads(message.data)
+    if comparison:
+        events.append(event)
+        print(
+            f"{event['episode_id'][:8]} {event['sim_time_s']:5.3f}s "
+            f"{event['stage']} {event['event']}",
+            event.get("outcome", ""),
+            event["reason"],
+        )
+        return
     if not events:
         print("Episode", event["episode_id"])
     events.append(event)
@@ -96,30 +118,53 @@ def check_viewer():
         sys.exit("RViz closed before playback finished.")
 
 
+def resume_when_ready(node, player, topics, subscriptions):
+    """A fixed delay can lose every event at t=0 under heavy rendering load."""
+    resume = node.create_client(Resume, "/rosbag2_player/resume")
+    deadline = time.monotonic() + 20
+    while not (
+        resume.service_is_ready()
+        and all(node.count_publishers(t) for t in (*topics, "/clock"))
+        and all(sub.get_publisher_count() for sub in subscriptions)
+    ):
+        check_viewer()
+        if player.poll() is not None or time.monotonic() > deadline:
+            sys.exit("Player did not match all replay subscriptions before start.")
+        rclpy.spin_once(node, timeout_sec=0.1)
+    future = resume.call_async(Resume.Request())
+    rclpy.spin_until_future_complete(node, future, timeout_sec=5)
+    if not future.done() or future.result() is None:
+        sys.exit("No response from the rosbag2 resume service.")
+
+
 with rclpy.init():
     node = rclpy.create_node("replay_check")
-    node.create_subscription(String, "/episode/stage", stage, 32)
-    node.create_subscription(
-        String, "/episode/result", lambda m: results.append(json.loads(m.data)), 1
+    stage_sub = node.create_subscription(String, "/episode/stage", stage, 32)
+    result_sub = node.create_subscription(
+        String, "/episode/result", lambda m: results.append(json.loads(m.data)), 2
     )
+    subscriptions = [stage_sub, result_sub]
     deadline = time.monotonic() + 30
-    while not all(node.count_subscribers(t) for t in (camera, "/episode/markers")):
+    topics = ["/episode/markers"] if comparison else [camera, "/episode/markers"]
+    while not all(node.count_subscribers(t) for t in topics):
         check_viewer()
         if time.monotonic() > deadline:
-            sys.exit("RViz did not subscribe to both the image and markers.")
+            sys.exit(f"RViz did not subscribe to {topics}.")
         rclpy.spin_once(node, timeout_sec=0.1)
 
     # Count the viewer's subscriptions before adding our own.
     if verify:
-        node.create_subscription(Image, camera, image, 32)
-        node.create_subscription(MarkerArray, "/episode/markers", marker_array, 32)
+        if not comparison:
+            subscriptions.append(node.create_subscription(Image, camera, image, 32))
+        subscriptions.append(
+            node.create_subscription(MarkerArray, "/episode/markers", marker_array, 32)
+        )
     args = [
         "ros2",
         "bag",
         "play",
-        sys.argv[4],
-        "--delay",
-        "1",
+        bag_path,
+        "--start-paused",
         "--wait-for-all-acked",
         "8000",
         "--progress-bar-update-rate",
@@ -131,6 +176,7 @@ with rclpy.init():
         args.extend(["--rate", "0.5"])
     player = subprocess.Popen(args)
     try:
+        resume_when_ready(node, player, topics, subscriptions)
         while player.poll() is None:
             check_viewer()
             rclpy.spin_once(node, timeout_sec=0.1)
@@ -144,6 +190,17 @@ with rclpy.init():
             player.terminate()
             player.wait(timeout=5)
 
+    if comparison:
+        if events != comparison.events or results != comparison.results:
+            sys.exit("Comparison events or results differ from the paired log.")
+        if verify and markers != comparison.markers:
+            sys.exit("Missing, out-of-order or inconsistent paired marker frames.")
+        check_viewer()
+        print(
+            f"PASS RViz 2 replay (bin 8 comparison, {len(events)} events, "
+            f"{len(results)} results, {len(comparison.markers)} frames)"
+        )
+        sys.exit(0)
     if [e["stage"] for e in events] != expected or len(results) != 1:
         sys.exit("Missing or out-of-order episode events.")
     result = results[0]

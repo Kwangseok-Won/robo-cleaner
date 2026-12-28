@@ -1,6 +1,6 @@
 # 수납장 2개와 3개에서 빈 곳 고르기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.5 · 관련 R-02, R-03, R-05, R-06
 
 **6번에는 이미 상자가 있습니다.** SO-101이 단안 카메라 사진 한 장에서 빈 수납장 7번과 8번을 찾았습니다. 탑에 더 가까운 8번을 골라 맨 위 상자만 옮겼습니다.
 
@@ -59,7 +59,7 @@ uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out 
 
 - `--occupied 6`은 사진을 찍기 전에 6번에 무표식 상자를 넣습니다. [인식과 제어](../scripts/multi_bin.py)는 어디에 상자를 넣었는지 전달받지 않습니다.
 - `--tower`를 빼면 상판에서 집습니다. `--swap`은 6번과 7번의 위치를 맞바꿉니다. 기본 마커는 AprilTag입니다.
-- `--out`을 생략하면 사진과 실행 기록을 파일로 남기지 않습니다.
+- `--out`은 사진과 에피소드별 JSON을 저장할 폴더입니다. 생략해도 명령줄로 실행하면 공통 로거에 사건과 판정 결과를 기록합니다. Python에서 `multi_bin.run()`을 직접 부를 때는 `log=True`로 공통 기록을 켭니다.
 
 ## 에피소드별 기록
 
@@ -81,7 +81,27 @@ uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 7 8 --tower --
 - `photos.top`은 집기 전 입력, `photos.settled`는 안착 후 사진입니다. 각 사진에는 `--out` 기준 상대 경로(`path`), 촬영 시각(`captured_at`, UTC), 시뮬레이션 시각(`sim_time_s`, 초)이 있습니다. 저장한 사진이 없으면 해당 값은 `null`입니다.
 - 이전 버전이 출력 폴더 바로 아래에 남긴 `top.png`와 `settled.png`는 `legacy-*` 폴더로 옮겨 보존합니다.
 
-위 JSON은 기본 수납장 실험의 기록입니다. [재촬영 실험](#집기-전-세-번-촬영하기)은 별도로 공통 사건 기록을 남깁니다. 집기 전에 정지한 이번 실험에서는 결과 판정기를 호출하지 않아 `logs/results.csv`에 행을 추가하지 않습니다.
+**공통 기록** · [기록 처리](../scripts/bin_record.py)는 같은 `episode_id`로 수납장 선택, 단계 시작, 정지 사유와 판정을 `logs/events.jsonl`에 남깁니다. 집게를 닫기 시작할 때 `attempt`를 0에서 1로 올립니다. 판정이 끝나면 `logs/results.csv`에서 같은 ID의 결과를 한 행 찾을 수 있습니다.
+
+| 어떤 상황인가 | 사건에서 볼 것 | 결과 CSV |
+| --- | --- | --- |
+| 8번에 안착 | `SELECT` → 대기부터 `settle`까지 → `FINISH` | `success` 한 행 |
+| 판정 요청이 두 번 연속 거절됨 | `FINISH`의 `error`에 `judge_unavailable`과 `r06=failure`를 기록하고 `ERROR`로 종료 | 결과 없음 |
+| 판정에 필요한 표본이 빠짐 | `FINISH`에 `missing_samples`를 남기고 `ERROR`로 종료 | `indeterminate` 한 행 |
+| 운반 중 상자를 놓침 | `carry`의 `stopped`에 `Lost grip at carry`를 남긴 뒤 `FINISH` | `failure` 한 행 |
+| 집기 전에 빈 곳을 확인하지 못함 | `SELECT`에서 `stopped`, 시도 0회 | 판정을 요청하지 않아 결과 없음 |
+
+`episode.json`의 `STOP`만 보고 운반 실패 여부를 정할 수 없습니다. [재촬영 실험](#집기-전-세-번-촬영하기)도 집기 전에 멈춰 사건 여섯 건만 남깁니다.
+
+### 8번 안착과 운반 실패 재생
+
+```bash
+uv run --locked python scripts/compare_episodes.py
+```
+
+두 번 모두 6번에만 미리 상자를 두고 탑에서 집습니다. 두 번째에만 운반 중 집게를 일찍 열어 실패를 재현합니다. 첫 실행에서 8.300초에 8번 안착, 두 번째 실행에서 5.350초에 운반 중 접촉 상실을 확인했습니다. [판정과 기록 테스트](tests.md#i-04와-t-07-판정-및-기록-검증)는 두 결과의 ID와 행 수를 확인합니다.
+
+[비교 실험](../scripts/compare_episodes.py)은 `results/compare/`에 사진과 에피소드별 JSON 외에 `compare.json`과 `model.mjb`를 만듭니다. 이 두 파일은 다시 실행하면 새 에피소드 쌍으로 교체됩니다. [웹과 RViz 2에서 같은 두 실행을 비교](review.md#8번-안착과-운반-실패-비교하기)하려면 두 화면을 열기 전에 실험을 한 번만 실행하세요.
 
 ## MuJoCo 결과
 

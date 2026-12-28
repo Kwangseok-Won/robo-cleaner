@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.15 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.16 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -20,7 +20,7 @@
 | 상태 머신 `task` | 판단 | `decision/fsm.py` | `next_state` | 예정 |
 | 이동·그리퍼 `arm` | 행동 | `control/arm.py` | `plan`, `control` | 예정 |
 | 안전 감시 | 안전 | `safety/safety.py` | `in_workspace`, `watchdog` | 예정 |
-| 판정 `episode_judge` | 기록 | `logging/episode_judge.py` | `observe`, `finish` | 예정 |
+| 판정 `episode_judge` | 기록 | `logging/episode_judge.py` | `observe`, `finish` | 예정. 수납장 실험에서는 [동작 판정](../scripts/bin_motion.py)과 [기록 처리](../scripts/bin_record.py)를 사용 |
 | 공통 로거 `logger` | 기록 | [`logging/logger.py`](../src/robo_cleaner/logging/logger.py) | `write_event`, `write_result` | 있음. [승인 명세](spec/logger.md) · [U-09](../tests/unit/test_logger.py) |
 | 시뮬레이터 `simulator`<br />(카메라와 관절 센서 포함) | 연결 | [`io/sim.py`](../src/robo_cleaner/io/sim.py) | `load_spec`, `load_model`<br />`reset`, `advance`, `capture` | 있음<br />예정 |
 
@@ -39,6 +39,8 @@
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
 | [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
+| [수납장 판정과 기록](tests.md#i-04와-t-07-판정-및-기록-검증) | [bin_record.py](../scripts/bin_record.py), [compare_episodes.py](../scripts/compare_episodes.py) | 있음. 동작 단계와 정지 사유를 기록하고 종료 요청 재전송, 판정 결과의 누락·중복을 확인 |
+| [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 한 상자와 한 수납장을 마커로 찾아 운반 |
 | 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
@@ -51,8 +53,8 @@
 | 단위 테스트 U | `tests/unit/` | [일부 있음](tests.md#단위-테스트). [공통 로거 테스트](../tests/unit/test_logger.py)는 코드보다 먼저 에이전트가 작성 |
 | 이전 판정 테스트 호환 | [tests/legacy/judge.py](../tests/legacy/judge.py) | [기존 단위 테스트](../tests/unit/test_judge.py) 전용. 실행 패키지와 현재 판정 흐름에서 제외 |
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
-| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. 작업용 모듈의 I 번호 테스트는 예정 |
-| 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. QA가 12일차에 씀 |
+| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인 |
+| 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차 준비 중 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | Git에서 제외. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
 
@@ -103,7 +105,7 @@
 | 상자나 빈자리를 잘못 찾습니다 | 감지 | [multi_bin.py](../scripts/multi_bin.py)의 `sense` → 설정의 `[pick_place]`, `[multi_bin]` → [카메라 실험](vision.md) |
 | 상태의 순서가 이상합니다 | 판단, 기록 | `logs/events.jsonl`에서 같은 `episode_id`의 사건 순번 `seq`를 확인합니다. [재촬영 기록](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)의 `observations[].seq`는 촬영 순번 `capture_seq`와, `observations[].target`은 목적지 `bin_id`와 대조합니다. |
 | 엉뚱하게 움직입니다 | 행동 | `control/arm.py` → 설정의 `posture_rad`, `[control]` |
-| 수납 결과가 예상과 다릅니다 | 기록 | [bin_motion.py](../scripts/bin_motion.py)와 [수납 기준](requirements.md#빈-수납장-선택). 통합 판정은 `logging/episode_judge.py`에서 담당할 예정입니다. |
+| 수납 결과가 예상과 다릅니다 | 기록 | [수납 기준](requirements.md#빈-수납장-선택)과 [동작 판정](../scripts/bin_motion.py)을 봅니다. 같은 ID의 `logs/events.jsonl` 마지막 사건과 `logs/results.csv`의 행이 다르면 [종료 요청 처리](../scripts/bin_record.py)를 확인합니다. |
 | 속도, 거리, 시간을 바꾸고 싶습니다 | | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)과 그 줄에 적힌 문서.<br />코드는 고치지 않습니다 |
 | 로봇의 치수나 관절이 다릅니다 | | [`models/robotstudio_so101/so101.xml`](../models/robotstudio_so101/so101.xml) |
 | 탁자 크기를 바꾸고 싶습니다 | | [table.xml](../scenes/table.xml)의 중심과 반크기를 [계산식](scene.md#공통-탁자)에 맞춥니다. |
@@ -135,4 +137,4 @@
 - `arm`은 경로를 계산할 때, `perception`은 보정할 때와 팔이 가린 곳을 계산할 때 팔의 치수와 모양을 씁니다. 둘 다 [모델에서 읽기로](architecture.md#시뮬레이션과-시간) 했습니다. `mujoco`를 `io/`에서만 쓰려면 `io/sim.py`가 이 값을 읽어 넘겨야 합니다. 세 모듈의 명세에서 정합니다.
 - 카메라 보정은 에피소드와 따로 한 번 실행합니다. 팔을 16가지 자세로 움직이고 사진과 함께 관절각을 읽어야 하므로 감지 층 혼자서는 할 수 없습니다. 실행하는 명령, 팔을 움직이는 방법, 책상 마커의 좌표를 저장할 파일은 `perception.py`, `arm.py`, `sim.py`의 명세에서 함께 정합니다.
 - ROS 2 노드를 둘 폴더는 [W07](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 정합니다. 교안 9쪽은 실물 로봇 저장소가 여러 프로그램을 함께 띄우는 launch 파일을 `launch/`에, 모터와 센서의 드라이버를 `hardware/`에 둔다고 적습니다.
-- 교안은 `results/`에 무엇을 둘지 적지 않았습니다. 지금은 [실물 카메라로 찍은 사진](camera.md#어떻게-확인하나)과 재촬영 실험 기록(기본 `results/recheck/`)을 둡니다. [공통 로거](spec/logger.md)는 실행 위치의 `logs/`에 기록합니다. 집기 전에 멈춘 재촬영 실험은 사건만 남기고, 판정기를 연결한 뒤 [T-07](tests.md#요구사항별로-남은-테스트)에서 실제 결과 행을 검사합니다.
+- 교안은 `results/`에 무엇을 둘지 적지 않았습니다. 지금은 [실물 카메라로 찍은 사진](camera.md#어떻게-확인하나), 재촬영 기록(`results/recheck/`), 두 에피소드의 사진·자세 표본과 재생 모델(`results/compare/`)을 둡니다. 실제 좌표를 담은 자세 표본은 사후 재생에만 씁니다. [공통 로거](spec/logger.md)는 실행 위치의 `logs/`에 기록합니다. 집기 전 정지는 사건만, 판정이 끝난 운반은 사건과 결과 한 행을 남깁니다.

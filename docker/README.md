@@ -82,6 +82,24 @@ cd robo-cleaner-v1
 bash scripts/docker.sh check
 ```
 
+## WSL에서 8번 안착과 운반 실패 비교하기
+
+[시연 브랜치](../docs/review.md#한-번-준비하기)에서 WSL Ubuntu 터미널을 열고 저장소 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh uv run --locked python scripts/compare_episodes.py
+bash scripts/docker.sh replay --compare
+```
+
+이미 [웹 비교](../docs/review.md#8번-안착과-운반-실패-비교하기)용으로 두 에피소드를 만들었다면 두 번째 명령은 생략합니다. 다시 실행하면 새 ID 두 개로 판정하고 비교할 자료도 바뀝니다. 재생만 반복하면 기록은 그대로입니다.
+
+[RViz 2 비교 화면](../docs/img/compare_rviz.png)에서 왼쪽은 8번 안착, 오른쪽은 운반 중 놓침입니다. 0.5배속으로 재생합니다. 터미널에서 스페이스바로 일시 정지하거나 재개합니다. 5.350초에 오른쪽은 집게의 한쪽 턱만 닿아 `JAWS-1/2`에서 멈춥니다. 왼쪽은 8.300초까지 재생하며, 상자를 놓은 뒤에는 `JAWS-0/2`입니다. 마지막에 RViz 창을 닫습니다.
+
+- 화면 없이 검사하려면 `bash scripts/docker.sh replay --compare --headless`를 실행합니다. `PASS RViz 2 replay (bin 8 comparison, 27 events, 2 results, 179 frames)`를 확인합니다.
+- [재생기](compare_bag.py)는 `results/compare/compare.json`만 읽기 전용으로 연결하고 컨테이너 안에 임시 MCAP을 만듭니다. `/episode/stage`와 `/episode/result`는 로거의 사건과 결과입니다. `/episode/markers`는 실제 관절·손끝·상자 위치와 사진에서 추정한 수납장 위치를 두 화면으로 나눠 표시합니다. 양쪽을 벌려 놓은 거리는 시각화에만 적용됩니다.
+- [재생 검사](play_episode.py)는 RViz 구독과 재생기 연결을 확인한 뒤 재생을 시작합니다. 수신한 사건과 결과를 원본과 대조합니다. 화면 없는 검사에서는 시각과 자세를 포함한 마커 배열도 전부 대조합니다. `--compare`는 아래의 `--recheck`, `--latest`와 따로 씁니다.
+
 ## WSL에서 한 에피소드 재생하기
 
 [WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)를 사용할 수 있는 **Ubuntu 터미널**에서 실행합니다. 저장소에 [MCAP](demo/bin8.mcap)과 [RViz 2 설정](demo/bin8.rviz)이 있어야 합니다. 처음에는 이 저장소의 코드로 이미지를 빌드하세요. 이 기능을 추가하기 전의 배포 이미지에는 재생 자료가 없습니다.

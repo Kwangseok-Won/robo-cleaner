@@ -18,6 +18,9 @@
 !scripts/pick_by_camera.py
 !scripts/pick_place.py
 !scripts/multi_bin.py
+!scripts/bin_record.py
+!scripts/compare_episodes.py
+!tests/integration/test_bin_judgement.py
 !scripts/bin_recheck.py
 !tests/integration/test_bin_recheck.py
 !scripts/bin_motion.py
@@ -56,6 +59,8 @@
 !docker/demo/bin8.mcap
 !docker/demo/recheck.mcap
 !docker/demo/bin8.rviz
+!docker/demo/compare.rviz
+!docker/compare_bag.py
 !docker/replay.sh
 !docker/play_episode.py
 !docker/recheck_bag.py
