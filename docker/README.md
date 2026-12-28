@@ -184,6 +184,28 @@ exit
 bash scripts/docker.sh uv run --locked python scripts/check_scene.py
 ```
 
+### ROS 2로 시연 사진 한 장 받기
+
+[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. 단일 사진용 `docs/demo/bin_top.mcap`은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)에서 시연 브랜치를 확인하세요.
+
+`scripts/docker.sh`는 호출할 때마다 네트워크가 분리된 컨테이너를 만듭니다. 같은 컨테이너에서 먼저 이미지 구독자를 시작하고 재생합니다.
+
+```bash
+bash scripts/docker.sh bash -c '
+set -e
+export ROS_DOMAIN_ID=42
+ros2 bag info docs/demo/bin_top.mcap
+ros2 topic echo /camera/top/image_raw sensor_msgs/msg/Image --qos-reliability reliable --field header --once --timeout 15 &
+listener=$!
+ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
+wait "$listener"
+'
+```
+
+`Messages: 4`와 수신한 헤더의 `frame_id: camera_top`을 확인합니다. 첫 사진만 있으므로 시뮬레이션 시각과 기록 길이는 0초입니다. 재생 명령이 정상 종료되어도 구독자가 사진을 놓칠 수 있습니다.
+
+이 프로젝트의 `robo-cleaner:lyrical`과 교재 실습용 `python-book-ros:lyrical`에서 수신을 확인했습니다. 교재 이미지로 이미 셸을 열었다면 시연 저장소 루트에서 위 명령 중 `set -e` 다음 줄부터 `wait "$listener"`까지 실행합니다. 한 에피소드 전체는 프로젝트 이미지의 [RViz 2 재생](#wsl에서-한-에피소드-재생하기)을 사용합니다.
+
 ## 4. 업데이트와 오프라인 전달
 
 코드와 모델의 변경은 다음 실행에 반영됩니다. uv 환경이나 Docker 설정을 바꾼 뒤에는 인터넷에 연결해 `bash scripts/docker.sh build`로 다시 빌드합니다. 실행 중에는 uv 자동 동기화와 네트워크를 끕니다.
