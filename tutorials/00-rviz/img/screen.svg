@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" role="img" aria-label="왼쪽 위에 RViz2의 창, 그 아래에 터미널 1, 오른쪽에 터미널 2, 3, 4">
+  <style>
+    text { font: 600 17px system-ui, "Noto Sans KR", sans-serif; text-anchor: middle }
+    .small { font-size: 14px; font-weight: 400 }
+  </style>
+  <rect width="640" height="380" rx="10" fill="#d5e3e0"/>
+  <g stroke="#4a626c">
+    <rect x="12" y="12" width="396" height="236" rx="6" fill="#303030"/>
+    <rect x="12" y="258" width="396" height="110" rx="6" fill="#ffffff"/>
+    <rect x="418" y="12" width="210" height="112" rx="6" fill="#ffffff"/>
+    <rect x="418" y="134" width="210" height="112" rx="6" fill="#ffffff"/>
+    <rect x="418" y="256" width="210" height="112" rx="6" fill="#ffffff"/>
+  </g>
+  <g fill="#ffffff">
+    <text x="210" y="126">RViz2의 창</text>
+    <text x="210" y="150" class="small">1200 × 700</text>
+  </g>
+  <g fill="#192f38">
+    <text x="210" y="309">터미널 1</text>
+    <text x="210" y="332" class="small">RViz2를 실행한 곳. 낮고 넓게</text>
+    <text x="523" y="74">터미널 2</text>
+    <text x="523" y="196">터미널 3</text>
+    <text x="523" y="318">터미널 4</text>
+  </g>
+</svg>
