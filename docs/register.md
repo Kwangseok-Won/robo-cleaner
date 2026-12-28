@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-11일차 준비 · 상태 작성 · v0.42
+11일차 준비 · 상태 작성 · v0.43
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -18,7 +18,7 @@
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.11 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.21 | [requirements.md](requirements.md) | R-01–R-07 |
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.27 | [tests.md](tests.md) | R-01–R-07 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.31 | [wbs.md](wbs.md) | R-01–R-07 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.32 | [wbs.md](wbs.md) | R-01–R-07 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.6 | [plan.md](plan.md) | R-01–R-07 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.4 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.png) | R-01–R-07 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.22 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-01, R-02, R-05, R-07 |
@@ -49,8 +49,8 @@
 | 없음 | 단색 상자 두 개 쌓기 | Box Stacking | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [stack_boxes.md](stack_boxes.md), [실험](../scripts/stack_boxes.py), [영상](img/stack_boxes.mp4), [마커](../static/stack_markers.pdf) | R-02, R-03, R-05 |
 | 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [sensor_installation.md](sensor_installation.md), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
 | 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.11 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg) | R-05 |
-| 미정 | 통합과 데모 준비 | Integration and Demo | 미정 | 개발·시뮬레이션 | QA | 작성 | v0.3 | [integration.md](integration.md), [영상](img/bin_demo.mp4) | R-02, R-03, R-05, R-06(설계) |
-| 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.2 | [monitoring.md](monitoring.md), [단계별 표](demo/bin_stages.csv), [MCAP](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz) | R-06(설계) |
+| 미정 | 통합과 데모 준비 | Integration and Demo | 미정 | 개발·시뮬레이션 | QA | 작성 | v0.4 | [integration.md](integration.md), [영상](img/bin_demo.mp4) | R-02, R-03, R-05, R-06(설계) |
+| 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.3 | [monitoring.md](monitoring.md), [단계별 표](demo/bin_stages.csv), [MCAP](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06(설계) |
 | 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.1 | [review.md](review.md) | R-02, R-03, R-05 |
 
 일차별 변경과 확인하지 못한 항목은 [개발 기록](dev_log.md)에 남겼습니다.
