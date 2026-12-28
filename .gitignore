@@ -19,3 +19,6 @@ results/*
 
 # Model files that earlier versions fetched. The arm is now in models/.
 .menagerie/
+
+# Local replay viewer dependencies
+web/compare/node_modules/

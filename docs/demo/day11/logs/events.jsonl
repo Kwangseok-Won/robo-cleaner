@@ -1,0 +1,15 @@
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":1,"sim_time_s":0.0,"capture_seq":1,"stage":"SELECT","event":"selected","bin_id":8,"target":"box","attempt":0,"reason":"","empty":[7,8],"bins":{"6":[0.06974224897643114,-0.17048373469914066],"7":[0.06974435102541815,0.1704850965627275],"8":[0.21372289818927137,0.0831354064398678]},"photo":"b0bc36b2-3337-4af7-8ae1-baeae0d89994/top.png"}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":2,"sim_time_s":0.0,"capture_seq":1,"stage":"standby","event":"started","bin_id":8,"target":"box","attempt":0,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":3,"sim_time_s":0.005,"capture_seq":1,"stage":"unfold","event":"started","bin_id":8,"target":"box","attempt":0,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":4,"sim_time_s":1.505,"capture_seq":1,"stage":"prepare","event":"started","bin_id":8,"target":"box","attempt":0,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":5,"sim_time_s":2.505,"capture_seq":1,"stage":"approach","event":"started","bin_id":8,"target":"box","attempt":0,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":6,"sim_time_s":3.505,"capture_seq":1,"stage":"descend","event":"started","bin_id":8,"target":"box","attempt":0,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":7,"sim_time_s":4.105,"capture_seq":1,"stage":"close","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":8,"sim_time_s":4.505,"capture_seq":1,"stage":"hold","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":9,"sim_time_s":4.605,"capture_seq":1,"stage":"lift","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":10,"sim_time_s":5.205,"capture_seq":1,"stage":"carry","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":11,"sim_time_s":6.405,"capture_seq":1,"stage":"lower","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":12,"sim_time_s":7.005,"capture_seq":1,"stage":"release","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":13,"sim_time_s":7.305,"capture_seq":1,"stage":"retreat","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":14,"sim_time_s":7.805,"capture_seq":1,"stage":"settle","event":"started","bin_id":8,"target":"box","attempt":1,"reason":""}
+{"episode_id":"b0bc36b2-3337-4af7-8ae1-baeae0d89994","seq":15,"sim_time_s":8.3,"capture_seq":1,"stage":"FINISH","event":"judged","bin_id":8,"target":"box","attempt":1,"reason":"","outcome":"success","safety":"clear","requests":1}

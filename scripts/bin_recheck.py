@@ -1,6 +1,8 @@
 """Remove evidence in one stationary episode and reconsider before grasping."""
 
 import argparse
+import hashlib
+from itertools import count
 from pathlib import Path
 
 import mujoco as mj
@@ -9,12 +11,16 @@ import numpy as np
 import pick_place as pick
 from pick_poc import Workspace
 
+from robo_cleaner.logging import logger
+
 
 def observe(image, tag, area, previous):
     """Decide from this exposure only. The previous choice labels a reroute."""
     scan = {"ids": [], "empty": None, "bins": {}, "target": None}
     try:
-        scan["ids"] = sorted(pick.find_markers(image, pick.TAGS[tag], unique=True))
+        camera, found = pick.calibrate_frame(image, tag, (), bins.RIM)
+        scan["ids"] = sorted(found)
+        scan["camera"] = camera.tolist()
         seen = bins.sense(image, tag, bins.BIN_IDS, tower=True)
         scan["empty"] = list(seen.empty)
         scan["bins"] = {str(k): v.tolist() for k, v in seen.bins.items()}
@@ -25,10 +31,55 @@ def observe(image, tag, area, previous):
     return dict(scan, decision="REROUTE" if changed else "SELECT", target=target)
 
 
+def log_capture(record, scan, tag, image, sequence):
+    """Emit transitions in observation order, even when the clock is stopped."""
+    photo = record.photos[scan["photo"]]
+    shared = {
+        "episode_id": record.directory.name,
+        "event": "transition",
+        "attempt": 0,
+        "capture_seq": scan["seq"],
+        "photo": photo["path"],
+        "captured_at": photo["captured_at"],
+        "sim_time_s": photo["sim_time_s"],
+        "rgb_sha256": hashlib.sha256(image.tobytes()).hexdigest(),
+        "tag": tag,
+        "ids": scan["ids"],
+        "empty": scan["empty"],
+        "bins": scan["bins"],
+        "camera": scan.get("camera"),
+        "target": "box" if scan["empty"] is not None else None,
+    }
+
+    def transition(row, stage, destination, *, reason="", bin_id=None):
+        logger.write_event(
+            dict(
+                shared,
+                seq=next(sequence),
+                row=row,
+                stage=stage,
+                next_stage=destination,
+                reason=reason,
+                bin_id=bin_id,
+            )
+        )
+
+    if scan["empty"] is None:
+        transition(14, "SCAN", "STOP", reason=scan["reason"])
+    else:
+        transition(1, "SCAN", "SELECT")
+        if scan["target"] is not None:
+            transition(10, "SELECT", "SCAN", bin_id=scan["target"])
+            return
+        transition(15, "SELECT", "STOP", reason=scan["reason"])
+    transition(22, "STOP", "FINISH", reason=scan["reason"])
+
+
 def run(tag, out):
     """One model, one standby state, three independently rendered RGB frames."""
     record = bins.Episode(out)
     scans = []
+    sequence = count(1)
     try:
         model = bins.build(tag, bins.BIN_IDS, tower=True, swap=False, occupied=(6,))
         data = bins.start(model)
@@ -48,6 +99,7 @@ def run(tag, out):
                 scan = observe(image, tag, area, previous)
                 scans.append(dict(scan, seq=len(scans) + 1, photo=name))
                 np.testing.assert_array_equal(data.qpos, initial)
+                log_capture(record, scans[-1], tag, image, sequence)
                 if scan["decision"] == "STOP":
                     return record.publish(
                         "STOP", reason=scan["reason"], observations=scans

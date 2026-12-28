@@ -1,0 +1,138 @@
+"""I-04 and T-07. Drive the real motion and judge, isolate only delivery faults."""
+
+import csv
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from robo_cleaner.config import ROOT
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    reason="Requires a MuJoCo rendering backend",
+)
+
+
+@pytest.fixture
+def experiment(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import compare_episodes
+
+    return compare_episodes
+
+
+def rows():
+    path = Path("logs/results.csv")
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def events():
+    return [
+        json.loads(line)
+        for line in Path("logs/events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+
+
+def test_t07_two_real_episodes(experiment):
+    from robo_cleaner.logging import logger
+
+    logger.write_result(
+        {
+            "episode_id": "old",
+            "outcome": "success",
+            "elapsed_s": 1,
+            "reason": "",
+            "safety": "clear",
+            "environment": "core",
+        }
+    )
+    before = rows()
+    root = Path("results/compare")
+    experiment.generate(root)
+    pair = json.loads((root / "compare.json").read_text(encoding="utf-8"))["episodes"]
+    assert len(pair) == 2 and (root / "model.mjb").stat().st_size > 0
+    assert rows()[: len(before)] == before
+    added = rows()[len(before) :]
+    assert [row["outcome"] for row in added] == ["success", "failure"]
+    assert [row["reason"] for row in added] == ["", "Lost grip at carry"]
+    assert len({row["episode_id"] for row in rows()}) == 3
+    for row, run in zip(added, pair, strict=True):
+        identity = row["episode_id"]
+        assert all(str(run[key]) == value for key, value in row.items())
+        assert row["safety"] == "clear" and row["environment"] == "core"
+        log = [e for e in events() if e["episode_id"] == identity]
+        assert run["events"] == log
+        assert [e["seq"] for e in log] == list(range(1, len(log) + 1))
+        assert log[0]["bin_id"] == 8 and log[0]["empty"] == [7, 8]
+        assert log[-1]["stage"] == "FINISH" and log[-1]["outcome"] == row["outcome"]
+        assert log[-1]["attempt"] == 1 and log[-1]["reason"] == row["reason"]
+        assert run["frames"][-1]["t"] == float(row["elapsed_s"])
+        assert all(len(frame["qpos"]) == 27 for frame in run["frames"])
+        photo = json.loads((root / identity / "episode.json").read_text("utf-8"))
+        assert photo["episode_id"] == identity
+        assert (root / log[0]["photo"]).exists()
+    assert pair[0]["metrics"]["target"] == 8 and pair[0]["metrics"]["settle_steps"]
+    assert pair[0]["frames"][-1]["stage"] == "settle"
+    assert pair[1]["frames"][-1]["stage"] == "carry"
+    assert pair[1]["metrics"] is None
+
+
+@pytest.mark.parametrize("fault", ["refused", "lost", "twice", "gap"])
+def test_i04_finish_and_delivery(experiment, monkeypatch, fault):
+    from bin_record import BinRecord
+
+    requests = []
+    deliver = BinRecord.deliver
+    observe = BinRecord.observe
+
+    def send(self, request):
+        requests.append(request)
+        if fault == "twice" or (fault == "refused" and len(requests) == 1):
+            return False
+        accepted = deliver(self, request)
+        if fault == "lost" and len(requests) == 1:
+            assert len(rows()) == 1
+            raise TimeoutError
+        return accepted
+
+    def drop_one(self, stage, model, data):
+        if round(data.time / model.opt.timestep) != 10:
+            observe(self, stage, model, data)
+
+    monkeypatch.setattr(BinRecord, "deliver", send)
+    if fault == "gap":
+        monkeypatch.setattr(BinRecord, "observe", drop_one)
+    experiment.bins.run(tower=True, occupied=(6,), log=True)
+    assert len(requests) == (1 if fault == "gap" else 2)
+    assert requests[0] == requests[-1]
+    assert len([e for e in events() if e["stage"] == "lift"]) == 1
+    final = events()[-1]
+    assert final["episode_id"] == requests[0].episode_id and final["stage"] == "FINISH"
+    if fault == "twice":
+        assert not rows() and final["event"] == "error"
+        assert final["reason"] == "judge_unavailable" and final["r06"] == "failure"
+    else:
+        (result,) = rows()
+        assert result["episode_id"] == final["episode_id"]
+        assert final["event"] == "judged" and final["outcome"] == result["outcome"]
+        if fault == "gap":
+            assert result["outcome"] == "indeterminate"
+            assert (
+                result["reason"] == "missing_samples" and result["safety"] == "unknown"
+            )
+        else:
+            assert result["outcome"] == "success"
+
+
+def test_stop_before_grasp_never_claims_placement(experiment):
+    with pytest.raises(ValueError, match="No empty bin"):
+        experiment.bins.run(tower=True, occupied=(6, 7, 8), log=True)
+    assert not rows()
+    assert events()[-1]["attempt"] == 0 and events()[-1]["event"] == "stopped"

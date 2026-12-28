@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1080" viewBox="0 0 800 1080" role="img" lang="ko" aria-labelledby="title desc">
+  <title id="title">재촬영 기록과 관제 화면의 연결</title>
+  <desc id="desc">실선은 SO-101 재촬영 실험의 사진 세 장과 공통 로거의 사건 여섯 건을 MCAP으로 묶어 RViz 2로 보는 경로입니다. 점선은 ROS 2 작업 노드와 읽기 전용 웹 관제의 연동안입니다. 판정은 별도로 받습니다.</desc>
+  <defs>
+    <style>
+      text { font-family: "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR",sans-serif; fill: #193b40; text-anchor: middle; font-size: 23px; font-weight: 700 }
+      .heading { text-anchor: start; font-size: 28px }
+      .info { font-size: 19px; font-weight: 500 }
+      .file { font-family: Consolas,"Liberation Mono",monospace; font-size: 21px; font-weight: 500 }
+      .current { fill: #006b64 }
+      .plan { fill: #385796 }
+      .active { fill: #e6f6f2; stroke: #188479; stroke-width: 2 }
+      .future { fill: #f2f6fd; stroke: #93a8ca; stroke-width: 2 }
+      .record { fill: #075e58; stroke: #075e58; stroke-width: 2 }
+      .paper { fill: #ffffff }
+      .solid { fill: none; stroke: #09776d; stroke-width: 3; marker-end: url(#green) }
+      .dashed { fill: none; stroke: #4965a0; stroke-width: 2.6; stroke-dasharray: 8 5; marker-end: url(#blue) }
+    </style>
+    <marker id="green" viewBox="0 0 10 10" markerWidth="5" markerHeight="5" refX="9" refY="5" orient="auto">
+      <path fill="#09776d" d="M0 0L10 5L0 10Z"/>
+    </marker>
+    <marker id="blue" viewBox="0 0 10 10" markerWidth="5" markerHeight="5" refX="9" refY="5" orient="auto">
+      <path fill="#4965a0" d="M0 0L10 5L0 10Z"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="1078" rx="16" fill="white" stroke="#c8d5dc" stroke-width="2"/>
+  <rect x="25" y="25" width="6" height="34" rx="3" fill="#09776d"/>
+  <text class="heading" x="44" y="52">재촬영 기록과 관제 화면</text>
+  <path d="M422 42H474" class="solid"/>
+  <text class="info current" x="526" y="49">재촬영</text>
+  <path d="M604 42H656" class="dashed"/>
+  <text class="info plan" x="715" y="49">연동안</text>
+
+  <!-- The camera and the event writer share an episode ID. -->
+  <path id="A-L" class="solid" d="M389 155V211"/>
+  <path id="A-C" class="solid" d="M271 155V175Q271 184 262 184H201Q192 184 192 193V297Q192 306 201 306H249Q258 306 258 315V348"/>
+  <path id="L-C" class="solid" d="M389 279V348"/>
+  <path id="C-D" class="solid" d="M498 393H590"/>
+  <text class="info current" x="127" y="251">사진 3장</text>
+  <text class="file current" x="473" y="321">events.jsonl</text>
+  <text class="info current" x="543" y="379">MCAP</text>
+
+  <!-- Alternative inputs for the ROS 2 nodes and the web viewer. -->
+  <path id="A-B" class="dashed" d="M538 122H572"/>
+  <path id="B-L" class="dashed" d="M613 155V237Q613 246 604 246H540"/>
+  <path id="B-D" class="dashed" d="M683 155V348"/>
+  <path id="A-M" class="dashed" d="M240 122H66Q57 122 57 131V348"/>
+  <text class="info plan" x="133" y="110">별도 계측</text>
+  <text class="info plan" x="729" y="253">영상과</text>
+  <text class="info plan" x="729" y="278">좌표계</text>
+
+  <g id="A">
+    <rect class="active" x="240" y="89" width="298" height="66" rx="10"/>
+    <text x="389" y="131">MuJoCo · SO-101</text>
+  </g>
+  <g id="B">
+    <rect class="future" x="574" y="89" width="202" height="66" rx="10"/>
+    <text class="plan" x="675" y="131">ROS 2 작업 노드</text>
+  </g>
+  <g id="L">
+    <rect class="active" x="240" y="213" width="298" height="66" rx="10"/>
+    <text x="389" y="254">공통 로거</text>
+  </g>
+  <g id="M">
+    <rect class="future" x="24" y="350" width="146" height="86" rx="10"/>
+    <text class="plan" x="97" y="386">모델과</text>
+    <text class="plan" x="97" y="415">자세 표본</text>
+  </g>
+  <g id="C">
+    <rect class="record" x="196" y="350" width="302" height="86" rx="10"/>
+    <text class="paper" x="347" y="385">에피소드 기록</text>
+    <text class="paper info" x="347" y="414">사건 6건 · 사진 3장</text>
+  </g>
+  <g id="D">
+    <rect class="active" x="592" y="350" width="184" height="86" rx="10"/>
+    <text class="current" x="684" y="386">RViz 2</text>
+    <text class="info" x="684" y="414">8번 → 7번 → 정지</text>
+  </g>
+
+  <!-- A read-only web viewer consumes data without issuing robot commands. -->
+  <path id="M-E" class="dashed" d="M97 436V514Q97 523 106 523H229"/>
+  <path id="C-E" class="dashed" d="M347 436V488"/>
+  <path id="E-F" class="dashed" d="M400 556V601"/>
+  <g id="E">
+    <rect class="future" x="231" y="490" width="338" height="66" rx="10"/>
+    <text class="plan" x="400" y="531">FastAPI · 읽기 전용 조회</text>
+  </g>
+  <g id="F">
+    <rect class="future" x="231" y="603" width="338" height="66" rx="10"/>
+    <text class="plan" x="400" y="645">TanStack Query</text>
+  </g>
+
+  <path id="F-G" class="dashed" d="M258 669V698Q258 707 249 707H126Q117 707 117 716V741"/>
+  <path id="F-H" class="dashed" d="M310 669V741"/>
+  <path id="F-P" class="dashed" d="M478 669V741"/>
+  <path id="F-W" class="dashed" d="M536 669V698Q536 707 545 707H664Q673 707 673 716V741"/>
+  <g id="G">
+    <rect class="future" x="20" y="743" width="194" height="106" rx="10"/>
+    <text class="plan" x="117" y="777" style="font-size:21px">TanStack Table</text>
+    <text class="info" x="117" y="805">또는 AG Grid</text>
+    <text class="info" x="117" y="831">Community</text>
+  </g>
+  <g id="H">
+    <rect class="future" x="228" y="743" width="164" height="106" rx="10"/>
+    <text class="plan" x="310" y="790">TanStack</text>
+    <text class="plan" x="310" y="820">Charts</text>
+  </g>
+  <g id="P">
+    <rect class="future" x="406" y="743" width="144" height="106" rx="10"/>
+    <text class="plan" x="478" y="790">사진과</text>
+    <text class="plan" x="478" y="820">정지 사유</text>
+  </g>
+  <g id="W">
+    <rect class="future" x="564" y="743" width="216" height="106" rx="10"/>
+    <text class="plan" x="672" y="777" style="font-size:21px">MuJoCo WASM</text>
+    <text class="info" x="672" y="805">모델과 표본이</text>
+    <text class="info" x="672" y="831">일치하면 자세 재생</text>
+  </g>
+  <path id="G-I" class="dashed" d="M117 849V898"/>
+  <path id="H-I" class="dashed" d="M310 849V898"/>
+  <path id="P-I" class="dashed" d="M478 849V898"/>
+  <path id="W-I" class="dashed" d="M673 849V898"/>
+  <g id="I">
+    <rect class="future" x="72" y="900" width="656" height="60" rx="10"/>
+    <text class="plan" x="400" y="938">Next.js · React · shadcn/ui</text>
+  </g>
+  <path id="I-J" class="dashed" d="M400 960V994"/>
+  <g id="J">
+    <rect class="future" x="231" y="996" width="338" height="60" rx="10"/>
+    <text class="plan" x="400" y="1034">PC · 모바일 관제</text>
+  </g>
+</svg>

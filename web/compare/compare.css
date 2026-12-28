@@ -1,0 +1,143 @@
+:root {
+  font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif;
+  color: #162f44;
+  background: #f4f7f9;
+  --edge: #dce5eb;
+  --muted: #52687b;
+  --brand: #155cb3;
+}
+* { box-sizing: border-box }
+body, h1, p, ol { margin: 0 }
+button, select, label { font: inherit; cursor: pointer; font-weight: 600 }
+button, select, summary, label { color: inherit; font-size: .9rem }
+button, select {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 0 13px;
+}
+button:hover, select:hover, summary:hover { background: #f2f7fa }
+button, label { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #4c93d8 }
+svg { width: 18px; height: 18px; stroke-linecap: round; stroke-linejoin: round }
+svg:not([fill]) { fill: none }
+button svg { stroke: currentColor; stroke-width: 2 }
+input { margin: 0; accent-color: var(--brand); cursor: pointer }
+input[type=checkbox] { width: 16px; height: 16px }
+.wrap { width: min(93%, 1320px); margin: auto }
+.mono { font: 500 .85rem/1.5 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums }
+header { background: white; border-bottom: 1px solid var(--edge) }
+header .wrap, .heading, .tools, .card-title, .controls { display: flex; align-items: center; gap: 10px }
+header .wrap { height: 64px; font-size: 1.16rem; letter-spacing: -.025em }
+.logo { width: 34px; height: 34px }
+.crumb { border-left: 1px solid var(--edge); margin-left: 6px; padding-left: 16px; font-size: .95rem }
+#engine { margin-left: auto; color: var(--muted); letter-spacing: 0 }
+#engine.ready::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; background: #06866a;
+  border-radius: 50%; margin-right: 9px; vertical-align: 2px;
+}
+.heading { justify-content: space-between; flex-wrap: wrap; margin: 26px 0 20px }
+.eyebrow { color: var(--muted); font-size: .79rem; font-weight: 750; letter-spacing: .11em }
+h1 { font-size: clamp(1.46rem, 3vw, 2rem); letter-spacing: -.045em; margin-top: 3px }
+.tools { gap: 18px }
+#panels, #logs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+article, .player, details, #loading {
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  background: white;
+  box-shadow: 0 3px 6px #152a4205;
+  overflow: hidden;
+}
+#loading { padding: 6rem 2rem; text-align: center; color: var(--muted) }
+.success { --accent: #00755e; --tint: #e0f6ef }
+.failure { --accent: #b84320; --tint: #fff0e9 }
+.card-title { padding: 13px 18px; justify-content: space-between }
+.card-title strong {
+  font-size: .9rem; color: var(--accent); background: var(--tint);
+  border-radius: 7px; padding: 4px 11px; white-space: nowrap;
+}
+.card-title strong::before {
+  display: inline-block; content: ""; width: 8px; height: 8px;
+  border-radius: 50%; background: currentColor; margin-right: 8px; vertical-align: 1px;
+}
+.episode { color: var(--muted); overflow-wrap: anywhere; text-align: right }
+.viewport {
+  position: relative; height: clamp(275px, min(29vw, 43vh), 435px); overflow: hidden;
+  background: radial-gradient(ellipse at 50% 55%, #fcfdff, #dce6ec);
+}
+.viewport canvas { display: block; width: 100%; height: 100%; cursor: grab }
+.viewport canvas:active { cursor: grabbing }
+.stamp, .grip, .target {
+  position: absolute; pointer-events: none; user-select: none; color: white;
+  box-shadow: 0 1px 4px #0c274e29;
+}
+.target {
+  top: 0; left: 0; width: 25px; height: 25px; border-radius: 50%;
+  background: #153952; border: 2px solid white; text-align: center;
+  line-height: 21px; font-size: .85rem; font-weight: 750; transform: translate(-50%, -145%);
+}
+.target::after { content: ""; width: 2px; height: 11px; background: white; position: absolute; left: 10px; top: 22px }
+.stamp {
+  left: 14px; bottom: 14px; padding: 6px 11px; border-radius: 8px; background: #102b42e8;
+  display: flex; align-items: center; gap: 12px; font-size: .88rem;
+}
+.stamp span { color: #e2ebf0 }
+.grip {
+  right: 12px; bottom: 12px; border-radius: 8px; background: #102b42e8;
+  padding: 5px 9px; font-size: .85rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.result { padding: 14px 18px 16px }
+.result p { font-weight: 650; letter-spacing: -.02em }
+.result small { color: var(--muted); display: block; margin-top: 3px; font-size: .88rem }
+.player { margin-top: 18px; padding: 17px 20px 16px }
+.controls { flex-wrap: wrap; gap: 8px }
+.clock { font-size: .97rem; margin: 0 auto 0 6px; color: var(--muted) }
+.clock b { color: #162f44 }
+#play { background: var(--brand); color: white; min-width: 106px; border-color: transparent }
+#play:hover { background: #0f4993 }
+#start { padding: 0; width: 36px }
+#seek { display: block; width: 100%; margin: 14px 0 10px }
+#stages { display: flex; gap: 4px; flex-wrap: wrap }
+#stages button {
+  flex: 1 1 auto; font-size: .82rem; padding: 2px 8px; color: var(--muted);
+  min-height: 31px; border-radius: 6px; border: 0; background: #f1f5f8;
+}
+#stages button[aria-current], #stages button:hover { color: #124f98; background: #dcecff }
+.guide { color: var(--muted); font-size: .85rem; margin: 14px 0 20px; text-align: center; word-break: keep-all }
+#logs { align-items: start; margin-bottom: 28px }
+details { border-radius: 12px }
+summary { padding: 13px 18px; font-weight: 650; cursor: pointer }
+ol { padding: 0; list-style: none }
+li button {
+  width: 100%; border: none; border-radius: 0; border-top: 1px solid var(--edge);
+  padding: 9px 16px; justify-content: start; text-align: left;
+  font-weight: 500; gap: 13px; overflow-wrap: anywhere;
+}
+li .mono { color: var(--muted); flex-shrink: 0 }
+li button[aria-current] { background: var(--tint) }
+@media (max-width: 760px) {
+  .crumb { display: none }
+  .heading { margin: 15px 0 }
+  .tools { margin-left: auto }
+  #panels, #logs { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .card-title, .result, .player { padding: 10px 12px }
+  .viewport { height: clamp(215px, 57vw, 295px) }
+  .player { margin-top: 12px }
+  .stamp { bottom: 9px; left: 9px; padding: 4px 8px }
+}
+@media (max-width: 550px) {
+  header .wrap { height: 52px; font-size: 1rem }
+  .logo { width: 28px; height: 28px }
+  #engine, .episode { font-size: .72rem }
+  .controls { gap: 6px; display: grid; grid-template-columns: 1fr 38px 1fr 1fr }
+  #play { min-width: auto }
+  .clock { grid-column: span 2 }
+  #failure { grid-column: span 2 }
+  #rate { min-width: 0; padding: 0 4px }
+  .grip { top: 9px; right: 9px; bottom: auto; font-size: .75rem }
+  .clock { margin-left: auto; margin-right: 0; font-size: .9rem }
+  #failure, #finish { flex: 1 }
+  #stages button { flex-basis: 21% }
+  #seek { margin: 12px 0 }
+}

@@ -23,7 +23,7 @@ bash scripts/docker.sh check
 
 빌드하면 `robo-cleaner:lyrical` 태그가 새 이미지를 가리킵니다. 다른 버전의 이미지가 같은 태그를 쓰고 있었다면 다시 빌드하세요. 검사할 때는 컨테이너의 외부 네트워크를 끕니다.
 
-**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 7개를 찾고 임시 노드를 생성합니다. [RViz 2 재생](#wsl에서-한-에피소드-재생하기)도 가상 화면에서 확인합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실제 물건 정리 테스트와 CUDA 가속은 검증 범위에 포함되지 않습니다.
+**마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 7개를 찾고 임시 노드를 생성합니다. [판정 서비스](#ros-2-판정-서비스-검증)로 I-04와 T-07을 검사합니다. [RViz 2 재생](#wsl에서-한-에피소드-재생하기)도 가상 화면에서 확인합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실물 로봇과 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
 ### 배포 이미지 검증 · v3부터
 
@@ -82,6 +82,46 @@ cd robo-cleaner-v1
 bash scripts/docker.sh check
 ```
 
+## ROS 2 판정 서비스 검증
+
+WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다. 병합 전에는 [PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 `codex/logger-u09` 브랜치를 사용하세요.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh ros2 interface show robo_cleaner_interfaces/srv/JudgeEpisode
+bash scripts/docker.sh judge
+```
+
+- **T-07**에서 8번 안착과 운반 중 집게를 일찍 연 실패를 한 번씩 실행합니다. `logs/events.jsonl`과 `logs/results.csv`의 기존 기록을 보존합니다. `PASS T-07` 뒤에 CSV 데이터 행이 2개 늘고 중복·누락이 각각 0건인지 확인하세요.
+- **I-04**에서 첫 요청 거절, 처리 직후 첫 응답 유실, 연속 거절, 운반 표본 누락을 각각 실행합니다. `results/ros2/<실행 ID>/i04/logs/`에 따로 저장합니다. 유실 때 두 번 받은 결과는 CSV 한 행입니다. 두 번 거절되면 결과 행 없이 `judge_unavailable`과 `r06=failure`가 남아야 합니다.
+- 마지막에 출력된 `results/ros2/<실행 ID>/report.json`에서 요청별 응답과 해당 에피소드의 누적 수신 횟수, CSV 행 수를 [검증 결과](../docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 대조하세요. 같은 폴더에서 여러 기록자를 동시에 실행하지 마세요.
+
+기록을 남기지 않고 검증만 하려면 위의 마지막 명령을 다음으로 바꿉니다. `bash scripts/docker.sh check`에도 이 검사가 포함됩니다.
+
+```bash
+bash scripts/docker.sh judge --isolated
+```
+
+빌드 중 `colcon`으로 [서비스 형식](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv)을 컴파일하고 `/opt/robo-cleaner/interfaces`에 설치합니다. [ROS 2 노드 세 개](../docs/architecture.md#판정-서비스-실험)는 시스템 Python 3.14에서 실행합니다. MuJoCo는 uv의 Python 3.15에서 실행하고 판정 자료를 파이프로 전달합니다. 실행 중 외부 네트워크는 꺼져 있습니다.
+
+## WSL에서 8번 안착과 운반 실패 비교하기
+
+[시연 브랜치](../docs/review.md#한-번-준비하기)에서 WSL Ubuntu 터미널을 열고 저장소 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
+
+```bash
+bash scripts/docker.sh build
+bash scripts/docker.sh uv run --locked python scripts/compare_episodes.py
+bash scripts/docker.sh replay --compare
+```
+
+이미 [웹 비교](../docs/review.md#8번-안착과-운반-실패-비교하기)용으로 두 에피소드를 만들었다면 두 번째 명령은 생략합니다. 다시 실행하면 새 ID 두 개로 판정하고 비교할 자료도 바뀝니다. 재생만 반복하면 기록은 그대로입니다.
+
+[RViz 2 비교 화면](../docs/img/compare_rviz.png)에서 왼쪽은 8번 안착, 오른쪽은 운반 중 놓침입니다. 0.5배속으로 재생합니다. 터미널에서 스페이스바로 일시 정지하거나 재개합니다. 5.350초에 오른쪽은 집게의 한쪽 턱만 닿아 `JAWS-1/2`에서 멈춥니다. 왼쪽은 8.300초까지 재생하며, 상자를 놓은 뒤에는 `JAWS-0/2`입니다. 마지막에 RViz 창을 닫습니다.
+
+- 화면 없이 검사하려면 `bash scripts/docker.sh replay --compare --headless`를 실행합니다. `PASS RViz 2 replay (bin 8 comparison, 27 events, 2 results, 179 frames)`를 확인합니다.
+- [재생기](compare_bag.py)는 `results/compare/compare.json`만 읽기 전용으로 연결하고 컨테이너 안에 임시 MCAP을 만듭니다. `/episode/stage`와 `/episode/result`는 로거의 사건과 결과입니다. `/episode/markers`는 실제 관절·손끝·상자 위치와 사진에서 추정한 수납장 위치를 두 화면으로 나눠 표시합니다. 양쪽을 벌려 놓은 거리는 시각화에만 적용됩니다.
+- [재생 검사](play_episode.py)는 RViz 구독과 재생기 연결을 확인한 뒤 재생을 시작합니다. 수신한 사건과 결과를 원본과 대조합니다. 화면 없는 검사에서는 시각과 자세를 포함한 마커 배열도 전부 대조합니다. `--compare`는 아래의 `--recheck`, `--latest`와 따로 씁니다.
+
 ## WSL에서 한 에피소드 재생하기
 
 [WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)를 사용할 수 있는 **Ubuntu 터미널**에서 실행합니다. 저장소에 [MCAP](demo/bin8.mcap)과 [RViz 2 설정](demo/bin8.rviz)이 있어야 합니다. 처음에는 이 저장소의 코드로 이미지를 빌드하세요. 이 기능을 추가하기 전의 배포 이미지에는 재생 자료가 없습니다.
@@ -125,7 +165,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --head
 - `/camera/top/image_raw`와 `/camera/top/camera_info`는 위 카메라, `/episode/overview`는 전체 화면입니다. 선택에 쓴 사진은 첫 장뿐입니다. 이후 사진은 재생용입니다. 첫 입력 사진과 마지막 전체 화면은 원본 사진의 RGB 값과 일치했습니다.
 - `/clock`, `/joint_states`, `/tf`, `/episode/markers`는 시뮬레이션 시각, 여섯 관절의 각도, 월드 좌표계에서 본 카메라·손끝 변환, RViz 표시입니다. 카메라와 수납장의 위치는 첫 사진에서 구했습니다. 5ms 간격의 자세 1,661개에서 처음과 끝을 포함해 10개마다 한 장을 그렸습니다.
 - `/episode/stage`와 `/episode/result`는 재생용 JSON 문자열입니다. 단계 시각은 해당 단계가 처음 보이는 화면 기준입니다. 화면 간격은 50ms입니다. 예를 들어 운반은 5.20초에 시작하고 5.25초에 처음 표시됩니다. 이 자료는 수납장 실험 한 번에 한정됩니다. 공통 로거와 ROS 2 제어 노드의 연동은 별도 작업입니다.
-- 재생용 컨테이너에는 저장소를 연결하지 않습니다. 화면을 띄울 때만 X11 소켓 디렉터리를 읽기 전용으로 연결합니다. RViz와 재생기는 네트워크가 차단된 같은 컨테이너에서 실행합니다.
+- 기본 재생에서는 저장소를 연결하지 않습니다. 화면을 띄울 때만 X11 소켓 디렉터리를 읽기 전용으로 연결합니다. RViz와 재생기는 네트워크가 차단된 같은 컨테이너에서 실행합니다.
 
 </details>
 
@@ -144,12 +184,27 @@ bash scripts/docker.sh replay --recheck
 | --- | --- | --- |
 | ![7번과 8번의 바닥이 보이고 8번 선택](../docs/img/recheck_select.png) | ![8번 격자가 사라져 7번 우회](../docs/img/recheck_reroute.png) | ![8번 테두리 번호가 사라져 이전 목표 취소](../docs/img/recheck_stop.png) |
 
-[재생 파일](demo/recheck.mcap)은 AprilTag를 쓴 한 에피소드(`aac9537b-fa8a-4145-9285-6b1b1175ecac`)를 담고 있습니다. 팔을 움직이기 전이라 세 사진의 원래 시각은 모두 0초입니다. `/episode/stage`에 원래 시각과 촬영 순번을 남기고, 사진·좌표계·표시의 재생 시각은 0초, 2초, 4초로 맞췄습니다. 0.5배속 화면에서는 4초 간격입니다. 실행할 때마다 같은 기록을 읽습니다.
+**내장 기록**은 AprilTag 에피소드 `b3ac99eb-3ddf-4175-aa69-3e6767322323`입니다. [공통 로거](../src/robo_cleaner/logging/logger.py)가 쓴 [사건 여섯 줄](../docs/demo/recheck.jsonl)과 원본 사진 세 장을 [MCAP](demo/recheck.mcap)에 담았습니다. 화면 위쪽에는 사건 번호와 상태 전이가 나옵니다. `E03-04`에서는 목표가 7번으로 바뀌고, `E05-06`에서는 `SCAN/STOP/FINISH`와 함께 목표가 사라집니다.
+
+**새로 찍은 기록**도 같은 화면에서 볼 수 있습니다. WSL의 저장소 루트에서 진행합니다. 아래 첫 명령이 `STOP Missing marker IDs: [8]`로 끝나면 종료 코드 1이 정상입니다. 오류 코드 2이면 재생 전에 원인을 확인하세요.
+
+```bash
+bash scripts/docker.sh uv run --locked python scripts/bin_recheck.py
+bash scripts/docker.sh replay --recheck --latest
+```
+
+- `--latest`는 기본 출력 위치의 `results/recheck/latest.json`에서 ID를 읽고, [재생 파일 생성기](recheck_bag.py)가 `logs/events.jsonl`의 같은 ID만 골라 사진과 대조합니다. 이 두 입력 경로를 컨테이너에 읽기 전용으로 연결합니다. 임시 MCAP은 컨테이너가 종료되면 사라집니다. 최신 기록을 확인하지 못하면 재생을 중단합니다.
+- `/episode/stage`는 로거의 사건 여섯 건입니다. `seq`는 1–6이고 `capture_seq`는 두 사건마다 1, 2, 3으로 바뀝니다. 촬영 시뮬레이션 시각은 모두 0초이며 재생 시각만 0초, 2초, 4초로 나눴습니다. 0.5배속 화면에서는 4초 간격입니다.
+- `/episode/result` 한 건은 집기 전 정지와 그 사유를 알립니다. 결과 판정 없이 멈췄으므로 `result`는 `null`이고 `logs/results.csv`에 행을 추가하지 않습니다. [저장 규칙과 U-09](../docs/spec/logger.md)를 참고하세요.
 
 화면 없이 검사하려면 설치 방식에 맞춰 한 줄만 실행합니다.
 
 ```bash
+# 로컬에 방금 생성한 기록
+bash scripts/docker.sh replay --recheck --latest --headless
+# 내장 기록
 bash scripts/docker.sh replay --recheck --headless
+# 저장소 없이 이미지만 있는 경우
 docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --recheck --headless
 ```
 
@@ -238,7 +293,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh
 | --- | --- |
 | Docker 데몬에 연결할 수 없음 | Docker Desktop 또는 Docker Engine이 실행 중인지, 현재 배포판의 WSL Integration이 켜졌는지 확인합니다. |
 | `No local X11 display` | WSL의 Ubuntu에서 `echo "$DISPLAY"`와 `ls /tmp/.X11-unix/`로 `:0`과 `X0`을 확인하세요. 화면이 없으면 `bash scripts/docker.sh replay --headless`를 사용합니다. |
-| `Replay image is out of date` | 해당 브랜치의 저장소 루트에서 `bash scripts/docker.sh build` 후 재생합니다. |
+| `The image is out of date` | 해당 브랜치의 저장소 루트에서 `bash scripts/docker.sh build` 후 판정이나 재생을 다시 실행합니다. |
 | `/mnt/c`에서 `check`가 Ruff `EXE002`로 멈춤 | Windows 파일이 모두 실행 가능으로 보이는 경우입니다. WSL 홈 디렉터리에 복제해 검사하세요. 빌드한 이미지 내부는 Python 파일의 실행 권한을 제거하므로 `docker run --rm --network none robo-cleaner:lyrical bash docker/check.sh`로도 확인할 수 있습니다. |
 | 빌드 중 인증서 오류 | 조직에서 배포한 신뢰 가능한 PEM 인증서 묶음 경로를 `SSL_CERT_FILE`로 지정하고 다시 빌드합니다. 스크립트는 Python 설치 단계에 이 파일을 BuildKit secret으로 전달합니다. 이미지 가져오기 오류는 Docker 데몬의 인증서 설정을 확인하세요. |
 | 검사가 해시 목록과 `Run scripts/docker.sh build on the host.`를 출력하고 끝남 | [빌드에 쓰는 파일](inputs.list)이 이미지를 만들 때와 달라졌습니다. v1 이미지를 이 버전의 저장소에 쓸 때도 나타납니다. `bash scripts/docker.sh build` 후 다시 검사합니다. |

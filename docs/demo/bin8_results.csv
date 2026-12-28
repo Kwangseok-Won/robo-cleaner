@@ -1,0 +1,3 @@
+episode_id,outcome,elapsed_s,reason,safety,environment
+20b1a087-552f-4f45-ab15-5c6b78b71891,success,8.3,,clear,core
+120e231c-7597-4396-88ec-660275ed0cd4,failure,5.35,Lost grip at carry,clear,core

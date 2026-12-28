@@ -5,6 +5,7 @@ on:
       # Everything the image is built from or the project checks run,
       # and the attributes that set the line endings of the checked-out files.
       - docker/**
+      - ros2/**
       - scripts/**
       - src/**
       - tests/**

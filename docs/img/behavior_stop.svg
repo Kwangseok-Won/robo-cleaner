@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 670" width="620" height="670" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif" text-anchor="middle" font-size="17" fill="#102a43" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">정지와 판정 · 전이 14–22</title>
+  <desc id="desc">찾기부터 재시도 판단까지 여덟 상태의 정지 조건은 각각 14–21행입니다. 중단 사유를 남기고 22행으로 판정에 들어갑니다.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#334e68"/></marker>
+    <marker id="stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#a76c18"/></marker>
+  </defs>
+  <rect x="1" y="1" width="618" height="668" rx="12" fill="#fbfbfa" stroke="#c8ced6"/>
+  <g stroke="#a76c18" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#stop)">
+    <path d="M178 50 H225 C275 50 280 274 328 274"/>
+    <path d="M178 130 H225 C275 130 280 290 328 290"/>
+    <path d="M178 210 H225 C275 210 280 306 328 306"/>
+    <path d="M178 290 H225 C275 290 280 322 328 322"/>
+    <path d="M178 370 H225 C275 370 280 338 328 338"/>
+    <path d="M178 450 H225 C275 450 280 354 328 354"/>
+    <path d="M178 530 H225 C275 530 280 370 328 370"/>
+    <path d="M178 610 H225 C275 610 280 386 328 386"/>
+  </g>
+  <g fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5">
+    <rect x="28" y="26" width="150" height="48" rx="8"/>
+    <rect x="28" y="106" width="150" height="48" rx="8"/>
+    <rect x="28" y="186" width="150" height="48" rx="8"/>
+    <rect x="28" y="266" width="150" height="48" rx="8"/>
+    <rect x="28" y="346" width="150" height="48" rx="8"/>
+    <rect x="28" y="426" width="150" height="48" rx="8"/>
+    <rect x="28" y="506" width="150" height="48" rx="8"/>
+    <rect x="28" y="586" width="150" height="48" rx="8" fill="#fdf3d0" stroke="#b7791f"/>
+    <rect x="482" y="306" width="112" height="48" rx="24"/>
+  </g>
+  <rect x="330" y="253" width="96" height="154" rx="12" fill="#202a34"/>
+  <path d="M426 330 H480" stroke="#334e68" stroke-width="2" marker-end="url(#next)"/>
+  <g font-weight="700">
+    <text x="103" y="56">찾기</text>
+    <text x="103" y="136">선택</text>
+    <text x="103" y="216">접근</text>
+    <text x="103" y="296">집기</text>
+    <text x="103" y="376">운반</text>
+    <text x="103" y="456">놓기</text>
+    <text x="103" y="536">확인</text>
+    <text x="103" y="616">재시도 판단</text>
+    <text x="378" y="336" fill="#fff">정지</text>
+    <text x="538" y="336">판정</text>
+  </g>
+  <g fill="#8d5a0f">
+    <text x="205" y="41">14</text>
+    <text x="205" y="121">15</text>
+    <text x="205" y="201">16</text>
+    <text x="205" y="281">17</text>
+    <text x="205" y="361">18</text>
+    <text x="205" y="441">19</text>
+    <text x="205" y="521">20</text>
+    <text x="205" y="601">21</text>
+  </g>
+  <text x="453" y="320">22</text>
+</svg>

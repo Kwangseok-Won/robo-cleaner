@@ -1,0 +1,106 @@
+{
+  "commit": "0354c61c52c0ad73423d307e950d4b1279447624",
+  "python": "3.15.2",
+  "mujoco": "4.1.0",
+  "command": "uv run --locked python scripts/compare_episodes.py",
+  "fixture": {
+    "tower": true,
+    "occupied": [
+      6
+    ],
+    "bins": [
+      6,
+      7,
+      8
+    ],
+    "tag": "apriltag",
+    "seed": null
+  },
+  "primary_episode_id": "b0bc36b2-3337-4af7-8ae1-baeae0d89994",
+  "episodes": [
+    {
+      "repetition": 1,
+      "episode_id": "b0bc36b2-3337-4af7-8ae1-baeae0d89994",
+      "outcome": "success",
+      "elapsed_s": "8.3",
+      "reason": "",
+      "safety": "clear",
+      "environment": "core",
+      "bin_id": 8,
+      "events": 15,
+      "samples": 1661,
+      "transitions_sha256": "dd993b3b4661d192318e94409d9c54a90f37725583892668d47bcbdb94e637b3",
+      "frames_sha256": "94884fbcfe3a96f37698fa9bea03248c9041edb05741765c81e32095c33df22e",
+      "metrics": {
+        "target": 8,
+        "time_s": 8.3,
+        "max_error_mm": 2.276,
+        "min_gap_mm": 29.665,
+        "support_shift_mm": 0.333,
+        "stored_shift_mm": 0.393,
+        "settle_steps": 100,
+        "empty": [
+          7,
+          8
+        ]
+      }
+    },
+    {
+      "repetition": 1,
+      "episode_id": "b5a78d52-4d60-4370-a80f-eac6476e739e",
+      "outcome": "failure",
+      "elapsed_s": "5.35",
+      "reason": "Lost grip at carry",
+      "safety": "clear",
+      "environment": "core",
+      "bin_id": 8,
+      "events": 12,
+      "samples": 1071,
+      "transitions_sha256": "fa8a59e4086728c70e5cd873a0fad6b5d887b0a5c759e4509ee0597e9c6165f7",
+      "frames_sha256": "0ef2b7c2cdfdceb33a6df1a4a931c11239caf4310f403843352f4925f1505210",
+      "metrics": null
+    },
+    {
+      "repetition": 2,
+      "episode_id": "d1ead0df-2f82-444f-9b0c-3746f7b64c46",
+      "outcome": "success",
+      "elapsed_s": "8.3",
+      "reason": "",
+      "safety": "clear",
+      "environment": "core",
+      "bin_id": 8,
+      "events": 15,
+      "samples": 1661,
+      "transitions_sha256": "dd993b3b4661d192318e94409d9c54a90f37725583892668d47bcbdb94e637b3",
+      "frames_sha256": "94884fbcfe3a96f37698fa9bea03248c9041edb05741765c81e32095c33df22e",
+      "metrics": {
+        "target": 8,
+        "time_s": 8.3,
+        "max_error_mm": 2.276,
+        "min_gap_mm": 29.665,
+        "support_shift_mm": 0.333,
+        "stored_shift_mm": 0.393,
+        "settle_steps": 100,
+        "empty": [
+          7,
+          8
+        ]
+      }
+    },
+    {
+      "repetition": 2,
+      "episode_id": "4b466270-359b-4ce1-9bb1-53598ad807dc",
+      "outcome": "failure",
+      "elapsed_s": "5.35",
+      "reason": "Lost grip at carry",
+      "safety": "clear",
+      "environment": "core",
+      "bin_id": 8,
+      "events": 12,
+      "samples": 1071,
+      "transitions_sha256": "fa8a59e4086728c70e5cd873a0fad6b5d887b0a5c759e4509ee0597e9c6165f7",
+      "frames_sha256": "0ef2b7c2cdfdceb33a6df1a4a931c11239caf4310f403843352f4925f1505210",
+      "metrics": null
+    }
+  ]
+}

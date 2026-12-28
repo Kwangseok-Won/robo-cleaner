@@ -30,6 +30,8 @@ with rclpy.init():
     print("ROS 2 Lyrical", sys.version.split()[0], node.get_name())
     node.destroy_node()
 PY
+ros2 interface show robo_cleaner_interfaces/srv/JudgeEpisode
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 docker/check_judge.py --isolated
 bash docker/replay.sh --headless
 bash docker/replay.sh --recheck --headless
 uv run --locked robo-cleaner

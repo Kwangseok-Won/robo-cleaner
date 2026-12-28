@@ -13,7 +13,8 @@ import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
-from bin_motion import body_name, plan, trial
+from bin_motion import MotionError, body_name, plan, trial
+from bin_record import BinRecord
 from pick_poc import Workspace
 
 TASK = pick.CONFIG["multi_bin"]
@@ -254,13 +255,25 @@ class Episode:
 
 
 def run(
-    tag="apriltag", count=3, tower=False, swap=False, occupied=(), target=None, out=None
+    tag="apriltag",
+    count=3,
+    tower=False,
+    swap=False,
+    occupied=(),
+    target=None,
+    out=None,
+    *,
+    log=False,
+    sample=None,
+    change_moves=None,
+    record_factory=BinRecord,
 ):
     """Keep output optional, including for callers that expect an exception."""
     record = Episode(out) if out is not None else None
+    trace = record_factory(record, sample=sample) if log else None
     try:
         model, data, result = _execute(
-            tag, count, tower, swap, occupied, target, record
+            tag, count, tower, swap, occupied, target, record, trace, change_moves
         )
     except (ValueError, RuntimeError) as exc:
         if record:
@@ -271,11 +284,14 @@ def run(
             record.publish("ERROR", reason=str(exc) or type(exc).__name__)
         raise
     if record:
-        record.publish("PASS", result=result)
+        if "unconfirmed" in result:
+            record.publish("ERROR", reason=result["unconfirmed"])
+        else:
+            record.publish("PASS", result=result)
     return model, data, result
 
 
-def _execute(tag, count, tower, swap, occupied, target, record):
+def _execute(tag, count, tower, swap, occupied, target, record, trace, change_moves):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
     if count not in (2, 3):
         raise ValueError("Use two or three bins")
@@ -287,9 +303,41 @@ def _execute(tag, count, tower, swap, occupied, target, record):
         image = renderer.render()
         if record:
             record.capture("top", image, data.time)
-        observation = sense(image, tag, ids, tower)
-        chosen, moves = plan(observation, target, tower, Workspace.from_model(model))
-        result = trial(model, data, moves, ids, chosen, tower)
+        try:
+            observation = sense(image, tag, ids, tower)
+            chosen, moves = plan(
+                observation, target, tower, Workspace.from_model(model)
+            )
+        except ValueError as exc:
+            if trace:
+                trace.emit("SELECT", "stopped", str(exc))
+            raise
+        if trace:
+            trace.selected(observation, chosen, model, data)
+        if change_moves is not None:
+            moves = change_moves(moves)
+        try:
+            result = trial(
+                model,
+                data,
+                moves,
+                ids,
+                chosen,
+                tower,
+                observe=trace.observe if trace else None,
+            )
+        except MotionError as exc:
+            if trace:
+                decision = trace.finish(model, data, str(exc))
+                if not decision or decision["outcome"] != "failure":
+                    reason = decision["reason"] if decision else "judge_unavailable"
+                    return model, data, {"unconfirmed": reason}
+            raise
+        if trace:
+            decision = trace.finish(model, data)
+            if not decision or decision["outcome"] != "success":
+                reason = decision["reason"] if decision else "judge_unavailable"
+                return model, data, {"unconfirmed": reason}
         result["empty"] = observation.empty
         if record:
             renderer.update_scene(data, camera="overview")
@@ -330,11 +378,14 @@ def main():
             args.occupied,
             args.target,
             args.out,
+            log=True,
         )
     except (ValueError, RuntimeError) as exc:
         parser.exit(1, f"STOP: {exc}\n")
     except (OSError, cv2.error, mj.FatalError) as exc:
         parser.exit(2, f"ERROR: {exc}\n")
+    if "unconfirmed" in r:
+        parser.exit(2, f"ERROR: {r['unconfirmed']}\n")
     print(f"Visible empty bins: {r['empty']}")
     print(
         f"PASS bin {r['target']} in {r['time_s']:.2f}s, "

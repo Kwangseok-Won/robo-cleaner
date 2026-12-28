@@ -1,0 +1,16 @@
+t_s,state
+0.000,SELECT
+0.000,standby
+0.005,unfold
+1.505,prepare
+2.505,approach
+3.505,descend
+4.105,close
+4.505,hold
+4.605,lift
+5.205,carry
+6.405,lower
+7.005,release
+7.305,retreat
+7.805,settle
+8.300,FINISH

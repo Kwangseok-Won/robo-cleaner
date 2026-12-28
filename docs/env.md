@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 개발 작성 · 개인 검토 · 상태 작성 · v0.9
+03 Design · 10일차 개정 · 11일차 준비 · 개발 작성 · 개인 검토 · 상태 작성 · v0.10
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -27,15 +27,17 @@
 ## ROS 2
 
 - ROS 2 없이 도는 코어(core), 테스트, 확인 코드는 예시문과 같은 방식(uv)으로 돕니다.
-- ROS 2 노드(node)는 설계 단계입니다([D06 시스템 구조](architecture.md)).
+- [판정 서비스 실험](architecture.md#판정-서비스-실험)은 ROS 2의 `task`, `episode_judge`, `logger` 세 노드로 종료 요청과 결과를 주고받습니다.
 - ROS 2의 실행 환경은 Docker 이미지로 준비합니다([docker/README.md](../docker/README.md)).
   - 이미지 안에서 ROS 2 Lyrical은 Ubuntu의 Python 3.14를 쓰고, 프로젝트는 별도의 Python 3.15 환경을 씁니다.
+  - [Dockerfile](../docker/Dockerfile)은 `colcon`으로 [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv)를 빌드하고 설치 결과만 `/opt/robo-cleaner/interfaces`에 복사합니다. 컨테이너 시작 시 ROS 2와 이 패키지의 환경 설정을 순서대로 불러옵니다.
+  - WSL에서 저장소 루트로 이동해 `bash scripts/docker.sh build` 후 `bash scripts/docker.sh judge`를 실행합니다. [실행 안내](../docker/README.md#ros-2-판정-서비스-검증)
 - 지금 이미지에서 ROS 2의 파이썬 라이브러리 [`rclpy`](https://index.ros.org/p/rclpy/#rolling)는 Ubuntu의 Python 3.14에만 있습니다.
   - MuJoCo는 uv가 만든 프로젝트의 Python 3.15 환경에만 있습니다.
   - D06의 `simulator` 노드는 ROS 2 노드이면서 `mj_step`을 부릅니다. 그래서 한 프로그램에서 둘을 함께 써야 합니다.
   - D06의 `perception` 노드도 ROS 2 노드이면서 OpenCV를 씁니다. OpenCV도 프로젝트의 Python 3.15 환경에만 있습니다.
   - D06이 `objects`에 쓰려는 `vision_msgs`도 이 이미지에는 없습니다.
-  - 노드를 만들기 전에 D06의 설계와 이 이미지의 차이를 어떻게 풀지 정합니다.
+  - 이번 실험은 두 Python 프로세스를 파이프로 연결합니다. `simulator`·`perception`을 포함한 전체 노드의 실행 환경은 W07에서 정합니다.
 
 ## 검토
 

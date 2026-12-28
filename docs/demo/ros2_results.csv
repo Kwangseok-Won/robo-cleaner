@@ -1,0 +1,6 @@
+episode_id,outcome,elapsed_s,reason,safety,environment
+e39e23b0-8a46-418a-accd-f005bae619b3,success,8.3,,clear,ros2
+3fb32223-2abc-4003-8e56-0723a9ec00ba,failure,5.35,Lost grip at carry,clear,ros2
+5728bb99-2df1-4abe-81bd-29e53373b3fc,success,8.3,,clear,ros2
+e77343eb-41e3-41c8-9135-d81e42870623,failure,5.35,Lost grip at carry,clear,ros2
+7437350b-173b-4792-8989-626f3276ac8d,indeterminate,8.3,missing_samples,unknown,ros2

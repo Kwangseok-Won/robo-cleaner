@@ -16,6 +16,17 @@ from pick_poc import (
 )
 
 
+class MotionError(RuntimeError):
+    """A physical criterion failed during the trial."""
+
+
+def _rest(model, data, name, floor):
+    try:
+        stack.check_rest(model, data, name, floor)
+    except RuntimeError as exc:
+        raise MotionError(str(exc)) from exc
+
+
 def body_name(i):
     return "bin" if i == pick.DESTINATION else f"bin{i}"
 
@@ -72,16 +83,16 @@ def _inside(model, data, name, floor):
     delta = abs(box.xpos[:2] - data.geom(floor).xpos[:2])
     extent = abs(box.xmat.reshape(3, 3)) @ model.geom(name).size
     if not np.all(delta + extent[:2] <= model.geom(floor).size[:2]):
-        raise RuntimeError(f"{name} overhangs {floor}")
+        raise MotionError(f"{name} overhangs {floor}")
     return np.linalg.norm(delta)
 
 
 def check_result(model, data, target):
     floor = body_name(target) + "_floor"
-    stack.check_rest(model, data, "box", floor)
+    _rest(model, data, "box", floor)
     error = _inside(model, data, "box", floor)
     if error > stack.STACK["center_max_m"]:
-        raise RuntimeError(f"Off centre {error * 1000:.2f} mm")
+        raise MotionError(f"Off centre {error * 1000:.2f} mm")
     return error
 
 
@@ -116,10 +127,10 @@ def _check_contacts(model, data, stage, floor, stored):
         # The trays' walls have no geom names. Include their parent bin and ID.
         first = first or f"{model.body(model.geom_bodyid[a]).name} geom {a}"
         second = second or f"{model.body(model.geom_bodyid[b]).name} geom {b}"
-        raise RuntimeError(f"Unexpected contact during {stage}: {first}, {second}")
+        raise MotionError(f"Unexpected contact during {stage}: {first}, {second}")
 
 
-def trial(m, d, moves, ids, target, tower):
+def trial(m, d, moves, ids, target, tower, *, observe=None):
     """Drive actuators and monitor all free boxes at each physics step."""
     area = Workspace.from_model(m)
     dt = m.opt.timestep
@@ -148,12 +159,14 @@ def trial(m, d, moves, ids, target, tower):
             raise ValueError("Unsafe joint goal")
         for _ in drive_stage(m, d, duration, q, steps):
             mj.mj_forward(m, d)
-            if (
-                not area.contains(d.site(TIP).xpos)
-                or d.time > pick.CONFIG["episode_limit_s"]
-                or box.xpos[2] < area.top
-            ):
-                raise RuntimeError("Workspace violation, timeout or fall")
+            if observe is not None:
+                observe(stage, m, d)
+            if not area.contains(d.site(TIP).xpos):
+                raise MotionError("Workspace violation")
+            if d.time > pick.CONFIG["episode_limit_s"]:
+                raise MotionError("Episode timeout")
+            if box.xpos[2] < area.top:
+                raise MotionError("Box fell off the desk")
             _check_contacts(m, d, stage, floor, stored)
             for name, surface in stored.items():
                 other = d.geom(name)
@@ -164,31 +177,31 @@ def trial(m, d, moves, ids, target, tower):
                     stored_shift > stack.STACK["support_shift_max_m"]
                     or other.xmat[8] < upright
                 ):
-                    raise RuntimeError(f"Disturbed {name}")
+                    raise MotionError(f"Disturbed {name}")
                 _inside(m, d, name, surface)
                 if stage == "settle":
-                    stack.check_rest(m, d, name, surface)
+                    _rest(m, d, name, surface)
             if tower:
                 drift = max(drift, np.linalg.norm(support.xpos - base))
                 if (
                     drift > stack.STACK["support_shift_max_m"]
                     or support.xmat[8] < upright
                 ):
-                    raise RuntimeError("Disturbed lower box")
+                    raise MotionError("Disturbed lower box")
                 if (
                     stage in ("close", "hold", "lift")
                     and np.linalg.norm(home[:2] - box.xpos[:2])
                     > stack.STACK["center_max_m"]
                 ):
-                    raise RuntimeError("Not a vertical lift")
+                    raise MotionError("Not a vertical lift")
                 yaw = np.arctan2(box.xmat[3], box.xmat[0])
                 if np.cos(yaw - initial_yaw) < upright or box.xmat[8] < upright:
-                    raise RuntimeError("Upper box turned")
+                    raise MotionError("Upper box turned")
             if (
                 stage in ("lift", "carry", "lower")
                 and not touching(m, d, "box")[0] >= JAWS
             ):
-                raise RuntimeError(f"Lost grip at {stage}")
+                raise MotionError(f"Lost grip at {stage}")
             bottom = box.xpos[2] - abs(box.xmat[6:]) @ stack.SIZE / 2
             surface = area.top
             if tower:
@@ -198,17 +211,17 @@ def trial(m, d, moves, ids, target, tower):
                     clearance, bottom - area.top - pick.CONFIG["bin_wall_height_m"]
                 )
                 if clearance <= 0 or bottom <= surface:
-                    raise RuntimeError("Insufficient clearance")
+                    raise MotionError("Insufficient clearance")
                 carry += 1
             if stage == "settle":
                 error = max(error, check_result(m, d, target))
                 if tower:
-                    stack.check_rest(m, d, "support", "desk")
+                    _rest(m, d, "support", "desk")
                 stable += 1
         if stage == "lift" and bottom - surface < pick.TASK["lift_min_m"]:
-            raise RuntimeError("Incomplete lift")
+            raise MotionError("Incomplete lift")
     if not carry or stable * dt < stack.STACK["stable_s"]:
-        raise RuntimeError("Missing carry or hold")
+        raise MotionError("Missing carry or hold")
     return {
         "target": target,
         "time_s": round(d.time, 2),

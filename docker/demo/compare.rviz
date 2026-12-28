@@ -1,0 +1,43 @@
+Panels: []
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Name: SO-101 runs
+      Enabled: true
+      Topic:
+        Value: /episode/markers
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Value: true
+  Enabled: true
+  Global Options:
+    Fixed Frame: world
+    Background Color: 19; 30; 47
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 1.33
+      Focal Point:
+        X: 0.14
+        Y: 0
+        Z: 0.58
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.6
+      Target Frame: <Fixed Frame>
+      Yaw: -0.55
+Window Geometry:
+  Hide Left Dock: true
+  Hide Right Dock: true
+  Height: 780
+  Width: 1240

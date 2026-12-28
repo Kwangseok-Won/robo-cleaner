@@ -1,4 +1,4 @@
-"""Play the bundled bag after RViz subscribes. Use ROS system Python in Docker."""
+"""Play a recorded episode after RViz subscribes. Use ROS system Python in Docker."""
 
 import hashlib
 import json
@@ -8,6 +8,9 @@ import sys
 import time
 
 import rclpy
+from compare_bag import Comparison
+from recheck_bag import DISPLAY_INTERVAL_S, check_trace
+from rosbag2_interfaces.srv import Resume
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
@@ -15,9 +18,11 @@ from visualization_msgs.msg import MarkerArray
 viewer = int(sys.argv[1])
 verify = sys.argv[2] == "verify"
 recheck = sys.argv[3] == "recheck"
+comparison = Comparison("/input/compare.json") if sys.argv[3] == "compare" else None
+bag_path = comparison.build(sys.argv[4]) if comparison else sys.argv[4]
 camera = "/camera/top/image_raw" if recheck else "/episode/overview"
 expected = (
-    ["SELECT", "REROUTE", "STOP"]
+    ["SCAN", "SELECT", "SCAN", "SELECT", "SCAN", "STOP"]
     if recheck
     else [
         "capture",
@@ -56,6 +61,9 @@ def image(message):
 
 
 def marker_array(message):
+    if comparison:
+        markers.append(message)
+        return
     if any(m.text for m in message.markers):
         markers.append(message.markers[0].header.stamp)
         if recheck:
@@ -63,6 +71,12 @@ def marker_array(message):
 
 
 def complete():
+    if comparison:
+        return (
+            len(results) >= len(comparison.results)
+            and len(events) >= len(comparison.events)
+            and (not verify or len(markers) >= len(comparison.markers))
+        )
     if not results or len(events) < len(expected):
         return False
     if not verify:
@@ -72,13 +86,26 @@ def complete():
 
 def stage(message):
     event = json.loads(message.data)
+    if comparison:
+        events.append(event)
+        print(
+            f"{event['episode_id'][:8]} {event['sim_time_s']:5.3f}s "
+            f"{event['stage']} {event['event']}",
+            event.get("outcome", ""),
+            event["reason"],
+        )
+        return
     if not events:
         print("Episode", event["episode_id"])
     events.append(event)
     if recheck:
-        scan = event["detail"]
-        detail = scan.get("reason", f"bin {scan['target']}")
-        print(f"Capture {event['seq']}: {event['stage']}  {detail}")
+        detail = event["reason"]
+        if event["bin_id"] is not None:
+            detail = f"bin {event['bin_id']}"
+        print(
+            f"Capture {event['capture_seq']}, event {event['seq']}: "
+            f"{event['stage']} -> {event['next_stage']}  {detail}"
+        )
         return
     detail = event["detail"] if event["stage"] in ("sense", "select", "PASS") else ""
     print(f"{event['sim_time_s']:5.2f}s  {event['stage']}", detail)
@@ -91,32 +118,55 @@ def check_viewer():
         sys.exit("RViz closed before playback finished.")
 
 
+def resume_when_ready(node, player, topics, subscriptions):
+    """A fixed delay can lose every event at t=0 under heavy rendering load."""
+    resume = node.create_client(Resume, "/rosbag2_player/resume")
+    deadline = time.monotonic() + 20
+    while not (
+        resume.service_is_ready()
+        and all(node.count_publishers(t) for t in (*topics, "/clock"))
+        and all(sub.get_publisher_count() for sub in subscriptions)
+    ):
+        check_viewer()
+        if player.poll() is not None or time.monotonic() > deadline:
+            sys.exit("Player did not match all replay subscriptions before start.")
+        rclpy.spin_once(node, timeout_sec=0.1)
+    future = resume.call_async(Resume.Request())
+    rclpy.spin_until_future_complete(node, future, timeout_sec=5)
+    if not future.done() or future.result() is None:
+        sys.exit("No response from the rosbag2 resume service.")
+
+
 with rclpy.init():
     node = rclpy.create_node("replay_check")
-    node.create_subscription(String, "/episode/stage", stage, 32)
-    node.create_subscription(
-        String, "/episode/result", lambda m: results.append(json.loads(m.data)), 1
+    stage_sub = node.create_subscription(String, "/episode/stage", stage, 32)
+    result_sub = node.create_subscription(
+        String, "/episode/result", lambda m: results.append(json.loads(m.data)), 2
     )
+    subscriptions = [stage_sub, result_sub]
     deadline = time.monotonic() + 30
-    while not all(node.count_subscribers(t) for t in (camera, "/episode/markers")):
+    topics = ["/episode/markers"] if comparison else [camera, "/episode/markers"]
+    while not all(node.count_subscribers(t) for t in topics):
         check_viewer()
         if time.monotonic() > deadline:
-            sys.exit("RViz did not subscribe to both the image and markers.")
+            sys.exit(f"RViz did not subscribe to {topics}.")
         rclpy.spin_once(node, timeout_sec=0.1)
 
     # Count the viewer's subscriptions before adding our own.
     if verify:
-        node.create_subscription(Image, camera, image, 32)
-        node.create_subscription(MarkerArray, "/episode/markers", marker_array, 32)
+        if not comparison:
+            subscriptions.append(node.create_subscription(Image, camera, image, 32))
+        subscriptions.append(
+            node.create_subscription(MarkerArray, "/episode/markers", marker_array, 32)
+        )
     args = [
         "ros2",
         "bag",
         "play",
-        "docker/demo/recheck.mcap" if recheck else "docker/demo/bin8.mcap",
-        "--delay",
-        "1",
+        bag_path,
+        "--start-paused",
         "--wait-for-all-acked",
-        "2000",
+        "8000",
         "--progress-bar-update-rate",
         "0",
     ]
@@ -126,6 +176,7 @@ with rclpy.init():
         args.extend(["--rate", "0.5"])
     player = subprocess.Popen(args)
     try:
+        resume_when_ready(node, player, topics, subscriptions)
         while player.poll() is None:
             check_viewer()
             rclpy.spin_once(node, timeout_sec=0.1)
@@ -139,6 +190,17 @@ with rclpy.init():
             player.terminate()
             player.wait(timeout=5)
 
+    if comparison:
+        if events != comparison.events or results != comparison.results:
+            sys.exit("Comparison events or results differ from the paired log.")
+        if verify and markers != comparison.markers:
+            sys.exit("Missing, out-of-order or inconsistent paired marker frames.")
+        check_viewer()
+        print(
+            f"PASS RViz 2 replay (bin 8 comparison, {len(events)} events, "
+            f"{len(results)} results, {len(comparison.markers)} frames)"
+        )
+        sys.exit(0)
     if [e["stage"] for e in events] != expected or len(results) != 1:
         sys.exit("Missing or out-of-order episode events.")
     result = results[0]
@@ -148,17 +210,7 @@ with rclpy.init():
     ):
         sys.exit("Mismatched episode IDs or sequence numbers.")
     if recheck:
-        scans = [e["detail"] for e in events]
-        if (
-            [s["target"] for s in scans] != [8, 7, None]
-            or [s["empty"] for s in scans] != [[7, 8], [7], None]
-            or any(e["sim_time_s"] != 0 for e in events)
-            or result["status"] != "STOP"
-            or result["result"] is not None
-            or result["stop_reason"] != "Missing marker IDs: [8]"
-            or result["stop_reason"] != scans[-1]["reason"]
-        ):
-            sys.exit("Incorrect target, stale placement, or unexpected stop.")
+        check_trace(events, result)
     elif (
         result["status"] != "PASS"
         or result["result"]["target"] != 8
@@ -168,12 +220,19 @@ with rclpy.init():
         sys.exit("Unexpected final placement.")
     if verify:
         stamps = [s.sec * 10**9 + s.nanosec for s in images]
-        period = 2_000_000_000 if recheck else 50_000_000
+        period = DISPLAY_INTERVAL_S * 10**9 if recheck else 50_000_000
         if stamps != [i * period for i in range(frame_count)] or images != markers:
             sys.exit("Missing or unsynchronized image and marker frames.")
         if recheck and (
-            rgb != [e["rgb_sha256"] for e in events]
+            rgb != [e["rgb_sha256"] for e in events[::2]]
             or len(set(rgb)) != 3
+            or not all(
+                f"E{a['seq']:02}-{b['seq']:02}" in captions
+                and f"{a['stage']}/{b['stage']}/{b['next_stage']}" in captions
+                for a, b, captions in zip(
+                    events[::2], events[1::2], labels, strict=True
+                )
+            )
             or "BIN-8" not in labels[0]
             or "BIN-7" not in labels[1]
             or "TARGET-CLEARED" not in labels[2]
