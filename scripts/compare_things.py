@@ -1,16 +1,13 @@
-"""Put things that are not targets among the blocks and see how sure the robot is.
+"""Measure how well an outline distinguishes blocks from other shapes of the same hue.
 
-The robot must leave everything alone that is not a block. The worst case is a thing of
-exactly the same colour, so here one block of every layout is replaced by another shape
-with the colour of that block. scripts/find_blocks.py then fits the box of the known
-size to every outline. The confidence is the share of the 48 directions in which the
-outline fits within 1.5 pixels, after an offset of up to one pixel for soft edges. Below
-SURE the robot does not pick.
+Replace one block of every layout with another shape. scripts/find_blocks.py fits a
+box of known size to each outline. Confidence is the share of the 48 directions in
+which the outline fits within 1.5 pixels, after an offset of up to one pixel for soft
+edges. SURE is the threshold for accepting a measurement.
 
-Next to the folded arm the robot compares only the part of the outline that the arm
-cannot hide, so the report counts these places apart. A sticky note with the colour of
-a bin floor shows whether paper is taken for a bin. No thing stands inside another one.
-The robot gets the exact camera pose here, so the numbers belong to the outlines alone.
+Next to the folded arm, only the visible part of an outline counts, so the report
+lists these cases separately. A sticky note tinted like a bin floor checks for false
+bin detections. The exact camera pose isolates the effect of the outlines.
 
 Usage (from the repository root):
     uv run --locked python scripts/compare_things.py
@@ -25,6 +22,7 @@ import mujoco as mj
 import numpy as np
 from find_blocks import (
     BINS,
+    BLOCK_HUES,
     BLOCKS,
     LIGHTS,
     SIZES,
@@ -82,9 +80,12 @@ ALIKE = (  # from above, a camera sees little or nothing of the difference
 
 def replace(spec, name, thing) -> None:
     """Give one block another shape. It keeps its place, direction and colour."""
-    geom, parts, color = spec.geom(name), THINGS[thing], name.split("_")[1]
-    if thing == NOTE and color in BINS:
-        geom.rgba = spec.geom(f"{BINS[color]}_floor").rgba
+    geom, parts = spec.geom(name), THINGS[thing]
+    if thing == NOTE:
+        for body, hue in BINS.items():
+            if hue == BLOCK_HUES[name]:
+                geom.rgba = spec.geom(f"{body}_floor").rgba
+                break
     half = np.array(geom.size)
     if isinstance(parts, tuple):
         size = half + np.array([parts[0], 0, parts[1]]) / 2000
@@ -133,7 +134,7 @@ def confidences(world, arm) -> dict:
         gaps = [
             (np.linalg.norm(in_picture(camera, item.center[None])[0] - true), item)
             for item in found
-            if item.kind == name.split("_")[1]
+            if item.kind == BLOCK_HUES[name]
         ]
         gap, item = min(gaps, key=lambda pair: pair[0], default=(np.inf, None))
         sure[name] = (item.confidence, item.covered) if gap < 50 else (0.0, False)
@@ -141,7 +142,7 @@ def confidences(world, arm) -> dict:
 
 
 def summary(values) -> str:
-    """Lowest and highest confidence, and how many of them the robot would use."""
+    """Confidence range and count of measurements at or above the threshold."""
     if not len(values):
         return f"{'-':>24}"
     taken = f"{(values >= SURE).sum()} of {len(values)}"
@@ -160,9 +161,9 @@ def report(blocks, things) -> None:
         if thing not in ALIKE and any(sure >= SURE and not near for sure, near in rows)
     ]
     if taken:
-        raise RuntimeError(f"The robot would use this, away from the arm: {taken}")
+        raise RuntimeError(f"False detections away from the arm: {taken}")
     if min(sure for sure, near in blocks if not near) < SURE:
-        raise RuntimeError("The robot would leave a block alone, away from the arm.")
+        raise RuntimeError("Missed a block away from the arm.")
     print(f"PASS away from the arm, {SURE} separates the blocks from other shapes")
 
 

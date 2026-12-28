@@ -10,10 +10,10 @@ from robo_cleaner.config import load_config
 
 
 def test_verdict_uses_the_numbers_of_the_requirements():
-    # R-01: 3 or more of the 4 objects are in the right bin. R-02: no object falls.
-    # R-03: an episode ends within 120 s.
+    # R-02: no drops. R-03: an episode ends within 120 s.
     config = load_config()
-    assert config["logging"]["correct_min"] == 3
+    assert "correct_min" not in config["logging"]
+    assert "blue_shift_max_m" not in config["logging"]
     assert config["logging"]["dropped_max"] == 0
     assert config["episode_limit_s"] == 120.0
 

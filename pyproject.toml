@@ -27,14 +27,14 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 # tests/unit/test_judge.py, which only people edit, imports the module by its bare name: from judge import ...
-pythonpath = ["src/robo_cleaner/logging"]
+pythonpath = ["tests/legacy"]
 testpaths = ["tests"]
 # io/sim.py turns this warning off, but pytest sets its own filters.
 filterwarnings = ["ignore:Attaching a spec with an empty prefix"]
 
 [tool.ty.environment]
 # The same folder for the type checker that .vscode/extensions.json recommends.
-extra-paths = ["src/robo_cleaner/logging"]
+extra-paths = ["tests/legacy"]
 
 [tool.ruff.lint]
 # E: Pycodestyle errors

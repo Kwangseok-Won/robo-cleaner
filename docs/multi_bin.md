@@ -1,6 +1,6 @@
 # 수납장 2개와 3개에서 빈 곳 고르기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 R-02, R-03, R-05
 
 **6번에는 이미 상자가 있습니다.** SO-101이 단안 카메라 사진 한 장에서 빈 수납장 7번과 8번을 찾았습니다. 탑에 더 가까운 8번을 골라 맨 위 상자만 옮겼습니다.
 
@@ -17,6 +17,27 @@
 3. **갈 수 있는 곳을 고릅니다.** 상자 중심에서 수평 거리가 짧은 순으로 경로를 계산합니다. 거리가 같으면 작은 번호가 먼저입니다. 경로를 만들 수 없으면 다음 빈 곳을 봅니다. 지정한 번호로 보낼 때는 다른 곳으로 바꾸지 않습니다.
 
 필요한 마커가 빠지거나 중복되면 집지 않습니다. 빈 곳이 없거나 어느 곳에도 닿을 수 없을 때도 팔을 움직이지 않습니다.
+
+## 집기 전 세 번 촬영하기
+
+6번을 채우고 5번 상자를 탑 위에 둡니다. [재촬영 실험](../scripts/bin_recheck.py)은 같은 Scene과 대기 자세를 유지한 채 8번의 표식을 하나씩 숨깁니다. 매번 상부 카메라로 새로 찍고 **그 사진만으로** 번호, 빈자리와 경로를 구합니다. 직전 선택은 목적지가 바뀌었는지 표시할 때만 씁니다.
+
+| 촬영 | 새 사진에서 확인한 내용 | 판단과 RViz 2 화면 |
+| --- | --- | --- |
+| 1 · `top` | 7번과 8번의 격자가 보임 | [8번 선택](img/recheck_select.png) · 두 곳 중 상자에 더 가까움 |
+| 2 · `no_grid` | 8번 바닥의 체커보드 36칸을 모두 숨김. 8번 테두리 번호는 보임 | [7번 우회](img/recheck_reroute.png) · 7번만 빈자리로 확인 |
+| 3 · `no_marker` | 8번의 테두리 마커도 숨김. 7번은 여전히 보임 | [집기 전 정지](img/recheck_stop.png) · 필수 번호가 빠져 이전 목표 취소 |
+
+```bash
+uv run --locked python scripts/bin_recheck.py
+uv run --locked python scripts/bin_recheck.py --tag 4x4 --out results/recheck_4x4
+```
+
+두 마커 종류에서 모두 `SELECT 8 → REROUTE 7 → STOP`을 확인했습니다. 이때 종료 코드는 1이고 사유는 `Missing marker IDs: [8]`입니다. 실행 오류는 2입니다. 세 사진의 시뮬레이션 시각은 모두 0초입니다. 경로만 다시 계산하므로 팔과 상자 위치는 그대로입니다.
+
+기본 출력은 `results/recheck/latest.json`과 에피소드별 폴더입니다. `observations[].seq`와 `photo`로 촬영 순서와 사진을 찾습니다. 세 번째에는 `target`과 `empty`가 모두 `null`입니다. 집지 않았으므로 `result`와 `photos.settled`도 `null`입니다. [자동 테스트](../tests/integration/test_bin_recheck.py)에서 확인한 정지 조건은 안착 성공률과 따로 기록합니다.
+
+[WSL에서 세 장을 이어 보려면](../docker/README.md#재촬영과-집기-전-정지) 저장소 루트에서 `bash scripts/docker.sh replay --recheck`를 실행합니다.
 
 ## 실행
 

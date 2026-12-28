@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 670" width="620" height="670" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif" text-anchor="middle" font-size="17" fill="#102a43" role="img" aria-labelledby="title desc">
+  <title id="title">집기 전 재촬영과 집기 실패 후 재시도</title>
+  <desc id="desc">전이 01–13과 23. 10은 선택 후 재촬영, 23은 접근 전 경로 거절로 인한 재선택입니다. 집기나 운반의 첫 실패는 12로 돌아가고 두 번째 실패는 13으로 결과를 확인합니다. 정지는 별도 그림에 있습니다.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#334e68"/></marker>
+    <marker id="retry" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#a76c18"/></marker>
+  </defs>
+  <rect x="1" y="1" width="618" height="668" rx="12" fill="#fbfbfa" stroke="#c8ced6"/>
+  <g stroke="#334e68" stroke-width="2" fill="none" marker-end="url(#next)">
+    <path d="M235 74 V104"/>
+    <path d="M235 154 V184"/>
+    <path d="M235 234 V264"/>
+    <path d="M235 314 V344"/>
+    <path d="M235 394 V424"/>
+    <path d="M235 474 V504"/>
+    <path d="M235 554 V584"/>
+    <path d="M160 142 H30 V610 H158"/>
+    <path d="M160 118 H87 V50 H158"/>
+  </g>
+  <g stroke="#a76c18" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#retry)">
+    <path d="M160 210 H87 V130 H158"/>
+    <path d="M310 290 H375 V318 H408"/>
+    <path d="M310 370 H375 V342 H408"/>
+    <path d="M490 304 V50 H312"/>
+    <path d="M490 356 V530 H312"/>
+  </g>
+  <rect x="160" y="26" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="56" font-weight="700">찾기</text>
+  <text x="258" y="96">01</text>
+  <rect x="160" y="106" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="136" font-weight="700">선택</text>
+  <text x="258" y="176">02</text>
+  <rect x="160" y="186" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="216" font-weight="700">접근</text>
+  <text x="258" y="256">04</text>
+  <rect x="160" y="266" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="296" font-weight="700">집기</text>
+  <text x="258" y="336">05</text>
+  <rect x="160" y="346" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="376" font-weight="700">운반</text>
+  <text x="258" y="416">07</text>
+  <rect x="160" y="426" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="456" font-weight="700">놓기</text>
+  <text x="258" y="496">09</text>
+  <rect x="160" y="506" width="150" height="48" rx="8" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="536" font-weight="700">확인</text>
+  <text x="258" y="576">11</text>
+  <rect x="160" y="586" width="150" height="48" rx="24" fill="#e3f2f0" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="235" y="616" font-weight="700">판정</text>
+  <rect x="410" y="304" width="160" height="52" rx="8" fill="#fdf3d0" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="490" y="336" font-weight="700">재시도 판단</text>
+  <text x="120" y="89">10</text>
+  <text x="57" y="378">03</text>
+  <g fill="#8d5a0f">
+    <text x="120" y="177">23</text>
+    <text x="344" y="282">06</text>
+    <text x="344" y="362">08</text>
+    <text x="405" y="40">12 · 첫 실패</text>
+    <text x="398" y="520">13 · 두 번째 실패</text>
+  </g>
+</svg>
