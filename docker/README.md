@@ -125,7 +125,7 @@ docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --head
 - `/camera/top/image_raw`와 `/camera/top/camera_info`는 위 카메라, `/episode/overview`는 전체 화면입니다. 선택에 쓴 사진은 첫 장뿐입니다. 이후 사진은 재생용입니다. 첫 입력 사진과 마지막 전체 화면은 원본 사진의 RGB 값과 일치했습니다.
 - `/clock`, `/joint_states`, `/tf`, `/episode/markers`는 시뮬레이션 시각, 여섯 관절의 각도, 월드 좌표계에서 본 카메라·손끝 변환, RViz 표시입니다. 카메라와 수납장의 위치는 첫 사진에서 구했습니다. 5ms 간격의 자세 1,661개에서 처음과 끝을 포함해 10개마다 한 장을 그렸습니다.
 - `/episode/stage`와 `/episode/result`는 재생용 JSON 문자열입니다. 단계 시각은 해당 단계가 처음 보이는 화면 기준입니다. 화면 간격은 50ms입니다. 예를 들어 운반은 5.20초에 시작하고 5.25초에 처음 표시됩니다. 이 자료는 수납장 실험 한 번에 한정됩니다. 공통 로거와 ROS 2 제어 노드의 연동은 별도 작업입니다.
-- 재생용 컨테이너에는 저장소를 연결하지 않습니다. 화면을 띄울 때만 X11 소켓 디렉터리를 읽기 전용으로 연결합니다. RViz와 재생기는 네트워크가 차단된 같은 컨테이너에서 실행합니다.
+- 기본 재생에서는 저장소를 연결하지 않습니다. 화면을 띄울 때만 X11 소켓 디렉터리를 읽기 전용으로 연결합니다. RViz와 재생기는 네트워크가 차단된 같은 컨테이너에서 실행합니다.
 
 </details>
 
@@ -144,12 +144,27 @@ bash scripts/docker.sh replay --recheck
 | --- | --- | --- |
 | ![7번과 8번의 바닥이 보이고 8번 선택](../docs/img/recheck_select.png) | ![8번 격자가 사라져 7번 우회](../docs/img/recheck_reroute.png) | ![8번 테두리 번호가 사라져 이전 목표 취소](../docs/img/recheck_stop.png) |
 
-[재생 파일](demo/recheck.mcap)은 AprilTag를 쓴 한 에피소드(`aac9537b-fa8a-4145-9285-6b1b1175ecac`)를 담고 있습니다. 팔을 움직이기 전이라 세 사진의 원래 시각은 모두 0초입니다. `/episode/stage`에 원래 시각과 촬영 순번을 남기고, 사진·좌표계·표시의 재생 시각은 0초, 2초, 4초로 맞췄습니다. 0.5배속 화면에서는 4초 간격입니다. 실행할 때마다 같은 기록을 읽습니다.
+**내장 기록**은 AprilTag 에피소드 `b3ac99eb-3ddf-4175-aa69-3e6767322323`입니다. [공통 로거](../src/robo_cleaner/logging/logger.py)가 쓴 [사건 여섯 줄](../docs/demo/recheck.jsonl)과 원본 사진 세 장을 [MCAP](demo/recheck.mcap)에 담았습니다. 화면 위쪽에는 사건 번호와 상태 전이가 나옵니다. `E03-04`에서는 목표가 7번으로 바뀌고, `E05-06`에서는 `SCAN/STOP/FINISH`와 함께 목표가 사라집니다.
+
+**새로 찍은 기록**도 같은 화면에서 볼 수 있습니다. WSL의 저장소 루트에서 진행합니다. 아래 첫 명령이 `STOP Missing marker IDs: [8]`로 끝나면 종료 코드 1이 정상입니다. 오류 코드 2이면 재생 전에 원인을 확인하세요.
+
+```bash
+bash scripts/docker.sh uv run --locked python scripts/bin_recheck.py
+bash scripts/docker.sh replay --recheck --latest
+```
+
+- `--latest`는 기본 출력 위치의 `results/recheck/latest.json`에서 ID를 읽고, [재생 파일 생성기](recheck_bag.py)가 `logs/events.jsonl`의 같은 ID만 골라 사진과 대조합니다. 이 두 입력 경로를 컨테이너에 읽기 전용으로 연결합니다. 임시 MCAP은 컨테이너가 종료되면 사라집니다. 최신 기록을 확인하지 못하면 재생을 중단합니다.
+- `/episode/stage`는 로거의 사건 여섯 건입니다. `seq`는 1–6이고 `capture_seq`는 두 사건마다 1, 2, 3으로 바뀝니다. 촬영 시뮬레이션 시각은 모두 0초이며 재생 시각만 0초, 2초, 4초로 나눴습니다. 0.5배속 화면에서는 4초 간격입니다.
+- `/episode/result` 한 건은 집기 전 정지와 그 사유를 알립니다. 결과 판정 없이 멈췄으므로 `result`는 `null`이고 `logs/results.csv`에 행을 추가하지 않습니다. [저장 규칙과 U-09](../docs/spec/logger.md)를 참고하세요.
 
 화면 없이 검사하려면 설치 방식에 맞춰 한 줄만 실행합니다.
 
 ```bash
+# 로컬에 방금 생성한 기록
+bash scripts/docker.sh replay --recheck --latest --headless
+# 내장 기록
 bash scripts/docker.sh replay --recheck --headless
+# 저장소 없이 이미지만 있는 경우
 docker run --rm --network none robo-cleaner:lyrical bash docker/replay.sh --recheck --headless
 ```
 

@@ -1,6 +1,6 @@
 # 수납장 2개와 3개에서 빈 곳 고르기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 R-02, R-03, R-05
 
 **6번에는 이미 상자가 있습니다.** SO-101이 단안 카메라 사진 한 장에서 빈 수납장 7번과 8번을 찾았습니다. 탑에 더 가까운 8번을 골라 맨 위 상자만 옮겼습니다.
 
@@ -37,7 +37,15 @@ uv run --locked python scripts/bin_recheck.py --tag 4x4 --out results/recheck_4x
 
 기본 출력은 `results/recheck/latest.json`과 에피소드별 폴더입니다. `observations[].seq`와 `photo`로 촬영 순서와 사진을 찾습니다. 세 번째에는 `target`과 `empty`가 모두 `null`입니다. 집지 않았으므로 `result`와 `photos.settled`도 `null`입니다. [자동 테스트](../tests/integration/test_bin_recheck.py)에서 확인한 정지 조건은 안착 성공률과 따로 기록합니다.
 
-[WSL에서 세 장을 이어 보려면](../docker/README.md#재촬영과-집기-전-정지) 저장소 루트에서 `bash scripts/docker.sh replay --recheck`를 실행합니다.
+[공통 로거](spec/logger.md)는 `logs/events.jsonl`에 같은 에피소드 ID로 여섯 줄을 남깁니다. `photo`는 `--out`으로 정한 폴더를 기준으로 한 사진 경로입니다. [내장 에피소드의 원본 여섯 줄](demo/recheck.jsonl)을 내려받아 대조할 수 있습니다. 한 사진은 사건 두 건에 대응하므로 시각만으로 사건을 합치지 않습니다.
+
+| 촬영 `capture_seq` | 사건 `seq` | [전이표](behavior.md#상태-전이-테이블) | 두 번째 사건에서 확인할 값 |
+| --- | --- | --- | --- |
+| 1 | 1·2 | 01 → 10 | `bin_id=8` |
+| 2 | 3·4 | 01 → 10 | `bin_id=7` |
+| 3 | 5·6 | 14 → 22 | `bin_id=null` · 정지 사유 보존 |
+
+[WSL에서 바로 재생](../docker/README.md#재촬영과-집기-전-정지)하려면 첫 번째 실행처럼 기본 출력 위치에 기록하고 `bash scripts/docker.sh replay --recheck --latest`를 실행합니다. `--latest`를 생략하면 이미지에 포함된 기록을 봅니다.
 
 ## 실행
 
@@ -73,7 +81,7 @@ uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 7 8 --tower --
 - `photos.top`은 집기 전 입력, `photos.settled`는 안착 후 사진입니다. 각 사진에는 `--out` 기준 상대 경로(`path`), 촬영 시각(`captured_at`, UTC), 시뮬레이션 시각(`sim_time_s`, 초)이 있습니다. 저장한 사진이 없으면 해당 값은 `null`입니다.
 - 이전 버전이 출력 폴더 바로 아래에 남긴 `top.png`와 `settled.png`는 `legacy-*` 폴더로 옮겨 보존합니다.
 
-이 기록은 빈 수납장 선택 실험용입니다. [W04의 공통 사건 기록과 판정 결과 CSV 저장](wbs.md)은 별도 작업입니다.
+위 JSON은 기본 수납장 실험의 기록입니다. [재촬영 실험](#집기-전-세-번-촬영하기)은 별도로 공통 사건 기록을 남깁니다. 집기 전에 정지한 이번 실험에서는 결과 판정기를 호출하지 않아 `logs/results.csv`에 행을 추가하지 않습니다.
 
 ## MuJoCo 결과
 

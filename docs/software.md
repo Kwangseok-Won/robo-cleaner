@@ -1,6 +1,6 @@
 # D06 소프트웨어 구조 · 관측에서 판정까지
 
-03 Design ⑦⑨ · D06 갱신 · 11일차 준비 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.4 · 관련 R-02–R-06
+03 Design ⑦⑨ · D06 갱신 · 11일차 준비 · 개발 작성 · 팀 전원 검토 · 상태 작성 · v1.5 · 관련 R-02–R-06
 
 [시스템 구조](architecture.md) · [전이표](behavior.md#상태-전이-테이블) · [테스트 목록](tests.md) · [코드 명세](spec/README.md) · [개발 기준](wbs.md#개발-기준)
 
@@ -33,7 +33,7 @@
 | 이동과 집기 | `arm.py`<br />`control(path, joints, limits)` | 경로, ⑦ 관절 상태와 속도 한계(rad/s) → ⑤ 시각(s)과 목표각(rad), ④ 남은 거리(m)·도착 여부·집기 상태와 중단 사유 | [구동 검토](drive.md) · [센서 설계](sensors.md) |
 | 안전 감시 | `safety.py`<br />`in_workspace(tip)`<br />`watchdog(idle)` | 목표 또는 현재 손끝의 월드 좌표(m) → 영역 안이면 `True`<br />마지막 진행 이후 벽시계 경과 시간(s) → 정지해야 하면 `True` | [D03 R-05](requirements.md) · [D08 S-01, S-03](risk.md) |
 | 판정 입력 집계 | `episode_judge.py`<br />`observe(sample)`<br />`finish(request)` | ⑧ 매 시각(s)의 스텝 번호와 상자 자세, 속도, 접촉 쌍과 손끝 위치(m), 처음 한 번은 수납장의 위치와 회전도 → 해당 에피소드의 표본과 낙하 이력 갱신<br />에피소드 번호·종료 시각·선택 이력·집기 상태·중단 사유와 목적지 → ⑧ 요청 처리 결과, ⑨ 판정과 측정값 또는 판정 불가 사유 | [판정과 기록](architecture.md#판정과-기록이-듣는-법) |
-| 기록 | `logger.py`<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·시각(s)·사건 → JSON 한 줄<br />에피소드 번호와 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) |
+| 기록 | [logger.py](../src/robo_cleaner/logging/logger.py)<br />`write_event(event)`<br />`write_result(result)` | ⑨ 에피소드 번호·사건 순번·시각(s)·단계·사건·사유 → `logs/events.jsonl`에 한 줄<br />⑨ 판정기가 확정한 결과 → `logs/results.csv`에 에피소드마다 한 행 | [D03 R-06](requirements.md#테스트) · [명세](spec/logger.md) · [U-09](../tests/unit/test_logger.py) |
 
 ### 모듈 사이의 데이터 흐름
 
@@ -41,6 +41,12 @@
 
 - ⑦ 관절 상태는 다음 경로를 고르고 팔을 움직이는 데 씁니다. 인식도 촬영한 시각의 관절각으로 접은 팔이 사진에서 가린 곳을 계산합니다. 이 화살표는 그림에 넣지 않았습니다.
 - ⑧ 상자의 실제 자세·속도와 접촉은 판정기에만 보냅니다. 상태 머신은 종료 요청을 처리했는지 응답을 받고, ⑨ 판정 결과는 로그에 남습니다.
+
+오른쪽 그림을 누른 뒤 GitHub 파일 화면의 **Download raw file**을 선택하면 SVG를 저장할 수 있습니다.
+
+<table>
+<tr><th width="50%">모듈 사이의 데이터 흐름 (Mermaid)</th><th width="50%">다시 그린 그림 (SVG)</th></tr>
+<tr><td>
 
 ```mermaid
 flowchart TD
@@ -86,11 +92,14 @@ flowchart TD
     class samples,checks,log result
 ```
 
-### Downloadable SVG
+</td><td>
 
 [![사진의 표식과 빈자리를 확인하고 경로를 고른 뒤 팔을 움직입니다. 실제 자세와 접촉 표본은 판정기로만 보냅니다. 수납, 낙하, 시간 확인 결과와 사건을 기록합니다.](img/software_flow.svg)](img/software_flow.svg)
 
-[SVG 원본 열기](img/software_flow.svg) · [SVG 다운로드](https://github.com/Kwangseok-Won/robo-cleaner/raw/refs/heads/main/docs/img/software_flow.svg?download=1)
+[SVG 내려받기](img/software_flow.svg)
+
+</td></tr>
+</table>
 
 ## 한 에피소드에서 지킬 약속
 
@@ -117,6 +126,8 @@ flowchart TD
   - `success=false`나 응답 대기 시간 초과 시 이력에 재전송 여부를 확인합니다.
   - 같은 종료 요청을 한 번만 재전송하고, 다시 실패하면 ⑨에 처리 오류를 남기고 끝냅니다.
   - [종료 요청 처리](architecture.md#판정과-기록이-듣는-법) 중에는 새 이동이나 물리 스텝을 요구하지 않습니다.
+
+- [공통 로거](spec/logger.md)는 판정기가 확정한 결과만 CSV에 저장합니다. [재촬영 실험](multi_bin.md#집기-전-세-번-촬영하기)은 집기 전에 정지하므로 전이 여섯 건만 기록합니다. 사건만으로 수납 결과를 추정하지 않습니다.
 
 - 모듈은 표에 정한 값만 주고받습니다.
   - 함수 설명(docstring)에 입출력, 단위와 근거를 씁니다. 좌표는 월드 좌표계 기준입니다.

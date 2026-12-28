@@ -1,6 +1,6 @@
 # 동작 설계 · 수납장을 다시 고를 때와 집기 전에 멈출 때
 
-03 Design ⑧ · 8일차 작성 · 11일차 준비 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.13 · 관련 R-02–R-06
+03 Design ⑧ · 8일차 작성 · 11일차 준비 · 시뮬레이션 작성 · 개발·QA 검토 · 상태 작성 · v0.14 · 관련 R-02–R-06
 
 [요구사항 D03](requirements.md) · [기능 분해](functions.md) · [시스템 구조 D06](architecture.md) · [위험성 평가 D08](risk.md)
 
@@ -100,8 +100,10 @@
 
 전이 23개를 두 그림으로 나눴습니다. 첫 그림에 14개, 둘째 그림에 9개가 있습니다.
 
+오른쪽 그림을 누른 뒤 GitHub 파일 화면의 **Download raw file**을 선택하면 SVG를 저장할 수 있습니다.
+
 <table>
-<tr><th width="50%">정상 동작과 재시도 (Mermaid)</th><th width="50%"><a href="img/behavior_flow.svg">정상 동작과 재시도 다이어그램 (SVG)</a></th></tr>
+<tr><th width="50%">정상 동작과 재시도 (Mermaid)</th><th width="50%">다시 그린 그림 (SVG)</th></tr>
 <tr><td>
 
 ```mermaid
@@ -126,11 +128,13 @@ flowchart TD
 
 [![전이 01–13과 23. 선택 후 재촬영, 접근 거절 시 수납장 재선택, 집기·운반 실패 후 재시도](img/behavior_flow.svg)](img/behavior_flow.svg)
 
+[SVG 내려받기](img/behavior_flow.svg)
+
 </td></tr>
 </table>
 
 <table>
-<tr><th width="50%">정지와 판정 (Mermaid)</th><th width="50%"><a href="img/behavior_stop.png">정지와 판정 다이어그램 (raster)</a></th></tr>
+<tr><th width="50%">정지와 판정 (Mermaid)</th><th width="50%">다시 그린 그림 (SVG)</th></tr>
 <tr><td>
 
 ```mermaid
@@ -149,7 +153,9 @@ flowchart LR
 
 </td><td>
 
-[![전이 14–22. 여덟 상태에서 정지한 뒤 판정으로 넘어가는 경로](img/behavior_stop.png)](img/behavior_stop.png)
+[![전이 14–22. 여덟 상태에서 정지한 뒤 판정으로 넘어가는 경로](img/behavior_stop.svg)](img/behavior_stop.svg)
+
+[SVG 내려받기](img/behavior_stop.svg)
 
 </td></tr>
 </table>
@@ -203,5 +209,7 @@ flowchart LR
   - 판정에 필요한 표본이 빠진 항목은 판정 불가로 남깁니다. 집기 전 정지라면 수납은 미실시입니다.
   - [재촬영 실험](../scripts/bin_recheck.py)의 검증 기준은 **8번 선택 → 7번 우회 → 집기 전 정지**입니다. 수납 성공으로 집계하지 않습니다.
 
-상태 머신과 작업용 ROS 2 노드는 설계 단계입니다. RViz 2 재생은 촬영별 판단을 보여 줍니다.
+[공통 로거](spec/logger.md#사건-한-줄을-읽는-법)는 재촬영 실험의 첫 두 사진에서 각각 01 → 10, 마지막 사진에서 14 → 22 전이를 기록합니다. 시뮬레이션 시각은 모두 0초여서 사건 순번(`seq`) 1–6과 촬영 순번(`capture_seq`) 1–3으로 구분합니다. 22행에서도 8번 마커 누락 사유를 보존합니다.
+
+[RViz 2 재생](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 판단을 대조할 수 있습니다. 전체 상태 머신과 작업용 ROS 2 노드는 설계 단계입니다.
 [한 블록 실험](../scripts/pick_poc.py)의 5.80초는 알려진 좌표를 사용한 결과로, 찾기·대기 자세 복귀·재촬영 시간은 포함하지 않습니다.

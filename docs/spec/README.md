@@ -1,6 +1,6 @@
 # 코드 명세와 모듈을 만드는 순서
 
-04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.4 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 11일차 준비 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.5 · 관련 R-02–R-06
 
 [구조 대응표](../structure.md) · [모듈 표](../software.md#모듈과-함수) · [테스트 목록 D04](../tests.md) · [명세 양식](_template.md) · [점검표 양식](_check_template.md) · [개발 기록](../dev_log.md)
 
@@ -90,13 +90,13 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
 | `control/arm.py` | arm.md | 없음 | U-06 | [동작 설계](../behavior.md)의 "어느 변을 잡을까", [기구 설계](../mechanism.md), [구동](../drive.md),<br />D08의 S-01, S-02, D06의 ③–⑤, ⑦ | W03 |
 | `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-02, S-04, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
-| `logging/logger.py` | [logger.md](logger.md) | 초안 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
+| [`logging/logger.py`](../../src/robo_cleaner/logging/logger.py) | [logger.md](logger.md) | 승인 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
 | `decision/fsm.py` | fsm.md | 없음 | D04의<br />S-01–S-23 | [동작 설계](../behavior.md)의 전이표, D08의 S-04 | W05 |
 | `run.py` | run.md | 없음 | I-01–I-05 | [데이터 흐름](../software.md#모듈-사이의-데이터-흐름).<br />`uv run --locked robo-cleaner --seed 3`으로 한 에피소드를 돌리고 결과를 JSON 한 줄로 냅니다(10일차 교안 15쪽, 16쪽) | W05 |
 
 3일차의 [기존 판정 함수와 U-01](judge.md)은 색 분류 철회로 구현·승인 대상에서 제외했습니다.
 
-[공통 로거](logger.md)는 테스트와 명세만 준비했습니다. QA가 U-09를 검토하고 개발·QA가 명세를 승인한 뒤 구현합니다.
+[공통 로거](logger.md)는 명세 승인 후 기존 U-09 테스트 51개를 유지하고 구현했습니다. [재촬영 실험](../tests.md#집기-전-재촬영과-재판단)에서 사진 세 장과 전이 여섯 건을 연결합니다. 개발·QA는 [규칙별 코드 위치](logger.md#점검-결과)를 보고 승인한 명세와 구현을 대조합니다.
 
 아래 두 모듈은 코드가 있는 상태에서 명세를 작성했습니다.
 

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="926" viewBox="0 0 900 926" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">D06 · 시뮬레이터와 작업용 ROS 2 노드의 인터페이스</title>
+  <desc id="desc">시뮬레이터의 센서가 사진과 관절 상태를 보냅니다. 인식 결과를 받은 상태 머신이 팔에 목표를 보내고 결과를 받습니다. 판정기는 시뮬레이터에서 표본을 받고 종료 요청에 응답합니다. 기록 노드는 판정 결과와 각 모듈이 보낸 사건을 저장합니다.</desc>
+  <defs>
+    <style>
+      text { font:600 22px "Malgun Gothic","Noto Sans KR","Apple SD Gothic Neo",sans-serif; text-anchor:middle; fill:#155f62 }
+      .node { fill:#f1f9f8; stroke:#24817e; stroke-width:2 }
+      .engine { fill:#183438; stroke:#183438 }
+      .title { font-size:25px; font-weight:700; fill:#fff }
+      .sink { fill:#edf2ff; stroke:#5067a0; stroke-width:2 }
+      .blue { fill:#2f4e86 }
+      .line { fill:none; stroke:#09777a; stroke-width:3; stroke-linejoin:round; marker-end:url(#flow) }
+      .record { stroke:#4965a0; marker-end:url(#result) }
+    </style>
+    <marker id="flow" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="11" refY="6" orient="auto"><path fill="#09777a" d="M0 0 12 6 0 12Z"/></marker>
+    <marker id="result" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="11" refY="6" orient="auto"><path fill="#4965a0" d="M0 0 12 6 0 12Z"/></marker>
+    <marker id="return" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="1" refY="6" orient="auto"><path fill="#09777a" d="M12 0 0 6 12 12Z"/></marker>
+    <marker id="reply" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="1" refY="6" orient="auto"><path fill="#4965a0" d="M12 0 0 6 12 12Z"/></marker>
+  </defs>
+  <rect x="1" y="1" width="898" height="924" rx="18" fill="#fff" stroke="#c8d7de"/>
+  <rect x="24" y="24" width="852" height="165" rx="14" fill="#f1f7f6" stroke="#a6c6c4" stroke-width="2"/>
+  <text x="450" y="62" font-size="25">simulator</text>
+  <rect class="engine" x="64" y="84" width="219" height="70" rx="10"/>
+  <text class="title" x="174" y="128">SO-101</text>
+  <rect class="engine" x="432" y="84" width="402" height="70" rx="10"/>
+  <text class="title" x="633" y="128">카메라·관절</text>
+  <path class="line" d="M284 119 H429"/>
+  <text x="356" y="104">⑥ 상태</text>
+
+  <rect class="node" x="244" y="311" width="172" height="78" rx="10"/>
+  <text x="330" y="358">arm</text>
+  <rect class="node" x="700" y="311" width="176" height="78" rx="10"/>
+  <text x="788" y="358">perception</text>
+  <rect class="node" x="372" y="517" width="297" height="80" rx="10"/>
+  <text x="520" y="565">task</text>
+  <path class="line" d="M788 155 V308"/>
+  <text x="733" y="251">① 영상</text>
+  <path class="line" d="M827 390 V557 H672"/>
+  <text x="748" y="542">② 물건 목록</text>
+  <path class="line" d="M502 515 V157"/>
+  <path class="line" d="M624 155 V514"/>
+  <rect x="430" y="286" width="144" height="46" rx="10" fill="#fff"/>
+  <text x="502" y="316">① 촬영 요청</text>
+  <rect x="552" y="406" width="144" height="46" rx="10" fill="#fff"/>
+  <text x="624" y="436">① 촬영 응답</text>
+
+  <path class="line" d="M454 155 V239 H373 V308"/>
+  <text x="339" y="229">⑦ 관절 상태</text>
+  <path class="line" d="M242 350 H215 V157"/>
+  <text x="290" y="291">⑤ 관절 명령</text>
+  <path class="line" marker-start="url(#return)" d="M330 392 V470 H413 V514"/>
+  <text x="238" y="439">③ 목표·④ 결과</text>
+  <path class="line" d="M144 155 V557 H369"/>
+  <text x="251" y="542">⑧ 정지 알림</text>
+
+  <rect class="sink" x="114" y="697" width="278" height="70" rx="10"/>
+  <text class="blue" x="253" y="740">episode_judge</text>
+  <rect class="sink" x="498" y="823" width="292" height="70" rx="10"/>
+  <text class="blue" x="644" y="866">logger</text>
+  <rect class="node" x="114" y="823" width="192" height="70" rx="10"/>
+  <text x="210" y="866">각 모듈</text>
+  <path class="line record" d="M85 155 V732 H111"/>
+  <text class="blue" x="165" y="657">⑧ 판정 표본</text>
+  <path class="line record" marker-start="url(#reply)" d="M520 600 V650 H350 V694"/>
+  <text class="blue" x="410" y="636">⑧ 종료 요청·응답</text>
+  <path class="line record" d="M393 732 H644 V820"/>
+  <text class="blue" x="536" y="717">⑨ 한 에피소드의 결과</text>
+  <path class="line record" d="M307 858 H495"/>
+  <text class="blue" x="401" y="843">⑨ 사건·사유</text>
+</svg>

@@ -1,6 +1,6 @@
 # 외부 검토 가이드 · 빈 수납장 선택과 정지
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 D03–D04, R-02, R-03, R-05
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 D03–D04, R-02, R-03, R-05
 
 **8번을 골랐던 SO-101이 새 사진을 보고 7번으로 바꾼 뒤 집기 전에 멈추는지 확인합니다.** 설치 없이 [세 장의 RViz 2 화면](monitoring.md#rviz-2에서-한-에피소드-재생하기)을 보거나 [별도 안착·정지 영상 24초](img/bin_demo.mp4)과 비교하세요.
 
@@ -9,12 +9,12 @@
 [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치합니다. uv가 [Python 3.15와 MuJoCo 4.1.0](env.md)을 준비합니다. 아래 MuJoCo 실험에는 실물 로봇, Docker, ROS 2가 필요 없습니다.
 
 ```bash
-git clone --depth 1 --branch codex/day11-integration-demo https://github.com/Kwangseok-Won/robo-cleaner.git
+git clone --depth 1 --branch codex/logger-u09 https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
 ```
 
-[PR #61](https://github.com/Kwangseok-Won/robo-cleaner/pull/61)의 시연 브랜치입니다. 변경이 `main`에 반영된 뒤에는 첫 줄에서 `--branch codex/day11-integration-demo`를 뺍니다.
+[PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 시연 브랜치입니다. 변경이 `main`에 반영된 뒤에는 첫 줄에서 `--branch codex/logger-u09`를 뺍니다.
 
 ## 집기 전에 세 번 촬영하기
 
@@ -34,7 +34,13 @@ uv run --locked python scripts/bin_recheck.py --out results/recheck
 
 `results/recheck/latest.json`의 `observations`에서 각 촬영의 `photo` 값을 확인하고 `photos`에서 같은 이름의 사진 경로를 찾습니다. 마지막 `target`은 `null`이어야 합니다. 선택을 취소했으므로 팔은 움직이지 않고 안착 사진도 없습니다.
 
-이미 기록한 실험은 [WSL과 Docker](../docker/README.md#재촬영과-집기-전-정지)로 재생할 수 있습니다. 처음 한 번 `bash scripts/docker.sh build` 후 `bash scripts/docker.sh replay --recheck`를 실행하세요. 화면 없이 검사할 때는 `bash scripts/docker.sh replay --recheck --headless` 출력에서 `PASS RViz 2 replay (pre-grasp STOP)`을 확인합니다.
+방금 찍은 사진과 [공통 로거](spec/logger.md)의 사건 여섯 건을 [WSL과 Docker](../docker/README.md#재촬영과-집기-전-정지)로 확인합니다. 저장소 루트에서 처음 한 번 `bash scripts/docker.sh build`를 하고 아래 명령을 실행하세요.
+
+```bash
+bash scripts/docker.sh replay --recheck --latest
+```
+
+방금 출력된 에피소드 ID가 맞는지 확인합니다. [내장 기록의 사건 여섯 줄](demo/recheck.jsonl)과 순서를 비교할 수 있습니다. 촬영 1·2·3에 각각 사건 1·2, 3·4, 5·6이 표시됩니다. 화면 없이 검사할 때는 `--headless`를 추가합니다. 직접 촬영하지 않고 내장 기록을 보려면 `--latest`를 뺍니다.
 
 ## 같은 배치에서 두 번 실행하기
 
