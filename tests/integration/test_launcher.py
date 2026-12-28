@@ -99,3 +99,36 @@ def test_corrupt_results_cannot_publish_new_trace(tmp_path):
     assert result.returncode != 0 and "result" in result.stderr
     assert not result.stdout
     assert path.read_text() == "previous\n"
+
+
+@render
+@pytest.mark.parametrize("failure", ["frames", "shortcut"])
+def test_artifact_failure_cannot_publish_pass(tmp_path, monkeypatch, failure):
+    monkeypatch.chdir(tmp_path)
+    _, replay = run._experiment()
+    shortcut = Path("logs/run_0.csv")
+    shortcut.parent.mkdir()
+    shortcut.write_text("previous\n")
+    replace = Path.replace
+
+    def fail_frames(*args):
+        raise OSError("Cannot save frames")
+
+    def replace_except_shortcut(self, target):
+        if target == shortcut:
+            raise PermissionError("Locked shortcut")
+        return replace(self, target)
+
+    if failure == "frames":
+        monkeypatch.setattr(replay, "save_frames", fail_frames)
+    else:
+        monkeypatch.setattr(Path, "replace", replace_except_shortcut)
+    with pytest.raises(OSError, match="Cannot save frames|Locked shortcut"):
+        run.main(0, record=True)
+    assert shortcut.read_text() == "previous\n"
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    assert latest["status"] == "ERROR" and latest["photos"]["settled"] is None
+    with Path("logs/results.csv").open(newline="") as stream:
+        (verdict,) = csv.DictReader(stream)
+    assert verdict["episode_id"] == latest["episode_id"]
+    assert verdict["outcome"] == "success"
