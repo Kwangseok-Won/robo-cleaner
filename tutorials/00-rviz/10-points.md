@@ -271,7 +271,7 @@ Subscription count: 1
 
 건너뛰어도 됩니다. 6절을 마친 창과 터미널을 그대로 두고 시작합니다.
 
-**높이를 숫자로 읽기** · 색을 가려내기 어렵거나 숫자가 필요할 때 씁니다. **Publish Point**를 클릭한 뒤, 그림 칸은 클릭하지 말고 포인터만 블록의 윗면에 올리세요. 창의 맨 아랫줄에서 셋째 수가 높이(m)입니다(6단원). 왼쪽 블록에서는 0.03쯤, 오른쪽 블록에서는 0.04쯤입니다. 실제보다 4mm까지 크게 나올 때도 있습니다. 창은 점마다 폭 5mm의 작은 네모를 그리고, 포인터는 그 네모의 겉면을 재기 때문입니다. 다 봤으면 **Move Camera**를 클릭하세요.
+**높이를 숫자로 읽기** · 색을 가려내기 어렵거나 숫자가 필요할 때 씁니다. **Publish Point**를 클릭한 뒤, 그림 칸은 클릭하지 말고 포인터만 블록의 윗면에 올리세요. 창의 맨 아랫줄에서 셋째 수가 높이(m)입니다(6단원). 왼쪽 블록에서는 0.03쯤, 오른쪽 블록에서는 0.04쯤입니다. 실제보다 5mm쯤 크게 나올 때도 있습니다. 창은 점마다 폭 5mm의 작은 네모를 그리고, 포인터는 그 네모의 겉면을 재기 때문입니다. 다 봤으면 **Move Camera**를 클릭하세요.
 
 **방향을 틀리게 알려 주기** · 자리 대신 방향이 3도쯤(0.05rad) 틀리면 책상은 이번에도 한 가지 색일까요? 예상한 뒤, 터미널 3의 명령에서 `3.1416`을 `3.1916`으로 고쳐 다시 실행하세요.
 
@@ -294,7 +294,7 @@ Subscription count: 1
 
 기준 프레임은 `world`입니다(3단원).
 
-이 창은 지금 쓰는 터미널에서도 열 수 있습니다. 녹화한 파일과 창의 설정 파일은 자습서와 다른 브랜치에 있으니, 저장소의 기록에서 꺼내 `logs/`에 둡니다. `4850ddf`는 두 파일을 넣은 커밋의 번호이고, `>`는 앞 명령의 출력을 파일에 적습니다.
+이 창은 지금 쓰는 터미널에서 열 수 있습니다. 녹화한 파일과 창의 설정 파일은 자습서와 다른 브랜치인 `main`에 있습니다. 첫 명령은 그 브랜치의 기록을 내려받습니다. 지금 있는 파일은 바뀌지 않습니다. 나머지 두 명령은 그 기록에서 파일을 하나씩 꺼내 `logs/`에 둡니다. `4850ddf`는 두 파일이 저장소에 들어간 때를 가리키는 번호이고, `>`는 앞 명령의 출력을 파일에 적습니다.
 
 **터미널 3**
 
@@ -340,7 +340,7 @@ RViz2 과정은 여기까지입니다. 다음은 [00 · Gazebo 처음부터](../
 | C++로 표시 항목 만들기 | [Building a Custom RViz Display](https://docs.ros.org/en/lyrical/Developer-Tools/Visualization/RViz/RViz-Custom-Display/RViz-Custom-Display.html) |
 | 바퀴 로봇의 레이저 센서, 지도, 길을 그리기 | [Built-in Display Types](https://docs.ros.org/en/lyrical/Developer-Tools/Visualization/RViz/RViz-User-Guide/RViz-User-Guide.html#built-in-display-types)의 LaserScan, Map, Path, Odometry. **By topic**으로 똑같이 더합니다. |
 | 다른 컴퓨터에서 RViz2로 보기 | [Improved Dynamic Discovery](https://docs.ros.org/en/lyrical/Developer-Tools/Launch/Improved-Dynamic-Discovery.html). `ros.sh`는 이 컴퓨터의 프로그램끼리만 듣게 해 두었습니다. |
-| 토픽을 녹화했다가 다시 보내기 | [ros2 bag](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html) |
+| 내 프로그램의 토픽을 녹화하기 | [ros2 bag](https://docs.ros.org/en/lyrical/ROS-Framework/interfaces/Working-with-interfaces/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html) |
 | 값이 달라진 모습을 곡선으로 보기 | [PlotJuggler](https://plotjuggler.io/) |
 | 지나간 일을 웹 브라우저에서 다시 보기 | [Foxglove](https://docs.ros.org/en/lyrical/Integrations-and-related/Related-Projects/Visualizing-ROS-2-Data-With-Foxglove.html) |
 

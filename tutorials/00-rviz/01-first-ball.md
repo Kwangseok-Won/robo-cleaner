@@ -26,7 +26,7 @@ cp tutorials/00-rviz/first.rviz logs/first.rviz
 rviz2 -d logs/first.rviz
 ```
 
-몇 초 뒤 창이 열립니다. 터미널 1은 창 아래에, 터미널 2는 오른쪽에 보이게 두세요([배치 그림](README.md#단원)). 창이 터미널을 가리면 `Alt+Tab`으로 꺼냅니다.
+몇 초 뒤 창이 열립니다. 터미널 1은 창 아래에, 터미널 2는 오른쪽에 보이게 두세요([배치 그림](img/screen.svg)). 창이 터미널을 가리면 `Alt+Tab`으로 꺼냅니다.
 
 왼쪽의 **Displays** 칸은 무엇을 그릴지, 오른쪽의 **Views** 칸은 어디에서 볼지 정하는 곳입니다. 가운데의 어두운 회색이 그림 칸이고, 지금은 10cm 간격의 격자만 있습니다. 창 전체의 모습은 3절의 그림에서 공과 **PointStamped** 줄을 뺀 것과 같습니다. **Views** 칸의 목록 맨 끝에 **Start view**가 있으면 다음으로 넘어가세요.
 
@@ -177,7 +177,7 @@ ros2 topic pub --once /place geometry_msgs/msg/PointStamped '{header: {frame_id:
 | 격자(Grid) | 크기가 같은 칸을 늘어놓은 그림. 따로 옮기지 않으면 높이 0에 있음. 아무것도 막지 않음 | 4절의 공 위 |
 | `PointStamped` | 점 하나의 자리와 그 자리를 잰 프레임을 담는 메시지 형식 | `/place` |
 | `map` | 창과 메시지가 함께 쓴 프레임의 이름. 여기서는 지도와 관계없음 | **Fixed Frame** |
-| 표시 항목(display) | 창에 그릴 것 하나. 무엇을 듣고 어떻게 그릴지 정함 | **PointStamped**, **Grid** |
+| 표시 항목(display) | 창에 그릴 것 하나. 무엇을 듣고 어떻게 그릴지 정함 | 3절에서 더한 줄 |
 | 시점(view) | 그림을 보는 위치와 방향 | **Start view** |
 
 ## 막혔을 때

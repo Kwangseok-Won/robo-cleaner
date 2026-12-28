@@ -58,7 +58,7 @@ rviz2 -d logs/empty.rviz
 | **Topic** | `1 messages received …` | URDF가 왔습니다. 한 번만 보내므로 1에 멈춰 있어야 맞습니다. |
 | **URDF** | `URDF parsed OK` | 세 부품의 모양을 알아냈습니다. |
 | **base** | `Transform OK` | 기준 프레임 자신이라 잴 것이 없습니다. |
-| **arm**, **tip** | `No transform from [arm] to [base]` | `base`에서 잰 자리, 즉 TF가 없습니다. `arm`에 딸린 `tip`의 자리도 함께 알 수 없습니다. |
+| **arm**, **tip** | `No transform from [arm] to [base]`. **tip** 줄에서는 `[tip]` | `base`에서 잰 자리, 즉 TF가 없습니다. `arm`에 딸린 `tip`의 자리도 함께 알 수 없습니다. |
 
 **자리를 한 번도 듣지 못한 부품은 사라지지 않고, 기준 프레임의 원점에 하얗게 그려집니다. 모양은 URDF에서, 자리는 TF에서 옵니다.**
 
@@ -242,6 +242,7 @@ ros2 param set /robot_state_publisher robot_description "$(cat logs/air.urdf)"
 | `Setting parameter failed: Empty URDF is not allowed` | 파일 이름이 다릅니다. 그 윗줄에 찾지 못한 이름이 나옵니다. |
 | `Node not found` | 노드를 아직 찾지 못했습니다. 한 번 더 실행하세요. 되풀이되면 터미널 4의 프로그램이 끝나 있는 것이니 다시 실행합니다. |
 | 5절에서 연 창에 **RobotModel**이 없습니다. | 저장하지 않고 끝냈거나, `cp`를 다시 실행해 저장한 파일을 덮어썼습니다. 1절처럼 다시 더하고 저장하세요. |
+| 5절에서 다시 연 창의 제목에 `*`가 또 붙어 있습니다. | 고장이 아닙니다. RViz2는 창을 열기만 해도 설정이 바뀐 것으로 여길 때가 있습니다. **Displays** 칸에 **RobotModel**이 있으면 저장된 것입니다. |
 | 막대 끝의 공만 하얗고 **RobotModel**이 빨간색입니다. | 터미널 4만 다시 실행했거나, 창 왼쪽 아래의 **Reset**을 클릭했습니다. 지금 버전의 **Reset**은 한 번만 보내는 자리까지 지웁니다. 5절 끝에 적은 대로 RViz2를 다시 실행하세요. |
 | 5절에서 터미널 4에 `IndexError: array index out of range`가 나오고 막대가 늘어집니다. | 슬라이더가 아직 실행 중입니다. 슬라이더의 메시지에는 속도가 없어서 제어기가 끝났습니다. 터미널 2, 4, 1을 모두 끝내고 launch 파일부터 다시 실행하세요. |
 | 5절에서 창의 막대가 0.5rad로 가지 않고 터미널 1에 `TF_OLD_DATA`가 쏟아집니다. | 1절에서 연 창이 아직 실행 중이라 새 자리를 옛것으로 여깁니다. 터미널 1에서 `Ctrl+C`를 누르고 5절의 명령으로 다시 여세요. |
