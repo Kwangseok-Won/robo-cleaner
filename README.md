@@ -201,7 +201,7 @@ uv run --locked python scripts/render_scene.py --key standby --camera top --widt
 <details>
 <summary>Docker로 실행하기 · WSL2 또는 Linux</summary>
 
-저장소 루트에서 ROS 2 Lyrical과 MuJoCo가 담긴 [이미지를 빌드](scripts/docker.sh)합니다.
+저장소 루트에서 ROS 2 Lyrical, RViz 2와 MuJoCo가 담긴 [이미지를 빌드](scripts/docker.sh)합니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -210,6 +210,8 @@ bash scripts/docker.sh
 ```
 
 검사가 끝나면 `PASS ROS 2 + MuJoCo`가 표시됩니다. 마지막 명령은 컨테이너 셸을 엽니다.
+
+WSLg에서 `bash scripts/docker.sh replay`를 실행하면 [수납장 선택부터 안착까지 한 에피소드](docker/README.md#wsl에서-한-에피소드-재생하기)를 볼 수 있습니다. 화면 없이 확인할 때는 `--headless`를 붙이세요.
 
 [Docker 사용법](docker/README.md)에서 오프라인 실행 방법과 배포 파일의 구성·출처를 확인하세요.
 

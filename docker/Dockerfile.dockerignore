@@ -50,6 +50,10 @@
 !tests/integration/test_table_workspace.py
 !tests/unit
 !docker/check.sh
+!docker/demo/bin8.mcap
+!docker/demo/bin8.rviz
+!docker/replay.sh
+!docker/play_episode.py
 !docker/Dockerfile
 !docker/Dockerfile.dockerignore
 !docker/inputs.list

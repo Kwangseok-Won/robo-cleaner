@@ -15,7 +15,7 @@ sha256sum "${inputs[@]}" | diff - /opt/robo-cleaner/inputs.sha256 >&2 || {
     exit 1
 }
 test "$ROS_DISTRO" = lyrical
-for package in robot_state_publisher joint_state_publisher tf2_ros_py xacro urdfdom_py; do
+for package in robot_state_publisher joint_state_publisher tf2_ros_py xacro urdfdom_py rviz2 rosbag2_storage_mcap; do
     ros2 pkg prefix "$package"
 done
 python3 - <<'PY'
@@ -30,6 +30,7 @@ with rclpy.init():
     print("ROS 2 Lyrical", sys.version.split()[0], node.get_name())
     node.destroy_node()
 PY
+bash docker/replay.sh --headless
 uv run --locked robo-cleaner
 uv run --locked pytest -q tests
 uv run --locked ruff check --no-cache .

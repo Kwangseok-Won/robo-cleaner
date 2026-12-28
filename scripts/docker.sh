@@ -21,14 +21,39 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
 fi
 
 # Root inside a rootless daemon is already the host user.
-options=(--rm --network none --mount "type=bind,src=$PWD,dst=/src" --workdir /src)
+options=(--rm --network none --workdir /src)
 if [[ $(docker info --format '{{json .SecurityOptions}}') != *rootless* ]]; then
     options+=(--user "$(id -u):$(id -g)" --env HOME=/tmp)
 fi
 if [[ -t 0 && -t 1 ]]; then
     options+=(-it)
 fi
-if [[ ${1:-} == check ]]; then
-    set -- bash docker/check.sh
+if [[ ${1:-} == replay ]]; then
+    shift
+    if (( $# > 1 )) || [[ $# == 1 && $1 != --headless ]]; then
+        echo "Usage: bash scripts/docker.sh replay [--headless]" >&2
+        exit 2
+    fi
+    # Use the image's own bag and preset. Do not expose the host checkout to RViz.
+    mapfile -t inputs < <(grep -Ev '^[[:space:]]*(#|$)' docker/inputs.list)
+    if ! sha256sum "${inputs[@]}" | diff -q - <(docker run --rm --network none \
+            --entrypoint cat "$image" /opt/robo-cleaner/inputs.sha256); then
+        echo "Replay image is out of date. Run: bash scripts/docker.sh build" >&2
+        exit 1
+    fi
+    options+=(--init)
+    if (( $# == 0 )); then
+        if [[ ! ${DISPLAY:-} =~ ^:([0-9]+)(\.0)?$ || ! -S /tmp/.X11-unix/X${BASH_REMATCH[1]} ]]; then
+            echo "No local X11 display. Enable WSLg or run: bash scripts/docker.sh replay --headless" >&2
+            exit 1
+        fi
+        options+=(--env DISPLAY --mount "type=bind,src=$(realpath /tmp/.X11-unix),dst=/tmp/.X11-unix,readonly")
+    fi
+    set -- bash docker/replay.sh "$@"
+else
+    options+=(--mount "type=bind,src=$PWD,dst=/src")
+    if [[ ${1:-} == check ]]; then
+        set -- bash docker/check.sh
+    fi
 fi
 exec docker run "${options[@]}" "$image" "$@"
