@@ -25,6 +25,16 @@ bash scripts/docker.sh check
 
 **마지막 줄에 `PASS ROS 2 + MuJoCo`가 나오면 준비가 끝났습니다.** 검사에서는 ROS 2 패키지 7개를 찾고 임시 노드를 생성합니다. [판정 서비스](#ros-2-판정-서비스-검증)로 I-04와 T-07을 검사합니다. [RViz 2 재생](#wsl에서-한-에피소드-재생하기)도 가상 화면에서 확인합니다. 이어서 [수납장에 넣기](../docs/pick_place.md), [두 상자 쌓기](../docs/stack_boxes.md), [손목 회전](../docs/wrist_place.md), [뒤집어 쌓기와 역굴리기](../docs/roll_stack.md), 통합 테스트를 실행합니다. 프로젝트 CLI, 단위 테스트, Ruff, Scene v0 검사(`5 0.5` 및 PASS 31개), 화면 없는 PNG 렌더링을 실행합니다. [도달 거리와 한 블록 집기](../docs/mechanism.md), [구동](../docs/drive.md), [카메라의 시야](../docs/sensors.md), [카메라로 찾아 집기](../docs/vision.md)도 검사합니다. `empty prefix` 경고는 현재 Scene의 알려진 경고입니다. 실물 로봇과 CUDA 가속은 검증 범위에 포함되지 않습니다.
 
+### 이미지에서 공통 실행기 사용하기
+
+v4부터 이미지 안에 [공통 실행기](../docs/integration.md#시드로-한-에피소드-실행하기)가 있습니다. `bash scripts/docker.sh check`는 실행기와 수납장 선택 실험의 기록을 컨테이너 안의 임시 폴더에 씁니다. 결과를 호스트에 보관하려면 저장소에서 다음 명령을 실행합니다.
+
+```bash
+bash scripts/docker.sh uv run --locked robo-cleaner --seed 0 --record
+```
+
+`logs/run_0.csv`의 첫 두 행은 같은 0초의 선택과 대기입니다. 모델과 자세는 `results/runs/<episode_id>/`에 있습니다. 저장소를 연결한 경우에는 호스트의 코드와 이미지의 버전을 맞추세요.
+
 ### 배포 이미지 검증 · v3부터
 
 [배포 목록](https://github.com/Kwangseok-Won/robo-cleaner/releases)에서 같은 태그의 파일 6개를 한 폴더에 받습니다. Linux x86-64 또는 WSL 2의 Bash에서 최신 GitHub CLI와 Docker를 사용합니다.
@@ -43,7 +53,7 @@ bash scripts/docker.sh check
 (
   set -e
   repo=Kwangseok-Won/robo-cleaner
-  tag=docker-lyrical-v3
+  tag=docker-lyrical-v4
   policy=(--repo "$repo" --source-ref "refs/tags/$tag" --signer-workflow "$repo/.github/workflows/docker-release.yml")
   sha256sum -c robo-cleaner-lyrical.tar.gz.sha256
   for file in robo-cleaner-lyrical.{tar.gz,cdx.json,trivy.json}; do

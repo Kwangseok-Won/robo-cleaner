@@ -1,0 +1,134 @@
+"""Day 11. Check the installed CLI, all fixtures and replayable evidence."""
+
+import csv
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from robo_cleaner import run
+
+render = pytest.mark.skipif(
+    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    reason="Requires a MuJoCo rendering backend",
+)
+
+
+@pytest.mark.parametrize("seed", [-1, True, 1.0, "0", None])
+def test_strict_seed_before_writing(tmp_path, monkeypatch, seed):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="seed"):
+        run.main(seed)
+    assert not list(tmp_path.iterdir())
+
+
+def launch(tmp_path, *args):
+    command = shutil.which("robo-cleaner")
+    assert command
+    return subprocess.run(
+        [command, *args],
+        cwd=tmp_path,
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=120,
+    )
+
+
+@render
+def test_recorded_episode_and_atomic_replacement(tmp_path):
+    import mujoco as mj
+    import numpy as np
+
+    latest = tmp_path / "logs/run_5.csv"
+    previous = original = None
+    for options in [("--record",), ()]:
+        result = launch(tmp_path, "--seed", "5", *options)
+        assert result.returncode == 0, result.stderr
+        (line,) = result.stdout.splitlines()
+        summary = json.loads(line)
+        assert summary["outcome"] == "success" and summary["bin_id"] == 7
+        episode = tmp_path / "results/runs" / summary["episode_id"]
+        trace = episode / latest.name
+        assert trace.read_bytes() == latest.read_bytes()
+        model_path = episode / "model.mjb"
+        frames_path = episode / "frames.jsonl"
+        if previous:
+            assert previous != trace and previous.read_bytes() == original
+            assert not model_path.exists() and not frames_path.exists()
+            continue
+        previous = trace
+        original = trace.read_bytes()
+        model = mj.MjModel.from_binary_path(str(model_path))
+        data = mj.MjData(model)
+        frames = list(map(json.loads, frames_path.read_text().splitlines()))
+        assert len(frames) == 1 + round(summary["elapsed_s"] / model.opt.timestep)
+        for frame in (frames[0], frames[len(frames) // 2], frames[-1]):
+            data.qpos[:] = frame["qpos"]
+            mj.mj_forward(model, data)
+            np.testing.assert_allclose(data.geom("box").xpos, frame["box"], atol=1e-8)
+        assert frames[-1]["stage"] == "settle"
+        assert frames[-1]["t"] == summary["elapsed_s"]
+
+
+@render
+def test_unoccupied_fixture_and_report(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    summary = run.main(1)
+    with Path("logs/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    first = json.loads(Path("logs/events.jsonl").read_text().splitlines()[0])
+    assert first["empty"] == [6, 7, 8]
+    assert first["episode_id"] == summary["episode_id"] == row["episode_id"]
+    assert row["outcome"] == summary["outcome"] == "success"
+    assert first["bin_id"] == summary["bin_id"]
+
+
+@render
+def test_corrupt_results_cannot_publish_new_trace(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    path = logs / "run_0.csv"
+    path.write_text("previous\n")
+    (logs / "results.csv").write_text("bad header\n")
+    result = launch(tmp_path)
+    assert result.returncode != 0 and "result" in result.stderr
+    assert not result.stdout
+    assert path.read_text() == "previous\n"
+
+
+@render
+@pytest.mark.parametrize("failure", ["frames", "shortcut"])
+def test_artifact_failure_cannot_publish_pass(tmp_path, monkeypatch, failure):
+    monkeypatch.chdir(tmp_path)
+    _, replay = run._experiment()
+    shortcut = Path("logs/run_0.csv")
+    shortcut.parent.mkdir()
+    shortcut.write_text("previous\n")
+    replace = Path.replace
+
+    def fail_frames(*args):
+        raise OSError("Cannot save frames")
+
+    def replace_except_shortcut(self, target):
+        if target == shortcut:
+            raise PermissionError("Locked shortcut")
+        return replace(self, target)
+
+    if failure == "frames":
+        monkeypatch.setattr(replay, "save_frames", fail_frames)
+    else:
+        monkeypatch.setattr(Path, "replace", replace_except_shortcut)
+    with pytest.raises(OSError, match=r"Cannot save frames|Locked shortcut"):
+        run.main(0, record=True)
+    assert shortcut.read_text() == "previous\n"
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    assert latest["status"] == "ERROR" and latest["photos"]["settled"] is None
+    with Path("logs/results.csv").open(newline="") as stream:
+        (verdict,) = csv.DictReader(stream)
+    assert verdict["episode_id"] == latest["episode_id"]
+    assert verdict["outcome"] == "success"

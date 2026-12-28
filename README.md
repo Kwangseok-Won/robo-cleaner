@@ -13,10 +13,10 @@
 [선택 기준과 결과](docs/multi_bin.md) · [3단계 난이도](docs/roadmap.md#수납장-선택-난이도) · [배치 방법](docs/setup.md#수납장-두-개와-세-개) · [센서 설치 가이드](docs/sensor_installation.md)
 
 ```bash
-uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower --out results/bins
+uv run --locked robo-cleaner --seed 0
 ```
 
-[실행 기록](docs/multi_bin.md#에피소드별-기록)은 `results/bins/latest.json`에서 봅니다. 에피소드 ID로 `logs/events.jsonl`의 단계와 `logs/results.csv`의 판정을 연결합니다.
+시드 0은 6번을 채웁니다. [실행기](docs/integration.md#시드로-한-에피소드-실행하기)가 사진에서 목적지를 고르고 `logs/run_0.csv`에 15개 단계를 남깁니다. `--record`를 붙이면 모델과 자세도 저장합니다.
 
 **[8번 안착과 운반 실패 비교하기](docs/review.md#8번-안착과-운반-실패-비교하기)** · 같은 5.350초에 한쪽은 집게의 두 턱이 모두 상자에 닿았고, 다른 쪽은 한 턱만 닿아 멈췄습니다. [MuJoCo WASM 화면](docs/img/compare_grip.png)과 [RViz 2 최종 화면](docs/img/compare_rviz.png)에서 같은 두 에피소드를 확인할 수 있습니다.
 
@@ -258,7 +258,7 @@ uv run --locked ruff check .
 | 8 | 동작과 위험 | [상태 전이](docs/behavior.md) · [정지 기준](docs/risk.md) · [위험 목록](docs/plan.md) |
 | 9 | 개발 기준 | [시스템 구조](docs/architecture.md) · [모듈과 함수](docs/software.md) · [데이터 흐름 SVG](docs/img/software_flow.svg)<br />[테스트와 추적표](docs/tests.md) · [개발 계획](docs/wbs.md) · [산출물 목록](docs/register.md) |
 | 10 | 저장소 구조와 카메라 | [구조 대응표](docs/structure.md) · [모듈을 만드는 순서와 명세](docs/spec/README.md) · [설정 숫자](config/robo_cleaner.toml)<br />[코드](src/robo_cleaner/) · [테스트](tests/) · [개발 기록](docs/dev_log.md)<br />[카메라로 위치 구하기](docs/vision.md) · [실물 카메라로 먼저 확인하기](docs/camera.md) · [로드맵](docs/roadmap.md) |
-| 11일차 | 통합과 데모 | [통합 기록](docs/integration.md) · [영상](docs/demo/day11/bin8.mp4) · [단계 CSV](docs/demo/day11/logs/run_bin8.csv) · [판정 CSV](docs/demo/day11/logs/results.csv) · [실행기 초안](docs/spec/run.md) · [승인 전 QA](docs/tests.md#실행기-승인-전-qa) |
+| 11일차 | 통합과 데모 | [통합 기록](docs/integration.md) · [영상](docs/demo/day11/bin8.mp4) · [단계 CSV](docs/demo/day11/logs/run_bin8.csv) · [판정 CSV](docs/demo/day11/logs/results.csv) · [공통 실행기](docs/spec/run.md) · [통합 테스트](docs/tests.md#실행기와-코어-통합-결과) |
 | 11일차 | 비교 실험과 기록 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [공통 로거](docs/spec/logger.md) · [U-09](tests/unit/test_logger.py) · [I-04와 T-07](docs/tests.md#i-04와-t-07-판정-및-기록-검증) · [ROS 2 검증 결과](docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-한-에피소드-재생하기) |
 | 11일차 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](docs/multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](docker/README.md#재촬영과-집기-전-정지) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |

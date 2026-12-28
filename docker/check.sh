@@ -34,7 +34,14 @@ ros2 interface show robo_cleaner_interfaces/srv/JudgeEpisode
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 docker/check_judge.py --isolated
 bash docker/replay.sh --headless
 bash docker/replay.sh --recheck --headless
-uv run --locked robo-cleaner
+# Keep smoke-test output out of the host's bind-mounted checkout.
+(
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    cd "$work"
+    uv run --locked --project /src robo-cleaner --seed 0
+    uv run --locked --project /src python /src/scripts/multi_bin.py --bins 3 --occupied 6 --tower
+)
 uv run --locked pytest -q tests
 uv run --locked ruff check --no-cache .
 uv run --locked python scripts/check_scene.py
@@ -42,7 +49,6 @@ uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/pick_place.py
-uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
 uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/roll_stack.py --angle 180
 uv run --locked python scripts/roll_stack.py --angle 90 --return-to-start

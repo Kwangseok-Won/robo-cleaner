@@ -1,10 +1,13 @@
 """Choose a visible empty bin, then verify the simulated motion independently."""
 
+from functools import partial
+
 import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
 import top_box
+from bin_guard import MotionError, MotionGuard
 from pick_poc import (
     JAWS,
     PAN,
@@ -14,10 +17,6 @@ from pick_poc import (
     drive_stage,
     touching,
 )
-
-
-class MotionError(RuntimeError):
-    """A physical criterion failed during the trial."""
 
 
 def _rest(model, data, name, floor):
@@ -119,6 +118,7 @@ def _check_contacts(model, data, stage, floor, stored):
                 "descend",
                 "close",
                 "hold",
+                "retry",
                 "lift",
             ):
                 continue
@@ -130,7 +130,75 @@ def _check_contacts(model, data, stage, floor, stored):
         raise MotionError(f"Unexpected contact during {stage}: {first}, {second}")
 
 
-def trial(m, d, moves, ids, target, tower, *, observe=None):
+def _check_goals(arm, area, moves):
+    """Reject even a late unsafe waypoint before starting the approach."""
+    proxy = mj.MjData(arm)
+    lo, hi = arm.actuator_ctrlrange.T
+    for _, duration, goal in moves:
+        if (
+            np.shape(goal) != lo.shape
+            or not np.all((lo <= goal) & (goal <= hi))
+            or not np.isfinite(duration)
+            or duration < PERIOD
+        ):
+            raise MotionError("Unsafe joint goal")
+        proxy.qpos[:] = goal
+        mj.mj_forward(arm, proxy)
+        if not area.contains(proxy.site(TIP).xpos):
+            raise MotionError("out_of_bounds")
+
+
+def _empty_hand(data):
+    """Read the measured jaw angle and torque, never the object's coordinates."""
+    limits = pick.CONFIG["multi_bin"]
+    error = data.joint("gripper").qpos[0] - data.ctrl[-1]
+    torque = data.actuator_force[-1]
+    unloaded = limits["empty_torque_max_nm"]
+    if abs(error) <= limits["empty_angle_error_rad"] and abs(torque) <= unloaded:
+        return True
+    if np.isfinite([error, torque]).all() and error > 0 and torque < -unloaded:
+        return False
+    raise MotionError("holding_unknown")
+
+
+def _path(data, area, moves, target, replan, guard):
+    """Reverse an empty approach, re-observe, and try at most twice in total."""
+    arm = pick.arm_model(pick.READY)
+    standby = data.ctrl.copy()
+    attempts = pick.CONFIG["decision"]["attempts_per_object"]
+    for attempt in range(1, attempts + 1):
+        moves = list(moves)
+        _check_goals(arm, area, moves)
+        active = guard or MotionGuard(pick.CONFIG["safety"]["stop_after_s"])
+        previous = standby
+        retreat = []
+        for stage, duration, goal in moves:
+            yield stage, duration, goal, active
+            if stage == "hold":
+                if _empty_hand(data):
+                    break
+            elif not np.array_equal(goal, previous):
+                retreat.append(("retry", duration, previous))
+            previous = goal
+        else:
+            return
+        if replan is None:
+            raise MotionError("empty_grasp")
+        retreat.reverse()
+        _check_goals(arm, area, retreat)
+        for stage, duration, goal in retreat:
+            yield stage, duration, goal, active
+        try:
+            number, moves = replan(attempt)
+        except ValueError as exc:
+            raise MotionError(str(exc)) from exc
+        if attempt == attempts:
+            raise MotionError("empty_grasp")
+        if number != target:
+            raise MotionError("Destination changed during retry")
+
+
+def trial(m, d, moves, ids, target, tower, *, observe=None, replan=None, guard=None):
     """Drive actuators and monitor all free boxes at each physics step."""
     area = Workspace.from_model(m)
     dt = m.opt.timestep
@@ -153,19 +221,26 @@ def trial(m, d, moves, ids, target, tower, *, observe=None):
     clearance = np.inf
     stable = carry = 0
     error = drift = stored_shift = 0.0
-    lo, hi = m.actuator_ctrlrange.T
-    for stage, duration, q in moves:
-        if not np.all((lo <= q) & (q <= hi)):
-            raise ValueError("Unsafe joint goal")
-        for _ in drive_stage(m, d, duration, q, steps):
+    watched = [box, *(d.geom(name) for name in stored)]
+    if tower:
+        watched.append(support)
+
+    def permit_step(active):
+        active.check()
+        if round(d.time + dt, 9) > pick.CONFIG["episode_limit_s"]:
+            raise MotionError("Episode timeout")
+
+    if not area.contains(d.site(TIP).xpos):
+        raise MotionError("out_of_bounds")
+    commands = _path(d, area, moves, target, replan, guard)
+    for stage, duration, q, active in commands:
+        before_step = partial(permit_step, active)
+        for _ in drive_stage(m, d, duration, q, steps, before_step=before_step):
             mj.mj_forward(m, d)
             if observe is not None:
                 observe(stage, m, d)
-            if not area.contains(d.site(TIP).xpos):
-                raise MotionError("Workspace violation")
-            if d.time > pick.CONFIG["episode_limit_s"]:
-                raise MotionError("Episode timeout")
-            if box.xpos[2] < area.top:
+            active.progress(area.contains(d.site(TIP).xpos))
+            if any(item.xpos[2] < area.top for item in watched):
                 raise MotionError("Box fell off the desk")
             _check_contacts(m, d, stage, floor, stored)
             for name, surface in stored.items():

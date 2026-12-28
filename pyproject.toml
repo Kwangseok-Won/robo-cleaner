@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-robo-cleaner = "robo_cleaner.run:main"
+robo-cleaner = "robo_cleaner.run:cli"
 
 [dependency-groups]
 dev = [
@@ -29,6 +29,7 @@ build-backend = "uv_build"
 # tests/unit/test_judge.py, which only people edit, imports the module by its bare name: from judge import ...
 pythonpath = ["tests/legacy"]
 testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py", "qa_run.py"]
 # io/sim.py turns this warning off, but pytest sets its own filters.
 filterwarnings = ["ignore:Attaching a spec with an empty prefix"]
 
