@@ -7,7 +7,8 @@ picture, columns A to H and rows 1 to 6. The first twelve pictures give the usua
 sharpness of every tile.
 
 BLURRED: two tiles side by side are soft, so it is the lens. A single soft tile is only
-named, because a box may cover the print there or a marker may be dirty.
+named, because a box may cover the print there or a marker may be dirty. The last
+picture decides the exit status: 1 for BLURRED, 2 when it cannot be judged, else 0.
 docs/ops_report.md shows an example.
 
 Usage (from the repository root):
@@ -26,10 +27,12 @@ import cv2
 import numpy as np
 
 from robo_cleaner.config import load_config
-from robo_cleaner.run import RUNS
+from robo_cleaner.run import LOGS, RUNS
 
 WATCH = load_config()["picture_watch"]
 TILE, LOW = WATCH["tile_px"], WATCH["alarm_share"]
+# What a damaged record or photograph may raise
+BROKEN = OSError, ValueError, LookupError, TypeError, cv2.error
 
 
 def sharpness(image):
@@ -46,22 +49,35 @@ def sharpness(image):
     return np.percentile(tiles, WATCH["percentile"], axis=(1, 3)) / (4 * white)
 
 
+def seed_of(folder):
+    """Only the table shows the seed, so a damaged summary costs nothing else."""
+    path = folder / "summary.json"
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8"))["seed"])
+    except FileNotFoundError:
+        pass
+    except BROKEN as fault:
+        print(f"No seed in {path}: {fault!r}", file=sys.stderr)
+    return ""
+
+
 def load(folder):
-    """The record of an episode with its seed and the sharpness of its photograph."""
+    """What the table needs of an episode, and the sharpness of its photograph."""
     record = json.loads((folder / "episode.json").read_text(encoding="utf-8"))
-    if not record["photos"]["top"]:
+    photo = record["photos"]["top"]
+    if photo is None:
         return None  # it ended before the first photograph
-    path = folder.parent / record["photos"]["top"]["path"]
-    image = cv2.imread(str(path))
+    row = {name: record[name] for name in ("episode_id", "started_at", "status")}
+    row |= {"reason": record["stop_reason"] or "", "picture": photo["path"]}
+    if not all(isinstance(value, str) for value in row.values()):
+        raise TypeError("a field is not text")
+    time = datetime.fromisoformat(row["started_at"])
+    if time.tzinfo is None:
+        raise ValueError("the start has no time zone")
+    image = cv2.imread(str(folder.parent / row["picture"]))
     if image is None:
-        raise OSError(f"no picture {path.name}")
-    summary = folder / "summary.json"
-    known = json.loads(summary.read_text(encoding="utf-8")) if summary.exists() else {}
-    return record | {
-        "seed": known.get("seed", ""),
-        "time": datetime.fromisoformat(record["started_at"]),
-        "sharpness": sharpness(image),
-    }
+        raise OSError(f"no picture {row['picture']}")
+    return row | {"seed": seed_of(folder), "time": time, "sharpness": sharpness(image)}
 
 
 def episodes(root):
@@ -73,8 +89,8 @@ def episodes(root):
     for folder in sorted(path.parent for path in root.glob("*/episode.json")):
         try:
             records.append(load(folder))
-        except (OSError, ValueError, LookupError, TypeError) as fault:
-            print(f"Left out {folder}: {fault}", file=sys.stderr)
+        except BROKEN as fault:
+            print(f"Left out {folder}: {fault!r}", file=sys.stderr)
     records = sorted(filter(None, records), key=lambda record: record["time"])
     sizes = [record["sharpness"].shape for record in records]
     for record, size in zip(records, sizes, strict=True):
@@ -85,8 +101,19 @@ def episodes(root):
     return [r for r, size in zip(records, sizes, strict=True) if size == sizes[-1]]
 
 
+def missed(root, records):
+    """The newest episode, if it took a photograph that is not among the records."""
+    try:
+        latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
+        name, photo = str(latest["episode_id"]), latest["photos"]["top"]
+    except BROKEN:
+        return None  # nothing tells which one is the newest
+    judged = {record["episode_id"] for record in records}
+    return name if photo is not None and name not in judged else None
+
+
 def compare(values, usual):
-    """Shares of the usual sharpness.
+    """Shares of the usual sharpness, as exact as the table shows them.
 
     NaN where not every usual picture shows a print. A box covers the floor of a bin
     now and then, and that says nothing about the lens.
@@ -94,7 +121,7 @@ def compare(values, usual):
     shares = np.full(values.shape, np.nan)
     prints = usual.min(axis=0) >= WATCH["print_min"]
     shares[:, prints] = values[:, prints] / np.median(usual[:, prints], axis=0)
-    return shares
+    return np.round(shares, 3)  # so the numbers in the table prove every state
 
 
 def neighbours(rows, columns):
@@ -120,15 +147,15 @@ def describe(records, shares):
             "seed": record["seed"],
             "started_at": record["started_at"],
             "status": record["status"],
-            "reason": record["stop_reason"] or "",
+            "reason": record["reason"],
             "state": "BLURRED" if both[pair] < LOW else state,
             "pair": "-".join(tiles[number] for number in pairs[pair]),
-            "pair_share": f"{both[pair]:.2f}",
+            "pair_share": f"{both[pair]:.3f}",
             "tile": tiles[tile],
-            "tile_share": f"{share[tile]:.2f}",
+            "tile_share": f"{share[tile]:.3f}",
         }
         for name, value in zip(tiles, share, strict=True):
-            line[name] = "" if np.isnan(value) else f"{value:.2f}"
+            line[name] = "" if np.isnan(value) else f"{value:.3f}"
         lines.append(line)
     return lines
 
@@ -147,11 +174,11 @@ def report(lines, shares):
     for number, line in enumerate(lines, 1):
         state = line["state"]
         if state == "one tile":
-            state = f"{line['tile']} {float(line['tile_share']):.0%}"
+            state = f"{line['tile']} {float(line['tile_share']):.1%}"
         print(
             f"{number:3}  {line['started_at'][:16]} {line['seed'] or '-':>5}"
             f"  {line['episode_id'][:8]}  {line['status']:6}"
-            f"  {line['pair']} {float(line['pair_share']):4.0%}"
+            f"  {line['pair']} {float(line['pair_share']):6.1%}"
             f"  {state:7}  {line['reason']}".rstrip()
         )
     low = [line["state"] == "BLURRED" for line in lines]
@@ -174,8 +201,13 @@ def main():
         metavar=("FIRST", "LAST"),
         help="numbers of pictures that were taken through a clean lens",
     )
-    parser.add_argument("--out", type=Path, help="CSV file with the share of each tile")
+    parser.add_argument(
+        "--out", type=Path, help="new CSV file with the share of each tile"
+    )
     args = parser.parse_args()
+    for folder in (LOGS, RUNS, args.runs) if args.out else ():
+        if args.out.resolve().is_relative_to(folder.resolve()):
+            parser.error(f"--out: every episode writes its own files into {folder}/")
     records, (first, last) = episodes(args.runs), args.usual
     if not 1 <= first <= last <= len(records) or last - first + 1 == len(records):
         parser.error(
@@ -194,22 +226,26 @@ def main():
             " and choose others with --usual"
         )
     lines = describe(records, shares)
-    report(lines, shares)
     if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        with args.out.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, lines[0], lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(lines)
+        try:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("x", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, lines[0], lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(lines)
+        except OSError as fault:  # it is there already, or the disk is full
+            parser.error(f"--out: {fault}")
         print(f"Wrote {args.out}")
-    end = lines[-1]
-    picture = args.runs / records[-1]["photos"]["top"]["path"]
+    report(lines, shares)
+    end, picture = lines[-1], args.runs / records[-1]["picture"]
     if end["state"] == "BLURRED":
         parser.exit(
             1,
             f"BLURRED: the last picture at {place(end['pair'])} of {picture}."
             " Wipe the lens and run the same seed again.\n",
         )
+    if name := missed(args.runs, records):
+        parser.exit(2, f"The newest episode {args.runs / name} could not be judged\n")
     if end["state"]:
         print(f"One soft tile in the last picture: {place(end['tile'])} of {picture}")
 
