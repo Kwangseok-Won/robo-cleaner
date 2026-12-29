@@ -18,6 +18,7 @@ import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bin_errors
 import bin_layout
@@ -71,9 +72,9 @@ def asked(layout):
     return [number for number in distances if distances[number] <= reach]
 
 
-def latest():
-    path = run.RUNS / "latest.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+def finished():
+    """The episodes that have a record."""
+    return {path.parent.name for path in run.RUNS.glob("*/episode.json")}
 
 
 def log_end():
@@ -83,13 +84,19 @@ def log_end():
 
 
 def own_events(episode, start):
-    """The events of the episode. Older lines and other episodes do not matter."""
+    """The events of the episode. Whatever else is in the log does not matter."""
+    own = []
     with (run.LOGS / "events.jsonl").open("rb") as stream:
         stream.seek(start)
-        events = [json.loads(line) for line in stream if line.strip()]
-    own = [event for event in events if event["episode_id"] == episode]
-    if not own:
-        raise RuntimeError(f"No event for episode {episode}")
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except ValueError:  # somebody else broke off while writing it
+                continue
+            if event.get("episode_id") == episode:
+                own.append(event)
+    if not own or [event["seq"] for event in own] != list(range(1, len(own) + 1)):
+        raise RuntimeError(f"Events of episode {episode} are missing")
     return own
 
 
@@ -136,16 +143,19 @@ def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
-    before, start = latest(), log_end()
+    before, start = finished(), log_end()
     try:
         verdict = run.main(seed, condition=condition, error=error)
+        episode = verdict["episode_id"]
     except Exception as fault:
-        if latest() == before:  # no episode began, so this is not a result
+        new = finished() - before
+        if len(new) != 1:  # none began, or somebody else ran one at the same time
             raise
+        (episode,) = new
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
-    record = latest()
-    episode = record["episode_id"]
+    own = run.RUNS / episode / "episode.json"
+    record = json.loads(own.read_text(encoding="utf-8"))
     events = own_events(episode, start)
     passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}
@@ -207,12 +217,13 @@ def save(path, rows):
     The file always holds a whole table: an older one until the first episode has
     ended, and the last good one when the disk is full.
     """
-    pending = path.with_name(path.name + ".tmp")
-    with pending.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
-    pending.replace(path)
+    with TemporaryDirectory(dir=path.parent) as folder:
+        ready = Path(folder) / path.name
+        with ready.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        ready.replace(path)
 
 
 def main():
@@ -241,8 +252,11 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
-    if path.is_dir():
-        parser.error(f"--out is a folder: {path}")
+    if path.exists():
+        try:
+            path.open("a").close()  # a folder or a protected table, before it runs
+        except OSError as fault:
+            parser.error(f"--out: {fault}")
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     for seed in range(first, last + 1):

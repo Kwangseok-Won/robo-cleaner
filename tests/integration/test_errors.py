@@ -11,7 +11,7 @@ import pytest
 from robo_cleaner import run
 from robo_cleaner.config import ROOT
 
-NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn", "low")
+NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn", "height")
 render = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
@@ -92,14 +92,15 @@ def test_a_misplaced_arm_shifts_all_desk_markers_together(modules):
     assert np.ptp(shift[moved], axis=0).max() < 1e-12
 
 
-def test_an_arm_that_sits_too_low_only_lowers_its_base(modules):
+@pytest.mark.parametrize("size", [-0.002, 0.002])
+def test_an_arm_at_a_wrong_height_only_moves_its_base(modules, size):
     errors, _ = modules
-    model, before, changed = disturbed(errors, "low", 0.002)
+    model, before, changed = disturbed(errors, "height", size)
     assert changed == {"body_pos"}
     shift = model.body_pos - before["body_pos"]
     (moved,) = np.flatnonzero(shift.any(axis=1))
     assert model.body(moved).name == "base"
-    np.testing.assert_allclose(shift[moved], [0, 0, -0.002])
+    np.testing.assert_allclose(shift[moved], [0, 0, size])
 
 
 def test_a_heavier_box_is_the_same_as_one_built_that_heavy(modules, monkeypatch):
@@ -160,9 +161,10 @@ def test_noise_and_lens_spoil_only_the_photograph(modules):
 
 WRONG = [
     (("magic", "1"), "Unknown error: magic"),
-    (("zero", "-1"), "Size of zero is not 0 or more: -1"),
-    (("zero", "inf"), "Size of zero is not 0 or more: inf"),
-    (("zero", "nan"), "Size of zero is not 0 or more: nan"),
+    (("zero", "-1"), "Size of zero is not from 0 to inf: -1"),
+    (("zero", "inf"), "Size of zero is not from 0 to inf: inf"),
+    (("zero", "nan"), "Size of zero is not from 0 to inf: nan"),
+    (("height", "-inf"), "Size of height is not from -inf to inf: -inf"),
     (("lens", "1.2"), "Size of lens is not from 0 to 1: 1.2"),
     (("soft", "1.2"), "Size of soft is not from 0 to 1: 1.2"),
     (("worn", "1.2"), "Size of worn is not from 0 to 1: 1.2"),
