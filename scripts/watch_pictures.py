@@ -20,6 +20,7 @@ Usage (from the repository root):
 import argparse
 import csv
 import json
+import os
 import sys
 from collections import Counter
 from datetime import datetime
@@ -57,7 +58,10 @@ def seed_of(folder):
     """Only the table shows the seed, so a damaged summary costs nothing else."""
     path = folder / "summary.json"
     try:
-        return str(json.loads(path.read_text(encoding="utf-8"))["seed"])
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        if summary["episode_id"] != folder.name:
+            raise ValueError("the summary is that of another episode")
+        return str(summary["seed"])
     except FileNotFoundError:
         pass
     except BROKEN as fault:
@@ -117,16 +121,25 @@ def episodes(root):
     return rows, undated
 
 
-def gone(root, rows):
-    """The folder of a later photograph that latest.json tells of, if it is not here."""
+def doubt(root, rows, undated):
+    """Why nobody knows the last photograph. None when it is that of the last row."""
+    if undated:
+        where = ", ".join(map(str, undated))
+        return (
+            f"because nobody knows the date of {where}. Move it away and look at the"
+            " usual pictures again"
+        )
+    if rows[-1]["lost"]:
+        return f"{rows[-1]['lost']}: {root / rows[-1]['episode_id'] / PHOTO}"
     try:
         latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
-        folder, start = root / latest["episode_id"], latest["started_at"]
+        name, start = latest["episode_id"], latest["started_at"]
         later = datetime.fromisoformat(start) > rows[-1]["time"]
-        photo = latest["photos"]["top"]
-    except BROKEN:
-        return None
-    return folder if later and photo is not None and not folder.exists() else None
+        if later and latest["photos"]["top"] is not None:
+            return f"because {root / name} is not in this list. Run this once more"
+    except BROKEN:  # an old note or none, so the rows are all there is
+        pass
+    return None
 
 
 def compare(values, usual):
@@ -234,6 +247,8 @@ def main():
     args = parser.parse_args()
     try:
         out = args.out and place(args.out, LOGS, RUNS, args.runs)
+        if out and os.path.lexists(out):
+            raise ValueError(f"{args.out} is there already")
     except ValueError as fault:
         parser.error(f"--out: {fault}")
     (rows, undated), (first, last) = episodes(args.runs), args.usual
@@ -262,29 +277,20 @@ def main():
             " and choose others with --usual"
         )
     lines = describe(records, shares)
+    tiles = [name for name in lines[0] if name[1:].isdecimal()]
+    report(rows, lines, shares, tiles)
+    if why := doubt(args.runs, rows, undated):  # so the usual ones may be wrong as well
+        parser.exit(2, f"The newest episode could not be judged, {why}\n")
     if out:
         try:
             with create(out, numbered=False) as stream:
                 writer = csv.DictWriter(stream, lines[0], lineterminator="\n")
                 writer.writeheader()
                 writer.writerows(lines)
-        except OSError as fault:  # it is there already, or the disk is full
+        except OSError as fault:
             parser.error(f"--out: {fault}")
         print(f"Wrote {args.out}")
-    tiles = [name for name in lines[0] if name[1:].isdecimal()]
-    report(rows, lines, shares, tiles)
-    if undated:
-        where = ", ".join(map(str, undated))
-        parser.exit(
-            2,
-            "The newest episode could not be judged, because nobody knows the date of"
-            f" {where}. Move it away and look at the usual pictures again\n",
-        )
-    if folder := gone(args.runs, rows):
-        parser.exit(2, f"The newest episode could not be judged, {folder} is gone\n")
     end, picture = lines[-1], args.runs / rows[-1]["episode_id"] / PHOTO
-    if why := rows[-1]["lost"]:
-        parser.exit(2, f"The newest episode could not be judged, {why}: {picture}\n")
     if end["state"] == "BLURRED":
         parser.exit(
             3,
