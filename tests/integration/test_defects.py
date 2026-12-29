@@ -4,6 +4,8 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
+from functools import partial
 
 import mujoco as mj
 import numpy as np
@@ -84,16 +86,30 @@ def test_full_bins_end_in_a_stop_and_not_in_an_error(tmp_path):
 
 @pytest.mark.parametrize("condition", ["layout", "camera", "warm", "cold"])
 def test_the_floor_pattern_gives_the_middle_of_a_turned_bin(modules, condition):
-    """D-01: the rim marker alone was up to 2.8 mm off."""
+    """D-01: in 3001 and 3005 the rim marker alone is about 2 mm off."""
     layouts, _, _ = modules
-    for seed in (113, 124):
+    for seed in (113, 124, 3001, 3005):
         layout = layouts.draw(seed, condition)
         assert max(abs(np.rad2deg(place[2])) for place in layout.bins.values()) > 2
         image, _ = photograph(layouts, layout)
         seen = layouts.bins.sense(image, "apriltag", layouts.bins.BIN_IDS, True)
         assert set(seen.empty) == set(layout.bins) - set(layout.occupied)
         for i in seen.empty:
-            assert np.linalg.norm(seen.bins[i] - layout.bins[i][:2]) < 0.001
+            assert np.linalg.norm(seen.bins[i] - layout.bins[i][:2]) < 0.0005
+
+
+def test_the_box_lands_around_the_middle_of_every_bin(modules):
+    """D-06: the box lags behind the jaws, so without a correction it lands short."""
+    layouts, _, _ = modules
+    bins = layouts.bins
+    for number in bins.BIN_IDS:
+        shifts = []
+        for seed in range(3000, 3004):
+            layout = replace(layouts.draw(seed), stored={})
+            place = partial(layouts.arrange, layout=layout)
+            _, data, _ = bins.run(tower=True, target=number, arrange=place)
+            shifts.append(data.geom("box").xpos[:2] - layout.bins[number][:2])
+        assert np.abs(np.mean(shifts, axis=0)).max() < 0.0015, (number, shifts)
 
 
 def test_a_corner_out_of_line_is_not_an_empty_floor(modules):
@@ -116,7 +132,7 @@ def test_a_corner_out_of_line_is_not_an_empty_floor(modules):
 
 
 def test_the_second_look_measures_as_well_as_the_first(modules):
-    """D-02: half a pixel is 0.6 mm on the desk."""
+    """D-02: half a pixel is 0.6 mm on the desk. A shift of all markers adds up."""
     layouts, _, blocks = modules
     image, data = photograph(layouts, layouts.draw(100))
     words, camera = blocks.TAGS["apriltag"], blocks.camera_pose(data, "top")
@@ -124,6 +140,10 @@ def test_the_second_look_measures_as_well_as_the_first(modules):
     second = blocks.find_small_markers(image, words, first)
     assert first.keys() == second.keys()
     for look in (first, second):
-        for i, corners in look.items():
-            true = blocks.in_picture(camera, data.geom(f"marker_{i}").xpos)
-            assert np.linalg.norm(corners.mean(axis=0) - true) < 0.5
+        errors = [
+            corners.mean(axis=0)
+            - blocks.in_picture(camera, data.geom(f"marker_{i}").xpos)
+            for i, corners in look.items()
+        ]
+        assert np.linalg.norm(errors, axis=1).max() < 0.5
+        assert np.linalg.norm(np.mean(errors, axis=0)) < 0.2

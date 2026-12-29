@@ -22,7 +22,7 @@
 | R2-1 | `--condition`이 `fixed`가 아니면 [배치 코드](../../scripts/bin_layout.py)가 시드로 탑과 수납장의 자리, 찬 수납장을 정한다. `camera`, `warm`, `cold`, `dim`은 같은 배치에 카메라나 빛만 바꾼다. 이때도 배치는 모델에만 넣고 제어에는 사진만 준다. 모르는 조건은 기록하기 전에 거절한다. | [배치와 집계 테스트](../../tests/integration/test_evaluation.py) |
 | R3 | `logs/run_{seed}.csv`에는 이번 에피소드의 실제 단계가 바뀐 첫 시각과 단계만 `t_s,state`로 쓴다. 같은 시각의 다른 단계도 남긴다. 같은 시드의 직전 파일은 완성된 기록으로 교체한다. 에피소드별 사본과 공통 누적 기록은 보존한다. | 시드 0 두 번, [동작 설계](../behavior.md)와 직접 대조 |
 | R4 | [공통 기록](../../scripts/bin_record.py)에서 `logs/events.jsonl`과 `logs/results.csv`를 쓴다. 판정을 다시 만들어 추가하지 않는다. ID는 매번 다르지만 같은 환경에서 같은 시드의 단계·시각·결과는 같아야 한다. 정지나 예외를 안착 성공으로 표시하지 않는다. | 시드 0 두 번, [기록 통합 검사](../../tests/integration/test_bin_judgement.py) |
-| R4-1 | 집기 전 정지를 입력 오류와 구분한다. `outcome`은 `stop`, `reason`은 멈춘 까닭으로 돌려주고 종료 코드는 1로 한다. 판정을 요청하지 않으므로 `results.csv`에는 행을 더하지 않는다. | [시드 103의 정지](../../tests/integration/test_defects.py) |
+| R4-1 | 집기 전 정지를 입력 오류와 구분한다. 낡거나 잘린 사진으로 멈춘 것도 정지다([전이표](../behavior.md#상태-전이-테이블) 14번). `outcome`은 `stop`, `reason`은 멈춘 까닭으로 돌려주고 종료 코드는 1로 한다. 판정을 요청하지 않으므로 `results.csv`에는 행을 더하지 않는다. | [시드 103의 정지](../../tests/integration/test_defects.py) |
 | R5 | `--record`는 영상·경로 재현에 쓸 같은 에피소드의 모델과 단계별 실제 자세를 저장한다. 기록과 제어를 분리한다. | [다시 읽은 모델에서 자세 복원](../../tests/integration/test_launcher.py) |
 
 ## 설정값

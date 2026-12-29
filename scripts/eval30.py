@@ -17,14 +17,11 @@ import json
 import re
 import subprocess
 from collections import defaultdict
-from functools import cache
 from pathlib import Path
 
 import bin_layout
-import bin_motion
 import numpy as np
 from bin_errors import ERRORS
-from pick_poc import Workspace
 
 from robo_cleaner import run
 from robo_cleaner.config import ROOT, load_config
@@ -32,9 +29,8 @@ from robo_cleaner.config import ROOT, load_config
 CONFIG = load_config()
 LIMIT = CONFIG["episode_limit_s"]
 TIE = CONFIG["pick_place"]["max_marker_error_m"]
-STOPS = ("No empty bin", "No reachable empty bin")  # right when the rule leaves no bin
 CHECKS = {  # column: what it checks
-    "chosen": "nearest empty bin within reach, or a stop when there is none",
+    "chosen": "nearest empty bin, or a stop when there is none",
     "settled": "box settled in the chosen bin. Not counted when a stop was right",
     "R-02": "nothing fell off the desk",
     "R-03": f"finished within {LIMIT:.0f} s",
@@ -58,29 +54,19 @@ def code_version():
         return "unknown"
 
 
-@cache
-def workspace():
-    scene = bin_layout.bins.pick.load_spec(ROOT / "scenes" / "top_box.xml")
-    return Workspace.from_model(scene.compile())
-
-
 def asked(layout):
     """The bins that the rule allows, by the true positions. None of them means stop.
 
-    The rule is the nearest empty bin to which the arm can plan a path. Two bins are
-    equally near when their distances differ by less than the camera may err.
+    The rule is the nearest empty bin within reach. All bins of these layouts are within
+    reach, see tests/integration/test_evaluation.py, so the answer does not depend on
+    the version of the planner. Two bins are equally near when their distances differ
+    by less than the camera may err.
     """
-    spot, yaw = np.array(layout.tower[:2]), np.pi / 2 + layout.tower[2]
-    distances = {}
-    for number, (x, y, _) in layout.bins.items():
-        if number in layout.occupied:
-            continue
-        goal = np.array([x, y])
-        try:
-            bin_motion._moves(spot, yaw, goal, True, workspace())
-        except ValueError, np.linalg.LinAlgError:
-            continue
-        distances[number] = np.linalg.norm(goal - spot)
+    distances = {
+        number: np.linalg.norm(np.subtract(place[:2], layout.tower[:2]))
+        for number, place in layout.bins.items()
+        if number not in layout.occupied
+    }
     reach = min(distances.values(), default=0) + TIE
     return [number for number in distances if distances[number] <= reach]
 
@@ -109,7 +95,7 @@ def count_results(episode):
 def check(verdict, event, results, goals):
     """Which requirements the episode kept. A column that says nothing is left out."""
     if verdict["outcome"] == "stop":
-        right = not goals and verdict["reason"] in STOPS
+        right = not goals and verdict["reason"] == "No empty bin"
         kept = dict.fromkeys(("R-02", "R-03", "R-05"), True)  # nothing moved
         return {"chosen": right, **kept} | ({} if right else {"settled": False})
     logged = {"R-06": results == 1}

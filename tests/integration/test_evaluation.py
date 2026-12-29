@@ -137,8 +137,8 @@ def test_the_launcher_refuses_an_unknown_condition(tmp_path, monkeypatch, module
     assert not list(tmp_path.iterdir())
 
 
-def test_the_rule_is_applied_to_the_true_positions(modules, monkeypatch):
-    """The nearest empty bin within reach. Bin 8, then bin 6 in the layout of 107."""
+def test_the_rule_is_applied_to_the_true_positions(modules):
+    """The nearest empty bin. Bin 8, then bin 6 in the layout of seed 107."""
     layouts, table = modules
     layout = replace(layouts.draw(107), stored={})
     assert table.asked(layout) == [8]
@@ -154,12 +154,22 @@ def test_the_rule_is_applied_to_the_true_positions(modules, monkeypatch):
     tied = {**layout.bins, 6: (*(layout.tower[:2] + level), turn)}
     assert table.asked(replace(layout, bins=tied)) == [6, 8]
 
-    def no_path_to_8(spot, yaw, goal, tower, area):
-        if np.allclose(goal, (x, y)):
-            raise ValueError("Joint command out of range")
 
-    monkeypatch.setattr(table.bin_motion, "_moves", no_path_to_8)
-    assert table.asked(layout) == [6]
+@pytest.mark.parametrize("first", [100, 200])
+def test_every_bin_of_the_evaluation_is_within_reach(modules, first):
+    """The rule may leave the reach out only as long as this holds."""
+    layouts, _ = modules
+    bins = layouts.bins
+    scene = bins.pick.load_spec(ROOT / "scenes/top_box.xml")
+    area = bins.Workspace.from_model(scene.compile())
+    for seed in range(first, first + 30):
+        layout = layouts.draw(seed)
+        tower, yaw = np.array(layout.tower[:2]), np.pi / 2 + layout.tower[2]
+        for number, place in layout.bins.items():
+            goal = {number: np.array(place[:2])}
+            seen = bins.Observation(tower, yaw, goal, (number,))
+            chosen, moves = bins.plan(seen, None, True, area)
+            assert chosen == number and moves
 
 
 DONE = {"outcome": "success", "reason": "", "elapsed_s": 8.3, "safety": "clear"}
@@ -207,7 +217,7 @@ def test_every_fault_lowers_its_own_count(
     ("reason", "goals", "right"),
     [
         ("No empty bin", [], True),
-        ("No reachable empty bin", [], True),
+        ("No reachable empty bin", [], False),
         ("No empty bin", [6], False),
         ("Missing marker IDs: [8]", [], False),
     ],
