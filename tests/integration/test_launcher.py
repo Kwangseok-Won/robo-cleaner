@@ -151,15 +151,15 @@ def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys,
 
 @render
 @pytest.mark.parametrize(
-    ("seen", "reason", "safety"),
+    ("seen", "reason", "safety", "stage"),
     [
-        ("fall", "Box fell off the desk", "clear"),
-        ("leave", "out_of_bounds", "violation"),
-        ("late", "Episode timeout", "clear"),
+        ("fall", "Box fell off the desk", "clear", "carry"),
+        ("leave", "out_of_bounds", "violation", "carry"),
+        ("late", "Episode timeout", "clear", "unfold"),
     ],
 )
 def test_a_failure_that_only_the_judge_saw_is_a_verdict(
-    tmp_path, monkeypatch, capsys, seen, reason, safety
+    tmp_path, monkeypatch, capsys, seen, reason, safety, stage
 ):
     """The arm finishes all its moves, so nothing but the judge can tell."""
     monkeypatch.chdir(tmp_path)
@@ -167,14 +167,14 @@ def test_a_failure_that_only_the_judge_saw_is_a_verdict(
     recorder = sys.modules[bins.BinRecord.__module__]
     observe = bins.BinRecord.observe
 
-    def look(self, stage, model, data):
+    def look(self, now, model, data):
         places = {"fall": data.geom("support"), "leave": data.site(recorder.TIP)}
-        if stage != "carry" or seen not in places:
-            return observe(self, stage, model, data)
+        if now != "carry" or seen not in places:
+            return observe(self, now, model, data)
         place = places[seen].xpos
         true = place.copy()
         place[:] = -1, 0, 0  # beside the desk and on the floor
-        observe(self, stage, model, data)
+        observe(self, now, model, data)
         place[:] = true
 
     monkeypatch.setattr(bins.BinRecord, "observe", look)
@@ -197,6 +197,7 @@ def test_a_failure_that_only_the_judge_saw_is_a_verdict(
     assert (row["episode_id"], row["outcome"]) == (verdict["episode_id"], "failure")
     last = json.loads(Path("logs/events.jsonl").read_text().splitlines()[-1])
     assert last["fallen"] == (["support"] if seen == "fall" else [])
+    assert last["fault_stage"] == stage
 
 
 @render

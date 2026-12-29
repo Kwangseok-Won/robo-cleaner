@@ -328,6 +328,36 @@ def test_a_lost_last_event_is_no_fault_of_the_arm(tmp_path, monkeypatch, modules
     assert (row["outcome"], row["stage"], row["R-06"]) == ("error", "FINISH", 1)
 
 
+@render
+@pytest.mark.parametrize(("seen", "broken"), [("fall", "R-02"), ("leave", "R-05")])
+def test_the_table_names_the_stage_in_which_only_the_judge_saw_a_fault(
+    tmp_path, monkeypatch, modules, seen, broken
+):
+    """The first sample while carrying is bad. The arm still settles the box."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+    recorder = sys.modules[bins.BinRecord.__module__]
+    observe = bins.BinRecord.observe
+    bad = []
+
+    def look(self, stage, model, data):
+        if stage != "carry" or bad:
+            return observe(self, stage, model, data)
+        bad.append(stage)
+        part = data.geom("support") if seen == "fall" else data.site(recorder.TIP)
+        true = part.xpos.copy()
+        part.xpos[:] = -1, 0, 0  # beside the desk and on the floor
+        observe(self, stage, model, data)
+        part.xpos[:] = true
+
+    monkeypatch.setattr(bins.BinRecord, "observe", look)
+    row = table.evaluate(200, "layout")
+    assert (row["outcome"], row["stage"]) == ("failure", "carry")
+    kept = {name for name in ("R-02", "R-03", "R-05", "R-06") if row[name]}
+    assert kept == {"R-02", "R-03", "R-05", "R-06"} - {broken}
+
+
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     _, table = modules
     monkeypatch.chdir(tmp_path)

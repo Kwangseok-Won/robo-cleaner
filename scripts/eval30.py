@@ -114,6 +114,7 @@ def records(episode, outcome):
 def broke_off(verdict, events, results):
     """The stage in which the episode ended early. Empty after a success.
 
+    The arm goes on after a fault that only the judge saw, so its stage comes first.
     FINISH after an error: the arm was done, but not the judge or the record. A stored
     result shows it, even when the event after it was lost.
     """
@@ -121,7 +122,8 @@ def broke_off(verdict, events, results):
         return ""
     if verdict["outcome"] == "error":
         return "FINISH" if results else events[-1]["stage"]
-    return [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
+    last = [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
+    return events[-1].get("fault_stage") or last
 
 
 def count_results(episode):

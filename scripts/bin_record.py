@@ -41,6 +41,7 @@ class BinRecord:
         self.bin_id = None
         self.steps = 0
         self.fallen = set()
+        self.fault_stage = ""  # of the first fall, violation or timeout
         self.settle_steps = 0
         self.settle_error = ""
         self.missing = self.unsafe = False
@@ -115,6 +116,8 @@ class BinRecord:
                 self.missing = True
             elif height < self.area.top:
                 self.fallen.add(name)
+        if not self.fault_stage and (self.unsafe or self.fallen or self.time > LIMIT):
+            self.fault_stage = stage
         if stage in ("settle", "check"):
             try:
                 check_result(model, data, self.bin_id)
@@ -208,6 +211,7 @@ class BinRecord:
                     outcome=self.result["outcome"],
                     safety=self.result["safety"],
                     fallen=sorted(self.fallen),
+                    fault_stage=self.fault_stage,
                     within_limit=self.time <= LIMIT,
                     requests=number,
                 )
