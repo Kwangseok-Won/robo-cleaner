@@ -50,6 +50,14 @@ def state(row):
     return "pass" if row["all"] == "1" else "fail"
 
 
+def hint(row):
+    """The words under the mouse pointer. A success that does not count says why."""
+    why = row["reason"]
+    if row["outcome"] == "success" and state(row) == "fail":
+        why = " ".join(name for name in row if name[:2] == "R-" and row[name] == "0")
+    return f"{row['seed']}  {row['outcome']}  {why}".strip()
+
+
 def text(x, y, words, *, size=14, color=INK, anchor="start", weight=400):
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}"'
@@ -64,8 +72,8 @@ def field(x, y, width, height, fill, corner=0):
     )
 
 
-def cell(x, y, width, height, name, hint=""):
-    """A coloured field with its sign. The hint appears under the mouse pointer."""
+def cell(x, y, width, height, name, words):
+    """A coloured field with its sign. The words appear under the mouse pointer."""
     fill, sign, ink = LOOKS[name]
     a, b, r = x + width / 2, y + height / 2, min(width, height) / 5
     d = 2 * r
@@ -82,7 +90,7 @@ def cell(x, y, width, height, name, hint=""):
         ),
     }[sign]
     return (
-        f"<g><title>{escape(hint)}</title>{field(x, y, width, height, fill, 3)}"
+        f"<g><title>{escape(words)}</title>{field(x, y, width, height, fill, 3)}"
         f'<g fill="none" stroke="{ink}" stroke-width="2">{shape}</g></g>'
     )
 
@@ -91,9 +99,11 @@ def draw_cells(rows, top):
     """One line of cells for every table, with the number of good episodes."""
     parts, y = [], top
     seeds = [[episode["seed"] for episode in row["episodes"]] for row in rows]
-    numbers = [own for own, row in zip(seeds, rows, strict=True) if row.get("seeds")]
-    for own, row in zip(seeds, rows, strict=True):
-        if own not in numbers:
+    numbered = [line for line, row in enumerate(rows) if row.get("seeds")]
+    for line, row in enumerate(rows):
+        # A reader looks for the numbers below the cells, or else for the last ones.
+        near = next((n for n in numbered if n >= line), [line, *numbered][-1])
+        if seeds[line] != seeds[near]:
             raise ValueError(f"{row['table']} has other seeds than the figure shows")
         episodes = row["episodes"]
         if row.get("space"):
@@ -101,9 +111,8 @@ def draw_cells(rows, top):
         step = (WIDTH - 2 * MARGIN - NAME - TOTAL) / len(episodes)
         parts.append(text(MARGIN, y + CELL / 2 + 5, row["name"]))
         for number, episode in enumerate(episodes):
-            hint = f"{episode['seed']}  {episode['outcome']}  {episode['reason']}"
             x = MARGIN + NAME + number * step
-            parts.append(cell(x, y, step - GAP, CELL, state(episode), hint.strip()))
+            parts.append(cell(x, y, step - GAP, CELL, state(episode), hint(episode)))
         good = sum(episode["all"] == "1" for episode in episodes)
         right = WIDTH - MARGIN
         score = f"{good}/{len(episodes)}"

@@ -147,6 +147,20 @@ def rewrite(table, new):
     return rows
 
 
+@pytest.mark.parametrize("table", ["day12/layout.csv", "day13/v09_new_layout.csv"])
+def test_a_line_has_the_seeds_of_the_numbers_beside_it(tmp_path, table):
+    """The figure of day 13 has two blocks, each with its own seeds."""
+    for day in ("day12", "day13"):
+        shutil.copytree(DEMO / day, tmp_path / day)
+    figure = tmp_path / "day13/figure.json"
+    draw = import_module("draw_eval").draw
+    assert draw(figure) == draw(DEMO / "day13/figure.json")
+    other = "day13/v10_new_layout.csv" if "day12" in table else "day12/layout.csv"
+    shutil.copy(DEMO / other, tmp_path / table)
+    with pytest.raises(ValueError, match="has other seeds"):
+        draw(figure)
+
+
 def test_every_line_shows_the_seeds_below_the_figure(tmp_path):
     """Seed 105 is missing, so all later cells would stand above another number."""
     shutil.copytree(DEMO / "day12", tmp_path / "day12")
@@ -191,10 +205,16 @@ def test_a_number_that_is_no_share_is_not_drawn(tmp_path, value):
 
 def test_only_a_counted_episode_is_green():
     """The box settled, but the log has two results of it, so R-06 is broken."""
-    state = import_module("draw_eval").state
+    module = import_module("draw_eval")
+    state, hint = module.state, module.hint
     row = {"outcome": "success", "chosen": "1", "R-06": "0", "all": "0"}
+    row |= {"seed": "200", "reason": "", "settled": "1"}
     assert state(row) == "fail" and state(row | {"chosen": "0"}) == "farther"
-    assert state(row | {"R-06": "1", "all": "1"}) == "pass"
+    assert hint(row) == "200  success  R-06"  # nothing else tells why it is red
+    good = row | {"R-06": "1", "all": "1"}
+    assert state(good) == "pass" and hint(good) == "200  success"
+    failed = row | {"outcome": "failure", "reason": "Lost grip at carry"}
+    assert hint(failed) == "200  failure  Lost grip at carry"
 
 
 def test_an_alarm_at_another_limit_is_not_drawn(tmp_path):

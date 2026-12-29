@@ -92,7 +92,7 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-02, S-04, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
 | [`logging/logger.py`](../../src/robo_cleaner/logging/logger.py) | [logger.md](logger.md) | 승인 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
 | `decision/fsm.py` | fsm.md | 없음 | D04의<br />S-01–S-23 | [동작 설계](../behavior.md)의 전이표, D08의 S-04 | W05 |
-| [`run.py`](../../src/robo_cleaner/run.py) | [run.md](run.md) | 초안 | [인수 2건](../../tests/integration/qa_run.py) · [추가 17건](../../tests/integration/test_launcher.py) · [조건 1건](../../tests/integration/test_evaluation.py) · [정지 1건](../../tests/integration/test_defects.py) · I-01–I-05 | [한 에피소드 실행](../integration.md#시드로-한-에피소드-실행하기)과 [규칙별 점검](run.md#점검-결과)을 마쳤습니다. 명세의 승인 여부는 개발·QA가 정합니다. | W05 |
+| [`run.py`](../../src/robo_cleaner/run.py) | [run.md](run.md) | 초안 | [인수 2건](../../tests/integration/qa_run.py) · [추가 18건](../../tests/integration/test_launcher.py) · [조건 1건](../../tests/integration/test_evaluation.py) · [정지 1건](../../tests/integration/test_defects.py) · I-01–I-05 | [한 에피소드 실행](../integration.md#시드로-한-에피소드-실행하기)과 [규칙별 점검](run.md#점검-결과)을 마쳤습니다. 명세의 승인 여부는 개발·QA가 정합니다. | W05 |
 
 3일차의 [기존 판정 함수와 U-01](judge.md)은 색 분류 철회로 구현·승인 대상에서 제외했습니다.
 

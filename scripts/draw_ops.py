@@ -32,6 +32,7 @@ from draw_eval import (
     cell,
     draw_legend,
     field,
+    hint,
     read,
     save,
     state,
@@ -76,9 +77,8 @@ def draw_strip(name, episodes, y, step, start=0):
     for number, episode in enumerate(episodes, start):
         if episode is None:
             continue
-        hint = f"{episode['seed']}  {episode['outcome']}  {episode['reason']}"
         x = LEFT + number * step
-        parts.append(cell(x, y, step - GAP, CELL, state(episode), hint.strip()))
+        parts.append(cell(x, y, step - GAP, CELL, state(episode), hint(episode)))
     score = f"{sum(episode['all'] == '1' for episode in done)}/{len(done)}"
     at = {"size": 17, "anchor": "end", "weight": 600}
     return [*parts, text(WIDTH - MARGIN, y + CELL / 2 + 6, score, **at)]
