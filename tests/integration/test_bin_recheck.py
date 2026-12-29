@@ -66,6 +66,24 @@ def test_select_reroute_stop(experiment, tag, tmp_path, monkeypatch):
     assert all(not np.array_equal(a, b) for a, b in itertools.pairwise(photos))
 
 
+def test_the_record_names_every_marker_of_the_choice(experiment):
+    """In seed 104 only the second look finds the small marker of bin 8."""
+    import bin_layout
+    import find_blocks
+
+    bins, layout = experiment.bins, bin_layout.draw(104)
+    model = bins.build("apriltag", bins.BIN_IDS, True, False, layout.occupied)
+    bin_layout.arrange(model, layout)
+    data = bins.start(model)
+    with experiment.mj.Renderer(model, bins.pick.HEIGHT, bins.pick.WIDTH) as renderer:
+        renderer.update_scene(data, camera="top")
+        image = renderer.render()
+    words = find_blocks.TAGS["apriltag"]
+    assert 8 not in find_blocks.find_markers(image, words, unique=True)
+    scan = experiment.observe(image, "apriltag", bins.Workspace.from_model(model), None)
+    assert scan["target"] == 8 and scan["ids"] == list(range(1, 9))
+
+
 def test_early_loss_does_not_reuse_previous_plan(experiment, tmp_path, monkeypatch):
     original = experiment.bins.sense
     calls = 0

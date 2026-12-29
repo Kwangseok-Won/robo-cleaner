@@ -201,6 +201,25 @@ def test_a_failure_that_only_the_judge_saw_is_a_verdict(
 
 
 @render
+def test_a_stop_replaces_the_older_trace_of_its_seed(tmp_path, monkeypatch):
+    """Seed 103 leaves an empty bin in the fixed layout, but none in the other one."""
+    monkeypatch.chdir(tmp_path)
+    moved = run.main(103)
+    stop = run.main(103, condition="layout")
+    assert (moved["outcome"], stop["outcome"]) == ("success", "stop")
+    latest = Path("logs/run_103.csv")
+    assert latest.read_text() == "t_s,state\n0.0,SELECT\n"
+    older, own = (
+        Path("results/runs", e["episode_id"], latest.name) for e in (moved, stop)
+    )
+    assert own.read_bytes() == latest.read_bytes()
+    assert older.read_text().endswith(",FINISH\n")
+    with Path("logs/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)  # nobody judges a stop
+    assert row["episode_id"] == moved["episode_id"]
+
+
+@render
 def test_a_stop_without_words_is_still_a_stop(tmp_path, monkeypatch):
     """No code of ours raises such an error, but a library may."""
     monkeypatch.chdir(tmp_path)
