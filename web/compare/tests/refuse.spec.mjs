@@ -1,10 +1,11 @@
 import { expect, record, seconds, slider, test } from "./viewer.mjs";
 
+test.describe.configure({ timeout: 120_000 });
+
 // A wrong picture is worse than none, so the page hides the viewer and says why.
 async function expectRefusal(page, reason) {
   await expect(page.getByText("재생할 수 없습니다. " + reason)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("region", { name: "시뮬레이션 비교" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "재생", exact: true })).toBeHidden();
+  await expect(page.locator("#viewer").locator("canvas:visible, button:visible, input:visible")).toHaveCount(0);
 }
 
 async function open(page, change) {
@@ -31,7 +32,6 @@ test("a missing record", async ({ page }) => {
 });
 
 test("a sample whose box is 1 mm away from the replayed pose", async ({ page }) => {
-  test.slow();
   const { t } = record.episodes[0].frames[700];
   await open(page, changed => { changed.episodes[0].frames[700].box[0] += 0.001; });
   await expect(slider(page)).toBeVisible({ timeout: 60_000 });

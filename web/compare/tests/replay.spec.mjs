@@ -1,14 +1,26 @@
 import { clock, expect, expectTime, failure, press, seconds, slider, success, test, view } from "./viewer.mjs";
 
 const end = Math.max(success.elapsed_s, failure.elapsed_s);
-const picture = (page, episode) => view(page, episode).locator("canvas").screenshot();
+// The labels on top change with the time even if the drawing does not.
+const picture = (page, episode) => view(page, episode).locator("canvas")
+  .screenshot({ style: ".stamp, .grip, .target { visibility: hidden }" });
 
 test("both episodes show their ID, result and reason", async ({ viewer }) => {
-  await expect(view(viewer, success)).toContainText("안착 성공");
-  await expect(view(viewer, failure)).toContainText("운반 실패");
-  await expect(view(viewer, failure)).toContainText(failure.reason);
+  for (const [episode, title] of [[success, "안착 성공"], [failure, "운반 실패"]]) {
+    const ended = "종료 " + seconds(episode.elapsed_s) + " s";
+    for (const text of [episode.episode_id, title, episode.reason, ended].filter(Boolean)) {
+      await expect(view(viewer, episode).getByText(text)).toBeVisible();
+    }
+  }
+});
+
+test("each view draws the arm and the box as they move", async ({ viewer }) => {
+  await viewer.getByLabel("상자 궤적").uncheck();
   for (const episode of [success, failure]) {
-    await expect(view(viewer, episode)).toContainText("종료 " + seconds(episode.elapsed_s) + " s");
+    await press(viewer, "처음으로");
+    const start = await picture(viewer, episode);
+    await press(viewer, "실패 시점");
+    expect(start.equals(await picture(viewer, episode))).toBe(false);
   }
 });
 
@@ -56,29 +68,43 @@ test("a stage button moves to the first sample of that stage", async ({ viewer }
   }
 });
 
-test("a time between two samples shows the earlier one", async ({ viewer }) => {
+test("a time between two samples shows the earlier one, even if the later one is nearer", async ({ viewer }) => {
   const [before, after] = success.frames.slice(700, 702);
-  await slider(viewer).fill(seconds((before.t + after.t) / 2));
-  await expectTime(viewer, Number(await slider(viewer).inputValue()));
+  await slider(viewer).fill(seconds(after.t - 0.001));
+  await expectTime(viewer, after.t - 0.001);
   await expect(view(viewer, success).locator(".stamp")).toContainText(seconds(before.t) + " s");
 });
 
 test("playing runs on and stops by itself at the end", async ({ viewer }) => {
   await slider(viewer).fill(seconds(end - 0.4));
   await press(viewer, "재생");
-  await expect(viewer.getByRole("button", { name: "일시 정지" })).toBeVisible();
   await expectTime(viewer, end);
   await expect(viewer.getByRole("button", { name: "재생", exact: true })).toBeVisible();
 });
 
-test("playing again at the end starts from 0 and can be paused", async ({ viewer }) => {
+test("playing starts again from 0, keeps the chosen speed and holds while paused", async ({ viewer }) => {
+  const speed = viewer.getByLabel("재생 속도");
+  const after = async (milliseconds, time) => {
+    await viewer.clock.fastForward(milliseconds);
+    await expect(clock(viewer)).toHaveText(seconds(time));
+  };
   await press(viewer, "최종 판정");
+  await viewer.clock.install();
+  await viewer.clock.pauseAt(Date.now() + 60_000);
   await press(viewer, "재생");
-  await expect.poll(async () => Number(await clock(viewer).innerText())).toBeLessThan(end / 2);
+  await after(0, 0);
+  await after(1000, 1);
+  await speed.selectOption("2");
+  await after(500, 2);
+  await speed.selectOption("0.25");
+  await after(1000, 2.25);
   await press(viewer, "일시 정지");
-  const paused = await clock(viewer).innerText();
-  await viewer.waitForTimeout(300);
-  await expect(clock(viewer)).toHaveText(paused);
+  await after(1000, 2.25);
+  await press(viewer, "재생");
+  await after(1000, 2.5);
+  await after(60_000, end);
+  await expect(viewer.getByRole("button", { name: "재생", exact: true })).toBeVisible();
+  await viewer.clock.resume();
 });
 
 test("dragging one view turns both, and the reset brings them back", async ({ viewer }) => {

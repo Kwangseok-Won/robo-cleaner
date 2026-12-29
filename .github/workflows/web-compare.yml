@@ -44,4 +44,4 @@ jobs:
         working-directory: web/compare
         run: |
           npx playwright install --with-deps --only-shell chromium
-          npm run test:browser -- --project=chromium
+          npm run test:browser

@@ -48,6 +48,7 @@ export const test = base.extend({
     await press(page, "처음으로");
     await page.getByLabel("상자 궤적").check();
     await press(page, "시점 초기화");
+    await page.getByLabel("재생 속도").selectOption("1");
     await use(page);
     expect(problems.splice(0)).toEqual([]);
   },

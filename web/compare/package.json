@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node verify.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test --project=chromium",
+    "test:edge": "playwright test --project=msedge"
   },
   "dependencies": {
     "@mujoco/mujoco": "4.1.0",
