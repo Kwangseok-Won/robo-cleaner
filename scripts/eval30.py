@@ -14,6 +14,7 @@ Usage (from the repository root):
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 from collections import defaultdict
@@ -285,13 +286,16 @@ def main():
     except OSError as fault:
         parser.error(f"--out: {fault}")
     seeds = range(first, last + 1)
+    own = os.fstat(stream.fileno())
     try:
         with stream:
             rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
-    finally:
+    except BaseException:
         made = Path(stream.name)
-        if made.exists() and not made.stat().st_size:  # not even one episode ended
-            made.unlink()
+        there = made.stat() if made.exists() else None
+        if there and os.path.samestat(own, there) and not there.st_size:
+            made.unlink()  # not even one episode ended
+        raise
     report(rows)
     print(f"Wrote {stream.name}")
 
