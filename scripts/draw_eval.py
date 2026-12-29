@@ -168,10 +168,18 @@ def draw(path):
     )
 
 
+def svg(name):
+    """The name of a drawing. It never replaces a table or the words of a figure."""
+    path = Path(name)
+    if path.resolve().suffix.lower() != ".svg":
+        raise argparse.ArgumentTypeError(f"{name} does not end in .svg")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("figure", type=Path, help="JSON file with the words")
-    parser.add_argument("out", type=Path, help="SVG file to write")
+    parser.add_argument("out", type=svg, help="SVG file to write")
     args = parser.parse_args()
     args.out.write_text(draw(args.figure), encoding="utf-8", newline="\n")
     print(f"Wrote {args.out}")

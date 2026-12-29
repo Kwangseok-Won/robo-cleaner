@@ -310,6 +310,24 @@ def test_an_episode_without_a_record_is_not_a_result(tmp_path, monkeypatch, modu
         table.evaluate(212, "layout")
 
 
+@render
+def test_a_lost_last_event_is_no_fault_of_the_arm(tmp_path, monkeypatch, modules):
+    """The box settled and the result is stored, but the event after it is not."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+    emit = bins.BinRecord.emit
+
+    def lose(self, stage, event, *args, **options):
+        if (stage, event) == ("FINISH", "judged"):
+            raise OSError("The disk is full")
+        return emit(self, stage, event, *args, **options)
+
+    monkeypatch.setattr(bins.BinRecord, "emit", lose)
+    row = table.evaluate(200, "layout")
+    assert (row["outcome"], row["stage"], row["R-06"]) == ("error", "FINISH", 1)
+
+
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     _, table = modules
     monkeypatch.chdir(tmp_path)
@@ -390,8 +408,9 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     write('{"episode_id": "f"}')
     own = table.own_events("a", "failure")
     assert [event["stage"] for event in own] == ["close", "FINISH"]
-    assert table.broke_off({"outcome": "failure"}, own) == "close"
-    assert table.broke_off({"outcome": "error"}, own) == "FINISH"
+    assert table.broke_off({"outcome": "failure"}, own, 1) == "close"
+    assert table.broke_off({"outcome": "error"}, own, 0) == "FINISH"
+    assert table.broke_off({"outcome": "error"}, own[:1], 0) == "close"
     assert len(table.own_events("b", "stop")) == 1
     assert len(table.own_events("e", "error")) == 2  # it may end anywhere
     # One line of c is gone, all of d and the judgement of e. That of f says nothing.

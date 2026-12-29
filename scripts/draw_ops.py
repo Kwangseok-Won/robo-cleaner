@@ -33,6 +33,7 @@ from draw_eval import (
     field,
     read,
     state,
+    svg,
     text,
 )
 
@@ -155,7 +156,9 @@ def draw(path, folder=None):
     """The words of a JSON file with the tables beside it, or with those of a folder."""
     figure = json.loads(path.read_text(encoding="utf-8"))
     words, folder = figure["words"], folder or path.parent
-    days = [read(folder / table) for table in figure["days"]]
+    days, per_day = [read(folder / name) for name in figure["days"]], figure["per_day"]
+    if any(len(table) % per_day for table in days):
+        raise ValueError(f"A day has fewer than {per_day} episodes")
     pictures = read(folder / figure["pictures"])
     episodes = [episode for table in days for episode in table]
     if [e["episode_id"] for e in episodes] != [p["episode_id"] for p in pictures]:
@@ -175,7 +178,6 @@ def draw(path, folder=None):
     parts += more
     first = y
     parts += draw_strip(words["results"], episodes, y, step)
-    per_day = figure["per_day"]
     for day in range(len(episodes) // per_day):
         x = LEFT + (day + 0.5) * per_day * step - GAP / 2
         at = {"size": 12, "color": MUTED, "anchor": "middle"}
@@ -201,7 +203,7 @@ def draw(path, folder=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("figure", type=Path, help="JSON file with the words")
-    parser.add_argument("out", type=Path, help="SVG file to write")
+    parser.add_argument("out", type=svg, help="SVG file to write")
     parser.add_argument(
         "--tables", type=Path, help="folder with the tables, else that of the JSON file"
     )
