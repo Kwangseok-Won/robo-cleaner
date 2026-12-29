@@ -74,6 +74,10 @@ def asked(layout):
     return [number for number in distances if distances[number] <= reach]
 
 
+def stored(episode):
+    return run.RUNS / episode / "episode.json"
+
+
 def log_end():
     """Where the next event will be written."""
     path = run.LOGS / "events.jsonl"
@@ -145,14 +149,13 @@ def evaluate(seed, condition, error=None):
     try:
         verdict = run.main(seed, condition=condition, error=error)
     except Exception as fault:
-        if not hasattr(fault, "episode_id"):  # none began, so this is not a result
-            raise
+        episode = getattr(fault, "episode_id", None)
+        if episode is None or not stored(episode).exists():
+            raise  # none began or nothing is left of it, so this is not a result
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
-        broken["episode_id"] = fault.episode_id
-        verdict = broken | {"bin_id": None, "elapsed_s": ""}
+        verdict = broken | {"episode_id": episode, "bin_id": None, "elapsed_s": ""}
     episode = verdict["episode_id"]
-    own = run.RUNS / episode / "episode.json"
-    record = json.loads(own.read_text(encoding="utf-8"))
+    record = json.loads(stored(episode).read_text(encoding="utf-8"))
     events = own_events(episode, start, verdict["outcome"])
     passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}

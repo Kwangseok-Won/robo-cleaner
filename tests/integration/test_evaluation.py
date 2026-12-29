@@ -292,6 +292,24 @@ def test_an_episode_that_breaks_off_does_not_end_the_table(
     assert whole["all"] == "1"
 
 
+@render
+def test_an_episode_without_a_record_is_not_a_result(tmp_path, monkeypatch, modules):
+    """The disk is full for this episode, while another one could store its record."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    run.main(103, condition="layout")
+    write = Path.write_text
+
+    def refuse(self, *args, **options):
+        if self.name in ("pending.json", "summary.json"):
+            raise OSError("The disk is full")
+        return write(self, *args, **options)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    with pytest.raises(OSError, match="The disk is full"):
+        table.evaluate(212, "layout")
+
+
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     _, table = modules
     monkeypatch.chdir(tmp_path)
