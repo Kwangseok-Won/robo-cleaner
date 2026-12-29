@@ -9,7 +9,7 @@ import pytest
 from robo_cleaner import run
 from robo_cleaner.config import ROOT
 
-NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn")
+NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn", "smudge")
 render = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
@@ -121,6 +121,22 @@ def test_noise_and_lens_spoil_only_the_photograph(modules):
     assert (bent[239:241, 319:321] > 200).all()  # the middle stays
     assert (bent[20:24, 20:24] != dots[20:24, 20:24]).any()  # the corner moves
     assert errors.prepare(5, "zero", 1)[1] is None
+
+
+def test_a_smudge_softens_one_place_of_every_photograph(modules):
+    errors, _ = modules
+    rows, columns = np.indices((480, 640)) // 5 % 2
+    board = np.repeat((255 * (rows ^ columns))[..., None], 3, axis=2).astype(np.uint8)
+    x, y, radius = errors.SETUP["smudge_px"]
+    spoil = errors.prepare(5, "smudge", 1)[1]
+    seen = spoil(board)
+    np.testing.assert_array_equal(seen, spoil(board))
+    near = np.s_[y - 10 : y + 10, x - 10 : x + 10]
+    assert np.ptp(seen[near].astype(int)) < 0.7 * np.ptp(board[near].astype(int))
+    far = np.hypot(*(np.indices((480, 640)) - np.array([y, x])[:, None, None]))
+    outside = far > 1.5 * radius
+    np.testing.assert_array_equal(seen[outside], board[outside])
+    np.testing.assert_array_equal(errors.prepare(5, "smudge", 0)[1](board), board)
 
 
 @pytest.mark.parametrize("error", [("magic", 1.0), ("zero", -1.0), ("zero", np.inf)])
