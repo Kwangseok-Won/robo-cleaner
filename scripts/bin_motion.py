@@ -35,9 +35,12 @@ def _moves(spot, yaw, goal, tower, area):
         raise ValueError("Destination outside workspace")
     if tower:
         # The box lags behind the jaws while it is carried, so it lands short.
-        x, along = pick.CONFIG["multi_bin"]["carry_offset_m"]
+        task = pick.CONFIG["multi_bin"]
+        x, along = task["carry_offset_m"]
         offset = np.array([x, np.copysign(along, goal[1] - PAN[1])])
-        return top_box.plan("bin", 0, (spot, yaw, goal), area, offset=offset)
+        lean = np.deg2rad(task["tilt_max_deg"])
+        observed = spot, yaw, goal
+        return top_box.plan("bin", 0, observed, area, offset=offset, tilt_max=lean)
     heading = np.copysign(np.pi / 2, goal[1] - PAN[1])
     return pick.joint_targets(
         pick.arm_model(pick.READY),
