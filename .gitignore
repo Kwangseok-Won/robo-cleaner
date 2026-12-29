@@ -21,8 +21,8 @@ results/*
 # Model files that earlier versions fetched. The arm is now in models/.
 .menagerie/
 
-# Local replay viewer: dependencies, test output and what the agent CLI saves
-web/compare/node_modules/
-web/compare/test-results/
+# Web pages: dependencies, test output and what the agent CLI saves
+web/*/node_modules/
+web/*/test-results/
 .playwright-cli/
 **/skills/playwright-cli/

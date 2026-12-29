@@ -17,7 +17,7 @@
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 작성 | v0.12 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.12 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
-| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.44 | [tests.md](tests.md) | R-02–R-06 |
+| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.45 | [tests.md](tests.md) | R-02–R-06 |
 | D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.53 | [wbs.md](wbs.md) | R-02–R-06 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.12 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.7 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
@@ -25,14 +25,14 @@
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.14 | [risk.md](risk.md) | R-02, R-03, R-05 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.14 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-02–R-06 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.13 | [concept.md](concept.md) | R-03, R-05 |
-| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.13 | [env.md](env.md) | 없음 |
+| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.14 | [env.md](env.md) | 없음 |
 | 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 검토 | v0.10 | [mechanism.md](mechanism.md),<br />[도달 확인 그림](img/reach.png) | R-02, R-03, R-05 |
 | 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 작성 | v0.10 | [drive.md](drive.md) | R-03, R-05 |
 | 설계 ⑤ | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.12 | [sensors.md](sensors.md) | R-02–R-06 |
 | 설계 ⑥ | 부품표 | Bill of Materials | 03 | PM | 개인 | 작성 | v0.10 | [bom.md](bom.md) | R-05 |
 | 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.6 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-02–R-06 |
 | 설계 ⑧ | 동작 설계 | Motion Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.16 | [behavior.md](behavior.md),<br />[정상 동작과 재시도](img/behavior_flow.svg),<br />[정지와 판정](img/behavior_stop.svg) | R-02–R-06 |
-| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.26 | [structure.md](structure.md) | R-02–R-06 |
+| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.27 | [structure.md](structure.md) | R-02–R-06 |
 | 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.14 | [모듈을 만드는 순서](spec/README.md),<br />[명세 양식](spec/_template.md), [점검표 양식](spec/_check_template.md),<br />[config.md](spec/config.md), [이전 판정 함수 철회](spec/judge.md), [sim.md](spec/sim.md), [로거 명세](spec/logger.md), [구현](../src/robo_cleaner/logging/logger.py), [U-09](../tests/unit/test_logger.py), [실행기 명세](spec/run.md), [실행기](../src/robo_cleaner/run.py), [인수 검사](../tests/integration/qa_run.py) | R-02–R-06 |
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | 없음 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.5 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | 없음 |
@@ -46,7 +46,8 @@
 | 없음 | 운영 절차 | Runbook | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.4 | [runbook.md](runbook.md) | R-02–R-06 |
 | 없음 | 운영 리포트 | Operation Report | 08 | QA·운영 | 팀 전원 | 작성 | v0.2 | [ops_report.md](ops_report.md), [그림](img/ops_day16.svg), [에피소드별 결과](demo/day16/), [사진을 보는 도구](../scripts/watch_pictures.py) | R-02–R-06 |
 | 없음 | 최종 정리 | Project Closeout | 08 | 팀 전원 | 팀 전원 | 작성 | v0.1 | [final.md](final.md) | R-02–R-06 |
-| 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.12 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [시간 그래프](img/compare_chart.png), [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
+| 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.13 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [시간 그래프](img/compare_chart.png), [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
+| 없음 | 웹 화면 열어 보기 | Web Pages | 미정 | 개발 | QA | 작성 | v0.1 | [web_pages.md](web_pages.md), [화면 코드](../web/pages/), [소개 장면 사진](img/intro_scene.png) | R-02, R-03 |
 | 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.8 | [review.md](review.md) | R-02, R-03, R-05, R-06 |
 | 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.8 | [multi_bin.md](multi_bin.md), [기본 실험](../scripts/multi_bin.py), [집기 전 재촬영](../scripts/bin_recheck.py), [비교 실험](../scripts/compare_episodes.py), [RViz 2 재생](../docker/README.md#wsl에서-한-에피소드-재생하기) | R-02, R-03, R-05, R-06 |
 | 없음 | 조명과 카메라 수에 따른 수납장 선택 | Bin Lighting and Camera Views | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [bin_views.md](bin_views.md), [실험](../scripts/bin_views.py), [조합표](../static/camera_matrix.xlsx) | R-02, R-03, R-05 |

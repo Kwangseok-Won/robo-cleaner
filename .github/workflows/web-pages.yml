@@ -1,0 +1,29 @@
+name: Check web pages
+on:
+  pull_request:
+    paths:
+      - web/pages/**
+      - models/**  # the pages show the meshes of the arm
+      - .github/workflows/web-pages.yml
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Build the pages and open them in Chromium
+        working-directory: web/pages
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:browser

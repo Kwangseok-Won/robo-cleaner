@@ -1,6 +1,6 @@
 # D04 테스트 목록과 요구사항 추적표
 
-D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.44 · 관련 R-02–R-06 / T-03–T-07
+D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.45 · 관련 R-02–R-06 / T-03–T-07
 
 [요구사항 명세](requirements.md) · [기능 분해](functions.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [개발 계획](wbs.md)
 
@@ -234,6 +234,7 @@ uv run --locked --with mutmut==3.10.0 mutmut show <이름>
 | [공통 로거](../src/robo_cleaner/logging/logger.py) | 380 | 272 | 323 | 오류 문구 43곳, 읽은 값이 같은 14곳 |
 | [수납장 판정기](../scripts/bin_record.py) | 90 | 65 | 82 | 바꿔도 결과가 같은 8곳 |
 | [비교 화면](../web/compare/compare.js) | 59 | 21 | 59 | 없음 |
+| [소개 장면](../web/pages/src/intro/) | 51 | 44 | 51 | 없음 |
 
 로거의 14곳 가운데 3곳은 JSON의 띄어쓰기나 CSV의 줄 끝이 달라집니다. 명세는 값만 정하므로 테스트로 고정하지 않았습니다.
 

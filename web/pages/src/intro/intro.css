@@ -1,0 +1,41 @@
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 32px; align-content: start }
+#scene { display: contents }
+.stage {
+  position: relative; overflow: hidden; height: min(calc(100svh - 112px), 780px); min-height: 300px;
+  grid-area: 1 / 1 / 7 / 2; margin: 24px 0;
+  border: 1px solid var(--edge); border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 45%, #fcfdff, #d9e4eb);
+}
+.intro > :not(#scene), .report, .bar { grid-column: 2 }
+.stage canvas { display: block; cursor: grab }
+.stage canvas:active { cursor: grabbing }
+.stage > .wait { position: absolute; inset: 0; display: grid; place-content: center; padding: 1rem }
+.labels, .labels > div { position: absolute; top: 0; left: 0 }
+.labels { pointer-events: none }
+.hint, .tip { pointer-events: auto }
+.number {
+  display: flex; align-items: center; gap: 5px; width: max-content; transform: translate(-50%, 2px);
+  padding: 2px 9px 2px 3px; border-radius: 99px; font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: white; color: #26445c; box-shadow: 0 1px 5px #0c274e3d;
+}
+.number b { display: grid; place-content: center; width: 21px; height: 21px; border-radius: 50%; background: #26445c; color: white }
+.number[data-state=next] { background: var(--brand); color: white }
+.number[data-state=next] b { background: white; color: var(--brand) }
+.number[data-state=full] { background: #e5ebef; color: var(--muted) }
+.number[data-state=full] b { background: var(--muted) }
+.report { display: grid; gap: 12px }
+.say { min-height: 4.6em; font-size: 1.02rem; font-weight: 600; align-content: end }
+.steps { display: flex; gap: 4px; padding: 0; list-style: none }
+.steps li { flex: 1; text-align: center; font-size: .82rem; font-weight: 600; padding: 3px 0; border-radius: 6px; background: #e4ebf0; color: var(--muted) }
+.steps li[aria-current] { background: var(--brand); color: white }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px }
+.bar span { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; order: 1; grid-column: span 2 }
+.bar span button { padding: 0 4px }
+.go { background: var(--brand); color: white; border-color: transparent; min-height: 46px }
+.go:hover { background: #0f4993 }
+.go:disabled { background: #a9bccf; color: white }
+@media (max-width: 900px) and (orientation: portrait), (max-width: 700px) {
+  .intro { display: block }
+  .stage { height: clamp(320px, 78vw, 62svh); min-height: 0; margin: 0 0 14px }
+  .say { min-height: 3.1em; align-content: start }
+}
