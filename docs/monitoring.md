@@ -2,7 +2,7 @@
 
 11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.13 · 관련 D04–D06, R-06 / T-07
 
-[외부 검토](review.md) · [소개 장면](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
+[외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
 **왜 8번 대신 7번을 골랐고, 그 뒤에는 왜 집지 않았나?** [같은 에피소드의 사진 세 장](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)을 차례로 엽니다. 8번 바닥의 격자가 먼저 사라지고, 그 뒤에 테두리 마커도 사라집니다. 최종 화면에는 이전 선택을 지우고 정지 사유를 표시합니다.
 
@@ -238,7 +238,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | PC·모바일 화면 | [Next.js](https://nextjs.org/docs/app/guides/ai-agents)와 React, [shadcn/ui](https://ui.shadcn.com/), pnpm을 사용합니다. | 좁은 화면에서도 ID·정지 사유·사진을 함께 봅니다. 사용법은 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 제공합니다. |
 | 표 | [TanStack Table](https://tanstack.com/table/latest/docs/overview)과 [AG Grid Community](https://www.ag-grid.com/react-data-grid/community-vs-enterprise/) 중 하나를 고릅니다. | 같은 기록으로 시간순 정렬, 정지 사유 필터, 키보드로 행 선택, 모바일 상세 보기를 비교합니다. [shadcn/ui 표 예제](https://ui.shadcn.com/docs/components/data-table)는 TanStack Table을 씁니다. |
 | 시계열 | [TanStack Charts](https://tanstack.com/charts/latest/docs/overview)와 비교 화면에서 쓰는 [Observable Plot](#관제에-쓸-도구를-더-검토한-결과) 가운데 하나를 고릅니다. TanStack Charts의 React 진입점은 `@tanstack/charts/react`입니다. | `roll.csv`에서 처음 75°를 넘긴 표본(4.135초, 75.530°)을 찾고 누락 구간을 선으로 잇지 않는지 봅니다. [shadcn/ui Chart](https://ui.shadcn.com/docs/components/chart)는 Recharts 기반이므로 같은 그래프에 두 라이브러리를 붙이지 않습니다. |
-| 사진 설명 | [Floating UI](https://floating-ui.com/docs/react)의 `@floating-ui/react-dom`으로 표시 위치를 계산합니다. [소개 장면의 설명](web_pages.md#설명을-띄우는-방법)에서 먼저 써 보았습니다. | 화면 가장자리와 확대 상태에서도 선택한 마커와 설명이 맞는지 확인합니다. 중요한 사유는 터치나 키보드로도 읽을 수 있게 둡니다. |
+| 사진 설명 | [Floating UI](https://floating-ui.com/docs/react)의 `@floating-ui/react-dom`으로 표시 위치를 계산합니다. [소개 Scene의 설명](web_pages.md#설명을-띄우는-방법)에서 먼저 써 보았습니다. | 화면 가장자리와 확대 상태에서도 선택한 마커와 설명이 맞는지 확인합니다. 중요한 사유는 터치나 키보드로도 읽을 수 있게 둡니다. |
 
 구현 전에는 설치한 버전의 [FastAPI](https://fastapi.tiangolo.com/ai-development/), [Next.js](https://nextjs.org/docs/app/guides/ai-agents), [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills) 지침을 확인합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)를 고른 경우 구현은 `ag-dev`, 업그레이드 검토는 `ag-update`를 참고합니다. [Charts의 AI Authoring](https://tanstack.com/charts/latest/docs/guides/ai-authoring)은 자료형·축·표현과 결과를 확인할 때 씁니다. 저장소 [작업 지침](../AGENTS.md)은 유지합니다.
 
@@ -308,13 +308,13 @@ claude --mcp-config web/compare/mcp.json
 
 ### 화면 도구 다섯 가지를 검토한 결과
 
-12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 장면](web_pages.md#소개-장면)을 따로 만들었습니다. 나머지는 아래 계기가 생기면 적힌 것부터 확인합니다.
+12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 Scene](web_pages.md#소개-scene)을 따로 만들었습니다. 나머지는 아래 계기가 생기면 적힌 것부터 확인합니다.
 
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
 | [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | 저장한 사건은 [표와 글](#두-에피소드의-운반-비교하기)로 봅니다. 셸이 들어 있지 않아 서버를 따로 만들어야 합니다. | 실행 로그를 웹에서 실시간으로 볼 때입니다. `disableStdin`으로 읽기만 하게 둡니다. 입력까지 받으면 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
-| [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 장면에 물리를 더하기 | **[소개 장면](web_pages.md#소개-장면)에 넣었습니다.** 방문자가 떨어뜨린 상자를 여기서 계산합니다. 같은 순간에서 떨어뜨린 상자도 [엔진에 따라 다른 곳에 멈추므로](#물리-엔진을-바꾸면-결과가-달라지는지) 비교 화면은 MuJoCo가 기록한 자세만 재생합니다. | 기록을 보여 주는 화면에는 쓰지 않습니다. 브라우저에서 다시 계산할 일이 생기면 이미 쓰는 MuJoCo WebAssembly의 `mj_step`부터 봅니다. |
-| [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), 장면 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
+| [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 Scene에 물리를 더하기 | **[소개 Scene](web_pages.md#소개-scene)에 넣었습니다.** 방문자가 떨어뜨린 상자를 여기서 계산합니다. 같은 순간에서 떨어뜨린 상자도 [엔진에 따라 다른 곳에 멈추므로](#물리-엔진을-바꾸면-결과가-달라지는지) 비교 화면은 MuJoCo가 기록한 자세만 재생합니다. | 기록을 보여 주는 화면에는 쓰지 않습니다. 브라우저에서 다시 계산할 일이 생기면 이미 쓰는 MuJoCo WebAssembly의 `mj_step`부터 봅니다. |
+| [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), Scene 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
 | [CodeMirror](https://codemirror.net/) 6 | 브라우저에서 설정이나 기록을 고치는 편집기 | 설정은 저장소의 파일로 고치고 PR로 검토합니다. 읽기만 할 글에는 편집기가 필요 없습니다. | 화면에서 [설정 파일](../config/robo_cleaner.toml)을 고치게 할 때입니다. TOML 문법은 예전 방식의 묶음(`@codemirror/legacy-modes`)으로 제공합니다. 저장하기 전에 서버에서 판정 기준을 다시 검사합니다. |
 | [D3](https://d3js.org/) 7.9 | 축척, 선과 선택 영역을 조합해 그래프를 직접 만들기 | 문서의 그림은 Python이 SVG로 만들고, 웹의 시계열은 [Observable Plot](#관제에-쓸-도구를-더-검토한-결과)으로 그립니다. D3는 Plot이 쓰는 부품으로만 들어 있습니다. | [30회 평가](eval.md)의 배치를 눌러 고르는 그림처럼 정해진 그래프로 안 되는 화면을 만들 때입니다. `d3-scale`과 `d3-shape`부터 직접 쓰고, 요소를 만들고 지우는 일은 React에 맡깁니다. |
 

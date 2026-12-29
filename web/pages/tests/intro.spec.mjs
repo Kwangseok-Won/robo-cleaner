@@ -378,7 +378,7 @@ test("the page says why it shows no scene", async ({ browser }) => {
   const other = await browser.newPage();
   await other.route("**/*.stl", (route) => route.abort());
   await other.goto("/");
-  await expect(other.getByRole("alert")).toContainText("장면을 불러오지 못했습니다.");
+  await expect(other.getByRole("alert")).toContainText("Scene을 불러오지 못했습니다.");
   await other.close();
 });
 
