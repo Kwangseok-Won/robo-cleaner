@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import re
 import shutil
 import sys
 from importlib import import_module
@@ -110,6 +111,79 @@ def test_tables_that_do_not_fit_the_picture_are_refused(tmp_path, fault):
     why = {"a seventh row": "8 by 6 tiles", "a lost value": "same prints"}
     with pytest.raises(ValueError, match=why.get(fault, "no room for 129 episodes")):
         import_module("draw_ops").draw(figure, tmp_path)
+
+
+def copy_day16(folder):
+    """The words of the figure and the names of its tables, which are in the folder."""
+    figure = DEMO / "day16/figure.json"
+    words = json.loads(figure.read_text(encoding="utf-8"))
+    for name in (*words["days"], words["pictures"], words["again"]):
+        shutil.copy(DEMO / "day16" / name, folder)
+    return figure, words
+
+
+@pytest.mark.parametrize("lost", ["after success", "last character"])
+def test_a_table_that_was_cut_off_is_not_drawn(tmp_path, lost):
+    """Its last episode would be green and still not count as a good one."""
+    figure, words = copy_day16(tmp_path)
+    table = tmp_path / words["again"]
+    whole = table.read_text(encoding="utf-8").rstrip("\n")
+    end = whole.rindex("success") + len("success") if lost == "after success" else -1
+    table.write_text(whole[:end], encoding="utf-8")
+    with pytest.raises(ValueError, match=r"cleaned\.csv is damaged"):
+        import_module("draw_ops").draw(figure, tmp_path)
+    with pytest.raises(ValueError, match=r"cleaned\.csv is damaged"):
+        import_module("draw_eval").read(table)
+
+
+def test_only_a_counted_episode_is_green():
+    """The box settled, but the log has two results of it, so R-06 is broken."""
+    state = import_module("draw_eval").state
+    row = {"outcome": "success", "chosen": "1", "R-06": "0", "all": "0"}
+    assert state(row) == "fail" and state(row | {"chosen": "0"}) == "farther"
+    assert state(row | {"R-06": "1", "all": "1"}) == "pass"
+
+
+def test_an_alarm_at_another_limit_is_not_drawn(tmp_path):
+    """Somebody raised alarm_share to 0.8, but the line of the figure is at 70 %."""
+    figure, words = copy_day16(tmp_path)
+    table = tmp_path / words["pictures"]
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+
+    def draw_with(state, share):
+        changed = [rows[0] | {"state": state, "pair_share": share}, *rows[1:]]
+        with table.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(changed)
+        return import_module("draw_ops").draw(figure, tmp_path)
+
+    for state, share in (("BLURRED", "0.750"), ("BLURRED", "0.700"), ("", "0.699")):
+        with pytest.raises(ValueError, match="another limit than 70%"):
+            draw_with(state, share)
+    assert draw_with("soft", "0.700") and draw_with("BLURRED", "0.699")
+
+
+@pytest.mark.parametrize("last", ["0.700", "0.720", "0.680", "1.000", "0.527", "1.300"])
+def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last):
+    figure, words = copy_day16(tmp_path)
+    table = tmp_path / words["pictures"]
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[-1]["D2"] = last
+    with table.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    drawn = import_module("draw_ops").draw(figure, tmp_path)
+    places = [
+        float(re.search(rf'y="([\d.]+)" font-size="12"[^>]*>{name}<', drawn)[1])
+        for name in ("다른 칸", "알림 70%", "D2칸")
+    ]
+    rest, alarm, own = places
+    assert alarm - rest == pytest.approx(39)  # both stay beside their lines
+    assert min(abs(own - rest), abs(own - alarm)) >= 13, places
 
 
 @pytest.mark.parametrize("link", [os.link, os.symlink])

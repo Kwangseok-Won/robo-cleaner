@@ -31,17 +31,23 @@ FONT = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
 
 
 def read(path):
+    """The lines of a table. One that was cut off would show another result."""
     with path.open(encoding="utf-8", newline="") as stream:
-        return list(csv.DictReader(stream))
+        rows = list(csv.DictReader(stream))
+    for number, row in enumerate(rows, 1):
+        whole = None not in row and None not in row.values()
+        if not whole or row.get("all", "0") not in ("0", "1"):
+            raise ValueError(f"Episode {number} of {path} is damaged")
+    return rows
 
 
 def state(row):
     """What a cell shows. A stop is right only when no bin can be used."""
     if row["outcome"] == "stop":
         return "right_stop" if row["all"] == "1" else "wrong_stop"
-    if row["outcome"] == "success":
-        return "farther" if row["chosen"] == "0" else "pass"
-    return "fail"
+    if row["outcome"] == "success" and row["chosen"] == "0":
+        return "farther"
+    return "pass" if row["all"] == "1" else "fail"
 
 
 def text(x, y, words, *, size=14, color=INK, anchor="start", weight=400):

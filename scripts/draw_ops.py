@@ -40,6 +40,7 @@ from draw_eval import (
 
 LEFT = MARGIN + NAME
 PLOT = 130  # height of 100 percent
+APART = 14  # of the names beside the lines
 REST, WORST, ALARM = "#c4c4c4", "#2a78d6", "#8a8a8a"
 SHADES = ("#0d366b", "#256abf", "#5598e7", "#9ec5f4", "#cde2fb", "#f4f4f4")  # low first
 TILE = (46, 26)
@@ -101,13 +102,12 @@ def draw_lines(pictures, tiles, worst, words, top, step):
     ]
     right, y = LEFT + len(pictures) * step + 6, height(words["alarm"])
     parts.append(rule(LEFT, y, right - 6, y, ALARM, "3 4"))
-    for tag, at in (
-        ("rest_name", 1),
-        ("alarm_name", words["alarm"]),
-        ("worst_name", None),
-    ):
-        at = share(pictures[-1], worst) if at is None else at
-        parts.append(text(right, height(at) + 4, words[tag], size=12, color=MUTED))
+    own = points[-1][1]
+    for tag, at in (("rest_name", height(1)), ("alarm_name", y)):
+        parts.append(text(right, at + 4, words[tag], size=12, color=MUTED))
+        if abs(own - at) < APART:  # only this name may leave its line
+            own = at + APART if own >= at else at - APART
+    parts.append(text(right, own + 4, words["worst_name"], size=12, color=MUTED))
     return parts, bottom
 
 
@@ -169,6 +169,10 @@ def draw(path, folder=None):
     episodes = [episode for table in days for episode in table]
     if [e["episode_id"] for e in episodes] != [p["episode_id"] for p in pictures]:
         raise ValueError("The tables do not show the same episodes")
+    low = [float(row["pair_share"]) < words["alarm"] for row in pictures]
+    if low != [row["state"] == "BLURRED" for row in pictures]:
+        limit = f"{words['alarm']:.0%}"
+        raise ValueError(f"The pictures were judged by another limit than {limit}")
     change = len(days[0])
     words["tiles"] = [name for name in pictures[0] if name[1:].isdecimal()]
     if words["tiles"] != [
