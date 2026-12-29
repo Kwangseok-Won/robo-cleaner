@@ -10,7 +10,7 @@ import time
 import rclpy
 from compare_bag import Comparison
 from recheck_bag import DISPLAY_INTERVAL_S, check_trace
-from rosbag2_interfaces.srv import Resume
+from rosbag2_interfaces.srv import IsPaused, Resume
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
@@ -118,9 +118,18 @@ def check_viewer():
         sys.exit("RViz closed before playback finished.")
 
 
+def answer(node, client, request, timeout_s):
+    future = client.call_async(request)
+    rclpy.spin_until_future_complete(node, future, timeout_sec=timeout_s)
+    return future.result() if future.done() else None
+
+
 def resume_when_ready(node, player, topics, subscriptions):
     """A fixed delay can lose every event at t=0 under heavy rendering load."""
     resume = node.create_client(Resume, "/rosbag2_player/resume")
+    # The player learns of our readers in the order in which they are made. Its answer
+    # to this last one shows that it knows the subscriptions above as well.
+    probe = node.create_client(IsPaused, "/rosbag2_player/is_paused")
     deadline = time.monotonic() + 20
     while not (
         resume.service_is_ready()
@@ -131,9 +140,12 @@ def resume_when_ready(node, player, topics, subscriptions):
         if player.poll() is not None or time.monotonic() > deadline:
             sys.exit("Player did not match all replay subscriptions before start.")
         rclpy.spin_once(node, timeout_sec=0.1)
-    future = resume.call_async(Resume.Request())
-    rclpy.spin_until_future_complete(node, future, timeout_sec=5)
-    if not future.done() or future.result() is None:
+    # We may see the player before it sees us. What it sends until then is lost.
+    while answer(node, probe, IsPaused.Request(), 1) is None:
+        check_viewer()
+        if player.poll() is not None or time.monotonic() > deadline:
+            sys.exit("Player did not find this node before start.")
+    if answer(node, resume, Resume.Request(), 5) is None:
         sys.exit("No response from the rosbag2 resume service.")
 
 
