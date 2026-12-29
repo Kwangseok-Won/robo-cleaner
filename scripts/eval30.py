@@ -109,15 +109,16 @@ def records(episode, outcome):
     return record, own_events(episode, outcome), results
 
 
-def broke_off(verdict, events):
+def broke_off(verdict, events, results):
     """The stage in which the episode ended early. Empty after a success.
 
-    FINISH after an error: the arm was done, but not the judge or the record.
+    FINISH after an error: the arm was done, but not the judge or the record. A stored
+    result shows it, even when the event after it was lost.
     """
     if verdict["outcome"] == "success":
         return ""
     if verdict["outcome"] == "error":
-        return events[-1]["stage"]
+        return "FINISH" if results else events[-1]["stage"]
     return [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
 
 
@@ -179,7 +180,7 @@ def evaluate(seed, condition, error=None):
         "bin": verdict["bin_id"] or "",
         "outcome": verdict["outcome"],
         "reason": verdict["reason"],
-        "stage": broke_off(verdict, events),
+        "stage": broke_off(verdict, events, results),
         "elapsed_s": verdict["elapsed_s"],
         "attempts": events[-1]["attempt"],
         "center_error_mm": measured.get("max_error_mm", ""),
