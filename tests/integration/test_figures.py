@@ -40,6 +40,14 @@ def test_own_tables_give_another_picture(tmp_path):
     draw = import_module("draw_ops").draw
     assert draw(figure, tmp_path) == draw(figure)
     table = tmp_path / words["again"]
-    lines = table.read_text(encoding="utf-8").splitlines()
-    table.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
-    assert f">{len(lines) - 2}/{len(lines) - 2}<" in draw(figure, tmp_path)
+    head, first, *others = table.read_text(encoding="utf-8").splitlines(keepends=True)
+    table.write_text(head + "".join(others), encoding="utf-8")
+    whole, own = (draw(figure, where).splitlines() for where in (None, tmp_path))
+    cell, score = (line for line in whole if line not in own)
+    assert first.split(",")[0] in cell  # it leaves a gap, and no other cell moves
+    assert ">9/9<" in score and ">8/8<" in "".join(own)
+
+    for wrong in (others[0], first.replace("312", "999", 1)):
+        table.write_text(head + "".join([*others, wrong]), encoding="utf-8")
+        with pytest.raises(ValueError, match="twice or one of its own"):
+            draw(figure, tmp_path)
