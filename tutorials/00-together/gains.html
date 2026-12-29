@@ -53,7 +53,8 @@ svg .number{font-size:23px;font-weight:750;fill:var(--ink)}
 #window{cursor:ew-resize;outline:none}
 #window rect{fill:#08776c;fill-opacity:.13;stroke:var(--teal);stroke-width:1.5}
 #window:focus-visible rect{stroke:#0061bd;stroke-width:3}
-#chart{touch-action:pan-y;cursor:pointer}
+#picture{touch-action:pan-y pinch-zoom} /* on a <g> like #chart it has no effect */
+#chart{cursor:pointer}
 #way{border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:0}
 #why{border-radius:0 0 16px 16px;border-top:0;padding-top:0;margin-top:-16px}
 #play{position:absolute;top:16px;left:112px;min-height:42px;padding:2px 12px}
@@ -442,13 +443,17 @@ function follow(event) {
 }
 const chart = byId("chart");
 chart.onpointerdown = event => {
-  if (event.button !== 0 || holder !== null) return;
-  holder = event.pointerId;
-  chart.setPointerCapture(holder);
-  follow(event);
+  if (event.button !== 0 || holder) return;
+  holder = { ...comeDown(event), id: event.pointerId, sure: event.pointerType !== "touch" }; // a finger may only want to scroll
+  chart.setPointerCapture(holder.id);
+  if (holder.sure) follow(event);
 };
-chart.onpointermove = event => { if (event.pointerId === holder) follow(event); };
-chart.onpointerup = chart.onpointercancel = event => { if (event.pointerId === holder) holder = null; };
+chart.onpointermove = chart.onpointerup = chart.onpointercancel = event => {
+  if (!holder || event.pointerId !== holder.id) return;
+  if (slides(holder, event) && Math.abs(event.screenX - holder.x) > 20) holder.sure = true; // Chromium has decided within 16 px
+  if (holder.sure ? event.type !== "pointercancel" : event.type === "pointerup" && !holder.scrolls) follow(event);
+  if (event.type !== "pointermove") holder = null;
+};
 byId("window").onkeydown = event => {
   const move = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 25, PageDown: -25, Home: -999, End: 999 }[event.key];
   if (!move) return;
@@ -500,6 +505,57 @@ for (const id of SETTINGS) byId(id).oninput = event => {
   clearTimeout(waiting);
   waiting = setTimeout(settle, 600);               // a value that was only passed does not count
 };
+// In Chrome the first touch sets a slider, also when the finger then scrolls the page. So a finger on a slider counts only when
+// it is clear that it does not scroll. Until then the slider keeps its value and the page hears nothing.
+const undecided = new Map(); // slider: the finger on it, until it counts or leaves
+let stood = { x: 0, y: 0 }, rolled = -1000; // px, where the page stood; ms, when it last went more than 2 px at once
+for (const view of [window, visualViewport]) { // the second one goes when the reader has enlarged the page
+  view.addEventListener("scroll", () => {
+    const { pageLeft: x, pageTop: y } = visualViewport;
+    if (Math.hypot(x - stood.x, y - stood.y) > 2) rolled = performance.now();
+    stood = { x, y };
+  });
+  view.addEventListener("scrollend", () => { rolled = -1000; });
+}
+const comeDown = ({ screenX, screenY }) => ({ x: screenX, y: screenY, // px on the glass, also when the page is enlarged
+  scrolls: performance.now() - rolled < 100 }); // on a page that still rolls the finger only stops it
+function slides(finger, { screenX, screenY }) { // whether it goes sideways; if not, it scrolls or only trembles
+  const sideways = Math.abs(screenX - finger.x), along = Math.abs(screenY - finger.y);
+  if (finger.follows === undefined && sideways + along > 0) finger.follows = sideways >= along; // by the first move, as Chromium
+  if (finger.over || Math.hypot(sideways, along) <= 8) return false;
+  finger.scrolls = along + 0.1 > sideways; // on a diagonal Chromium scrolls; 0.1 px for rounding
+  return !finger.scrolls;
+}
+addEventListener("pointercancel", () => { // the browser has begun to scroll
+  for (const finger of undecided.values()) finger.scrolls = finger.over = true;
+}, true);
+addEventListener("keydown", () => undecided.clear(), true); // a key or the mouse counts at once, a waiting finger no more
+addEventListener("pointerdown", event => { if (event.pointerType !== "touch") undecided.clear(); }, true);
+addEventListener("touchstart", event => {
+  const slider = event.target;
+  if (slider.type !== "range" || event.targetTouches.length > 1) return; // a second finger on the same slider
+  undecided.set(slider, { ...comeDown(event.targetTouches[0]), value: slider.value });
+}, true);
+addEventListener("input", event => {
+  const slider = event.target, finger = undecided.get(slider);
+  if (!finger) return;
+  finger.wanted = slider.value;
+  slider.value = finger.value;
+  event.stopImmediatePropagation();
+}, true);
+for (const kind of ["touchmove", "touchend", "touchcancel"]) addEventListener(kind, event => {
+  const slider = event.target, finger = undecided.get(slider);
+  if (!finger || event.targetTouches.length > 1) return; // two fingers do not move a slider
+  finger.value = slider.value; // the page itself may have moved it
+  if (kind === "touchmove" && !slides(finger, event.targetTouches[0])) {
+    if (finger.follows) finger.wanted = undefined; // the browser now sets the slider anew, but without an input if it has that value
+    return;
+  }
+  undecided.delete(slider);
+  if (kind === "touchcancel" || finger.scrolls || finger.wanted === undefined || slider.disabled) return; // the page may have closed it
+  slider.value = finger.wanted;
+  slider.dispatchEvent(new Event("input", { bubbles: true }));
+}, true);
 function settle() {
   settled = trial;
   const { kp, kd, every, late } = trial, plain = late ? tryOut({ kp, kd, every, late: 0 }) : trial; // what the program prints: it knows no delay
