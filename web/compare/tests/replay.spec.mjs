@@ -1,19 +1,9 @@
 import {
-  end, eventText, expect, expectTime, failure, press, seconds, slider, stages, success, test, view,
+  compare, end, eventText, expect, expectTime, failure, pictures, press, seconds, slider, stages, success, test, view,
 } from "./viewer.mjs";
 
 const starts = success.frames.filter((frame, i) => i && frame.stage !== success.frames[i - 1].stage);
 
-async function pictures(page) {
-  // The labels on top change with the time even if the drawing does not.
-  const style = ".stamp, .grip, .target { visibility: hidden }";
-  const taken = [];
-  for (const episode of [success, failure]) {
-    taken.push(await view(page, episode).locator("canvas").screenshot({ style }));
-  }
-  return taken;
-}
-const same = (before, after) => before.map((image, i) => image.equals(after[i]));
 const logged = (page, title) => page.getByRole("group").filter({ hasText: title + " 에피소드" });
 
 test("each card names its episode, its result and the reason", async ({ viewer }) => {
@@ -37,10 +27,10 @@ test("each view draws its own episode as it moves", async ({ viewer }) => {
   const start = await pictures(viewer);
   await press(viewer, "실패 시점");
   const lost = await pictures(viewer);
-  expect(same(start, lost)).toEqual([false, false]);
+  expect(await compare(viewer, start, lost)).toEqual(["changed", "changed"]);
   await press(viewer, "최종 판정");
   // Only the success went on. The other view keeps the pose in which it stopped.
-  expect(same(lost, await pictures(viewer))).toEqual([false, true]);
+  expect(await compare(viewer, lost, await pictures(viewer))).toEqual(["changed", "same"]);
 });
 
 test("the failure button shows where only one episode lost its grip", async ({ viewer }) => {
@@ -118,10 +108,10 @@ test("playing draws both views as a jump to the same time does", async ({ stoppe
     await stopped.clock.fastForward(3000);
     await expectTime(stopped, 3);
     const playing = await pictures(stopped);
-    expect(same(start, playing)).toEqual([false, false]);
+    expect(await compare(stopped, start, playing)).toEqual(["changed", "changed"]);
     await press(stopped, "처음으로");
     await slider(stopped).fill("3");
-    expect(same(playing, await pictures(stopped))).toEqual([true, true]);
+    expect(await compare(stopped, playing, await pictures(stopped))).toEqual(["same", "same"]);
   }
 });
 
@@ -167,9 +157,9 @@ test("turning or zooming one view does the same to both until the reset", async 
   for (const gesture of [turn, () => mouse.wheel(0, -400)]) {
     await mouse.move(x + width / 2, y + 60);
     await gesture();
-    await expect.poll(async () => same(before, await pictures(viewer))).toEqual([false, false]);
+    await expect.poll(async () => compare(viewer, before, await pictures(viewer))).toEqual(["changed", "changed"]);
     await press(viewer, "시점 초기화");
-    expect(same(before, await pictures(viewer))).toEqual([true, true]);
+    expect(await compare(viewer, before, await pictures(viewer))).toEqual(["same", "same"]);
   }
 });
 
@@ -179,9 +169,10 @@ test("the path of each box ends at its present place and can be hidden", async (
     await press(viewer, button);
     const before = await pictures(viewer);
     await path.uncheck();
-    expect(same(before, await pictures(viewer))).toEqual([!long, !long]);
+    const shown = long ? "changed" : "same";
+    expect(await compare(viewer, before, await pictures(viewer))).toEqual([shown, shown]);
     await path.check();
-    expect(same(before, await pictures(viewer))).toEqual([true, true]);
+    expect(await compare(viewer, before, await pictures(viewer))).toEqual(["same", "same"]);
   }
 });
 

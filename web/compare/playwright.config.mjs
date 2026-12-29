@@ -6,10 +6,11 @@ const url = "http://127.0.0.1:8765/";
 
 export default defineConfig({
   testDir: "tests",
-  timeout: 120_000, // drawing without a graphics card is slow
+  timeout: 300_000, // reading and drawing the model without a graphics card is slow
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
-  use: { baseURL: url, screenshot: "only-on-failure" },
+  // Once the page is open, a button that is missing should fail long before that.
+  use: { baseURL: url, screenshot: "only-on-failure", actionTimeout: 30_000 },
   projects: [
     {
       name: "chromium",
