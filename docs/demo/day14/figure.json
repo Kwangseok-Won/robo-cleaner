@@ -1,0 +1,26 @@
+{
+  "title": "14일차 · v1.0에 오차를 한 가지씩 넣은 결과",
+  "note": "한 칸이 한 에피소드이고 시드 200–229입니다. 오른쪽 숫자는 요구사항을 모두 지킨 횟수입니다.",
+  "legend": {
+    "pass": "안착",
+    "right_stop": "모두 차서 멈춤(맞음)",
+    "fail": "움직이다가 실패"
+  },
+  "rows": [
+    { "name": "오차 없음", "table": "none.csv", "seeds": true },
+    { "name": "사진 잡음 4", "table": "noise_4.csv" },
+    { "name": "사진 잡음 12", "table": "noise_12.csv" },
+    { "name": "렌즈 왜곡", "table": "lens_1.csv" },
+    { "name": "로봇 자리 2mm", "table": "base_0.002.csv", "space": true },
+    { "name": "로봇 자리 4mm", "table": "base_0.004.csv" },
+    { "name": "관절 영점 0.25°", "table": "zero_0.25.csv", "space": true },
+    { "name": "관절 영점 0.5°", "table": "zero_0.5.csv" },
+    { "name": "관절 영점 1°", "table": "zero_1.csv" },
+    { "name": "서보 단단하기 1/10", "table": "soft_0.9.csv", "space": true },
+    { "name": "서보 단단하기 1/55", "table": "soft_0.982.csv" },
+    { "name": "상자 무게 1.2배", "table": "mass_0.2.csv", "space": true },
+    { "name": "상자 무게 1.5배", "table": "mass_0.5.csv" },
+    { "name": "상자 무게 2배", "table": "mass_1.csv" },
+    { "name": "집게 마찰 절반", "table": "worn_0.5.csv", "space": true }
+  ]
+}

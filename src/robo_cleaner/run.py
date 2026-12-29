@@ -31,13 +31,25 @@ def _experiment():
     return _load("multi_bin", "compare_episodes")
 
 
-def _fixture(seed, condition):
-    """The bins to fill, and a function that moves the fixture or None."""
+def _fixture(seed, condition, error):
+    """The bins to fill, then functions that move the fixture and spoil its photos."""
     if condition == "fixed":
-        return random.Random(seed).choice([(), (6,), (6, 8)]), None
-    (layouts,) = _load("bin_layout")
-    layout = layouts.draw(seed, condition)
-    return layout.occupied, partial(layouts.arrange, layout=layout)
+        occupied, moves = random.Random(seed).choice([(), (6,), (6, 8)]), []
+    else:
+        (layouts,) = _load("bin_layout")
+        layout = layouts.draw(seed, condition)
+        occupied, moves = layout.occupied, [partial(layouts.arrange, layout=layout)]
+    spoil = None
+    if error is not None:
+        (errors,) = _load("bin_errors")
+        disturb, spoil = errors.prepare(seed, *error)
+        moves.append(disturb)
+
+    def arrange(model):
+        for move in moves:
+            move(model)
+
+    return occupied, arrange, spoil
 
 
 def _publish(seed, trace):
@@ -54,13 +66,22 @@ def _publish(seed, trace):
         ready.replace(LOGS / name)
 
 
-def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> dict:
-    """Choose the fixture only. All bin decisions come from the current image."""
+def main(
+    seed: int = 0,
+    *,
+    record: bool = False,
+    condition: str = "fixed",
+    error: tuple[str, float] | None = None,
+) -> dict:
+    """Choose the fixture only. All bin decisions come from the current image.
+
+    error: a name of scripts/bin_errors.py and its size, to see what it does.
+    """
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
     if condition not in CONDITIONS:
         raise ValueError(f"Expected a condition from {CONDITIONS}")
-    occupied, arrange = _fixture(seed, condition)
+    occupied, arrange, spoil = _fixture(seed, condition, error)
     bins, replay = _experiment()
     frames = []
     summary = model = None
@@ -83,6 +104,8 @@ def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> di
         summary = result
 
     case = {"seed": seed, "condition": condition}
+    if error is not None:
+        case["error"] = "{} {:g}".format(*error)
     try:
         _, _, metrics = bins.run(
             tower=True,
@@ -92,6 +115,7 @@ def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> di
             sample=sample if record else None,
             save_artifacts=save_artifacts,
             arrange=arrange,
+            spoil=spoil,
         )
     except bins.StartError as stop:
         # Expected when every bin is full. There is no motion to judge, so
@@ -126,11 +150,20 @@ def cli() -> int:
         default="fixed",
         help="fixed: only the full bins depend on the seed. layout: the places as well",
     )
+    parser.add_argument(
+        "--error",
+        nargs=2,
+        metavar=("NAME", "SIZE"),
+        help="one error of the real world, see scripts/bin_errors.py",
+    )
     args = parser.parse_args()
     if args.seed < 0:
         parser.error("--seed must be non-negative")
     try:
-        result = main(args.seed, record=args.record, condition=args.condition)
+        error = args.error and (args.error[0], float(args.error[1]))
+        result = main(
+            args.seed, record=args.record, condition=args.condition, error=error
+        )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(2, f"Episode error: {exc}\n")
     print(json.dumps(result, allow_nan=False))

@@ -8,6 +8,7 @@ Usage (from the repository root):
     uv run --locked python scripts/eval30.py                     # C-01, seeds 100-129
     uv run --locked python scripts/eval30.py --condition camera  # C-02
     uv run --locked python scripts/eval30.py --seeds 104 104     # one episode again
+    uv run --locked python scripts/eval30.py --error zero 0.5    # docs/pilot.md
 """
 
 import argparse
@@ -20,6 +21,7 @@ from pathlib import Path
 
 import bin_layout
 import numpy as np
+from bin_errors import ERRORS
 
 from robo_cleaner import run
 from robo_cleaner.config import ROOT, load_config
@@ -109,13 +111,13 @@ def check(verdict, event, results, goals):
     }
 
 
-def evaluate(seed, condition):
+def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
     before = latest()
     try:
-        verdict = run.main(seed, condition=condition)
+        verdict = run.main(seed, condition=condition, error=error)
     except Exception as fault:
         if latest() == before:  # no episode began, so this is not a result
             raise
@@ -129,6 +131,7 @@ def evaluate(seed, condition):
     return {
         "seed": seed,
         "condition": condition,
+        "error": "{} {:g}".format(*error) if error else "",
         "code": code_version(),
         "episode_id": episode,
         "full_bins": " ".join(map(str, layout.occupied)),
@@ -155,7 +158,8 @@ def kind(row):
 
 def report(rows):
     total, first = len(rows), rows[0]
-    print(f"\n{total} episodes, code {first['code']}, condition {first['condition']}")
+    setting = f"{first['condition']} {first['error']}".strip()
+    print(f"\n{total} episodes, code {first['code']}, condition {setting}")
     for name, meaning in {**CHECKS, "all": "every line above"}.items():
         counted = [row[name] for row in rows if row[name] != ""]
         print(f"  {name:8} {sum(counted):3}/{len(counted)}  {meaning}")
@@ -181,17 +185,25 @@ def main():
         "--seeds", type=int, nargs=2, default=(100, 129), metavar=("FIRST", "LAST")
     )
     parser.add_argument("--condition", choices=bin_layout.CONDITIONS, default="layout")
+    parser.add_argument(
+        "--error",
+        nargs=2,
+        metavar=("NAME", "SIZE"),
+        help="; ".join(f"{name}: {size}" for name, size in ERRORS.items()),
+    )
     parser.add_argument("--out", type=Path, help="CSV file, default results/eval/")
     args = parser.parse_args()
     first, last = args.seeds
     if not 0 <= first <= last:
         parser.error("--seeds needs two numbers, the smaller one first")
-    path = args.out or Path(f"results/eval/{args.condition}_{first}_{last}.csv")
+    error = args.error and (args.error[0], float(args.error[1]))
+    name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
+    path = args.out or Path(f"results/eval/{name}.csv")
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     with path.open("w", encoding="utf-8", newline="") as stream:
         for seed in range(first, last + 1):
-            row = evaluate(seed, args.condition)
+            row = evaluate(seed, args.condition, error)
             if not rows:
                 writer = csv.DictWriter(stream, row, lineterminator="\n")
                 writer.writeheader()

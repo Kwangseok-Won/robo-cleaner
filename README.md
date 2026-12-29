@@ -263,6 +263,7 @@ uv run --locked ruff check .
 | 11일차 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](docs/multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](docker/README.md#재촬영과-집기-전-정지) |
 | 12일차 | 30회 평가와 결함 기록 | [평가 결과 23/30](docs/eval.md) · [결함 여섯 건](docs/defects.md) · [에피소드별 결과](docs/demo/day12/layout.csv) · [평가 도구](scripts/eval30.py) |
 | 13일차 | 결함 수정과 v1.0 | [릴리스 노트](docs/release.md) · [고친 결함 다섯 건](docs/fixes.md) · 같은 시드와 새 시드에서 각 30/30 · [에피소드별 결과](docs/demo/day13/) |
+| 14일차 | 인수 테스트와 파일럿 제안 | [사용자가 하는 일로 본 결과](docs/uat.md) · [오차를 넣어 본 결과와 파일럿 제안](docs/pilot.md) · 사진의 오차에는 30/30, 서보가 실물만큼 무르면 하나도 옮기지 못함 |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |

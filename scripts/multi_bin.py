@@ -313,10 +313,12 @@ def run(
     record_factory=BinRecord,
     save_artifacts=None,
     arrange=None,
+    spoil=None,
 ):
     """Keep output optional, including for callers that expect an exception.
 
     arrange() may move the fixture of the compiled model before the first photograph.
+    spoil() may change every photograph from above before the robot sees it.
     """
     record = Episode(out) if out is not None else None
     trace = record_factory(record, sample=sample) if log else None
@@ -345,6 +347,7 @@ def run(
             trace,
             change_moves,
             arrange,
+            spoil,
         )
     except (ValueError, RuntimeError) as exc:
         publish("STOP", reason=str(exc))
@@ -370,6 +373,7 @@ def _execute(
     trace,
     change_moves,
     arrange=None,
+    spoil=None,
 ):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
     if count not in (2, 3):
@@ -391,6 +395,8 @@ def _execute(
 
         def scan(sequence, name):
             image = bin_capture.read(renderer, data, key, sequence)
+            if spoil is not None:
+                image = spoil(image)
             if record:
                 record.capture(name, image, data.time)
             return sense(image, tag, ids, tower)

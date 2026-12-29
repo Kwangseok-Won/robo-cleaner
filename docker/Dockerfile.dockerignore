@@ -13,10 +13,13 @@
 !src/run.py
 !tests/integration/qa_run.py
 !tests/integration/test_launcher.py
+!scripts/bin_errors.py
 !scripts/bin_layout.py
 !scripts/bin_views.py
 !scripts/eval30.py
 !tests/integration/test_defects.py
+!tests/integration/test_errors.py
+!tests/integration/test_acceptance.py
 !tests/integration/test_evaluation.py
 !scripts/bin_capture.py
 !tests/integration/test_bin_capture.py
