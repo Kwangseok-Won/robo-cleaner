@@ -338,6 +338,17 @@ def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
         table.evaluate(100 if fault == "damaged results" else 103, "layout")
 
 
+@render
+def test_a_stop_does_not_need_the_file_of_results(tmp_path, monkeypatch, modules):
+    """All bins of seed 103 are full. Another program damaged logs/results.csv."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    Path("logs").mkdir()
+    Path("logs/results.csv").write_text("bad,header\nx,y\n")
+    row = table.evaluate(103, "layout")
+    assert (row["outcome"], row["all"], row["R-06"]) == ("stop", 1, "")
+
+
 def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     """Somebody else runs episodes at the same time, and some lines are broken."""
     _, table = modules
@@ -490,9 +501,17 @@ def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
     assert (older, others) == ("an older table", "") and own.startswith("seed,bin")
 
 
-@pytest.mark.parametrize("own", ["logs/run_201.csv", "results/runs/../runs/a.csv"])
+@pytest.mark.parametrize(
+    ("own", "reason"),
+    [
+        ("logs/run_201.csv", "writes its own files into logs/"),
+        ("results/runs/../runs/a.csv", "writes its own files into results/runs/"),
+        ("results", "writes its own files into results/runs/"),  # a folder is needed
+        ("./MUJOCO_LOG.TXT", "MuJoCo adds its warnings to this file"),
+    ],
+)
 def test_a_table_does_not_go_among_the_files_of_the_episodes(
-    tmp_path, monkeypatch, capsys, modules, own
+    tmp_path, monkeypatch, capsys, modules, own, reason
 ):
     _, table = modules
     monkeypatch.chdir(tmp_path)
@@ -500,7 +519,8 @@ def test_a_table_does_not_go_among_the_files_of_the_episodes(
     monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
     with pytest.raises(SystemExit) as stop:
         table.main()
-    assert stop.value.code == 2 and "writes its own files" in capsys.readouterr().err
+    printed = capsys.readouterr().err.replace(os.sep, "/")
+    assert stop.value.code == 2 and reason in printed
     assert not list(tmp_path.iterdir())
 
 
