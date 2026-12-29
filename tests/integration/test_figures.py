@@ -235,12 +235,27 @@ def test_an_alarm_at_another_limit_is_not_drawn(tmp_path):
     for state, share in (("BLURRED", "0.750"), ("BLURRED", "0.700"), ("", "0.699")):
         with pytest.raises(ValueError, match="another limit than 70%"):
             draw_with(state, share)
+    for state, share in (("", "nan"), ("BLURRED", "-0.1"), ("", "")):
+        with pytest.raises(ValueError, match="pair_share of episode"):
+            draw_with(state, share)
     assert draw_with("soft", "0.700") and draw_with("BLURRED", "0.699")
 
 
-@pytest.mark.parametrize("last", ["0.700", "0.720", "0.680", "1.000", "0.527", "1.300"])
-def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last):
+@pytest.mark.parametrize(
+    ("last", "alarm"),
+    [
+        *(
+            (last, 0.7)
+            for last in ("0.700", "0.720", "0.680", "1.000", "0.527", "1.300")
+        ),
+        *((last, 0.85) for last in ("0.900", "0.925", "0.850")),  # no room in between
+    ],
+)
+def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last, alarm):
     figure, words = copy_day16(tmp_path)
+    words["words"]["alarm"] = alarm
+    figure = tmp_path / "figure.json"
+    figure.write_text(json.dumps(words), encoding="utf-8")
     table = tmp_path / words["pictures"]
     with table.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -255,7 +270,8 @@ def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last):
         for name in ("다른 칸", "알림 70%", "D2칸")
     ]
     rest, alarm, own = places
-    assert alarm - rest == pytest.approx(39)  # both stay beside their lines
+    apart = 130 * (1 - words["words"]["alarm"])
+    assert alarm - rest == pytest.approx(apart, abs=0.1)  # both stay at their lines
     assert min(abs(own - rest), abs(own - alarm)) >= 13, places
 
 
