@@ -293,7 +293,7 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
-    if reason := taken(path, run.LOGS, run.RUNS):
+    if args.out and (reason := taken(args.out, run.LOGS, run.RUNS)):
         parser.error(f"--out: {reason}")
     try:  # before the first episode runs
         stream = create(path, numbered=args.out is None)
