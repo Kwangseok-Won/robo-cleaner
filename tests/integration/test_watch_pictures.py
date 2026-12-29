@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -56,7 +57,8 @@ def store(root, number, image, status="PASS", reason=None, seed=None):
     }
     (folder / "episode.json").write_text(json.dumps(record))
     if seed is not None:
-        (folder / "summary.json").write_text(json.dumps({"seed": seed}))
+        summary = {"seed": seed, "episode_id": folder.name}
+        (folder / "summary.json").write_text(json.dumps(summary))
     return folder.name
 
 
@@ -149,7 +151,7 @@ def test_the_table_replaces_nothing(tmp_path, monkeypatch, capsys, modules, out)
 
 
 def test_a_damaged_summary_costs_the_seed_only(tmp_path, monkeypatch, capsys, modules):
-    """The power went off while the last episode wrote it."""
+    """The power went off while the last episode wrote it. One is that of another."""
     errors, module, _ = modules
     rng = np.random.default_rng(8)
     spoil = errors.prepare(0, "smudge", 1)[1]
@@ -157,11 +159,16 @@ def test_a_damaged_summary_costs_the_seed_only(tmp_path, monkeypatch, capsys, mo
         store(tmp_path, number, photograph(rng), seed=number)
     last = store(tmp_path, 4, spoil(photograph(rng)), seed=4)
     (tmp_path / last / "summary.json").write_text('{"seed": 4, "bin')
+    other = store(tmp_path, 9, photograph(rng), seed=9)
+    summary = (tmp_path / other / "summary.json").read_text()
+    shutil.rmtree(tmp_path / other)
+    first = min(tmp_path.glob("*/summary.json"))
+    first.write_text(summary)
     code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
     assert code == 3 and "BLURRED" in printed.err
     assert f"No seed in {tmp_path / last / 'summary.json'}" in printed.err
     seeds = [line[23:28].strip() for line in printed.out.splitlines()[1:6]]
-    assert seeds == ["0", "1", "2", "3", "-"]
+    assert seeds == ["-", "1", "2", "3", "-"]
 
 
 def test_a_covered_print_alone_is_named_and_raises_no_alarm(
@@ -260,17 +267,20 @@ def test_an_older_picture_does_not_speak_for_the_newest_episode(
         change(tmp_path / ids[5], photos={"top": None})
     else:
         (tmp_path / ids[5] / lost).write_text("{")
-    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    out = tmp_path.parent / f"{tmp_path.name}.csv"
+    options = (tmp_path, "--usual", 1, 4, "--out", out)
+    code, printed = watch(monkeypatch, capsys, module, *options)
     assert code == (2 if lost else 3) and "BLURRED" in printed.out
+    assert out.exists() == (lost is None)  # the usual pictures may be wrong as well
     assert ("could not be judged" in printed.err) == bool(lost)
     assert not lost or str(tmp_path / ids[5]) in printed.err.splitlines()[-1]
 
 
 @pytest.mark.parametrize(("start", "expected"), [("06", 2), ("04", 0)])
-def test_a_newest_episode_that_was_moved_away_is_missed(
+def test_an_episode_that_is_not_in_the_list_is_missed(
     tmp_path, monkeypatch, capsys, modules, start, expected
 ):
-    """latest.json still tells of it. An older note says nothing."""
+    """It was moved away, or it began a moment ago. An older note says nothing."""
     _, module, _ = modules
     rng = np.random.default_rng(17)
     ids = [store(tmp_path, number, photograph(rng)) for number in range(6)]
@@ -279,7 +289,8 @@ def test_a_newest_episode_that_was_moved_away_is_missed(
     (tmp_path / "latest.json").write_text(json.dumps(note))
     code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
     assert code == expected
-    assert (f"{tmp_path / 'moved'} is gone" in printed.err) == (expected == 2)
+    missed = f"{tmp_path / 'moved'} is not in this list"
+    assert (missed in printed.err) == (expected == 2)
 
 
 def test_without_any_picture_nothing_is_compared(

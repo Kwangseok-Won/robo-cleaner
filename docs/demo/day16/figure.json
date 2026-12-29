@@ -4,7 +4,7 @@
   "legend": {
     "pass": "안착",
     "right_stop": "모두 차서 멈춤(맞음)",
-    "wrong_stop": "8번 마커를 읽지 못해 멈춤"
+    "wrong_stop": "잘못 멈춤"
   },
   "per_day": 3,
   "days": ["days1_4.csv", "days5_7.csv"],

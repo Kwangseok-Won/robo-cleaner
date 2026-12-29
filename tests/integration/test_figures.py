@@ -1,10 +1,13 @@
 """The stored pictures of the evaluations show the tables beside their words."""
 
+import csv
+import io
 import json
 import os
 import shutil
 import sys
 from importlib import import_module
+from pathlib import Path
 
 import pytest
 
@@ -77,17 +80,35 @@ def test_the_last_strip_shows_new_episodes_of_the_same_layouts():
             ops.repeated(faulty, rows)
 
 
-def test_the_map_is_not_drawn_for_another_grid(tmp_path):
-    """Nine rows of tiles would lie on the results below them."""
+@pytest.mark.parametrize("fault", ["a seventh row", "a lost value", "too many days"])
+def test_tables_that_do_not_fit_the_picture_are_refused(tmp_path, fault):
+    """Tiles would lie on each other, disappear, or have less than no width."""
     figure = DEMO / "day16/figure.json"
     words = json.loads(figure.read_text(encoding="utf-8"))
     for name in (*words["days"], words["pictures"], words["again"]):
         shutil.copy(DEMO / "day16" / name, tmp_path)
-    table = tmp_path / words["pictures"]
-    lines = table.read_text(encoding="utf-8").splitlines()
-    more = [lines[0] + ",A7", *(line + ",1.000" for line in lines[1:])]
-    table.write_text("\n".join(more) + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="8 by 6 tiles"):
+
+    def change(name, new):
+        table = tmp_path / name
+        head, *lines = table.read_text(encoding="utf-8").splitlines()
+        table.write_text("\n".join(new(head, lines)) + "\n", encoding="utf-8")
+
+    if fault == "a seventh row":
+        change(
+            words["pictures"],
+            lambda head, lines: [head + ",A7", *(line + ",1.000" for line in lines)],
+        )
+    elif fault == "a lost value":
+        at = words["pictures"]
+        with (tmp_path / at).open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        rows[0]["D2"] = ""
+        change(at, lambda head, _: [head, *(",".join(r.values()) for r in rows)])
+    else:
+        for name in (words["days"][0], words["pictures"]):
+            change(name, lambda head, lines: [head, *lines[:12] * 10, *lines[12:]])
+    why = {"a seventh row": "8 by 6 tiles", "a lost value": "same prints"}
+    with pytest.raises(ValueError, match=why.get(fault, "no room for 129 episodes")):
         import_module("draw_ops").draw(figure, tmp_path)
 
 
@@ -112,15 +133,26 @@ def test_a_drawing_leaves_the_file_behind_a_link(
 
 
 def test_a_full_disk_leaves_the_older_drawing(tmp_path, monkeypatch):
+    """A short text reaches the disk only when the file is closed."""
     picture = tmp_path / "picture.svg"
     picture.write_text("<svg>older</svg>", encoding="utf-8")
+    real, failed = Path.open, []
 
-    class Full:
-        def __str__(self):
-            raise OSError("No space left on device")
+    class Full(io.StringIO):
+        def close(self):
+            super().close()
+            if not failed:
+                failed.append(self)
+                raise OSError("No space left on device")
 
-    with pytest.raises((OSError, TypeError)):
-        import_module("draw_eval").save(picture, Full())
+    def open_full(self, *args, **options):
+        real(self, *args, **options).close()
+        return Full()
+
+    monkeypatch.setattr(Path, "open", open_full)
+    with pytest.raises(OSError, match="No space left"):
+        import_module("draw_eval").save(picture, "<svg>newer</svg>")
+    monkeypatch.undo()
     assert [path.name for path in tmp_path.iterdir()] == ["picture.svg"]
     assert picture.read_text(encoding="utf-8") == "<svg>older</svg>"
 
