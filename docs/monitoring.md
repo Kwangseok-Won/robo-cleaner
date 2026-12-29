@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.9 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
@@ -302,3 +302,17 @@ claude --mcp-config web/compare/mcp.json
 | 의존성 검사 확대 | [OSV-Scanner](https://google.github.io/osv-scanner/)는 소스 의존성의 알려진 취약점, [Socket CLI](https://docs.socket.dev/docs/socket-cli)는 새 패키지의 위험 신호를 검토할 후보입니다. 현재 이미지 검사와 겹치는 결과를 구분합니다. |
 | 배포 대상 변경 | 받는 쪽에서 요구하면 [SPDX](https://spdx.dev/) 형식을, 컨테이너 레지스트리에 직접 게시하면 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) 서명을 검토합니다. |
 | 버전 자동화 | [semantic-release](https://semantic-release.gitbook.io/semantic-release)와 [bump-everywhere](https://github.com/undergroundwires/bump-everywhere#gitops)는 보류합니다. 문서 개정 번호, Python 패키지 버전, 정수형 `docker-lyrical-vN` 태그의 변경 시점이 서로 다릅니다. |
+
+### 화면 도구 다섯 가지를 검토한 결과
+
+12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. **지금 넣을 것은 없습니다.** 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있고, 나머지 도구가 맡을 일은 아직 화면에 없습니다. 아래 계기가 생기면 적힌 것부터 확인합니다.
+
+| 도구 | 맡길 수 있는 일 | 지금 넣지 않는 까닭 | 다시 볼 계기와 먼저 확인할 것 |
+| --- | --- | --- | --- |
+| [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | 저장한 사건은 [표와 글](#두-에피소드의-운반-비교하기)로 봅니다. 셸이 들어 있지 않아 서버를 따로 만들어야 합니다. | 실행 로그를 웹에서 실시간으로 볼 때입니다. `disableStdin`으로 읽기만 하게 둡니다. 입력까지 받으면 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
+| [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 장면에 물리를 더하기 | 물리 엔진이 둘이면 화면의 움직임이 판정과 달라질 수 있습니다. 화면은 MuJoCo가 기록한 자세만 재생합니다. | 측정하지 않는 소개용 장면을 React로 만들 때입니다. React 19와 React Three Fiber 9가 필요합니다. 로봇과 상자의 움직임이나 판정에는 쓰지 않습니다. |
+| [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), 장면 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
+| [CodeMirror](https://codemirror.net/) 6 | 브라우저에서 설정이나 기록을 고치는 편집기 | 설정은 저장소의 파일로 고치고 PR로 검토합니다. 읽기만 할 글에는 편집기가 필요 없습니다. | 화면에서 [설정 파일](../config/robo_cleaner.toml)을 고치게 할 때입니다. TOML 문법은 예전 방식의 묶음(`@codemirror/legacy-modes`)으로 제공합니다. 저장하기 전에 서버에서 판정 기준을 다시 검사합니다. |
+| [D3](https://d3js.org/) 7.9 | 축척, 선과 선택 영역을 조합해 그래프를 직접 만들기 | 문서의 그림은 Python이 SVG로 만들고, 웹의 시계열은 [TanStack Charts](#웹-관제를-시작할-때)를 먼저 비교합니다. | [30회 평가](eval.md)의 배치를 눌러 고르는 그림처럼 정해진 그래프로 안 되는 화면을 만들 때입니다. `d3-scale`과 `d3-shape`부터 넣고, 요소를 만들고 지우는 일은 React에 맡깁니다. 간단한 그래프라면 D3 문서가 권하는 [Observable Plot](https://observablehq.com/plot/)도 비교합니다. |
+
+다섯 가지 모두 넣을 때는 정확한 버전을 잠금 파일에 적고, 화면의 흐름을 [Playwright](#에이전트로-화면-열어-보기)로 확인한 뒤 합칩니다.
