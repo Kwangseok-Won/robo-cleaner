@@ -81,7 +81,7 @@ C-02는 같은 배치 30개에서 카메라나 빛을 바꿉니다. 네 조건 1
 
 ## 다시 해 보기
 
-화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다. 30회에 1분쯤 걸립니다. 지금의 코드로 실행하면 v1.0의 결과가 나옵니다. 이 문서의 결과를 보려면 `git checkout 0ff44ad`를 먼저 실행하고, 끝나면 `git checkout main`으로 돌아옵니다.
+화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다. 30회에 1분쯤 걸립니다. 지금의 코드로 실행하면 v1.0의 결과가 나옵니다. 이 문서의 결과를 보려면 `git checkout 0ff44ad`를 먼저 실행하고, 끝나면 `git checkout main`으로 돌아옵니다. 그때의 평가 도구는 같은 이름의 표를 덮어쓰므로 `results/eval/`의 이름을 먼저 바꿔 보관합니다.
 
 ```bash
 uv run --locked python scripts/eval30.py
@@ -90,7 +90,7 @@ uv run --locked python src/run.py --seed 114 --condition layout
 uv run --locked python scripts/draw_eval.py docs/demo/day12/figure.json results/eval_day12.svg
 ```
 
-- 첫 명령은 에피소드마다 한 줄을 `results/eval/layout_100_129.csv`에 쓰고, 요구사항마다 지킨 횟수와 실패 종류를 출력합니다. 이미 있는 표는 덮어쓰지 않습니다. 같은 이름이 있으면 `layout_100_129_2.csv`처럼 번호를 붙이고, `--out`으로 준 파일이 있으면 실행하지 않습니다. `--condition`에는 `camera`, `warm`, `cold`, `dim`도 쓸 수 있습니다.
+- 첫 명령은 에피소드마다 한 줄을 `results/eval/layout_100_129.csv`에 쓰고, 요구사항마다 지킨 횟수와 실패 종류를 출력합니다. 지금의 평가 도구는 이미 있는 표를 덮어쓰지 않습니다. 같은 이름이 있으면 `layout_100_129_2.csv`처럼 번호를 붙이고, `--out`으로 준 파일이 있으면 실행하지 않습니다. `--condition`에는 `camera`, `warm`, `cold`, `dim`도 쓸 수 있습니다.
 - 셋째 명령은 실패한 에피소드 하나를 다시 봅니다. 사진은 `results/runs/<episode_id>/`에, 단계별 시각은 `logs/run_114.csv`에 남습니다.
 - 표의 `code`에는 실행한 커밋이 들어갑니다. 커밋하지 않은 변경이 있으면 `+`가 붙습니다. `asked`는 규칙대로 골라야 할 수납장, `bin`은 실제로 고른 수납장입니다. `stage`는 멈춘 단계이고 14일차에 더했습니다.
 

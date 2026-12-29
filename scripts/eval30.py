@@ -74,35 +74,35 @@ def asked(layout):
     return [number for number in distances if distances[number] <= reach]
 
 
-def log_end():
-    """Where the next event will be written."""
-    path = run.LOGS / "events.jsonl"
-    return path.stat().st_size if path.exists() else 0
-
-
-def own_events(episode, start, outcome):
+def own_events(episode, outcome):
     """The events of the episode. Whatever else is in the log does not matter."""
     own = []
     with (run.LOGS / "events.jsonl").open("rb") as stream:
-        stream.seek(start)
         for line in stream:
+            if episode.encode() not in line:
+                continue
             try:
                 event = json.loads(line)
-            except ValueError:  # somebody else broke off while writing it
+            except ValueError:  # it broke off while it was written
                 continue
             if isinstance(event, dict) and event.get("episode_id") == episode:
                 own.append(event)
-    whole = own and [event["seq"] for event in own] == list(range(1, len(own) + 1))
-    if not whole or own[-1]["event"] != LAST.get(outcome, own[-1]["event"]):
+    numbers = [event.get("seq") for event in own]
+    end = own[-1].get("event") if own else None
+    if (
+        not own
+        or numbers != list(range(1, len(own) + 1))
+        or end != LAST.get(outcome, end)
+    ):
         raise RuntimeError(f"Events of episode {episode} are missing")
     return own
 
 
-def records(episode, start, outcome):
-    """What the episode left behind, its record and its events."""
+def records(episode, outcome):
+    """What the episode left behind: its record, its events and its results."""
     own = run.RUNS / episode / "episode.json"
     record = json.loads(own.read_text(encoding="utf-8"))
-    return record, own_events(episode, start, outcome)
+    return record, own_events(episode, outcome), count_results(episode)
 
 
 def broke_off(verdict, events):
@@ -148,22 +148,21 @@ def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
-    start = log_end()
     try:
         verdict = run.main(seed, condition=condition, error=error)
         episode = verdict["episode_id"]
-        record, events = records(episode, start, verdict["outcome"])
+        record, events, results = records(episode, verdict["outcome"])
     except Exception as fault:
         episode = getattr(fault, "episode_id", None)
         if episode is None:  # none began, so this is not a result
             raise
         try:
-            record, events = records(episode, start, "error")
-        except OSError, RuntimeError, ValueError:  # it left nothing to count
-            raise fault from None
+            record, events, results = records(episode, "error")
+        except Exception:  # noqa: BLE001
+            raise fault from None  # it left nothing that can be counted
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
-    passed = check(verdict, events[-1], count_results(episode), goals)
+    passed = check(verdict, events[-1], results, goals)
     measured = record["result"] or {}
     return {
         "seed": seed,
@@ -278,6 +277,9 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
+    for folder in (run.LOGS, run.RUNS):
+        if path.resolve().is_relative_to(folder.resolve()):
+            parser.error(f"--out: every episode writes its own files into {folder}/")
     try:  # before the first episode runs
         stream = create(path, numbered=args.out is None)
     except OSError as fault:
@@ -287,8 +289,9 @@ def main():
         with stream:
             rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
     finally:
-        if not Path(stream.name).stat().st_size:  # not even one episode ended
-            Path(stream.name).unlink()
+        made = Path(stream.name)
+        if made.exists() and not made.stat().st_size:  # not even one episode ended
+            made.unlink()
     report(rows)
     print(f"Wrote {stream.name}")
 
