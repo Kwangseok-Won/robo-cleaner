@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 15일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.23 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.24 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -58,6 +58,7 @@
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
 | 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인 |
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
+| [7일 운영과 고장 찾기](ops_report.md) | [watch_pictures.py](../scripts/watch_pictures.py), [draw_ops.py](../scripts/draw_ops.py), [16일차 결과](demo/day16/) | 있음. 에피소드마다 남은 사진에서 흐려진 칸을 찾고, 결과와 함께 그림으로 그림. 제어와 판정에는 쓰지 않음 |
 | 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/runbook.md`](runbook.md) | 있음. 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | Git에서 제외. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
@@ -65,6 +66,7 @@
 - 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다. 쌓을 때의 높이와 정렬 허용 오차는 `[stack_boxes]`, 손목을 돌릴 때의 보정값은 `[wrist_place]`, 굴릴 때의 집게 위치와 동작 시간은 `[roll_stack]`에서 읽습니다.
 - `[bin_views]`의 촬영 위치와 조준점은 가상 사진을 만드는 데만 씁니다. 사진 판독에는 렌즈별 화각과 상판 마커, 높이 허용 오차를 씁니다.
 - 빈 수납장을 찾을 때 쓰는 테두리 판의 크기와 바닥 격자, 밝기 기준은 `[multi_bin]`에서 읽습니다. 탑에서 수납장으로 옮길 때의 위치 보정값과 집게를 기울이는 한도도 여기에 있습니다. 수납장 좌표는 실험 배치에만 씁니다.
+- 사진이 흐려졌는지 볼 때의 칸 크기와 알림 기준은 `[picture_watch]`에서 읽습니다.
 - 탑 실험은 `[air_turn]`, `[tower_paths]`, `[tower_height]`, `[tower_bridge]`에서 각각 회전 목표, 경로, 층별 자세, 두 탑 배치를 읽습니다.
 - 맨 위 상자를 집을 때의 접근 거리와 들어 올릴 손끝 높이, 위치 보정값은 `[top_box]`에서 읽습니다.
 - Scene v0의 촬영 크기는 640×480픽셀로 두었습니다(잠정). 6일차 실험에만 쓴 값과 [아직 정하지 못한 값](architecture.md#정하지-못한-것)은 설정 파일에 넣지 않았습니다.

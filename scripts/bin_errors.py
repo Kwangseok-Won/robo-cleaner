@@ -15,6 +15,8 @@ from find_blocks import HEIGHT, WIDTH, K
 from pick_poc import JAWS
 
 ARM = slice(5)  # the joints without the gripper
+GREY = 150  # brightness of the light that a dirty lens spreads
+SETUP = bins.pick.CONFIG["evaluation"]
 ERRORS = {  # what the size of each error means
     "noise": "standard deviation of the brightness, which goes from 0 to 255",
     "lens": "bend of a webcam lens that nobody straightened, 1 for all of it",
@@ -24,8 +26,9 @@ ERRORS = {  # what the size of each error means
     "mass": "share by which the carried box is too heavy",
     "worn": "share of the friction of the jaws that is missing",
     "height": "how much too high the whole arm sits, in metres, below 0 for too low",
+    "smudge": "strength of a fingerprint on the lens, from 0 to 1",
 }
-LIMITS = dict.fromkeys(("lens", "soft", "worn"), (0, 1))  # shares of a true value
+LIMITS = dict.fromkeys(("lens", "soft", "worn", "smudge"), (0, 1))  # shares
 LIMITS["height"] = (-np.inf, np.inf)
 
 
@@ -72,6 +75,18 @@ def _spoiler(rng, name, size):
         straight = cv2.undistortPoints(pixels, K, bend, P=K)
         source = straight.reshape(HEIGHT, WIDTH, 2).astype(np.float32)
         return lambda image: cv2.remap(image, source, None, cv2.INTER_LINEAR)
+    if name == "smudge":
+        x, y, radius = SETUP["smudge_px"]
+        across, down = np.meshgrid(np.arange(WIDTH), np.arange(HEIGHT))
+        away = np.hypot(across - x, down - y) / radius
+        share = size * np.clip(1.5 - away, 0, 1)[..., None]
+        blur, haze = SETUP["smudge_blur_px"], SETUP["smudge_haze"]
+
+        def spoil(image):
+            soft = cv2.GaussianBlur(image, (0, 0), blur) * (1 - haze) + GREY * haze
+            return np.rint(image * (1 - share) + soft * share).astype(np.uint8)
+
+        return spoil
     return None
 
 

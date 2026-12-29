@@ -13,6 +13,7 @@ import csv
 import json
 from html import escape
 from pathlib import Path
+from uuid import uuid4
 
 WIDTH, MARGIN, NAME, TOTAL = 960, 24, 190, 74  # NAME: left column, TOTAL: right one
 CELL, GAP, ROW = 26, 2, 24  # height of a cell, space around it, thickness of a bar
@@ -168,13 +169,35 @@ def draw(path):
     )
 
 
+def svg(name):
+    """The name of a drawing. It never replaces a table or the words of a figure."""
+    path = Path(name)
+    if path.suffix.lower() != ".svg":
+        raise argparse.ArgumentTypeError(f"{name} does not end in .svg")
+    return path
+
+
+def save(path, drawing):
+    """Put a new file in the place of the old one, which stays when the disk is full.
+
+    When the name was a link, the file behind it stays as it is.
+    """
+    new = path.with_name(f"{path.name}.{uuid4()}")
+    try:
+        with new.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(drawing)
+        new.replace(path)
+    finally:
+        new.unlink(missing_ok=True)
+    print(f"Wrote {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("figure", type=Path, help="JSON file with the words")
-    parser.add_argument("out", type=Path, help="SVG file to write")
+    parser.add_argument("out", type=svg, help="SVG file to write")
     args = parser.parse_args()
-    args.out.write_text(draw(args.figure), encoding="utf-8", newline="\n")
-    print(f"Wrote {args.out}")
+    save(args.out, draw(args.figure))
 
 
 if __name__ == "__main__":

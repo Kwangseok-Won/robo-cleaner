@@ -1,0 +1,10 @@
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+312,layout,,435d4a0,a9838de8-3335-445d-9ef7-3b635ffdc747,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+313,layout,,435d4a0,bb94ae38-38b3-40f6-8c66-0067e5b2ef02,8,6,6,success,,,8.3,1,0.548,31.889,0.325,1,1,1,1,1,1,1
+314,layout,,435d4a0,fef6bee6-62c1-4405-b5d2-49eed8d13448,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+315,layout,,435d4a0,a0f85979-1551-4316-8ce4-928ccb40865a,8,6,6,success,,,8.3,1,0.38,31.958,0.323,1,1,1,1,1,1,1
+316,layout,,435d4a0,66f62ef5-a17e-4cf3-8e19-4b80bd45ce80,6 7,8,8,success,,,8.3,1,0.996,29.795,0.345,1,1,1,1,1,1,1
+317,layout,,435d4a0,4d2b581b-bba2-43cd-8abf-063dd97f9b16,7 8,6,6,success,,,8.3,1,0.527,31.863,0.327,1,1,1,1,1,1,1
+318,layout,,435d4a0,e4a96cf6-1ad7-4c1f-abcb-07469bf1a804,6 8,7,7,success,,,8.3,1,1.061,30.037,0.329,1,1,1,1,1,1,1
+319,layout,,435d4a0,a3878b2a-1539-4538-a119-02c467112fee,,6 8,8,success,,,8.3,1,1.859,29.032,0.394,1,1,1,1,1,1,1
+320,layout,,435d4a0,c5505958-be72-4ab8-8ed3-52e630119794,6,8,8,success,,,8.3,1,0.784,29.445,0.384,1,1,1,1,1,1,1

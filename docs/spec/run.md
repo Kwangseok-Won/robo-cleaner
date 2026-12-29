@@ -54,7 +54,7 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 | R1 | [교안 진입점](../../src/run.py)과 [설치 명령](../../pyproject.toml) → [`cli` → `main`](../../src/robo_cleaner/run.py) | 모듈 실행도 같은 경로를 사용합니다. 시드 오류 때 로그 폴더를 만들지 않습니다. |
 | R2 | `main` → [`build`, `sense`, `plan`](../../scripts/multi_bin.py) | 시드 0·1·5에서 8·6·7번을 골랐습니다. 초기 점유 번호는 모델을 만들 때만 사용합니다. |
 | R2-1 | `_fixture` → [`draw`, `arrange`](../../scripts/bin_layout.py) → [`run`의 `arrange`](../../scripts/multi_bin.py) | 시드 104의 배치가 다섯 조건에서 같습니다. 카메라 자세는 `camera`에서만 바뀝니다. |
-| R2-2 | `_fixture` → [`prepare`](../../scripts/bin_errors.py) → [`run`의 `arrange`, `spoil`](../../scripts/multi_bin.py) | 여덟 가지 오차 모두 크기가 0이면 시드 1003의 결과가 그대로입니다. 두 배 무거운 상자의 모델은 처음부터 그 무게로 컴파일한 모델과 수치 배열이 모두 같습니다. 1.2배와 1.5배는 마지막 자리의 반올림만 다릅니다. |
+| R2-2 | `_fixture` → [`prepare`](../../scripts/bin_errors.py) → [`run`의 `arrange`, `spoil`](../../scripts/multi_bin.py) | 아홉 가지 오차 모두 크기가 0이면 시드 1003의 결과가 그대로입니다. 두 배 무거운 상자의 모델은 처음부터 그 무게로 컴파일한 모델과 수치 배열이 모두 같습니다. 1.2배와 1.5배는 마지막 자리의 반올림만 다릅니다. |
 | R3 | [`BinRecord.emit`](../../scripts/bin_record.py) → `_publish` | 0초의 선택과 대기를 포함해 15행입니다. 같은 시드로 다시 실행해도 첫 사본은 유지합니다. |
 | R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료나 `summary.json` 저장, CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. 집기 전에 멈춘 에피소드도 같습니다. |
 | R4-1 | [`_execute`의 `StartError`](../../scripts/multi_bin.py) → `main` → `cli` | 세 곳이 모두 찬 시드 103이 `"outcome": "stop"`과 종료 코드 1로 끝나고 `results.csv`를 만들지 않습니다. `summary.json`은 출력과 같습니다. |

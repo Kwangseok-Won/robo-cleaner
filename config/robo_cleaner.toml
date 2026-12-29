@@ -244,6 +244,18 @@ stored_shift_m = 0.012  # of that box, from the middle of its bin
 gap_min_m = 0.003  # between the bins, their tabs and the tower
 camera_shift_m = 0.010  # C-02: in x, y and z
 camera_turn_deg = 1.0  # C-02: about x, y and z
+# --error smudge of scripts/bin_errors.py: a finger touched the lens. Assumed values that
+# stop about half of the episodes on development seeds. docs/ops_report.md
+smudge_px = [300, 150, 90]  # middle and radius in the picture of 640 x 480
+smudge_blur_px = 1.6
+smudge_haze = 0.3  # share of grey light
+
+[picture_watch]  # scripts/watch_pictures.py. docs/ops_report.md
+tile_px = 80  # columns A to H and rows 1 to 6 of the picture
+percentile = 99.5  # of the edges in a tile, the sharpest. Of the brightness, white
+print_min = 0.6  # 1 is black next to white. A print of the scene in focus gives 0.95
+alarm_share = 0.7  # of the usual sharpness, for two tiles side by side. Seeds 1000-1364
+# under all lights and with a knocked camera: at least 0.73 clean, at most 0.68 smudged
 
 [bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
 size_px = [960, 720]
