@@ -108,6 +108,23 @@ test("playing starts again from 0, keeps the chosen speed and holds while paused
   await expect(stopped.getByRole("button", { name: "재생", exact: true })).toBeVisible();
 });
 
+test("playing draws both views as a jump to the same time does", async ({ stopped }) => {
+  // Without the path first: it grows even if the arm and the box stand still.
+  for (const path of [false, true]) {
+    await stopped.getByLabel("상자 궤적").setChecked(path);
+    await press(stopped, "처음으로");
+    const start = await pictures(stopped);
+    await press(stopped, "재생");
+    await stopped.clock.fastForward(3000);
+    await expectTime(stopped, 3);
+    const playing = await pictures(stopped);
+    expect(same(start, playing)).toEqual([false, false]);
+    await press(stopped, "처음으로");
+    await slider(stopped).fill("3");
+    expect(same(playing, await pictures(stopped))).toEqual([true, true]);
+  }
+});
+
 test("every jump stops the replay, and so does a hidden tab", async ({ stopped }) => {
   const { stage, t } = starts.at(-1);
   const summary = logged(stopped, "성공").locator("summary");

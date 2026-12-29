@@ -41,7 +41,7 @@ uv run --locked python scripts/serve_compare.py
 
 [비교 화면](http://127.0.0.1:8765)에서 **실패 시점**을 누르면 5.350초의 집게 턱 접촉 수가 왼쪽 2개, 오른쪽 1개로 갈립니다. [실제 화면](img/compare_grip.png)과 대조해 보세요. **최종 판정**을 누르면 한쪽은 8번에 안착하고 다른 쪽은 상자를 놓친 자세에 멈춰 있습니다. 서버는 `Ctrl+C`로 종료합니다.
 
-**화면의 동작까지 자동으로 확인하려면** 같은 기록으로 [브라우저 테스트](../web/compare/tests/) 19건을 실행합니다. 서버는 테스트가 켜고 끕니다. 첫 줄은 처음 한 번만 필요합니다.
+**화면의 동작까지 자동으로 확인하려면** 같은 기록으로 [브라우저 테스트](../web/compare/tests/) 20건을 실행합니다. 서버는 테스트가 켜고 끕니다. 첫 줄은 처음 한 번만 필요합니다.
 
 ```bash
 npm exec --prefix web/compare -- playwright install chromium
