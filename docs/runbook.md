@@ -1,6 +1,6 @@
 # 운영 절차 · 매일 돌리고, 멈추면 무엇부터 보나
 
-07 Deployment · 15일차 작성 · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-02–R-06
+07 Deployment · 15일차 작성 · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.3 · 관련 R-02–R-06
 
 [설치와 첫 실행](../README.md#처음-한-번) · [알려진 문제](release.md#알려진-문제) · [결함 기록](defects.md)
 
@@ -29,7 +29,6 @@ v1.0 시뮬레이션을 매일 돌리는 사람을 위한 절차입니다. 만�
    | `success` | 상자를 빈 수납장에 놓았습니다 | 없습니다. `bin_id`가 수납장 번호입니다 |
    | `stop` | 집기 전에 멈췄습니다. 팔은 움직이지 않았습니다 | [집기 전에 멈췄을 때](#집기-전에-멈췄을-때) |
    | `failure` | 움직이다가 실패했습니다 | [움직이다가 실패했을 때](#움직이다가-실패했을-때) |
-   | `indeterminate` | 움직였지만 기록이 빠져 판정하지 못했습니다 | [`safety`부터](#멈추거나-실패하면) 보고 등록합니다. 실물이면 상자가 놓인 자리를 눈으로 봅니다 |
    | 없음. `Episode error`가 나옴 | 실행하거나 기록하지 못했습니다 | [실행이 안 될 때](#실행이-안-될-때) |
 
 4. **사진을 봅니다.** 출력의 `episode_id`와 이름이 같은 폴더가 `results/runs/`에 있습니다. `top.png`는 집기 전이고 `settled.png`는 놓은 뒤입니다. 멈추거나 실패하면 `settled.png`가 없습니다. `settled.png`는 옆 카메라로 찍으므로, 위 카메라의 렌즈가 의심될 때 견줘 볼 수 있습니다.
@@ -51,7 +50,7 @@ v1.0 시뮬레이션을 매일 돌리는 사람을 위한 절차입니다. 만�
 
 ## 멈추거나 실패하면
 
-**출력의 `safety`부터 봅니다.** `reason`에는 까닭이 하나만 남으므로 안전 요구를 어긴 것이 가려질 수 있습니다.
+**출력의 `safety`부터 봅니다.** `reason`에는 까닭이 하나만 남으므로 안전 요구를 어긴 것이 가려질 수 있습니다. `Episode error`로 끝나 출력이 없으면 다음 줄에 나온 폴더의 ID를 `logs/results.csv`에서 찾아 봅니다.
 
 | `safety` | 뜻 | 할 일 |
 | --- | --- | --- |
@@ -98,6 +97,7 @@ v1.0 시뮬레이션을 매일 돌리는 사람을 위한 절차입니다. 만�
 | `uv: command not found` | uv가 없거나 설치한 뒤 터미널을 새로 열지 않았습니다 | [처음 한 번](../README.md#처음-한-번)부터 합니다 |
 | `Episode error: FatalError: an OpenGL platform library …` | 화면이 없는 Linux에서 그림을 그릴 방법을 정하지 않았습니다 | `export MUJOCO_GL=egl`을 실행하고 다시 합니다 |
 | `Episode error: …`의 끝이 `'eglQueryString'` 또는 `'glGetError'` | 그림을 그릴 라이브러리가 없습니다 | `sudo apt update && sudo apt install libegl1 libgl1`을 실행하고 다시 합니다 |
+| `Episode error: missing_samples` 또는 `missing_settle` | 팔은 움직였지만 기록이 빠져 판정하지 못했습니다. 아직 나온 적은 없습니다. `logs/results.csv`에는 `indeterminate`로 남습니다 | [`safety`부터](#멈추거나-실패하면) 보고 등록합니다. 실물이면 상자가 놓인 자리를 눈으로 봅니다 |
 | `Episode error: Could not record result: Unexpected results header` | `logs/results.csv`의 첫 줄이 바뀌었습니다 | 그 파일의 이름을 바꿔 보관하고 다시 합니다. 새 파일이 생깁니다 |
 
 ### 이상해 보이지만 정상인 것
@@ -110,7 +110,7 @@ v1.0 시뮬레이션을 매일 돌리는 사람을 위한 절차입니다. 만�
 
 QA·운영이 [결함 기록](defects.md)의 표에 한 줄을 더합니다. 출력 한 줄과 `git rev-parse --short HEAD`의 결과를 그대로 적습니다. 시드와 조건, 문구가 모두 그 줄에 있습니다. 원인은 추측하지 말고 비워 둡니다. `results/runs/<episode_id>/` 폴더도 보관합니다.
 
-`Episode error`로 끝나면 출력 한 줄이 없습니다. 다음 줄에 `Its folder: results/runs/…`가 나오면 **그 폴더의 ID를 `logs/results.csv`에서 먼저 찾습니다.** 판정한 뒤에 다른 기록을 쓰다가 실패했으면 줄이 있습니다. 줄이 있으면 오류보다 먼저 [`safety`와 `reason`](#멈추거나-실패하면)을 봅니다. 줄이 없으면 팔이 움직였는지, 상자가 떨어졌는지 알 수 없으므로 실물에서는 눈으로 확인하기 전에 다시 돌리지 않습니다.
+`Episode error`로 끝나면 출력 한 줄이 없습니다. 다음 줄에 `Its folder: results/runs/…`가 나오면 **그 폴더의 ID를 `logs/results.csv`에서 먼저 찾습니다.** 판정까지 마쳤으면 줄이 있습니다. 줄이 있으면 오류보다 먼저 [`safety`와 `reason`](#멈추거나-실패하면)을 봅니다. 줄이 없으면 팔이 움직였는지, 상자가 떨어졌는지 알 수 없으므로 실물에서는 눈으로 확인하기 전에 다시 돌리지 않습니다.
 
 실행한 명령과 화면에 나온 오류를 그대로 적고 폴더를 보관합니다. 시드와 조건은 명령에 있습니다. 폴더가 나오지 않으면 다른 폴더를 이번 것으로 짐작하지 않습니다. 이전 버전이 남긴 사진을 옮기다 실패했다면 `results/runs/`의 `top.png`, `settled.png`와 `legacy-*` 폴더를 함께 봅니다.
 

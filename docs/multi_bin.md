@@ -1,6 +1,6 @@
 # 수납장 2개와 3개에서 빈 곳 고르기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 R-02, R-03, R-05, R-06
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 R-02, R-03, R-05, R-06
 
 **6번에는 이미 상자가 있습니다.** SO-101이 단안 카메라 사진 한 장에서 빈 수납장 7번과 8번을 찾았습니다. 탑에 더 가까운 8번을 골라 맨 위 상자만 옮겼습니다.
 
@@ -88,6 +88,7 @@ uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 7 8 --tower --
 | 8번에 안착 | `SELECT` → 대기부터 `settle`까지 → `FINISH` | `success` 한 행 |
 | 판정 요청이 두 번 연속 거절됨 | `FINISH`의 `error`에 `judge_unavailable`과 `r06=failure`를 기록하고 `ERROR`로 종료 | 결과 없음 |
 | 판정에 필요한 표본이 빠짐 | `FINISH`에 `missing_samples`를 남기고 `ERROR`로 종료 | `indeterminate` 한 행 |
+| 동작은 끝났지만 판정기가 낙하, 영역 이탈, 시간 초과를 찾음 | `FINISH`의 `judged`에 까닭을 남기고 `STOP`으로 종료 | `failure` 한 행 |
 | 운반 중 상자를 놓침 | `carry`의 `stopped`에 `Lost grip at carry`를 남긴 뒤 `FINISH` | `failure` 한 행 |
 | 집기 전에 빈 곳을 확인하지 못함 | `SELECT`에서 `stopped`, 시도 0회 | 판정을 요청하지 않아 결과 없음 |
 

@@ -25,6 +25,7 @@
 | R4 | [공통 기록](../../scripts/bin_record.py)에서 `logs/events.jsonl`과 `logs/results.csv`를 쓴다. 판정을 다시 만들어 추가하지 않는다. ID는 매번 다르지만 같은 환경에서 같은 시드의 단계·시각·결과는 같아야 한다. 정지나 예외를 안착 성공으로 표시하지 않는다. 시작한 뒤에 난 예외에는 `episode_id`를 붙인다. | 시드 0 두 번, [기록 통합 검사](../../tests/integration/test_bin_judgement.py) |
 | R4-1 | 집기 전 정지를 입력 오류와 구분한다. 낡거나 잘린 사진으로 멈춘 것도 정지다([전이표](../behavior.md#상태-전이-테이블) 14번). `outcome`은 `stop`, `reason`은 멈춘 까닭으로 돌려주고 종료 코드는 1로 한다. 판정을 요청하지 않으므로 `results.csv`에는 행을 더하지 않고, 출력과 같은 한 줄을 에피소드 폴더의 `summary.json`에 남긴다. | [시드 103의 정지](../../tests/integration/test_defects.py) |
 | R4-2 | 그림을 그릴 수 없을 때처럼 판정에 이르지 못한 오류는 `Episode error:` 한 줄과 종료 코드 2로 끝낸다. 에피소드가 시작했으면 그 폴더를 다음 줄에 적는다. 긴 추적 기록을 내지 않는다. | [화면이 없는 Linux](../../tests/integration/test_launcher.py) |
+| R4-3 | 동작이 오류 없이 끝났어도 판정기가 실패로 판정하면 동작 실패와 똑같이 끝낸다. `outcome`은 `failure`, `reason`은 판정기가 적은 까닭이고 종료 코드는 1이다. 판정기의 답이 `indeterminate`면 R4-2를 따른다. | [판정기만 찾은 실패](../../tests/integration/test_launcher.py) |
 | R5 | `--record`는 영상·경로 재현에 쓸 같은 에피소드의 모델과 단계별 실제 자세를 저장한다. 기록과 제어를 분리한다. | [다시 읽은 모델에서 자세 복원](../../tests/integration/test_launcher.py) |
 
 ## 설정값
@@ -59,4 +60,5 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 | R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료나 `summary.json` 저장, CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. 집기 전에 멈춘 에피소드도 같습니다. |
 | R4-1 | [`_execute`의 `StartError`](../../scripts/multi_bin.py) → `main` → `cli` | 세 곳이 모두 찬 시드 103이 `"outcome": "stop"`과 종료 코드 1로 끝나고 `results.csv`를 만들지 않습니다. `summary.json`은 출력과 같습니다. |
 | R4-2 | [`cli`](../../src/robo_cleaner/run.py)의 마지막 예외 처리 | `DISPLAY`와 `MUJOCO_GL`이 없으면 `FatalError`를 한 줄로 알리고 2로 끝납니다. 고치기 전에는 판정된 실패와 같은 1이었습니다. |
+| R4-3 | [`_execute`의 마지막 판정](../../scripts/multi_bin.py) → `main` → `cli` | 판정기의 표본에만 아래 상자의 낙하와 영역 이탈을 넣고, 시간 제한은 판정기에서만 1초로 줄였습니다. 세 경우 모두 `"outcome": "failure"`와 종료 코드 1로 끝나고 `summary.json`이 남습니다. 고치기 전에는 `Episode error`와 2였습니다. |
 | R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. |

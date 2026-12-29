@@ -508,6 +508,9 @@ def _execute(
             raise
         if trace:
             decision = trace.finish(model, data)
+            if decision and decision["outcome"] == "failure":
+                # The motion saw nothing wrong. It still ends like any failed move.
+                raise MotionError(decision["reason"])
             if not decision or decision["outcome"] != "success":
                 reason = decision["reason"] if decision else "judge_unavailable"
                 return model, data, {"unconfirmed": reason}
