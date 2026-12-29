@@ -36,15 +36,6 @@ class Layout:
     def occupied(self):
         return tuple(self.stored)
 
-    def nearest_empty(self):
-        """The bin that the rules ask for, judged by the true positions."""
-        free = [number for number in self.bins if number not in self.stored]
-        return min(
-            free,
-            key=lambda i: (np.hypot(*np.subtract(self.bins[i], self.tower)[:2]), i),
-            default=None,
-        )
-
 
 def _corners(x, y, heading, half):
     c, s = np.cos(heading), np.sin(heading)
