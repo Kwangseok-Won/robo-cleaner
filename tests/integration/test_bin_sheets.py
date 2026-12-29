@@ -124,3 +124,20 @@ def test_two_runs_cannot_take_the_same_name(tmp_path, monkeypatch, capsys, modul
     monkeypatch.setattr(sys, "argv", words)
     bins.main()
     assert codes == [2] and "FLOORS" in Path("shared.svg").read_text(encoding="utf-8")
+
+
+def test_a_full_disk_leaves_no_half_sheet(tmp_path, monkeypatch, capsys, modules):
+    bins, _ = modules
+    monkeypatch.chdir(tmp_path)
+
+    def full(path, tag):
+        path.write_text("<svg", encoding="utf-8")
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(bins, "marker_sheet", full)
+    words = ["multi_bin.py", "--sheet", "a.svg", "--floor-sheet", "b.svg"]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        bins.main()
+    assert stop.value.code == 2 and "No space left" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())

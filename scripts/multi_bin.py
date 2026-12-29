@@ -556,14 +556,14 @@ def main():
                     raise ValueError(f"{path} does not end in .svg")
                 path.touch(exist_ok=False)  # so that no other run takes the same name
                 own.append(path)
+            if args.sheet:
+                marker_sheet(args.sheet, args.tag)
+            if args.floor_sheet:
+                floor_sheet(args.floor_sheet)
         except (OSError, ValueError) as exc:
-            for path in own:
+            for path in own:  # half a sheet is of no use, and its name is free again
                 path.unlink()
             parser.error(str(exc))
-        if args.sheet:
-            marker_sheet(args.sheet, args.tag)
-        if args.floor_sheet:
-            floor_sheet(args.floor_sheet)
         return
     try:
         _, _, r = run(
