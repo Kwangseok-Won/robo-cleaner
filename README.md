@@ -16,8 +16,9 @@
 
 **필요한 것**
 
-- Windows 11이나 Linux. v1.0은 Linux에서 시험했습니다. Windows에서는 11일차의 코드까지 확인했습니다.
-- [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.15와 나머지 패키지는 uv가 [정해진 버전](docs/env.md)으로 받습니다.
+- Windows 11이나 Linux. Windows에서는 v1.0을 아직 시험하지 않았습니다.
+- [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). uv는 먼저 최신으로 올립니다. 오래된 uv는 Python 3.15의 시험판을 받습니다. Python과 [나머지 패키지](docs/env.md)는 uv가 받습니다.
+- 화면이 없는 Ubuntu라면 그림을 그릴 라이브러리. `sudo apt update && sudo apt install libegl1 libgl1`로 설치합니다.
 - 디스크 1GB쯤.
 
 **설치** · 저장소를 받고, 폴더로 들어가 설치한 뒤 버전을 확인합니다.
@@ -31,7 +32,7 @@ uv run --locked python -c "import mujoco, numpy; print(mujoco.__version__, numpy
 
 마지막 줄에 `4.1.0 2.5.5`가 나오면 됩니다.
 
-**실행** · 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다.
+**실행** · 화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
 
 ```bash
 uv run --locked python src/run.py --seed 200 --condition layout
@@ -44,6 +45,12 @@ uv run --locked python src/run.py --seed 200 --condition layout
 ```
 
 `outcome`이 `success`면 위 상자를 7번 수납장에 놓았고 [요구사항](docs/requirements.md#빈-수납장-선택)을 지킨 것입니다. 단계별 시각은 `logs/run_200.csv`에, 사진은 `results/runs/`에 남습니다. 앞에 나오는 `WARNING: Attaching a spec with an empty prefix …`는 신경 쓰지 않아도 됩니다.
+
+**설치 시험에서 고친 것** · 새 폴더에서 이 순서만 따라 해 보고 고쳤습니다. 만들지 않은 사람이 해 보는 시험은 남아 있습니다.
+
+- 새 Ubuntu에서 실행이 끊겨 그림 라이브러리 두 개를 필요한 것에 더했습니다.
+- uv 0.11이 Python 3.15.0b4를 받아 uv를 먼저 올리도록 했습니다.
+- 그림을 그리지 못할 때 나오던 긴 오류를 한 줄로 줄이고 [대응 표](docs/runbook.md#실행이-안-될-때)에 넣었습니다.
 
 **더 읽을 것** · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
 
