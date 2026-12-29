@@ -78,7 +78,7 @@ uv run --locked python scripts/eval30.py --seeds 312 320 --out results/ops/clean
 uv run --locked python scripts/draw_ops.py docs/demo/day16/figure.json results/ops/ops_day16.svg --tables results/ops
 ```
 
-셋째 줄은 마지막 사진이 흐려서 종료 코드 1로 끝납니다. 정상입니다. 넷째 줄 다음에 `watch_pictures.py`를 다시 실행하면 0으로 끝납니다.
+셋째 줄은 마지막 사진이 흐려서 종료 코드 3으로 끝납니다. 정상입니다. 넷째 줄 다음에 `watch_pictures.py`를 다시 실행하면 0으로 끝납니다.
 
 ## 이 결과만으로 알 수 없는 것
 

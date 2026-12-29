@@ -6,9 +6,10 @@ the lens softens them in one part of the picture, whatever lies there. Tiles div
 picture, columns A to H and rows 1 to 6. The first twelve pictures give the usual
 sharpness of every tile.
 
-BLURRED: two tiles side by side are soft, so it is the lens. A single soft tile is only
+BLURRED: two tiles side by side are soft, so it is the lens. Single soft tiles are only
 named, because a box may cover the print there or a marker may be dirty. The last
-picture decides the exit status: 1 for BLURRED, 2 when it cannot be judged, else 0.
+picture decides the exit status: 3 for BLURRED, 0 when it is sharp enough. Any other
+status says nothing about the lens. Python itself ends with 1 after an error.
 docs/ops_report.md shows an example.
 
 Usage (from the repository root):
@@ -20,7 +21,7 @@ import argparse
 import csv
 import json
 import sys
-import traceback
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -67,10 +68,11 @@ def seed_of(folder):
 def load(folder):
     """What the table needs of an episode. None when it ended before a photograph.
 
-    The name and the photograph come from the folder, so a record that points elsewhere
-    cannot mix two episodes.
+    The photograph is that of the folder, whatever the record says.
     """
     record = json.loads((folder / "episode.json").read_text(encoding="utf-8"))
+    if record["episode_id"] != folder.name:
+        raise ValueError("the record is that of another episode")
     if record["photos"]["top"] is None:
         return None
     row = {"started_at": record["started_at"], "status": record["status"]}
@@ -88,36 +90,31 @@ def load(folder):
 
 
 def episodes(root):
-    """The episodes to compare, the oldest one first, and what is missing at the end.
+    """All episodes with a photograph, the oldest one first, and folders without a date.
 
-    One folder that somebody damaged must not hide the others, so it is only named. But
-    an older picture must not speak for the newest episode either.
+    A photograph that is lost or from another camera keeps its number, and the row says
+    why it is not compared. Otherwise the numbers of --usual would mean other pictures.
+    The date of a folder counts as missing when its record is damaged, lost or that of
+    another episode, or when two episodes began at the same time.
     """
-    rows, damaged = [], []
-    for folder in sorted(path.parent for path in root.glob("*/episode.json")):
+    rows, undated = [], []
+    found = [*root.glob("*/episode.json"), *root.glob(f"*/{PHOTO}")]
+    for folder in sorted({path.parent for path in found}):
+        if folder.name.startswith("legacy-"):  # moved away by scripts/multi_bin.py
+            continue
         try:
             rows.append(load(folder))
         except BROKEN as fault:
             print(f"Left out {folder}: {fault!r}", file=sys.stderr)
-            damaged.append(folder.name)
+            undated.append(folder)
     rows = sorted(filter(None, rows), key=lambda row: row["time"])
+    times = Counter(row["time"] for row in rows)
+    undated += [root / row["episode_id"] for row in rows if times[row["time"]] > 1]
     size = next((row["size"] for row in reversed(rows) if row["size"]), None)
-    good = []
     for row in rows:
-        if row["size"] and row["size"] == size:
-            good.append(row)
-        else:  # lost, or from another camera
-            why = "other size" if row["size"] else f"no {PHOTO}"
-            print(f"Left out {root / row['episode_id']}: {why}", file=sys.stderr)
-    newest = [row["episode_id"] for row in rows[-1:]]
-    try:
-        latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
-        if latest["photos"]["top"] is not None:
-            newest.append(str(latest["episode_id"]))
-    except BROKEN:
-        newest += damaged  # any of them may be the newest
-    names = {row["episode_id"] for row in good}
-    return good, [name for name in newest if name not in names]
+        lost = f"no {PHOTO}" if row["size"] is None else "other size"
+        row["lost"] = "" if row["size"] == size else lost
+    return rows, undated
 
 
 def compare(values, usual):
@@ -149,7 +146,7 @@ def describe(records, shares):
     for record, share in zip(records, shares.reshape(len(shares), -1), strict=True):
         both = share[pairs].max(axis=1)  # the sharper one of the two, or NaN
         pair, tile = np.nanargmin(both), np.nanargmin(share)
-        state = "one tile" if share[tile] < LOW else ""
+        state = "soft" if share[tile] < LOW else ""
         line = {
             "episode_id": record["episode_id"],
             "seed": record["seed"],
@@ -177,18 +174,28 @@ def pixels(names):
     return f"{names} (x {x[0]} to {x[1]}, y {y[0]} to {y[1]})"
 
 
-def report(lines, shares):
+def soft(line, tiles):
+    """All tiles below the limit. They are not side by side unless it is BLURRED."""
+    return [name for name in tiles if line[name] and float(line[name]) < LOW]
+
+
+def report(rows, lines, shares, tiles):
     print("  #  started           seed  episode   status  softest pair")
-    for number, line in enumerate(lines, 1):
-        state = line["state"]
-        if state == "one tile":
-            state = f"{line['tile']} {float(line['tile_share']):.1%}"
-        print(
-            f"{number:3}  {line['started_at'][:16]} {line['seed'] or '-':>5}"
-            f"  {line['episode_id'][:8]}  {line['status']:6}"
-            f"  {line['pair']} {float(line['pair_share']):6.1%}"
-            f"  {state:7}  {line['reason']}".rstrip()
+    left = iter(lines)
+    for number, row in enumerate(rows, 1):
+        start = (
+            f"{number:3}  {row['started_at'][:16]} {row['seed'] or '-':>5}"
+            f"  {row['episode_id'][:8]}  {row['status']:6}"
         )
+        if row["lost"]:
+            print(f"{start}  {row['lost']:12}  {'':7}  {row['reason']}".rstrip())
+            continue
+        line = next(left)
+        state = line["state"]
+        if state == "soft":
+            state = " ".join(f"{t} {float(line[t]):.1%}" for t in soft(line, tiles))
+        pair = f"{line['pair']} {float(line['pair_share']):6.1%}"
+        print(f"{start}  {pair}  {state:7}  {line['reason']}".rstrip())
     low = [line["state"] == "BLURRED" for line in lines]
     if any(low):
         print(f"\nMedian of the {sum(low)} blurred pictures. A dot has no print:")
@@ -217,21 +224,29 @@ def main():
         out = args.out and place(args.out, LOGS, RUNS, args.runs)
     except ValueError as fault:
         parser.error(f"--out: {fault}")
-    (records, missed), (first, last) = episodes(args.runs), args.usual
-    if not 1 <= first <= last <= len(records) or last - first + 1 == len(records):
+    (rows, undated), (first, last) = episodes(args.runs), args.usual
+    records = [row for row in rows if not row["lost"]]
+    if not 1 <= first <= last <= len(rows) or last - first + 1 >= len(records):
         parser.error(
             f"--usual {first} {last} needs these pictures and at least one more."
             f" There are {len(records)} in {args.runs}"
         )
+    for number, row in enumerate(rows[first - 1 : last], first):
+        if row["lost"]:
+            parser.error(
+                f"Number {number} of the usual pictures is missing, {row['lost']} in"
+                f" {args.runs / row['episode_id']}. Choose others with --usual"
+            )
     values = np.array([record["sharpness"] for record in records])
-    usual = values[first - 1 : last]
+    start = sum(not row["lost"] for row in rows[: first - 1])
+    usual = values[start : start + last - first + 1]
     shares = compare(values, usual)
     pairs = neighbours(*shares.shape[1:])
     if np.isnan(shares[0].flat[pairs].max(axis=1)).all():
         dull = first + int((usual >= WATCH["print_min"]).sum(axis=(1, 2)).argmin())
         parser.error(
             f"No two tiles side by side show a print in all pictures {first} to {last}."
-            f" Look at number {dull}, {args.runs / records[dull - 1]['episode_id']},"
+            f" Look at number {dull}, {args.runs / rows[dull - 1]['episode_id']},"
             " and choose others with --usual"
         )
     lines = describe(records, shares)
@@ -244,24 +259,28 @@ def main():
         except OSError as fault:  # it is there already, or the disk is full
             parser.error(f"--out: {fault}")
         print(f"Wrote {args.out}")
-    report(lines, shares)
-    if missed:
-        where = ", ".join(str(args.runs / name) for name in missed)
-        parser.exit(2, f"The newest episode could not be judged. Look at {where}\n")
-    end, picture = lines[-1], args.runs / records[-1]["episode_id"] / PHOTO
+    tiles = [name for name in lines[0] if name[1:].isdecimal()]
+    report(rows, lines, shares, tiles)
+    if undated:
+        where = ", ".join(map(str, undated))
+        parser.exit(
+            2,
+            "The newest episode could not be judged, because nobody knows the date of"
+            f" {where}. Move it away and look at the usual pictures again\n",
+        )
+    end, picture = lines[-1], args.runs / rows[-1]["episode_id"] / PHOTO
+    if why := rows[-1]["lost"]:
+        parser.exit(2, f"The newest episode could not be judged, {why}: {picture}\n")
     if end["state"] == "BLURRED":
         parser.exit(
-            1,
+            3,
             f"BLURRED: the last picture at {pixels(end['pair'])} of {picture}."
             " Wipe the lens and run the same seed again.\n",
         )
     if end["state"]:
-        print(f"One soft tile in the last picture: {pixels(end['tile'])} of {picture}")
+        where = ", ".join(pixels(name) for name in soft(end, tiles))
+        print(f"Soft tiles in the last picture: {where} of {picture}")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-        sys.exit(2)  # Python would end with 1, which is the alarm
+    main()
