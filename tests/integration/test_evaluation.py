@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from functools import partial
 from itertools import combinations
 from pathlib import Path
 
@@ -321,26 +322,62 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
 
     def write(*events):
         with log.open("a", encoding="utf-8") as stream:
-            for episode, stage in events:
-                line = json.dumps({"episode_id": episode, "stage": stage})
-                stream.write(line + "\n")
+            for event in events:
+                if isinstance(event, tuple):
+                    event = dict(
+                        zip(("episode_id", "seq", "stage"), event, strict=True)
+                    )
+                    event = json.dumps(event)
+                stream.write(event + "\n")
 
-    write(("a", "carry"))  # the same episode_id would be a leftover of an older run
-    with log.open("a", encoding="utf-8") as stream:
-        stream.write("\nnot JSON\n")
+    write(("a", 1, "carry"), "", "not JSON")
     start = table.log_end()
-    write(("a", "close"), ("b", "SELECT"), ("a", "FINISH"), ("b", "unfold"))
+    write(("a", 1, "close"), ("b", 1, "SELECT"), '{"episode_id": "b", "se')
+    write(("a", 2, "FINISH"), ("b", 2, "unfold"), ("c", 1, "SELECT"), ("c", 3, "lift"))
     own = table.own_events("a", start)
     assert [event["stage"] for event in own] == ["close", "FINISH"]
     assert table.broke_off({"outcome": "failure"}, own) == "close"
     assert table.broke_off({"outcome": "error"}, own) == "FINISH"
-    with pytest.raises(RuntimeError, match="No event for episode c"):
-        table.own_events("c", start)
+    for lost in ("c", "d"):  # one of its lines is gone, or all of them
+        with pytest.raises(RuntimeError, match=f"Events of episode {lost} are missing"):
+            table.own_events(lost, start)
+
+
+@render
+def test_another_run_at_the_same_time_does_not_get_into_the_row(
+    tmp_path, monkeypatch, modules
+):
+    """Seed 103 stops while the table still waits for the verdict of seed 100."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    play = run.main
+
+    def disturbed_run(seed, fault=False, **options):
+        verdict = play(seed, **options)
+        assert play(103, condition="layout")["outcome"] == "stop"
+        if fault:
+            raise RuntimeError("missing_samples")
+        return verdict
+
+    monkeypatch.setattr(run, "main", disturbed_run)
+    row = table.evaluate(100, "layout")
+    assert (row["outcome"], row["all"], row["attempts"]) == ("success", 1, 1)
+    assert (
+        row["center_error_mm"]
+        and row["episode_id"]
+        != json.loads(Path("results/runs/latest.json").read_text())["episode_id"]
+    )
+
+    # Without a verdict nobody can tell which of the two episodes was this one.
+    monkeypatch.setattr(run, "main", partial(disturbed_run, fault=True))
+    with pytest.raises(RuntimeError, match="missing_samples"):
+        table.evaluate(100, "layout")
 
 
 def test_a_full_disk_leaves_the_last_whole_table(tmp_path, monkeypatch, modules):
     _, table = modules
-    path = tmp_path / "table.csv"
+    path, other = tmp_path / "table.csv", tmp_path / "table.csv.tmp"
+    other.write_text("somebody else is writing here", encoding="utf-8")
     rows = [{"seed": 200}, {"seed": 201}]
     table.save(path, rows)
     whole = path.read_text(encoding="utf-8")
@@ -358,21 +395,37 @@ def test_a_full_disk_leaves_the_last_whole_table(tmp_path, monkeypatch, modules)
     assert path.read_text(encoding="utf-8") == whole
     table.save(path, [*rows, {"seed": 202}])
     assert path.read_text(encoding="utf-8") == whole + "202\n"
-    assert list(tmp_path.iterdir()) == [path]
+    assert sorted(tmp_path.iterdir()) == [path, other]
+    assert other.read_text(encoding="utf-8") == "somebody else is writing here"
 
 
-def test_a_folder_is_refused_before_the_first_episode(
-    tmp_path, monkeypatch, capsys, modules
+@pytest.mark.parametrize("protected", [False, True])
+def test_an_output_that_cannot_be_written_is_refused_before_the_first_episode(
+    tmp_path, monkeypatch, capsys, modules, protected
 ):
     _, table = modules
     monkeypatch.chdir(tmp_path)
-    Path("tables").mkdir()
-    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "tables"])
+    out = Path("table.csv")
+    if protected:
+        out.write_text("the reference", encoding="utf-8")
+        out.chmod(0o444)
+        use = Path.open
+
+        def refuse(self, mode="r", *args, **options):  # also when root runs the test
+            if self == out and mode != "r":
+                raise PermissionError(13, "Permission denied")
+            return use(self, mode, *args, **options)
+
+        monkeypatch.setattr(Path, "open", refuse)
+    else:
+        out.mkdir()
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "table.csv"])
     monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
     with pytest.raises(SystemExit) as stop:
         table.main()
-    assert stop.value.code == 2 and "--out is a folder" in capsys.readouterr().err
-    assert [path.name for path in tmp_path.iterdir()] == ["tables"]
+    assert stop.value.code == 2 and "--out: " in capsys.readouterr().err
+    assert list(Path().iterdir()) == [out]
+    assert out.is_dir() or out.read_text(encoding="utf-8") == "the reference"
 
 
 @render
@@ -390,6 +443,6 @@ def test_the_table_tells_where_an_episode_broke_off(
     """With an arm that sits 2 mm too low, see docs/pilot.md."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
-    row = table.evaluate(seed, "layout", ("low", 0.002))
+    row = table.evaluate(seed, "layout", ("height", -0.002))
     assert (row["outcome"], row["reason"]) == ("failure", reason)
     assert (row["stage"], row["attempts"]) == (stage, attempts)
