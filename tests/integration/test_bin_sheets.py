@@ -1,0 +1,72 @@
+"""docs/setup.md: the prints for the bins have the size that the camera code expects."""
+
+import re
+
+import cv2
+import numpy as np
+import pytest
+
+from robo_cleaner.config import ROOT
+
+SCALE = 8  # pixels of the drawn page per millimetre
+
+
+@pytest.fixture(scope="module")
+def modules():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ROOT / "scripts"))
+        import find_blocks
+        import multi_bin
+    return multi_bin, find_blocks
+
+
+def draw(path):
+    """Paint the black squares of a sheet. They are the only filled paths."""
+    page = np.full((297 * SCALE, 210 * SCALE, 3), 255, np.uint8)
+    groups = re.findall(
+        r'<g transform="translate\(([\d.]+) ([\d.]+)\)">(.*?)</g>',
+        path.read_text(encoding="utf-8").replace("\n", ""),
+    )
+    for x, y, body in groups:
+        way = re.search(r"scale\(([\d.]+)\) translate\((-[\d.]+) (-[\d.]+)\)", body)
+        zoom, dx, dy = map(float, way.groups()) if way else (1.0, 0.0, 0.0)
+        for a, b, side in re.findall(r"M(-?[\d.]+) (-?[\d.]+)h([\d.]+)v[\d.]+h-", body):
+            corner = np.array([float(a) + dx, float(b) + dy]) * zoom + (
+                float(x),
+                float(y),
+            )
+            first, last = (
+                np.rint(SCALE * (corner + step)).astype(int)
+                for step in (0, float(side) * zoom)
+            )
+            page[first[1] : last[1], first[0] : last[0]] = 0
+    return page
+
+
+@pytest.mark.parametrize("tag", ["apriltag", "4x4"])
+def test_every_printed_marker_has_its_number_and_size(tmp_path, modules, tag):
+    bins, blocks = modules
+    bins.marker_sheet(tmp_path / "markers.svg", tag)
+    page = draw(tmp_path / "markers.svg")
+    small = cv2.resize(page, None, None, 0.5, 0.5, cv2.INTER_AREA)
+    found = blocks.find_markers(small, blocks.TAGS[tag], unique=True)
+    assert set(found) == {*bins.pick.DESK_TAGS, bins.pick.BOX, *bins.BIN_IDS}
+    for number, corners in found.items():
+        side = np.linalg.norm(corners - np.roll(corners, 1, axis=0), axis=1).mean()
+        expected = bins.pick.TASK[
+            "marker_m" if number in bins.pick.DESK_TAGS else "box_marker_m"
+        ]
+        assert abs(side / (SCALE / 2) - 1000 * expected) < 0.3, number
+
+
+def test_the_printed_floors_repeat_the_pattern_of_the_scene(tmp_path, modules):
+    bins, _ = modules
+    bins.floor_sheet(tmp_path / "floors.svg")
+    page = draw(tmp_path / "floors.svg")[..., 0]
+    centers, bright = bins.grid()
+    for x, y in ((57, 78), (153, 78), (57, 190)):
+        spots = np.rint(SCALE * (1000 * centers * (1, -1) + (x, y))).astype(int)
+        np.testing.assert_array_equal(page[spots[:, 1], spots[:, 0]] == 255, bright)
+    cell = 1000 * bins.TASK["cell_m"]
+    black = (page == 0).sum() / SCALE**2
+    assert black == pytest.approx(3 * (~bright).sum() * cell**2, rel=1e-3)

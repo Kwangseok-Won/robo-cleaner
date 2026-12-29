@@ -41,6 +41,53 @@ def grid(n=TASK["grid_cells"]):
     return (cells - (n - 1) / 2) * TASK["cell_m"], cells.sum(axis=1) % 2 == 1
 
 
+def marker_sheet(path, tag):
+    """Desk markers, the marker of the box and one small marker for every rim."""
+    rims = dict.fromkeys(BIN_IDS, "BIN RIM")
+    pick.sheet(path, tag, stack=True, extra_faces=rims)
+
+
+def floor_sheet(path):
+    """The floor patterns of three bins, A4. The arrow says which side is +x."""
+    centers, bright = grid()
+    cell = 1000 * TASK["cell_m"]
+    half = cell * TASK["grid_cells"] / 2
+    corners = 1000 * centers[~bright] * (1, -1) - cell / 2  # y points down in an SVG
+    ink = "".join(f"M{x:g} {y:g}h{cell:g}v{cell:g}h-{cell:g}z" for x, y in corners)
+    lines = [
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" '
+            'viewBox="0 0 210 297" font-family="sans-serif">'
+        ),
+        '<rect width="210" height="297" fill="white"/>',
+        '<text x="12" y="14" font-size="5">SO-101  /  BIN FLOORS  /  A4 at 100%</text>',
+    ]
+    for number, x, y in zip(BIN_IDS, (57, 153, 57), (78, 78, 190), strict=True):
+        lines += [
+            f'<g transform="translate({x} {y})">',
+            (
+                f'<text y="{-half - 4:g}" text-anchor="middle" font-size="4">'
+                f"BIN {number}   /   {2 * half:g} mm</text>"
+            ),
+            f'<path d="{ink}"/>',
+            (
+                f'<rect x="{-half:g}" y="{-half:g}" width="{2 * half:g}" '
+                f'height="{2 * half:g}" fill="none" stroke="#aaa" stroke-width="0.15"/>'
+            ),
+            (
+                f'<path d="M-8 {half + 5:g}h14m-3 -2l3 2l-3 2" fill="none" '
+                'stroke="black" stroke-width="0.5"/>'
+            ),
+            f'<text x="9" y="{half + 6.5:g}" font-size="4">+x</text></g>',
+        ]
+    lines += [
+        '<path stroke="black" stroke-width="0.3" d="M25 275h50M25 273v4M75 273v4"/>',
+        '<text x="80" y="276" font-size="4">50 mm    /    Check before cutting</text>',
+        "</svg>",
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def decorate(spec, body, tag, number):
     """A rigid exterior tab supports a small tag. The floor has no identity."""
     thickness = TASK["tab_thickness_m"]
@@ -489,7 +536,19 @@ def main():
     parser.add_argument(
         "--out", type=Path, help="Save episode photos, episode.json and latest.json"
     )
+    parser.add_argument(
+        "--sheet", type=Path, help="Write the markers as A4 SVG instead of running"
+    )
+    parser.add_argument(
+        "--floor-sheet", type=Path, help="Write the floor patterns as A4 SVG"
+    )
     args = parser.parse_args()
+    if args.sheet or args.floor_sheet:
+        if args.sheet:
+            marker_sheet(args.sheet, args.tag)
+        if args.floor_sheet:
+            floor_sheet(args.floor_sheet)
+        return
     try:
         _, _, r = run(
             args.tag,
