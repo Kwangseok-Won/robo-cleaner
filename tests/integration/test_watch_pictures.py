@@ -266,6 +266,33 @@ def test_an_older_picture_does_not_speak_for_the_newest_episode(
     assert not lost or str(tmp_path / ids[5]) in printed.err.splitlines()[-1]
 
 
+@pytest.mark.parametrize(("start", "expected"), [("06", 2), ("04", 0)])
+def test_a_newest_episode_that_was_moved_away_is_missed(
+    tmp_path, monkeypatch, capsys, modules, start, expected
+):
+    """latest.json still tells of it. An older note says nothing."""
+    _, module, _ = modules
+    rng = np.random.default_rng(17)
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(6)]
+    note = json.loads((tmp_path / ids[5] / "episode.json").read_text())
+    note |= {"episode_id": "moved", "started_at": f"2026-01-01T{start}:30:00+00:00"}
+    (tmp_path / "latest.json").write_text(json.dumps(note))
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == expected
+    assert (f"{tmp_path / 'moved'} is gone" in printed.err) == (expected == 2)
+
+
+def test_without_any_picture_nothing_is_compared(
+    tmp_path, monkeypatch, capsys, modules
+):
+    _, module, _ = modules
+    rng = np.random.default_rng(18)
+    for number in range(5):
+        (tmp_path / store(tmp_path, number, photograph(rng)) / "top.png").unlink()
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 2 and "There are 0 in" in printed.err
+
+
 def test_no_other_picture_takes_the_place_of_a_lost_usual_one(
     tmp_path, monkeypatch, capsys, modules
 ):
