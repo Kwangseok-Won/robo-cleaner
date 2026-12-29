@@ -112,7 +112,8 @@ def draw_lines(pictures, tiles, worst, words, top, step):
     ]
     right, y = LEFT + len(pictures) * step + 6, height(words["alarm"])
     parts.append(rule(LEFT, y, right - 6, y, ALARM, "3 4"))
-    fixed, own = {"rest_name": height(1), "alarm_name": y}, points[-1][1]
+    rest, own = height(1), points[-1][1]
+    fixed = {"rest_name": rest, "alarm_name": max(y, rest + APART)}
     beside = (at + side for at in fixed.values() for side in (-APART, APART))
     free = [  # places for the third name, which may leave its line
         place

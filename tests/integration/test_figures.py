@@ -249,6 +249,7 @@ def test_an_alarm_at_another_limit_is_not_drawn(tmp_path):
             for last in ("0.700", "0.720", "0.680", "1.000", "0.527", "1.300")
         ),
         *((last, 0.85) for last in ("0.900", "0.925", "0.850")),  # no room in between
+        *((last, 0.99) for last in ("0.527", "0.990", "0.950", "1.050")),
     ],
 )
 def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last, alarm):
@@ -270,8 +271,8 @@ def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last, alar
         for name in ("다른 칸", "알림 70%", "D2칸")
     ]
     rest, alarm, own = places
-    apart = 130 * (1 - words["words"]["alarm"])
-    assert alarm - rest == pytest.approx(apart, abs=0.1)  # both stay at their lines
+    lines = 130 * (1 - words["words"]["alarm"])  # both names stay at them, if possible
+    assert alarm - rest == pytest.approx(max(lines, 14), abs=0.1)
     assert min(abs(own - rest), abs(own - alarm)) >= 13, places
 
 
