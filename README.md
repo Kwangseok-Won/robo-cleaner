@@ -64,7 +64,7 @@ uv run --locked robo-cleaner --seed 0
 
 시드 0은 6번을 채웁니다. [실행기](docs/integration.md#시드로-한-에피소드-실행하기)가 사진에서 목적지를 고르고 `logs/run_0.csv`에 15개 단계를 남깁니다. `--record`를 붙이면 모델과 자세도 저장합니다.
 
-**[8번 안착과 운반 실패 비교하기](docs/review.md#8번-안착과-운반-실패-비교하기)** · 같은 5.350초에 한쪽은 집게의 두 턱이 모두 상자에 닿았고, 다른 쪽은 한 턱만 닿아 멈췄습니다. [MuJoCo WASM 화면](docs/img/compare_grip.png)과 [RViz 2 최종 화면](docs/img/compare_rviz.png)에서 같은 두 에피소드를 확인할 수 있습니다.
+**[8번 안착과 운반 실패 비교하기](docs/review.md#8번-안착과-운반-실패-비교하기)** · 같은 5.350초에 한쪽은 집게의 두 턱이 모두 상자에 닿았고, 다른 쪽은 한 턱만 닿아 멈췄습니다. 언제 갈렸는지는 [시간 그래프](docs/img/compare_chart.png)에서 한눈에 보입니다. [MuJoCo WASM 화면](docs/img/compare_grip.png)과 [RViz 2 최종 화면](docs/img/compare_rviz.png)에서 같은 두 에피소드를 확인할 수 있습니다.
 
 **첫 설치는 Galaxy S8+ 한 대입니다.** 상판 위 650mm에서 수직으로 내려다봅니다. [설치 도면과 점검표](static/sensor_installation.pdf) · [인쇄용 마커와 바닥 격자](static/bin_markers.pdf)
 
