@@ -5,6 +5,7 @@ import csv
 import json
 import random
 import sys
+from contextlib import contextmanager
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -59,6 +60,17 @@ def _summarize(directory, result):
     )
 
 
+@contextmanager
+def _named(begun):
+    """An exception tells which episode it ended, if one had begun."""
+    try:
+        yield
+    except Exception as fault:
+        if begun:
+            fault.episode_id = begun[0]
+        raise
+
+
 def _publish(seed, trace):
     """Preserve the per-episode file before atomically updating the seed shortcut."""
     name = f"run_{seed}.csv"
@@ -83,6 +95,7 @@ def main(
     """Choose the fixture only. All bin decisions come from the current image.
 
     error: a name of scripts/bin_errors.py and its size, to see what it does.
+    An exception has the attribute episode_id when an episode had begun.
     """
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
@@ -90,8 +103,13 @@ def main(
         raise ValueError(f"Expected a condition from {CONDITIONS}")
     occupied, arrange, spoil = _fixture(seed, condition, error)
     bins, replay = _experiment()
-    frames = []
+    frames, begun = [], []
     summary = model = None
+
+    def begin(photos, **options):
+        trace = bins.BinRecord(photos, **options)
+        begun.append(trace.episode_id)
+        return trace
 
     def sample(stage, active, data):
         nonlocal model
@@ -125,27 +143,29 @@ def main(
     case = {"seed": seed, "condition": condition}
     if error is not None:
         case["error"] = "{} {:g}".format(*error)
-    try:
-        _, _, metrics = bins.run(
-            tower=True,
-            occupied=occupied,
-            out=RUNS,
-            log=True,
-            sample=sample if record else None,
-            save_artifacts=save_artifacts,
-            arrange=arrange,
-            spoil=spoil,
-        )
-    except bins.StartError, bins.MotionError:
-        # A stop and a failed move are finished episodes with a stored summary.
+    with _named(begun):
+        try:
+            _, _, metrics = bins.run(
+                tower=True,
+                occupied=occupied,
+                out=RUNS,
+                log=True,
+                sample=sample if record else None,
+                record_factory=begin,
+                save_artifacts=save_artifacts,
+                arrange=arrange,
+                spoil=spoil,
+            )
+        except bins.StartError, bins.MotionError:
+            # A stop and a failed move are finished episodes with a stored summary.
+            if summary is None:
+                raise
+        else:
+            if "unconfirmed" in metrics:
+                raise RuntimeError(metrics["unconfirmed"])
         if summary is None:
-            raise
-    else:
-        if "unconfirmed" in metrics:
-            raise RuntimeError(metrics["unconfirmed"])
-    if summary is None:
-        raise RuntimeError("Missing finish decision")
-    return summary
+            raise RuntimeError("Missing finish decision")
+        return summary
 
 
 def cli() -> int:

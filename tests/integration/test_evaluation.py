@@ -274,15 +274,14 @@ def test_an_episode_that_breaks_off_does_not_end_the_table(
     """The first of two episodes ends without a verdict that anyone can use."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
-    play = run.main
+    publish = run._publish
 
-    def break_off(seed, **options):
-        verdict = play(seed, **options)
+    def break_off(seed, trace):
         if seed == 100:
             raise RuntimeError("missing_samples")
-        return verdict
+        publish(seed, trace)
 
-    monkeypatch.setattr(run, "main", break_off)
+    monkeypatch.setattr(run, "_publish", break_off)
     monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "101"])
     table.main()
     with Path("results/eval/layout_100_101.csv").open(newline="") as stream:
@@ -291,6 +290,24 @@ def test_an_episode_that_breaks_off_does_not_end_the_table(
     assert broken["stage"] == "FINISH"  # the arm was done
     assert broken["all"] == "0" and broken["settled"] == broken["R-02"] == ""
     assert whole["all"] == "1"
+
+
+@render
+def test_an_episode_without_a_record_is_not_a_result(tmp_path, monkeypatch, modules):
+    """The disk is full for this episode, while another one could store its record."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    run.main(103, condition="layout")
+    write = Path.write_text
+
+    def refuse(self, *args, **options):
+        if self.name in ("pending.json", "summary.json"):
+            raise OSError("The disk is full")
+        return write(self, *args, **options)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    with pytest.raises(OSError, match="The disk is full"):
+        table.evaluate(212, "layout")
 
 
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
@@ -304,16 +321,40 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     with pytest.raises(OSError, match="No renderer"):
         table.evaluate(100, "layout")
 
-    # The first episode decides whether an older table is replaced.
-    Path("older.csv").write_text("the only copy", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "older.csv"])
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "new.csv"])
     with pytest.raises(OSError, match="No renderer"):
         table.main()
-    assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
+    assert not list(tmp_path.iterdir())  # no empty table either
+
+
+@render
+@pytest.mark.parametrize("fault", ["no renderer", "full disk"])
+def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
+    tmp_path, monkeypatch, modules, fault
+):
+    """The episode has begun, but its record or its first event is missing."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    replace = Path.replace
+
+    def refuse(self, target):
+        if Path(target).name == "episode.json":
+            raise OSError("No space left on device")
+        return replace(self, target)
+
+    def no_renderer(*args, **options):
+        raise OSError("No renderer")
+
+    if fault == "full disk":
+        monkeypatch.setattr(Path, "replace", refuse)
+    else:
+        monkeypatch.setattr(mj, "Renderer", no_renderer)
+    with pytest.raises(OSError, match=r"No space left|No renderer"):
+        table.evaluate(103, "layout")
 
 
 def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
-    """Somebody else ran an episode at the same time, and an older line is empty."""
+    """Somebody else runs episodes at the same time, and some lines are broken."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
     log = Path("logs/events.jsonl")
@@ -321,26 +362,29 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     assert table.log_end() == 0
 
     def write(*events):
+        keys = "episode_id", "seq", "stage", "event"
         with log.open("a", encoding="utf-8") as stream:
             for event in events:
                 if isinstance(event, tuple):
-                    event = dict(
-                        zip(("episode_id", "seq", "stage"), event, strict=True)
-                    )
-                    event = json.dumps(event)
+                    event = json.dumps(dict(zip(keys, event, strict=True)))
                 stream.write(event + "\n")
 
-    write(("a", 1, "carry"), "", "not JSON")
+    write(("a", 1, "carry", "started"), "", "not JSON")
     start = table.log_end()
-    write(("a", 1, "close"), ("b", 1, "SELECT"), '{"episode_id": "b", "se')
-    write(("a", 2, "FINISH"), ("b", 2, "unfold"), ("c", 1, "SELECT"), ("c", 3, "lift"))
-    own = table.own_events("a", start)
+    write(("a", 1, "close", "started"), ("b", 1, "SELECT", "stopped"), "null", "[]")
+    write('{"episode_id": "b", "se', ("c", 1, "SELECT", "selected"))
+    write(("a", 2, "FINISH", "judged"), ("c", 3, "lift", "started"))
+    write(("e", 1, "SELECT", "selected"), ("e", 2, "close", "started"))
+    own = table.own_events("a", start, "failure")
     assert [event["stage"] for event in own] == ["close", "FINISH"]
     assert table.broke_off({"outcome": "failure"}, own) == "close"
     assert table.broke_off({"outcome": "error"}, own) == "FINISH"
-    for lost in ("c", "d"):  # one of its lines is gone, or all of them
+    assert len(table.own_events("b", start, "stop")) == 1
+    assert len(table.own_events("e", start, "error")) == 2  # it may end anywhere
+    # One line of c is gone, all of d and the judgement of e.
+    for lost, outcome in (("c", "error"), ("d", "error"), ("e", "success")):
         with pytest.raises(RuntimeError, match=f"Events of episode {lost} are missing"):
-            table.own_events(lost, start)
+            table.own_events(lost, start, outcome)
 
 
 @render
@@ -352,11 +396,11 @@ def test_another_run_at_the_same_time_does_not_get_into_the_row(
     monkeypatch.chdir(tmp_path)
     play = run.main
 
-    def disturbed_run(seed, fault=False, **options):
-        verdict = play(seed, **options)
+    def disturbed_run(seed, begins=True, **options):
+        verdict = play(seed, **options) if begins else None
         assert play(103, condition="layout")["outcome"] == "stop"
-        if fault:
-            raise RuntimeError("missing_samples")
+        if not begins:
+            raise OSError("No renderer")
         return verdict
 
     monkeypatch.setattr(run, "main", disturbed_run)
@@ -368,64 +412,84 @@ def test_another_run_at_the_same_time_does_not_get_into_the_row(
         != json.loads(Path("results/runs/latest.json").read_text())["episode_id"]
     )
 
-    # Without a verdict nobody can tell which of the two episodes was this one.
-    monkeypatch.setattr(run, "main", partial(disturbed_run, fault=True))
-    with pytest.raises(RuntimeError, match="missing_samples"):
+    # Seed 100 does not begin at all, so the only new episode is not this one.
+    monkeypatch.setattr(run, "main", partial(disturbed_run, begins=False))
+    with pytest.raises(OSError, match="No renderer"):
         table.evaluate(100, "layout")
 
 
-def test_a_full_disk_leaves_the_last_whole_table(tmp_path, monkeypatch, modules):
+ROW = {"bin": 6, "outcome": "success", "elapsed_s": 8.3, "reason": ""}
+
+
+def test_a_full_disk_costs_the_newest_line_only(tmp_path, modules):
     _, table = modules
-    path, other = tmp_path / "table.csv", tmp_path / "table.csv.tmp"
-    other.write_text("somebody else is writing here", encoding="utf-8")
-    rows = [{"seed": 200}, {"seed": 201}]
-    table.save(path, rows)
-    whole = path.read_text(encoding="utf-8")
-    assert whole == "seed\n200\n201\n"
+    path = tmp_path / "table.csv"
 
-    class FullDisk(csv.DictWriter):
-        def writerows(self, rows):
-            super().writerows(rows[:1])
-            raise OSError("No space left on device")
+    def rows():
+        yield {"seed": 200} | ROW
+        yield {"seed": 201} | ROW
+        raise OSError("No space left on device")
 
-    with monkeypatch.context() as patch:
-        patch.setattr(csv, "DictWriter", FullDisk)
-        with pytest.raises(OSError, match="No space"):
-            table.save(path, [*rows, {"seed": 202}])
-    assert path.read_text(encoding="utf-8") == whole
-    table.save(path, [*rows, {"seed": 202}])
-    assert path.read_text(encoding="utf-8") == whole + "202\n"
-    assert sorted(tmp_path.iterdir()) == [path, other]
-    assert other.read_text(encoding="utf-8") == "somebody else is writing here"
+    with (
+        pytest.raises(OSError, match="No space"),
+        table.create(path, numbered=False) as stream,
+    ):
+        table.fill(stream, rows())
+    with path.open(encoding="utf-8", newline="") as stream:
+        assert [row["seed"] for row in csv.DictReader(stream)] == ["200", "201"]
 
 
-@pytest.mark.parametrize("protected", [False, True])
-def test_an_output_that_cannot_be_written_is_refused_before_the_first_episode(
-    tmp_path, monkeypatch, capsys, modules, protected
+def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
+    """Not an older one and not the one of a run that started a moment ago."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(table, "report", lambda rows: None)
+    monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
+    folder = Path("results/eval")
+    folder.mkdir(parents=True)
+    (folder / "layout_100_100.csv").write_text("an older table", encoding="utf-8")
+    with table.create(folder / "layout_100_100.csv", numbered=True) as other:
+        assert Path(other.name).name == "layout_100_100_2.csv"
+        monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "100"])
+        table.main()
+    names = [f"layout_100_100{number}.csv" for number in ("", "_2", "_3")]
+    assert sorted(os.listdir(folder)) == names
+    older, others, own = ((folder / name).read_text("utf-8") for name in names)
+    assert (older, others) == ("an older table", "") and own.startswith("seed,bin")
+
+
+@pytest.mark.parametrize("fault", ["a folder", "a table", "a link", "its folder"])
+def test_an_output_that_is_not_new_is_refused_before_the_first_episode(
+    tmp_path, monkeypatch, capsys, modules, fault
 ):
     _, table = modules
     monkeypatch.chdir(tmp_path)
     out = Path("table.csv")
-    if protected:
-        out.write_text("the reference", encoding="utf-8")
-        out.chmod(0o444)
-        use = Path.open
 
-        def refuse(self, mode="r", *args, **options):  # also when root runs the test
-            if self == out and mode != "r":
-                raise PermissionError(13, "Permission denied")
-            return use(self, mode, *args, **options)
+    def refuse(*args, **options):
+        raise PermissionError(13, "Permission denied")
 
-        monkeypatch.setattr(Path, "open", refuse)
-    else:
+    if fault == "a folder":
         out.mkdir()
+    elif fault == "a table":
+        out.write_text("the reference", encoding="utf-8")
+    elif fault == "a link":
+        try:
+            out.symlink_to("nowhere.csv")
+        except OSError:
+            pytest.skip("Links need more rights here")
+    else:  # root may write everywhere, so the refusal of the system is played
+        monkeypatch.setattr(Path, "open", refuse)
+    before = sorted(os.listdir())
     monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "table.csv"])
     monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
     with pytest.raises(SystemExit) as stop:
         table.main()
+    monkeypatch.undo()
     assert stop.value.code == 2 and "--out: " in capsys.readouterr().err
-    assert list(Path().iterdir()) == [out]
-    assert out.is_dir() or out.read_text(encoding="utf-8") == "the reference"
+    assert sorted(os.listdir(tmp_path)) == before
+    if fault == "a table":
+        assert (tmp_path / out).read_text(encoding="utf-8") == "the reference"
 
 
 @render

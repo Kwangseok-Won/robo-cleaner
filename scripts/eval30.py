@@ -17,8 +17,8 @@ import json
 import re
 import subprocess
 from collections import defaultdict
+from itertools import count
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import bin_errors
 import bin_layout
@@ -38,6 +38,8 @@ CHECKS = {  # column: what it checks
     "R-05": "fingertip stayed in the workspace",
     "R-06": "one result per judged episode. A stop has none",
 }
+# The last event of a whole episode. After an error it can be any.
+LAST = {"success": "judged", "failure": "judged", "stop": "stopped"}
 
 
 def code_version():
@@ -72,18 +74,13 @@ def asked(layout):
     return [number for number in distances if distances[number] <= reach]
 
 
-def finished():
-    """The episodes that have a record."""
-    return {path.parent.name for path in run.RUNS.glob("*/episode.json")}
-
-
 def log_end():
     """Where the next event will be written."""
     path = run.LOGS / "events.jsonl"
     return path.stat().st_size if path.exists() else 0
 
 
-def own_events(episode, start):
+def own_events(episode, start, outcome):
     """The events of the episode. Whatever else is in the log does not matter."""
     own = []
     with (run.LOGS / "events.jsonl").open("rb") as stream:
@@ -93,11 +90,19 @@ def own_events(episode, start):
                 event = json.loads(line)
             except ValueError:  # somebody else broke off while writing it
                 continue
-            if event.get("episode_id") == episode:
+            if isinstance(event, dict) and event.get("episode_id") == episode:
                 own.append(event)
-    if not own or [event["seq"] for event in own] != list(range(1, len(own) + 1)):
+    whole = own and [event["seq"] for event in own] == list(range(1, len(own) + 1))
+    if not whole or own[-1]["event"] != LAST.get(outcome, own[-1]["event"]):
         raise RuntimeError(f"Events of episode {episode} are missing")
     return own
+
+
+def records(episode, start, outcome):
+    """What the episode left behind, its record and its events."""
+    own = run.RUNS / episode / "episode.json"
+    record = json.loads(own.read_text(encoding="utf-8"))
+    return record, own_events(episode, start, outcome)
 
 
 def broke_off(verdict, events):
@@ -143,20 +148,21 @@ def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
-    before, start = finished(), log_end()
+    start = log_end()
     try:
         verdict = run.main(seed, condition=condition, error=error)
         episode = verdict["episode_id"]
+        record, events = records(episode, start, verdict["outcome"])
     except Exception as fault:
-        new = finished() - before
-        if len(new) != 1:  # none began, or somebody else ran one at the same time
+        episode = getattr(fault, "episode_id", None)
+        if episode is None:  # none began, so this is not a result
             raise
-        (episode,) = new
+        try:
+            record, events = records(episode, start, "error")
+        except OSError, RuntimeError, ValueError:  # it left nothing to count
+            raise fault from None
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
-    own = run.RUNS / episode / "episode.json"
-    record = json.loads(own.read_text(encoding="utf-8"))
-    events = own_events(episode, start)
     passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}
     return {
@@ -211,19 +217,37 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
-def save(path, rows):
-    """After every episode, because a long evaluation may be interrupted.
+def create(path, numbered):
+    """Open a new file. Older tables and those of other runs are never overwritten.
 
-    The file always holds a whole table: an older one until the first episode has
-    ended, and the last good one when the disk is full.
+    numbered: take the next free name, as in layout_100_129_2.csv.
     """
-    with TemporaryDirectory(dir=path.parent) as folder:
-        ready = Path(folder) / path.name
-        with ready.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for number in count(1):
+        new = path if number == 1 else path.with_stem(f"{path.stem}_{number}")
+        try:
+            return new.open("x", encoding="utf-8", newline="")
+        except FileExistsError:
+            if not numbered:
+                raise
+
+
+def fill(stream, rows):
+    """Write a line after every episode. A long evaluation may be interrupted."""
+    done = []
+    for row in rows:
+        if not done:
+            writer = csv.DictWriter(stream, row, lineterminator="\n")
             writer.writeheader()
-            writer.writerows(rows)
-        ready.replace(path)
+        writer.writerow(row)
+        stream.flush()
+        done.append(row)
+        print(
+            f"seed {row['seed']}  bin {row['bin'] or '-'}  {row['outcome']:8}"
+            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
+            flush=True,
+        )
+    return done
 
 
 def main():
@@ -238,7 +262,9 @@ def main():
         metavar=("NAME", "SIZE"),
         help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
     )
-    parser.add_argument("--out", type=Path, help="CSV file, default results/eval/")
+    parser.add_argument(
+        "--out", type=Path, help="new CSV file, default one in results/eval/"
+    )
     args = parser.parse_args()
     first, last = args.seeds
     if not 0 <= first <= last:
@@ -252,24 +278,19 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
-    if path.exists():
-        try:
-            path.open("a").close()  # a folder or a protected table, before it runs
-        except OSError as fault:
-            parser.error(f"--out: {fault}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    rows = []
-    for seed in range(first, last + 1):
-        rows.append(evaluate(seed, args.condition, error))
-        save(path, rows)
-        row = rows[-1]
-        print(
-            f"seed {seed}  bin {row['bin'] or '-'}  {row['outcome']:8}"
-            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
-            flush=True,
-        )
+    try:  # before the first episode runs
+        stream = create(path, numbered=args.out is None)
+    except OSError as fault:
+        parser.error(f"--out: {fault}")
+    seeds = range(first, last + 1)
+    try:
+        with stream:
+            rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
+    finally:
+        if not Path(stream.name).stat().st_size:  # not even one episode ended
+            Path(stream.name).unlink()
     report(rows)
-    print(f"Wrote {path}")
+    print(f"Wrote {stream.name}")
 
 
 if __name__ == "__main__":

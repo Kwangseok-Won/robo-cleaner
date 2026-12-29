@@ -68,7 +68,7 @@
 
 ## 다시 해 보기
 
-`results/runs/`가 비어 있어야 순서가 맞습니다. 다른 에피소드가 있으면 폴더 이름을 바꿔 보관하고 시작합니다. 아래 다섯 줄을 차례로 실행하면 새로 얻은 표가 `results/ops/`에 모이고 그 표로 그림을 그립니다.
+`results/runs/`와 `results/ops/`가 비어 있어야 합니다. 앞선 에피소드나 표가 있으면 폴더 이름을 바꿔 보관하고 시작합니다. 아래 다섯 줄을 차례로 실행하면 새로 얻은 표가 `results/ops/`에 모이고 그 표로 그림을 그립니다.
 
 ```bash
 uv run --locked python scripts/eval30.py --seeds 300 311 --out results/ops/days1_4.csv
