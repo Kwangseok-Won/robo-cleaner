@@ -1,3 +1,5 @@
+import { makeChart } from "/chart.js";
+
 const $ = selector => document.querySelector(selector);
 const label = {
   standby: "대기", unfold: "팔 펴기", prepare: "준비", approach: "접근",
@@ -112,14 +114,16 @@ function player(mj, model, episodes, replay) {
     $("#stages").append(button);
     stages.set(stage, button);
   }
-  let current = 0, running = false, last, animation;
+  let current = 0, exact = 0, running = false, last, animation;
   const seek = $("#seek");
   seek.max = end;
   $("#end").textContent = seconds(end);
   $("#viewer").hidden = false;
+  const chart = makeChart($("#chart"), success, failure, end, stageName, jump);
 
   function show(t) {
-    current = Math.min(t, end);
+    exact = Math.min(t, end);
+    current = Number(seconds(exact)); // what the clock says, or a card could stay one sample behind it
     seek.value = current;
     $("#time").textContent = seconds(current);
     const indices = entries.map(({episode, panel, log}) => {
@@ -137,6 +141,7 @@ function player(mj, model, episodes, replay) {
     const stage = success.frames[indices[0]].stage;
     stages.forEach((button, key) => setCurrent(button, stage === key));
     scene.show(indices);
+    chart(current);
   }
 
   function setPlaying(play) {
@@ -153,7 +158,7 @@ function player(mj, model, episodes, replay) {
 
   function tick(now) {
     try {
-      show(current + Math.max(0, now - last) * Number($("#rate").value) / 1000);
+      show(exact + Math.max(0, now - last) * Number($("#rate").value) / 1000);
       last = now;
       if (current >= end) setPlaying(false);
       else animation = requestAnimationFrame(tick);

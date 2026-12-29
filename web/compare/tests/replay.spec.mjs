@@ -93,7 +93,12 @@ test("playing starts again from 0, keeps the chosen speed and holds while paused
   await press(stopped, "일시 정지");
   await after(1000, time);
   await press(stopped, "재생");
-  await after(1000, time + 0.25);
+  await after(1000, time += 0.25);
+  // The clock rounds 4.75 ms to 5, so the cards have to be there too. Three times as much is
+  // 14.25 ms and not 15: what was rounded away must not change the speed.
+  await after(19, time + 0.005);
+  await stopped.clock.fastForward(19);
+  await after(19, time + 0.014);
   await after(60_000, end);
   await expect(stopped.getByRole("button", { name: "재생", exact: true })).toBeVisible();
 });

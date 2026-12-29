@@ -1,8 +1,8 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.11 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.12 · 관련 D04–D06, R-06 / T-07
 
-[외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
+[외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
 **왜 8번 대신 7번을 골랐고, 그 뒤에는 왜 집지 않았나?** [같은 에피소드의 사진 세 장](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)을 차례로 엽니다. 8번 바닥의 격자가 먼저 사라지고, 그 뒤에 테두리 마커도 사라집니다. 최종 화면에는 이전 선택을 지우고 정지 사유를 표시합니다.
 
@@ -73,11 +73,14 @@ flowchart TD
 **기록 대조** · `results/compare/compare.json`의 두 에피소드를 각각 `episode_id`로 찾습니다. `logs/events.jsonl`에서 같은 ID의 사건을 `seq` 순서로 읽고 마지막 `FINISH`의 결과·사유를 `logs/results.csv`의 한 행과 대조합니다. [T-07](requirements.md#테스트)은 실행 전보다 두 행이 늘고 각 ID가 한 번씩만 나와야 통과합니다. 아래 재생은 로거에 새 결과를 쓰지 않습니다.
 
 - **[MuJoCo WebAssembly](../web/compare/index.html)** · [로컬 서버](../scripts/serve_compare.py)가 비교 기록과 같은 폴더의 모델(`model.mjb`)을 제공합니다. [브라우저](../web/compare/scene.js)는 MuJoCo 4.1.0의 `mj_forward`로 각 표본의 `qpos` 27개에서 팔과 상자의 자세를 복원하고 Three.js로 그립니다. **실패 시점**에서 멈춘 뒤 시점을 돌려 두 턱과 상자를 비교합니다. 아래의 사건 목록에서 한 줄을 누르면 두 화면이 그 시각으로 이동합니다. 먼저 끝난 쪽은 마지막 자세를 유지합니다.
+- **[시간 그래프](../web/compare/chart.js)** · 같은 기록에서 상자 높이와 상자에 닿은 턱 수를 처음부터 끝까지 [Observable Plot](https://observablehq.github.io/plot/)으로 그립니다. 두 에피소드는 5.35초까지 거의 같은 길을 가다가 실패만 끝납니다. 그래프를 누르거나 옆으로 끌면 두 3D 화면이 그 시각으로 이동하고, 마우스를 올리면 두 에피소드의 값이 함께 나옵니다. 놓은 뒤 7.4초쯤의 짧은 접촉은 물러나는 턱이 상자를 스친 것입니다.
 - **[RViz 2](../docker/compare_bag.py)** · `bash scripts/docker.sh replay --compare`는 같은 JSON을 읽기 전용으로 열어 임시 MCAP을 만듭니다. 팔 관절과 상자의 위치를 마커로 나란히 표시합니다. 물리 스텝 10회마다 한 번씩 그리며 사건 시각은 모두 포함합니다. ID 앞 8자, 단계, 시뮬레이션 시각, 정지 사유를 웹과 대조합니다.
 
 물건의 실제 위치는 판정과 사후 재생에만 사용합니다. 두 화면 모두 저장된 표본을 보여 줍니다. 결과를 다시 판정하거나 팔에 명령을 보내지 않습니다. 아래의 초기 자세 대조와 내장 재생 자료는 따로 실행한 실험입니다.
 
 ### 두 화면에서 확인한 값
+
+[![5.350초에서 실패의 굵은 띠가 끝나고 성공의 선만 이어지는 상자 높이와 턱 접촉 수 그래프](img/compare_chart.png)](img/compare_chart.png)
 
 | MuJoCo WASM · 5.350초 | RViz 2 · 종료 |
 | :---: | :---: |
@@ -86,7 +89,7 @@ flowchart TD
 [웹 최종 화면](img/compare_wasm.png)의 에피소드 ID 앞 8자는 `20b1a087`과 `120e231c`입니다. [사건 원본](demo/bin8_events.jsonl) 15건과 12건, [결과 행](demo/bin8_results.csv) 두 개를 이 ID로 확인할 수 있습니다. [첫 검증](tests.md#i-04와-t-07-판정-및-기록-검증) 후 접촉 수까지 표시하려고 다시 실행한 기록입니다. 실패 시각의 턱 접촉 수는 원래 물리 스텝에서 측정했습니다. 정지 직전 한 턱은 여전히 닿아 있으므로 상자가 이미 떨어졌다고 해석하지 않습니다.
 
 - [실행 가이드](review.md#8번-안착과-운반-실패-비교하기)에 따라 파일을 만들고 npm 패키지를 설치한 뒤 `npm test --prefix web/compare`로 [모든 표본을 대조](../web/compare/verify.mjs)합니다. 성공 1,661개와 실패 1,071개에서 상자 중심은 같았고 손끝 좌표의 축별 최대 차이는 2.22 × 10⁻¹⁶m였습니다. 모델의 SHA-256과 버전, 물리 스텝 간격도 확인합니다.
-- 화면의 동작은 [브라우저 테스트](../web/compare/tests/) 20건으로 확인합니다. 사건 27건과 단계 12개를 모두 눌러 두 화면의 단계 이름, 시각과 턱 접촉 수를 기록과 대조합니다. 재생 속도와 멈춤, 시점 돌리기와 확대, 궤적 숨기기, 390px 너비도 봅니다. 버전이나 모델이 다르거나 기록이 뒤섞였거나 표본이 1mm 어긋나면 화면을 감추고 까닭을 알려야 합니다. PR에서는 [같은 검사](../.github/workflows/web-compare.yml)가 기록을 새로 만들어 돌립니다. 그림은 두 화면이 제때 달라지고 멈추는지, 상자만 옮기거나 돌린 기록에서 함께 달라지는지 봅니다. 팔과 상자의 모양이 맞는지는 [실제 화면](img/compare_grip.png)과 눈으로 대조합니다.
+- 화면의 동작은 [브라우저 테스트](../web/compare/tests/) 27건으로 확인합니다. 사건 27건과 단계 12개를 모두 눌러 두 화면의 단계 이름, 시각과 턱 접촉 수를 기록과 대조합니다. 재생 속도와 멈춤, 시점 돌리기와 확대, 궤적 숨기기, 390px 너비도 봅니다. 그래프는 눈금으로 읽은 값을 모든 표본과 대조하고, 휴대폰을 흉내 내 손가락으로도 눌러 봅니다. 버전이나 모델이 다르거나 기록이 뒤섞였거나 표본이 1mm 어긋나면 화면을 감추고 까닭을 알려야 합니다. PR에서는 [같은 검사](../.github/workflows/web-compare.yml)가 기록을 새로 만들어 돌립니다. 그림은 두 화면이 제때 달라지고 멈추는지, 상자만 옮기거나 돌린 기록에서 함께 달라지는지 봅니다. 팔과 상자의 모양이 맞는지는 [실제 화면](img/compare_grip.png)과 눈으로 대조합니다.
 - [WSL 검사](../docker/README.md#wsl에서-8번-안착과-운반-실패-비교하기)에서는 두 에피소드의 사건 시각과 50ms 간격의 시각을 합쳐 179개 화면을 대조했습니다. 첫 사건을 놓치지 않도록 재생기를 일시 정지 상태로 열고 구독 연결을 확인한 뒤 시작합니다.
 
 ## 브라우저에서 자세 대조하기
@@ -234,7 +237,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | 데이터베이스 변경 | Python에서 DB를 쓰기 시작할 때 [Alembic](https://alembic.sqlalchemy.org/en/latest/)으로 이력을 관리합니다. | 파일 조회 단계에서는 DB가 필요 없습니다. [Drizzle과 Zod](https://orm.drizzle.team/docs/zod)는 TypeScript가 DB 스키마를 소유할 때 다시 봅니다. |
 | PC·모바일 화면 | [Next.js](https://nextjs.org/docs/app/guides/ai-agents)와 React, [shadcn/ui](https://ui.shadcn.com/), pnpm을 사용합니다. | 좁은 화면에서도 ID·정지 사유·사진을 함께 봅니다. 사용법은 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 제공합니다. |
 | 표 | [TanStack Table](https://tanstack.com/table/latest/docs/overview)과 [AG Grid Community](https://www.ag-grid.com/react-data-grid/community-vs-enterprise/) 중 하나를 고릅니다. | 같은 기록으로 시간순 정렬, 정지 사유 필터, 키보드로 행 선택, 모바일 상세 보기를 비교합니다. [shadcn/ui 표 예제](https://ui.shadcn.com/docs/components/data-table)는 TanStack Table을 씁니다. |
-| 시계열 | [TanStack Charts](https://tanstack.com/charts/latest/docs/overview)를 후보로 둡니다. React 진입점은 `@tanstack/charts/react`입니다. | `roll.csv`에서 처음 75°를 넘긴 표본(4.135초, 75.530°)을 찾고 누락 구간을 선으로 잇지 않는지 봅니다. [shadcn/ui Chart](https://ui.shadcn.com/docs/components/chart)는 Recharts 기반이므로 같은 그래프에 두 라이브러리를 붙이지 않습니다. |
+| 시계열 | [TanStack Charts](https://tanstack.com/charts/latest/docs/overview)와 비교 화면에서 쓰는 [Observable Plot](#관제에-쓸-도구를-더-검토한-결과) 가운데 하나를 고릅니다. TanStack Charts의 React 진입점은 `@tanstack/charts/react`입니다. | `roll.csv`에서 처음 75°를 넘긴 표본(4.135초, 75.530°)을 찾고 누락 구간을 선으로 잇지 않는지 봅니다. [shadcn/ui Chart](https://ui.shadcn.com/docs/components/chart)는 Recharts 기반이므로 같은 그래프에 두 라이브러리를 붙이지 않습니다. |
 | 사진 설명 | [Floating UI](https://floating-ui.com/docs/react)의 `@floating-ui/react-dom`으로 표시 위치를 계산합니다. | 화면 가장자리와 확대 상태에서도 선택한 마커와 설명이 맞는지 확인합니다. 중요한 사유는 터치나 키보드로도 읽을 수 있게 둡니다. |
 
 구현 전에는 설치한 버전의 [FastAPI](https://fastapi.tiangolo.com/ai-development/), [Next.js](https://nextjs.org/docs/app/guides/ai-agents), [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills) 지침을 확인합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)를 고른 경우 구현은 `ag-dev`, 업그레이드 검토는 `ag-update`를 참고합니다. [Charts의 AI Authoring](https://tanstack.com/charts/latest/docs/guides/ai-authoring)은 자료형·축·표현과 결과를 확인할 때 씁니다. 저장소 [작업 지침](../AGENTS.md)은 유지합니다.
@@ -310,9 +313,36 @@ claude --mcp-config web/compare/mcp.json
 | 도구 | 맡길 수 있는 일 | 지금 넣지 않는 까닭 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
 | [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | 저장한 사건은 [표와 글](#두-에피소드의-운반-비교하기)로 봅니다. 셸이 들어 있지 않아 서버를 따로 만들어야 합니다. | 실행 로그를 웹에서 실시간으로 볼 때입니다. `disableStdin`으로 읽기만 하게 둡니다. 입력까지 받으면 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
-| [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 장면에 물리를 더하기 | 물리 엔진이 둘이면 화면의 움직임이 판정과 달라질 수 있습니다. 화면은 MuJoCo가 기록한 자세만 재생합니다. | 측정하지 않는 소개용 장면을 React로 만들 때입니다. React 19와 React Three Fiber 9가 필요합니다. 로봇과 상자의 움직임이나 판정에는 쓰지 않습니다. |
+| [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 장면에 물리를 더하기 | 같은 순간에서 떨어뜨린 상자도 [엔진에 따라 다른 곳에 멈췄습니다](#물리-엔진을-바꾸면-결과가-달라지는지). 화면은 MuJoCo가 기록한 자세만 재생합니다. | 측정하지 않는 소개용 장면을 React로 만들 때입니다. React 19와 React Three Fiber 9가 필요합니다. 브라우저에서 다시 계산할 일이 생기면 이미 쓰는 MuJoCo WebAssembly의 `mj_step`부터 봅니다. |
 | [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), 장면 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
 | [CodeMirror](https://codemirror.net/) 6 | 브라우저에서 설정이나 기록을 고치는 편집기 | 설정은 저장소의 파일로 고치고 PR로 검토합니다. 읽기만 할 글에는 편집기가 필요 없습니다. | 화면에서 [설정 파일](../config/robo_cleaner.toml)을 고치게 할 때입니다. TOML 문법은 예전 방식의 묶음(`@codemirror/legacy-modes`)으로 제공합니다. 저장하기 전에 서버에서 판정 기준을 다시 검사합니다. |
-| [D3](https://d3js.org/) 7.9 | 축척, 선과 선택 영역을 조합해 그래프를 직접 만들기 | 문서의 그림은 Python이 SVG로 만들고, 웹의 시계열은 [TanStack Charts](#웹-관제를-시작할-때)를 먼저 비교합니다. | [30회 평가](eval.md)의 배치를 눌러 고르는 그림처럼 정해진 그래프로 안 되는 화면을 만들 때입니다. `d3-scale`과 `d3-shape`부터 넣고, 요소를 만들고 지우는 일은 React에 맡깁니다. 간단한 그래프라면 D3 문서가 권하는 [Observable Plot](https://observablehq.com/plot/)도 비교합니다. |
+| [D3](https://d3js.org/) 7.9 | 축척, 선과 선택 영역을 조합해 그래프를 직접 만들기 | 문서의 그림은 Python이 SVG로 만들고, 웹의 시계열은 [Observable Plot](#관제에-쓸-도구를-더-검토한-결과)으로 그립니다. D3는 Plot이 쓰는 부품으로만 들어 있습니다. | [30회 평가](eval.md)의 배치를 눌러 고르는 그림처럼 정해진 그래프로 안 되는 화면을 만들 때입니다. `d3-scale`과 `d3-shape`부터 직접 쓰고, 요소를 만들고 지우는 일은 React에 맡깁니다. |
 
 다섯 가지 모두 넣을 때는 정확한 버전을 잠금 파일에 적고, 화면의 흐름을 [Playwright](#에이전트로-화면-열어-보기)로 확인한 뒤 합칩니다.
+
+### 관제에 쓸 도구를 더 검토한 결과
+
+12월 29일에 공식 문서와 배포된 패키지로 확인했습니다. **지금 넣은 것은 Observable Plot 하나입니다.** 비교 화면은 한 시각의 접촉 수만 글자로 보여 줘서, 두 에피소드가 언제 갈렸는지 보려면 시각을 옮겨 가며 찾아야 했습니다.
+
+| 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
+| --- | --- | --- | --- |
+| [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. Plot의 설명 상자(`Plot.tip`)는 휴대폰에서 앞서 누른 시각이 남아 직접 그렸으므로, 이 점도 비교합니다. |
+| [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
+| [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
+| [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | 휴대폰 브라우저를 지원하지 않습니다. 관제는 좁은 화면에서도 봐야 합니다. [설정 파일](../config/robo_cleaner.toml)에 쓰는 TOML 문법도 없습니다. | PC 전용 화면에서 두 실행의 설정을 나란히 비교하거나(`createDiffEditor`) JSON을 스키마로 검사하며 고칠 때입니다. 편집기는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)와 둘 중 하나만 씁니다. |
+| [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
+
+- **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
+- CVAT, CloudCompare, Monaco Editor와 CesiumJS는 설치해 보지 않았습니다.
+
+#### 물리 엔진을 바꾸면 결과가 달라지는지
+
+[운반 실패](#두-에피소드의-운반-비교하기)의 5.350초에서 상자의 위치와 속도를 꺼내고, 팔을 치운 채 3초 동안 떨어뜨렸습니다. Rapier는 react-three-rapier 2.2가 쓰는 0.19.2를 기본 설정으로 썼습니다. 크기, 질량과 마찰은 MuJoCo 모델에서 옮겼습니다.
+
+| 물리 간격 | MuJoCo 4.1.0 | Rapier 0.19.2 | 멈춘 자리의 차이 |
+| --- | --- | --- | ---: |
+| 1/60초 · react-three-rapier의 기본값 | 받침 상자 위 | 받침 상자 위 | 3mm |
+| 5ms · 이 프로젝트의 간격 | 받침 상자 위 | 받침 상자 위 | 3mm |
+| 1ms | 받침 상자 위 | **책상 위** | 53mm |
+
+MuJoCo는 간격을 바꾸거나 처음 속도를 5mm/s쯤 흔들어도 멈춘 자리가 축마다 2mm 안이었습니다. 어느 엔진이 실물에 가까운지는 이 실험으로 알 수 없습니다. 판정에 쓴 엔진과 다른 엔진으로 다시 계산한 화면을 기록으로 보여 주면 안 된다는 근거입니다.

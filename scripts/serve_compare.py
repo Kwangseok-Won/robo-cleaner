@@ -15,6 +15,7 @@ FILES = {
     "/compare.js": WEB / "compare.js",
     "/compare.css": WEB / "compare.css",
     "/scene.js": WEB / "scene.js",
+    "/chart.js": WEB / "chart.js",
     "/data/compare.json": DATA / "compare.json",
     "/data/model.mjb": DATA / "model.mjb",
     "/vendor/mujoco.js": VENDOR / "@mujoco/mujoco/mujoco.js",
@@ -22,6 +23,8 @@ FILES = {
     "/vendor/three.module.js": VENDOR / "three/build/three.module.js",
     "/vendor/three.core.js": VENDOR / "three/build/three.core.js",
     "/vendor/OrbitControls.js": VENDOR / "three/examples/jsm/controls/OrbitControls.js",
+    "/vendor/d3.js": VENDOR / "d3/dist/d3.min.js",
+    "/vendor/plot.js": VENDOR / "@observablehq/plot/dist/plot.umd.min.js",
 }
 TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -57,10 +60,13 @@ class Replay(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     for file in FILES.values():
         if not file.is_file():
-            raise SystemExit(
-                f"Missing {file}. Run scripts/compare_episodes.py and "
-                "npm ci --prefix web/compare --ignore-scripts first."
+            # Name only what is needed. Running the episodes again gives them new IDs.
+            command = (
+                "uv run --locked python scripts/compare_episodes.py"
+                if file.parent == DATA
+                else "npm ci --prefix web/compare --ignore-scripts"
             )
+            raise SystemExit(f"Missing {file}. Run {command} first.")
     with ThreadingHTTPServer(("127.0.0.1", 8765), Replay) as server:
         print("Open http://127.0.0.1:8765/ (Ctrl+C to stop)", flush=True)
         with contextlib.suppress(KeyboardInterrupt):
