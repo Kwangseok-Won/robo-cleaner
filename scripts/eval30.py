@@ -42,8 +42,11 @@ def code_version():
             ["git", *words], cwd=ROOT, check=True, capture_output=True, text=True
         ).stdout.strip()
 
-    changed = git("status", "--porcelain", "--untracked-files=no")
-    return git("rev-parse", "--short=7", "HEAD") + "+" * bool(changed)
+    try:
+        changed = git("status", "--porcelain", "--untracked-files=no")
+        return git("rev-parse", "--short=7", "HEAD") + "+" * bool(changed)
+    except OSError, subprocess.CalledProcessError:  # not a checkout, as in Docker
+        return "unknown"
 
 
 def count_results(episode):
