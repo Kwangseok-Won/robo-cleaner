@@ -85,3 +85,17 @@ def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, mod
     monkeypatch.setattr(sys, "argv", [*words, "b.svg"])
     bins.main()
     assert {path.name for path in tmp_path.iterdir()} == {"a.svg", "b.svg"}
+
+
+@pytest.mark.parametrize("option", ["--sheet", "--floor-sheet"])
+@pytest.mark.parametrize("name", ["bin_markers.pdf", "older.svg"])
+def test_a_sheet_replaces_no_other_file(
+    tmp_path, monkeypatch, capsys, modules, option, name
+):
+    bins, _ = modules
+    (tmp_path / name).write_text("the only copy", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["multi_bin.py", option, str(tmp_path / name)])
+    with pytest.raises(SystemExit) as stop:
+        bins.main()
+    assert stop.value.code == 2 and "has to be a new file" in capsys.readouterr().err
+    assert (tmp_path / name).read_text(encoding="utf-8") == "the only copy"

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import combinations
@@ -548,9 +549,11 @@ def main():
         "--floor-sheet", type=Path, help="Write the floor patterns as A4 SVG"
     )
     args = parser.parse_args()
-    if args.sheet or args.floor_sheet:
-        both = args.sheet and args.floor_sheet
-        if both and args.sheet.resolve() == args.floor_sheet.resolve():
+    if sheets := [path for path in (args.sheet, args.floor_sheet) if path]:
+        for path in sheets:
+            if path.suffix.lower() != ".svg" or os.path.lexists(path):
+                parser.error(f"{path} has to be a new file that ends in .svg")
+        if len({path.resolve() for path in sheets}) < len(sheets):
             parser.error("--sheet and --floor-sheet need two files")
         if args.sheet:
             marker_sheet(args.sheet, args.tag)
