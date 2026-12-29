@@ -52,6 +52,13 @@ def _fixture(seed, condition, error):
     return occupied, arrange, spoil
 
 
+def _summarize(directory, result):
+    """Keep the printed line. Only this one has the seed and the condition."""
+    (directory / "summary.json").write_text(
+        json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
 def _publish(seed, trace):
     """Preserve the per-episode file before atomically updating the seed shortcut."""
     name = f"run_{seed}.csv"
@@ -97,9 +104,7 @@ def main(
         if record:
             replay.save_frames(directory, model, frames)
         result = {**case, "bin_id": trace.bin_id, **trace.result}
-        (directory / "summary.json").write_text(
-            json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
-        )
+        _summarize(directory, result)
         _publish(seed, trace)
         summary = result
 
@@ -120,7 +125,7 @@ def main(
     except bins.StartError as stop:
         # Expected when every bin is full. There is no motion to judge, so
         # results.csv gets no row.
-        return {
+        result = {
             **case,
             "bin_id": None,
             "episode_id": stop.episode_id,
@@ -128,6 +133,8 @@ def main(
             "elapsed_s": 0.0,
             "reason": str(stop),
         }
+        _summarize(RUNS / stop.episode_id, result)
+        return result
     except bins.MotionError:
         # A failed move can still have an authoritative, logged verdict.
         if summary is None:
