@@ -23,6 +23,8 @@ def observe(image, tag, area, previous):
         scan["ids"] = sorted(found)
         scan["camera"] = camera.tolist()
         seen = bins.sense(image, tag, bins.BIN_IDS, tower=True)
+        # It takes a second look at the small markers, so it may have found more.
+        scan["ids"] = sorted({*found, *seen.bins, pick.BOX})
         scan["empty"] = list(seen.empty)
         scan["bins"] = {str(k): v.tolist() for k, v in seen.bins.items()}
         target, _ = bins.plan(seen, None, True, area)

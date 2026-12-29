@@ -131,13 +131,12 @@ def main(
                 "elapsed_s": 0.0,
                 "reason": trace.stop,
             }
-            _summarize(directory, result)
         else:
             if record:
                 replay.save_frames(directory, model, frames)
             result = {**case, "bin_id": trace.bin_id, **trace.result}
-            _summarize(directory, result)
-            _publish(seed, trace)
+        _summarize(directory, result)
+        _publish(seed, trace)
         summary = result
 
     case = {"seed": seed, "condition": condition}
