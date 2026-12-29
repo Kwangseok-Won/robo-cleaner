@@ -57,26 +57,24 @@ def test_own_tables_give_another_picture(tmp_path):
     pictures.write_text("".join(lines[:12] + lines[13:]), encoding="utf-8")
     with pytest.raises(ValueError, match="fewer than 3 episodes"):
         draw(figure, tmp_path)  # day 5 would begin on day 4
-    days.write_text(whole, encoding="utf-8")
-    pictures.write_text("".join(lines), encoding="utf-8")
 
-    # One layout ran on two days. What ran again once is not counted twice.
-    ops = import_module("draw_ops")
-    faulty = ops.read(DEMO / "day16" / words["days"][1])
-    again = ops.read(DEMO / "day16" / words["again"])
+
+def test_the_last_strip_shows_new_episodes_of_the_same_layouts():
+    """Only those tell whether the repair helped."""
+    ops, tables = import_module("draw_ops"), DEMO / "day16"
+    words = json.loads((tables / "figure.json").read_text(encoding="utf-8"))
+    faulty, again = (ops.read(tables / n) for n in (words["days"][1], words["again"]))
     twice = ops.repeated([faulty[0], *faulty[:2]], again[:2])
-    assert twice == [again[0], None, again[1]]
+    assert twice == [again[0], None, again[1]]  # one run does not count for two days
 
-    # The table of the faulty days is no proof that the repair helped.
-    with pytest.raises(ValueError, match="new episodes without an error"):
-        ops.repeated(faulty, faulty)
-    with pytest.raises(ValueError, match="new episodes without an error"):
-        ops.repeated(faulty, [row | {"error": "smudge 1"} for row in again])
-
-    for wrong in (others[0], first.replace("312", "999", 1)):
-        table.write_text(head + "".join([*others, wrong]), encoding="utf-8")
+    changes = {"error": "smudge 1"}, {"episode_id": "one"}, {"episode_id": ""}
+    for rows in (faulty, *([row | change for row in again] for change in changes)):
+        with pytest.raises(ValueError, match="new episodes without an error"):
+            ops.repeated(faulty, rows)
+    for change in ({}, {"seed": "999"}):
+        rows = [*again, again[0] | {"episode_id": "new"} | change]
         with pytest.raises(ValueError, match="twice or one of its own"):
-            draw(figure, tmp_path)
+            ops.repeated(faulty, rows)
 
 
 def test_the_map_is_not_drawn_for_another_grid(tmp_path):
@@ -111,6 +109,20 @@ def test_a_drawing_leaves_the_file_behind_a_link(
     import_module(script).main()
     assert picture.read_text(encoding="utf-8").startswith("<svg")
     assert table.read_text(encoding="utf-8") == "the only copy"
+
+
+def test_a_full_disk_leaves_the_older_drawing(tmp_path, monkeypatch):
+    picture = tmp_path / "picture.svg"
+    picture.write_text("<svg>older</svg>", encoding="utf-8")
+
+    class Full:
+        def __str__(self):
+            raise OSError("No space left on device")
+
+    with pytest.raises((OSError, TypeError)):
+        import_module("draw_eval").save(picture, Full())
+    assert [path.name for path in tmp_path.iterdir()] == ["picture.svg"]
+    assert picture.read_text(encoding="utf-8") == "<svg>older</svg>"
 
 
 @pytest.mark.parametrize("script", ["draw_eval", "draw_ops"])
