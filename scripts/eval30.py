@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 from collections import defaultdict
+from contextlib import suppress
 from itertools import count
 from pathlib import Path
 
@@ -291,10 +292,11 @@ def main():
         with stream:
             rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
     except BaseException:
-        made = Path(stream.name)
-        there = made.stat() if made.exists() else None
-        if there and os.path.samestat(own, there) and not there.st_size:
-            made.unlink()  # not even one episode ended
+        with suppress(OSError):  # it stays, and the first error is still the one to see
+            made = Path(stream.name)
+            there = made.stat()
+            if os.path.samestat(own, there) and not there.st_size:
+                made.unlink()  # not even one episode ended
         raise
     report(rows)
     print(f"Wrote {stream.name}")
