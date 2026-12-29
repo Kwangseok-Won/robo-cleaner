@@ -17,8 +17,8 @@ import json
 import re
 import subprocess
 from collections import defaultdict
+from itertools import count
 from pathlib import Path
-from tempfile import TemporaryFile
 
 import bin_errors
 import bin_layout
@@ -98,6 +98,13 @@ def own_events(episode, start, outcome):
     return own
 
 
+def records(episode, start, outcome):
+    """What the episode left behind, its record and its events."""
+    own = run.RUNS / episode / "episode.json"
+    record = json.loads(own.read_text(encoding="utf-8"))
+    return record, own_events(episode, start, outcome)
+
+
 def broke_off(verdict, events):
     """The stage in which the episode ended early. Empty after a success.
 
@@ -144,16 +151,18 @@ def evaluate(seed, condition, error=None):
     start = log_end()
     try:
         verdict = run.main(seed, condition=condition, error=error)
+        episode = verdict["episode_id"]
+        record, events = records(episode, start, verdict["outcome"])
     except Exception as fault:
-        if not hasattr(fault, "episode_id"):  # none began, so this is not a result
+        episode = getattr(fault, "episode_id", None)
+        if episode is None:  # none began, so this is not a result
             raise
+        try:
+            record, events = records(episode, start, "error")
+        except OSError, RuntimeError, ValueError:  # it left nothing to count
+            raise fault from None
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
-        broken["episode_id"] = fault.episode_id
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
-    episode = verdict["episode_id"]
-    own = run.RUNS / episode / "episode.json"
-    record = json.loads(own.read_text(encoding="utf-8"))
-    events = own_events(episode, start, verdict["outcome"])
     passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}
     return {
@@ -208,17 +217,37 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
-def save(path, row, first):
-    """Add a line after every episode, because a long evaluation may be interrupted.
+def create(path, numbered):
+    """Open a new file. Older tables and those of other runs are never overwritten.
 
-    An older table stays until the first episode has ended. After that nothing is
-    written twice, so a full disk costs the newest line only.
+    numbered: take the next free name, as in layout_100_129_2.csv.
     """
-    with path.open("w" if first else "a", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, row, lineterminator="\n")
-        if first:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for number in count(1):
+        new = path if number == 1 else path.with_stem(f"{path.stem}_{number}")
+        try:
+            return new.open("x", encoding="utf-8", newline="")
+        except FileExistsError:
+            if not numbered:
+                raise
+
+
+def fill(stream, rows):
+    """Write a line after every episode. A long evaluation may be interrupted."""
+    done = []
+    for row in rows:
+        if not done:
+            writer = csv.DictWriter(stream, row, lineterminator="\n")
             writer.writeheader()
         writer.writerow(row)
+        stream.flush()
+        done.append(row)
+        print(
+            f"seed {row['seed']}  bin {row['bin'] or '-'}  {row['outcome']:8}"
+            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
+            flush=True,
+        )
+    return done
 
 
 def main():
@@ -233,7 +262,9 @@ def main():
         metavar=("NAME", "SIZE"),
         help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
     )
-    parser.add_argument("--out", type=Path, help="CSV file, default results/eval/")
+    parser.add_argument(
+        "--out", type=Path, help="new CSV file, default one in results/eval/"
+    )
     args = parser.parse_args()
     first, last = args.seeds
     if not 0 <= first <= last:
@@ -248,25 +279,18 @@ def main():
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
     try:  # before the first episode runs
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            path.open("a").close()
-        else:
-            TemporaryFile(dir=path.parent).close()
+        stream = create(path, numbered=args.out is None)
     except OSError as fault:
         parser.error(f"--out: {fault}")
-    rows = []
-    for seed in range(first, last + 1):
-        row = evaluate(seed, args.condition, error)
-        save(path, row, first=not rows)
-        rows.append(row)
-        print(
-            f"seed {seed}  bin {row['bin'] or '-'}  {row['outcome']:8}"
-            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
-            flush=True,
-        )
+    seeds = range(first, last + 1)
+    try:
+        with stream:
+            rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
+    finally:
+        if not Path(stream.name).stat().st_size:  # not even one episode ended
+            Path(stream.name).unlink()
     report(rows)
-    print(f"Wrote {path}")
+    print(f"Wrote {stream.name}")
 
 
 if __name__ == "__main__":

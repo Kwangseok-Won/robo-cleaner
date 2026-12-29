@@ -303,12 +303,36 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     with pytest.raises(OSError, match="No renderer"):
         table.evaluate(100, "layout")
 
-    # The first episode decides whether an older table is replaced.
-    Path("older.csv").write_text("the only copy", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "older.csv"])
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "new.csv"])
     with pytest.raises(OSError, match="No renderer"):
         table.main()
-    assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
+    assert not list(tmp_path.iterdir())  # no empty table either
+
+
+@render
+@pytest.mark.parametrize("fault", ["no renderer", "full disk"])
+def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
+    tmp_path, monkeypatch, modules, fault
+):
+    """The episode has begun, but its record or its first event is missing."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    replace = Path.replace
+
+    def refuse(self, target):
+        if Path(target).name == "episode.json":
+            raise OSError("No space left on device")
+        return replace(self, target)
+
+    def no_renderer(*args, **options):
+        raise OSError("No renderer")
+
+    if fault == "full disk":
+        monkeypatch.setattr(Path, "replace", refuse)
+    else:
+        monkeypatch.setattr(mj, "Renderer", no_renderer)
+    with pytest.raises(OSError, match=r"No space left|No renderer"):
+        table.evaluate(103, "layout")
 
 
 def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
@@ -376,44 +400,50 @@ def test_another_run_at_the_same_time_does_not_get_into_the_row(
         table.evaluate(100, "layout")
 
 
-def test_a_full_disk_costs_the_newest_line_only(tmp_path, monkeypatch, modules):
+ROW = {"bin": 6, "outcome": "success", "elapsed_s": 8.3, "reason": ""}
+
+
+def test_a_full_disk_costs_the_newest_line_only(tmp_path, modules):
     _, table = modules
     path = tmp_path / "table.csv"
-    path.write_text("an older table", encoding="utf-8")
-    table.save(path, {"seed": 200}, first=True)
-    table.save(path, {"seed": 201}, first=False)
-    whole = path.read_text(encoding="utf-8")
-    assert whole == "seed\n200\n201\n"
 
-    def full(self, row):
+    def rows():
+        yield {"seed": 200} | ROW
+        yield {"seed": 201} | ROW
         raise OSError("No space left on device")
 
-    with monkeypatch.context() as patch:
-        patch.setattr(csv.DictWriter, "writerow", full)
-        with pytest.raises(OSError, match="No space"):
-            table.save(path, {"seed": 202}, first=False)
-    assert path.read_text(encoding="utf-8") == whole
-    assert list(tmp_path.iterdir()) == [path]
+    with (
+        pytest.raises(OSError, match="No space"),
+        table.create(path, numbered=False) as stream,
+    ):
+        table.fill(stream, rows())
+    with path.open(encoding="utf-8", newline="") as stream:
+        assert [row["seed"] for row in csv.DictReader(stream)] == ["200", "201"]
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Links and modes of POSIX")
-def test_a_table_keeps_its_link_and_who_may_read_it(tmp_path, modules):
+def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
+    """Not an older one and not the one of a run that started a moment ago."""
     _, table = modules
-    target, link = tmp_path / "private.csv", tmp_path / "table.csv"
-    target.write_text("an older table", encoding="utf-8")
-    target.chmod(0o600)
-    link.symlink_to(target)
-    table.save(link, {"seed": 200}, first=True)
-    table.save(link, {"seed": 201}, first=False)
-    assert link.is_symlink() and target.stat().st_mode & 0o777 == 0o600
-    assert target.read_text(encoding="utf-8") == "seed\n200\n201\n"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(table, "report", lambda rows: None)
+    monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
+    folder = Path("results/eval")
+    folder.mkdir(parents=True)
+    (folder / "layout_100_100.csv").write_text("an older table", encoding="utf-8")
+    with table.create(folder / "layout_100_100.csv", numbered=True) as other:
+        assert Path(other.name).name == "layout_100_100_2.csv"
+        monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "100"])
+        table.main()
+    names = [f"layout_100_100{number}.csv" for number in ("", "_2", "_3")]
+    assert sorted(os.listdir(folder)) == names
+    older, others, own = ((folder / name).read_text("utf-8") for name in names)
+    assert (older, others) == ("an older table", "") and own.startswith("seed,bin")
 
 
-@pytest.mark.parametrize("fault", ["a folder", "a protected table", "its folder"])
-def test_an_output_that_cannot_be_written_is_refused_before_the_first_episode(
+@pytest.mark.parametrize("fault", ["a folder", "a table", "a link", "its folder"])
+def test_an_output_that_is_not_new_is_refused_before_the_first_episode(
     tmp_path, monkeypatch, capsys, modules, fault
 ):
-    """Root may write everywhere, so the refusals of the system are played."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
     out = Path("table.csv")
@@ -423,20 +453,24 @@ def test_an_output_that_cannot_be_written_is_refused_before_the_first_episode(
 
     if fault == "a folder":
         out.mkdir()
-    elif fault == "a protected table":
+    elif fault == "a table":
         out.write_text("the reference", encoding="utf-8")
+    elif fault == "a link":
+        try:
+            out.symlink_to("nowhere.csv")
+        except OSError:
+            pytest.skip("Links need more rights here")
+    else:  # root may write everywhere, so the refusal of the system is played
         monkeypatch.setattr(Path, "open", refuse)
-    else:
-        monkeypatch.setattr(table, "TemporaryFile", refuse)
-    before = list(Path().iterdir())
+    before = sorted(os.listdir())
     monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "table.csv"])
     monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
     with pytest.raises(SystemExit) as stop:
         table.main()
     monkeypatch.undo()
     assert stop.value.code == 2 and "--out: " in capsys.readouterr().err
-    assert list(tmp_path.iterdir()) == [tmp_path / path for path in before]
-    if fault == "a protected table":
+    assert sorted(os.listdir(tmp_path)) == before
+    if fault == "a table":
         assert (tmp_path / out).read_text(encoding="utf-8") == "the reference"
 
 
