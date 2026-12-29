@@ -378,8 +378,9 @@ def transition(**change):
     # behavior.md row 6: a complete record, of which each case spoils one part.
     return (
         start_event()
-        | {"event": "transition", "row": 6, "next_stage": "RETRY", "target": "box"}
-        | {"bin_id": 8, "capture_seq": 1, "attempt": 1, "reason": "empty_grasp"}
+        | {"event": "transition", "row": 6, "stage": "GRASP", "next_stage": "RETRY"}
+        | {"target": "box", "bin_id": 8, "capture_seq": 1, "attempt": 1}
+        | {"reason": "empty_grasp"}
         | change
     )
 
@@ -398,11 +399,17 @@ def test_missing_newline_at_the_end_is_added():
     assert [event["seq"] for event in read_events()] == [1, 2]
 
 
-# R3: the table has rows 1 to 23, and both ends count.
-@pytest.mark.parametrize("row", [1, 23])
-def test_first_and_last_transition_row(row):
-    logger_module().write_event(transition(row=row))
-    assert [event["row"] for event in read_events()] == [row]
+# R3: the table has rows 1 to 23, and both ends count. Before the first grasp the
+# attempt is 0, and a new photograph has no destination yet.
+@pytest.mark.parametrize(
+    ("row", "stage", "bin_id", "reason"),
+    [(1, "SCAN", None, ""), (23, "APPROACH", 8, "Destination outside workspace")],
+)
+def test_first_and_last_transition_row(row, stage, bin_id, reason):
+    event = transition(row=row, stage=stage, bin_id=bin_id, reason=reason)
+    event |= {"next_stage": "SELECT", "attempt": 0}
+    logger_module().write_event(event)
+    assert read_events() == [event]
 
 
 # R3: a transition with a part missing cannot be followed.
@@ -419,12 +426,15 @@ def test_missing_transition_field(key):
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("attempt", -1), ("capture_seq", 0), ("bin_id", "8"), ("target", "")],
+    [("row", 0), ("attempt", -1), ("capture_seq", 0), ("bin_id", "8"), ("target", "")],
 )
 def test_invalid_transition_field(key, value):
+    logger = logger_module()
+    logger.write_event(start_event())
+    before = EVENTS.read_bytes()
     with pytest.raises(ValueError, match=key):
-        logger_module().write_event(transition(**{key: value}))
-    assert not EVENTS.exists() or read_events() == []
+        logger.write_event(transition(**{key: value}))
+    assert EVENTS.read_bytes() == before
 
 
 # R3: the case above sends None, which is refused as no text. This one is empty.
@@ -493,7 +503,8 @@ def test_damaged_results_are_not_extended(text, reason):
     assert RESULTS.read_text(encoding="utf-8") == text
 
 
-# R7: what the system wrote before it ran out of room is taken back.
+# R7: a write that stops halfway is taken back. The limit is on the size of a file,
+# so this is not a full disk.
 @pytest.mark.parametrize("kind", ["event", "result"])
 def test_half_written_line_is_taken_back(kind):
     resource = pytest.importorskip("resource", reason="Needs a limit on file sizes")
