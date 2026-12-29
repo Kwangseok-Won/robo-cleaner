@@ -122,7 +122,7 @@ def test_wait_for_current_head(monkeypatch, capsys):
 
 def test_wait_times_out(monkeypatch):
     monkeypatch.setattr(subprocess, "check_output", Mock(return_value=page()))
-    monkeypatch.setattr(reviews.time, "monotonic", Mock(side_effect=[0, 2]))
+    monkeypatch.setattr(reviews.time, "monotonic", Mock(side_effect=[0, 0, 2]))
     assert reviews.main(["72", "--wait", "1"]) == 3
 
 
@@ -132,3 +132,24 @@ def test_wait_stops_on_new_head(monkeypatch):
     )
     monkeypatch.setattr(reviews.time, "sleep", Mock())
     assert reviews.main(["72", "--wait", "60"]) == 2
+
+
+def test_wait_never_starts_another_page_at_deadline(monkeypatch):
+    clock = Mock(side_effect=[0, 0, 0.5, 1])
+    gh = Mock(return_value=page())
+    monkeypatch.setattr(subprocess, "check_output", gh)
+    monkeypatch.setattr(reviews.time, "monotonic", clock)
+    monkeypatch.setattr(reviews.time, "sleep", Mock())
+    assert reviews.main(["72", "--wait", "1"]) == 3
+    assert gh.call_count == 1
+    assert gh.call_args.kwargs["timeout"] == 1
+
+
+def test_late_signal_does_not_succeed(monkeypatch):
+    clock = Mock(side_effect=[0, 0, 0, 1, 1, 20])
+    gh = Mock(side_effect=[page(), page(signals=[signal()])])
+    monkeypatch.setattr(subprocess, "check_output", gh)
+    monkeypatch.setattr(reviews.time, "monotonic", clock)
+    monkeypatch.setattr(reviews.time, "sleep", Mock())
+    assert reviews.main(["72", "--wait", "2"]) == 3
+    assert gh.call_args.kwargs["timeout"] == 1

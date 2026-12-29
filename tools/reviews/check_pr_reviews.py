@@ -86,7 +86,7 @@ def summarize(thread, number):
     }
 
 
-def read_reviews(number):
+def read_reviews(number, deadline=None):
     args = [
         "gh",
         "api",
@@ -103,8 +103,11 @@ def read_reviews(number):
     unresolved = []
     while True:
         command = args + (["-f", f"cursor={cursor}"] if cursor else [])
+        timeout = 45 if deadline is None else min(45, deadline - time.monotonic())
+        if timeout <= 0:
+            raise TimeoutError
         response = json.loads(
-            subprocess.check_output(command, stderr=subprocess.PIPE, timeout=45)
+            subprocess.check_output(command, stderr=subprocess.PIPE, timeout=timeout)
         )
         if not isinstance(response, dict) or response.get("errors"):
             raise ValueError
@@ -142,15 +145,24 @@ def read_reviews(number):
 
 
 def check(number, wait):
-    deadline = time.monotonic() + wait
-    report = read_reviews(number)
+    deadline = time.monotonic() + wait if wait else None
+    report = read_reviews(number, deadline)
     initial = report["head"]
-    while wait and not report["unresolved"] and not report["recent_sources"]:
+    while deadline is not None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return report, 3
-        time.sleep(min(30, remaining))
-        report = read_reviews(number)
+        if report["unresolved"] or report["recent_sources"]:
+            break
+        time.sleep(min(30, wait / 2, remaining))
+        if time.monotonic() >= deadline:
+            return report, 3
+        try:
+            report = read_reviews(number, deadline)
+        except TimeoutError, subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
+                return report, 3
+            raise
         if report["head"] != initial:
             raise ValueError
     return report, int(bool(report["unresolved"]))
@@ -193,7 +205,7 @@ def main(argv=None):
                 f"{row['path']!r}:{row['line'] or '-'} {row['url']}"
             )
     if status == 3:
-        print("Wait expired without a matching review.", file=sys.stderr)
+        print("Wait expired. Recheck before acting.", file=sys.stderr)
     return status
 
 
