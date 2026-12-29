@@ -1,6 +1,6 @@
 # 외부 검토 가이드 · 빈 수납장 선택과 정지
 
-11일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.6 · 관련 D03–D04, R-02, R-03, R-05, R-06 / T-07
+11일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 D03–D04, R-02, R-03, R-05, R-06 / T-07
 
 **[8번 안착과 운반 실패](#8번-안착과-운반-실패-비교하기)는 두 에피소드로, [8번 선택 → 7번 우회 → 집기 전 정지](#집기-전에-세-번-촬영하기)는 한 에피소드로 확인합니다.** 설치 없이 [24초 안착·정지 영상](img/bin_demo.mp4)과 [재촬영 화면 세 장](monitoring.md#rviz-2에서-한-에피소드-재생하기)도 볼 수 있습니다.
 
@@ -40,6 +40,15 @@ uv run --locked python scripts/serve_compare.py
 ```
 
 [비교 화면](http://127.0.0.1:8765)에서 **실패 시점**을 누르면 5.350초의 집게 턱 접촉 수가 왼쪽 2개, 오른쪽 1개로 갈립니다. [실제 화면](img/compare_grip.png)과 대조해 보세요. **최종 판정**을 누르면 한쪽은 8번에 안착하고 다른 쪽은 상자를 놓친 자세에 멈춰 있습니다. 서버는 `Ctrl+C`로 종료합니다.
+
+**화면의 동작까지 자동으로 확인하려면** 같은 기록으로 [브라우저 테스트](../web/compare/tests/) 20건을 실행합니다. 서버는 테스트가 켜고 끕니다. 첫 줄은 처음 한 번만 필요합니다.
+
+```bash
+npm exec --prefix web/compare -- playwright install chromium
+npm run test:browser --prefix web/compare
+```
+
+Edge가 설치된 PC에서는 첫 줄 없이 `npm run test:edge --prefix web/compare`를 실행해도 됩니다. Linux의 Chromium에서 확인했고, Edge로는 아직 돌려 보지 않았습니다.
 
 **RViz 2에서 보려면** WSL의 Ubuntu에서 같은 저장소를 엽니다. 처음 한 번 [이미지를 빌드](../docker/README.md#wsl에서-8번-안착과-운반-실패-비교하기)한 뒤 같은 두 에피소드를 재생합니다. 화면 없이 검사할 때는 마지막 명령에 `--headless`를 붙입니다.
 
