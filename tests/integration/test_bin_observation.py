@@ -146,13 +146,32 @@ def test_i03_missing_step_is_indeterminate(samples, replay, missing):
     assert result["safety"] == "unknown" and result["reason"] == "missing_samples"
 
 
-def test_i03_a_place_that_is_no_number_is_indeterminate(replay):
+def test_i03_a_height_that_is_no_number_is_indeterminate(replay):
+    # The height alone tells whether a box has fallen.
     def lose(i, data):
         if i == 8:
             data.joint("box_free").qpos[2] = np.nan
 
     result, _ = replay(fault=lose)
     assert (result["outcome"], result["reason"]) == ("indeterminate", "missing_samples")
+
+
+def test_i03_a_state_that_started_over_has_no_verdict(samples, tmp_path, monkeypatch):
+    """MuJoCo resets a run, clock included, when a position is not a number."""
+    bins, lost = samples[0], []
+    monkeypatch.chdir(tmp_path)
+
+    def lose(stage, model, data):
+        if stage == "carry" and not lost:
+            lost.append(data.time)
+            data.joint("box_free").qpos[0] = np.nan
+
+    _, data, metrics = bins.run(tower=True, occupied=(6,), log=True, sample=lose)
+    assert metrics == {"unconfirmed": "missing_samples"}
+    assert 0 < data.time < lost[0]
+    with Path("logs/results.csv").open(encoding="utf-8", newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert (row["outcome"], row["reason"]) == ("indeterminate", "missing_samples")
 
 
 def test_i03_a_hold_one_sample_too_short_is_indeterminate(replay):

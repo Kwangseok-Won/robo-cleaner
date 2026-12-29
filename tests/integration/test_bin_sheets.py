@@ -1,5 +1,6 @@
 """docs/setup.md: the prints for the bins have the size that the camera code expects."""
 
+import errno
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 from robo_cleaner.config import ROOT
 
 SCALE = 8  # pixels of the drawn page per millimetre
+TAKEN = f"[Errno {errno.EEXIST}]"  # the words after it follow the system language
 
 
 @pytest.fixture(scope="module")
@@ -82,7 +84,7 @@ def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, mod
     monkeypatch.setattr(sys, "argv", [*words, str(tmp_path / "a.svg")])
     with pytest.raises(SystemExit) as stop:
         bins.main()
-    assert stop.value.code == 2 and "File exists" in capsys.readouterr().err
+    assert stop.value.code == 2 and TAKEN in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
     monkeypatch.setattr(sys, "argv", [*words, "b.svg"])
     bins.main()
@@ -92,7 +94,7 @@ def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, mod
 @pytest.mark.parametrize("option", ["--sheet", "--floor-sheet"])
 @pytest.mark.parametrize(
     ("name", "reason"),
-    [("bin_markers.pdf", "does not end in .svg"), ("older.svg", "File exists")],
+    [("bin_markers.pdf", "does not end in .svg"), ("older.svg", TAKEN)],
 )
 def test_a_sheet_replaces_no_other_file(
     tmp_path, monkeypatch, capsys, modules, option, name, reason
@@ -117,7 +119,7 @@ def test_two_runs_cannot_take_the_same_name(tmp_path, monkeypatch, capsys, modul
         monkeypatch.setattr(sys, "argv", ["multi_bin.py", "--sheet", "shared.svg"])
         with pytest.raises(SystemExit) as stop:
             bins.main()
-        refused.append((stop.value.code, "File exists" in capsys.readouterr().err))
+        refused.append((stop.value.code, TAKEN in capsys.readouterr().err))
         draw(path, tag)
 
     monkeypatch.setattr(bins, "marker_sheet", interrupted)
