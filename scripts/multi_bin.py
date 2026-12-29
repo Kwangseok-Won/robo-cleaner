@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import combinations
@@ -550,11 +549,17 @@ def main():
     )
     args = parser.parse_args()
     if sheets := [path for path in (args.sheet, args.floor_sheet) if path]:
-        for path in sheets:
-            if path.suffix.lower() != ".svg" or os.path.lexists(path):
-                parser.error(f"{path} has to be a new file that ends in .svg")
-        if len({path.resolve() for path in sheets}) < len(sheets):
-            parser.error("--sheet and --floor-sheet need two files")
+        own = []
+        try:
+            for path in sheets:
+                if path.suffix.lower() != ".svg":
+                    raise ValueError(f"{path} does not end in .svg")
+                path.touch(exist_ok=False)  # so that no other run takes the same name
+                own.append(path)
+        except (OSError, ValueError) as exc:
+            for path in own:
+                path.unlink()
+            parser.error(str(exc))
         if args.sheet:
             marker_sheet(args.sheet, args.tag)
         if args.floor_sheet:

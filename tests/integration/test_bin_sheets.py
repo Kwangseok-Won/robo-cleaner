@@ -2,6 +2,7 @@
 
 import re
 import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -74,13 +75,14 @@ def test_the_printed_floors_repeat_the_pattern_of_the_scene(tmp_path, modules):
 
 
 def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, modules):
+    """The first name is given back when the second one is not free."""
     bins, _ = modules
     monkeypatch.chdir(tmp_path)
     words = ["multi_bin.py", "--sheet", "a.svg", "--floor-sheet"]
     monkeypatch.setattr(sys, "argv", [*words, str(tmp_path / "a.svg")])
     with pytest.raises(SystemExit) as stop:
         bins.main()
-    assert stop.value.code == 2 and "need two files" in capsys.readouterr().err
+    assert stop.value.code == 2 and "File exists" in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
     monkeypatch.setattr(sys, "argv", [*words, "b.svg"])
     bins.main()
@@ -97,5 +99,28 @@ def test_a_sheet_replaces_no_other_file(
     monkeypatch.setattr(sys, "argv", ["multi_bin.py", option, str(tmp_path / name)])
     with pytest.raises(SystemExit) as stop:
         bins.main()
-    assert stop.value.code == 2 and "has to be a new file" in capsys.readouterr().err
+    printed = capsys.readouterr().err
+    assert stop.value.code == 2
+    assert "File exists" in printed or "does not end in .svg" in printed
     assert (tmp_path / name).read_text(encoding="utf-8") == "the only copy"
+
+
+def test_two_runs_cannot_take_the_same_name(tmp_path, monkeypatch, capsys, modules):
+    """The second one starts while the first one still draws its other sheet."""
+    bins, _ = modules
+    monkeypatch.chdir(tmp_path)
+    draw, codes = bins.marker_sheet, []
+
+    def interrupted(path, tag):
+        monkeypatch.setattr(bins, "marker_sheet", draw)
+        monkeypatch.setattr(sys, "argv", ["multi_bin.py", "--sheet", "shared.svg"])
+        with pytest.raises(SystemExit) as stop:
+            bins.main()
+        codes.append(stop.value.code)
+        draw(path, tag)
+
+    monkeypatch.setattr(bins, "marker_sheet", interrupted)
+    words = ["multi_bin.py", "--sheet", "own.svg", "--floor-sheet", "shared.svg"]
+    monkeypatch.setattr(sys, "argv", words)
+    bins.main()
+    assert codes == [2] and "FLOORS" in Path("shared.svg").read_text(encoding="utf-8")
