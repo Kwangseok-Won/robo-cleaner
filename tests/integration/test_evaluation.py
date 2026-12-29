@@ -310,7 +310,7 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
 
 
 @render
-@pytest.mark.parametrize("fault", ["no renderer", "full disk"])
+@pytest.mark.parametrize("fault", ["no renderer", "full disk", "damaged results"])
 def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
     tmp_path, monkeypatch, modules, fault
 ):
@@ -329,10 +329,13 @@ def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
 
     if fault == "full disk":
         monkeypatch.setattr(Path, "replace", refuse)
-    else:
+    elif fault == "no renderer":
         monkeypatch.setattr(mj, "Renderer", no_renderer)
-    with pytest.raises(OSError, match=r"No space left|No renderer"):
-        table.evaluate(103, "layout")
+    else:
+        Path("logs").mkdir()
+        Path("logs/results.csv").write_text("bad,header\nx,y\n")
+    with pytest.raises(OSError, match=r"No space left|No renderer|results header"):
+        table.evaluate(100 if fault == "damaged results" else 103, "layout")
 
 
 def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
@@ -341,7 +344,6 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     monkeypatch.chdir(tmp_path)
     log = Path("logs/events.jsonl")
     log.parent.mkdir()
-    assert table.log_end() == 0
 
     def write(*events):
         keys = "episode_id", "seq", "stage", "event"
@@ -351,22 +353,23 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
                     event = json.dumps(dict(zip(keys, event, strict=True)))
                 stream.write(event + "\n")
 
-    write(("a", 1, "carry", "started"), "", "not JSON")
-    start = table.log_end()
+    write(("z", 1, "carry", "started"), "", "not JSON", '"a"', '["a"]')
     write(("a", 1, "close", "started"), ("b", 1, "SELECT", "stopped"), "null", "[]")
     write('{"episode_id": "b", "se', ("c", 1, "SELECT", "selected"))
     write(("a", 2, "FINISH", "judged"), ("c", 3, "lift", "started"))
     write(("e", 1, "SELECT", "selected"), ("e", 2, "close", "started"))
-    own = table.own_events("a", start, "failure")
+    write('{"episode_id": "f"}')
+    own = table.own_events("a", "failure")
     assert [event["stage"] for event in own] == ["close", "FINISH"]
     assert table.broke_off({"outcome": "failure"}, own) == "close"
     assert table.broke_off({"outcome": "error"}, own) == "FINISH"
-    assert len(table.own_events("b", start, "stop")) == 1
-    assert len(table.own_events("e", start, "error")) == 2  # it may end anywhere
-    # One line of c is gone, all of d and the judgement of e.
-    for lost, outcome in (("c", "error"), ("d", "error"), ("e", "success")):
-        with pytest.raises(RuntimeError, match=f"Events of episode {lost} are missing"):
-            table.own_events(lost, start, outcome)
+    assert len(table.own_events("b", "stop")) == 1
+    assert len(table.own_events("e", "error")) == 2  # it may end anywhere
+    # One line of c is gone, all of d and the judgement of e. That of f says nothing.
+    lost = {"c": "error", "d": "error", "e": "success", "f": "error"}
+    for episode, outcome in lost.items():
+        with pytest.raises(RuntimeError, match=f"episode {episode} are missing"):
+            table.own_events(episode, outcome)
 
 
 @render
@@ -438,6 +441,20 @@ def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
     assert sorted(os.listdir(folder)) == names
     older, others, own = ((folder / name).read_text("utf-8") for name in names)
     assert (older, others) == ("an older table", "") and own.startswith("seed,bin")
+
+
+@pytest.mark.parametrize("own", ["logs/run_201.csv", "results/runs/../runs/a.csv"])
+def test_a_table_does_not_go_among_the_files_of_the_episodes(
+    tmp_path, monkeypatch, capsys, modules, own
+):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", own])
+    monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
+    with pytest.raises(SystemExit) as stop:
+        table.main()
+    assert stop.value.code == 2 and "writes its own files" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("fault", ["a folder", "a table", "a link", "its folder"])
