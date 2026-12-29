@@ -21,6 +21,31 @@ export const eventText = ({ seq, sim_time_s, stage, event, reason }) =>
 export const view = (page, episode) => page.getByRole("article").filter({ hasText: episode.episode_id });
 export const slider = page => page.getByRole("slider", { name: "시뮬레이션 시각(초)" });
 export const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
+export const slow = { timeout: 240_000 }; // reading the model without a graphics card
+
+export async function pictures(page) {
+  // The labels on top change with the time even if the drawing does not.
+  const style = ".stamp, .grip, .target { visibility: hidden }";
+  const taken = [];
+  for (const episode of [success, failure]) {
+    taken.push(await view(page, episode).locator("canvas").screenshot({ style }));
+  }
+  return taken;
+}
+
+// "same" is every byte and "changed" is what a person can see. The shorter path changes 96
+// values by more than 16 of 255. Rounding changes a few by one, and that is neither.
+export const compare = (page, before, after) => Promise.all(before.map((image, i) =>
+  image.equals(after[i]) ? "same" : page.evaluate(async files => {
+    const [a, b] = await Promise.all(files.map(async file => {
+      const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + file)).blob());
+      const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+      context.drawImage(picture, 0, 0);
+      return context.getImageData(0, 0, picture.width, picture.height).data;
+    }));
+    const values = a.filter((value, k) => Math.abs(value - b[k]) > 16).length;
+    return values > 50 ? "changed" : "barely changed";
+  }, [image, after[i]].map(file => file.toString("base64")))));
 
 // Everything the page says about a time, read at once. The success comes first.
 const shown = page => page.evaluate(() => {
@@ -72,10 +97,10 @@ export const test = base.extend({
     await page.clock.install();
     await page.goto("/");
     const ready = page.getByText("MuJoCo " + record.version + " · WASM");
-    await Promise.race([failed, ready.waitFor({ timeout: 90_000 })]);
+    await Promise.race([failed, ready.waitFor(slow)]);
     await use({ page, problems });
     await page.close();
-  }, { scope: "worker", timeout: 120_000 }],
+  }, { scope: "worker", timeout: 300_000 }],
 
   viewer: async ({ loaded: { page, problems } }, use) => {
     await page.setViewportSize({ width: 1280, height: 900 });
