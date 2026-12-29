@@ -561,30 +561,43 @@ function fresh(shape) { // the values of the lesson's file
   Object.assign(kept, { look: size, solid: size });
   change({ shape, look: size, solid: size, mass: 1, auto: true });
 }
-let old; // On a phone the first touch sets a slider, also when the finger then scrolls the page. The browser reports that with pointercancel.
-function back() { // to the fall that was on the screen before the touch
-  if (!old.run) return;
-  Object.assign(now, { run: old.run, playing: old.playing });
-  byId("time").disabled = false;
-  byId("why").hidden = old.why;
-  showStep(old.at);
-  if (now.playing) {
-    [before, owed] = [undefined, 0];
-    frame = requestAnimationFrame(tick);
-  }
+// On a phone the first touch sets a slider, also when the finger then scrolls the page. So the page does not hear of the new
+// value before the finger has moved sideways or has left. If it scrolls, the old value comes back and nothing has happened.
+const undecided = new Map(); // slider: the finger on it, until it is clear what the finger wants
+function decide(slider, meant) {
+  const { before, wanted } = undecided.get(slider);
+  undecided.delete(slider);
+  if (wanted === undefined) return; // the touch has not changed the slider
+  if (meant) {
+    slider.value = wanted;
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  } else if (slider.value === wanted) slider.value = before;
 }
+addEventListener("pointerdown", event => {
+  const slider = event.target;
+  if (slider.type !== "range" || event.pointerType === "mouse") return;
+  if (undecided.has(slider) && !event.isPrimary) return; // a second finger on the same slider
+  undecided.set(slider, { id: event.pointerId, x: event.clientX, y: event.clientY, before: slider.value });
+}, true);
+addEventListener("input", event => {
+  const finger = undecided.get(event.target);
+  if (!finger) return;
+  finger.wanted = event.target.value;
+  event.stopImmediatePropagation();
+}, true);
+for (const kind of ["pointermove", "pointerup", "pointercancel"]) addEventListener(kind, event => {
+  const finger = undecided.get(event.target);
+  if (event.pointerId !== finger?.id) return;
+  const sideways = Math.abs(event.clientX - finger.x), along = Math.abs(event.clientY - finger.y);
+  if (kind !== "pointermove") decide(event.target, kind === "pointerup" && along <= Math.max(8, sideways));
+  else if (sideways > Math.max(8, along)) decide(event.target, true);
+}, true);
 for (const name of ["look", "solid"]) {
   byId("has-" + name).onchange = event => change({ [name]: event.target.checked ? kept[name] : null });
   byId(name).oninput = event => {
     if (name === "solid") peek();
     kept[name] = event.target.valueAsNumber;
     change({ [name]: kept[name] });
-  };
-  byId(name).onpointerdown = () => { old = { ...now, size: kept[name], why: byId("why").hidden }; };
-  byId(name).onpointercancel = () => {
-    kept[name] = old.size;
-    change({ [name]: old.size });
-    back();
   };
 }
 for (const button of every("[data-mass]")) button.onclick = () => change({ mass: Number(button.dataset.mass) });
@@ -601,8 +614,6 @@ byId("time").oninput = event => {
   stop();
   showStep(event.target.valueAsNumber);
 };
-byId("time").onpointerdown = () => { old = { ...now, why: byId("why").hidden }; };
-byId("time").onpointercancel = back;
 
 /* ---- 8. Things to try, and the table of what was dropped ---- */
 const watched = []; // the models whose fall the reader has seen
