@@ -135,6 +135,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 - [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 철회한 기준의 회귀 검사만 [별도 파일](tests/legacy/judge.py)로 유지합니다. 현행 안착·정지 조건은 [요구사항](docs/requirements.md#빈-수납장-선택)을 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [공통 상판](scenes/table.xml), [Scene v0](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
 - [30회 평가](docs/eval.md)는 시드, 배치 범위와 판정 기준을 고정하고 비교합니다. 이 셋이나 판정 코드를 바꾸면 고치기 전의 코드부터 다시 평가합니다. 시드에 맞춰 값을 고르지 않고, 고친 뒤에는 새 시드로도 확인합니다. 값을 정할 때는 1000번대 시드를 씁니다. [릴리스 노트](docs/release.md)에는 평가한 커밋을 적습니다. 로봇의 동작을 바꾸면 다시 평가한 뒤에 태그와 패키지 버전을 함께 올립니다.
+- 컴파일한 모델에서 질량이나 관성을 바꾸면 `mujoco.mj_setConst()`로 접촉 상수를 다시 계산합니다. [오차를 넣는 코드](scripts/bin_errors.py)가 예입니다. 빼먹으면 접촉이 실제보다 무르게 풀립니다.
 - 멈추거나 실패한 까닭(`reason`)의 문구나 `Episode error`를 바꾸면 [운영 절차](docs/runbook.md)의 증상 표도 고칩니다. 설치 명령이나 버전을 바꾸면 README의 "처음 한 번"을 새 폴더에서 그대로 따라 해 봅니다.
 - R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
 - [수납장 선택](tests/integration/test_multi_bin.py)에서 테두리 번호와 빈자리를 사진으로 판정합니다. 초기 배치에만 쓰는 수납장 좌표와 점유 목록을 제어 입력으로 넘기지 않습니다. 모두 찼을 때는 집기 전에 멈춰야 합니다.

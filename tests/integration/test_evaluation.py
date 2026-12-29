@@ -262,6 +262,7 @@ def test_the_table_repeats_the_verdict_of_the_judge(tmp_path, monkeypatch, modul
     assert full["all"] == full["chosen"] == 1
     assert full["settled"] == full["R-06"] == ""
     assert full["attempts"] == 0 and full["elapsed_s"] == 0
+    assert (settled["stage"], full["stage"]) == ("", "SELECT")
     assert json.loads(Path("results/runs/latest.json").read_text())["status"] == "STOP"
 
 
@@ -300,3 +301,30 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     monkeypatch.setattr(run, "main", refuse)
     with pytest.raises(OSError, match="No renderer"):
         table.evaluate(100, "layout")
+
+    # The first episode decides whether an older table is replaced.
+    Path("older.csv").write_text("the only copy", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "older.csv"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
+    assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
+
+
+@render
+@pytest.mark.parametrize(
+    ("seed", "stage", "attempts", "reason"),
+    [
+        (1000, "approach", 0, "Upper box turned"),  # the open jaws hit it
+        (1002, "descend", 0, "Upper box turned"),
+        (1010, "close", 1, "Not a vertical lift"),
+    ],
+)
+def test_the_table_tells_where_an_episode_broke_off(
+    tmp_path, monkeypatch, modules, seed, stage, attempts, reason
+):
+    """With an arm that sits 2 mm too low, see docs/pilot.md."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    row = table.evaluate(seed, "layout", ("low", 0.002))
+    assert (row["outcome"], row["reason"]) == ("failure", reason)
+    assert (row["stage"], row["attempts"]) == (stage, attempts)

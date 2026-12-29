@@ -1,0 +1,31 @@
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+200,layout,low 0.002,014bd16,2cf87434-9844-407f-b70e-ad30b0f21158,6 8,7,7,failure,Upper box turned,approach,3.285,0,,,,1,0,1,1,1,1,0
+201,layout,low 0.002,014bd16,f820754c-6cce-42a7-8e60-3c39d40094db,,6,6,failure,Upper box turned,approach,3.36,0,,,,1,0,1,1,1,1,0
+202,layout,low 0.002,014bd16,44eaa8ef-1ddb-4472-b0c7-66df53ce797d,8,6,6,failure,Upper box turned,approach,3.345,0,,,,1,0,1,1,1,1,0
+203,layout,low 0.002,014bd16,7dd8ca3c-4371-4f48-acec-2ebb1e1cd8bf,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+204,layout,low 0.002,014bd16,9eff9409-551e-40d4-a00f-d2c19155c2e1,,6,6,failure,Upper box turned,descend,4.0,0,,,,1,0,1,1,1,1,0
+205,layout,low 0.002,014bd16,7394f7ee-6907-4d72-8070-e9a3d28d258e,7,6,6,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+206,layout,low 0.002,014bd16,1b6043bc-43c3-473b-9e62-320147858f24,,8,8,failure,Upper box turned,approach,3.405,0,,,,1,0,1,1,1,1,0
+207,layout,low 0.002,014bd16,873fb101-88f0-4333-8420-25507aa8b935,6 7,8,8,failure,Upper box turned,approach,3.47,0,,,,1,0,1,1,1,1,0
+208,layout,low 0.002,014bd16,acb1e3a9-2990-49d2-8330-cd2d93434cf4,6 8,7,7,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+209,layout,low 0.002,014bd16,322f5790-0a84-4529-b15b-891d7c7e24ce,7,8,8,failure,Upper box turned,approach,3.295,0,,,,1,0,1,1,1,1,0
+210,layout,low 0.002,014bd16,69aeac59-0bc4-4c53-b927-5182352ec7b7,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+211,layout,low 0.002,014bd16,bc57d8db-47ac-44d9-b225-8841843b64ea,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+212,layout,low 0.002,014bd16,4f6eb500-b248-4c08-a86e-28c03e99b720,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+213,layout,low 0.002,014bd16,04c72e0b-8f8b-4349-8335-a524e2fedf05,6 8,7,7,failure,Upper box turned,approach,3.325,0,,,,1,0,1,1,1,1,0
+214,layout,low 0.002,014bd16,ab8cd456-a0ec-42ca-841d-064485430741,,6,6,failure,Upper box turned,approach,3.345,0,,,,1,0,1,1,1,1,0
+215,layout,low 0.002,014bd16,e89a03d4-81ff-4f8c-94cd-a012596073db,6 7,8,8,failure,Upper box turned,approach,3.355,0,,,,1,0,1,1,1,1,0
+216,layout,low 0.002,014bd16,94e359d8-eadb-4051-9435-9acb7f34af9f,6,8,8,success,,,8.3,1,2.436,28.184,0.416,1,1,1,1,1,1,1
+217,layout,low 0.002,014bd16,e530a585-c84d-4a97-9b23-ea7b8dd142fd,6,8,8,failure,Upper box turned,approach,3.15,0,,,,1,0,1,1,1,1,0
+218,layout,low 0.002,014bd16,0675bfb1-8f21-4811-88aa-d4b4d9f74a04,,6 8,8,failure,Upper box turned,approach,3.425,0,,,,1,0,1,1,1,1,0
+219,layout,low 0.002,014bd16,7a89705b-9d8c-4dbc-9983-3ccc72989b41,6,8,8,failure,Upper box turned,approach,3.25,0,,,,1,0,1,1,1,1,0
+220,layout,low 0.002,014bd16,cf64cac7-b861-499b-b38a-bcf483d8e374,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+221,layout,low 0.002,014bd16,e525a0e4-3810-4c77-98ac-1277a5a39c92,6 8,7,7,failure,Disturbed lower box,descend,3.995,0,,,,1,0,1,1,1,1,0
+222,layout,low 0.002,014bd16,1ec7a242-69ac-4321-b131-ebecb362a919,,6,6,failure,Upper box turned,approach,3.275,0,,,,1,0,1,1,1,1,0
+223,layout,low 0.002,014bd16,5f7d83c9-92cb-409f-8b9b-7dbc6f1f2e0d,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+224,layout,low 0.002,014bd16,72dd5d39-b2dd-4278-8b67-b1ba633354b6,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+225,layout,low 0.002,014bd16,48eb1c9c-d665-4f57-bef0-1ddc39d907bd,,6 8,8,failure,Upper box turned,approach,3.315,0,,,,1,0,1,1,1,1,0
+226,layout,low 0.002,014bd16,546102ff-5d79-4322-aa86-de2e524c9034,6 7,8,8,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+227,layout,low 0.002,014bd16,6d899577-f8a8-46da-9e60-74cb3b00df2b,8,6,6,failure,Upper box turned,approach,3.385,0,,,,1,0,1,1,1,1,0
+228,layout,low 0.002,014bd16,e60f29ff-15cb-432f-9aa0-6f7fc0c05fbe,8,6,6,failure,Upper box turned,approach,3.255,0,,,,1,0,1,1,1,1,0
+229,layout,low 0.002,014bd16,8c12b20d-fd64-4dde-ac42-de053ac88c1e,6 7,8,8,failure,Upper box turned,approach,3.29,0,,,,1,0,1,1,1,1,0

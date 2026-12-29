@@ -43,7 +43,7 @@ def _fixture(seed, condition, error):
     if error is not None:
         (errors,) = _load("bin_errors")
         disturb, spoil = errors.prepare(seed, *error)
-        moves.append(disturb)
+        moves.insert(0, disturb)  # as if the scene had been built that way
 
     def arrange(model):
         for move in moves:

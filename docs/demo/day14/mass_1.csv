@@ -1,31 +1,31 @@
-seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
-200,layout,mass 1,b057f93,b8a05ff5-0cee-427c-a495-7c78ec862a77,6 8,7,7,failure,Upper box turned,4.44,1,,,,1,0,1,1,1,1,0
-201,layout,mass 1,b057f93,39205de8-e186-4360-9fd1-1e7dbc6c3b6a,,6,6,failure,Upper box turned,5.28,1,,,,1,0,1,1,1,1,0
-202,layout,mass 1,b057f93,a20397d2-ee57-4002-8c32-8fd0985d8991,8,6,6,failure,Upper box turned,4.46,1,,,,1,0,1,1,1,1,0
-203,layout,mass 1,b057f93,b0a15c63-3f60-4c21-8fd0-2b0e3cb765ba,7 8,6,6,failure,Lost grip at carry,5.31,1,,,,1,0,1,1,1,1,0
-204,layout,mass 1,b057f93,2bc76a88-b16b-4214-8bfb-054cf4d9f723,,6,6,failure,Not a vertical lift,4.46,1,,,,1,0,1,1,1,1,0
-205,layout,mass 1,b057f93,dbd4ced2-d7a7-44d9-9ac7-04f91028605f,7,6,6,failure,Upper box turned,4.455,1,,,,1,0,1,1,1,1,0
-206,layout,mass 1,b057f93,dbe53461-ee7f-40b6-9e36-41c6fb6d6755,,8,8,failure,"Unexpected contact during carry: support, box",5.345,1,,,,1,0,1,1,1,1,0
-207,layout,mass 1,b057f93,e0ddd161-78f0-41c4-9ab4-c8220c23b5f6,6 7,8,8,failure,Upper box turned,4.46,1,,,,1,0,1,1,1,1,0
-208,layout,mass 1,b057f93,549a4e20-4483-4377-8ed6-97a440d76570,6 8,7,7,failure,Upper box turned,4.52,1,,,,1,0,1,1,1,1,0
-209,layout,mass 1,b057f93,9dbeb6b8-25ad-410e-bdf4-d60805b8d0da,7,8,8,failure,Upper box turned,4.455,1,,,,1,0,1,1,1,1,0
-210,layout,mass 1,b057f93,e4aaaf4d-be40-4287-b141-4709889cc018,7 8,6,6,failure,Upper box turned,4.455,1,,,,1,0,1,1,1,1,0
-211,layout,mass 1,b057f93,3b96495b-54ea-4f14-910a-87fc9112f3aa,,6,6,failure,Upper box turned,4.5,1,,,,1,0,1,1,1,1,0
-212,layout,mass 1,b057f93,3f528774-0ff9-436a-b29f-eb3f0485151b,6 7 8,,,stop,No empty bin,0.0,0,,,,1,,1,1,1,,1
-213,layout,mass 1,b057f93,fe85cb1f-6dbe-46a3-8860-9279e9f11683,6 8,7,7,failure,Upper box turned,5.27,1,,,,1,0,1,1,1,1,0
-214,layout,mass 1,b057f93,08b5bf69-c6ee-437b-948c-0cec0675d649,,6,6,failure,Upper box turned,4.47,1,,,,1,0,1,1,1,1,0
-215,layout,mass 1,b057f93,6a1ba3c1-2bc0-4b72-bb7d-ddabe95ff45b,6 7,8,8,failure,Not a vertical lift,4.46,1,,,,1,0,1,1,1,1,0
-216,layout,mass 1,b057f93,9a3afce4-dcca-4ed3-9943-9929475fe098,6,8,8,failure,Upper box turned,4.495,1,,,,1,0,1,1,1,1,0
-217,layout,mass 1,b057f93,9431c4cd-7bca-4373-bc81-0ddd6a0165df,6,8,8,failure,Upper box turned,4.44,1,,,,1,0,1,1,1,1,0
-218,layout,mass 1,b057f93,7537ce17-4ae4-4788-8276-a5942bfb8d67,,6 8,8,failure,Upper box turned,4.46,1,,,,1,0,1,1,1,1,0
-219,layout,mass 1,b057f93,71210edc-6e31-4e3b-992b-30d4aa337705,6,8,8,failure,Upper box turned,4.455,1,,,,1,0,1,1,1,1,0
-220,layout,mass 1,b057f93,7360bf14-cc20-42ee-9206-f616af804d0d,8,6,6,failure,Upper box turned,4.455,1,,,,1,0,1,1,1,1,0
-221,layout,mass 1,b057f93,ec10f933-392a-4f53-8c40-4702a9b77cac,6 8,7,7,failure,Upper box turned,4.51,1,,,,1,0,1,1,1,1,0
-222,layout,mass 1,b057f93,bc1321b7-e363-466e-b38e-51d46afd30ef,,6,6,failure,Upper box turned,4.445,1,,,,1,0,1,1,1,1,0
-223,layout,mass 1,b057f93,e238542f-07a5-40b7-bfdc-2a779293531a,8,6,6,failure,Upper box turned,4.465,1,,,,1,0,1,1,1,1,0
-224,layout,mass 1,b057f93,81d6ad36-4f01-41ff-b160-67e80d76ca5a,8,6,6,failure,Upper box turned,5.28,1,,,,1,0,1,1,1,1,0
-225,layout,mass 1,b057f93,0ac7f24e-f522-45cd-8c8d-941227f1eeca,,6 8,8,failure,Upper box turned,4.445,1,,,,1,0,1,1,1,1,0
-226,layout,mass 1,b057f93,b63de750-86ba-46b1-8bb6-b42055b6c78e,6 7,8,8,failure,Lost grip at carry,5.295,1,,,,1,0,1,1,1,1,0
-227,layout,mass 1,b057f93,43cfeb95-0817-4abe-b296-d7ed9d57e863,8,6,6,failure,Upper box turned,5.265,1,,,,1,0,1,1,1,1,0
-228,layout,mass 1,b057f93,0e715b60-f15f-4d23-9368-0231d9110e79,8,6,6,failure,Upper box turned,4.47,1,,,,1,0,1,1,1,1,0
-229,layout,mass 1,b057f93,078e856c-b5d3-4211-889a-1a30fb9db358,6 7,8,8,failure,Upper box turned,4.445,1,,,,1,0,1,1,1,1,0
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+200,layout,mass 1,014bd16,3763fa50-64a0-4968-a612-0ce5d4cbf22b,6 8,7,7,success,,,8.3,1,1.447,31.301,0.536,1,1,1,1,1,1,1
+201,layout,mass 1,014bd16,8893f398-723a-411e-85f2-bcd13f305514,,6,6,success,,,8.3,1,0.982,31.174,0.508,1,1,1,1,1,1,1
+202,layout,mass 1,014bd16,1d30b258-28f3-4ad9-9f80-19b0d099716e,8,6,6,success,,,8.3,1,0.526,31.273,0.482,1,1,1,1,1,1,1
+203,layout,mass 1,014bd16,d28f1cea-85f5-47aa-bd5f-53cfb62f4600,7 8,6,6,success,,,8.3,1,0.744,31.195,0.512,1,1,1,1,1,1,1
+204,layout,mass 1,014bd16,6dc425af-d481-4a3c-8cfc-2f5f035aec5e,,6,6,success,,,8.3,1,2.881,28.9,0.512,1,1,1,1,1,1,1
+205,layout,mass 1,014bd16,adf95d4c-b94b-4826-91b7-02b26c490a49,7,6,6,success,,,8.3,1,2.958,28.686,0.497,1,1,1,1,1,1,1
+206,layout,mass 1,014bd16,3767f9db-d518-4565-b42d-38b3574b57c0,,8,8,success,,,8.3,1,0.59,31.468,0.546,1,1,1,1,1,1,1
+207,layout,mass 1,014bd16,253de6b2-8334-46f5-8dff-79dc03f3dc78,6 7,8,8,success,,,8.3,1,0.46,30.0,0.582,1,1,1,1,1,1,1
+208,layout,mass 1,014bd16,87a1b75a-06a4-45aa-9c52-8d9e6f4edfee,6 8,7,7,success,,,8.3,1,1.801,31.386,0.499,1,1,1,1,1,1,1
+209,layout,mass 1,014bd16,3acc4997-0ac3-4a40-8cef-951ce61eaf37,7,8,8,success,,,8.3,1,1.016,29.315,0.496,1,1,1,1,1,1,1
+210,layout,mass 1,014bd16,453cab60-a345-4a11-8c2c-4ee2e758f6c0,7 8,6,6,success,,,8.3,1,1.582,29.956,0.507,1,1,1,1,1,1,1
+211,layout,mass 1,014bd16,4ed09d57-b7d9-4fbd-b852-2449ce81ed8d,,6,6,success,,,8.3,1,0.621,31.27,0.504,1,1,1,1,1,1,1
+212,layout,mass 1,014bd16,6a5e172e-238d-4c11-a815-0fc11c112860,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+213,layout,mass 1,014bd16,29e851ac-d320-4200-b923-de140c687b0c,6 8,7,7,success,,,8.3,1,1.957,31.407,0.499,1,1,1,1,1,1,1
+214,layout,mass 1,014bd16,f58b85cc-a2f8-4a27-8669-70a8fef15d93,,6,6,success,,,8.3,1,2.445,28.81,0.484,1,1,1,1,1,1,1
+215,layout,mass 1,014bd16,23131099-9efb-470a-af05-5a6319f269f9,6 7,8,8,success,,,8.3,1,1.05,30.945,0.507,1,1,1,1,1,1,1
+216,layout,mass 1,014bd16,6e96a7d3-c491-4f54-bda8-b9c8b92dae96,6,8,8,success,,,8.3,1,0.881,27.875,0.542,1,1,1,1,1,1,1
+217,layout,mass 1,014bd16,808c87e1-29a6-45b0-8741-9cfd2298c7b7,6,8,8,success,,,8.3,1,3.521,28.899,0.502,1,1,1,1,1,1,1
+218,layout,mass 1,014bd16,97439e15-ef90-49af-827a-0e64a0435562,,6 8,8,success,,,8.3,1,0.664,29.432,0.509,1,1,1,1,1,1,1
+219,layout,mass 1,014bd16,3a4671ad-d3c2-4ab0-8815-bf3a491c4016,6,8,8,success,,,8.3,1,1.979,29.833,0.498,1,1,1,1,1,1,1
+220,layout,mass 1,014bd16,f2f01e74-d546-41ec-b8a8-b7e78f39f1dd,8,6,6,success,,,8.3,1,2.173,29.412,0.504,1,1,1,1,1,1,1
+221,layout,mass 1,014bd16,2f90632e-d20a-4f13-9623-ca20580aff31,6 8,7,7,success,,,8.3,1,0.545,29.145,0.501,1,1,1,1,1,1,1
+222,layout,mass 1,014bd16,234c3499-cfba-46d2-aa38-4ec2972ca870,,6,6,success,,,8.3,1,0.568,31.057,0.504,1,1,1,1,1,1,1
+223,layout,mass 1,014bd16,6f82f68d-9b0d-4118-8b41-943f5a60cf89,8,6,6,success,,,8.3,1,0.338,31.351,0.501,1,1,1,1,1,1,1
+224,layout,mass 1,014bd16,da73cdad-5930-4bed-a30b-1aa91f289f11,8,6,6,success,,,8.3,1,1.014,31.27,0.56,1,1,1,1,1,1,1
+225,layout,mass 1,014bd16,479f2306-1fce-4686-87d8-51670aedf19f,,6 8,8,success,,,8.3,1,1.741,29.359,0.495,1,1,1,1,1,1,1
+226,layout,mass 1,014bd16,350b433e-d032-443b-9844-dce0cb1d7a22,6 7,8,8,success,,,8.3,1,0.315,28.871,0.552,1,1,1,1,1,1,1
+227,layout,mass 1,014bd16,d54c7a7b-ad70-4992-b797-3a3ba4e6e94d,8,6,6,success,,,8.3,1,0.478,31.098,0.497,1,1,1,1,1,1,1
+228,layout,mass 1,014bd16,a7481c4e-f194-4640-b7c1-5be251237114,8,6,6,success,,,8.3,1,0.816,31.234,0.501,1,1,1,1,1,1,1
+229,layout,mass 1,014bd16,5ab2fc3d-6667-4f32-b197-149cf4228f38,6 7,8,8,success,,,8.3,1,2.187,28.584,0.5,1,1,1,1,1,1,1
