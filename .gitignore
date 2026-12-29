@@ -11,6 +11,7 @@ wheels/
 
 # Test and simulation output
 .pytest_cache/
+mutants/
 MUJOCO_LOG.TXT
 logs/*
 !logs/.gitkeep
