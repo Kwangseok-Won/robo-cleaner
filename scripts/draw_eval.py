@@ -171,9 +171,17 @@ def draw(path):
 def svg(name):
     """The name of a drawing. It never replaces a table or the words of a figure."""
     path = Path(name)
-    if path.resolve().suffix.lower() != ".svg":
+    if path.suffix.lower() != ".svg":
         raise argparse.ArgumentTypeError(f"{name} does not end in .svg")
     return path
+
+
+def save(path, drawing):
+    """Write a new file. When the name was a link, the file behind it stays as it is."""
+    path.unlink(missing_ok=True)
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(drawing)
+    print(f"Wrote {path}")
 
 
 def main():
@@ -181,8 +189,7 @@ def main():
     parser.add_argument("figure", type=Path, help="JSON file with the words")
     parser.add_argument("out", type=svg, help="SVG file to write")
     args = parser.parse_args()
-    args.out.write_text(draw(args.figure), encoding="utf-8", newline="\n")
-    print(f"Wrote {args.out}")
+    save(args.out, draw(args.figure))
 
 
 if __name__ == "__main__":
