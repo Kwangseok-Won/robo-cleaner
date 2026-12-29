@@ -10,7 +10,7 @@ class MotionError(RuntimeError):
 
 
 class StartError(ValueError):
-    """The photograph does not show a safe job. The arm has not moved."""
+    """No usable photograph, or it does not show a safe job. The arm has not moved."""
 
     def __init__(self, reason, episode_id):
         super().__init__(reason)

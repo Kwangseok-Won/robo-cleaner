@@ -231,8 +231,9 @@ empty_angle_error_rad = 0.01
 empty_torque_max_nm = 0.05
 
 [evaluation]  # Varied fixtures of scripts/bin_layout.py for C-01 and C-02. docs/eval.md
-# A person puts the tower and the bins down by hand. sense() refuses a rim that is
-# turned by more than 5 degrees. The controller must never read these values.
+# A person puts the tower and the bins down by hand. sense() refuses a rim that it
+# measures at more than 5 degrees. Its error of up to 1 degree makes that possible from
+# about 4 degrees on. The controller must never read these values.
 tower_m = [0.190, -0.080]  # middle of the tower, as in scenes/top_box.xml
 tower_shift_m = 0.015  # largest shift in x and in y
 tower_turn_deg = 15.0
