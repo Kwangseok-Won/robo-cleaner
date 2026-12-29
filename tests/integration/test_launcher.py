@@ -150,6 +150,21 @@ def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys,
 
 
 @render
+def test_an_interrupted_run_tells_which_episode_it_was(tmp_path, monkeypatch):
+    """Ctrl+C while the robot looks at the first photograph."""
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+
+    def press(*args, **options):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(bins, "sense", press)
+    with pytest.raises(KeyboardInterrupt) as stop:
+        run.main(0)
+    assert Path("results/runs", stop.value.episode_id, "top.png").exists()
+
+
+@render
 @pytest.mark.parametrize("failure", ["frames", "shortcut"])
 def test_artifact_failure_cannot_publish_pass(tmp_path, monkeypatch, failure):
     monkeypatch.chdir(tmp_path)

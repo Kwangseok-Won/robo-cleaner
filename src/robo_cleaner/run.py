@@ -65,7 +65,7 @@ def _named(begun):
     """An exception tells which episode it ended, if one had begun."""
     try:
         yield
-    except Exception as fault:
+    except BaseException as fault:  # Ctrl+C as well
         if begun:
             fault.episode_id = begun[0]
         raise
