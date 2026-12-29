@@ -25,10 +25,11 @@ ERRORS = {  # what the size of each error means
     "soft": "share of the stiffness of the arm servos that is missing",
     "mass": "share by which the carried box is too heavy",
     "worn": "share of the friction of the jaws that is missing",
-    "low": "height that the whole arm sits too low, in metres",
+    "height": "how much too high the whole arm sits, in metres, below 0 for too low",
     "smudge": "strength of a fingerprint on the lens, from 0 to 1",
 }
-SHARES = ("lens", "soft", "worn", "smudge")  # from 0 to 1, the others from 0 up
+LIMITS = dict.fromkeys(("lens", "soft", "worn", "smudge"), (0, 1))  # shares
+LIMITS["height"] = (-np.inf, np.inf)
 
 
 def _disturb(model, rng, name, size):
@@ -54,8 +55,8 @@ def _disturb(model, rng, name, size):
     elif name == "worn":
         for jaw in JAWS:
             model.geom_friction[model.geom_bodyid == model.body(jaw).id] *= 1 - size
-    elif name == "low":
-        model.body("base").pos[2] -= size
+    elif name == "height":
+        model.body("base").pos[2] += size
 
 
 def _spoiler(rng, name, size):
@@ -93,9 +94,9 @@ def check(name, size):
     """Refuse an unknown error and a size that it cannot have."""
     if name not in ERRORS:
         raise ValueError(f"Unknown error: {name}")
-    if not 0 <= size < np.inf or (name in SHARES and size > 1):
-        limit = "from 0 to 1" if name in SHARES else "0 or more"
-        raise ValueError(f"Size of {name} is not {limit}: {size:g}")
+    low, high = LIMITS.get(name, (0, np.inf))
+    if not (np.isfinite(size) and low <= size <= high):
+        raise ValueError(f"Size of {name} is not from {low} to {high}: {size:g}")
 
 
 def prepare(seed, name, size):

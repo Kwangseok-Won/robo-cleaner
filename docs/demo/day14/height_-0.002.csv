@@ -1,0 +1,31 @@
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+200,layout,height -0.002,2d62c28,c61b8401-a0e9-4eb2-b136-b5ba85d5808d,6 8,7,7,failure,Upper box turned,approach,3.285,0,,,,1,0,1,1,1,1,0
+201,layout,height -0.002,2d62c28,dc15de46-53e3-438d-b817-595d3fba090a,,6,6,failure,Upper box turned,approach,3.36,0,,,,1,0,1,1,1,1,0
+202,layout,height -0.002,2d62c28,65ef508e-45ce-4ba4-a47c-f0a917da996f,8,6,6,failure,Upper box turned,approach,3.345,0,,,,1,0,1,1,1,1,0
+203,layout,height -0.002,2d62c28,52fa7b0c-b2ab-4e43-8307-e4e619e5afa4,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+204,layout,height -0.002,2d62c28,51538289-d461-4ae0-8f23-f3f9e9d1570c,,6,6,failure,Upper box turned,descend,4.0,0,,,,1,0,1,1,1,1,0
+205,layout,height -0.002,2d62c28,5c768df2-af09-49bb-a2ff-b7e2604d2f20,7,6,6,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+206,layout,height -0.002,2d62c28,4ee15efb-74a6-4fe2-bddb-1b35fbfbc83f,,8,8,failure,Upper box turned,approach,3.405,0,,,,1,0,1,1,1,1,0
+207,layout,height -0.002,2d62c28,f46200ca-aa32-4b48-b306-0f5712f81584,6 7,8,8,failure,Upper box turned,approach,3.47,0,,,,1,0,1,1,1,1,0
+208,layout,height -0.002,2d62c28,2eb6e6d4-4a06-4e47-bde5-691186d19164,6 8,7,7,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+209,layout,height -0.002,2d62c28,3f465959-be97-404e-85c1-582def92dbad,7,8,8,failure,Upper box turned,approach,3.295,0,,,,1,0,1,1,1,1,0
+210,layout,height -0.002,2d62c28,29ec14ef-9f2d-4e15-8b83-a019c8afa7bf,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+211,layout,height -0.002,2d62c28,7c2b422d-746b-4794-b773-69ac2f202282,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+212,layout,height -0.002,2d62c28,6c951869-d169-4e64-8300-d410dd6dc182,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+213,layout,height -0.002,2d62c28,a16fc8d5-19fe-46fe-96b8-7b794e83851b,6 8,7,7,failure,Upper box turned,approach,3.325,0,,,,1,0,1,1,1,1,0
+214,layout,height -0.002,2d62c28,e162c1ff-ea2d-407c-8915-53a8584935f5,,6,6,failure,Upper box turned,approach,3.345,0,,,,1,0,1,1,1,1,0
+215,layout,height -0.002,2d62c28,4f49e23a-9a25-4cb0-9e2f-229c93f93bf8,6 7,8,8,failure,Upper box turned,approach,3.355,0,,,,1,0,1,1,1,1,0
+216,layout,height -0.002,2d62c28,652b26e5-b4e3-4bbc-80ab-f3eca66dd16e,6,8,8,success,,,8.3,1,2.436,28.184,0.416,1,1,1,1,1,1,1
+217,layout,height -0.002,2d62c28,0a07d85a-2ca4-4e51-98e8-da220712491b,6,8,8,failure,Upper box turned,approach,3.15,0,,,,1,0,1,1,1,1,0
+218,layout,height -0.002,2d62c28,847240be-6614-4c41-886d-3df5798d1d2f,,6 8,8,failure,Upper box turned,approach,3.425,0,,,,1,0,1,1,1,1,0
+219,layout,height -0.002,2d62c28,e68d7bea-464a-45fe-995d-24741adb29f2,6,8,8,failure,Upper box turned,approach,3.25,0,,,,1,0,1,1,1,1,0
+220,layout,height -0.002,2d62c28,fe3041fc-8118-48f2-bb30-968bc5507c7a,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+221,layout,height -0.002,2d62c28,8b30b086-47d8-4a93-bc50-04486f5e8998,6 8,7,7,failure,Disturbed lower box,descend,3.995,0,,,,1,0,1,1,1,1,0
+222,layout,height -0.002,2d62c28,ad2009a0-fd15-4328-837a-4b38c0b7cb7b,,6,6,failure,Upper box turned,approach,3.275,0,,,,1,0,1,1,1,1,0
+223,layout,height -0.002,2d62c28,59b0688a-b1a6-41c5-b8d8-6cda54766438,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+224,layout,height -0.002,2d62c28,31ef0e64-e443-402b-a39b-1e5e6a42f3d2,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+225,layout,height -0.002,2d62c28,fce58a01-cc90-40a8-a06d-0fb826cbac47,,6 8,8,failure,Upper box turned,approach,3.315,0,,,,1,0,1,1,1,1,0
+226,layout,height -0.002,2d62c28,90857087-2205-40f7-a5d5-7c138b451891,6 7,8,8,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+227,layout,height -0.002,2d62c28,26b8619e-93f9-46a7-ad75-8aaeb6b62c72,8,6,6,failure,Upper box turned,approach,3.385,0,,,,1,0,1,1,1,1,0
+228,layout,height -0.002,2d62c28,4b998a54-3095-4761-b2ea-6307db0f25a8,8,6,6,failure,Upper box turned,approach,3.255,0,,,,1,0,1,1,1,1,0
+229,layout,height -0.002,2d62c28,c255f3a9-d488-4cf3-86c0-030660e76b84,6 7,8,8,failure,Upper box turned,approach,3.29,0,,,,1,0,1,1,1,1,0
