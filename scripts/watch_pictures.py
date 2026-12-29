@@ -300,7 +300,7 @@ def main():
         parser.exit(
             3,
             f"BLURRED: the last picture at {pixels(end['pair'])} of {picture}."
-            " Wipe the lens and run the same seed again.\n",
+            " If this episode was safe, wipe the lens and run the same seed again.\n",
         )
     if end["state"]:
         where = ", ".join(pixels(name) for name in soft(end, tiles))

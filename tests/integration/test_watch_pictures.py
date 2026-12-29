@@ -96,6 +96,7 @@ def test_a_smudge_is_found_in_its_place_and_from_its_day(
     code, printed = watch(monkeypatch, capsys, module, *options, "--out", out)
     assert code == 3 and why in printed.out
     assert "D2-E2 (x 240 to 400, y 80 to 160)" in printed.err
+    assert "If this episode was safe, wipe the lens" in printed.err
     with out.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert [row["episode_id"] for row in rows] == ids

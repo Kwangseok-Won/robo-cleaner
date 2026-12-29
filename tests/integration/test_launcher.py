@@ -201,6 +201,22 @@ def test_a_failure_that_only_the_judge_saw_is_a_verdict(
 
 
 @render
+def test_a_stop_without_words_is_still_a_stop(tmp_path, monkeypatch):
+    """No code of ours raises such an error, but a library may."""
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+
+    def silent(*args, **options):
+        raise ValueError
+
+    monkeypatch.setattr(bins, "plan", silent)
+    stop = run.main(0)
+    assert (stop["outcome"], stop["reason"]) == ("stop", "ValueError")
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    assert (latest["status"], latest["stop_reason"]) == ("STOP", "ValueError")
+
+
+@render
 def test_an_interrupted_run_tells_which_episode_it_was(tmp_path, monkeypatch):
     """Ctrl+C while the robot looks at the first photograph."""
     monkeypatch.chdir(tmp_path)

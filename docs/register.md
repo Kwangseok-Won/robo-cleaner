@@ -44,7 +44,7 @@
 | 없음 | 인수 테스트 | User Acceptance Test | 06 | PM | 사용자 역할 미정 | 작성 | v0.1 | [uat.md](uat.md), [테스트](../tests/integration/test_acceptance.py) | R-02–R-06 |
 | 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.2 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
 | 없음 | 운영 절차 | Runbook | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.3 | [runbook.md](runbook.md) | R-02–R-06 |
-| 없음 | 운영 리포트 | Operation Report | 08 | QA·운영 | 팀 전원 | 작성 | v0.1 | [ops_report.md](ops_report.md), [그림](img/ops_day16.svg), [에피소드별 결과](demo/day16/), [사진을 보는 도구](../scripts/watch_pictures.py) | R-02–R-06 |
+| 없음 | 운영 리포트 | Operation Report | 08 | QA·운영 | 팀 전원 | 작성 | v0.2 | [ops_report.md](ops_report.md), [그림](img/ops_day16.svg), [에피소드별 결과](demo/day16/), [사진을 보는 도구](../scripts/watch_pictures.py) | R-02–R-06 |
 | 없음 | 최종 정리 | Project Closeout | 08 | 팀 전원 | 팀 전원 | 작성 | v0.1 | [final.md](final.md) | R-02–R-06 |
 | 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.7 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
 | 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.6 | [review.md](review.md) | R-02, R-03, R-05, R-06 |

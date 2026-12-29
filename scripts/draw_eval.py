@@ -90,7 +90,11 @@ def cell(x, y, width, height, name, hint=""):
 def draw_cells(rows, top):
     """One line of cells for every table, with the number of good episodes."""
     parts, y = [], top
-    for row in rows:
+    seeds = [[episode["seed"] for episode in row["episodes"]] for row in rows]
+    numbers = [own for own, row in zip(seeds, rows, strict=True) if row.get("seeds")]
+    for own, row in zip(seeds, rows, strict=True):
+        if own not in numbers:
+            raise ValueError(f"{row['table']} has other seeds than the figure shows")
         episodes = row["episodes"]
         if row.get("space"):
             y += 14

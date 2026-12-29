@@ -136,6 +136,59 @@ def test_a_table_that_was_cut_off_is_not_drawn(tmp_path, lost):
         import_module("draw_eval").read(table)
 
 
+def rewrite(table, new):
+    """Change the rows of a table, a list of dicts, in the way of a function."""
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = new(list(csv.DictReader(stream)))
+    with table.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+def test_every_line_shows_the_seeds_below_the_figure(tmp_path):
+    """Seed 105 is missing, so all later cells would stand above another number."""
+    shutil.copytree(DEMO / "day12", tmp_path / "day12")
+    figure = tmp_path / "day12/figure.json"
+    draw = import_module("draw_eval").draw
+    assert draw(figure) == draw(DEMO / "day12/figure.json")
+    rewrite(tmp_path / "day12/warm.csv", lambda rows: [*rows[:5], *rows[6:]])
+    with pytest.raises(ValueError, match=r"warm\.csv has other seeds"):
+        draw(figure)
+
+
+def test_an_episode_before_the_fault_does_not_show_the_repair(tmp_path):
+    """The same layout ran on day 4 as well, and its good result is used again."""
+    figure, words = copy_day16(tmp_path)
+    days = rewrite(
+        tmp_path / words["days"][0],
+        lambda rows: [*rows[:-1], rows[-1] | {"seed": "313"}],
+    )
+    draw = import_module("draw_ops").draw
+    assert draw(figure, tmp_path)
+    rewrite(tmp_path / words["again"], lambda rows: [rows[0], days[-1], *rows[2:]])
+    with pytest.raises(ValueError, match="does not show new episodes"):
+        draw(figure, tmp_path)
+
+
+def test_a_missing_day_is_not_drawn_under_the_words_of_seven(tmp_path):
+    figure, words = copy_day16(tmp_path)
+    rewrite(tmp_path / words["days"][0], lambda rows: rows[:-3])
+    rewrite(tmp_path / words["pictures"], lambda rows: [*rows[:9], *rows[12:]])
+    with pytest.raises(ValueError, match="about 4 and 3 days"):
+        import_module("draw_ops").draw(figure, tmp_path)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-0.5"])
+def test_a_number_that_is_no_share_is_not_drawn(tmp_path, value):
+    figure, words = copy_day16(tmp_path)
+    at = tmp_path / words["pictures"]
+    rewrite(at, lambda rows: [rows[0] | {"D2": value}, *rows[1:]])
+    with pytest.raises(ValueError, match="D2 of episode"):
+        import_module("draw_ops").draw(figure, tmp_path)
+
+
 def test_only_a_counted_episode_is_green():
     """The box settled, but the log has two results of it, so R-06 is broken."""
     state = import_module("draw_eval").state

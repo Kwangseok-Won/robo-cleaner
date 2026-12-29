@@ -14,6 +14,7 @@ Usage (from the repository root):
 import argparse
 import json
 from html import escape
+from math import inf
 from pathlib import Path
 from statistics import median
 
@@ -48,7 +49,13 @@ COLUMNS = "ABCDEFGH"  # and rows 1 to 6, as in a picture of 640 x 480
 
 
 def share(row, tile):
-    return float(row[tile]) if row[tile] else None
+    """None where the usual pictures do not all show a print."""
+    if not row[tile]:
+        return None
+    value = float(row[tile])
+    if not 0 <= value < inf:
+        raise ValueError(f"{tile} of episode {row['episode_id']} is {row[tile]}")
+    return value
 
 
 def line(points, color, width):
@@ -145,9 +152,12 @@ def draw_map(pictures, tiles, worst, words, top):
     return parts, top + 6 * height
 
 
-def repeated(episodes, rows):
-    """The rows in the order of the episodes, None where a layout did not run again."""
-    old = {episode["episode_id"] for episode in episodes} | {""}
+def repeated(episodes, rows, earlier=()):
+    """The rows in the order of the episodes, None where a layout did not run again.
+
+    No row may be one of these or of the earlier episodes, which ran before the repair.
+    """
+    old = {episode["episode_id"] for episode in (*earlier, *episodes)} | {""}
     new = {row["episode_id"] for row in rows}
     if old & new or len(new) < len(rows) or any(row["error"] for row in rows):
         raise ValueError("The last table does not show new episodes without an error")
@@ -187,6 +197,9 @@ def draw(path, folder=None):
     step = (WIDTH - 2 * MARGIN - NAME - TOTAL) / len(episodes)
     if step < 3 * GAP:
         raise ValueError(f"There is no room for {len(episodes)} episodes")
+    if [len(table) // per_day for table in days] != figure["days_each"]:
+        planned = " and ".join(map(str, figure["days_each"]))
+        raise ValueError(f"The words are about {planned} days, but the tables are not")
 
     parts = [
         text(MARGIN, 34, figure["title"], size=19, weight=600),
@@ -205,7 +218,8 @@ def draw(path, folder=None):
     parts += [*more, rule(x, first - 4, x, y, "#dc3c3d", "5 4")]
     more, y = draw_map(pictures[change:], tiles, worst, words, y + 36)
     parts += more
-    again = repeated(episodes[change:], read(folder / figure["again"]))
+    rows = read(folder / figure["again"])
+    again = repeated(episodes[change:], rows, episodes[:change])
     parts += draw_strip(words["again"], again, y + 22, step, change)
     height = round(y + 22 + CELL + 18)
     return (

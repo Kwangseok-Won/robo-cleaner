@@ -456,10 +456,11 @@ def _execute(
             observation = scan(1, "top")
             chosen, moves = plan(observation, target, tower, area)
         except ValueError as exc:
+            reason = str(exc) or type(exc).__name__  # the log needs one
             if trace:
-                trace.stop = str(exc)
-                trace.emit("SELECT", "stopped", trace.stop)
-            raise StartError(str(exc), key) from exc
+                trace.stop = reason
+                trace.emit("SELECT", "stopped", reason)
+            raise StartError(reason, key) from exc
         if trace:
             trace.selected(observation, chosen, model, data)
 
