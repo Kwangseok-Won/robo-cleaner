@@ -99,13 +99,27 @@ def main(
         frames.append(replay.snapshot(stage, active, data))
 
     def save_artifacts(trace):
+        """Before the status of the episode is published. A reader may act on it."""
         nonlocal summary
         directory = trace.photos.directory
-        if record:
-            replay.save_frames(directory, model, frames)
-        result = {**case, "bin_id": trace.bin_id, **trace.result}
-        _summarize(directory, result)
-        _publish(seed, trace)
+        if trace.result is None:
+            # Expected when every bin is full. There is no motion to judge, so
+            # results.csv gets no row.
+            result = {
+                **case,
+                "bin_id": None,
+                "episode_id": trace.episode_id,
+                "outcome": "stop",
+                "elapsed_s": 0.0,
+                "reason": trace.stop,
+            }
+            _summarize(directory, result)
+        else:
+            if record:
+                replay.save_frames(directory, model, frames)
+            result = {**case, "bin_id": trace.bin_id, **trace.result}
+            _summarize(directory, result)
+            _publish(seed, trace)
         summary = result
 
     case = {"seed": seed, "condition": condition}
@@ -122,21 +136,8 @@ def main(
             arrange=arrange,
             spoil=spoil,
         )
-    except bins.StartError as stop:
-        # Expected when every bin is full. There is no motion to judge, so
-        # results.csv gets no row.
-        result = {
-            **case,
-            "bin_id": None,
-            "episode_id": stop.episode_id,
-            "outcome": "stop",
-            "elapsed_s": 0.0,
-            "reason": str(stop),
-        }
-        _summarize(RUNS / stop.episode_id, result)
-        return result
-    except bins.MotionError:
-        # A failed move can still have an authoritative, logged verdict.
+    except bins.StartError, bins.MotionError:
+        # A stop and a failed move are finished episodes with a stored summary.
         if summary is None:
             raise
     else:

@@ -56,7 +56,7 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 | R2-1 | `_fixture` → [`draw`, `arrange`](../../scripts/bin_layout.py) → [`run`의 `arrange`](../../scripts/multi_bin.py) | 시드 104의 배치가 다섯 조건에서 같습니다. 카메라 자세는 `camera`에서만 바뀝니다. |
 | R2-2 | `_fixture` → [`prepare`](../../scripts/bin_errors.py) → [`run`의 `arrange`, `spoil`](../../scripts/multi_bin.py) | 여덟 가지 오차 모두 크기가 0이면 시드 1003의 결과가 그대로입니다. 무거운 상자의 모델은 처음부터 그 무게로 컴파일한 모델과 같습니다. |
 | R3 | [`BinRecord.emit`](../../scripts/bin_record.py) → `_publish` | 0초의 선택과 대기를 포함해 15행입니다. 같은 시드로 다시 실행해도 첫 사본은 유지합니다. |
-| R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료 저장이나 CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. |
+| R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료나 `summary.json` 저장, CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. 집기 전에 멈춘 에피소드도 같습니다. |
 | R4-1 | [`_execute`의 `StartError`](../../scripts/multi_bin.py) → `main` → `cli` | 세 곳이 모두 찬 시드 103이 `"outcome": "stop"`과 종료 코드 1로 끝나고 `results.csv`를 만들지 않습니다. `summary.json`은 출력과 같습니다. |
 | R4-2 | [`cli`](../../src/robo_cleaner/run.py)의 마지막 예외 처리 | `DISPLAY`와 `MUJOCO_GL`이 없으면 `FatalError`를 한 줄로 알리고 2로 끝납니다. 고치기 전에는 판정된 실패와 같은 1이었습니다. |
 | R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. |
