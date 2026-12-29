@@ -2,7 +2,7 @@
 <title>12일차 · 시드 100–129 평가</title>
 <rect width="960" height="515" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">12일차 · 시드 100–129 평가</text>
-<text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">한 칸이 한 판입니다. 줄마다 같은 배치이고 조건만 다릅니다. 오른쪽 숫자는 요구사항을 모두 지킨 판 수입니다.</text>
+<text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">한 칸이 한 에피소드입니다. 줄마다 같은 배치이고 조건만 다릅니다. 오른쪽 숫자는 요구사항을 모두 지킨 횟수입니다.</text>
 <g><title>안착</title><rect x="214.0" y="75.0" width="16.0" height="16" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="222.0" cy="83.0" r="3.2"/></g></g>
 <text x="236.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착</text>
 <g><title>모두 차서 멈춤(맞음)</title><rect x="280.0" y="75.0" width="16.0" height="16" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.8 79.8h6.4v6.4h-6.4z"/></g></g>
@@ -177,7 +177,7 @@
 <g><title>128  stop  No empty bin</title><rect x="818.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M824.7 251.1h7.8v7.8h-7.8z"/></g></g>
 <g><title>129  stop  No empty bin</title><rect x="840.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M846.3 251.1h7.8v7.8h-7.8z"/></g></g>
 <text x="936.0" y="261.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">1/30</text>
-<text x="24.0" y="307.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">C-01에서 요구사항마다 지킨 판 수</text>
+<text x="24.0" y="307.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">C-01에서 요구사항마다 지킨 횟수</text>
 <text x="24.0" y="337.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">빈 곳 고르기·멈추기</text>
 <rect x="214.0" y="321.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
 <rect x="214.0" y="321.0" width="561.6" height="24" rx="0" fill="#4a7fb5"/>
