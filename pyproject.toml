@@ -1,6 +1,6 @@
 [project]
 name = "robo-cleaner"
-version = "0.1.0"
+version = "1.0.0"
 description = "A robot arm that tidies a desk in MuJoCo"
 readme = "README.md"
 requires-python = ">=3.15"

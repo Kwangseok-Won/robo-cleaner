@@ -14,7 +14,8 @@ import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
-from bin_motion import MotionError, body_name, plan, trial
+from bin_guard import MotionError, StartError
+from bin_motion import body_name, plan, trial
 from bin_record import BinRecord
 from pick_poc import Workspace
 
@@ -34,9 +35,8 @@ class Observation:
     empty: tuple[int, ...]
 
 
-def grid():
+def grid(n=TASK["grid_cells"]):
     """Return centers of floor cells relative to the bin and their polarity."""
-    n = TASK["grid_cells"]
     cells = np.indices((n, n)).reshape(2, -1).T
     return (cells - (n - 1) / 2) * TASK["cell_m"], cells.sum(axis=1) % 2 == 1
 
@@ -144,11 +144,20 @@ def start(model):
     return data
 
 
-def floor_visible(gray, camera, center):
+def turned(points, heading):
+    """Turn points in the frame of a bin into the axes of the desk."""
+    c, s = np.cos(heading), np.sin(heading)
+    return points @ np.array([[c, s], [-s, c]])
+
+
+def floor_visible(gray, camera, center, heading):
     """Every projected patch must show its expected bright or dark cell."""
     cells, bright = grid()
     points = np.column_stack(
-        (center + cells, np.full(len(cells), pick.DESK + FLOOR + pick.PAPER))
+        (
+            center + turned(cells, heading),
+            np.full(len(cells), pick.DESK + FLOOR + pick.PAPER),
+        )
     )
     uv = np.rint(pick.in_picture(camera, points))
     r = TASK["sample_radius_px"]
@@ -167,6 +176,31 @@ def floor_visible(gray, camera, center):
     )
 
 
+def floor_center(gray, camera, center, heading):
+    """Measure the middle again at the 25 inner corners of the floor pattern.
+
+    The rim marker is 30 mm wide and 80 mm away. An error of 1.5 degrees in its heading
+    moves the middle by 2 mm. The corners lie around the middle. None if they do not
+    form the printed pattern.
+    """
+    corners, _ = grid(TASK["grid_cells"] - 1)
+    height = FLOOR + pick.PAPER
+    points = np.column_stack(
+        (center + turned(corners, heading), np.full(len(corners), pick.DESK + height))
+    )
+    start = pick.in_picture(camera, points)[:, None].astype(np.float32)
+    window = (TASK["corner_window_px"],) * 2
+    stop = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01)
+    found = cv2.cornerSubPix(gray, start.copy(), window, (-1, -1), stop)[:, 0]
+    seen = pick.on_plane(camera, found.astype(float), pick.DESK + height)[:, :2]
+    middle = seen.mean(axis=0)
+    printed, measured = corners @ [1, 1j], (seen - middle) @ [1, 1j]
+    turn = np.angle(np.vdot(printed, measured))
+    if abs(measured - printed * np.exp(1j * turn)).max() > TASK["corner_error_max_m"]:
+        return None
+    return middle
+
+
 def sense(image, tag, ids, tower):
     """Use measured marker planes, never the positions used to build the scene."""
     height = stack.HEIGHT * (1 + tower)
@@ -177,12 +211,14 @@ def sense(image, tag, ids, tower):
     spot, yaw = pick.marker_pose(
         camera, found, pick.BOX, height, side, verify_height=True
     )
-    centers = {}
+    centers, headings = {}, {}
     for number in ids:
         rim, heading = pick.marker_pose(camera, found, number, RIM, side)
         if abs(heading) > np.deg2rad(stack.STACK["alignment_max_deg"]):
             raise ValueError("Rim marker is not aligned")
-        centers[number] = rim + np.array([OFFSET, 0])
+        # The marker is 80 mm from the middle. 3 degrees move the middle by 4 mm.
+        centers[number] = rim + turned(np.array([OFFSET, 0]), heading)
+        headings[number] = heading
     for a, b in combinations(centers.values(), 2):
         if np.max(abs(a - b)) <= 2 * HALF:
             raise ValueError("Overlapping bins")
@@ -193,8 +229,15 @@ def sense(image, tag, ids, tower):
         ):
             raise ValueError("Box too near a bin")
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-    empty = tuple(i for i in ids if floor_visible(gray, camera, centers[i]))
-    return Observation(spot, yaw, centers, empty)
+    empty = []
+    for i in ids:
+        if not floor_visible(gray, camera, centers[i], headings[i]):
+            continue
+        middle = floor_center(gray, camera, centers[i], headings[i])
+        if middle is not None:
+            centers[i] = middle
+            empty.append(i)
+    return Observation(spot, yaw, centers, tuple(empty))
 
 
 def save(path, image):
@@ -358,7 +401,7 @@ def _execute(
         except ValueError as exc:
             if trace:
                 trace.emit("SELECT", "stopped", str(exc))
-            raise
+            raise StartError(str(exc), key) from exc
         if trace:
             trace.selected(observation, chosen, model, data)
 

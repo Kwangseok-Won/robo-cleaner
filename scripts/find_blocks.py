@@ -649,6 +649,18 @@ def find_markers(color, dictionary, *, unique=False) -> dict:
     return dict(zip(np.ravel(ids).tolist(), corners.astype(float), strict=True))
 
 
+def find_small_markers(color, dictionary, wanted) -> dict:
+    """Look for markers that find_markers missed, in a picture of twice the size.
+
+    A cell of a small marker is only three pixels wide. Whether the detector reads it
+    then depends on where the edges of the cells fall between the pixels.
+    """
+    large = cv2.resize(color, None, None, 2, 2, cv2.INTER_CUBIC)
+    found = find_markers(large, dictionary, unique=True)
+    # Pixel centres, not pixel corners, have whole numbers in both pictures.
+    return {i: (found[i] + 0.5) / 2 - 0.5 for i in wanted if i in found}
+
+
 def least_squares(residual, x, step, soft=np.inf):
     """Damped least squares with a numeric Jacobian: the solution and its errors.
 

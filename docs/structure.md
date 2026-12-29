@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 12일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.20 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 13일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.21 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -49,7 +49,7 @@
 | 숫자: 회전축 위치와 반경 제한, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 인식용 책상 윗면의 월드 좌표 z, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
 | 공통 실행기 | [`src/run.py`](../src/run.py) → [`robo_cleaner/run.py`](../src/robo_cleaner/run.py) | [시드로 수납 실행](integration.md#시드로-한-에피소드-실행하기) · [통합 결과](tests.md#실행기와-코어-통합-결과) |
-| [30회 평가](eval.md) | [eval30.py](../scripts/eval30.py), [bin_layout.py](../scripts/bin_layout.py), [draw_eval.py](../scripts/draw_eval.py), [결과](demo/day12/) | 있음. 시드로 배치를 정해 실행기를 30번 실행하고 요구사항마다 셈. 배치 코드는 테스트에만 쓰고 제어에 넘기지 않음 |
+| [30회 평가](eval.md) | [eval30.py](../scripts/eval30.py), [bin_layout.py](../scripts/bin_layout.py), [draw_eval.py](../scripts/draw_eval.py), [12일차 결과](demo/day12/), [13일차 결과](demo/day13/) | 있음. 시드로 배치를 정해 실행기를 30번 실행하고 요구사항마다 셈. 배치 코드는 테스트에만 쓰고 제어에 넘기지 않음 |
 | 11일차 한 에피소드 | [기존 비교 실험](../scripts/compare_episodes.py), [영상과 기록](demo/day11/) | 고정 배치에서 첫 번째 안착을 추출. [동일 조건으로 다시 실행](integration.md#한-에피소드의-영상과-기록) |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
@@ -63,7 +63,7 @@
 
 - 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다. 쌓을 때의 높이와 정렬 허용 오차는 `[stack_boxes]`, 손목을 돌릴 때의 보정값은 `[wrist_place]`, 굴릴 때의 집게 위치와 동작 시간은 `[roll_stack]`에서 읽습니다.
 - `[bin_views]`의 촬영 위치와 조준점은 가상 사진을 만드는 데만 씁니다. 사진 판독에는 렌즈별 화각과 상판 마커, 높이 허용 오차를 씁니다.
-- 빈 수납장을 찾을 때 쓰는 테두리 판의 크기와 바닥 격자, 밝기 기준은 `[multi_bin]`에서 읽습니다. 수납장 좌표는 실험 배치에만 씁니다.
+- 빈 수납장을 찾을 때 쓰는 테두리 판의 크기와 바닥 격자, 밝기 기준은 `[multi_bin]`에서 읽습니다. 탑에서 수납장으로 옮길 때의 위치 보정값과 집게를 기울이는 한도도 여기에 있습니다. 수납장 좌표는 실험 배치에만 씁니다.
 - 탑 실험은 `[air_turn]`, `[tower_paths]`, `[tower_height]`, `[tower_bridge]`에서 각각 회전 목표, 경로, 층별 자세, 두 탑 배치를 읽습니다.
 - 맨 위 상자를 집을 때의 접근 거리와 들어 올릴 손끝 높이, 위치 보정값은 `[top_box]`에서 읽습니다.
 - Scene v0의 촬영 크기는 640×480픽셀로 두었습니다(잠정). 6일차 실험에만 쓴 값과 [아직 정하지 못한 값](architecture.md#정하지-못한-것)은 설정 파일에 넣지 않았습니다.

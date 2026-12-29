@@ -18,6 +18,7 @@ from find_blocks import (
     WIDTH,
     arm_model,
     find_markers,
+    find_small_markers,
     in_picture,
     look_again,
     on_plane,
@@ -158,6 +159,9 @@ def calibrate_frame(image, tag, required, max_height):
         raise ValueError("Wrong image size for this camera calibration")
     found = find_markers(image, TAGS[tag], unique=True)
     missing = {*DESK_TAGS, *required} - found.keys()
+    if missing:
+        found |= find_small_markers(image, TAGS[tag], missing)
+        missing -= found.keys()
     if missing:
         raise ValueError(f"Missing marker IDs: {sorted(missing)}")
     desk = {

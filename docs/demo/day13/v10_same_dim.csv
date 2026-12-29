@@ -1,0 +1,31 @@
+seed,condition,code,episode_id,full_bins,asked,bin,outcome,reason,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+100,dim,b600e58,89593e31-edb8-4450-b8a9-7b04445d44b4,7 8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+101,dim,b600e58,1fd184bf-fadf-41e6-80c4-085f5bb48c61,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+102,dim,b600e58,9372b082-4a95-497f-98d2-9b8415c953c9,6 7,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+103,dim,b600e58,0b46468f-355d-405d-8539-455d227bfbab,6 7 8,,,stop,No empty bin,0.0,0,,,,1,,1,1,1,,1
+104,dim,b600e58,b0b28327-5a38-48cf-8c03-8745b7124fa0,6,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+105,dim,b600e58,4c05c021-f2ca-4387-bc3a-ad0c8ad25f73,7 8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+106,dim,b600e58,e139bd79-0705-4289-9707-d7cc82028f14,,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+107,dim,b600e58,f69fde1f-772f-46a2-b5e3-595beb0aa71e,7,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+108,dim,b600e58,290396c6-0277-4dff-b710-68b7c0833e66,8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+109,dim,b600e58,f1ee0551-a628-444b-9e06-15212a69e48c,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+110,dim,b600e58,2e4b9f4e-7875-42cc-b22e-be1abd088c36,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+111,dim,b600e58,a2046c92-95f8-48a2-a6aa-f166a4752d57,8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+112,dim,b600e58,c21108ce-e1cb-4675-8995-a96d37a77646,7,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+113,dim,b600e58,d0c9bf47-1d29-43fe-93fa-3b0cd6ab47af,7 8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+114,dim,b600e58,9bd7c272-5681-4f04-8499-e5a0946b9e98,6,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+115,dim,b600e58,36a038fe-cecd-4099-8ca4-e2e6c5da7c57,6,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+116,dim,b600e58,d4cb8384-801e-4088-8afa-80491f709b8a,7 8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+117,dim,b600e58,b504a260-06bf-493e-8b6b-f8bd41f7fe37,8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+118,dim,b600e58,f8f88e19-24cf-4050-8adf-1cb0408c61b4,,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+119,dim,b600e58,65dfa5e4-f840-4f30-9ae8-6131aad4b1d9,7,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+120,dim,b600e58,45d6dbb6-dbd6-4ba0-b199-7071cd5bb6a4,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+121,dim,b600e58,70383735-0ddb-4852-b718-53745328943f,,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+122,dim,b600e58,efca2d8c-2b27-4e9c-a8a9-e022d680041b,8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+123,dim,b600e58,28a7494a-532b-412a-91c2-3ca9de6b7f56,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+124,dim,b600e58,b0753709-d163-40e8-b0d8-e7d601788554,7 8,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+125,dim,b600e58,355a1166-9ede-44d8-9d54-5574b07b8298,,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+126,dim,b600e58,a0d7ebd6-66db-4622-812f-972eae08cd62,7,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+127,dim,b600e58,6e6665e6-89a2-4940-9826-79a9bed3a6fc,6 8,7,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+128,dim,b600e58,1c9a2b38-0870-49e2-b9a6-4f1d018b48b5,6,8,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0
+129,dim,b600e58,7c6df74f-bbdd-45f3-b55b-303339b78b8f,,6,,stop,No empty bin,0.0,0,,,,0,0,1,1,1,,0

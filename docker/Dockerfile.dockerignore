@@ -16,6 +16,7 @@
 !scripts/bin_layout.py
 !scripts/bin_views.py
 !scripts/eval30.py
+!tests/integration/test_defects.py
 !tests/integration/test_evaluation.py
 !scripts/bin_capture.py
 !tests/integration/test_bin_capture.py

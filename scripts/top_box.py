@@ -1,6 +1,7 @@
 """Lift only the upper box, optionally turn it in the air, then place it."""
 
 import argparse
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -74,8 +75,12 @@ def locate(image, destination, tag):
     return spot, yaw, goal
 
 
-def plan(destination, angle, observation, workspace):
-    """Plan from the image, known dimensions and isolated arm kinematics."""
+def plan(destination, angle, observation, workspace, *, offset=None, tilt_max=0.0):
+    """Plan from the image, known dimensions and isolated arm kinematics.
+
+    offset: correction of the release bias, for a route measured on its own.
+    tilt_max: how far the tool may lean, in radians, where the wrist reaches its limit.
+    """
     spot, yaw, goal = observation
     turn = np.deg2rad(angle)
     jaw = yaw - np.pi / 2
@@ -96,14 +101,20 @@ def plan(destination, angle, observation, workspace):
 
     # Compensation for measured release bias during straight transport.
     if destination != "home" and not angle:
-        goal = goal + TOP["straight_offset_m"]
+        goal = goal + (TOP["straight_offset_m"] if offset is None else offset)
     arm = pick.arm_model(READY)
     high = pick.DESK + TOP["lift_height_m"]
     low = pick.DESK + TASK["grip_height_m"] + stack.HEIGHT
     opened = grip["opened"]
 
     def target(xy, height, heading, gap=CLOSED):
-        return waypoint(arm, [*xy, height], heading, gap, workspace=workspace)
+        solve = partial(waypoint, arm, [*xy, height], heading, gap, workspace=workspace)
+        try:
+            return solve()
+        except ValueError:
+            if not tilt_max:
+                raise
+            return solve(pitch_offset=-tilt_max)
 
     closed = target(start, low, jaw)
     lifted = target(spot, high, jaw)
