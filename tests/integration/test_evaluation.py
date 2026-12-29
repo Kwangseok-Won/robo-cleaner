@@ -287,6 +287,7 @@ def test_an_episode_that_breaks_off_does_not_end_the_table(
     with Path("results/eval/layout_100_101.csv").open(newline="") as stream:
         broken, whole = csv.DictReader(stream)
     assert (broken["outcome"], broken["reason"]) == ("error", "missing_samples")
+    assert broken["stage"] == "FINISH"  # the arm was done
     assert broken["all"] == "0" and broken["settled"] == broken["R-02"] == ""
     assert whole["all"] == "1"
 
@@ -308,6 +309,70 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     with pytest.raises(OSError, match="No renderer"):
         table.main()
     assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
+
+
+def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
+    """Somebody else ran an episode at the same time, and an older line is empty."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    log = Path("logs/events.jsonl")
+    log.parent.mkdir()
+    assert table.log_end() == 0
+
+    def write(*events):
+        with log.open("a", encoding="utf-8") as stream:
+            for episode, stage in events:
+                line = json.dumps({"episode_id": episode, "stage": stage})
+                stream.write(line + "\n")
+
+    write(("a", "carry"))  # the same episode_id would be a leftover of an older run
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write("\nnot JSON\n")
+    start = table.log_end()
+    write(("a", "close"), ("b", "SELECT"), ("a", "FINISH"), ("b", "unfold"))
+    own = table.own_events("a", start)
+    assert [event["stage"] for event in own] == ["close", "FINISH"]
+    assert table.broke_off({"outcome": "failure"}, own) == "close"
+    assert table.broke_off({"outcome": "error"}, own) == "FINISH"
+    with pytest.raises(RuntimeError, match="No event for episode c"):
+        table.own_events("c", start)
+
+
+def test_a_full_disk_leaves_the_last_whole_table(tmp_path, monkeypatch, modules):
+    _, table = modules
+    path = tmp_path / "table.csv"
+    rows = [{"seed": 200}, {"seed": 201}]
+    table.save(path, rows)
+    whole = path.read_text(encoding="utf-8")
+    assert whole == "seed\n200\n201\n"
+
+    class FullDisk(csv.DictWriter):
+        def writerows(self, rows):
+            super().writerows(rows[:1])
+            raise OSError("No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(csv, "DictWriter", FullDisk)
+        with pytest.raises(OSError, match="No space"):
+            table.save(path, [*rows, {"seed": 202}])
+    assert path.read_text(encoding="utf-8") == whole
+    table.save(path, [*rows, {"seed": 202}])
+    assert path.read_text(encoding="utf-8") == whole + "202\n"
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_a_folder_is_refused_before_the_first_episode(
+    tmp_path, monkeypatch, capsys, modules
+):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    Path("tables").mkdir()
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "tables"])
+    monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
+    with pytest.raises(SystemExit) as stop:
+        table.main()
+    assert stop.value.code == 2 and "--out is a folder" in capsys.readouterr().err
+    assert [path.name for path in tmp_path.iterdir()] == ["tables"]
 
 
 @render
