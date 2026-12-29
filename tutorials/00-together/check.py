@@ -836,8 +836,13 @@ def slow_motion(topic):
     gazebo = node.create_publisher(JointState, "slow/gazebo", 100)
     told = {mujoco: 0, gazebo: 500}  # states so far, one for every 0.02 s
     pushes, drawn, sizes = [], [], set()
-    for _ in range(2):  # the program waits until both simulators listen
-        node.create_subscription(JointState, "slow/command", pushes.append, 100)
+
+    def listen():
+        """Hear the torque as one simulator does. The program waits for two."""
+        return node.create_subscription(JointState, "slow/command", pushes.append, 100)
+
+    listen()
+    second = listen()
 
     def tell(bar, angle):
         told[bar] += 1
@@ -882,16 +887,27 @@ def slow_motion(topic):
         expect(lambda: pushes, "slow_motion.py pushes")
         timer.destroy()
 
-    # Gazebo falls silent after 20 states. MuJoCo goes on.
+    # MuJoCo goes on. Gazebo falls silent, or it tells one state while MuJoCo tells ten.
+    def go_on(slow):
+        tell(mujoco, 0.0)
+        if slow and told[mujoco] % 10 == 0:
+            tell(gazebo, 0.0)
+
+    behind = "a simulator has ended or is far behind, start all again"
+    for slow, what in ((False, "falls silent"), (True, "is ten times slower")):
+        begin()
+        timer = node.create_timer(0.01, lambda slow=slow: go_on(slow))
+        promise = f"lesson 7: slow_motion.py stops pushing when a bar {what}"
+        expect(lambda: behind in said("slow_motion"), promise, 10)
+        timer.destroy()
+        text_of("slow_motion")
+
     begin()
-    for _ in range(20):
-        tell(gazebo, 0.0)
-    timer = node.create_timer(0.02, lambda: tell(mujoco, 0.0))
-    silent = "one bar no longer tells its angle, start all again"
-    promise = "lesson 7: slow_motion.py stops pushing when one bar falls silent"
-    expect(lambda: silent in said("slow_motion"), promise, 10)
-    timer.destroy()
+    node.destroy_subscription(second)
+    promise = "lesson 7: slow_motion.py stops pushing when a simulator ends"
+    expect(lambda: behind in said("slow_motion"), promise, 10)
     text_of("slow_motion")
+    listen()
 
     # Behind state 4 of Gazebo one state gets lost, or the same time comes once more.
     uneven = "a state is missing or came twice, start all again"
@@ -906,9 +922,12 @@ def slow_motion(topic):
         text_of("slow_motion")
 
     # State n after the push is n mrad for the bar of MuJoCo and 2n mrad for Gazebo's.
+    # Gazebo is slower here. So the push goes on after the last state of MuJoCo.
     begin()
     for number in range(1, 51):
         tell(mujoco, number / 1000)
+    expect(lambda: len(pushes) > 2 * 55, "slow_motion.py waits for the slower bar")
+    for number in range(1, 51):
         tell(gazebo, number / 500)
     # So the bars of one picture stand at n mrad and at n + 9 * (2n - n) = 10n mrad.
     expect(

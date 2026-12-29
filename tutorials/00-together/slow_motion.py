@@ -64,16 +64,13 @@ try:
     while len(gazebo) == 0:
         rclpy.spin_once(node)
     del mujoco[:-1]
-    quiet = 0  # rounds since the shorter of both lists has grown
     while len(mujoco) <= 50 or len(gazebo) <= 50:
-        length = min(len(mujoco), len(gazebo))
         command_publisher.publish(command)
         rclpy.spin_once(node, timeout_sec=0.1)
-        quiet += 1
-        if min(len(mujoco), len(gazebo)) > length:
-            quiet = 0
-        if quiet > 100:  # 100 states of one bar, none of the other: stop pushing
-            raise SystemExit("one bar no longer tells its angle, start all again")
+        # The slower simulator still needs the torque. But do not wait for it forever.
+        ended = command_publisher.get_subscription_count() < 2
+        if ended or abs(len(mujoco) - len(gazebo)) > 100:  # 100 states are 2 s
+            raise SystemExit("a simulator has ended or is far behind, start all again")
     if not complete(mujoco) or not complete(gazebo):
         raise SystemExit("a state is missing or came twice, start all again")
 
