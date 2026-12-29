@@ -1,0 +1,47 @@
+name: Check comparison page
+on:
+  pull_request:
+    paths:
+      # The page, the server and everything the two recorded episodes come from.
+      - web/compare/**
+      - scripts/**
+      - src/**
+      - config/**
+      - models/**
+      - scenes/**
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - .github/workflows/web-compare.yml
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Install uv and the libraries that draw without a screen
+        run: |
+          pipx install uv==0.13.9
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+      - name: Record one success and one failure
+        run: MUJOCO_GL=egl uv run --locked python scripts/compare_episodes.py
+      - name: Compare every sample without a browser
+        run: |
+          npm ci --prefix web/compare --ignore-scripts
+          npm test --prefix web/compare
+      - name: Open the page in Chromium
+        working-directory: web/compare
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:browser -- --project=chromium
