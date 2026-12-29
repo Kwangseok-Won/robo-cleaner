@@ -7,8 +7,8 @@
 <text x="236.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착</text>
 <g><title>모두 차서 멈춤(맞음)</title><rect x="280.0" y="75.0" width="16.0" height="16" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.8 79.8h6.4v6.4h-6.4z"/></g></g>
 <text x="302.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">모두 차서 멈춤(맞음)</text>
-<g><title>8번 마커를 읽지 못해 멈춤</title><rect x="452.0" y="75.0" width="16.0" height="16" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M456.8 79.8h6.4v6.4h-6.4z"/></g></g>
-<text x="474.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">8번 마커를 읽지 못해 멈춤</text>
+<g><title>잘못 멈춤</title><rect x="452.0" y="75.0" width="16.0" height="16" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M456.8 79.8h6.4v6.4h-6.4z"/></g></g>
+<text x="474.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">잘못 멈춤</text>
 <text x="24.0" y="120.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">결과</text>
 <g><title>300  success</title><rect x="214.0" y="102.0" width="28.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="228.4" cy="115.0" r="5.2"/></g></g>
 <g><title>301  success</title><rect x="244.9" y="102.0" width="28.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="259.3" cy="115.0" r="5.2"/></g></g>

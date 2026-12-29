@@ -176,9 +176,13 @@ def draw(path, folder=None):
     ]:
         raise ValueError("The map has room for 8 by 6 tiles only")
     tiles = [name for name in words["tiles"] if pictures[0][name]]
+    if any([t for t in words["tiles"] if row[t]] != tiles for row in pictures):
+        raise ValueError("The pictures do not show the same prints")
     worst = min(tiles, key=lambda t: median(share(row, t) for row in pictures[change:]))
     words["worst_name"] = words["worst_name"].format(worst)
     step = (WIDTH - 2 * MARGIN - NAME - TOTAL) / len(episodes)
+    if step < 3 * GAP:
+        raise ValueError(f"There is no room for {len(episodes)} episodes")
 
     parts = [
         text(MARGIN, 34, figure["title"], size=19, weight=600),
