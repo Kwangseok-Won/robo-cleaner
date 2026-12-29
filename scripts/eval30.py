@@ -95,7 +95,7 @@ def own_events(episode, outcome):
     if (
         not own
         or numbers != list(range(1, len(own) + 1))
-        or not all(isinstance(stage, str) and stage for stage in stages)
+        or not all(isinstance(stage, str) and stage.strip() for stage in stages)
         or end != LAST.get(outcome, end)
     ):
         raise RuntimeError(f"Events of episode {episode} are missing")

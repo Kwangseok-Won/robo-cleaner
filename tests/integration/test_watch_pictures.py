@@ -293,6 +293,23 @@ def test_an_episode_that_is_not_in_the_list_is_missed(
     assert (missed in printed.err) == (expected == 2)
 
 
+def test_a_changed_start_does_not_hide_the_newest_episode(
+    tmp_path, monkeypatch, capsys, modules
+):
+    """It is blurred, but its record says that it began before the one before."""
+    errors, module, _ = modules
+    rng = np.random.default_rng(19)
+    spoil = errors.prepare(0, "smudge", 1)[1]
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(5)]
+    ids.append(store(tmp_path, 5, spoil(photograph(rng))))
+    shutil.copy(tmp_path / ids[5] / "episode.json", tmp_path / "latest.json")
+    code, _ = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 3
+    change(tmp_path / ids[5], started_at="2026-01-01T03:30:00+00:00")
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 3)
+    assert code == 2 and f"another start of {tmp_path / ids[5]}" in printed.err
+
+
 def test_without_any_picture_nothing_is_compared(
     tmp_path, monkeypatch, capsys, modules
 ):
