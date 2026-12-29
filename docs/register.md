@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-14일차 · 상태 작성 · v0.53
+14일차 · 상태 작성 · v0.54
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -17,9 +17,9 @@
 | D01 | 문제 정의서 | Problem Statement | 01 | 개인 | 개인 | 작성 | v0.12 | [problem.md](problem.md) | 없음 |
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.12 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
-| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.37 | [tests.md](tests.md) | R-02–R-06 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.42 | [wbs.md](wbs.md) | R-02–R-06 |
-| D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.10 | [plan.md](plan.md) | R-02–R-06 |
+| D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.38 | [tests.md](tests.md) | R-02–R-06 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.43 | [wbs.md](wbs.md) | R-02–R-06 |
+| D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.11 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.7 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.24 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.14 | [risk.md](risk.md) | R-02, R-03, R-05 |
@@ -37,12 +37,12 @@
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | 없음 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.5 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | 없음 |
 | 없음 | 통합과 데모 | Integration and Demo | 04 | 개발·시뮬레이션 | QA | 작성 | v0.12 | [integration.md](integration.md), [실행기 측정값](demo/day11/launcher.json), [한 에피소드 영상](demo/day11/bin8.mp4), [경로와 단계](demo/day11/path.svg), [로그](demo/day11/logs/), [두 번의 대조](demo/day11/repeat.json),<br />[안착·정지 비교](img/bin_demo.mp4), [I-04와 T-07](tests.md#i-04와-t-07-판정-및-기록-검증), [사건](demo/bin8_events.jsonl), [결과](demo/bin8_results.csv), [ROS 2 검증](tests.md#ros-2-서비스에서-i-04와-t-07-검증), [요청별 보고서](demo/ros2_judge.json), [사건](demo/ros2_events.jsonl), [결과](demo/ros2_results.csv) | R-02–R-06 |
-| 없음 | 30회 평가 | Evaluation Report | 05 | QA·운영 | PM | 작성 | v0.2 | [eval.md](eval.md), [평가 도구](../scripts/eval30.py), [배치](../scripts/bin_layout.py), [그림](img/eval_day12.svg),<br />[배치만 바꾼 30회](demo/day12/layout.csv), [카메라](demo/day12/camera.csv), [따뜻한 빛](demo/day12/warm.csv), [차가운 빛](demo/day12/cold.csv), [빛 25%](demo/day12/dim.csv), [사건 기록](demo/day12/events.jsonl) | R-02–R-06 |
+| 없음 | 30회 평가 | Evaluation Report | 05 | QA·운영 | PM | 작성 | v0.3 | [eval.md](eval.md), [평가 도구](../scripts/eval30.py), [배치](../scripts/bin_layout.py), [그림](img/eval_day12.svg),<br />[배치만 바꾼 30회](demo/day12/layout.csv), [카메라](demo/day12/camera.csv), [따뜻한 빛](demo/day12/warm.csv), [차가운 빛](demo/day12/cold.csv), [빛 25%](demo/day12/dim.csv), [사건 기록](demo/day12/events.jsonl) | R-02–R-06 |
 | 없음 | 결함 기록 | Defect Log | 05 | QA·운영 | 개발 | 작성 | v0.2 | [defects.md](defects.md) | R-02–R-06 |
 | 없음 | 결함 수정 기록 | Defect Fix Record | 05 | 개발 | QA | 작성 | v0.1 | [fixes.md](fixes.md), [그림](img/eval_day13.svg), [에피소드별 결과](demo/day13/), [결함 테스트](../tests/integration/test_defects.py) | R-02–R-06 |
-| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.2 | [release.md](release.md) | R-02–R-06 |
+| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.3 | [release.md](release.md) | R-02–R-06 |
 | 없음 | 인수 테스트 | User Acceptance Test | 06 | PM | 사용자 역할 미정 | 작성 | v0.1 | [uat.md](uat.md), [테스트](../tests/integration/test_acceptance.py) | R-02–R-06 |
-| 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.1 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
+| 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.2 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
 | 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.7 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
 | 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.6 | [review.md](review.md) | R-02, R-03, R-05, R-06 |
 | 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.7 | [multi_bin.md](multi_bin.md), [기본 실험](../scripts/multi_bin.py), [집기 전 재촬영](../scripts/bin_recheck.py), [비교 실험](../scripts/compare_episodes.py), [RViz 2 재생](../docker/README.md#wsl에서-한-에피소드-재생하기) | R-02, R-03, R-05, R-06 |
