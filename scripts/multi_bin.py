@@ -82,7 +82,10 @@ def floor_sheet(path):
         ]
     lines += [
         '<path stroke="black" stroke-width="0.3" d="M25 275h50M25 273v4M75 273v4"/>',
-        '<text x="80" y="276" font-size="4">50 mm    /    Check before cutting</text>',
+        (
+            '<text x="80" y="276" font-size="4">50 mm    /    Check, and mark +x on'
+            " the back before cutting</text>"
+        ),
         "</svg>",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -546,6 +549,9 @@ def main():
     )
     args = parser.parse_args()
     if args.sheet or args.floor_sheet:
+        both = args.sheet and args.floor_sheet
+        if both and args.sheet.resolve() == args.floor_sheet.resolve():
+            parser.error("--sheet and --floor-sheet need two files")
         if args.sheet:
             marker_sheet(args.sheet, args.tag)
         if args.floor_sheet:

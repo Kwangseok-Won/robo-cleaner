@@ -1,6 +1,7 @@
 """docs/setup.md: the prints for the bins have the size that the camera code expects."""
 
 import re
+import sys
 
 import cv2
 import numpy as np
@@ -70,3 +71,17 @@ def test_the_printed_floors_repeat_the_pattern_of_the_scene(tmp_path, modules):
     cell = 1000 * bins.TASK["cell_m"]
     black = (page == 0).sum() / SCALE**2
     assert black == pytest.approx(3 * (~bright).sum() * cell**2, rel=1e-3)
+
+
+def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, modules):
+    bins, _ = modules
+    monkeypatch.chdir(tmp_path)
+    words = ["multi_bin.py", "--sheet", "a.svg", "--floor-sheet"]
+    monkeypatch.setattr(sys, "argv", [*words, str(tmp_path / "a.svg")])
+    with pytest.raises(SystemExit) as stop:
+        bins.main()
+    assert stop.value.code == 2 and "need two files" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+    monkeypatch.setattr(sys, "argv", [*words, "b.svg"])
+    bins.main()
+    assert {path.name for path in tmp_path.iterdir()} == {"a.svg", "b.svg"}
