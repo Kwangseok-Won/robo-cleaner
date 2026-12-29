@@ -1,6 +1,6 @@
 # robo-cleaner · 책상 정리 로봇팔
 
-**SO-101이 빈 수납장을 골라 맨 위 상자를 옮깁니다.**
+**SO-101이 빈 수납장을 골라 맨 위 상자를 옮깁니다.** MuJoCo 시뮬레이션 [v1.0](docs/release.md)입니다. 배치를 바꾼 새 시드 30회에서 요구사항을 모두 지켰습니다.
 
 **[11일차 한 에피소드 영상](docs/demo/day11/bin8.mp4)** · [경로와 단계별 시각](docs/demo/day11/path.svg) · [판정과 로그](docs/integration.md#한-에피소드의-영상과-기록) · [24초 안착·정지 비교](docs/img/bin_demo.mp4) · [직접 실행하기](docs/review.md)
 
@@ -9,6 +9,52 @@
 | ![6번 바닥만 가려진 수납장 세 개](docs/img/bin_input.png) | ![8번에 넣고 아래 상자는 남긴 모습](docs/img/bin_result.png) |
 
 테두리 마커로 번호를 읽고 바닥 격자로 빈 곳을 찾습니다. 7번과 8번 중 탑에 가까운 8번을 골랐습니다. MuJoCo에서 자동 선택 52건을 모두 통과했고, 수납장마다 이미 상자가 있어 남은 자리가 없는 12건은 집기 전에 멈췄습니다.
+
+## 처음 한 번
+
+두 층으로 쌓은 상자에서 위 상자를 빈 수납장으로 옮기는 시뮬레이션입니다. 실물 로봇은 필요 없습니다.
+
+**필요한 것**
+
+- Windows 11이나 Linux. Windows에서는 v1.0을 아직 시험하지 않았습니다.
+- [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). uv는 먼저 최신으로 올립니다. 오래된 uv는 Python 3.15의 시험판을 받습니다. Python과 [나머지 패키지](docs/env.md)는 uv가 받습니다.
+- 화면이 없는 Ubuntu라면 그림을 그릴 라이브러리. `sudo apt update && sudo apt install libegl1 libgl1`로 설치합니다.
+- 디스크 1GB쯤.
+
+**설치** · 저장소를 받고, 폴더로 들어가 설치한 뒤 버전을 확인합니다.
+
+```bash
+git clone https://github.com/Kwangseok-Won/robo-cleaner.git
+cd robo-cleaner
+uv sync --locked
+uv run --locked python -c "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"
+```
+
+마지막 줄에 `4.1.0 2.5.5`가 나오면 됩니다.
+
+**실행** · 화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
+
+```bash
+uv run --locked python src/run.py --seed 200 --condition layout
+```
+
+**정상이면 이렇게 나옵니다.** `episode_id`는 실행할 때마다 다릅니다.
+
+```json
+{"seed": 200, "condition": "layout", "bin_id": 7, "episode_id": "…", "outcome": "success", "elapsed_s": 8.3, "reason": "", "safety": "clear", "environment": "core"}
+```
+
+`outcome`이 `success`면 위 상자를 7번 수납장에 놓았고 [요구사항](docs/requirements.md#빈-수납장-선택)을 지킨 것입니다. 단계별 시각은 `logs/run_200.csv`에, 사진은 `results/runs/`에 남습니다. 앞에 나오는 `WARNING: Attaching a spec with an empty prefix …`는 신경 쓰지 않아도 됩니다.
+
+**설치 시험에서 고친 것** · 새 폴더에서 이 순서만 따라 해 보고 고쳤습니다. 만들지 않은 사람이 해 보는 시험은 남아 있습니다.
+
+- 새 Ubuntu에서 실행이 끊겨 그림 라이브러리 두 개를 필요한 것에 더했습니다.
+- uv 0.11이 Python 3.15.0b4를 받아 uv를 먼저 올리도록 했습니다.
+- 그림을 그리지 못할 때 나오던 긴 오류를 한 줄로 줄이고 [대응 표](docs/runbook.md#실행이-안-될-때)에 넣었습니다.
+
+**더 읽을 것** · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
+
+## 빈 수납장 고르기
 
 [선택 기준과 결과](docs/multi_bin.md) · [3단계 난이도](docs/roadmap.md#수납장-선택-난이도) · [배치 방법](docs/setup.md#수납장-두-개와-세-개) · [센서 설치 가이드](docs/sensor_installation.md)
 
@@ -24,6 +70,8 @@ uv run --locked robo-cleaner --seed 0
 
 [조명과 카메라 1–3대](docs/bin_views.md) · 8번 바닥에 그림자가 지면 7번을 골랐습니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
 
+## 다른 동작 실험
+
 ### 공중 회전과 탑 실험
 
 **SO-101이 두 층에서 위 상자만 들어 공중에서 뒤집었습니다.**<br />
@@ -33,7 +81,11 @@ uv run --locked robo-cleaner --seed 0
 | :---: | :---: | :---: |
 | ![들어 올린 상자](docs/img/air_0.png) | ![90° 기울이기](docs/img/air_90.png) | ![180° 뒤집기](docs/img/air_180.png) |
 
-MuJoCo에서 두 턱으로 쥔 채 90.04°와 179.53–179.56°까지 돌렸습니다. 뒤집은 채 내려놓기와 실물 구동은 남았습니다.
+MuJoCo에서 두 턱으로 쥔 채 90.04°와 179.53–179.56°까지 돌렸습니다. 뒤집은 채 내려놓기와 실물 구동은 남았습니다. `PASS in-air turn`이 나오면 성공입니다.
+
+```bash
+uv run --locked python scripts/air_turn.py --angle 180
+```
 
 - [높이](docs/tower_height.md) · 평행과 교차 모두 3층 위에 한 개를 더 놓았습니다. 5층에서 아래 상자가 밀렸습니다.
 - [집게 경로](docs/tower_paths.md) · 두 층 탑을 양방향으로 돌고 좌우로 넘었습니다.
@@ -51,23 +103,15 @@ MuJoCo에서 두 턱으로 쥔 채 90.04°와 179.53–179.56°까지 돌렸습�
 
 [AM7T-106MP 탁자](docs/setup.md#am7t-106mp-배치)에서 AprilTag와 ArUco로 [기존 동작 34건](docs/tests.md#공통-탁자와-작업-영역)과 [맨 위 상자 12건](docs/tests.md#맨-위-상자만-옮기기)이 모두 통과했습니다. MuJoCo 고정 배치 결과입니다. 실물 검증은 남아 있습니다.
 
-[상판 크기](scenes/table.xml)를 바꾸면 [작업 경계](docs/scene.md#공통-탁자)를 다시 계산합니다. 팔의 최대 작업 반경은 300mm입니다.
-
-## 처음 한 번
-
-[uv](https://docs.astral.sh/uv/)로 실행합니다. 화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다.
-
 ```bash
-git clone https://github.com/Kwangseok-Won/robo-cleaner.git
-cd robo-cleaner
-uv sync --locked
-uv run --locked python scripts/air_turn.py --angle 180
 uv run --locked python scripts/top_box.py home
 uv run --locked python scripts/top_box.py desk --angle -90 --tag 4x4
 uv run --locked python scripts/top_box.py bin --angle -90 --out results/top
 ```
 
-뒤집기는 `PASS in-air turn`, 옮기기는 `PASS top box`로 확인합니다. 마지막 명령은 `results/top/`에 카메라 입력과 결과를 저장합니다.
+`PASS top box`가 나오면 성공입니다. 마지막 명령은 `results/top/`에 카메라 입력과 결과를 저장합니다.
+
+[상판 크기](scenes/table.xml)를 바꾸면 [작업 경계](docs/scene.md#공통-탁자)를 다시 계산합니다. 팔의 최대 작업 반경은 300mm입니다.
 
 ### 상판에서 집어 손목 돌리기
 
@@ -264,6 +308,7 @@ uv run --locked ruff check .
 | 12일차 | 30회 평가와 결함 기록 | [평가 결과 23/30](docs/eval.md) · [결함 여섯 건](docs/defects.md) · [에피소드별 결과](docs/demo/day12/layout.csv) · [평가 도구](scripts/eval30.py) |
 | 13일차 | 결함 수정과 v1.0 | [릴리스 노트](docs/release.md) · [고친 결함 다섯 건](docs/fixes.md) · 같은 시드와 새 시드에서 각 30/30 · [에피소드별 결과](docs/demo/day13/) |
 | 14일차 | 인수 테스트와 파일럿 제안 | [사용자가 하는 일로 본 결과](docs/uat.md) · [오차를 넣어 본 결과와 파일럿 제안](docs/pilot.md) · 사진 잡음과 두 배 무거운 상자에는 30/30, 서보가 실물만큼 무르면 하나도 옮기지 못함 |
+| 15일차 | 설치 안내와 운영 절차 | [처음 한 번](#처음-한-번) · [매일 돌리는 순서와 증상별 대응](docs/runbook.md) · [배포 묶음](docs/register.md#배포-묶음) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |

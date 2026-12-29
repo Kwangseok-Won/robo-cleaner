@@ -26,7 +26,7 @@ def test_strict_seed_before_writing(tmp_path, monkeypatch, seed):
     assert not list(tmp_path.iterdir())
 
 
-def launch(tmp_path, *args):
+def launch(tmp_path, *args, env=None):
     command = shutil.which("robo-cleaner")
     assert command
     return subprocess.run(
@@ -36,7 +36,20 @@ def launch(tmp_path, *args):
         text=True,
         capture_output=True,
         timeout=120,
+        env=env,
     )
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Other systems have a display")
+def test_missing_graphics_is_an_error_and_not_a_verdict(tmp_path):
+    """An installation on a Linux machine without a display, before MUJOCO_GL is set."""
+    screens = ("DISPLAY", "WAYLAND_DISPLAY", "MUJOCO_GL")
+    env = {name: value for name, value in os.environ.items() if name not in screens}
+    result = launch(tmp_path, env=env)
+    assert result.returncode == 2 and not result.stdout
+    assert "Episode error: FatalError: " in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "logs/results.csv").exists()
 
 
 @render
@@ -99,6 +112,41 @@ def test_corrupt_results_cannot_publish_new_trace(tmp_path):
     assert result.returncode != 0 and "result" in result.stderr
     assert not result.stdout
     assert path.read_text() == "previous\n"
+
+
+@render
+@pytest.mark.parametrize("seed", [212, 200])
+def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys, seed):
+    """All bins of seed 212 are full. The box of seed 200 settles."""
+    monkeypatch.chdir(tmp_path)
+    write = Path.write_text
+
+    def refuse(self, *args, **options):
+        if self.name == "summary.json":
+            raise OSError("The disk is full")
+        return write(self, *args, **options)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    words = ["run.py", "--seed", str(seed), "--condition", "layout"]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        run.cli()
+    printed = capsys.readouterr()
+    assert stop.value.code == 2 and not printed.out
+    assert "Episode error: The disk is full" in printed.err
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    own = Path("results/runs", latest["episode_id"], "episode.json")
+    assert json.loads(own.read_text()) == latest
+    assert (latest["status"], latest["stop_reason"]) == ("ERROR", "The disk is full")
+    assert f"\nIts folder: results/runs/{latest['episode_id']}\n" in printed.err
+
+    # The next one does not begin, so it must not point to the folder of another.
+    monkeypatch.setattr(sys, "argv", [*words, "--error", "zer0", "1"])
+    with pytest.raises(SystemExit) as stop:
+        run.cli()
+    printed = capsys.readouterr()
+    assert stop.value.code == 2 and "Unknown error: zer0" in printed.err
+    assert "Its folder" not in printed.err
 
 
 @render

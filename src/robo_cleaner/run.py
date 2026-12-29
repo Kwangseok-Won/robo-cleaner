@@ -53,6 +53,13 @@ def _fixture(seed, condition, error):
     return occupied, arrange, spoil
 
 
+def _summarize(directory, result):
+    """Keep the printed line. Only this one has the seed and the condition."""
+    (directory / "summary.json").write_text(
+        json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
 @contextmanager
 def _named(begun):
     """An exception tells which episode it ended, if one had begun."""
@@ -110,15 +117,27 @@ def main(
         frames.append(replay.snapshot(stage, active, data))
 
     def save_artifacts(trace):
+        """Before the status of the episode is published. A reader may act on it."""
         nonlocal summary
         directory = trace.photos.directory
-        if record:
-            replay.save_frames(directory, model, frames)
-        result = {**case, "bin_id": trace.bin_id, **trace.result}
-        (directory / "summary.json").write_text(
-            json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
-        )
-        _publish(seed, trace)
+        if trace.result is None:
+            # Expected when every bin is full. There is no motion to judge, so
+            # results.csv gets no row.
+            result = {
+                **case,
+                "bin_id": None,
+                "episode_id": trace.episode_id,
+                "outcome": "stop",
+                "elapsed_s": 0.0,
+                "reason": trace.stop,
+            }
+            _summarize(directory, result)
+        else:
+            if record:
+                replay.save_frames(directory, model, frames)
+            result = {**case, "bin_id": trace.bin_id, **trace.result}
+            _summarize(directory, result)
+            _publish(seed, trace)
         summary = result
 
     case = {"seed": seed, "condition": condition}
@@ -137,19 +156,8 @@ def main(
                 arrange=arrange,
                 spoil=spoil,
             )
-        except bins.StartError as stop:
-            # Expected when every bin is full. There is no motion to judge, so
-            # results.csv gets no row.
-            return {
-                **case,
-                "bin_id": None,
-                "episode_id": stop.episode_id,
-                "outcome": "stop",
-                "elapsed_s": 0.0,
-                "reason": str(stop),
-            }
-        except bins.MotionError:
-            # A failed move can still have an authoritative, logged verdict.
+        except bins.StartError, bins.MotionError:
+            # A stop and a failed move are finished episodes with a stored summary.
             if summary is None:
                 raise
         else:
@@ -184,8 +192,14 @@ def cli() -> int:
         result = main(
             args.seed, record=args.record, condition=args.condition, error=error
         )
-    except (OSError, RuntimeError, ValueError) as exc:
-        parser.exit(2, f"Episode error: {exc}\n")
+    except Exception as exc:  # noqa: BLE001
+        # A traceback would end with 1, the code of a verdict.
+        expected = isinstance(exc, (OSError, RuntimeError, ValueError))
+        kind = "" if expected else f"{type(exc).__name__}: "  # no graphics, for example
+        text = f"Episode error: {kind}{exc}\n"
+        if hasattr(exc, "episode_id"):  # otherwise none began
+            text += f"Its folder: {(RUNS / exc.episode_id).as_posix()}\n"
+        parser.exit(2, text)
     print(json.dumps(result, allow_nan=False))
     return 0 if result["outcome"] == "success" else 1
 

@@ -82,6 +82,8 @@ def test_full_bins_end_in_a_stop_and_not_in_an_error(tmp_path):
     assert event["episode_id"] == stop["episode_id"]
     assert (event["stage"], event["event"]) == ("SELECT", "stopped")
     assert not (tmp_path / "logs/results.csv").exists()
+    summary = tmp_path / "results/runs" / stop["episode_id"] / "summary.json"
+    assert json.loads(summary.read_text()) == stop  # the seed is nowhere else
 
 
 @pytest.mark.parametrize("condition", ["layout", "camera", "warm", "cold"])
