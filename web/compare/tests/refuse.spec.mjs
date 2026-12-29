@@ -1,7 +1,5 @@
 import { expect, record, seconds, slider, success, test } from "./viewer.mjs";
 
-test.describe.configure({ timeout: 120_000 });
-
 // A wrong picture is worse than none, so the page hides the viewer and says why.
 async function expectRefusal(page, reason) {
   await expect(page.getByText("재생할 수 없습니다. " + reason)).toBeVisible({ timeout: 60_000 });

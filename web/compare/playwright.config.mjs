@@ -6,6 +6,7 @@ const url = "http://127.0.0.1:8765/";
 
 export default defineConfig({
   testDir: "tests",
+  timeout: 120_000, // drawing without a graphics card is slow
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
   use: { baseURL: url, screenshot: "only-on-failure" },
