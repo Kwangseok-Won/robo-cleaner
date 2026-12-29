@@ -14,14 +14,16 @@ Usage (from the repository root):
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 from collections import defaultdict
+from itertools import count
 from pathlib import Path
 
+import bin_errors
 import bin_layout
 import numpy as np
-from bin_errors import ERRORS
 
 from robo_cleaner import run
 from robo_cleaner.config import ROOT, load_config
@@ -37,6 +39,8 @@ CHECKS = {  # column: what it checks
     "R-05": "fingertip stayed in the workspace",
     "R-06": "one result per judged episode. A stop has none",
 }
+# The last event of a whole episode. After an error it can be any.
+LAST = {"success": "judged", "failure": "judged", "stop": "stopped"}
 
 
 def code_version():
@@ -71,17 +75,47 @@ def asked(layout):
     return [number for number in distances if distances[number] <= reach]
 
 
-def latest():
-    path = run.RUNS / "latest.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+def own_events(episode, outcome):
+    """The events of the episode. Whatever else is in the log does not matter."""
+    own = []
+    with (run.LOGS / "events.jsonl").open("rb") as stream:
+        for line in stream:
+            if episode.encode() not in line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:  # it broke off while it was written
+                continue
+            if isinstance(event, dict) and event.get("episode_id") == episode:
+                own.append(event)
+    numbers = [event.get("seq") for event in own]
+    end = own[-1].get("event") if own else None
+    if (
+        not own
+        or numbers != list(range(1, len(own) + 1))
+        or end != LAST.get(outcome, end)
+    ):
+        raise RuntimeError(f"Events of episode {episode} are missing")
+    return own
 
 
-def last_event(episode):
-    lines = (run.LOGS / "events.jsonl").read_text(encoding="utf-8").splitlines()
-    event = json.loads(lines[-1])
-    if event["episode_id"] != episode:
-        raise RuntimeError(f"No last event for episode {episode}")
-    return event
+def records(episode, outcome):
+    """What the episode left behind: its record, its events and its results."""
+    own = run.RUNS / episode / "episode.json"
+    record = json.loads(own.read_text(encoding="utf-8"))
+    return record, own_events(episode, outcome), count_results(episode)
+
+
+def broke_off(verdict, events):
+    """The stage in which the episode ended early. Empty after a success.
+
+    FINISH after an error: the arm was done, but not the judge or the record.
+    """
+    if verdict["outcome"] == "success":
+        return ""
+    if verdict["outcome"] == "error":
+        return events[-1]["stage"]
+    return [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
 
 
 def count_results(episode):
@@ -115,18 +149,21 @@ def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
-    before = latest()
     try:
         verdict = run.main(seed, condition=condition, error=error)
+        episode = verdict["episode_id"]
+        record, events, results = records(episode, verdict["outcome"])
     except Exception as fault:
-        if latest() == before:  # no episode began, so this is not a result
+        episode = getattr(fault, "episode_id", None)
+        if episode is None:  # none began, so this is not a result
             raise
+        try:
+            record, events, results = records(episode, "error")
+        except Exception:  # noqa: BLE001
+            raise fault from None  # it left nothing that can be counted
         broken = {"outcome": "error", "reason": str(fault) or type(fault).__name__}
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
-    record = latest()
-    episode = record["episode_id"]
-    event = last_event(episode)
-    passed = check(verdict, event, count_results(episode), goals)
+    passed = check(verdict, events[-1], results, goals)
     measured = record["result"] or {}
     return {
         "seed": seed,
@@ -139,8 +176,9 @@ def evaluate(seed, condition, error=None):
         "bin": verdict["bin_id"] or "",
         "outcome": verdict["outcome"],
         "reason": verdict["reason"],
+        "stage": broke_off(verdict, events),
         "elapsed_s": verdict["elapsed_s"],
-        "attempts": event["attempt"],
+        "attempts": events[-1]["attempt"],
         "center_error_mm": measured.get("max_error_mm", ""),
         "wall_gap_mm": measured.get("min_gap_mm", ""),
         "lower_box_shift_mm": measured.get("support_shift_mm", ""),
@@ -179,6 +217,39 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
+def create(path, numbered):
+    """Open a new file. Older tables and those of other runs are never overwritten.
+
+    numbered: take the next free name, as in layout_100_129_2.csv.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for number in count(1):
+        new = path if number == 1 else path.with_stem(f"{path.stem}_{number}")
+        try:
+            return new.open("x", encoding="utf-8", newline="")
+        except FileExistsError:
+            if not numbered:
+                raise
+
+
+def fill(stream, rows):
+    """Write a line after every episode. A long evaluation may be interrupted."""
+    done = []
+    for row in rows:
+        if not done:
+            writer = csv.DictWriter(stream, row, lineterminator="\n")
+            writer.writeheader()
+        writer.writerow(row)
+        stream.flush()
+        done.append(row)
+        print(
+            f"seed {row['seed']}  bin {row['bin'] or '-'}  {row['outcome']:8}"
+            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
+            flush=True,
+        )
+    return done
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -189,34 +260,44 @@ def main():
         "--error",
         nargs=2,
         metavar=("NAME", "SIZE"),
-        help="; ".join(f"{name}: {size}" for name, size in ERRORS.items()),
+        help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
     )
-    parser.add_argument("--out", type=Path, help="CSV file, default results/eval/")
+    parser.add_argument(
+        "--out", type=Path, help="new CSV file, default one in results/eval/"
+    )
     args = parser.parse_args()
     first, last = args.seeds
     if not 0 <= first <= last:
         parser.error("--seeds needs two numbers, the smaller one first")
-    error = args.error and (args.error[0], float(args.error[1]))
+    error = None
+    if args.error:
+        try:
+            error = args.error[0], float(args.error[1])
+            bin_errors.check(*error)
+        except ValueError as fault:
+            parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    rows = []
-    with path.open("w", encoding="utf-8", newline="") as stream:
-        for seed in range(first, last + 1):
-            row = evaluate(seed, args.condition, error)
-            if not rows:
-                writer = csv.DictWriter(stream, row, lineterminator="\n")
-                writer.writeheader()
-            writer.writerow(row)
-            stream.flush()  # a long evaluation may be interrupted
-            rows.append(row)
-            print(
-                f"seed {seed}  bin {row['bin'] or '-'}  {row['outcome']:8}"
-                f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
-                flush=True,
-            )
+    for folder in (run.LOGS, run.RUNS):
+        if path.resolve().is_relative_to(folder.resolve()):
+            parser.error(f"--out: every episode writes its own files into {folder}/")
+    try:  # before the first episode runs
+        stream = create(path, numbered=args.out is None)
+    except OSError as fault:
+        parser.error(f"--out: {fault}")
+    seeds = range(first, last + 1)
+    own = os.fstat(stream.fileno())
+    try:
+        with stream:
+            rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
+    except BaseException:
+        made = Path(stream.name)
+        there = made.stat() if made.exists() else None
+        if there and os.path.samestat(own, there) and not there.st_size:
+            made.unlink()  # not even one episode ended
+        raise
     report(rows)
-    print(f"Wrote {path}")
+    print(f"Wrote {stream.name}")
 
 
 if __name__ == "__main__":

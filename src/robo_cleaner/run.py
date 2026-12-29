@@ -5,6 +5,7 @@ import csv
 import json
 import random
 import sys
+from contextlib import contextmanager
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -43,7 +44,7 @@ def _fixture(seed, condition, error):
     if error is not None:
         (errors,) = _load("bin_errors")
         disturb, spoil = errors.prepare(seed, *error)
-        moves.append(disturb)
+        moves.insert(0, disturb)  # as if the scene had been built that way
 
     def arrange(model):
         for move in moves:
@@ -57,6 +58,17 @@ def _summarize(directory, result):
     (directory / "summary.json").write_text(
         json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
     )
+
+
+@contextmanager
+def _named(begun):
+    """An exception tells which episode it ended, if one had begun."""
+    try:
+        yield
+    except Exception as fault:
+        if begun:
+            fault.episode_id = begun[0]
+        raise
 
 
 def _publish(seed, trace):
@@ -83,6 +95,7 @@ def main(
     """Choose the fixture only. All bin decisions come from the current image.
 
     error: a name of scripts/bin_errors.py and its size, to see what it does.
+    An exception has the attribute episode_id when an episode had begun.
     """
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
@@ -90,8 +103,13 @@ def main(
         raise ValueError(f"Expected a condition from {CONDITIONS}")
     occupied, arrange, spoil = _fixture(seed, condition, error)
     bins, replay = _experiment()
-    frames = []
+    frames, begun = [], []
     summary = model = None
+
+    def begin(photos, **options):
+        trace = bins.BinRecord(photos, **options)
+        begun.append(trace.episode_id)
+        return trace
 
     def sample(stage, active, data):
         nonlocal model
@@ -99,52 +117,55 @@ def main(
         frames.append(replay.snapshot(stage, active, data))
 
     def save_artifacts(trace):
+        """Before the status of the episode is published. A reader may act on it."""
         nonlocal summary
         directory = trace.photos.directory
-        if record:
-            replay.save_frames(directory, model, frames)
-        result = {**case, "bin_id": trace.bin_id, **trace.result}
-        _summarize(directory, result)
-        _publish(seed, trace)
+        if trace.result is None:
+            # Expected when every bin is full. There is no motion to judge, so
+            # results.csv gets no row.
+            result = {
+                **case,
+                "bin_id": None,
+                "episode_id": trace.episode_id,
+                "outcome": "stop",
+                "elapsed_s": 0.0,
+                "reason": trace.stop,
+            }
+            _summarize(directory, result)
+        else:
+            if record:
+                replay.save_frames(directory, model, frames)
+            result = {**case, "bin_id": trace.bin_id, **trace.result}
+            _summarize(directory, result)
+            _publish(seed, trace)
         summary = result
 
     case = {"seed": seed, "condition": condition}
     if error is not None:
         case["error"] = "{} {:g}".format(*error)
-    try:
-        _, _, metrics = bins.run(
-            tower=True,
-            occupied=occupied,
-            out=RUNS,
-            log=True,
-            sample=sample if record else None,
-            save_artifacts=save_artifacts,
-            arrange=arrange,
-            spoil=spoil,
-        )
-    except bins.StartError as stop:
-        # Expected when every bin is full. There is no motion to judge, so
-        # results.csv gets no row.
-        result = {
-            **case,
-            "bin_id": None,
-            "episode_id": stop.episode_id,
-            "outcome": "stop",
-            "elapsed_s": 0.0,
-            "reason": str(stop),
-        }
-        _summarize(RUNS / stop.episode_id, result)
-        return result
-    except bins.MotionError:
-        # A failed move can still have an authoritative, logged verdict.
+    with _named(begun):
+        try:
+            _, _, metrics = bins.run(
+                tower=True,
+                occupied=occupied,
+                out=RUNS,
+                log=True,
+                sample=sample if record else None,
+                record_factory=begin,
+                save_artifacts=save_artifacts,
+                arrange=arrange,
+                spoil=spoil,
+            )
+        except bins.StartError, bins.MotionError:
+            # A stop and a failed move are finished episodes with a stored summary.
+            if summary is None:
+                raise
+        else:
+            if "unconfirmed" in metrics:
+                raise RuntimeError(metrics["unconfirmed"])
         if summary is None:
-            raise
-    else:
-        if "unconfirmed" in metrics:
-            raise RuntimeError(metrics["unconfirmed"])
-    if summary is None:
-        raise RuntimeError("Missing finish decision")
-    return summary
+            raise RuntimeError("Missing finish decision")
+        return summary
 
 
 def cli() -> int:
@@ -171,11 +192,14 @@ def cli() -> int:
         result = main(
             args.seed, record=args.record, condition=args.condition, error=error
         )
-    except (OSError, RuntimeError, ValueError) as exc:
-        parser.exit(2, f"Episode error: {exc}\n")
     except Exception as exc:  # noqa: BLE001
-        # No graphics, for example. A traceback would end with 1, the code of a verdict.
-        parser.exit(2, f"Episode error: {type(exc).__name__}: {exc}\n")
+        # A traceback would end with 1, the code of a verdict.
+        expected = isinstance(exc, (OSError, RuntimeError, ValueError))
+        kind = "" if expected else f"{type(exc).__name__}: "  # no graphics, for example
+        text = f"Episode error: {kind}{exc}\n"
+        if hasattr(exc, "episode_id"):  # otherwise none began
+            text += f"Its folder: {(RUNS / exc.episode_id).as_posix()}\n"
+        parser.exit(2, text)
     print(json.dumps(result, allow_nan=False))
     return 0 if result["outcome"] == "success" else 1
 

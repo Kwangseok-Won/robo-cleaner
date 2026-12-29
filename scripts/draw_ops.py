@@ -7,6 +7,8 @@ its own. docs/demo/day16/figure.json is an example.
 Usage (from the repository root):
     uv run --locked python scripts/draw_ops.py docs/demo/day16/figure.json \
         docs/img/ops_day16.svg
+    uv run --locked python scripts/draw_ops.py docs/demo/day16/figure.json \
+        results/ops/ops.svg --tables results/ops
 """
 
 import argparse
@@ -120,7 +122,9 @@ def draw_map(pictures, tiles, worst, words, top):
     for name in words["tiles"]:
         x, y = LEFT + columns.index(name[0]) * width, top + (int(name[1]) - 1) * height
         value = median(share(row, name) for row in pictures) if name in tiles else None
-        shade = min(int(max(value - 0.4, 0) * 10), 5) if value is not None else None
+        shade = None
+        if value is not None:  # by the printed number, so 60 % is not among 50 to 59 %
+            shade = min(max(round(value * 100) // 10 - 4, 0), 5)
         fill = "#ffffff" if shade is None else SHADES[shade]
         parts.append(
             f'<rect x="{x}" y="{y}" width="{width - 2}" height="{height - 2}" rx="2"'
@@ -137,9 +141,10 @@ def draw_map(pictures, tiles, worst, words, top):
     return parts, top + 6 * height
 
 
-def draw(path):
+def draw(path, folder=None):
+    """The words of a JSON file with the tables beside it, or with those of a folder."""
     figure = json.loads(path.read_text(encoding="utf-8"))
-    words, folder = figure["words"], path.parent
+    words, folder = figure["words"], folder or path.parent
     days = [read(folder / table) for table in figure["days"]]
     pictures = read(folder / figure["pictures"])
     episodes = [episode for table in days for episode in table]
@@ -188,8 +193,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("figure", type=Path, help="JSON file with the words")
     parser.add_argument("out", type=Path, help="SVG file to write")
+    parser.add_argument(
+        "--tables", type=Path, help="folder with the tables, else that of the JSON file"
+    )
     args = parser.parse_args()
-    args.out.write_text(draw(args.figure), encoding="utf-8", newline="\n")
+    args.out.write_text(draw(args.figure, args.tables), encoding="utf-8", newline="\n")
     print(f"Wrote {args.out}")
 
 

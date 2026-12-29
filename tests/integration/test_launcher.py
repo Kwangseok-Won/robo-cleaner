@@ -115,6 +115,41 @@ def test_corrupt_results_cannot_publish_new_trace(tmp_path):
 
 
 @render
+@pytest.mark.parametrize("seed", [212, 200])
+def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys, seed):
+    """All bins of seed 212 are full. The box of seed 200 settles."""
+    monkeypatch.chdir(tmp_path)
+    write = Path.write_text
+
+    def refuse(self, *args, **options):
+        if self.name == "summary.json":
+            raise OSError("The disk is full")
+        return write(self, *args, **options)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    words = ["run.py", "--seed", str(seed), "--condition", "layout"]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        run.cli()
+    printed = capsys.readouterr()
+    assert stop.value.code == 2 and not printed.out
+    assert "Episode error: The disk is full" in printed.err
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    own = Path("results/runs", latest["episode_id"], "episode.json")
+    assert json.loads(own.read_text()) == latest
+    assert (latest["status"], latest["stop_reason"]) == ("ERROR", "The disk is full")
+    assert f"\nIts folder: results/runs/{latest['episode_id']}\n" in printed.err
+
+    # The next one does not begin, so it must not point to the folder of another.
+    monkeypatch.setattr(sys, "argv", [*words, "--error", "zer0", "1"])
+    with pytest.raises(SystemExit) as stop:
+        run.cli()
+    printed = capsys.readouterr()
+    assert stop.value.code == 2 and "Unknown error: zer0" in printed.err
+    assert "Its folder" not in printed.err
+
+
+@render
 @pytest.mark.parametrize("failure", ["frames", "shortcut"])
 def test_artifact_failure_cannot_publish_pass(tmp_path, monkeypatch, failure):
     monkeypatch.chdir(tmp_path)

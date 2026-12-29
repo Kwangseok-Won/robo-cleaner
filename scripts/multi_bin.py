@@ -374,7 +374,8 @@ def run(
         if record is None:
             return
         # The motion verdict survives storage failures, but the run is incomplete.
-        if save_artifacts and status != "ERROR" and trace and trace.result:
+        ended = trace and (trace.result or trace.stop)
+        if save_artifacts and status != "ERROR" and ended:
             try:
                 save_artifacts(trace)
             except Exception as exc:
@@ -453,7 +454,8 @@ def _execute(
             chosen, moves = plan(observation, target, tower, area)
         except ValueError as exc:
             if trace:
-                trace.emit("SELECT", "stopped", str(exc))
+                trace.stop = str(exc)
+                trace.emit("SELECT", "stopped", trace.stop)
             raise StartError(str(exc), key) from exc
         if trace:
             trace.selected(observation, chosen, model, data)

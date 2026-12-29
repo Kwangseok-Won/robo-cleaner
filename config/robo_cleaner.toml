@@ -252,9 +252,10 @@ smudge_haze = 0.3  # share of grey light
 
 [picture_watch]  # scripts/watch_pictures.py. docs/ops_report.md
 tile_px = 80  # columns A to H and rows 1 to 6 of the picture
-percentile = 99.5  # of the edge strength in a tile, its sharpest edges
-print_min = 600.0  # a black and white print in focus gives about 1000
-alarm_share = 0.7  # of the usual sharpness. Development seeds: 0.74 clean, 0.57 smudged
+percentile = 99.5  # of the edges in a tile, the sharpest. Of the brightness, white
+print_min = 0.6  # 1 is black next to white. A print of the scene in focus gives 0.95
+alarm_share = 0.7  # of the usual sharpness, for two tiles side by side. Seeds 1000-1364
+# under all lights and with a knocked camera: at least 0.73 clean, at most 0.68 smudged
 
 [bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
 size_px = [960, 720]
