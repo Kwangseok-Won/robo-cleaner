@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -72,6 +73,9 @@ def test_t07_two_real_episodes(experiment):
         assert run["events"] == log
         assert [e["seq"] for e in log] == list(range(1, len(log) + 1))
         assert log[0]["bin_id"] == 8 and log[0]["empty"] == [7, 8]
+        assert log[0]["target"] == "box" and log[0]["capture_seq"] == 1
+        stops = [(e["stage"], e["reason"]) for e in log if e["event"] == "stopped"]
+        assert stops == ([("carry", row["reason"])] if row["reason"] else [])
         assert log[-1]["stage"] == "FINISH" and log[-1]["outcome"] == row["outcome"]
         assert log[-1]["attempt"] == 1 and log[-1]["reason"] == row["reason"]
         assert run["frames"][-1]["t"] == float(row["elapsed_s"])
@@ -116,6 +120,10 @@ def test_i04_finish_and_delivery(experiment, monkeypatch, fault):
     assert len([e for e in events() if e["stage"] == "lift"]) == 1
     final = events()[-1]
     assert final["episode_id"] == requests[0].episode_id and final["stage"] == "FINISH"
+    unanswered = [e["reason"] for e in events() if e["event"] == "unconfirmed"]
+    refused = ["request_refused"]
+    expected = {"refused": refused, "lost": ["response_timeout"], "twice": refused * 2}
+    assert unanswered == expected.get(fault, [])
     if fault == "twice":
         assert not rows() and final["event"] == "error"
         assert final["reason"] == "judge_unavailable" and final["r06"] == "failure"
@@ -159,3 +167,32 @@ def test_stop_before_grasp_never_claims_placement(experiment):
         experiment.bins.run(tower=True, occupied=(6, 7, 8), log=True)
     assert not rows()
     assert events()[-1]["attempt"] == 0 and events()[-1]["event"] == "stopped"
+
+
+def test_another_request_with_the_same_id_is_refused(experiment, monkeypatch):
+    from bin_record import BinRecord
+
+    deliver = BinRecord.deliver
+    sent = []
+
+    def keep(self, request):
+        sent.append((self, request))
+        return deliver(self, request)
+
+    monkeypatch.setattr(BinRecord, "deliver", keep)
+    experiment.bins.run(tower=True, occupied=(6,), log=True)
+    ((record, request),) = sent
+    before = rows()
+    with pytest.raises(ValueError, match="Conflicting finish request"):
+        deliver(record, replace(request, failure="Box fell off the desk"))
+    assert rows() == before
+
+
+def test_a_result_that_cannot_be_written_is_in_the_log(experiment):
+    Path("logs").mkdir()
+    Path("logs/results.csv").write_text("bad header\n", encoding="utf-8")
+    with pytest.raises(OSError, match="Could not record result"):
+        experiment.bins.run(tower=True, occupied=(6,), log=True)
+    last = events()[-1]
+    assert (last["event"], last["reason"]) == ("error", "result_write_failed")
+    assert last["r06"] == "failure"
