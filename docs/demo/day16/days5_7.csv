@@ -1,0 +1,10 @@
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+312,layout,smudge 1,ba0c995,4d16b718-16e0-4b46-9c58-7a10413d9cb5,6 7 8,,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0
+313,layout,smudge 1,ba0c995,cc1eccf0-c10e-4c8b-9f9a-cbd9b7749912,8,6,6,success,,8.3,1,0.548,31.889,0.325,1,1,1,1,1,1,1
+314,layout,smudge 1,ba0c995,93cac1c4-5072-4ce5-8272-0d63a1b9aec6,6 7 8,,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0
+315,layout,smudge 1,ba0c995,07ed9226-859f-4dd3-a135-cf054c137933,8,6,6,success,,8.3,1,0.38,31.958,0.323,1,1,1,1,1,1,1
+316,layout,smudge 1,ba0c995,101a5a35-5abb-432c-865d-e0ad9bf55a74,6 7,8,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0
+317,layout,smudge 1,ba0c995,c2a040c2-db30-495a-a587-826a669e7fdd,7 8,6,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0
+318,layout,smudge 1,ba0c995,7d84c990-7d2f-4236-b7a7-720d86813be7,6 8,7,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0
+319,layout,smudge 1,ba0c995,481ad7d6-3b9f-404c-a4c8-d70fcda32bd8,,6 8,8,success,,8.3,1,1.847,29.032,0.394,1,1,1,1,1,1,1
+320,layout,smudge 1,ba0c995,afda5ca1-a820-4354-b086-94e70d717de0,6,8,,stop,Missing marker IDs: [8],0.0,0,,,,0,0,1,1,1,,0

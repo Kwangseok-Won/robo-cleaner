@@ -75,7 +75,7 @@ def draw_lines(pictures, tiles, worst, words, top, step):
     bottom = top + PLOT * 1.1
 
     def height(value):
-        return bottom - PLOT * value
+        return bottom - PLOT * min(value, 1.1)  # a print may come out sharper as well
 
     parts = [text(MARGIN, top + 26, words["sharpness"])]
     for value in (0, 0.5, 1):
