@@ -428,18 +428,42 @@ def test_a_full_disk_costs_the_newest_line_only(tmp_path, modules):
     _, table = modules
     path = tmp_path / "table.csv"
 
-    def rows():
-        yield {"seed": 200} | ROW
-        yield {"seed": 201} | ROW
-        raise OSError("No space left on device")
+    class Full:
+        """A file on a disk without room for the third line."""
 
-    with (
-        pytest.raises(OSError, match="No space"),
-        table.create(path, numbered=False) as stream,
-    ):
-        table.fill(stream, rows())
-    with path.open(encoding="utf-8", newline="") as stream:
-        assert [row["seed"] for row in csv.DictReader(stream)] == ["200", "201"]
+        def __init__(self, stream):
+            self.stream, self.flush = stream, stream.flush
+
+        def write(self, line):
+            if line.startswith("202"):
+                raise OSError("No space left on device")
+            return self.stream.write(line)
+
+    rows = [{"seed": seed} | ROW for seed in (200, 201, 202)]
+    with table.create(path, numbered=False) as stream:
+        with pytest.raises(OSError, match="No space"):
+            table.fill(Full(stream), rows)
+        # Before the file is closed, as after a power cut.
+        with path.open(encoding="utf-8", newline="") as saved:
+            assert [row["seed"] for row in csv.DictReader(saved)] == ["200", "201"]
+
+
+def test_only_the_own_empty_table_is_removed(tmp_path, monkeypatch, modules):
+    """The table was moved away, and another run took its name meanwhile."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    path = Path("results/eval/layout_100_129.csv")
+
+    def swapped(*args):
+        path.rename("moved.csv")
+        path.write_text("", encoding="utf-8")
+        raise OSError("No renderer")
+
+    monkeypatch.setattr(table, "evaluate", swapped)
+    monkeypatch.setattr(sys, "argv", ["eval30.py"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
+    assert path.exists() and Path("moved.csv").exists()
 
 
 def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
