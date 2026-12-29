@@ -35,7 +35,9 @@ export function makeChart(parent, success, failure, end, stageName, jump) {
         Plot.dot([failure.frames.at(-1)], { x: "t", y, r: 5, fill: "var(--failure)", stroke: "white", strokeWidth: 2 }),
         // Named on the lines too, for eyes and prints that do not tell the colours apart.
         Plot.text(named, { x: "t", y, text: "name", textAnchor: "end", dx: -8, dy: -13 }),
-        Plot.tip(success.frames, Plot.pointerX({ x: "t", y, title, fontSize: 13, lineHeight: 1.45 })),
+        // The same py for all: only the time decides which sample is the nearest, as in seek().
+        Plot.tip(success.frames, Plot.pointerX({
+          x: "t", y, py: () => 0, maxRadius: Infinity, title, fontSize: 13, lineHeight: 1.45 })),
       ],
     });
   }
@@ -47,8 +49,9 @@ export function makeChart(parent, success, failure, end, stageName, jump) {
     now.style.translate = GUTTER + time / end * (width - 2 * GUTTER) + "px";
   }
   function draw() {
-    if (!frame.clientWidth || frame.clientWidth === width) return;
-    width = frame.clientWidth;
+    const room = Math.floor(frame.getBoundingClientRect().width); // rounded up, it would be scaled down again
+    if (!room || room === width) return;
+    width = room;
     frame.querySelectorAll("svg").forEach(old => old.remove());
     frame.prepend(plot("상자 높이 · 상판 위 mm", height, 95, [0, 40, 80], 150, false),
                   plot("상자에 닿은 턱 · 개", "jaws", 2.2, [0, 1, 2], 124, true));
@@ -58,28 +61,34 @@ export function makeChart(parent, success, failure, end, stageName, jump) {
   new ResizeObserver(draw).observe(frame);
 
   // Press or drag anywhere to go to the nearest sample, the one that the tip tells.
-  function seek(event) {
-    const x = event.clientX - frame.getBoundingClientRect().left - GUTTER;
-    const off = ({ t }) => Math.abs(t - x / (width - 2 * GUTTER) * end);
-    jump(success.frames.reduce((best, next) => off(next) < off(best) ? next : best).t);
+  function seek({ clientX }) {
+    const time = (clientX - frame.getBoundingClientRect().left - GUTTER) / (width - 2 * GUTTER) * end;
+    const off = ({ t }) => Math.abs(t - time);
+    jump(success.frames.reduce((best, next) => off(next) <= off(best) ? next : best).t);
   }
-  // One finger may only want to scroll the page, so it has to tap or to go more sideways than
-  // up or down. Two fingers zoom the page.
+  // One finger may only want to scroll the page. Chromium needs 15 pixels to see that and then
+  // takes the finger away, so wait longer before a way to the side moves the time.
+  // A tap does so at once. Two fingers zoom the page.
   let press = null, dragging = false;
   frame.addEventListener("pointerdown", event => {
     if (event.button) return;
     event.stopPropagation(); // or Plot pins its tip
-    frame.setPointerCapture(event.pointerId);
     press = event.isPrimary ? event : null;
     dragging = event.pointerType !== "touch";
-    if (dragging) seek(event);
+    if (!dragging) return; // the chart keeps a finger by itself, so its tip can follow
+    frame.setPointerCapture(event.pointerId);
+    seek(event);
   }, true);
   frame.addEventListener("pointermove", event => {
-    if (event.pointerId !== press?.pointerId || !frame.hasPointerCapture(event.pointerId)) return;
-    const [right, down] = ["clientX", "clientY"].map(side => Math.abs(event[side] - press[side]));
-    dragging ||= right >= 10 && right > down;
+    const held = event.pointerType === "touch" || frame.hasPointerCapture(event.pointerId);
+    if (!held || event.pointerId !== press?.pointerId) return;
+    const right = Math.abs(event.clientX - press.clientX), down = Math.abs(event.clientY - press.clientY);
+    dragging ||= right > down && Math.hypot(right, down) >= 16;
     if (dragging) seek(event);
   });
-  frame.addEventListener("click", seek);
+  // A click has whole pixels only, so take the place of the press.
+  frame.addEventListener("click", () => {
+    if (press && !dragging) seek(press);
+  });
   return show;
 }

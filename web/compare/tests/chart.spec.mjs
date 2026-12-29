@@ -4,6 +4,7 @@ import {
 } from "./viewer.mjs";
 
 const chart = page => page.getByRole("img", { name: "상자 높이와 상자에 닿은 턱 수의 시간 그래프" });
+const center = page => chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
 const height = ({ box }) => 1000 * (box[2] - success.desk);
 
 // Read the lines as a person does: values from the numbers beside them, names from the key.
@@ -44,7 +45,7 @@ async function places(page) {
 test("both charts have every sample of both episodes, also on a phone", async ({ viewer }) => {
   for (const width of [1280, 390]) {
     await viewer.setViewportSize({ width, height: 900 });
-    const wide = await chart(viewer).evaluate(element => element.clientWidth);
+    const wide = await chart(viewer).evaluate(element => Math.floor(element.getBoundingClientRect().width));
     await expect(viewer.locator("#chart svg").first()).toHaveAttribute("width", String(wide));
     const charts = await read(viewer);
     for (const [i, title, value] of [
@@ -71,11 +72,13 @@ test("the sentence says until when both jaws touched the box", async ({ viewer }
 
 test("each part of the chart can be seen", async ({ viewer }) => {
   await press(viewer, "실패 시점");
+  await viewer.mouse.move(0, 0); // or the box beside the pointer would come between two pictures
   const whole = await chart(viewer).screenshot();
-  // Take one part away at a time. If nothing changes, nobody could see it.
-  for (const part of ["g[stroke-width='2'] path", "g[stroke-width='7'] path", "circle", "text", "line", ".now"]) {
+  // Take one part away at a time, and none at first. If nothing changes, nobody could see it.
+  for (const part of ["none", "g[stroke-width='2'] path", "g[stroke-width='7'] path", "circle", "text", "line", ".now"]) {
     const without = await chart(viewer).screenshot({ style: `#chart :is(${part}) { visibility: hidden }` });
-    expect([part, ...await compare(viewer, [whole], [without])]).toEqual([part, "changed"]);
+    const seen = part === "none" ? "same" : "changed";
+    expect([part, ...await compare(viewer, [whole], [without])]).toEqual([part, seen]);
   }
 });
 
@@ -121,22 +124,29 @@ test("a press or a drag on the chart stops the replay at that time", async ({ st
   await near(end);
 });
 
+// What the box beside the pointer says, line by line. Plot puts an empty character before each.
+const tip = async page => (await page.locator('#chart [aria-label="tip"] tspan').allTextContents())
+  .map(line => line.replaceAll("\u200b", ""));
+
 test("pointing at a time tells both episodes there, and a press goes to that very sample", async ({ viewer }) => {
+  await center(viewer);
   const { x, time } = await places(viewer), { y, height: tall } = await chart(viewer).boundingBox();
-  const lines = async () => (await viewer.locator('#chart [aria-label="tip"] tspan').allTextContents())
-    .map(line => line.replaceAll("\u200b", "")); // Plot puts an empty character before each line
   const told = frame => frame ? `${height(frame).toFixed(1)} mm · 턱 ${frame.jaws}개` : "이미 끝남";
-  // A mouse stops on whole pixels, and hardly any of them is the exact time of a sample.
-  const pixels = [-2, -1, 0, 1, 2].flatMap(k => [5, failure.elapsed_s, 6.7].map(at => Math.round(x(at)) + k));
-  for (const pixel of pixels) {
-    await viewer.mouse.move(pixel, y + tall / 3);
-    await expect.poll(async () => Math.abs(parseFloat((await lines())[0]) - time(pixel))).toBeLessThan(0.01);
-    const said = await lines();
+  // The last time that a jaw touches or lets go in each episode, and one where nothing happens.
+  const turn = ({ frames }) => frames[frames.map(frame => frame.jaws).lastIndexOf(2) + 1].t;
+  const times = [turn(failure), 2, turn(success), success.frames.find(({ jaws }) => jaws === 2).t];
+  // A pixel is wider than the time between two samples, and a sharp screen has places between pixels.
+  // The first row is the title of the upper chart, the second one lies in the lower chart.
+  for (const beside of [-1, -0.5, 0, 0.5]) for (const row of [0.04, 0.7]) for (const at of times) {
+    const place = [Math.round(x(at)) + beside, y + tall * row];
+    await viewer.mouse.move(...place);
+    await expect.poll(async () => Math.abs(parseFloat((await tip(viewer))[0]) - time(place[0]))).toBeLessThan(0.01);
+    const said = await tip(viewer);
     const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0]));
     expect(said).toEqual([
       `${seconds(success.frames[i].t)}초 · ${stages[success.frames[i].stage]}`,
       "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
-    await viewer.mouse.click(pixel, y + tall / 3);
+    await viewer.mouse.click(...place);
     await expectTime(viewer, success.frames[i].t);
   }
 });
@@ -146,9 +156,7 @@ test("fingers scroll and zoom the page over the chart, and a tap or a sideways d
   await page.goto("/");
   await expect(slider(page)).toBeVisible(slow);
   await press(page, "처음으로");
-  const center = () => chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
-  await center();
-  const top = () => page.evaluate(() => scrollY), before = await top();
+  const top = () => page.evaluate(() => scrollY);
   const middle = async () => {
     const { x, y, width, height: tall } = await chart(page).boundingBox();
     return { x: x + width / 2, y: y + tall / 2 };
@@ -162,17 +170,26 @@ test("fingers scroll and zoom the page over the chart, and a tap or a sideways d
     await send("touchEnd");
     return (await places(page)).time(x + path.at(-1)[0]);
   }
-  await swipe([6, 13], [12, 26], [16, 52], [22, 138]); // a thumb never goes straight down
-  await expect.poll(top).toBeLessThan(before - 50);
-  let last;
-  await expect.poll(async () => last === (last = await top())).toBe(true); // a tap only stops a page that still glides
-  await expectTime(page, 0);
-  await center();
+  // A thumb never goes straight down, and it may even start sideways.
+  for (const path of [[[6, 13], [12, 26], [16, 52], [22, 138]], [[10, 5], [12, 55], [13, 132]]]) {
+    await center(page);
+    const before = await top();
+    await swipe(...path);
+    await expect.poll(top).toBeLessThan(before - 50);
+    let last;
+    await expect.poll(async () => last === (last = await top())).toBe(true); // a tap only stops a page that still glides
+    await expectTime(page, 0);
+  }
+  await center(page);
   const { x, y } = await middle();
+  const expectTold = async time => {
+    await expectNear(page, time);
+    await expect.poll(async () => parseFloat((await tip(page))[0])).toBe(Number(await slider(page).inputValue()));
+  };
   await page.touchscreen.tap(x, y);
-  await expectNear(page, (await places(page)).time(x));
+  await expectTold((await places(page)).time(x));
   const there = await swipe([14, 6], [40, 10], [80, 12]);
-  await expectNear(page, there);
+  await expectTold(there);
   const two = apart => [{ x: x - apart, y, id: 1 }, { x: x + apart, y, id: 2 }];
   await send("touchStart", two(30)[0]);
   await send("touchStart", ...two(30));
