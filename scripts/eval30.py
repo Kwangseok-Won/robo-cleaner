@@ -17,7 +17,6 @@ import json
 import re
 import subprocess
 from collections import defaultdict
-from itertools import takewhile
 from pathlib import Path
 
 import bin_errors
@@ -77,20 +76,32 @@ def latest():
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def own_events(episode):
-    """The events of the episode that ended last, in their order."""
-    lines = (run.LOGS / "events.jsonl").read_text(encoding="utf-8").splitlines()
-    events = map(json.loads, reversed(lines))
-    own = list(takewhile(lambda event: event["episode_id"] == episode, events))
+def log_end():
+    """Where the next event will be written."""
+    path = run.LOGS / "events.jsonl"
+    return path.stat().st_size if path.exists() else 0
+
+
+def own_events(episode, start):
+    """The events of the episode. Older lines and other episodes do not matter."""
+    with (run.LOGS / "events.jsonl").open("rb") as stream:
+        stream.seek(start)
+        events = [json.loads(line) for line in stream if line.strip()]
+    own = [event for event in events if event["episode_id"] == episode]
     if not own:
-        raise RuntimeError(f"No last event for episode {episode}")
-    return own[::-1]
+        raise RuntimeError(f"No event for episode {episode}")
+    return own
 
 
 def broke_off(verdict, events):
-    """The stage in which the episode ended early. Empty after a success."""
+    """The stage in which the episode ended early. Empty after a success.
+
+    FINISH after an error: the arm was done, but not the judge or the record.
+    """
     if verdict["outcome"] == "success":
         return ""
+    if verdict["outcome"] == "error":
+        return events[-1]["stage"]
     return [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
 
 
@@ -125,7 +136,7 @@ def evaluate(seed, condition, error=None):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
-    before = latest()
+    before, start = latest(), log_end()
     try:
         verdict = run.main(seed, condition=condition, error=error)
     except Exception as fault:
@@ -135,7 +146,7 @@ def evaluate(seed, condition, error=None):
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
     record = latest()
     episode = record["episode_id"]
-    events = own_events(episode)
+    events = own_events(episode, start)
     passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}
     return {
@@ -193,12 +204,15 @@ def report(rows):
 def save(path, rows):
     """After every episode, because a long evaluation may be interrupted.
 
-    An older table stays until the first episode has ended.
+    The file always holds a whole table: an older one until the first episode has
+    ended, and the last good one when the disk is full.
     """
-    with path.open("w", encoding="utf-8", newline="") as stream:
+    pending = path.with_name(path.name + ".tmp")
+    with pending.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+    pending.replace(path)
 
 
 def main():
@@ -227,6 +241,8 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
+    if path.is_dir():
+        parser.error(f"--out is a folder: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     for seed in range(first, last + 1):
