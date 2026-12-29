@@ -106,7 +106,7 @@ v1.0 시뮬레이션을 매일 돌리는 사람을 위한 절차입니다. 만�
 
 - `WARNING: Attaching a spec with an empty prefix …`는 로봇 모델을 붙일 때 MuJoCo가 내는 말입니다.
 - 수납장이 모두 찼을 때 `stop`이 나오고 종료 코드가 1인 것은 맞는 결과입니다.
-- 같은 시드를 다시 돌리면 `episode_id`만 다릅니다. `logs/run_<시드>.csv`는 새 결과로 바뀝니다. 집기 전에 멈췄으면 `SELECT` 한 줄만 있습니다. 팔이 움직였다면 `logs/results.csv`에 줄이 하나 더 생깁니다.
+- 같은 시드를 다시 돌리면 `episode_id`만 다릅니다. `logs/run_<시드>.csv`는 새 결과로 바뀝니다. `outcome`이 `stop`이면 `SELECT` 한 줄만 있습니다. `success`나 `failure`면 `logs/results.csv`에도 줄이 하나 더 생깁니다.
 
 ## 결함으로 등록하는 법
 
