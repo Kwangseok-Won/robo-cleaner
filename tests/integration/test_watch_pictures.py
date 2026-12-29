@@ -122,7 +122,14 @@ def test_the_numbers_of_the_table_prove_every_state(modules):
 
 
 @pytest.mark.parametrize(
-    "out", ["logs/results.csv", "results/runs/new.csv", "a photograph", "a table"]
+    "out",
+    [
+        "logs/new.csv",
+        "results/runs/new.csv",
+        "MUJOCO_LOG.TXT",
+        "a photograph",
+        "a table",
+    ],
 )
 def test_the_table_replaces_nothing(tmp_path, monkeypatch, capsys, modules, out):
     """Least of all what the episodes wrote."""

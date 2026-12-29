@@ -25,6 +25,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from eval30 import taken
 
 from robo_cleaner.config import load_config
 from robo_cleaner.run import LOGS, RUNS
@@ -205,9 +206,8 @@ def main():
         "--out", type=Path, help="new CSV file with the share of each tile"
     )
     args = parser.parse_args()
-    for folder in (LOGS, RUNS, args.runs) if args.out else ():
-        if args.out.resolve().is_relative_to(folder.resolve()):
-            parser.error(f"--out: every episode writes its own files into {folder}/")
+    if args.out and (reason := taken(args.out, LOGS, RUNS, args.runs)):
+        parser.error(f"--out: {reason}")
     records, (first, last) = episodes(args.runs), args.usual
     if not 1 <= first <= last <= len(records) or last - first + 1 == len(records):
         parser.error(
