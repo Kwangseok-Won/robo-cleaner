@@ -224,6 +224,20 @@ sample_radius_px = 1
 empty_angle_error_rad = 0.01
 empty_torque_max_nm = 0.05
 
+[evaluation]  # Varied fixtures of scripts/bin_layout.py for C-01 and C-02. docs/eval.md
+# A person puts the tower and the bins down by hand. sense() refuses a rim that is
+# turned by more than 5 degrees. The controller must never read these values.
+tower_m = [0.190, -0.080]  # middle of the tower, as in scenes/top_box.xml
+tower_shift_m = 0.015  # largest shift in x and in y
+tower_turn_deg = 15.0
+bin_shift_m = 0.010  # from sites_m in [multi_bin]
+bin_turn_deg = 3.0
+bin_full = 0.4  # chance that a bin already holds a box
+stored_shift_m = 0.012  # of that box, from the middle of its bin
+gap_min_m = 0.003  # between the bins, their tabs and the tower
+camera_shift_m = 0.010  # C-02: in x, y and z
+camera_turn_deg = 1.0  # C-02: about x, y and z
+
 [bin_views]  # Static camera experiment, docs/bin_views.md. Not phone calibration.
 size_px = [960, 720]
 height_tolerance_m = 0.005

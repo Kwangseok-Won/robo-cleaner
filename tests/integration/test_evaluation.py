@@ -1,0 +1,292 @@
+"""C-01 and C-02 of docs/tests.md: the fixture of a seed and the 30-episode table."""
+
+import csv
+import json
+import os
+import sys
+from dataclasses import replace
+from itertools import combinations
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+import pytest
+
+from robo_cleaner import run
+from robo_cleaner.config import ROOT, load_config
+
+SETUP = load_config()["evaluation"]
+render = pytest.mark.skipif(
+    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    reason="Requires a MuJoCo rendering backend",
+)
+
+
+@pytest.fixture(scope="module")
+def modules():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ROOT / "scripts"))
+        import bin_layout
+        import eval30
+    return bin_layout, eval30
+
+
+def build(layouts, layout):
+    bins = layouts.bins
+    model = bins.build("apriltag", bins.BIN_IDS, True, False, layout.occupied)
+    before = model.key_qpos.copy(), model.body_pos.copy()
+    layouts.arrange(model, layout)
+    return model, before
+
+
+def test_a_seed_gives_one_layout_under_every_condition(modules):
+    layouts, _ = modules
+    plain = layouts.draw(104)
+    assert plain == layouts.draw(104) and plain != layouts.draw(105)
+    for condition in layouts.CONDITIONS[1:]:
+        other = layouts.draw(104, condition)
+        assert replace(other, condition="layout", camera=plain.camera) == plain
+        assert any(other.camera) == (condition == "camera")
+    with pytest.raises(ValueError, match="condition"):
+        layouts.draw(104, "fixed")
+
+
+def test_every_layout_keeps_to_the_ranges(modules):
+    layouts, _ = modules
+    sites = dict(zip(layouts.bins.BIN_IDS, layouts.bins.TASK["sites_m"], strict=True))
+    full = set()
+    for seed in range(300):
+        layout = layouts.draw(seed, "camera")
+        for (x, y, turn), site, shift, limit in [
+            (
+                layout.tower,
+                SETUP["tower_m"],
+                *[SETUP[f"tower_{k}"] for k in ("shift_m", "turn_deg")],
+            ),
+            *[
+                (place, sites[i], *[SETUP[f"bin_{k}"] for k in ("shift_m", "turn_deg")])
+                for i, place in layout.bins.items()
+            ],
+        ]:
+            assert np.abs(np.subtract((x, y), site)).max() <= shift
+            assert abs(np.rad2deg(turn)) <= limit
+        assert np.abs(layout.camera[:3]).max() <= SETUP["camera_shift_m"]
+        assert np.abs(np.rad2deg(layout.camera[3:])).max() <= SETUP["camera_turn_deg"]
+        full.add(layout.occupied)
+    assert {(), (6, 7, 8)} <= full  # empty and full desks both occur
+
+
+@pytest.mark.parametrize("first", [0, 100, 200])
+def test_the_parts_of_a_layout_keep_their_distance(modules, first):
+    """Measured on the compiled model. Fixed parts never appear among its contacts."""
+    layouts, _ = modules
+    for seed in range(first, first + 10):
+        model, _ = build(layouts, layouts.draw(seed))
+        data = layouts.bins.start(model)
+        names = {model.body(n).id: n for n in ("bin", "bin7", "bin8", "box", "support")}
+        parts = [g for g in range(model.ngeom) if model.geom_bodyid[g] in names]
+        solid = [g for g in parts if model.geom_type[g] == mj.mjtGeom.mjGEOM_BOX]
+        for a, b in combinations(solid, 2):
+            pair = {names[model.geom_bodyid[g]] for g in (a, b)}
+            if len(pair) == 2 and pair != {"box", "support"}:
+                gap = mj.mj_geomDistance(model, data, a, b, 0.01, None)
+                assert gap >= SETUP["gap_min_m"] - 1e-9, (seed, pair)
+
+
+@pytest.mark.parametrize("seed", [100, 103, 113])
+def test_arrange_moves_the_fixture_and_nothing_else(modules, seed):
+    layouts, _ = modules
+    layout = layouts.draw(seed, "camera")
+    model, (keys, bodies) = build(layouts, layout)
+    np.testing.assert_array_equal(model.key_qpos[:, :6], keys[:, :6])  # the arm
+    moved = {
+        model.body(i).name
+        for i in range(model.nbody)
+        if (model.body_pos[i] != bodies[i]).any()
+    }
+    assert moved == {"bin", "bin7", "bin8"}
+    data = layouts.bins.start(model)
+    np.testing.assert_allclose(data.body("box").xpos[:2], layout.tower[:2])
+    for i in layout.occupied:
+        np.testing.assert_allclose(
+            data.body(f"stored_{i}").xpos[:2], layout.stored[i][:2]
+        )
+    # Every box only touches what carries it.
+    allowed = [{"box", "support"}, {"support", "desk"}]
+    allowed += [
+        {f"stored_{i}", layouts.body_name(i) + "_floor"} for i in layout.occupied
+    ]
+    for contact in data.contact:
+        pair = {model.geom(g).name for g in contact.geom}
+        assert pair in allowed or not any("box" in n or "stored" in n for n in pair)
+
+
+def test_the_tower_starts_from_its_place_in_the_scene(modules):
+    layouts, _ = modules
+    spec = layouts.bins.pick.load_spec(ROOT / "scenes/top_box.xml")
+    for name in ("box", "support"):
+        np.testing.assert_allclose(spec.body(name).pos[:2], SETUP["tower_m"])
+
+
+def test_the_launcher_refuses_an_unknown_condition(tmp_path, monkeypatch, modules):
+    layouts, _ = modules
+    monkeypatch.chdir(tmp_path)
+    assert ("fixed", *layouts.CONDITIONS) == run.CONDITIONS
+    with pytest.raises(ValueError, match="condition"):
+        run.main(0, condition="dark")
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_rule_is_applied_to_the_true_positions(modules, monkeypatch):
+    """The nearest empty bin within reach. Bin 8, then bin 6 in the layout of 107."""
+    layouts, table = modules
+    layout = replace(layouts.draw(107), stored={})
+    assert table.asked(layout) == [8]
+    assert table.asked(replace(layout, stored={8: layout.bins[8]})) == [6]
+    assert table.asked(replace(layout, stored=layout.bins)) == []
+
+    x, y, turn = layout.bins[8]
+    away = np.subtract((x, y), layout.tower[:2])
+    away *= table.TIE / 2 / np.linalg.norm(away)
+    near = np.linalg.norm(np.subtract((x, y), layout.tower[:2]) + away)
+    level = np.subtract(layout.bins[6][:2], layout.tower[:2])
+    level *= near / np.linalg.norm(level)
+    tied = {**layout.bins, 6: (*(layout.tower[:2] + level), turn)}
+    assert table.asked(replace(layout, bins=tied)) == [6, 8]
+
+    def no_path_to_8(spot, yaw, goal, tower, area):
+        if np.allclose(goal, (x, y)):
+            raise ValueError("Joint command out of range")
+
+    monkeypatch.setattr(table.bin_motion, "_moves", no_path_to_8)
+    assert table.asked(layout) == [6]
+
+
+DONE = {"outcome": "success", "reason": "", "elapsed_s": 8.3, "safety": "clear"}
+
+
+@pytest.mark.parametrize(
+    ("verdict", "fallen", "results", "goals", "broken"),
+    [
+        ({}, [], 1, [8], []),
+        ({}, [], 1, [6, 8], []),
+        ({}, [], 1, [6], ["chosen"]),
+        ({}, [], 0, [8], ["R-06"]),
+        ({}, [], 2, [8], ["R-06"]),
+        ({"reason": "Off centre 5.1 mm"}, [], 1, [8], ["settled"]),
+        ({"reason": "Box fell off the desk"}, ["box"], 1, [8], ["R-02", "settled"]),
+        (
+            {"reason": "Episode timeout", "elapsed_s": 120.0},
+            [],
+            1,
+            [8],
+            ["R-03", "settled"],
+        ),
+        (
+            {"reason": "out_of_bounds", "safety": "violation"},
+            [],
+            1,
+            [8],
+            ["R-05", "settled"],
+        ),
+    ],
+)
+def test_every_fault_lowers_its_own_count(
+    modules, verdict, fallen, results, goals, broken
+):
+    _, table = modules
+    verdict = {"bin_id": 8} | DONE | verdict
+    if verdict["reason"]:
+        verdict["outcome"] = "failure"
+    kept = table.check(verdict, {"fallen": fallen}, results, goals)
+    assert kept.keys() == table.CHECKS.keys()
+    assert sorted(name for name, good in kept.items() if not good) == broken
+
+
+@pytest.mark.parametrize(
+    ("reason", "goals", "right"),
+    [
+        ("No empty bin", [], True),
+        ("No reachable empty bin", [], True),
+        ("No empty bin", [6], False),
+        ("Missing marker IDs: [8]", [], False),
+    ],
+)
+def test_a_stop_is_right_only_when_the_rule_leaves_no_bin(
+    modules, reason, goals, right
+):
+    _, table = modules
+    kept = table.check({"outcome": "stop", "reason": reason}, {}, 0, goals)
+    assert kept["chosen"] == right and kept.get("settled", True) == right
+    assert "R-06" not in kept  # a stop has no result to log
+
+
+def test_the_same_fault_has_one_name(modules):
+    _, table = modules
+
+    def kind(reason, outcome="failure", **row):
+        return table.kind({"reason": reason, "outcome": outcome, **row})
+
+    assert kind("Off centre 5.77 mm") == kind("Off centre 6.1 mm")
+    assert kind("Missing marker IDs: [8]") == "Missing marker IDs"
+    assert kind("Lost grip at carry") == "Lost grip at carry"
+    assert kind("", "success", **dict.fromkeys(table.CHECKS, 1) | {"chosen": 0}) == (
+        "chosen"
+    )
+
+
+@render
+def test_the_table_repeats_the_verdict_of_the_judge(tmp_path, monkeypatch, modules):
+    """Seed 100 settles a box. All bins of seed 103 are full, so it must stop."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    settled, full = (table.evaluate(seed, "layout") for seed in (100, 103))
+    with Path("logs/results.csv").open(newline="") as stream:
+        (verdict,) = csv.DictReader(stream)
+    assert settled["episode_id"] == verdict["episode_id"]
+    assert settled["outcome"] == verdict["outcome"] == "success"
+    assert float(verdict["elapsed_s"]) == settled["elapsed_s"]
+    assert settled["all"] == settled["settled"] == 1 and settled["attempts"] == 1
+    assert settled["asked"] == str(settled["bin"]) and full["asked"] == ""
+    assert full["outcome"] == "stop" and full["reason"] == "No empty bin"
+    assert full["all"] == full["chosen"] == 1
+    assert full["settled"] == full["R-06"] == ""
+    assert full["attempts"] == 0 and full["elapsed_s"] == 0
+    assert json.loads(Path("results/runs/latest.json").read_text())["status"] == "STOP"
+
+
+@render
+def test_an_episode_that_breaks_off_does_not_end_the_table(
+    tmp_path, monkeypatch, modules
+):
+    """The first of two episodes ends without a verdict that anyone can use."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    play = run.main
+
+    def break_off(seed, **options):
+        verdict = play(seed, **options)
+        if seed == 100:
+            raise RuntimeError("missing_samples")
+        return verdict
+
+    monkeypatch.setattr(run, "main", break_off)
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "101"])
+    table.main()
+    with Path("results/eval/layout_100_101.csv").open(newline="") as stream:
+        broken, whole = csv.DictReader(stream)
+    assert (broken["outcome"], broken["reason"]) == ("error", "missing_samples")
+    assert broken["all"] == "0" and broken["settled"] == broken["R-02"] == ""
+    assert whole["all"] == "1"
+
+
+def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+
+    def refuse(seed, **options):
+        raise OSError("No renderer")
+
+    monkeypatch.setattr(run, "main", refuse)
+    with pytest.raises(OSError, match="No renderer"):
+        table.evaluate(100, "layout")
