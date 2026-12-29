@@ -268,8 +268,8 @@ ros2 launch logs/goal.launch.yaml
 | 7절에서 **MarkerArray**를 더했는데 화살표도 글자도 없습니다. | `/board_array` 아래의 **MarkerArray**를 골랐습니다. **Displays** 칸 아래의 **Remove**로 지우고 `/drawing` 아래에서 다시 고르세요. |
 | 7절에서 다시 실행하니 **MarkerArray**가 없습니다. | 저장하지 않고 끝냈습니다. 더하고 **File** → **Save Config**를 클릭한 뒤 끝내세요. |
 | 저장하고 다시 열었는데 창의 제목에 `*`가 또 붙어 있습니다. | 고장이 아닙니다. RViz2는 창을 열기만 해도 설정이 바뀐 것으로 여길 때가 있습니다. **Displays** 칸에 **MarkerArray**가 있으면 저장된 것입니다. |
-| 7절의 창에 큰 격자만 있고 **Fixed Frame**이 `map`입니다. | `-d` 뒤에 적은 파일이 없습니다. RViz2는 없는 파일을 적어도 알려 주지 않습니다. 창의 제목을 읽은 다음 터미널 1에서 `Ctrl+C`로 모두 끝내세요. 제목이 `logs/goal.rviz`가 아니었으면 `args` 줄을 고쳐 저장하고, 맞았으면 빠뜨린 7절의 둘째 `cp`를 실행합니다. 그다음 다시 실행하세요. |
-| 창의 제목이 `tutorials/00-rviz/goal.rviz`인데 저장했습니다. | `args` 줄을 고치지 않아 저장소의 파일이 바뀌었습니다. `git restore tutorials/00-rviz/goal.rviz`를 실행하면 처음 내용으로 돌아가고, 더한 **MarkerArray**도 함께 없어집니다. `args` 줄을 고쳐 다시 실행한 뒤 **MarkerArray**부터 다시 더하세요. |
+| 7절의 창에 큰 격자만 있고 **Fixed Frame**이 `map`입니다. | `-d` 뒤에 적은 파일이 없습니다. RViz2는 없는 파일을 적어도 알려 주지 않습니다. 창의 제목을 읽은 다음 터미널 1에서 `Ctrl+C`로 모두 끝내세요. 제목이 `logs/goal.rviz`가 아니었으면 `args` 줄을 고쳐 저장하고, 맞았으면 7절에서 빠뜨린 둘째 `cp`를 실행합니다. 그다음 `ros2 launch logs/goal.launch.yaml`을 다시 실행하세요. |
+| 창의 제목이 `tutorials/00-rviz/goal.rviz`인데 저장했습니다. | 저장소의 파일이 바뀌었습니다. 터미널 3에서 `git restore tutorials/00-rviz/goal.rviz`를 실행하면 처음 내용으로 돌아갑니다. 7절에서 저장했다면 더한 **MarkerArray**도 함께 없어집니다. 이때는 `logs/goal.launch.yaml`의 `args` 줄을 고쳐 저장하고, `ros2 launch logs/goal.launch.yaml`로 다시 실행한 뒤 **MarkerArray**부터 다시 더하세요. |
 | `There are unsaved changes.`가 나옵니다. | 창의 닫기 단추를 클릭했습니다. 창의 제목이 `logs/goal.rviz`이고 더한 **MarkerArray**를 아직 저장하지 않았으면 **Save**를, 아니면 **Discard**나 **Close without Saving**을 클릭하세요. 아직 실행 중인 나머지 프로그램은 터미널 1에서 `Ctrl+C`로 끝냅니다. |
 | 끝낼 때 `[rviz2-1]: process has died`와 `exit code -11`이 나옵니다. | 지금 버전의 RViz2는 끝나면서 가끔 이런 오류를 냅니다. 프로그램은 모두 끝났고 잃은 것은 없습니다. |
 

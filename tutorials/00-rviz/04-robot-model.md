@@ -236,12 +236,12 @@ ros2 param set /robot_state_publisher robot_description "$(cat logs/air.urdf)"
 | 작은 창에 단추만 있고 슬라이더가 없습니다. | 터미널 4의 프로그램이 실행 중이 아니라서 URDF를 듣지 못했습니다. 1절의 명령으로 실행하면 슬라이더가 나타납니다. |
 | 슬라이더가 있던 작은 창이 사라졌습니다. | RViz2의 창을 클릭해서 그 뒤로 숨었습니다. `Alt+Tab`으로 꺼내세요. |
 | <code>Package 'joint_<wbr>state_<wbr>publisher_<wbr>gui' not found</code> | 슬라이더가 설치되지 않았습니다. [ROS 2 준비](../ros2.md#2-패키지-설치하기)의 **실습 패키지 설치**를 실행하세요. |
-| `Set parameter successful`이 나왔는데 막대의 길이도 공의 자리도 그대로입니다. | 고친 파일을 저장하지 않았거나, 저장소의 `pendulum.urdf`를 고쳤거나, 명령에 다른 파일의 이름을 적었습니다. 저장소의 파일은 되돌려 저장하세요. 4–5절에서는 `logs/long.urdf`를, 6절에서는 `logs/air.urdf`를 고쳐 저장하고, 명령에도 그 이름을 적어 다시 넘기세요. |
+| `Set parameter successful`이 나왔는데 고친 것이 그림에 나타나지 않습니다. | 고친 파일을 저장하지 않았거나, 저장소의 `pendulum.urdf`를 고쳤거나, 명령에 다른 파일의 이름을 적었습니다. 저장소의 파일은 되돌려 저장하세요. 4–5절에서는 `logs/long.urdf`를, 6절에서는 `logs/air.urdf`를 고쳐 저장하고, 명령에도 그 이름을 적어 다시 넘기세요. |
 | 4절에서 고친 막대의 위쪽 끝이 관절에 있지 않습니다. | 두 수 가운데 하나만 고쳤습니다. `-0.15`와 `0.3`이 모두 있는지 보고, 고쳐 저장한 뒤 다시 넘기세요. |
 | `Setting parameter failed: Unable to initialize urdf::model from robot description` | 고치다가 태그나 따옴표를 지웠습니다. 옛 막대는 그대로 남습니다. `diff tutorials/07-rviz/pendulum.urdf logs/long.urdf`로 다른 줄을 찾으세요. 6절에서는 `logs/air.urdf`와 비교합니다. 터미널 4에 나오는 `Line number`는 파일의 줄과 맞지 않습니다. |
 | `Setting parameter failed: Empty URDF is not allowed` | 파일 이름이 다릅니다. 그 윗줄에 찾지 못한 이름이 나옵니다. |
 | `Node not found` | 노드를 아직 찾지 못했습니다. 한 번 더 실행하세요. 되풀이되면 터미널 4의 프로그램이 끝나 있는 것이니 다시 실행합니다. |
-| 5절에서 연 창에 **RobotModel**이 없습니다. | 저장하지 않고 끝냈거나, `cp`를 다시 실행해 저장한 파일을 덮어썼습니다. 1절처럼 다시 더하고 저장하세요. 이번에는 각도가 오고 있으므로 **RobotModel**이 파란색이면 맞습니다. |
+| 5절에서 연 창에 **RobotModel**이 없습니다. | 저장하지 않고 끝냈거나, `cp`를 다시 실행해 저장한 파일을 덮어썼습니다. 1절처럼 다시 더하고 저장하세요. 이번에는 각도가 오고 있으므로, **RobotModel**이 파란색 그대로이고 막대가 받침대에 매달려 나타나면 맞습니다. |
 | 5절에서 다시 연 창의 제목에 `*`가 또 붙어 있습니다. | 고장이 아닙니다. RViz2는 창을 열거나 URDF를 새로 받기만 해도 설정이 바뀐 것으로 여길 때가 있습니다. **Displays** 칸에 **RobotModel**이 있으면 저장된 것입니다. |
 | 막대 끝의 공만 하얗고 **RobotModel**이 빨간색입니다. | 터미널 4만 다시 실행했거나, 창 왼쪽 아래의 **Reset**을 클릭했습니다. 지금 버전의 **Reset**은 한 번만 보내는 자리까지 지웁니다. 5절 끝에 적은 대로 RViz2를 다시 실행하세요. |
 | 5절에서 터미널 4에 `IndexError: array index out of range`가 나오고 막대가 늘어집니다. | 슬라이더가 아직 실행 중입니다. 슬라이더의 메시지에는 속도가 없어서 제어기가 끝났습니다. 터미널 2, 4, 1을 모두 끝내고 launch 파일부터 다시 실행하세요. |
