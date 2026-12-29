@@ -143,6 +143,25 @@ def test_usual_pictures_without_prints_are_refused(
     assert code == 0
 
 
+def test_a_damaged_folder_does_not_hide_the_others(
+    tmp_path, monkeypatch, capsys, modules
+):
+    _, module, _ = modules
+    rng = np.random.default_rng(6)
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(10)]
+    (tmp_path / ids[1] / "episode.json").write_text("{")
+    (tmp_path / ids[2] / "top.png").unlink()
+    (tmp_path / ids[3] / "episode.json").write_text("[]")
+    cv2.imwrite(str(tmp_path / ids[4] / "top.png"), np.zeros((240, 320), np.uint8))
+    record = json.loads((tmp_path / ids[5] / "episode.json").read_text())
+    record["photos"]["top"] = None  # nothing is wrong with this one
+    (tmp_path / ids[5] / "episode.json").write_text(json.dumps(record))
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 3)
+    assert code == 0 and printed.err.count("Left out") == 4
+    assert all(str(tmp_path / ids[number]) in printed.err for number in (1, 2, 3, 4))
+    assert len(printed.out.splitlines()) == 1 + 5
+
+
 @pytest.mark.parametrize("usual", [(0, 2), (2, 1), (1, 3), (1, 12)])
 def test_the_usual_sharpness_needs_other_pictures(
     tmp_path, monkeypatch, capsys, modules, usual

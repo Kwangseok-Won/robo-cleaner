@@ -18,6 +18,8 @@ Usage (from the repository root):
 import argparse
 import csv
 import json
+import sys
+from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -44,16 +46,43 @@ def sharpness(image):
     return np.percentile(tiles, WATCH["percentile"], axis=(1, 3)) / (4 * white)
 
 
+def load(folder):
+    """The record of an episode with its seed and the sharpness of its photograph."""
+    record = json.loads((folder / "episode.json").read_text(encoding="utf-8"))
+    if not record["photos"]["top"]:
+        return None  # it ended before the first photograph
+    path = folder.parent / record["photos"]["top"]["path"]
+    image = cv2.imread(str(path))
+    if image is None:
+        raise OSError(f"no picture {path.name}")
+    summary = folder / "summary.json"
+    known = json.loads(summary.read_text(encoding="utf-8")) if summary.exists() else {}
+    return record | {
+        "seed": known.get("seed", ""),
+        "time": datetime.fromisoformat(record["started_at"]),
+        "sharpness": sharpness(image),
+    }
+
+
 def episodes(root):
-    """The records of all episodes with a photograph, the oldest one first."""
+    """All episodes with a photograph, the oldest one first.
+
+    One folder that somebody damaged must not hide the others, so it is only named.
+    """
     records = []
-    for path in root.glob("*/episode.json"):
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if record["photos"]["top"]:
-            summary = path.with_name("summary.json")
-            known = json.loads(summary.read_text("utf-8")) if summary.exists() else {}
-            records.append(record | {"seed": known.get("seed", "")})
-    return sorted(records, key=lambda record: record["started_at"])
+    for folder in sorted(path.parent for path in root.glob("*/episode.json")):
+        try:
+            records.append(load(folder))
+        except (OSError, ValueError, LookupError, TypeError) as fault:
+            print(f"Left out {folder}: {fault}", file=sys.stderr)
+    records = sorted(filter(None, records), key=lambda record: record["time"])
+    sizes = [record["sharpness"].shape for record in records]
+    for record, size in zip(records, sizes, strict=True):
+        if size != sizes[-1]:  # another camera
+            print(
+                f"Left out {root / record['episode_id']}: other size", file=sys.stderr
+            )
+    return [r for r, size in zip(records, sizes, strict=True) if size == sizes[-1]]
 
 
 def compare(values, usual):
@@ -134,14 +163,6 @@ def report(lines, shares):
             print(f"{number:3}" + "".join(f"{cell:>6}" for cell in cells))
 
 
-def photograph(root, record):
-    path = root / record["photos"]["top"]["path"]
-    image = cv2.imread(str(path))
-    if image is None:
-        raise OSError(f"Cannot read {path}")
-    return image
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("runs", type=Path, nargs="?", default=RUNS)
@@ -161,12 +182,9 @@ def main():
             f"--usual {first} {last} needs these pictures and at least one more."
             f" There are {len(records)} in {args.runs}"
         )
-    try:
-        values = [sharpness(photograph(args.runs, record)) for record in records]
-    except OSError as fault:
-        parser.error(str(fault))
-    usual = np.array(values[first - 1 : last])
-    shares = compare(np.array(values), usual)
+    values = np.array([record["sharpness"] for record in records])
+    usual = values[first - 1 : last]
+    shares = compare(values, usual)
     pairs = neighbours(*shares.shape[1:])
     if np.isnan(shares[0].flat[pairs].max(axis=1)).all():
         dull = first + int((usual >= WATCH["print_min"]).sum(axis=(1, 2)).argmin())
