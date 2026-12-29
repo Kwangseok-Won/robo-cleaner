@@ -64,12 +64,12 @@ try:
     while len(gazebo) == 0:
         rclpy.spin_once(node)
     del mujoco[:-1]
+    # That is 1 s, or longer on a slow computer. But never push for more than 5 s.
+    latest = time.monotonic() + 5
     while len(mujoco) <= 50 or len(gazebo) <= 50:
         command_publisher.publish(command)
         rclpy.spin_once(node, timeout_sec=0.1)
-        # The slower simulator still needs the torque. But do not wait for it forever.
-        ended = command_publisher.get_subscription_count() < 2
-        if ended or abs(len(mujoco) - len(gazebo)) > 100:  # 100 states are 2 s
+        if time.monotonic() > latest:
             raise SystemExit("a simulator has ended or is far behind, start all again")
     if not complete(mujoco) or not complete(gazebo):
         raise SystemExit("a state is missing or came twice, start all again")
