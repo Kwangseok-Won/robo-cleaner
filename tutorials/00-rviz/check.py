@@ -547,12 +547,15 @@ def constant(page, name):
 # ---- Lessons 1, 2, 4 and row.py. Nothing moves by itself here
 
 
+def start_point():
+    pub = "ros2 topic pub --once /place geometry_msgs/msg/PointStamped"
+    quiet.start("point", f"{pub} '{{header: {{frame_id: map}}, point: {{z: 1.0}}}}'")
+
+
 def start_quiet():
-    pub = "ros2 topic pub"
-    point = "'{header: {frame_id: map}, point: {z: 1.0}}'"
-    quiet.start("point", f"{pub} --once /place geometry_msgs/msg/PointStamped {point}")
+    start_point()
     ball = f"visualization_msgs/msg/Marker {shlex.quote(read('ball.yaml'))}"
-    quiet.start("ball", f"{pub} --rate 5 --print 0 /ball {ball}")
+    quiet.start("ball", f"ros2 topic pub --rate 5 --print 0 /ball {ball}")
     robot = "ros2 run robot_state_publisher robot_state_publisher --ros-args -p"
     quiet.start("robot", f"{robot} robot_description:={shlex.quote(URDF)}")
     together = read("row.py", ("TOGETHER = False ", "TOGETHER = True "))
@@ -565,6 +568,13 @@ def lessons_1_and_2():
     waiting = "Waiting for at least 1 matching subscription(s)..."
     wait("ros2 topic pub waits", lambda: waiting in said("point"))
     points = quiet.hear(PointStamped, "place")
+    # The program ends 0.1 s after its only message. A busy computer can lose it. Then
+    # send it once more.
+    for _ in range(2):
+        wait("ros2 topic pub ends", lambda: running["point"].poll(), 0)
+        time.sleep(0.5)
+        if not points:
+            start_point()
     wait(
         "lesson 1: ros2 topic pub --once waits for a listener, sends a point and ends",
         lambda: [points[0].header.frame_id, points[0].point.z, running["point"].poll()],
