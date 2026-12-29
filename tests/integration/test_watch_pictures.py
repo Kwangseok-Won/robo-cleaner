@@ -3,6 +3,8 @@
 import csv
 import json
 import os
+import runpy
+import shutil
 import sys
 from pathlib import Path
 
@@ -210,13 +212,14 @@ def test_a_damaged_folder_does_not_hide_the_others(
     _, module, _ = modules
     rng = np.random.default_rng(6)
     ids = [store(tmp_path, number, photograph(rng)) for number in range(14)]
+    shutil.copy(tmp_path / ids[13] / "episode.json", tmp_path / "latest.json")
     (tmp_path / ids[1] / "episode.json").write_text("{")
     (tmp_path / ids[2] / "top.png").unlink()
     (tmp_path / ids[3] / "episode.json").write_text("[]")
     cv2.imwrite(str(tmp_path / ids[4] / "top.png"), np.zeros((240, 320), np.uint8))
     change(tmp_path / ids[5], status=None)
     change(tmp_path / ids[6], started_at="2026-01-01T06:00:00")  # in which time zone?
-    change(tmp_path / ids[7], photos={"top": {}})
+    change(tmp_path / ids[7], photos={})
     record = tmp_path / ids[8] / "episode.json"
     record.write_text(record.read_text().replace('"status"', '"state"'))
     change(tmp_path / ids[9], photos={"top": None})  # nothing is wrong with this one
@@ -226,20 +229,87 @@ def test_a_damaged_folder_does_not_hide_the_others(
     assert len(printed.out.splitlines()) == 1 + 5
 
 
-@pytest.mark.parametrize(("top", "expected"), [({"path": "gone.png"}, 2), (None, 0)])
+@pytest.mark.parametrize("latest", [True, False])
+@pytest.mark.parametrize("lost", ["top.png", "episode.json", None])
 def test_an_older_picture_does_not_speak_for_the_newest_episode(
-    tmp_path, monkeypatch, capsys, modules, top, expected
+    tmp_path, monkeypatch, capsys, modules, lost, latest
 ):
-    """Its photograph is lost. Without one, the picture before is still the last."""
-    _, module, _ = modules
+    """Here the one before is blurred. Nobody knows whether the lens was wiped since."""
+    errors, module, _ = modules
     rng = np.random.default_rng(9)
-    ids = [store(tmp_path, number, photograph(rng)) for number in range(6)]
-    change(tmp_path / ids[5], photos={"top": top})
-    newest = (tmp_path / ids[5] / "episode.json").read_text()
-    (tmp_path / "latest.json").write_text(newest)
+    spoil = errors.prepare(0, "smudge", 1)[1]
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(4)]
+    ids += [
+        store(tmp_path, 4, spoil(photograph(rng))),
+        store(tmp_path, 5, photograph(rng)),
+    ]
+    if lost is None:  # it ended before the first photograph, so nothing newer exists
+        change(tmp_path / ids[5], photos={"top": None})
+    if latest:
+        shutil.copy(tmp_path / ids[5] / "episode.json", tmp_path / "latest.json")
+    if lost:
+        (tmp_path / ids[5] / lost).write_text("{")
     code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
-    assert code == expected and len(printed.out.splitlines()) == 1 + 5
-    assert ("could not be judged" in printed.err) == (expected == 2)
+    assert code == (2 if lost else 1) and len(printed.out.splitlines()) > 1 + 5
+    assert ("could not be judged" in printed.err) == bool(lost)
+    assert not lost or str(tmp_path / ids[5]) in printed.err.splitlines()[-1]
+
+
+def test_a_record_cannot_lend_the_picture_of_another(
+    tmp_path, monkeypatch, capsys, modules
+):
+    """Somebody copied an older record into the folder of the last episode."""
+    errors, module, _ = modules
+    rng = np.random.default_rng(10)
+    spoil = errors.prepare(0, "smudge", 1)[1]
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(5)]
+    ids.append(store(tmp_path, 5, spoil(photograph(rng))))
+    change(tmp_path / ids[5], photos={"top": {"path": f"{ids[4]}/top.png"}})
+    change(tmp_path / ids[5], episode_id=ids[4])
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 1 and str(tmp_path / ids[5]) in printed.err
+
+
+def test_pictures_of_another_width_are_not_compared(
+    tmp_path, monkeypatch, capsys, modules
+):
+    """A margin of 64 pixels moves the prints, though the tiles are as many."""
+    _, module, _ = modules
+    rng = np.random.default_rng(11)
+    for number in range(9):
+        image = photograph(rng)
+        if number < 4:
+            image = cv2.copyMakeBorder(image, 0, 0, 64, 0, cv2.BORDER_REPLICATE)
+        store(tmp_path, number, image)
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 0 and printed.err.count("other size") == 4
+    assert "BLURRED" not in printed.out
+
+
+@pytest.mark.parametrize("side", [40, 80])
+def test_a_picture_without_neighbours_cannot_be_judged(
+    tmp_path, monkeypatch, capsys, modules, side
+):
+    _, module, _ = modules
+    for number in range(5):
+        store(tmp_path, number, photograph(np.random.default_rng(12))[:side, :side])
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 2 and "No two tiles side by side" in printed.err
+
+
+def test_a_fault_of_the_tool_is_no_alarm(tmp_path, monkeypatch, capsys, modules):
+    """Python ends with 1 after an error, and 1 means BLURRED."""
+    _, module, _ = modules
+
+    def broken(*args):
+        raise RuntimeError("Out of memory")
+
+    store(tmp_path, 0, photograph(np.random.default_rng(13)))
+    monkeypatch.setattr(cv2, "cvtColor", broken)
+    monkeypatch.setattr(sys, "argv", ["watch_pictures.py", str(tmp_path)])
+    with pytest.raises(SystemExit) as stop:
+        runpy.run_path(module.__file__, run_name="__main__")
+    assert stop.value.code == 2 and "Out of memory" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("usual", [(0, 2), (2, 1), (1, 3), (1, 12)])

@@ -20,6 +20,7 @@ import argparse
 import csv
 import json
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from robo_cleaner.run import LOGS, RUNS
 
 WATCH = load_config()["picture_watch"]
 TILE, LOW = WATCH["tile_px"], WATCH["alarm_share"]
+PHOTO = "top.png"
 # What a damaged record or photograph may raise
 BROKEN = OSError, ValueError, LookupError, TypeError, cv2.error
 
@@ -63,54 +65,59 @@ def seed_of(folder):
 
 
 def load(folder):
-    """What the table needs of an episode, and the sharpness of its photograph."""
+    """What the table needs of an episode. None when it ended before a photograph.
+
+    The name and the photograph come from the folder, so a record that points elsewhere
+    cannot mix two episodes.
+    """
     record = json.loads((folder / "episode.json").read_text(encoding="utf-8"))
-    photo = record["photos"]["top"]
-    if photo is None:
-        return None  # it ended before the first photograph
-    row = {name: record[name] for name in ("episode_id", "started_at", "status")}
-    row |= {"reason": record["stop_reason"] or "", "picture": photo["path"]}
+    if record["photos"]["top"] is None:
+        return None
+    row = {"started_at": record["started_at"], "status": record["status"]}
+    row |= {"episode_id": folder.name, "reason": record["stop_reason"] or ""}
     if not all(isinstance(value, str) for value in row.values()):
         raise TypeError("a field is not text")
     time = datetime.fromisoformat(row["started_at"])
     if time.tzinfo is None:
         raise ValueError("the start has no time zone")
-    image = cv2.imread(str(folder.parent / row["picture"]))
-    if image is None:
-        raise OSError(f"no picture {row['picture']}")
-    return row | {"seed": seed_of(folder), "time": time, "sharpness": sharpness(image)}
+    row |= {"time": time, "seed": seed_of(folder), "size": None}
+    image = cv2.imread(str(folder / PHOTO))
+    if image is not None:
+        row |= {"size": image.shape[:2], "sharpness": sharpness(image)}
+    return row
 
 
 def episodes(root):
-    """All episodes with a photograph, the oldest one first.
+    """The episodes to compare, the oldest one first, and what is missing at the end.
 
-    One folder that somebody damaged must not hide the others, so it is only named.
+    One folder that somebody damaged must not hide the others, so it is only named. But
+    an older picture must not speak for the newest episode either.
     """
-    records = []
+    rows, damaged = [], []
     for folder in sorted(path.parent for path in root.glob("*/episode.json")):
         try:
-            records.append(load(folder))
+            rows.append(load(folder))
         except BROKEN as fault:
             print(f"Left out {folder}: {fault!r}", file=sys.stderr)
-    records = sorted(filter(None, records), key=lambda record: record["time"])
-    sizes = [record["sharpness"].shape for record in records]
-    for record, size in zip(records, sizes, strict=True):
-        if size != sizes[-1]:  # another camera
-            print(
-                f"Left out {root / record['episode_id']}: other size", file=sys.stderr
-            )
-    return [r for r, size in zip(records, sizes, strict=True) if size == sizes[-1]]
-
-
-def missed(root, records):
-    """The newest episode, if it took a photograph that is not among the records."""
+            damaged.append(folder.name)
+    rows = sorted(filter(None, rows), key=lambda row: row["time"])
+    size = next((row["size"] for row in reversed(rows) if row["size"]), None)
+    good = []
+    for row in rows:
+        if row["size"] and row["size"] == size:
+            good.append(row)
+        else:  # lost, or from another camera
+            why = "other size" if row["size"] else f"no {PHOTO}"
+            print(f"Left out {root / row['episode_id']}: {why}", file=sys.stderr)
+    newest = [row["episode_id"] for row in rows[-1:]]
     try:
         latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
-        name, photo = str(latest["episode_id"]), latest["photos"]["top"]
+        if latest["photos"]["top"] is not None:
+            newest.append(str(latest["episode_id"]))
     except BROKEN:
-        return None  # nothing tells which one is the newest
-    judged = {record["episode_id"] for record in records}
-    return name if photo is not None and name not in judged else None
+        newest += damaged  # any of them may be the newest
+    names = {row["episode_id"] for row in good}
+    return good, [name for name in newest if name not in names]
 
 
 def compare(values, usual):
@@ -130,7 +137,7 @@ def neighbours(rows, columns):
     tile = np.arange(rows * columns).reshape(rows, columns)
     beside = zip(tile[:, :-1].flat, tile[:, 1:].flat, strict=True)
     below = zip(tile[:-1].flat, tile[1:].flat, strict=True)
-    return np.array([*beside, *below])
+    return np.array([*beside, *below], int).reshape(-1, 2)
 
 
 def describe(records, shares):
@@ -208,7 +215,7 @@ def main():
     args = parser.parse_args()
     if args.out and (reason := taken(args.out, LOGS, RUNS, args.runs)):
         parser.error(f"--out: {reason}")
-    records, (first, last) = episodes(args.runs), args.usual
+    (records, missed), (first, last) = episodes(args.runs), args.usual
     if not 1 <= first <= last <= len(records) or last - first + 1 == len(records):
         parser.error(
             f"--usual {first} {last} needs these pictures and at least one more."
@@ -237,18 +244,23 @@ def main():
             parser.error(f"--out: {fault}")
         print(f"Wrote {args.out}")
     report(lines, shares)
-    end, picture = lines[-1], args.runs / records[-1]["picture"]
+    if missed:
+        where = ", ".join(str(args.runs / name) for name in missed)
+        parser.exit(2, f"The newest episode could not be judged. Look at {where}\n")
+    end, picture = lines[-1], args.runs / records[-1]["episode_id"] / PHOTO
     if end["state"] == "BLURRED":
         parser.exit(
             1,
             f"BLURRED: the last picture at {place(end['pair'])} of {picture}."
             " Wipe the lens and run the same seed again.\n",
         )
-    if name := missed(args.runs, records):
-        parser.exit(2, f"The newest episode {args.runs / name} could not be judged\n")
     if end["state"]:
         print(f"One soft tile in the last picture: {place(end['tile'])} of {picture}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        sys.exit(2)  # Python would end with 1, which is the alarm
