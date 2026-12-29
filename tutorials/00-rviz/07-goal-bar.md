@@ -256,21 +256,21 @@ ros2 launch logs/goal.launch.yaml
 | --- | --- |
 | 목표 막대가 두 자리를 오가고 파란 막대는 가만히 있습니다. | 6단원의 `goal.py`가 다른 터미널에서 실행 중입니다. 두 프로그램이 서로 다른 목표를 보내는데 오류는 나오지 않습니다. 그 터미널에서 `Ctrl+C`를 누르세요. |
 | 파란 막대가 하얗게 깜빡이고 터미널 1에 `Detected jump back in time`이 끝없이 나옵니다. | 시뮬레이터가 두 개입니다. 6단원에서 막대를 세운 launch 파일이 다른 터미널에서 실행 중입니다. 그 터미널과 터미널 1에서 모두 `Ctrl+C`를 누르고 이 단원의 명령만 다시 실행하세요. |
-| 창이 열릴 때 격자 한가운데에 하얀 막대가 있고 **Displays** 칸에 빨간 줄이 있습니다. | 아직 각도가 오지 않았습니다(4단원). 터미널 1에 `angle=+0.5000 rad`가 되풀이될 때까지 기다리면 저절로 없어집니다. |
+| 창이 열릴 때 파란 막대는 없고 격자 한가운데에 하얀 막대가 있습니다. **Displays** 칸의 **Bar**와 **Goal bar**가 빨간색입니다. | 아직 각도가 오지 않았습니다(4단원). 터미널 1에 `angle=+0.5000 rad`가 되풀이될 때까지 기다리면 저절로 없어집니다. |
 | 창이 두 개 열립니다. | 명령 끝에 `rviz:=true`를 적었습니다. `include`로 부른 파일이 이 값을 받아 창을 하나 더 엽니다. 빼고 다시 실행하세요. |
 | 2절에서 파란 막대가 내려앉지 않습니다. | 터미널 3에 `Node not found`가 나왔습니다. 제어기를 아직 찾지 못한 것이니 한 번 더 실행하세요. |
 | 2절에서 목표 막대만 보입니다. | **Bar**의 체크가 꺼져 있습니다. 다시 켜면 내려앉은 파란 막대가 보입니다. |
 | 2절에서 잰 수가 0.1323이 아닙니다. | 먼저 클릭해서 목표가 0.5rad가 아닙니다. 목표가 다르면 모자란 만큼도 다릅니다. 터미널 1에서 끝내고 다시 실행한 뒤 2절부터 하세요. |
-| 7절에서 터미널 1의 목록이 일곱 줄이고 창의 제목도 1절과 같습니다. | 고친 파일을 저장하지 않았거나, 4절에서 열어 둔 저장소의 `goal.launch.yaml`을 고쳤습니다. 저장소의 파일은 되돌려 저장하고 `logs/goal.launch.yaml`을 고치세요. |
-| 7절에서 `Caught multiple exceptions when trying to load file of format [yaml]`이 나오고 아무것도 시작하지 않습니다. | 붙여 넣은 줄의 들여쓰기가 다르거나 `:` 뒤의 빈칸이 빠졌습니다. 맨 끝의 `ParseError`와 `SyntaxError`는 읽지 마세요. <code>in "logs/<wbr>goal.<wbr>launch.<wbr>yaml", line …</code>이 든 마지막 줄에서 번호를 찾습니다. 틀린 곳은 파일에서 그 번호의 줄이나 그 윗줄입니다. |
-| 7절에서 판이 없고, 터미널 1의 목록에 `goal`도 없습니다. | 새로 붙인 `executable:` 앞의 `-`가 빠졌습니다. 새 내용이 `goal.py`를 대신하는데 오류는 나오지 않습니다. |
+| 7절에서 터미널 1의 목록이 일곱 줄이고 창의 제목도 1절과 같습니다. | 1절의 명령을 다시 실행했거나, 고친 파일을 저장하지 않았거나, 4절에서 열어 둔 저장소의 `goal.launch.yaml`을 고쳤습니다. 명령이 `ros2 launch logs/goal.launch.yaml`인지부터 보세요. 저장소의 파일을 고쳤다면 되돌려 저장하고 `logs/goal.launch.yaml`을 고치세요. |
+| 7절에서 `Caught multiple exceptions when trying to load file of format [yaml]`이 나오고 아무것도 시작하지 않습니다. | 붙여 넣은 줄의 들여쓰기가 다르거나 `:` 뒤의 빈칸이 빠졌습니다. 맨 끝의 `ParseError`와 `SyntaxError`는 읽지 마세요. <code>in "logs/<wbr>goal.<wbr>launch.<wbr>yaml", line …</code>이 든 마지막 줄에서 번호를 찾습니다. 틀린 곳은 파일에서 그 번호의 줄이거나 한두 줄 위입니다. |
+| 7절에서 판이 없고, 격자 한가운데에 하얀 막대가 계속 남아 있습니다. 터미널 1의 목록에는 `goal`이 없습니다. | 새로 붙인 `executable:` 앞의 `-`가 빠졌습니다. 새 내용이 `goal.py`를 대신하는데 오류는 나오지 않습니다. 목표 각도를 알려 주는 프로그램이 없어서 목표 막대가 하얗습니다. `-`를 넣어 저장하고 다시 실행하세요. |
 | `[drawing-6]: process has died`가 나옵니다. | `cmd`에 적은 파일 이름이 다릅니다. 그 윗줄에 찾지 못한 이름이 나옵니다. |
 | 7절에서 **MarkerArray**를 더했는데 화살표도 글자도 없습니다. | `/board_array` 아래의 **MarkerArray**를 골랐습니다. **Displays** 칸 아래의 **Remove**로 지우고 `/drawing` 아래에서 다시 고르세요. |
 | 7절에서 다시 실행하니 **MarkerArray**가 없습니다. | 저장하지 않고 끝냈습니다. 더하고 **File** → **Save Config**를 클릭한 뒤 끝내세요. |
 | 저장하고 다시 열었는데 창의 제목에 `*`가 또 붙어 있습니다. | 고장이 아닙니다. RViz2는 창을 열기만 해도 설정이 바뀐 것으로 여길 때가 있습니다. **Displays** 칸에 **MarkerArray**가 있으면 저장된 것입니다. |
-| 7절의 창에 큰 격자만 있고 **Fixed Frame**이 `map`입니다. | `-d` 뒤에 적은 이름이 다릅니다. RViz2는 없는 파일을 적어도 알려 주지 않습니다. 창의 제목에 적힌 이름을 `logs/goal.rviz`와 비교하세요. |
-| 창의 제목이 `tutorials/00-rviz/goal.rviz`인데 저장했습니다. | `args` 줄을 고치지 않아 저장소의 파일이 바뀌었습니다. `git restore tutorials/00-rviz/goal.rviz`를 실행하면 처음 내용으로 돌아갑니다. |
-| `There are unsaved changes.`가 나옵니다. | 창의 닫기 단추를 클릭했습니다. **Discard**나 **Close without Saving**을 클릭하고, 아직 실행 중인 나머지 프로그램은 터미널 1에서 `Ctrl+C`로 끝내세요. |
+| 7절의 창에 큰 격자만 있고 **Fixed Frame**이 `map`입니다. | `-d` 뒤에 적은 파일이 없습니다. RViz2는 없는 파일을 적어도 알려 주지 않습니다. 창의 제목을 읽은 다음 터미널 1에서 `Ctrl+C`로 모두 끝내세요. 제목이 `logs/goal.rviz`가 아니었으면 `args` 줄을 고쳐 저장하고, 맞았으면 빠뜨린 7절의 둘째 `cp`를 실행합니다. 그다음 다시 실행하세요. |
+| 창의 제목이 `tutorials/00-rviz/goal.rviz`인데 저장했습니다. | `args` 줄을 고치지 않아 저장소의 파일이 바뀌었습니다. `git restore tutorials/00-rviz/goal.rviz`를 실행하면 처음 내용으로 돌아가고, 더한 **MarkerArray**도 함께 없어집니다. `args` 줄을 고쳐 다시 실행한 뒤 **MarkerArray**부터 다시 더하세요. |
+| `There are unsaved changes.`가 나옵니다. | 창의 닫기 단추를 클릭했습니다. 창의 제목이 `logs/goal.rviz`이고 더한 **MarkerArray**를 아직 저장하지 않았으면 **Save**를, 아니면 **Discard**나 **Close without Saving**을 클릭하세요. 아직 실행 중인 나머지 프로그램은 터미널 1에서 `Ctrl+C`로 끝냅니다. |
 | 끝낼 때 `[rviz2-1]: process has died`와 `exit code -11`이 나옵니다. | 지금 버전의 RViz2는 끝나면서 가끔 이런 오류를 냅니다. 프로그램은 모두 끝났고 잃은 것은 없습니다. |
 
 ## 확인하고 넘어가기
