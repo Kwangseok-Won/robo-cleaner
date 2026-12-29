@@ -32,6 +32,16 @@ def both_hang_still():
     return len(mujoco) >= 50 and len(gazebo) >= 50
 
 
+# Are the states 0 to 50 of a bar all there, one for every 0.02 s of its own clock?
+def complete(states):
+    for number in range(51):
+        first, now = states[0].header.stamp, states[number].header.stamp
+        seconds = now.sec - first.sec + (now.nanosec - first.nanosec) / 1_000_000_000
+        if abs(seconds - 0.02 * number) > 0.001:
+            return False
+    return True
+
+
 # A bar is a thick green line from the hinge to the tip, to the right of the live bars.
 def bar(name, angle, alpha):
     line = Marker(ns=name, type=Marker.LINE_STRIP)
@@ -54,9 +64,18 @@ try:
     while len(gazebo) == 0:
         rclpy.spin_once(node)
     del mujoco[:-1]
+    quiet = 0  # rounds since the shorter of both lists has grown
     while len(mujoco) <= 50 or len(gazebo) <= 50:
+        length = min(len(mujoco), len(gazebo))
         command_publisher.publish(command)
-        rclpy.spin_once(node)
+        rclpy.spin_once(node, timeout_sec=0.1)
+        quiet += 1
+        if min(len(mujoco), len(gazebo)) > length:
+            quiet = 0
+        if quiet > 100:  # 100 states of one bar, none of the other: stop pushing
+            raise SystemExit("one bar no longer tells its angle, start all again")
+    if not complete(mujoco) or not complete(gazebo):
+        raise SystemExit("a state is missing or came twice, start all again")
 
     # Equal numbers are equal times after the push. So these two belong together.
     print(f"look at the green bars, difference x{MAGNIFY}, Ctrl+C ends this")

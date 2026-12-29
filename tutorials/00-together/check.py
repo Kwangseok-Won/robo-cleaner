@@ -834,12 +834,16 @@ def slow_motion(topic):
     """Play both simulators for slow_motion.py and look at the bars that it draws."""
     mujoco = node.create_publisher(JointState, "slow/mujoco", 100)
     gazebo = node.create_publisher(JointState, "slow/gazebo", 100)
+    told = {mujoco: 0, gazebo: 500}  # states so far, one for every 0.02 s
     pushes, drawn, sizes = [], [], set()
     for _ in range(2):  # the program waits until both simulators listen
         node.create_subscription(JointState, "slow/command", pushes.append, 100)
 
     def tell(bar, angle):
-        bar.publish(JointState(name=["pivot"], position=[angle]))
+        told[bar] += 1
+        state = JointState(name=["pivot"], position=[angle])
+        state.header.stamp = Time(nanoseconds=20_000_000 * told[bar]).to_msg()
+        bar.publish(state)
 
     def look(picture):
         bars = {bar.ns: bar for bar in picture.markers}
@@ -859,21 +863,50 @@ def slow_motion(topic):
     (folder / "slow_motion.py").write_text(text, "utf-8")
     names = "-r mujoco/joint_states:=slow/mujoco -r joint_states:=slow/gazebo"
     names += " -r joint_command:=slow/command"
-    start("slow_motion", f"python3 {folder}/slow_motion.py --ros-args {names}")
-    expect(
-        lambda: mujoco.get_subscription_count() == gazebo.get_subscription_count() == 1,
-        "slow_motion.py hears both bars",
-    )
 
-    # Hang still for 50 states. Then one state every 0.3 s, until the push comes.
-    for _ in range(49):
+    def listeners():
+        return [bar.get_subscription_count() for bar in told]
+
+    def begin():
+        """Start the program and hang still until its push comes."""
+        expect(lambda: listeners() == [0, 0], "nobody hears the bars yet")
+        pushes.clear()
+        start("slow_motion", f"python3 {folder}/slow_motion.py --ros-args {names}")
+        expect(lambda: listeners() == [1, 1], "slow_motion.py hears both bars")
+        # 50 states are enough. Then one state every 0.3 s, until the push comes.
+        for _ in range(49):
+            tell(mujoco, 0.0)
+            tell(gazebo, 0.0)
         tell(mujoco, 0.0)
+        timer = node.create_timer(0.3, lambda: tell(gazebo, 0.0))
+        expect(lambda: pushes, "slow_motion.py pushes")
+        timer.destroy()
+
+    # Gazebo falls silent after 20 states. MuJoCo goes on.
+    begin()
+    for _ in range(20):
         tell(gazebo, 0.0)
-    tell(mujoco, 0.0)
-    timer = node.create_timer(0.3, lambda: tell(gazebo, 0.0))
-    expect(lambda: pushes, "slow_motion.py pushes")
+    timer = node.create_timer(0.02, lambda: tell(mujoco, 0.0))
+    silent = "one bar no longer tells its angle, start all again"
+    promise = "lesson 7: slow_motion.py stops pushing when one bar falls silent"
+    expect(lambda: silent in said("slow_motion"), promise, 10)
     timer.destroy()
+    text_of("slow_motion")
+
+    # Behind state 4 of Gazebo one state gets lost, or the same time comes once more.
+    uneven = "a state is missing or came twice, start all again"
+    for jump, what in ((1, "a lost state"), (-1, "a state that came twice")):
+        begin()
+        for number in range(1, 53):
+            told[gazebo] += jump if number == 5 else 0
+            tell(mujoco, 0.0)
+            tell(gazebo, 0.0)
+        promise = f"lesson 7: slow_motion.py notices {what}"
+        expect(lambda: uneven in said("slow_motion"), promise, 10)
+        text_of("slow_motion")
+
     # State n after the push is n mrad for the bar of MuJoCo and 2n mrad for Gazebo's.
+    begin()
     for number in range(1, 51):
         tell(mujoco, number / 1000)
         tell(gazebo, number / 500)
