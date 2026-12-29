@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from importlib import import_module
 
 import pytest
@@ -47,7 +48,30 @@ def test_own_tables_give_another_picture(tmp_path):
     assert first.split(",")[0] in cell  # it leaves a gap, and no other cell moves
     assert ">9/9<" in score and ">8/8<" in "".join(own)
 
+    days = tmp_path / words["days"][0]
+    whole = days.read_text(encoding="utf-8")
+    days.write_text("".join(whole.splitlines(keepends=True)[:-1]), encoding="utf-8")
+    pictures = tmp_path / words["pictures"]
+    lines = pictures.read_text(encoding="utf-8").splitlines(keepends=True)
+    pictures.write_text("".join(lines[:12] + lines[13:]), encoding="utf-8")
+    with pytest.raises(ValueError, match="fewer than 3 episodes"):
+        draw(figure, tmp_path)  # day 5 would begin on day 4
+    days.write_text(whole, encoding="utf-8")
+    pictures.write_text("".join(lines), encoding="utf-8")
+
     for wrong in (others[0], first.replace("312", "999", 1)):
         table.write_text(head + "".join([*others, wrong]), encoding="utf-8")
         with pytest.raises(ValueError, match="twice or one of its own"):
             draw(figure, tmp_path)
+
+
+@pytest.mark.parametrize("script", ["draw_eval", "draw_ops"])
+def test_a_drawing_replaces_no_table(tmp_path, monkeypatch, capsys, script):
+    table = tmp_path / "pictures.csv"
+    table.write_text("the only copy", encoding="utf-8")
+    figure = DEMO / "day16/figure.json"
+    monkeypatch.setattr(sys, "argv", [script, str(figure), str(table)])
+    with pytest.raises(SystemExit) as stop:
+        import_module(script).main()
+    assert stop.value.code == 2 and "does not end in .svg" in capsys.readouterr().err
+    assert table.read_text(encoding="utf-8") == "the only copy"
