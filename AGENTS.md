@@ -139,6 +139,7 @@ uv run --locked python scripts/pick_by_camera.py --tolerance
 uv run --locked python scripts/pick_place.py
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
 uv run --locked python scripts/eval30.py
+uv run --locked python scripts/eval30.py --seeds 200 229 --error zero 0.5
 uv run --locked python scripts/pick_place.py --tag 4x4
 uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/stack_boxes.py --tag 4x4
