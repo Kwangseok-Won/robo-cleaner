@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+TIMEOUTS = (TimeoutError, subprocess.TimeoutExpired)
 CHECK_ERRORS = (OSError, subprocess.SubprocessError, LookupError, ValueError, TypeError)
 
 QUERY = """
@@ -159,7 +160,7 @@ def check(number, wait):
             return report, 3
         try:
             report = read_reviews(number, deadline)
-        except TimeoutError, subprocess.TimeoutExpired:
+        except TIMEOUTS:
             if time.monotonic() >= deadline:
                 return report, 3
             raise
