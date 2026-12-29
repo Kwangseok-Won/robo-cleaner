@@ -1,0 +1,8 @@
+# A ball for RViz2 to draw: where it is, how large it is and which colour it has.
+header:
+  frame_id: map  # the frame from which the place is measured
+type: 2  # a ball
+pose:
+  position: {x: 0.0, y: 0.0, z: 1.0}  # m, the middle of the ball
+scale: {x: 0.2, y: 0.2, z: 0.2}  # m, from side to side
+color: {r: 1.0, g: 0.45, b: 0.05, a: 1.0}  # red, green, blue; a: 0 cannot be seen, 1 is solid

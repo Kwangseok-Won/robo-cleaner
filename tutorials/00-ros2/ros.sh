@@ -35,7 +35,11 @@ export ROS_DOMAIN_ID=42 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 # 3. Let Python name the line that puts a wrong kind of value into a message.
 export ROS_PYTHON_CHECK_FIELDS=1
 
-# 4. uv keeps MuJoCo in a folder of its own. Add that folder to the places
+# 4. Linux has two ways to open a window, X11 and Wayland, and RViz2 can draw only
+#    through X11. In WSL 2 it has to be told so. The name of X11 here is xcb.
+export QT_QPA_PLATFORM=xcb
+
+# 5. uv keeps MuJoCo in a folder of its own. Add that folder to the places
 #    where python3 looks for modules. The first time, uv downloads MuJoCo.
 packages=$(uv run --project tutorials --locked python -c "import site; print(site.getsitepackages()[0])")
 if [[ ! -d $packages/mujoco ]]; then
@@ -47,11 +51,11 @@ if [[ :$PYTHONPATH: != *:$packages:* ]]; then
     export PYTHONPATH=$PYTHONPATH:$packages
 fi
 
-# 5. These folders are for python3 only. The Python that uv starts would stumble
+# 6. These folders are for python3 only. The Python that uv starts would stumble
 #    over them, so uv does not get to see them. uv run then works here as well.
 uv() {
     env -u PYTHONPATH uv "$@"
 }
 
-# 6. Load both in one program and say so.
+# 7. Load both in one program and say so.
 python3 -c "import mujoco, rclpy; print('ROS 2 $ROS_DISTRO and MuJoCo', mujoco.__version__, 'ready')"

@@ -2,7 +2,7 @@
 # Prepare the terminal and start the programs of lesson 6 together:
 #   bash tutorials/00-together/run.sh
 #   bash tutorials/00-together/run.sh sim:=mujoco rviz:=true
-# Or test the programs of all six lessons without a window. The last line is PASS together:
+# Or test the programs of all seven lessons without a window. The last line is PASS together:
 #   bash tutorials/00-together/run.sh --check
 set -eo pipefail
 cd "$(dirname "$0")/../.."

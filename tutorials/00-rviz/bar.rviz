@@ -1,0 +1,66 @@
+# The bar of the course, seen from the front: x to the right, z up.
+# The way back to this view: one click on "Start view" in the panel Views.
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded:                  # unfolded at the start
+        - /Global Options1
+      Splitter Ratio: 0.42       # names left, values right
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Value: true
+      Cell Size: 0.05            # m
+      Plane Cell Count: 12       # in each direction
+      Reference Frame: base      # the grid stays with base, whatever the Fixed Frame is
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Value: true
+      Description Topic:
+        Value: /robot_description
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Value: false               # one click on the box switches it on
+      Show Names: true
+      Show Arrows: false
+      Marker Scale: 0.25         # axes of 0.05 m
+  Global Options:
+    Fixed Frame: base            # this frame stands still in the picture
+  Tools:                         # buttons above the picture, the first one is pressed
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/PublishPoint
+  Views:
+    Current: &start              # *start below repeats these lines
+      Class: rviz_default_plugins/Orbit
+      Name: Start view
+      Distance: 0.95             # m from the eye to the focal point
+      Focal Point:               # m, the eye looks at this point
+        X: 0
+        Y: 0
+        Z: 0.14
+      Focal Shape Size: 0.02     # m, the yellow disc that shows the focal point
+      Pitch: 0.23                # rad
+      Yaw: 5.05                  # rad
+    Saved:
+      - *start                   # the line "Start view" in the panel Views
+Window Geometry:
+  Width: 1200
+  Height: 700
+  Hide Left Dock: false          # Displays is open
+  Hide Right Dock: false         # Views is open
+  # Displays on the left, Views on the right. RViz2 writes these numbers when it saves.
+  QMainWindow State:
+    000000ff00000000fd00000002
+    000000000000019000000268fc0200000001
+    fb000000100044006900730070006c006100790073010000003a00000268000000c600ffffff
+    00000001000000fa00000268fc0200000001
+    fb0000000a00560069006500770073010000003a000002680000009e00ffffff
+    000002260000026800000004000000040000000800000008
+    fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000

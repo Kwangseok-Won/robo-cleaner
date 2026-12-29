@@ -1,6 +1,6 @@
 # ROS 2 준비 · Ubuntu에서 ROS 2, Gazebo, RViz2 실행하기
 
-[자습서 목차](README.md) · [ROS 2 처음부터](00-ros2/README.md) · [Gazebo 처음부터](00-gazebo/README.md) · [06 Gazebo](06-gazebo/README.md) · [07 RViz2](07-rviz/README.md) · [08 두 도구 연결](08-bridge/README.md)
+[자습서 목차](README.md) · [ROS 2 처음부터](00-ros2/README.md) · [RViz2 처음부터](00-rviz/README.md) · [Gazebo 처음부터](00-gazebo/README.md) · [06 Gazebo](06-gazebo/README.md) · [07 RViz2](07-rviz/README.md) · [08 두 도구 연결](08-bridge/README.md)
 
 **진자가 움직일 때 누가 무엇을 계산할까요?** Gazebo 서버가 관절각을 계산합니다.
 ROS 2의 `robot_state_publisher`가 로봇의 치수와 관절각을 받아 각 부품의 위치와 방향을 구합니다.
@@ -95,10 +95,14 @@ echo "DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
 [Microsoft의 Linux GUI 앱 안내](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)를 따라
 WSL을 업데이트한 뒤 새 터미널을 엽니다. 실행 중인 WSL을 종료하기 전에는 작업을 저장하세요.
 
+WSL 2에서 RViz2가 `Unable to create the rendering window`로 끝나면 같은 터미널에서 `export QT_QPA_PLATFORM=xcb`를
+실행하고 다시 여세요. RViz2는 창을 여는 두 방식 X11과 Wayland 가운데 X11로만 그리는데, WSL 2에서는 X11(`xcb`)을 쓰도록 정해 주어야 합니다. 입문 과정의 `ros.sh`와
+`gz.sh`는 이 값을 미리 정해 두므로 따로 입력하지 않아도 됩니다.
+
 창은 열리는데 OpenGL 오류가 난다면 같은 터미널에서 `export LIBGL_ALWAYS_SOFTWARE=1`을 실행하고
 그 창을 다시 띄워 보세요. CPU로 그려 느릴 수 있습니다. `unset LIBGL_ALWAYS_SOFTWARE`로 되돌립니다.
 
-**시작할 곳** · ROS 2가 처음이면 [ROS 2 처음부터](00-ros2/README.md), Gazebo가 처음이면 [Gazebo 처음부터](00-gazebo/README.md)로 가세요.
-둘 다 써 보았다면 [6장](06-gazebo/README.md)에서 서버 하나만 켜고 진자를 움직여 보세요.
-ROS 2 토픽과 좌표계부터 익히려면 [7장](07-rviz/README.md)부터 시작해도 됩니다.
+**시작할 곳** · ROS 2가 처음이면 [ROS 2 처음부터](00-ros2/README.md), RViz2가 처음이면 [RViz2 처음부터](00-rviz/README.md), Gazebo가 처음이면 [Gazebo 처음부터](00-gazebo/README.md)로 가세요.
+모두 써 보았다면 [6장](06-gazebo/README.md)에서 서버 하나만 켜고 진자를 움직여 보세요.
+토픽과 좌표계를 알고 RViz2만 짧게 훑으려면 [7장](07-rviz/README.md)부터 시작해도 됩니다.
 각 장을 마칠 때는 실행 중인 명령을 `Ctrl+C`로 끝내고 창을 닫으세요.

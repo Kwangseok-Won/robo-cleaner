@@ -32,6 +32,7 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 from tf2_ros import Buffer, TransformException, TransformListener
+from visualization_msgs.msg import MarkerArray
 
 HERE = "tutorials/00-together"
 WORLD = "tutorials/00-gazebo/bar.sdf"
@@ -748,6 +749,218 @@ def steps_of_mujoco():
     return rows
 
 
+def lesson_7():
+    # Start everything but the window, which needs RViz2 and a screen: here with
+    # other_bar.sdf, aside with bar.sdf and the push that the lesson types.
+    launch = yaml.safe_load(Path(HERE, "both_bars.launch.yaml").read_text("utf-8"))
+    rviz = launch["launch"].pop(0)["node"]
+    (folder / "bars.launch.yaml").write_text(yaml.safe_dump(launch), "utf-8")
+    start("bars", f"ros2 launch {folder}/bars.launch.yaml world:={HERE}/other_bar.sdf")
+    start("same_bars", f"ros2 launch {folder}/bars.launch.yaml", **ASIDE)
+    push = "/joint_command sensor_msgs/msg/JointState '{name: [pivot], effort: [0.1]}'"
+    start("same_push", f"ros2 topic pub --rate 10 --print 0 {push}", **ASIDE)
+
+    # The settings of the window are only read.
+    window = yaml.safe_load(Path(HERE, "both_bars.rviz").read_text("utf-8"))
+    window = window["Visualization Manager"]
+    shown = {one["Name"]: one for one in window["Displays"]}
+    solid, see_through = shown["Gazebo"], shown["MuJoCo"]
+    expect(
+        lambda: (
+            rviz["args"] == f"-d {HERE}/both_bars.rviz"
+            and window["Global Options"]["Fixed Frame"] == "base"
+            and window["Views"]["Saved"][0]["Name"] == "Start view"
+            and all(one["Value"] is True for one in shown.values())
+            and not {"Alpha", "TF Prefix"} & set(solid)
+            and 0.2 < see_through["Alpha"] < 0.6
+            and "TF Prefix" in see_through
+        ),
+        "lesson 7: both_bars.rviz shows a solid bar and a see-through one",
+        0,
+    )
+    slow_motion(shown["Slow motion"]["Topic"]["Value"])
+
+    # RViz2 puts a slash between the prefix and the name of a part.
+    tip = see_through["TF Prefix"] + "/tip"
+    for name, frame in (("same_solid", "tip"), ("same_see_through", tip)):
+        start(name, f"ros2 run tf2_ros tf2_echo base {frame} -p 4", **ASIDE)
+    command = JointState(name=["pivot"], effort=[0.1])
+    timer = node.create_timer(0.1, lambda: command_by_hand.publish(command))
+    frames = Buffer()
+    listener = TransformListener(frames, node)
+    expect(
+        lambda: (
+            rests_at(0.257684)
+            and rests_at(0.346693, "mujoco/joint_states")
+            and tip_at(frames, -0.0510, 0, 0.1566)
+            and abs(gap_between(frames, "tip", tip) - 17.8) < 0.05
+            and all(
+                node.count_publishers(one["Description Topic"]["Value"]) == 1
+                for one in (solid, see_through)
+            )
+        ),
+        "lesson 7: 0.1 N·m, the tip of other_bar.sdf rests 17.8 mm beside MuJoCo's",
+    )
+    timer.destroy()
+    listener.unregister()
+    place = "- Translation: [-0.0680, 0.0000, 0.1619]"
+    expect(
+        lambda: place in said("same_solid") and place in said("same_see_through"),
+        "lesson 7: 0.1 N·m, with bar.sdf both tips rest at x=-0.0680 z=0.1619 m",
+    )
+    stop("bars", "same_bars", "same_push", "same_solid", "same_see_through")
+
+
+def gap_between(frames, *names):
+    """Distance of two frames in mm. Each is measured from base in its own time."""
+    places = []
+    for name in names:
+        try:
+            place = frames.lookup_transform("base", name, Time()).transform.translation
+        except TransformException:
+            return math.nan
+        places.append((place.x, place.y, place.z))
+    return 1000 * math.dist(*places)
+
+
+def bar_of_mujoco():
+    """Height of the hinge and length of the bar in m."""
+    model = mujoco.MjModel.from_xml_path(MODEL)
+    height, tip = model.body("arm").pos[2], model.site("tip").pos[2]
+    return round(float(height), 6), round(float(-tip), 6)
+
+
+def slow_motion(topic):
+    """Play both simulators for slow_motion.py and look at the bars that it draws."""
+    mujoco = node.create_publisher(JointState, "slow/mujoco", 100)
+    gazebo = node.create_publisher(JointState, "slow/gazebo", 100)
+    told = {mujoco: 0, gazebo: 500}  # states so far, one for every 0.02 s
+    pushes, drawn, sizes = [], [], set()
+
+    def listen():
+        """Hear the torque as one simulator does. The program waits for two."""
+        return node.create_subscription(JointState, "slow/command", pushes.append, 100)
+
+    listen()
+    motor = listen()
+
+    def tell(bar, angle):
+        told[bar] += 1
+        state = JointState(name=["pivot"], position=[angle])
+        state.header.stamp = Time(nanoseconds=20_000_000 * told[bar]).to_msg()
+        bar.publish(state)
+
+    def look(picture):
+        bars = {bar.ns: bar for bar in picture.markers}
+        for name in ("MuJoCo", "Gazebo"):
+            hinge, tip = bars[name].points
+            angle = math.atan2(hinge.x - tip.x, hinge.z - tip.z)
+            drawn.append((name, angle, bars[name].color.a))
+            length = math.dist((hinge.x, hinge.z), (tip.x, tip.z))
+            sizes.add((round(hinge.z, 6), round(length, 6)))
+
+    node.create_subscription(MarkerArray, topic, look, 100)
+
+    # Five times as fast as for the eye, and the difference nine times as large.
+    text = Path(HERE, "slow_motion.py").read_text("utf-8")
+    text = text.replace("SLOW = 10 ", "SLOW = 2 ")
+    text = text.replace("MAGNIFY = 1 ", "MAGNIFY = 9 ")
+    (folder / "slow_motion.py").write_text(text, "utf-8")
+    names = "-r mujoco/joint_states:=slow/mujoco -r joint_states:=slow/gazebo"
+    names += " -r joint_command:=slow/command"
+
+    def listeners():
+        return [bar.get_subscription_count() for bar in told]
+
+    def begin():
+        """Start the program and hang still until its push comes."""
+        expect(lambda: listeners() == [0, 0], "nobody hears the bars yet")
+        pushes.clear()
+        start("slow_motion", f"python3 {folder}/slow_motion.py --ros-args {names}")
+        expect(lambda: listeners() == [1, 1], "slow_motion.py hears both bars")
+        # 50 states are enough. Then one state every second, until the push comes.
+        for _ in range(50):
+            tell(mujoco, 0.0)
+            tell(gazebo, 0.0)
+        timer = node.create_timer(1.0, lambda: tell(gazebo, 0.0))
+        expect(lambda: pushes, "slow_motion.py pushes")
+        timer.destroy()
+
+    # Gazebo tells one state while MuJoCo tells ten.
+    def ten_to_one():
+        tell(mujoco, 0.0)
+        if told[mujoco] % 10 == 0:
+            tell(gazebo, 0.0)
+
+    behind = "a simulator has ended or is far behind, start all again"
+    for go_on, what in (
+        (lambda: None, "both bars fall silent"),
+        (ten_to_one, "a bar is ten times slower"),
+    ):
+        begin()
+        timer = node.create_timer(0.02, go_on)
+        promise = f"lesson 7: slow_motion.py stops pushing when {what}"
+        expect(lambda: behind in said("slow_motion"), promise, 15)
+        timer.destroy()
+        text_of("slow_motion")
+
+    # The motor of one bar ends. But both bars go on telling their states.
+    begin()
+    node.destroy_subscription(motor)
+    timer = node.create_timer(0.02, lambda: (tell(mujoco, 0.0), tell(gazebo, 0.0)))
+    promise = "lesson 7: slow_motion.py stops when a motor ends"
+    expect(lambda: behind in said("slow_motion"), promise, 15)
+    timer.destroy()
+    text_of("slow_motion")
+    listen()
+
+    # Behind state 4 one state gets lost, or the same time comes once more.
+    uneven = "a state is missing or came twice, start all again"
+    for bar, jump, what in (
+        (gazebo, 1, "a lost state"),
+        (mujoco, -1, "a state that came twice"),
+    ):
+        begin()
+        for number in range(1, 53):
+            told[bar] += jump if number == 5 else 0
+            tell(mujoco, 0.0)
+            tell(gazebo, 0.0)
+        promise = f"lesson 7: slow_motion.py notices {what}"
+        expect(lambda: uneven in said("slow_motion"), promise, 10)
+        text_of("slow_motion")
+
+    # State n after the push is n mrad for the bar of MuJoCo and 2n mrad for Gazebo's.
+    # Gazebo is slower here. So the push goes on after the last state of MuJoCo.
+    begin()
+    for number in range(1, 51):
+        tell(mujoco, number / 1000)
+    expect(lambda: len(pushes) > 2 * 52, "slow_motion.py waits for the slower bar")
+    for number in range(1, 51):
+        tell(gazebo, number / 500)
+    # So the bars of one picture stand at n mrad and at n + 9 * (2n - n) = 10n mrad.
+    expect(
+        lambda: {round(1000 * angle) for _, angle, _ in drawn[::2]} == set(range(51)),
+        "slow_motion.py draws all states from 0 to 50",
+    )
+    pairs = list(zip(drawn[::2], drawn[1::2], strict=True))
+    expect(
+        lambda: (
+            all(abs(b[1] - 10 * a[1]) < 1e-9 for a, b in pairs)
+            and all(0.2 < a[2] < 0.6 and b[2] == 1 for a, b in pairs)
+        ),
+        "lesson 7: slow_motion.py draws angles of equal times, their gap enlarged",
+        0,
+    )
+    expect(
+        lambda: sizes == {bar_of_mujoco()},
+        "slow_motion.py draws the bars as long and as high as in bar_motor.xml",
+        0,
+    )
+    line = "difference up to 0.0500 rad, 10.0 mm at the tip"
+    expect(lambda: line in said("slow_motion"), "it tells the largest difference")
+    stop("slow_motion")
+
+
 def main():
     # Ctrl+C or a closed terminal ends the test at its next look, never in between.
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -766,6 +979,7 @@ def main():
         lessons_2_to_4()
         lesson_5()
         lesson_6()
+        lesson_7()
     except SystemExit as end:
         problem = end
         for name in [] if interrupted else running:

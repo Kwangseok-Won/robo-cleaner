@@ -1,0 +1,8 @@
+# Something is wrong here. Look for it in the order of lesson 2.
+header:
+  frame_id: mpa
+type: 2  # a ball
+pose:
+  position: {x: 0.0, y: 0.0, z: 1.0}
+scale: {x: 200.0, y: 200.0, z: 200.0}
+color: {r: 1.0, g: 0.45, b: 0.05, a: 1.0}

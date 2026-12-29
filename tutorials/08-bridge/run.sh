@@ -66,6 +66,7 @@ if [[ ${1:-} == --check ]]; then
     /usr/bin/python3 tutorials/08-bridge/check.py
 else
     echo "Send commands from a second terminal. Close RViz to stop."
+    export QT_QPA_PLATFORM=xcb  # RViz2 draws only through X11. In WSL 2 it has to be told so.
     start rviz2 -d tutorials/07-rviz/pendulum.rviz --ros-args -p use_sim_time:=true
     wait -n "${groups[@]}"
 fi

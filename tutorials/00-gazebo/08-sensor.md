@@ -413,7 +413,7 @@ gz sim -s logs/car.sdf
 | 읽을 곳 | 새로 볼 것 |
 | --- | --- |
 | [06 · Gazebo](../06-gazebo/README.md) | 토크 대신 각속도를 정하는 제어기로 막대를 목표 각도에 오차 없이 세웁니다. |
-| [07 · RViz2](../07-rviz/README.md) | 창에 무엇을 그릴지 고르고, 마우스로 막대의 각도를 바꿉니다. |
+| [07 · RViz2](../07-rviz/README.md) | RViz2 과정의 1, 3, 4단원을 짧게 줄인 글입니다. 손으로 보낸 각도가 어느 토픽을 거쳐 화면에 그려지는지 되짚습니다. |
 | [08 · Gazebo와 RViz2 연결](../08-bridge/README.md) | Gazebo의 막대를 RViz2의 창에서 봅니다. |
 
 6장의 터미널은 `gz.sh`로 준비해도 됩니다. `/world/lab/control`에 보내는 여러 줄짜리 `gz service`는 2단원의 짧은 명령과 같은 일을 하고, 따옴표 안의 쉼표는 없어도 됩니다. 맨 먼저 나오는 `/gui/move_to/pose`는 창의 시점을 막대 앞으로 옮기는 부탁입니다.

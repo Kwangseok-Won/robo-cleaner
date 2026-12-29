@@ -9,6 +9,7 @@
 - [뜻이 두 가지인 말](#뜻이-두-가지인-말)
 - [단위](#단위)
 - [ROS 2 과정에서 배우는 말](#ros-2-과정에서-배우는-말)
+- [RViz2 과정에서 배우는 말](#rviz2-과정에서-배우는-말)
 - [Gazebo 과정에서 배우는 말](#gazebo-과정에서-배우는-말)
 - [함께 쓰기 과정에서 배우는 말](#함께-쓰기-과정에서-배우는-말)
 
@@ -278,6 +279,7 @@
 
 | 말 | 한 가지 뜻 | 다른 뜻 |
 | --- | --- | --- |
+| **Topic** | RViz2의 **Status** 바로 아래에서는 지금까지 받은 메시지의 수 | 그보다 아래에서는 표시 항목이 듣는 토픽의 이름 |
 | 각도의 단위 | 파일의 `euler`와 관절의 `range`는 `<compiler>`의 `angle`을 따르고, 적지 않으면 도 | `qpos`, `ctrl`, 센서값, 파이썬의 함수는 언제나 라디안. 파일에 적는 키프레임의 값과 `ctrlrange`도 라디안 |
 | 매개변수 | 노드가 내놓은 설정. 대부분 실행 중에 다른 터미널에서 바꿀 수 있음 | 파이썬에서 함수의 괄호 안에 적는 이름 |
 | 명령 | 터미널에 입력하는 줄 | 시뮬레이터에 토크를 부탁하는 메시지 |
@@ -290,11 +292,12 @@
 | 월드 | 움직이지 않는 기준. MJCF의 `<worldbody>`, SDF의 `<parent>world</parent>` | [Gazebo](../00-gazebo/01-first-world.md)에서는 Scene에 해당하는 전체, [2장](../02-warp/README.md)에서는 시뮬레이션 하나 |
 | 위치 | `pos`는 부모의 좌표계에서, `xpos`는 월드 좌표계에서 잰 자리 | `qpos`는 관절이 움직인 양, `position`은 목표 각도로 보내는 구동기 |
 | 제어기 | 상태를 보고 명령을 정하는 노드. 터미널 하나를 차지함 | [Gazebo](../00-gazebo/07-goal.md)에서는 서버 안에서 일하는 플러그인일 수도 있음 |
+| 카메라 | `<camera>`. Scene에 놓고 사진을 찍는 것 | RViz2의 표시 항목 **Camera**는 사진 위에 그림을 겹쳐 그림. 다른 글에서는 창의 시점을 카메라라고 부르기도 함 |
 | 패키지 | ROS 2의 프로그램과 메시지 형식을 묶은 것. `ros2 run` 뒤의 첫 이름 | apt나 uv로 설치하는 것 |
 | 프레임 | 좌표계(frame) | 키프레임은 저장한 상태. 영상에서는 그림 한 장 |
 | 피드백 | 지금 상태를 보고 입력을 다시 정하는 일 | 액션의 중간 알림(feedback) |
 | `data` | MuJoCo의 데이터(`MjData`) | ROS 2의 `Float64`와 Gazebo의 `Double` 메시지에서 값이 든 필드. `gz service`의 `data: true`는 부탁을 받아들였다는 답 |
-| `size` | MJCF에서는 상자의 반길이 | SDF에서는 상자의 전체 길이 |
+| `size` | MJCF에서는 상자의 반길이 | SDF와 URDF에서는 상자의 전체 길이 |
 
 ## 단위
 
@@ -385,6 +388,78 @@
 | `try`, `except KeyboardInterrupt` | 파이썬 | 실행하다가 `Ctrl+C`를 누르면 건너갈 곳을 정함 | [2](../00-ros2/02-node.md) |
 | `use_sim_time` | 매개변수 | 시뮬레이터의 시계로 지금 시각을 읽게 함 | [6](../00-ros2/06-frames.md) |
 
+## RViz2 과정에서 배우는 말
+
+[RViz2 처음부터](../00-rviz/README.md)의 단원에서 설명한 말입니다. 마지막 칸의 숫자는 그 과정의 단원입니다.
+
+| 말 | 뜻 | 단원 |
+| --- | --- | --- |
+| 격자(Grid) | 크기가 같은 칸을 늘어놓은 그림. 따로 옮기지 않으면 높이 0에 있음. 아무것도 막지 않음 | [1](../00-rviz/01-first-ball.md) |
+| 기준 프레임(Fixed Frame) | 화면에 붙박아 두고 모든 자리를 재는 프레임. 창에서 고름 | [3](../00-rviz/03-fixed-frame.md) |
+| 깊이(depth) | 카메라가 보는 방향으로 잰 거리(m) | [10](../00-rviz/10-points.md) |
+| 도형(Marker) | 모양, 크기, 색, 자리를 메시지에 적어 RViz2에 그리게 하는 것 | [2](../00-rviz/02-not-visible.md) |
+| 도형의 이름(`ns`) | 도형마다 붙이는 이름. 이름과 번호(`id`)가 모두 같은 도형이 오면 새것이 옛것을 대신함 | [5](../00-rviz/05-torque-arrow.md) |
+| 목표 막대 | 목표 각도에 그린 흐린 막대. 시뮬레이터에는 없음 | [7](../00-rviz/07-goal-bar.md) |
+| 불투명한 정도(`a`) | 1이면 뒤가 비치지 않고 0이면 보이지 않음. 적지 않으면 0 | [2](../00-rviz/02-not-visible.md) |
+| 사진(**Image**) | 픽셀마다 적은 수를 담은 메시지. 창에서는 이 메시지를 보여 주는 표시 항목 | [8](../00-rviz/08-picture.md) |
+| 설정 저장(**Save Config**) | 창의 표시 항목과 시점을 설정 파일에 적기. 들은 메시지는 적지 않음 | [4](../00-rviz/04-robot-model.md) |
+| 시선 | 카메라가 픽셀 하나로 보는 방향 | [10](../00-rviz/10-points.md) |
+| 시점(view) | 그림을 보는 위치와 방향 | [1](../00-rviz/01-first-ball.md) |
+| 안 보일 때 보는 순서 | 그림이 나오지 않는 까닭을 찾는 네 단계. 줄, 수, 메시지, 길 | [2](../00-rviz/02-not-visible.md) |
+| 자리를 모르는 부품 | 흰색으로 그려지는 부품. 자리를 들은 적이 없으면 기준 프레임의 원점에, 들은 적이 있으면 마지막 자리에 있음 | [4](../00-rviz/04-robot-model.md) |
+| 지나간 길 | 끝점이 있던 자리를 차례로 이은 선 | [5](../00-rviz/05-torque-arrow.md) |
+| 초점 거리(focal length) | 1m 앞의 1m가 사진에서 차지하는 픽셀 수 | [9](../00-rviz/09-camera-place.md) |
+| 카메라의 프레임(optical frame) | 사진에 적는 프레임. x는 사진의 오른쪽, y는 아래쪽, z는 보는 쪽 | [9](../00-rviz/09-camera-place.md) |
+| 카메라 정보(`camera_info`) | 사진의 크기, 초점 거리, 가운데를 알리는 메시지 | [9](../00-rviz/09-camera-place.md) |
+| 클릭한 점(`/clicked_point`) | 창에서 클릭한 자리. RViz2가 이 토픽으로 알림 | [6](../00-rviz/06-click.md) |
+| 표시 항목(display) | 창에 그릴 것 하나. 무엇을 듣고 어떻게 그릴지 정함 | [1](../00-rviz/01-first-ball.md) |
+| 픽셀(pixel) | 사진을 이루는 칸 하나. 빨강, 초록, 파랑의 세기를 수 세 개로 적음 | [8](../00-rviz/08-picture.md) |
+| Point Cloud | 픽셀마다 깊이를 재서 얻은 점의 묶음 | [10](../00-rviz/10-points.md) |
+
+| 이름 | 종류 | 뜻 | 단원 |
+| --- | --- | --- | --- |
+| `--field` | `ros2 topic echo` 뒤에 적는 것 | 메시지에서 필드 하나만 보여 줌 | [2](../00-rviz/02-not-visible.md) |
+| `--no-arr` | `ros2 topic echo` 뒤에 적는 것 | 배열의 내용 대신 길이만 보여 줌 | [8](../00-rviz/08-picture.md) |
+| `--roll` | `static_transform_publisher` 뒤에 적는 것 | x축을 중심으로 돌린 각도(rad) | [9](../00-rviz/09-camera-place.md) |
+| `<camera>`, `<include>` | 태그 | 사진을 찍을 자리와 방향을 Scene에 적음, 다른 파일의 내용을 그 자리에 넣음 | [8](../00-rviz/08-picture.md) |
+| `<visual>` | 태그 | URDF에서 부품을 그릴 모양을 적는 곳 | [4](../00-rviz/04-robot-model.md) |
+| `append`, `len`, `pop(0)` | 파이썬 | 목록의 끝에 더하기, 든 것의 수 세기, 맨 앞의 것 빼기 | [5](../00-rviz/05-torque-arrow.md) |
+| `ARROW`, `LINE_STRIP` | `type`의 값 | 화살표, 점들을 차례로 잇는 선 | [5](../00-rviz/05-torque-arrow.md) |
+| **Camera** | 표시 항목 | 사진 위에, 알려 준 자리에서 보일 모습을 겹쳐 그림 | [9](../00-rviz/09-camera-place.md) |
+| **CameraInfo** | 표시 항목 | 카메라가 보는 곳을 피라미드로 그림 | [9](../00-rviz/09-camera-place.md) |
+| **Displays** | 창의 칸 | 창에 그릴 것의 목록 | [1](../00-rviz/01-first-ball.md) |
+| `enable_depth_rendering` | 함수 | 사진의 색 대신 깊이를 재게 함 | [10](../00-rviz/10-points.md) |
+| `fovy` | 속성 | 카메라가 위에서 아래까지 보는 각도(도) | [9](../00-rviz/09-camera-place.md) |
+| `frame_id` | 메시지의 필드 | 메시지에 적은 자리를 어느 프레임에서 잴지 정하는 이름 | [1](../00-rviz/01-first-ball.md), [3](../00-rviz/03-fixed-frame.md) |
+| `frame_locked` | 메시지의 필드 | 도형을 프레임에 묶어 계속 따라가게 함 | [3](../00-rviz/03-fixed-frame.md) |
+| `frame_prefix` | 매개변수 | `robot_state_publisher`가 알리는 프레임의 이름 앞에 붙이는 말. 빗금까지 적음 | [7](../00-rviz/07-goal-bar.md) |
+| `grep` | 터미널 명령 | 적은 말이 든 줄만 남김. 앞 명령의 출력을 넘겨받으려면 사이에 `\|`를 적음 | [8](../00-rviz/08-picture.md) |
+| **History Length** | 창의 줄 | 클릭한 자리에 남겨 두는 공의 수 | [6](../00-rviz/06-click.md) |
+| `if` | 파이썬 | 조건이 맞을 때만 아래에 들여 쓴 줄을 실행함 | [5](../00-rviz/05-torque-arrow.md) |
+| `include` | launch 파일 | 다른 launch 파일에 적힌 것을 그대로 실행함 | [7](../00-rviz/07-goal-bar.md) |
+| `joint_state_publisher_gui` | 프로그램 | 각도를 손으로 알려 주는 창 | [4](../00-rviz/04-robot-model.md) |
+| `map` | 프레임의 이름 | 처음 두 단원에서 창과 메시지가 함께 쓴 이름. 여기서는 지도와 관계없음 | [1](../00-rviz/01-first-ball.md) |
+| **MarkerArray** | 메시지 형식, 표시 항목 | 도형의 목록을 담는 메시지와 그것을 그리는 표시 항목 | [5](../00-rviz/05-torque-arrow.md) |
+| `math.atan2` | 파이썬 | 두 길이로 각도(rad)를 구함 | [6](../00-rviz/06-click.md) |
+| `min`, `max` | 파이썬 | 두 수 가운데 작은 쪽, 큰 쪽을 고름 | [6](../00-rviz/06-click.md) |
+| `mujoco.Renderer` | 파이썬 | 뷰어를 열지 않고 Scene을 사진으로 그림 | [8](../00-rviz/08-picture.md) |
+| `namespace` | launch 파일 | 노드와 토픽의 이름 앞에 붙이는 말. 같은 프로그램을 두 개 실행해도 이름이 겹치지 않게 함 | [7](../00-rviz/07-goal-bar.md) |
+| **PointCloud2** | 메시지 형식, 표시 항목 | Point Cloud를 담는 메시지와 그것을 그리는 표시 항목. 점의 높이를 색으로 나타낼 수 있음 | [10](../00-rviz/10-points.md) |
+| `points`, `Point` | 메시지의 필드와 형식 | 도형을 이루는 점의 목록, 그 안의 점 하나 | [5](../00-rviz/05-torque-arrow.md) |
+| `PointStamped` | 메시지 형식 | 점 하나의 자리와 그 자리를 잰 프레임을 담음 | [1](../00-rviz/01-first-ball.md) |
+| **Publish Point** | 창의 도구 | 클릭한 자리를 메시지로 보냄 | [6](../00-rviz/06-click.md) |
+| `python3 -c` | 터미널 명령 | 따옴표 안에 적은 파이썬을 실행함 | [6](../00-rviz/06-click.md) |
+| **reliable**, **best effort** | QoS의 값 | 잃어버린 메시지를 다시 보내는 약속, 한 번만 보내는 약속. 듣는 쪽은 같은 말로 요구함 | [8](../00-rviz/08-picture.md) |
+| **RobotModel** | 표시 항목 | URDF에 적힌 모양을 TF가 알려 준 자리에 그림 | [4](../00-rviz/04-robot-model.md) |
+| `ros2 param get` | 터미널 명령 | 매개변수의 지금 값을 물음 | [6](../00-rviz/06-click.md) |
+| `ros2 topic info -v` | 터미널 명령 | 토픽의 양쪽이 정한 QoS까지 보여 줌 | [8](../00-rviz/08-picture.md) |
+| `scale` | 메시지의 필드 | 도형의 크기(m). 공에서는 지름 | [2](../00-rviz/02-not-visible.md) |
+| `static_transform_publisher` | 프로그램 | 부모에서 잰 자리가 바뀌지 않는 프레임 하나를 알림 | [3](../00-rviz/03-fixed-frame.md) |
+| **Status** | 창의 줄 | 표시 항목이 스스로 점검한 결과. 알아챈 잘못이 있으면 주황이나 빨강이 되고 까닭이 나옴 | [2](../00-rviz/02-not-visible.md) |
+| **Status → Topic** | 창의 줄 | 지금까지 받은 메시지의 수. **Marker**는 쓸 수 있는 것만 셈. `OK`뿐이면 하나도 없음 | [2](../00-rviz/02-not-visible.md) |
+| **TF Prefix** | 창의 줄 | **RobotModel**이 찾을 프레임의 이름 앞에 붙이는 말. 빗금 없이 적음 | [7](../00-rviz/07-goal-bar.md) |
+| `world` | 프레임의 이름 | 모든 것이 놓인 곳을 부를 때 흔히 쓰는 이름 | [3](../00-rviz/03-fixed-frame.md) |
+
 ## Gazebo 과정에서 배우는 말
 
 [Gazebo 처음부터](../00-gazebo/README.md)의 단원에서 설명한 말입니다. 마지막 칸의 숫자는 그 과정의 단원입니다.
@@ -465,6 +540,7 @@
 | 브리지(bridge) | 한쪽의 토픽에서 들은 메시지를 다른 쪽의 형식으로 바꿔, 그쪽의 토픽으로 말해 주는 프로그램 | [1](../00-together/01-bridge.md) |
 | 약속 | 말하는 쪽과 듣는 쪽이 똑같이 정해 둔 이름, 형식, 단위, 부호, 0rad인 자세 | [2](../00-together/02-same-controller.md) |
 | 옛 답 | 다음 답이 올 때까지 이어지는, 조금 전 각도에 맞춘 토크 | [4](../00-together/04-try-gains.md) |
+| 진한 막대, 흐린 막대 | 7단원의 창에 그린 Gazebo의 막대와 MuJoCo의 막대 | [7](../00-together/07-one-window.md) |
 | 짐(load) | 로봇이 든 물건 | [5](../00-together/05-unknown-load.md) |
 
 | 이름 | 종류 | 뜻 | 단원 |
@@ -482,6 +558,7 @@
 | `HOLD` | `try_gains.py` | 토크 하나로 진행하는 스텝의 수 | [4](../00-together/04-try-gains.md) |
 | `if`, `len`, `!=` | 파이썬 | 조건이 맞을 때만 실행함, 목록에 든 값의 개수, 같지 않다는 조건 | [2](../00-together/02-same-controller.md) |
 | `include` | launch 파일 | 다른 launch 파일을 통째로 불러옴 | [3](../00-together/03-two-bars.md) |
+| `MAGNIFY` | `slow_motion.py` | 두 막대의 차이를 몇 배로 키워 그릴지 정하는 수 | [7](../00-together/07-one-window.md) |
 | `on_exit: shutdown` | launch 파일 | 이 프로그램이 끝나면 나머지도 모두 끝냄 | [2](../00-together/02-same-controller.md) |
 | `sim:=`, `model:=` | launch 명령 뒤에 적는 것 | 로봇의 자리에 넣을 시뮬레이터, 제어기가 불러올 MuJoCo 모델 | [6](../00-together/06-one-command.md) |
 | `world:=` | launch 명령 뒤에 적는 것 | Gazebo가 불러올 월드 | [2](../00-together/02-same-controller.md) |
