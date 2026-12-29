@@ -114,7 +114,8 @@ export const test = base.extend({
 
   // Here the time of the browser moves only when the test says so.
   stopped: async ({ viewer }, use) => {
-    await viewer.clock.pauseAt(await viewer.evaluate(() => Date.now()) + 1000);
+    // Far ahead, because the page may be busy with drawing for longer than a second.
+    await viewer.clock.pauseAt(await viewer.evaluate(() => Date.now()) + 60_000);
     await use(viewer);
     await viewer.clock.resume();
   },
