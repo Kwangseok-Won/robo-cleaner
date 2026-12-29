@@ -1,3 +1,5 @@
+import { makeChart } from "/chart.js";
+
 const $ = selector => document.querySelector(selector);
 const label = {
   standby: "대기", unfold: "팔 펴기", prepare: "준비", approach: "접근",
@@ -117,6 +119,7 @@ function player(mj, model, episodes, replay) {
   seek.max = end;
   $("#end").textContent = seconds(end);
   $("#viewer").hidden = false;
+  const chart = makeChart($("#chart"), success, failure, end, stageName, jump);
 
   function show(t) {
     current = Math.min(t, end);
@@ -137,6 +140,7 @@ function player(mj, model, episodes, replay) {
     const stage = success.frames[indices[0]].stage;
     stages.forEach((button, key) => setCurrent(button, stage === key));
     scene.show(indices);
+    chart(current);
   }
 
   function setPlaying(play) {

@@ -5,6 +5,8 @@
   --edge: #dce5eb;
   --muted: #52687b;
   --brand: #155cb3;
+  --success: #007a5c;
+  --failure: #b84320;
 }
 * { box-sizing: border-box }
 body, h1, p, ol { margin: 0 }
@@ -50,8 +52,8 @@ article, .player, details, #loading {
   overflow: hidden;
 }
 #loading { padding: 6rem 2rem; text-align: center; color: var(--muted) }
-.success { --accent: #00755e; --tint: #e0f6ef }
-.failure { --accent: #b84320; --tint: #fff0e9 }
+.success { --accent: var(--success); --tint: #e0f6ef }
+.failure { --accent: var(--failure); --tint: #fff0e9 }
 .card-title { padding: 13px 18px; justify-content: space-between }
 .card-title strong {
   font-size: .9rem; color: var(--accent); background: var(--tint);
@@ -104,6 +106,15 @@ article, .player, details, #loading {
   min-height: 31px; border-radius: 6px; border: 0; background: #f1f5f8;
 }
 #stages button[aria-current], #stages button:hover { color: #124f98; background: #dcecff }
+#chart { margin: 16px 0 6px }
+#chart figcaption { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 10px; font-size: .9rem }
+#chart p { flex: 1 1 24rem; font-weight: 600; word-break: keep-all }
+.key { color: var(--muted); display: inline-flex; align-items: center; gap: 7px }
+.key::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--accent) }
+.key.failure::before { height: 7px; opacity: .5 }
+.frame { position: relative; cursor: pointer; touch-action: pan-y; user-select: none }
+.frame svg { width: auto; height: auto; color: var(--muted); overflow: visible; position: relative; z-index: 1 }
+.now { position: absolute; top: 24px; bottom: 24px; left: -1px; width: 2px; background: var(--brand); opacity: .7; pointer-events: none }
 .guide { color: var(--muted); font-size: .85rem; margin: 14px 0 20px; text-align: center; word-break: keep-all }
 #logs { align-items: start; margin-bottom: 28px }
 details { border-radius: 12px }

@@ -1,0 +1,170 @@
+import { devices } from "@playwright/test";
+import {
+  compare, end, expect, expectTime, failure, press, seconds, slider, slow, stages, success, test,
+} from "./viewer.mjs";
+
+const chart = page => page.getByRole("img", { name: "상자 높이와 상자에 닿은 턱 수의 시간 그래프" });
+const height = ({ box }) => 1000 * (box[2] - success.desk);
+
+// Read the lines as a person does: values from the numbers beside them, names from the key.
+const read = page => page.locator("#chart").evaluate(figure => {
+  const svgs = [...figure.querySelectorAll("svg")];
+  const scale = (svg, label, axis) => {
+    const marks = [...svg.querySelectorAll(`[aria-label="${label}"] text`)]
+      .map(text => [parseFloat(text.textContent), Number(text.getAttribute("transform").match(/[\d.]+/g)[axis])])
+      .filter(([number]) => Number.isFinite(number));
+    const [[a, from], [b, to]] = [marks[0], marks.at(-1)];
+    return pixel => a + (pixel - from) / (to - from) * (b - a);
+  };
+  const names = new Map([...figure.querySelectorAll(".key")].map(
+    key => [getComputedStyle(key, "::before").backgroundColor, key.textContent]));
+  const time = scale(svgs[1], "x-axis tick label", 0);
+  return svgs.map(svg => {
+    const value = scale(svg, "text", 1);
+    const points = text => [...text.matchAll(/([\d.]+),([\d.]+)/g)].map(([, x, y]) => [time(x), value(y)]);
+    const lines = [...svg.querySelectorAll('[aria-label="line"] path')].map(
+      path => [names.get(getComputedStyle(path).stroke), points(path.getAttribute("d"))]);
+    // The name written at the end of a line belongs to the line that ends there.
+    const ends = [...svg.querySelectorAll('[aria-label="text"] text')].map(
+      text => [text.textContent, points(text.getAttribute("transform"))[0]]);
+    return { lines: Object.fromEntries(lines), ends: Object.fromEntries(ends) };
+  });
+});
+
+// Where a time is on the screen, from the first and the last number below the chart.
+async function places(page) {
+  const [[a, from], [b, to]] = await page.locator('#chart [aria-label="x-axis tick label"] text').evaluateAll(
+    all => [all[0], all.at(-1)].map(text => {
+      const { left, right } = text.getBoundingClientRect();
+      return [parseFloat(text.textContent), (left + right) / 2];
+    }));
+  return { x: time => from + (time - a) / (b - a) * (to - from), time: x => a + (x - from) / (to - from) * (b - a) };
+}
+
+test("both charts have every sample of both episodes, also on a phone", async ({ viewer }) => {
+  for (const width of [1280, 390]) {
+    await viewer.setViewportSize({ width, height: 900 });
+    const wide = await chart(viewer).evaluate(element => element.clientWidth);
+    await expect(viewer.locator("#chart svg").first()).toHaveAttribute("width", String(wide));
+    const charts = await read(viewer);
+    for (const [i, title, value] of [
+      [0, "상자 높이 · 상판 위 mm", height], [1, "상자에 닿은 턱 · 개", frame => frame.jaws]]) {
+      const { lines, ends } = charts[i];
+      expect(Object.keys(ends)).toContain(title);
+      for (const [name, { frames }] of [["안착 성공", success], ["운반 실패", failure]]) {
+        expect(lines[name]).toHaveLength(frames.length);
+        const off = frames.map((frame, i) =>
+          Math.max(Math.abs(lines[name][i][0] - frame.t), Math.abs(lines[name][i][1] - value(frame))));
+        expect(Math.max(...off)).toBeLessThan(0.02);
+        expect(ends[name]).toEqual(lines[name].at(-1).map(number => expect.closeTo(number, 1)));
+      }
+    }
+  }
+});
+
+test("the sentence says until when both jaws touched the box", async ({ viewer }) => {
+  const until = ({ frames }) => frames[frames.map(frame => frame.jaws).lastIndexOf(2) + 1].t;
+  expect(until(failure)).toBe(failure.events.find(({ event }) => event === "stopped").sim_time_s);
+  await expect(viewer.locator("#chart p")).toHaveText("두 턱이 함께 상자에 닿아 있던 때는 "
+    + `성공이 ${seconds(until(success))}초, 실패가 ${seconds(until(failure))}초까지입니다.`);
+});
+
+test("each part of the chart can be seen", async ({ viewer }) => {
+  await press(viewer, "실패 시점");
+  const whole = await chart(viewer).screenshot();
+  // Take one part away at a time. If nothing changes, nobody could see it.
+  for (const part of ["g[stroke-width='2'] path", "g[stroke-width='7'] path", "circle", "text", "line", ".now"]) {
+    const without = await chart(viewer).screenshot({ style: `#chart :is(${part}) { visibility: hidden }` });
+    expect([part, ...await compare(viewer, [whole], [without])]).toEqual([part, "changed"]);
+  }
+});
+
+test("the line of now stays on the time of the slider", async ({ stopped }) => {
+  const now = async () => {
+    const { x, width } = await stopped.locator("#chart .now").boundingBox();
+    return (await places(stopped)).time(x + width / 2);
+  };
+  for (const time of [0, failure.elapsed_s, end]) {
+    await slider(stopped).fill(seconds(time));
+    expect(await now()).toBeCloseTo(time, 2);
+  }
+  await press(stopped, "재생");
+  await stopped.clock.fastForward(2000);
+  await expectTime(stopped, 2);
+  expect(await now()).toBeCloseTo(2, 2);
+});
+
+async function expectNear(page, time) {
+  const value = async () => Number(await slider(page).inputValue());
+  await expect.poll(async () => Math.abs(await value() - time)).toBeLessThan(0.01);
+  await expectTime(page, await value());
+}
+
+test("a press or a drag on the chart stops the replay at that time", async ({ stopped }) => {
+  const { mouse } = stopped, { x } = await places(stopped);
+  const { y, height: tall } = await chart(stopped).boundingBox();
+  const near = time => expectNear(stopped, time);
+  await press(stopped, "재생");
+  await mouse.move(x(2), y + tall / 3);
+  await expect(stopped.getByRole("button", { name: "일시 정지", exact: true })).toBeVisible();
+  await mouse.down();
+  await stopped.clock.fastForward(1000);
+  await near(2);
+  await mouse.move(x(failure.elapsed_s), y + tall / 3);
+  await near(failure.elapsed_s);
+  await mouse.move(x(0) - 60, y + tall / 3);
+  await near(0);
+  await mouse.move(x(end) + 60, y + tall / 3);
+  await near(end);
+  await mouse.up();
+  await mouse.move(x(1), y + tall / 3);
+  await near(end);
+});
+
+test("pointing at a time tells both episodes there", async ({ viewer }) => {
+  const { x } = await places(viewer), { y, height: tall } = await chart(viewer).boundingBox();
+  const lines = async () => (await viewer.locator('#chart [aria-label="tip"] tspan').allTextContents())
+    .map(line => line.replaceAll("\u200b", "")); // Plot puts an empty character before each line
+  const told = frame => frame ? `${height(frame).toFixed(1)} mm · 턱 ${frame.jaws}개` : "이미 끝남";
+  for (const time of [5, 6.7]) {
+    await viewer.mouse.move(x(time), y + tall / 3);
+    await expect.poll(async () => Math.abs(parseFloat((await lines())[0]) - time)).toBeLessThan(0.01);
+    const said = await lines();
+    const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0]));
+    expect(said).toEqual([
+      `${seconds(success.frames[i].t)}초 · ${stages[success.frames[i].stage]}`,
+      "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
+  }
+});
+
+test("a finger scrolls the page over the chart, and a tap or a sideways drag moves the time", async ({ browser }) => {
+  const page = await browser.newPage(devices["Pixel 7"]);
+  await page.goto("/");
+  await expect(slider(page)).toBeVisible(slow);
+  await press(page, "처음으로");
+  await chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
+  const top = () => page.evaluate(() => scrollY), before = await top();
+  const middle = async () => {
+    const { x, y, width, height: tall } = await chart(page).boundingBox();
+    return { x: x + width / 2, y: y + tall / 2 };
+  };
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  async function swipe(right, down) {
+    const { x, y } = await middle();
+    await send("touchStart", { x, y });
+    for (let k = 1; k <= 10; k++) await send("touchMove", { x: x + right * k / 10, y: y + down * k / 10 });
+    await send("touchEnd");
+    return (await places(page)).time(x + right);
+  }
+  await swipe(0, 120);
+  await expect.poll(top).toBeLessThan(before - 50);
+  let last;
+  await expect.poll(async () => last === (last = await top())).toBe(true); // a tap only stops a page that still glides
+  await expectTime(page, 0);
+  const { x, y } = await middle();
+  await page.touchscreen.tap(x, y);
+  await expectNear(page, (await places(page)).time(x));
+  await expectNear(page, await swipe(80, 0));
+  await page.close();
+});

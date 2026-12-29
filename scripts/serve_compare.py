@@ -15,6 +15,7 @@ FILES = {
     "/compare.js": WEB / "compare.js",
     "/compare.css": WEB / "compare.css",
     "/scene.js": WEB / "scene.js",
+    "/chart.js": WEB / "chart.js",
     "/data/compare.json": DATA / "compare.json",
     "/data/model.mjb": DATA / "model.mjb",
     "/vendor/mujoco.js": VENDOR / "@mujoco/mujoco/mujoco.js",
@@ -22,6 +23,8 @@ FILES = {
     "/vendor/three.module.js": VENDOR / "three/build/three.module.js",
     "/vendor/three.core.js": VENDOR / "three/build/three.core.js",
     "/vendor/OrbitControls.js": VENDOR / "three/examples/jsm/controls/OrbitControls.js",
+    "/vendor/d3.js": VENDOR / "d3/dist/d3.min.js",
+    "/vendor/plot.js": VENDOR / "@observablehq/plot/dist/plot.umd.min.js",
 }
 TYPES = {
     ".html": "text/html; charset=utf-8",

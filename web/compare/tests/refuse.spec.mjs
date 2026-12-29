@@ -8,7 +8,7 @@ const decided = page =>
 async function expectRefusal(page, reason) {
   await decided(page);
   await expect(page.getByText("재생할 수 없습니다. " + reason)).toBeVisible();
-  await expect(page.locator("#viewer").locator("canvas:visible, button:visible, input:visible")).toHaveCount(0);
+  await expect(page.locator("#viewer").locator("canvas:visible, svg:visible, button:visible, input:visible")).toHaveCount(0);
 }
 
 async function open(page, change) {
