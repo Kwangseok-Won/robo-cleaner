@@ -133,12 +133,16 @@ def doubt(root, rows, undated):
         return f"{rows[-1]['lost']}: {root / rows[-1]['episode_id'] / PHOTO}"
     try:
         latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
-        name, start = latest["episode_id"], latest["started_at"]
+        folder, start = root / latest["episode_id"], latest["started_at"]
         later = datetime.fromisoformat(start) > rows[-1]["time"]
-        if later and latest["photos"]["top"] is not None:
-            return f"because {root / name} is not in this list. Run this once more"
-    except BROKEN:  # an old note or none, so the rows are all there is
-        pass
+        photo = latest["photos"]["top"]
+    except BROKEN:  # the rows are all there is
+        return None
+    starts = {row["episode_id"]: row["started_at"] for row in rows}
+    if starts.get(folder.name, start) != start:
+        return f"because latest.json has another start of {folder}"
+    if later and photo is not None:
+        return f"because {folder} is not in this list. Run this once more"
     return None
 
 
