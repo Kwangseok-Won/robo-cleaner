@@ -14,7 +14,8 @@ import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
-from bin_motion import MotionError, body_name, plan, trial
+from bin_guard import MotionError, StartError
+from bin_motion import body_name, plan, trial
 from bin_record import BinRecord
 from pick_poc import Workspace
 
@@ -400,7 +401,7 @@ def _execute(
         except ValueError as exc:
             if trace:
                 trace.emit("SELECT", "stopped", str(exc))
-            raise
+            raise StartError(str(exc), key) from exc
         if trace:
             trace.selected(observation, chosen, model, data)
 

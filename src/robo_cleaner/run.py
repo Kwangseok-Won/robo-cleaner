@@ -75,18 +75,14 @@ def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> di
         directory = trace.photos.directory
         if record:
             replay.save_frames(directory, model, frames)
-        result = {
-            "seed": seed,
-            "condition": condition,
-            "bin_id": trace.bin_id,
-            **trace.result,
-        }
+        result = {**case, "bin_id": trace.bin_id, **trace.result}
         (directory / "summary.json").write_text(
             json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
         )
         _publish(seed, trace)
         summary = result
 
+    case = {"seed": seed, "condition": condition}
     try:
         _, _, metrics = bins.run(
             tower=True,
@@ -97,6 +93,17 @@ def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> di
             save_artifacts=save_artifacts,
             arrange=arrange,
         )
+    except bins.StartError as stop:
+        # Expected when every bin is full. There is no motion to judge, so
+        # results.csv gets no row.
+        return {
+            **case,
+            "bin_id": None,
+            "episode_id": stop.episode_id,
+            "outcome": "stop",
+            "elapsed_s": 0.0,
+            "reason": str(stop),
+        }
     except bins.MotionError:
         # A failed move can still have an authoritative, logged verdict.
         if summary is None:

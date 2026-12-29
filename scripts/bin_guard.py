@@ -9,6 +9,14 @@ class MotionError(RuntimeError):
     """A physical criterion failed or an active goal stopped."""
 
 
+class StartError(ValueError):
+    """The photograph does not show a safe job. The arm has not moved."""
+
+    def __init__(self, reason, episode_id):
+        super().__init__(reason)
+        self.episode_id = episode_id
+
+
 class MotionGuard:
     """Latch a stop for this goal. State resends never count as progress."""
 

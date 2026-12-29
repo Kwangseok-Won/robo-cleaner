@@ -69,15 +69,12 @@ def evaluate(seed, condition):
     """Run one episode. Returns a line of the table."""
     layout = bin_layout.draw(seed, condition)
     wanted = layout.nearest_empty()
-    try:
-        verdict = run.main(seed, condition=condition)
-    except ValueError as reason:  # it stopped before the first move
-        verdict = {"outcome": "stop", "reason": str(reason), "elapsed_s": 0.0}
+    verdict = run.main(seed, condition=condition)
     record = json.loads((run.RUNS / "latest.json").read_text(encoding="utf-8"))
     episode = record["episode_id"]
     event = last_event(episode)
     measured = record["result"] or {}
-    stopped = verdict["outcome"] == "stop"
+    stopped = verdict["outcome"] == "stop"  # before the first move
     if stopped:
         refused = event["event"] == "stopped" and event["attempt"] == 0
         right = wanted is None and refused and verdict["reason"] == FULL
@@ -102,7 +99,7 @@ def evaluate(seed, condition):
         "episode_id": episode,
         "full_bins": " ".join(map(str, layout.occupied)),
         "nearest_empty": wanted or "",
-        "bin": verdict.get("bin_id", ""),
+        "bin": verdict["bin_id"] or "",
         "outcome": verdict["outcome"],
         "reason": verdict["reason"],
         "elapsed_s": verdict["elapsed_s"],
