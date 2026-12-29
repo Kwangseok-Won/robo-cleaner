@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-16일차 · 상태 작성 · v0.56
+16일차 · 상태 작성 · v0.57
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -18,7 +18,7 @@
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.12 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.39 | [tests.md](tests.md) | R-02–R-06 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.45 | [wbs.md](wbs.md) | R-02–R-06 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.46 | [wbs.md](wbs.md) | R-02–R-06 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.12 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.7 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.24 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
@@ -59,8 +59,8 @@
 | 없음 | 손목 회전 | Wrist Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [wrist_place.md](wrist_place.md), [실험](../scripts/wrist_place.py), [영상](img/wrist.mp4) | R-02, R-03, R-05 |
 | 없음 | 굴리기와 복원 | Roll and Stack or Return | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [roll_stack.md](roll_stack.md), [실험](../scripts/roll_stack.py), [90° 영상](img/tilt_90.mp4), [180° 영상](img/tilt_180.mp4), [왕복 영상](img/return.mp4) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 두 개 쌓기 | Box Stacking | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [stack_boxes.md](stack_boxes.md), [실험](../scripts/stack_boxes.py), [영상](img/stack_boxes.mp4), [마커](../static/stack_markers.pdf) | R-02, R-03, R-05 |
-| 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [sensor_installation.md](sensor_installation.md), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
-| 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.11 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg) | R-05 |
+| 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [sensor_installation.md](sensor_installation.md), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
+| 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.12 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg), [수납장용 인쇄본](../static/bin_markers.pdf) | R-05 |
 
 일차별 변경과 확인하지 못한 항목은 [개발 기록](dev_log.md)에 남겼습니다.
 

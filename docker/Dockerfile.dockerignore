@@ -47,6 +47,7 @@
 !tests/integration/test_bin_recheck.py
 !scripts/bin_motion.py
 !tests/integration/test_multi_bin.py
+!tests/integration/test_bin_sheets.py
 !tests/integration/test_bin_episodes.py
 !scripts/wrist_place.py
 !scripts/top_box.py
