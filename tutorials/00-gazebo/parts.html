@@ -561,29 +561,36 @@ function fresh(shape) { // the values of the lesson's file
   Object.assign(kept, { look: size, solid: size });
   change({ shape, look: size, solid: size, mass: 1, auto: true });
 }
-// In Chrome the first touch sets a slider, also when the finger then scrolls the page. So a finger moves a slider only when it
-// is clear that it wants to. Until then the slider keeps its value and the page hears nothing.
-const undecided = new Map(); // slider: the finger on it, until it is clear what the finger wants
-let stood = 0, rolled = -1000; // px, where the page stood; ms, when it last went more than 2 px at once
-addEventListener("scroll", () => {
-  if (Math.abs(scrollY - stood) > 2) rolled = performance.now();
-  stood = scrollY;
-});
-addEventListener("scrollend", () => { rolled = -1000; });
-const comeDown = event => ({ id: event.pointerId, x: event.clientX, y: event.clientY,
-  scrolls: performance.now() - rolled < 100 || undefined }); // on a page that still rolls the finger only stops it
-function wantsValue(finger, event) { // true, false or undefined: not clear yet
-  const sideways = Math.abs(event.clientX - finger.x), along = Math.abs(event.clientY - finger.y);
-  if (Math.hypot(sideways, along) > 8) finger.scrolls ??= along >= sideways; // the way it sets out decides, as in the browser
-  if (event.type === "pointermove") return sideways > Math.max(20, along) || undefined; // Chromium has decided within 16 px
-  return event.type === "pointerup" && !finger.scrolls; // after a quick flick the page scrolls, but pointerup comes
+// In Chrome the first touch sets a slider, also when the finger then scrolls the page. So a finger on a slider counts only when
+// it is clear that it does not scroll. Until then the slider keeps its value and the page hears nothing.
+const undecided = new Map(); // slider: the finger on it, until it counts or leaves
+let stood = { x: 0, y: 0 }, rolled = -1000; // px, where the page stood; ms, when it last went more than 2 px at once
+for (const view of [window, visualViewport]) { // the second one goes when the reader has enlarged the page
+  view.addEventListener("scroll", () => {
+    const { pageLeft: x, pageTop: y } = visualViewport;
+    if (Math.hypot(x - stood.x, y - stood.y) > 2) rolled = performance.now();
+    stood = { x, y };
+  });
+  view.addEventListener("scrollend", () => { rolled = -1000; });
 }
+const comeDown = ({ screenX, screenY }) => ({ x: screenX, y: screenY, // px on the glass, also when the page is enlarged
+  scrolls: performance.now() - rolled < 100 }); // on a page that still rolls the finger only stops it
+function slides(finger, { screenX, screenY }) { // whether it goes sideways; if not, it scrolls or only trembles
+  const sideways = Math.abs(screenX - finger.x), along = Math.abs(screenY - finger.y);
+  if (finger.follows === undefined && sideways + along > 0) finger.follows = sideways >= along; // by the first move, as Chromium
+  if (finger.over || Math.hypot(sideways, along) <= 8) return false;
+  finger.scrolls = along + 0.1 > sideways; // on a diagonal Chromium scrolls; 0.1 px for rounding
+  return !finger.scrolls;
+}
+addEventListener("pointercancel", () => { // the browser has begun to scroll
+  for (const finger of undecided.values()) finger.scrolls = finger.over = true;
+}, true);
 addEventListener("keydown", () => undecided.clear(), true); // a key or the mouse counts at once, a waiting finger no more
-addEventListener("pointerdown", event => {
+addEventListener("pointerdown", event => { if (event.pointerType !== "touch") undecided.clear(); }, true);
+addEventListener("touchstart", event => {
   const slider = event.target;
-  if (event.pointerType === "mouse") return undecided.clear();
-  if (slider.type !== "range" || (undecided.has(slider) && !event.isPrimary)) return; // a second finger on the same slider
-  undecided.set(slider, { ...comeDown(event), value: slider.value });
+  if (slider.type !== "range" || event.targetTouches.length > 1) return; // a second finger on the same slider
+  undecided.set(slider, { ...comeDown(event.targetTouches[0]), value: slider.value });
 }, true);
 addEventListener("input", event => {
   const slider = event.target, finger = undecided.get(slider);
@@ -592,14 +599,16 @@ addEventListener("input", event => {
   slider.value = finger.value;
   event.stopImmediatePropagation();
 }, true);
-for (const kind of ["pointermove", "pointerup", "pointercancel"]) addEventListener(kind, event => {
-  const [slider, finger] = [...undecided].find(([, { id }]) => id === event.pointerId) ?? []; // a pen may leave beside the slider
-  if (!finger) return;
+for (const kind of ["touchmove", "touchend", "touchcancel"]) addEventListener(kind, event => {
+  const slider = event.target, finger = undecided.get(slider);
+  if (!finger || event.targetTouches.length > 1) return; // two fingers do not move a slider
   finger.value = slider.value; // the page itself may have moved it
-  const answer = wantsValue(finger, event);
-  if (answer === undefined) return;
+  if (kind === "touchmove" && !slides(finger, event.targetTouches[0])) {
+    if (finger.follows) finger.wanted = undefined; // the browser now sets the slider anew, but without an input if it has that value
+    return;
+  }
   undecided.delete(slider);
-  if (!answer || finger.wanted === undefined || slider.disabled || !slider.isConnected) return; // the page may have closed or replaced it
+  if (kind === "touchcancel" || finger.scrolls || finger.wanted === undefined || slider.disabled) return; // the page may have closed it
   slider.value = finger.wanted;
   slider.dispatchEvent(new Event("input", { bubbles: true }));
 }, true);
