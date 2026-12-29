@@ -7,6 +7,7 @@ scripts/bin_layout.py draws come on top. Size 0 leaves an episode exactly as it 
 from functools import partial
 
 import cv2
+import mujoco as mj
 import multi_bin as bins
 import numpy as np
 from draw_photos import CAMERAS
@@ -40,9 +41,11 @@ def _disturb(model, rng, name, size):
     elif name == "soft":
         gain[ARM, 0] *= 1 - size
         bias[ARM, 1] *= 1 - size
-    elif name == "mass":
+    elif name == "mass" and size:
         model.body("box").mass *= 1 + size
         model.body("box").inertia *= 1 + size
+        # Contact weights depend on mass and inertia. No live state exists yet.
+        mj.mj_setConst(model, mj.MjData(model))
     elif name == "worn":
         for jaw in JAWS:
             model.geom_friction[model.geom_bodyid == model.body(jaw).id] *= 1 - size

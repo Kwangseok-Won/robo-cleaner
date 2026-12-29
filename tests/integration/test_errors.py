@@ -108,6 +108,29 @@ def test_the_size_is_a_share_of_the_true_value(modules, name, size, field, facto
     )
 
 
+@pytest.mark.parametrize("size", [0.2, 0.5, 1.0])
+def test_mass_refreshes_contact_weights_before_the_first_step(modules, size):
+    errors, _ = modules
+    model = errors.bins.build("apriltag", errors.bins.BIN_IDS, True, False)
+    box = model.body("box")
+    mass = box.mass.copy()
+    inertia = box.inertia.copy()
+    weights = model.body_invweight0.copy()
+    dof_weights = model.dof_invweight0.copy()
+    factor = 1 + size
+    weights[box.id] /= factor
+    first = box.dofadr[0]
+    dof_weights[first : first + 6] /= factor
+
+    errors.prepare(200, "mass", size)[0](model)
+
+    np.testing.assert_allclose(box.mass, mass * factor)
+    np.testing.assert_allclose(box.inertia, inertia * factor)
+    np.testing.assert_allclose(box.subtreemass, box.mass)
+    np.testing.assert_allclose(model.body_invweight0, weights)
+    np.testing.assert_allclose(model.dof_invweight0, dof_weights)
+
+
 def test_noise_and_lens_spoil_only_the_photograph(modules):
     errors, _ = modules
     grey = np.full((480, 640, 3), 128, np.uint8)
