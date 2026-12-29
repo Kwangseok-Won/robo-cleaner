@@ -116,6 +116,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 
 - [판정 테스트](tests/unit/test_judge.py)는 사람이 관리합니다. 에이전트는 이 파일을 수정하지 않습니다. 철회한 기준의 회귀 검사만 [별도 파일](tests/legacy/judge.py)로 유지합니다. 현행 안착·정지 조건은 [요구사항](docs/requirements.md#빈-수납장-선택)을 확인합니다.
 - Scene을 바꾸면 [구성표](docs/scene.md), [공통 상판](scenes/table.xml), [Scene v0](scenes/desk_v0.xml), [설정 파일](config/robo_cleaner.toml)의 크기, 검사 스크립트와 그림을 함께 대조합니다. 로봇 모델을 바꾸는 방법은 [models/README.md](models/README.md)에 있습니다.
+- [30회 평가](docs/eval.md)는 시드, 배치 범위와 판정 기준을 고정하고 비교합니다. 이 셋이나 판정 코드를 바꾸면 고치기 전의 코드부터 다시 평가합니다. 시드에 맞춰 값을 고르지 않고, 고친 뒤에는 새 시드로도 확인합니다.
 - R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
 - [수납장 선택](tests/integration/test_multi_bin.py)에서 테두리 번호와 빈자리를 사진으로 판정합니다. 초기 배치에만 쓰는 수납장 좌표와 점유 목록을 제어 입력으로 넘기지 않습니다. 모두 찼을 때는 집기 전에 멈춰야 합니다.
 - 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
@@ -137,6 +138,7 @@ uv run --locked python scripts/find_blocks.py
 uv run --locked python scripts/pick_by_camera.py --tolerance
 uv run --locked python scripts/pick_place.py
 uv run --locked python scripts/multi_bin.py --bins 3 --occupied 6 --tower
+uv run --locked python scripts/eval30.py
 uv run --locked python scripts/pick_place.py --tag 4x4
 uv run --locked python scripts/stack_boxes.py
 uv run --locked python scripts/stack_boxes.py --tag 4x4

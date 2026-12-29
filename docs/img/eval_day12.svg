@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 515" width="960" height="515" font-family="'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img">
+<title>12일차 · 시드 100–129 평가</title>
+<rect width="960" height="515" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">12일차 · 시드 100–129 평가</text>
+<text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">한 칸이 한 판입니다. 줄마다 같은 배치이고 조건만 다릅니다. 오른쪽 숫자는 요구사항을 모두 지킨 판 수입니다.</text>
+<g><title>안착</title><rect x="214.0" y="75.0" width="16.0" height="16" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="222.0" cy="83.0" r="3.2"/></g></g>
+<text x="236.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착</text>
+<g><title>모두 차서 멈춤(맞음)</title><rect x="280.0" y="75.0" width="16.0" height="16" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.8 79.8h6.4v6.4h-6.4z"/></g></g>
+<text x="302.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">모두 차서 멈춤(맞음)</text>
+<g><title>빈 곳이 있는데 멈춤</title><rect x="452.0" y="75.0" width="16.0" height="16" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M456.8 79.8h6.4v6.4h-6.4z"/></g></g>
+<text x="474.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">빈 곳이 있는데 멈춤</text>
+<g><title>안착 기준을 어김</title><rect x="617.0" y="75.0" width="16.0" height="16" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M621.8 79.8l6.4 6.4m0 -6.4l-6.4 6.4"/></g></g>
+<text x="639.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착 기준을 어김</text>
+<text x="24.0" y="120.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">C-01 배치만 바꿈</text>
+<g><title>100  success</title><rect x="214.0" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="223.8" cy="115.0" r="3.9"/></g></g>
+<g><title>101  success</title><rect x="235.6" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="245.4" cy="115.0" r="3.9"/></g></g>
+<g><title>102  success</title><rect x="257.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="267.0" cy="115.0" r="3.9"/></g></g>
+<g><title>103  stop  No empty bin</title><rect x="278.8" y="102.0" width="19.6" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.7 111.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>104  stop  Missing marker IDs: [8]</title><rect x="300.4" y="102.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M306.3 111.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>105  success</title><rect x="322.0" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="331.8" cy="115.0" r="3.9"/></g></g>
+<g><title>106  failure  Off centre 5.77 mm</title><rect x="343.6" y="102.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M349.5 111.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>107  success</title><rect x="365.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="375.0" cy="115.0" r="3.9"/></g></g>
+<g><title>108  success</title><rect x="386.8" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="396.6" cy="115.0" r="3.9"/></g></g>
+<g><title>109  success</title><rect x="408.4" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="418.2" cy="115.0" r="3.9"/></g></g>
+<g><title>110  success</title><rect x="430.0" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="439.8" cy="115.0" r="3.9"/></g></g>
+<g><title>111  success</title><rect x="451.6" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="461.4" cy="115.0" r="3.9"/></g></g>
+<g><title>112  success</title><rect x="473.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="483.0" cy="115.0" r="3.9"/></g></g>
+<g><title>113  stop  No empty bin</title><rect x="494.8" y="102.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M500.7 111.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>114  failure  Off centre 5.27 mm</title><rect x="516.4" y="102.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M522.3 111.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>115  success</title><rect x="538.0" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="547.8" cy="115.0" r="3.9"/></g></g>
+<g><title>116  success</title><rect x="559.6" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="569.4" cy="115.0" r="3.9"/></g></g>
+<g><title>117  success</title><rect x="581.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="591.0" cy="115.0" r="3.9"/></g></g>
+<g><title>118  success</title><rect x="602.8" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="612.6" cy="115.0" r="3.9"/></g></g>
+<g><title>119  success</title><rect x="624.4" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="634.2" cy="115.0" r="3.9"/></g></g>
+<g><title>120  stop  Missing marker IDs: [6]</title><rect x="646.0" y="102.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M651.9 111.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>121  success</title><rect x="667.6" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="677.4" cy="115.0" r="3.9"/></g></g>
+<g><title>122  success</title><rect x="689.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="699.0" cy="115.0" r="3.9"/></g></g>
+<g><title>123  success</title><rect x="710.8" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="720.6" cy="115.0" r="3.9"/></g></g>
+<g><title>124  stop  No empty bin</title><rect x="732.4" y="102.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M738.3 111.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>125  success</title><rect x="754.0" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="763.8" cy="115.0" r="3.9"/></g></g>
+<g><title>126  success</title><rect x="775.6" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="785.4" cy="115.0" r="3.9"/></g></g>
+<g><title>127  success</title><rect x="797.2" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="807.0" cy="115.0" r="3.9"/></g></g>
+<g><title>128  success</title><rect x="818.8" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="828.6" cy="115.0" r="3.9"/></g></g>
+<g><title>129  success</title><rect x="840.4" y="102.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="850.2" cy="115.0" r="3.9"/></g></g>
+<text x="936.0" y="121.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">24/30</text>
+<text x="223.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<text x="331.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">105</text>
+<text x="439.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">110</text>
+<text x="547.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">115</text>
+<text x="655.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">120</text>
+<text x="763.8" y="143.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">125</text>
+<text x="24.0" y="167.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">C-02 카메라를 건드림</text>
+<g><title>100  success</title><rect x="214.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="223.8" cy="162.0" r="3.9"/></g></g>
+<g><title>101  success</title><rect x="235.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="245.4" cy="162.0" r="3.9"/></g></g>
+<g><title>102  success</title><rect x="257.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="267.0" cy="162.0" r="3.9"/></g></g>
+<g><title>103  stop  No empty bin</title><rect x="278.8" y="149.0" width="19.6" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.7 158.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>104  success</title><rect x="300.4" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="310.2" cy="162.0" r="3.9"/></g></g>
+<g><title>105  success</title><rect x="322.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="331.8" cy="162.0" r="3.9"/></g></g>
+<g><title>106  success</title><rect x="343.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="353.4" cy="162.0" r="3.9"/></g></g>
+<g><title>107  success</title><rect x="365.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="375.0" cy="162.0" r="3.9"/></g></g>
+<g><title>108  success</title><rect x="386.8" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="396.6" cy="162.0" r="3.9"/></g></g>
+<g><title>109  success</title><rect x="408.4" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="418.2" cy="162.0" r="3.9"/></g></g>
+<g><title>110  success</title><rect x="430.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="439.8" cy="162.0" r="3.9"/></g></g>
+<g><title>111  success</title><rect x="451.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="461.4" cy="162.0" r="3.9"/></g></g>
+<g><title>112  success</title><rect x="473.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="483.0" cy="162.0" r="3.9"/></g></g>
+<g><title>113  stop  No empty bin</title><rect x="494.8" y="149.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M500.7 158.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>114  failure  Off centre 5.32 mm</title><rect x="516.4" y="149.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M522.3 158.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>115  success</title><rect x="538.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="547.8" cy="162.0" r="3.9"/></g></g>
+<g><title>116  success</title><rect x="559.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="569.4" cy="162.0" r="3.9"/></g></g>
+<g><title>117  success</title><rect x="581.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="591.0" cy="162.0" r="3.9"/></g></g>
+<g><title>118  success</title><rect x="602.8" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="612.6" cy="162.0" r="3.9"/></g></g>
+<g><title>119  success</title><rect x="624.4" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="634.2" cy="162.0" r="3.9"/></g></g>
+<g><title>120  success</title><rect x="646.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.8" cy="162.0" r="3.9"/></g></g>
+<g><title>121  success</title><rect x="667.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="677.4" cy="162.0" r="3.9"/></g></g>
+<g><title>122  success</title><rect x="689.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="699.0" cy="162.0" r="3.9"/></g></g>
+<g><title>123  success</title><rect x="710.8" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="720.6" cy="162.0" r="3.9"/></g></g>
+<g><title>124  stop  No empty bin</title><rect x="732.4" y="149.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M738.3 158.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>125  success</title><rect x="754.0" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="763.8" cy="162.0" r="3.9"/></g></g>
+<g><title>126  success</title><rect x="775.6" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="785.4" cy="162.0" r="3.9"/></g></g>
+<g><title>127  success</title><rect x="797.2" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="807.0" cy="162.0" r="3.9"/></g></g>
+<g><title>128  success</title><rect x="818.8" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="828.6" cy="162.0" r="3.9"/></g></g>
+<g><title>129  success</title><rect x="840.4" y="149.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="850.2" cy="162.0" r="3.9"/></g></g>
+<text x="936.0" y="168.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">27/30</text>
+<text x="24.0" y="198.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">C-02 따뜻한 빛</text>
+<g><title>100  success</title><rect x="214.0" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="223.8" cy="193.0" r="3.9"/></g></g>
+<g><title>101  success</title><rect x="235.6" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="245.4" cy="193.0" r="3.9"/></g></g>
+<g><title>102  success</title><rect x="257.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="267.0" cy="193.0" r="3.9"/></g></g>
+<g><title>103  stop  No empty bin</title><rect x="278.8" y="180.0" width="19.6" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.7 189.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>104  success</title><rect x="300.4" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="310.2" cy="193.0" r="3.9"/></g></g>
+<g><title>105  success</title><rect x="322.0" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="331.8" cy="193.0" r="3.9"/></g></g>
+<g><title>106  failure  Off centre 5.91 mm</title><rect x="343.6" y="180.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M349.5 189.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>107  success</title><rect x="365.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="375.0" cy="193.0" r="3.9"/></g></g>
+<g><title>108  success</title><rect x="386.8" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="396.6" cy="193.0" r="3.9"/></g></g>
+<g><title>109  success</title><rect x="408.4" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="418.2" cy="193.0" r="3.9"/></g></g>
+<g><title>110  success</title><rect x="430.0" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="439.8" cy="193.0" r="3.9"/></g></g>
+<g><title>111  success</title><rect x="451.6" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="461.4" cy="193.0" r="3.9"/></g></g>
+<g><title>112  success</title><rect x="473.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="483.0" cy="193.0" r="3.9"/></g></g>
+<g><title>113  stop  No empty bin</title><rect x="494.8" y="180.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M500.7 189.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>114  failure  Off centre 5.30 mm</title><rect x="516.4" y="180.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M522.3 189.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>115  success</title><rect x="538.0" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="547.8" cy="193.0" r="3.9"/></g></g>
+<g><title>116  success</title><rect x="559.6" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="569.4" cy="193.0" r="3.9"/></g></g>
+<g><title>117  success</title><rect x="581.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="591.0" cy="193.0" r="3.9"/></g></g>
+<g><title>118  success</title><rect x="602.8" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="612.6" cy="193.0" r="3.9"/></g></g>
+<g><title>119  success</title><rect x="624.4" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="634.2" cy="193.0" r="3.9"/></g></g>
+<g><title>120  stop  Missing marker IDs: [6]</title><rect x="646.0" y="180.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M651.9 189.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>121  success</title><rect x="667.6" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="677.4" cy="193.0" r="3.9"/></g></g>
+<g><title>122  success</title><rect x="689.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="699.0" cy="193.0" r="3.9"/></g></g>
+<g><title>123  failure  Off centre 5.12 mm</title><rect x="710.8" y="180.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M716.7 189.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>124  stop  No empty bin</title><rect x="732.4" y="180.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M738.3 189.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>125  success</title><rect x="754.0" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="763.8" cy="193.0" r="3.9"/></g></g>
+<g><title>126  success</title><rect x="775.6" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="785.4" cy="193.0" r="3.9"/></g></g>
+<g><title>127  success</title><rect x="797.2" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="807.0" cy="193.0" r="3.9"/></g></g>
+<g><title>128  success</title><rect x="818.8" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="828.6" cy="193.0" r="3.9"/></g></g>
+<g><title>129  success</title><rect x="840.4" y="180.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="850.2" cy="193.0" r="3.9"/></g></g>
+<text x="936.0" y="199.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">24/30</text>
+<text x="24.0" y="229.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">C-02 차가운 빛</text>
+<g><title>100  success</title><rect x="214.0" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="223.8" cy="224.0" r="3.9"/></g></g>
+<g><title>101  success</title><rect x="235.6" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="245.4" cy="224.0" r="3.9"/></g></g>
+<g><title>102  success</title><rect x="257.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="267.0" cy="224.0" r="3.9"/></g></g>
+<g><title>103  stop  No empty bin</title><rect x="278.8" y="211.0" width="19.6" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.7 220.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>104  success</title><rect x="300.4" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="310.2" cy="224.0" r="3.9"/></g></g>
+<g><title>105  success</title><rect x="322.0" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="331.8" cy="224.0" r="3.9"/></g></g>
+<g><title>106  failure  Off centre 5.91 mm</title><rect x="343.6" y="211.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M349.5 220.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>107  success</title><rect x="365.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="375.0" cy="224.0" r="3.9"/></g></g>
+<g><title>108  success</title><rect x="386.8" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="396.6" cy="224.0" r="3.9"/></g></g>
+<g><title>109  success</title><rect x="408.4" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="418.2" cy="224.0" r="3.9"/></g></g>
+<g><title>110  success</title><rect x="430.0" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="439.8" cy="224.0" r="3.9"/></g></g>
+<g><title>111  success</title><rect x="451.6" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="461.4" cy="224.0" r="3.9"/></g></g>
+<g><title>112  success</title><rect x="473.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="483.0" cy="224.0" r="3.9"/></g></g>
+<g><title>113  stop  No empty bin</title><rect x="494.8" y="211.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M500.7 220.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>114  failure  Off centre 5.29 mm</title><rect x="516.4" y="211.0" width="19.6" height="26" rx="3" fill="#dc3c3d"/><g fill="none" stroke="#ffffff" stroke-width="2"><path d="M522.3 220.1l7.8 7.8m0 -7.8l-7.8 7.8"/></g></g>
+<g><title>115  success</title><rect x="538.0" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="547.8" cy="224.0" r="3.9"/></g></g>
+<g><title>116  success</title><rect x="559.6" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="569.4" cy="224.0" r="3.9"/></g></g>
+<g><title>117  success</title><rect x="581.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="591.0" cy="224.0" r="3.9"/></g></g>
+<g><title>118  success</title><rect x="602.8" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="612.6" cy="224.0" r="3.9"/></g></g>
+<g><title>119  success</title><rect x="624.4" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="634.2" cy="224.0" r="3.9"/></g></g>
+<g><title>120  stop  Missing marker IDs: [6]</title><rect x="646.0" y="211.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M651.9 220.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>121  success</title><rect x="667.6" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="677.4" cy="224.0" r="3.9"/></g></g>
+<g><title>122  success</title><rect x="689.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="699.0" cy="224.0" r="3.9"/></g></g>
+<g><title>123  success</title><rect x="710.8" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="720.6" cy="224.0" r="3.9"/></g></g>
+<g><title>124  stop  No empty bin</title><rect x="732.4" y="211.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M738.3 220.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>125  success</title><rect x="754.0" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="763.8" cy="224.0" r="3.9"/></g></g>
+<g><title>126  success</title><rect x="775.6" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="785.4" cy="224.0" r="3.9"/></g></g>
+<g><title>127  success</title><rect x="797.2" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="807.0" cy="224.0" r="3.9"/></g></g>
+<g><title>128  success</title><rect x="818.8" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="828.6" cy="224.0" r="3.9"/></g></g>
+<g><title>129  success</title><rect x="840.4" y="211.0" width="19.6" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="850.2" cy="224.0" r="3.9"/></g></g>
+<text x="936.0" y="230.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">25/30</text>
+<text x="24.0" y="260.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">C-02 빛 25%</text>
+<g><title>100  stop  No empty bin</title><rect x="214.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M219.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>101  stop  No empty bin</title><rect x="235.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M241.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>102  stop  No empty bin</title><rect x="257.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M263.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>103  stop  No empty bin</title><rect x="278.8" y="242.0" width="19.6" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>104  stop  No empty bin</title><rect x="300.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M306.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>105  stop  No empty bin</title><rect x="322.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M327.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>106  stop  No empty bin</title><rect x="343.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M349.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>107  stop  No empty bin</title><rect x="365.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M371.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>108  stop  No empty bin</title><rect x="386.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M392.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>109  stop  No empty bin</title><rect x="408.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M414.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>110  stop  No empty bin</title><rect x="430.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M435.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>111  stop  No empty bin</title><rect x="451.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M457.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>112  stop  No empty bin</title><rect x="473.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M479.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>113  stop  No empty bin</title><rect x="494.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M500.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>114  stop  No empty bin</title><rect x="516.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M522.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>115  stop  No empty bin</title><rect x="538.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M543.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>116  stop  No empty bin</title><rect x="559.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M565.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>117  stop  No empty bin</title><rect x="581.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M587.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>118  stop  No empty bin</title><rect x="602.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M608.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>119  stop  No empty bin</title><rect x="624.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M630.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>120  stop  Missing marker IDs: [6]</title><rect x="646.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M651.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>121  stop  No empty bin</title><rect x="667.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M673.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>122  stop  No empty bin</title><rect x="689.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M695.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>123  stop  No empty bin</title><rect x="710.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M716.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>124  stop  No empty bin</title><rect x="732.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M738.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>125  stop  No empty bin</title><rect x="754.0" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M759.9 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>126  stop  No empty bin</title><rect x="775.6" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M781.5 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>127  stop  No empty bin</title><rect x="797.2" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M803.1 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>128  stop  No empty bin</title><rect x="818.8" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M824.7 251.1h7.8v7.8h-7.8z"/></g></g>
+<g><title>129  stop  No empty bin</title><rect x="840.4" y="242.0" width="19.6" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M846.3 251.1h7.8v7.8h-7.8z"/></g></g>
+<text x="936.0" y="261.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">1/30</text>
+<text x="24.0" y="307.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">C-01에서 요구사항마다 지킨 판 수</text>
+<text x="24.0" y="337.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">빈 곳 고르기·멈추기</text>
+<rect x="214.0" y="321.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="321.0" width="561.6" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="338.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">26/30</text>
+<text x="24.0" y="367.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">고른 곳에 안착</text>
+<rect x="214.0" y="351.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="351.0" width="513.9" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="368.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">23/29</text>
+<text x="24.0" y="397.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">R-02 낙하 0</text>
+<rect x="214.0" y="381.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="381.0" width="648.0" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="398.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="427.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">R-03 120초 안</text>
+<rect x="214.0" y="411.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="411.0" width="648.0" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="428.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="457.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">R-05 작업 영역</text>
+<rect x="214.0" y="441.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="441.0" width="648.0" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="458.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="487.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">R-06 결과 한 행</text>
+<rect x="214.0" y="471.0" width="648.0" height="24" rx="0" fill="#e7e7e7"/>
+<rect x="214.0" y="471.0" width="648.0" height="24" rx="0" fill="#4a7fb5"/>
+<text x="936.0" y="488.0" font-size="15" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+</svg>

@@ -261,6 +261,7 @@ uv run --locked ruff check .
 | 11일차 | 통합과 데모 | [통합 기록](docs/integration.md) · [영상](docs/demo/day11/bin8.mp4) · [단계 CSV](docs/demo/day11/logs/run_bin8.csv) · [판정 CSV](docs/demo/day11/logs/results.csv) · [공통 실행기](docs/spec/run.md) · [통합 테스트](docs/tests.md#실행기와-코어-통합-결과) |
 | 11일차 | 비교 실험과 기록 | [외부 검토 가이드](docs/review.md) · [시연과 난이도](docs/integration.md) · [단계별 기록](docs/integration.md#어느-단계에서-멈췄는지-남기기) · [공통 로거](docs/spec/logger.md) · [U-09](tests/unit/test_logger.py) · [I-04와 T-07](docs/tests.md#i-04와-t-07-판정-및-기록-검증) · [ROS 2 검증 결과](docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증) · [관제 흐름도](docs/monitoring.md) · [MuJoCo WASM 검증](docs/monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](docs/monitoring.md#rviz-2에서-한-에피소드-재생하기) |
 | 11일차 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](docs/multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](docker/README.md#재촬영과-집기-전-정지) |
+| 12일차 | 30회 평가와 결함 기록 | [평가 결과 24/30](docs/eval.md) · [결함 여섯 건](docs/defects.md) · [판마다의 결과](docs/demo/day12/layout.csv) · [평가 도구](scripts/eval30.py) |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
