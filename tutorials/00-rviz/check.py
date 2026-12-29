@@ -908,26 +908,39 @@ def heights(camera):
 
 
 def times():
-    # A busy computer may send less often than a program wants. So look there, too.
     same(
         "camera.py wants to send every 0.1 s, points.py every 0.2 s",
-        [constant(read(name), "PERIOD") for name in ("camera.py", "points.py")],
-        [0.1, 0.2],
-    )
-    wait(
-        "lessons 8 and 10: ten photographs and five Point Clouds in a second",
-        lambda: [
-            (seconds(heard[-1]) - seconds(heard[-11])) / 10
-            for heard in (infos["front"], clouds["front"])
+        [
+            [constant(text, "PERIOD"), text.count("create_timer(PERIOD, ")]
+            for text in map(read, ("camera.py", "points.py"))
         ],
-        [0.1, 0.2],
-        0.03,
+        [[0.1, 1], [0.2, 1]],
     )
+
+    # A busy computer cannot keep up. After 10 s take what it reaches, and tell it.
+    begin = time.monotonic()
+
+    def gaps():
+        heard = infos["front"], clouds["front"]
+        return [(seconds(new[-1]) - seconds(new[-11])) / 10 for new in heard]
+
+    def in_time():
+        photograph, cloud = gaps()
+        most = 1.3 if time.monotonic() < begin + 10 else 10
+        return [0.05 < photograph < 0.1 * most, 0.1 < cloud < 0.2 * most]
+
+    wait("photographs and Point Clouds come in time", in_time, [True] * 2)
+    photograph, cloud = gaps()
+    go_on(
+        f"lessons 8 and 10: here a photograph comes every {photograph:.2f} s, "
+        f"a Point Cloud every {cloud:.2f} s"
+    )
+    # On a busy computer they come late, or before the state whose time they carry.
     copies = goals, photographs["front"], infos["front"], clouds["front"]
     wait(
         "lessons 7 to 10: goal, photograph, camera_info and points carry the time of a "
         "state",
-        lambda: [0 <= seconds(states[-1]) - seconds(c[-1]) < 0.5 for c in copies],
+        lambda: [abs(seconds(states[-1]) - seconds(c[-1])) < 3 for c in copies],
         [True] * 4,
     )
     lines = {

@@ -133,14 +133,18 @@ def push_until(torque, ready, problem):
     timer.destroy()
 
 
+def clock_agrees():
+    clock = node.get_clock().now().nanoseconds * 1e-9
+    return abs(clock - sent[-1][0]) < 0.2
+
+
 def time_runs():
     wait_until(lambda: sent and sent[-1][0] > sent[0][0] + 2, "Time stands still.")
     simulated, real = sent[-1][0] - sent[0][0], sent[-1][1] - sent[0][1]
     if min(gaps) != 20 or not 0.6 < simulated / real < 1.1:
         fail(f"{simulated:.2f} s simulated in {real:.2f} s, states {gaps} ms apart.")
-    clock = node.get_clock().now().nanoseconds * 1e-9
-    if abs(clock - sent[-1][0]) > 0.2:
-        fail(f"/clock says {clock:.2f} s.")
+    # On a busy computer the states wait in line here, and /clock is always the newest.
+    wait_until(clock_agrees, "/clock and the joint states tell different times.")
     print("ok  a state every 0.02 s, simulated and real time agree")
 
 
