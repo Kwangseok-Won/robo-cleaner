@@ -2,9 +2,15 @@
   "name": "robo-cleaner-compare",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node verify.mjs" },
+  "scripts": {
+    "test": "node verify.mjs",
+    "test:browser": "playwright test"
+  },
   "dependencies": {
     "@mujoco/mujoco": "4.1.0",
     "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }
