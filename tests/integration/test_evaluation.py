@@ -500,16 +500,24 @@ def test_an_empty_table_in_use_does_not_hide_the_first_error(
         table.main()
 
 
-def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
-    """Not an older one and not the one of a run that started a moment ago."""
+@pytest.mark.parametrize("linked", [False, True])
+def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules, linked):
+    """Not an older one, also behind a link, and not the one of another run."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(table, "report", lambda rows: None)
     monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
-    folder = Path("results/eval")
-    folder.mkdir(parents=True)
-    (folder / "layout_100_100.csv").write_text("an older table", encoding="utf-8")
-    with table.create(folder / "layout_100_100.csv", numbered=True) as other:
+    folder, name = Path("results/eval"), "layout_100_100.csv"
+    older = Path("results/runs" if linked else folder) / name
+    for own in {folder, older.parent}:
+        own.mkdir(parents=True)
+    older.write_text("an older table", encoding="utf-8")
+    if linked:
+        try:
+            (folder / name).symlink_to(older.resolve())
+        except OSError:
+            pytest.skip("Links need more rights here")
+    with table.create(folder / name, numbered=True) as other:
         assert Path(other.name).name == "layout_100_100_2.csv"
         monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "100"])
         table.main()
