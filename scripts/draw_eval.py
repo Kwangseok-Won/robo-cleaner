@@ -13,6 +13,7 @@ import csv
 import json
 from html import escape
 from pathlib import Path
+from uuid import uuid4
 
 WIDTH, MARGIN, NAME, TOTAL = 960, 24, 190, 74  # NAME: left column, TOTAL: right one
 CELL, GAP, ROW = 26, 2, 24  # height of a cell, space around it, thickness of a bar
@@ -177,10 +178,17 @@ def svg(name):
 
 
 def save(path, drawing):
-    """Write a new file. When the name was a link, the file behind it stays as it is."""
-    path.unlink(missing_ok=True)
-    with path.open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(drawing)
+    """Put a new file in the place of the old one, which stays when the disk is full.
+
+    When the name was a link, the file behind it stays as it is.
+    """
+    new = path.with_name(f"{path.name}.{uuid4()}")
+    try:
+        with new.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(drawing)
+        new.replace(path)
+    finally:
+        new.unlink(missing_ok=True)
     print(f"Wrote {path}")
 
 

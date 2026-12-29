@@ -113,8 +113,20 @@ def episodes(root):
     size = next((row["size"] for row in reversed(rows) if row["size"]), None)
     for row in rows:
         lost = f"no {PHOTO}" if row["size"] is None else "other size"
-        row["lost"] = "" if row["size"] == size else lost
+        row["lost"] = "" if row["size"] and row["size"] == size else lost
     return rows, undated
+
+
+def gone(root, rows):
+    """The folder of a later photograph that latest.json tells of, if it is not here."""
+    try:
+        latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
+        folder, start = root / latest["episode_id"], latest["started_at"]
+        later = datetime.fromisoformat(start) > rows[-1]["time"]
+        photo = latest["photos"]["top"]
+    except BROKEN:
+        return None
+    return folder if later and photo is not None and not folder.exists() else None
 
 
 def compare(values, usual):
@@ -268,6 +280,8 @@ def main():
             "The newest episode could not be judged, because nobody knows the date of"
             f" {where}. Move it away and look at the usual pictures again\n",
         )
+    if folder := gone(args.runs, rows):
+        parser.exit(2, f"The newest episode could not be judged, {folder} is gone\n")
     end, picture = lines[-1], args.runs / rows[-1]["episode_id"] / PHOTO
     if why := rows[-1]["lost"]:
         parser.exit(2, f"The newest episode could not be judged, {why}: {picture}\n")

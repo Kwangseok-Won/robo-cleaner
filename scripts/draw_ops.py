@@ -147,8 +147,9 @@ def draw_map(pictures, tiles, worst, words, top):
 
 def repeated(episodes, rows):
     """The rows in the order of the episodes, None where a layout did not run again."""
-    ids = {episode["episode_id"] for episode in episodes}
-    if any(row["error"] or row["episode_id"] in ids for row in rows):
+    old = {episode["episode_id"] for episode in episodes} | {""}
+    new = {row["episode_id"] for row in rows}
+    if old & new or len(new) < len(rows) or any(row["error"] for row in rows):
         raise ValueError("The last table does not show new episodes without an error")
     layouts = [(episode["condition"], episode["seed"]) for episode in episodes]
     again = {(row["condition"], row["seed"]): row for row in rows}

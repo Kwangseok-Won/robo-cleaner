@@ -90,10 +90,12 @@ def own_events(episode, outcome):
             if isinstance(event, dict) and event.get("episode_id") == episode:
                 own.append(event)
     numbers = [event.get("seq") for event in own]
+    stages = [event.get("stage") for event in own]
     end = own[-1].get("event") if own else None
     if (
         not own
         or numbers != list(range(1, len(own) + 1))
+        or not all(isinstance(stage, str) and stage for stage in stages)
         or end != LAST.get(outcome, end)
     ):
         raise RuntimeError(f"Events of episode {episode} are missing")
