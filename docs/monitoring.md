@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
@@ -86,6 +86,7 @@ flowchart TD
 [웹 최종 화면](img/compare_wasm.png)의 에피소드 ID 앞 8자는 `20b1a087`과 `120e231c`입니다. [사건 원본](demo/bin8_events.jsonl) 15건과 12건, [결과 행](demo/bin8_results.csv) 두 개를 이 ID로 확인할 수 있습니다. [첫 검증](tests.md#i-04와-t-07-판정-및-기록-검증) 후 접촉 수까지 표시하려고 다시 실행한 기록입니다. 실패 시각의 턱 접촉 수는 원래 물리 스텝에서 측정했습니다. 정지 직전 한 턱은 여전히 닿아 있으므로 상자가 이미 떨어졌다고 해석하지 않습니다.
 
 - [실행 가이드](review.md#8번-안착과-운반-실패-비교하기)에 따라 파일을 만들고 npm 패키지를 설치한 뒤 `npm test --prefix web/compare`로 [모든 표본을 대조](../web/compare/verify.mjs)합니다. 성공 1,661개와 실패 1,071개에서 상자 중심은 같았고 손끝 좌표의 축별 최대 차이는 2.22 × 10⁻¹⁶m였습니다. 모델의 SHA-256과 버전, 물리 스텝 간격도 확인합니다.
+- 화면의 동작은 [브라우저 테스트](../web/compare/tests/) 16건으로 확인합니다. 사건 27건과 단계 12개를 모두 눌러 두 화면의 시각과 턱 접촉 수를 기록과 대조합니다. 재생과 멈춤, 시점 돌리기, 궤적 숨기기, 390px 너비도 봅니다. 버전이나 모델이 다르거나 표본이 1mm 어긋나면 화면을 감추고 까닭을 알려야 합니다. PR에서는 [같은 검사](../.github/workflows/web-compare.yml)가 기록을 새로 만들어 돌립니다.
 - [WSL 검사](../docker/README.md#wsl에서-8번-안착과-운반-실패-비교하기)에서는 두 에피소드의 사건 시각과 50ms 간격의 시각을 합쳐 179개 화면을 대조했습니다. 첫 사건을 놓치지 않도록 재생기를 일시 정지 상태로 열고 구독 연결을 확인한 뒤 시작합니다.
 
 ## 브라우저에서 자세 대조하기
@@ -245,17 +246,38 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | 대상 | 적용 상태와 근거 |
 | --- | --- |
 | Python | [pytest](https://docs.pytest.org/en/stable/explanation/goodpractices.html#choosing-a-test-layout)와 Ruff를 [잠긴 환경](../pyproject.toml)에서 실행합니다. [pre-commit 설정](../.pre-commit-config.yaml)은 자동 수정 없이 Ruff를 실행하는 선택 사항입니다. |
+| 웹 화면 | [비교 화면](#두-에피소드의-운반-비교하기)을 [Playwright](https://playwright.dev/docs/intro) 1.66.1로 확인합니다. 반복하는 검사는 `npm run test:browser`, 에이전트가 화면을 직접 볼 때는 같은 패키지에 든 [`npx playwright cli`](#에이전트로-화면-열어-보기)를 씁니다. |
 | 커밋과 변경 이력 | [commitlint](../tools/changes/README.md#커밋-메시지-검사하기)로 PR의 새 커밋을 검사합니다. [Commitizen](https://github.com/commitizen/cz-cli)과 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog)를 [선택 도구](../tools/changes/README.md)로 사용합니다. 이 폴더의 [CI](../.github/workflows/changes.yml)는 npm을 유지합니다. |
 | Docker 배포 | [Trivy](https://www.trivy.dev/)로 HIGH·CRITICAL 보고서와 [CycloneDX](https://cyclonedx.org/) 구성 명세서(SBOM)를 [따로 생성](../docker/release_scan.sh)합니다. 발견 건수는 공개하며 그 수로 배포를 차단하지 않습니다. |
 | 출처와 SBOM 증명 | [배포 워크플로](../.github/workflows/docker-release.yml)에서 [actions/attest](https://github.com/actions/attest)를 두 번 사용합니다. 압축 파일·보고서의 출처와 압축 파일에 연결한 SBOM을 [각각 검증](../docker/README.md#배포-이미지-검증--v3부터)합니다. `@actions/attest`는 Action 내부에서 사용합니다. |
 
 [공급망 증명에 쓰는 in-toto](https://in-toto.io/), [빌드 출처를 설명하는 SLSA](https://slsa.dev/), [서명·검증에 쓰는 Sigstore](https://www.sigstore.dev/)를 구분합니다. 현재 증명만으로 프로젝트 전체의 SLSA 등급을 선언하지 않습니다.
 
+### 에이전트로 화면 열어 보기
+
+[Playwright CLI](https://playwright.dev/docs/getting-started-cli)는 에이전트가 터미널에서 브라우저를 다루는 명령입니다. 테스트에 쓰는 패키지에 들어 있어 따로 설치하지 않습니다. [기록을 만들고 서버를 켠 뒤](review.md#8번-안착과-운반-실패-비교하기) 다른 터미널에서 실행합니다.
+
+```bash
+cd web/compare
+npx playwright cli open http://127.0.0.1:8765
+npx playwright cli click "getByRole('button', { name: '실패 시점' })"
+npx playwright cli find "집게 턱 접촉"
+npx playwright cli console
+npx playwright cli screenshot --filename=.playwright-cli/failure.png
+npx playwright cli close
+```
+
+- 화면을 사진 대신 이름과 번호가 붙은 글로 돌려줍니다. `find`는 그 가운데 찾는 줄만 보여 줍니다. 3D 그림처럼 글로 알 수 없는 것만 사진으로 봅니다.
+- 누르거나 입력할 때마다 같은 일을 하는 Playwright 코드가 나옵니다. 반복해서 볼 일은 이 코드에 기대한 결과를 더해 [테스트](../web/compare/tests/)로 옮깁니다.
+- 실패한 테스트는 `npx playwright test --project=chromium --debug=cli`로 멈춰 둡니다. 화면에 나온 이름으로 `npx playwright cli attach <이름>`을 실행하고, `npx playwright cli -s=<이름> pause-at tests/<파일>:<줄>`로 오류가 가리키는 줄까지 가서 화면을 봅니다.
+- Edge로 열 때는 `open`에 `--browser=msedge`를 붙입니다. 브라우저를 내려받을 수 없는 환경에서는 이미 있는 Chromium의 경로를 `PLAYWRIGHT_MCP_EXECUTABLE_PATH`에 넣습니다. CLI와 테스트가 같은 값을 읽습니다. root로 실행하는 컨테이너에서는 CLI에 `PLAYWRIGHT_MCP_SANDBOX=false`도 필요합니다.
+- 명령 목록과 에이전트용 지침의 위치는 `npx playwright cli --help`에 나옵니다. 지침은 패키지와 함께 바뀌므로 저장소에 복사하지 않습니다. PR과 커밋은 [작업 지침](../AGENTS.md)을 따릅니다.
+
 ### 도입 조건을 정해 둘 것
 
 | 계기 | 검토할 도구와 확인할 점 |
 | --- | --- |
-| 웹 프로젝트 생성 | [pnpm test](https://pnpm.io/cli/test)로 웹 테스트를 실행합니다. [Prettier](https://prettier.io/docs/configuration.html#editorconfig)는 [기존 LF 설정](../.editorconfig)을 유지합니다. [Tailwind 클래스 정렬](https://tailwindcss.com/blog/automatic-class-sorting-with-prettier)을 쓰면 [정렬 플러그인을 마지막에](https://github.com/tailwindlabs/prettier-plugin-tailwindcss#compatibility-with-other-prettier-plugins) 둡니다. |
+| 웹 프로젝트 생성 | [pnpm test](https://pnpm.io/cli/test)로 웹 테스트를 실행합니다. 화면의 흐름은 비교 화면처럼 Playwright로 확인합니다. [Prettier](https://prettier.io/docs/configuration.html#editorconfig)는 [기존 LF 설정](../.editorconfig)을 유지합니다. [Tailwind 클래스 정렬](https://tailwindcss.com/blog/automatic-class-sorting-with-prettier)을 쓰면 [정렬 플러그인을 마지막에](https://github.com/tailwindlabs/prettier-plugin-tailwindcss#compatibility-with-other-prettier-plugins) 둡니다. |
 | 웹 의존성 갱신 | [Browserslist DB 갱신](https://github.com/browserslist/update-db#why-you-need-to-call-it-regularly)은 지원 브라우저 자료, [npm-check-updates](https://github.com/raineorshine/npm-check-updates#config-file)는 패키지 버전을 다룹니다. 두 변경을 구분해 잠금 파일과 테스트를 검토합니다. |
 | 웹 패키지가 여러 개로 늘 때 | [pnpm Workspaces](https://pnpm.io/workspaces) 적용 범위를 정하고 반복 빌드 비용이 크면 [Turborepo](https://turborepo.dev/docs/reference/telemetry#disable)를 검토합니다. 사용 통계를 끄는 방법은 [Next.js](https://nextjs.org/telemetry#how-do-i-opt-out)의 `NEXT_TELEMETRY_DISABLED=1`과 `turbo telemetry disable`입니다. 로봇의 사건 기록과 별개입니다. |
 | OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙, [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |

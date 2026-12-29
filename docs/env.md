@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.11
+03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.12
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -21,6 +21,7 @@
 | 시뮬레이터 | MuJoCo 4.1.0입니다(`uv.lock`).<br />ROS 2 Lyrical을 씁니다. |
 | 주요 라이브러리 | numpy 2.5.5, opencv-python-headless 5.1.0.95입니다(`uv.lock`).<br />MuJoCo와 이 두 라이브러리는 `pyproject.toml`에도 정확한 버전으로 적습니다(10일차 교안 15쪽). 시뮬레이션의 수치가 버전에 따라 달라질 수 있습니다.<br />OpenCV는 10일차에 더했습니다. 마커를 읽고 사진에서 물건을 찾는 데 씁니다.<br />matplotlib과 scipy는 프로젝트의 uv 환경에 없습니다.<br />Docker 이미지에서 ROS 2가 쓰는 Python 3.14에는 numpy와 scipy가 들어 있습니다([docker/Dockerfile](../docker/Dockerfile), [docker/README.md](../docker/README.md)).<br />개발 도구는 pytest 9.2.0과 ruff 0.17.6입니다 |
 | 모델 파일 | MJCF. SO-101 모델은 [`models/robotstudio_so101/`](../models/README.md)에, [실험별 작업 환경](scene.md#실험별-배치)은 `scenes/`에 있습니다. [table.xml](../scenes/table.xml)은 공통 탁자와 바닥입니다.<br />둘을 합친 Scene은 MuJoCo 4.1.0에서 검사했습니다(`scripts/check_scene.py`) |
+| 웹 비교 화면 | Node.js 20 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />MuJoCo WebAssembly, Three.js와 Playwright는 [package.json](../web/compare/package.json)에 정확한 버전으로 적습니다 |
 | 코드 작성 | AI 코딩 에이전트. 작업 지침은 [AGENTS.md](../AGENTS.md)에 있습니다 |
 | 저장소 | https://github.com/Kwangseok-Won/robo-cleaner |
 
