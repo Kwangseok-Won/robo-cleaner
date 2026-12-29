@@ -32,6 +32,7 @@ from draw_eval import (
     draw_legend,
     field,
     read,
+    save,
     state,
     svg,
     text,
@@ -42,6 +43,7 @@ PLOT = 130  # height of 100 percent
 REST, WORST, ALARM = "#c4c4c4", "#2a78d6", "#8a8a8a"
 SHADES = ("#0d366b", "#256abf", "#5598e7", "#9ec5f4", "#cde2fb", "#f4f4f4")  # low first
 TILE = (46, 26)
+COLUMNS = "ABCDEFGH"  # and rows 1 to 6, as in a picture of 640 x 480
 
 
 def share(row, tile):
@@ -144,12 +146,15 @@ def draw_map(pictures, tiles, worst, words, top):
 
 
 def repeated(episodes, rows):
-    """The rows in the order of the episodes, None for a layout that is missing."""
+    """The rows in the order of the episodes, None where a layout did not run again."""
+    ids = {episode["episode_id"] for episode in episodes}
+    if any(row["error"] or row["episode_id"] in ids for row in rows):
+        raise ValueError("The last table does not show new episodes without an error")
     layouts = [(episode["condition"], episode["seed"]) for episode in episodes]
     again = {(row["condition"], row["seed"]): row for row in rows}
     if len(again) < len(rows) or not again.keys() <= set(layouts):
         raise ValueError("The last table has a layout twice or one of its own")
-    return [again.get(layout) for layout in layouts]
+    return [again.pop(layout, None) for layout in layouts]
 
 
 def draw(path, folder=None):
@@ -164,7 +169,11 @@ def draw(path, folder=None):
     if [e["episode_id"] for e in episodes] != [p["episode_id"] for p in pictures]:
         raise ValueError("The tables do not show the same episodes")
     change = len(days[0])
-    words["tiles"] = [name for name in pictures[0] if len(name) == 2]
+    words["tiles"] = [name for name in pictures[0] if name[1:].isdecimal()]
+    if words["tiles"] != [
+        f"{column}{row}" for row in range(1, 7) for column in COLUMNS
+    ]:
+        raise ValueError("The map has room for 8 by 6 tiles only")
     tiles = [name for name in words["tiles"] if pictures[0][name]]
     worst = min(tiles, key=lambda t: median(share(row, t) for row in pictures[change:]))
     words["worst_name"] = words["worst_name"].format(worst)
@@ -208,8 +217,7 @@ def main():
         "--tables", type=Path, help="folder with the tables, else that of the JSON file"
     )
     args = parser.parse_args()
-    args.out.write_text(draw(args.figure, args.tables), encoding="utf-8", newline="\n")
-    print(f"Wrote {args.out}")
+    save(args.out, draw(args.figure, args.tables))
 
 
 if __name__ == "__main__":
