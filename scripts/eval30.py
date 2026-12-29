@@ -221,16 +221,18 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
-def taken(path, *folders):
-    """Who else writes to the path of a table, or needs a folder there. Or None."""
-    path = path.resolve()
-    for folder in folders:
-        own = folder.resolve()
-        if path.is_relative_to(own) or own.is_relative_to(path):
-            return f"every episode writes its own files into {folder}/"
-    if path == Path("MUJOCO_LOG.TXT").resolve():
-        return "MuJoCo adds its warnings to this file"
-    return None
+def place(path, *folders):
+    """Where a new table goes: not among the files of the episodes, nor in their way.
+
+    The path has no "..", because every missing folder on it is made, even one in the
+    place of a log.
+    """
+    path = path.parent.resolve() / path.name
+    real = path.resolve()
+    for own in (*folders, Path("MUJOCO_LOG.TXT")):  # MuJoCo adds its warnings to it
+        if real.is_relative_to(own.resolve()) or own.resolve().is_relative_to(real):
+            raise ValueError(f"every episode writes to {own.as_posix()}")
+    return path
 
 
 def create(path, numbered):
@@ -293,12 +295,12 @@ def main():
         except ValueError as fault:
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
-    path = args.out or Path(f"results/eval/{name}.csv")
-    if args.out and (reason := taken(args.out, run.LOGS, run.RUNS)):
-        parser.error(f"--out: {reason}")
+    path = Path(f"results/eval/{name}.csv")
     try:  # before the first episode runs
+        if args.out:
+            path = place(args.out, run.LOGS, run.RUNS)
         stream = create(path, numbered=args.out is None)
-    except OSError as fault:
+    except (OSError, ValueError) as fault:
         parser.error(f"--out: {fault}")
     seeds = range(first, last + 1)
     own = os.fstat(stream.fileno())
