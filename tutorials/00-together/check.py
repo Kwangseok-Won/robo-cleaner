@@ -837,9 +837,12 @@ def slow_motion(topic):
     told = {mujoco: 0, gazebo: 500}  # states so far, one for every 0.02 s
     pushes, drawn, sizes = [], [], set()
 
-    # Hear the torque as both simulators do. The program waits for two listeners.
-    for _ in range(2):
-        node.create_subscription(JointState, "slow/command", pushes.append, 100)
+    def listen():
+        """Hear the torque as one simulator does. The program waits for two."""
+        return node.create_subscription(JointState, "slow/command", pushes.append, 100)
+
+    listen()
+    motor = listen()
 
     def tell(bar, angle):
         told[bar] += 1
@@ -900,6 +903,16 @@ def slow_motion(topic):
         expect(lambda: behind in said("slow_motion"), promise, 15)
         timer.destroy()
         text_of("slow_motion")
+
+    # The motor of one bar ends. But both bars go on telling their states.
+    begin()
+    node.destroy_subscription(motor)
+    timer = node.create_timer(0.02, lambda: (tell(mujoco, 0.0), tell(gazebo, 0.0)))
+    promise = "lesson 7: slow_motion.py stops when a motor ends"
+    expect(lambda: behind in said("slow_motion"), promise, 15)
+    timer.destroy()
+    text_of("slow_motion")
+    listen()
 
     # Behind state 4 one state gets lost, or the same time comes once more.
     uneven = "a state is missing or came twice, start all again"

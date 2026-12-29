@@ -26,10 +26,10 @@ node.create_subscription(JointState, "joint_states", gazebo.append, 100)
 
 # Have both bars hung still at 0.0000 rad for 50 states, that is for one second?
 def both_hang_still():
-    for state in mujoco[-50:] + gazebo[-50:]:
+    for state in mujoco + gazebo:
         if abs(state.position[0]) > 0.00005:
             return False
-    return len(mujoco) >= 50 and len(gazebo) >= 50
+    return len(mujoco) == 50 and len(gazebo) == 50
 
 
 # Are the states 0 to 50 of a bar all there, one for every 0.02 s of its own clock?
@@ -58,18 +58,21 @@ try:
     print("waiting until both simulators listen and both bars hang still")
     while command_publisher.get_subscription_count() < 2 or not both_hang_still():
         rclpy.spin_once(node)
+        del mujoco[:-50], gazebo[:-50]  # the last second is enough
 
     # Push for 50 states. The last state before the push is number 0, as in compare.py.
     gazebo.clear()
     while len(gazebo) == 0:
         rclpy.spin_once(node)
     del mujoco[:-1]
-    # That is 1 s, or longer on a slow computer. But never push for more than 5 s.
+    # That is 1 s, or longer on a slow computer. But never push for more than 5 s,
+    # and only while both simulators listen.
     latest = time.monotonic() + 5
     while len(mujoco) <= 50 or len(gazebo) <= 50:
         command_publisher.publish(command)
         rclpy.spin_once(node, timeout_sec=0.1)
-        if time.monotonic() > latest:
+        ended = command_publisher.get_subscription_count() < 2
+        if ended or time.monotonic() > latest:
             raise SystemExit("a simulator has ended or is far behind, start all again")
     if not complete(mujoco) or not complete(gazebo):
         raise SystemExit("a state is missing or came twice, start all again")
