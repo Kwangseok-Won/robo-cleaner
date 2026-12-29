@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from functools import partial
 from itertools import combinations
 from pathlib import Path
 
@@ -262,6 +263,7 @@ def test_the_table_repeats_the_verdict_of_the_judge(tmp_path, monkeypatch, modul
     assert full["all"] == full["chosen"] == 1
     assert full["settled"] == full["R-06"] == ""
     assert full["attempts"] == 0 and full["elapsed_s"] == 0
+    assert (settled["stage"], full["stage"]) == ("", "SELECT")
     assert json.loads(Path("results/runs/latest.json").read_text())["status"] == "STOP"
 
 
@@ -272,22 +274,40 @@ def test_an_episode_that_breaks_off_does_not_end_the_table(
     """The first of two episodes ends without a verdict that anyone can use."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
-    play = run.main
+    publish = run._publish
 
-    def break_off(seed, **options):
-        verdict = play(seed, **options)
+    def break_off(seed, trace):
         if seed == 100:
             raise RuntimeError("missing_samples")
-        return verdict
+        publish(seed, trace)
 
-    monkeypatch.setattr(run, "main", break_off)
+    monkeypatch.setattr(run, "_publish", break_off)
     monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "101"])
     table.main()
     with Path("results/eval/layout_100_101.csv").open(newline="") as stream:
         broken, whole = csv.DictReader(stream)
     assert (broken["outcome"], broken["reason"]) == ("error", "missing_samples")
+    assert broken["stage"] == "FINISH"  # the arm was done
     assert broken["all"] == "0" and broken["settled"] == broken["R-02"] == ""
     assert whole["all"] == "1"
+
+
+@render
+def test_a_lost_last_event_is_no_fault_of_the_arm(tmp_path, monkeypatch, modules):
+    """The box settled and the result is stored, but the event after it is not."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+    emit = bins.BinRecord.emit
+
+    def lose(self, stage, event, *args, **options):
+        if (stage, event) == ("FINISH", "judged"):
+            raise OSError("The disk is full")
+        return emit(self, stage, event, *args, **options)
+
+    monkeypatch.setattr(bins.BinRecord, "emit", lose)
+    row = table.evaluate(200, "layout")
+    assert (row["outcome"], row["stage"], row["R-06"]) == ("error", "FINISH", 1)
 
 
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
@@ -300,3 +320,299 @@ def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     monkeypatch.setattr(run, "main", refuse)
     with pytest.raises(OSError, match="No renderer"):
         table.evaluate(100, "layout")
+
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "new.csv"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
+    assert not list(tmp_path.iterdir())  # no empty table either
+
+
+@render
+@pytest.mark.parametrize("fault", ["no renderer", "full disk", "damaged results"])
+def test_an_error_that_leaves_nothing_is_not_replaced_by_another(
+    tmp_path, monkeypatch, modules, fault
+):
+    """The episode has begun, but its record or its first event is missing."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    replace = Path.replace
+
+    def refuse(self, target):
+        if Path(target).name == "episode.json":
+            raise OSError("No space left on device")
+        return replace(self, target)
+
+    def no_renderer(*args, **options):
+        raise OSError("No renderer")
+
+    if fault == "full disk":
+        monkeypatch.setattr(Path, "replace", refuse)
+    elif fault == "no renderer":
+        monkeypatch.setattr(mj, "Renderer", no_renderer)
+    else:
+        Path("logs").mkdir()
+        Path("logs/results.csv").write_text("bad,header\nx,y\n")
+    with pytest.raises(OSError, match=r"No space left|No renderer|results header"):
+        table.evaluate(100 if fault == "damaged results" else 103, "layout")
+
+
+@render
+def test_a_stop_does_not_need_the_file_of_results(tmp_path, monkeypatch, modules):
+    """All bins of seed 103 are full. Another program damaged logs/results.csv."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    Path("logs").mkdir()
+    Path("logs/results.csv").write_text("bad,header\nx,y\n")
+    row = table.evaluate(103, "layout")
+    assert (row["outcome"], row["all"], row["R-06"]) == ("stop", 1, "")
+
+
+def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
+    """Somebody else runs episodes at the same time, and some lines are broken."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    log = Path("logs/events.jsonl")
+    log.parent.mkdir()
+
+    def write(*events):
+        keys = "episode_id", "seq", "stage", "event"
+        with log.open("a", encoding="utf-8") as stream:
+            for event in events:
+                if isinstance(event, tuple):
+                    event = json.dumps(dict(zip(keys, event, strict=True)))
+                stream.write(event + "\n")
+
+    write(("z", 1, "carry", "started"), "", "not JSON", '"a"', '["a"]')
+    write(("a", 1, "close", "started"), ("b", 1, "SELECT", "stopped"), "null", "[]")
+    write('{"episode_id": "b", "se', ("c", 1, "SELECT", "selected"))
+    write(("a", 2, "FINISH", "judged"), ("c", 3, "lift", "started"))
+    write(("e", 1, "SELECT", "selected"), ("e", 2, "close", "started"))
+    write('{"episode_id": "f"}')
+    own = table.own_events("a", "failure")
+    assert [event["stage"] for event in own] == ["close", "FINISH"]
+    assert table.broke_off({"outcome": "failure"}, own, 1) == "close"
+    assert table.broke_off({"outcome": "error"}, own, 0) == "FINISH"
+    assert table.broke_off({"outcome": "error"}, own[:1], 0) == "close"
+    assert len(table.own_events("b", "stop")) == 1
+    assert len(table.own_events("e", "error")) == 2  # it may end anywhere
+    # One line of c is gone, all of d and the judgement of e. That of f says nothing.
+    lost = {"c": "error", "d": "error", "e": "success", "f": "error"}
+    for episode, outcome in lost.items():
+        with pytest.raises(RuntimeError, match=f"episode {episode} are missing"):
+            table.own_events(episode, outcome)
+
+
+@render
+def test_another_run_at_the_same_time_does_not_get_into_the_row(
+    tmp_path, monkeypatch, modules
+):
+    """Seed 103 stops while the table still waits for the verdict of seed 100."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    play = run.main
+
+    def disturbed_run(seed, begins=True, **options):
+        verdict = play(seed, **options) if begins else None
+        assert play(103, condition="layout")["outcome"] == "stop"
+        if not begins:
+            raise OSError("No renderer")
+        return verdict
+
+    monkeypatch.setattr(run, "main", disturbed_run)
+    row = table.evaluate(100, "layout")
+    assert (row["outcome"], row["all"], row["attempts"]) == ("success", 1, 1)
+    assert (
+        row["center_error_mm"]
+        and row["episode_id"]
+        != json.loads(Path("results/runs/latest.json").read_text())["episode_id"]
+    )
+
+    # Seed 100 does not begin at all, so the only new episode is not this one.
+    monkeypatch.setattr(run, "main", partial(disturbed_run, begins=False))
+    with pytest.raises(OSError, match="No renderer"):
+        table.evaluate(100, "layout")
+
+
+ROW = {"bin": 6, "outcome": "success", "elapsed_s": 8.3, "reason": ""}
+
+
+def test_a_full_disk_costs_the_newest_line_only(tmp_path, modules):
+    _, table = modules
+    path = tmp_path / "table.csv"
+
+    class Full:
+        """A file on a disk without room for the third line."""
+
+        def __init__(self, stream):
+            self.stream, self.flush = stream, stream.flush
+
+        def write(self, line):
+            if line.startswith("202"):
+                raise OSError("No space left on device")
+            return self.stream.write(line)
+
+    rows = [{"seed": seed} | ROW for seed in (200, 201, 202)]
+    with table.create(path, numbered=False) as stream:
+        with pytest.raises(OSError, match="No space"):
+            table.fill(Full(stream), rows)
+        # Before the file is closed, as after a power cut.
+        with path.open(encoding="utf-8", newline="") as saved:
+            assert [row["seed"] for row in csv.DictReader(saved)] == ["200", "201"]
+
+
+def test_only_the_own_empty_table_is_removed(tmp_path, monkeypatch, modules):
+    """The table was moved away, and another run took its name meanwhile."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    path = Path("results/eval/layout_100_129.csv")
+
+    def swapped(*args):
+        try:
+            path.rename("moved.csv")
+        except PermissionError:
+            pytest.skip("An open file cannot be moved here")
+        path.write_text("", encoding="utf-8")
+        raise OSError("No renderer")
+
+    monkeypatch.setattr(table, "evaluate", swapped)
+    monkeypatch.setattr(sys, "argv", ["eval30.py"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
+    assert path.exists() and Path("moved.csv").exists()
+
+
+def test_an_empty_table_in_use_does_not_hide_the_first_error(
+    tmp_path, monkeypatch, modules
+):
+    """Windows does not remove a file that another program reads."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+
+    def no_renderer(*args):
+        raise OSError("No renderer")
+
+    def in_use(self, **options):
+        raise PermissionError(13, "Another program reads it", str(self))
+
+    monkeypatch.setattr(table, "evaluate", no_renderer)
+    monkeypatch.setattr(Path, "unlink", in_use)
+    monkeypatch.setattr(sys, "argv", ["eval30.py"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules, linked):
+    """Not an older one, also behind a link, and not the one of another run."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(table, "report", lambda rows: None)
+    monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
+    folder, name = Path("results/eval"), "layout_100_100.csv"
+    older = Path("results/runs" if linked else folder) / name
+    for own in {folder, older.parent}:
+        own.mkdir(parents=True)
+    older.write_text("an older table", encoding="utf-8")
+    if linked:
+        try:
+            (folder / name).symlink_to(older.resolve())
+        except OSError:
+            pytest.skip("Links need more rights here")
+    with table.create(folder / name, numbered=True) as other:
+        assert Path(other.name).name == "layout_100_100_2.csv"
+        monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "100", "100"])
+        table.main()
+    names = [f"layout_100_100{number}.csv" for number in ("", "_2", "_3")]
+    assert sorted(os.listdir(folder)) == names
+    older, others, own = ((folder / name).read_text("utf-8") for name in names)
+    assert (older, others) == ("an older table", "") and own.startswith("seed,bin")
+
+
+@pytest.mark.parametrize(
+    ("own", "reason"),
+    [
+        ("logs/run_201.csv", "logs"),
+        ("results/runs/../runs/a.csv", "results/runs"),
+        ("results", "results/runs"),  # a folder is needed there
+        ("./MUJOCO_LOG.TXT", "MUJOCO_LOG.TXT"),
+        ("MUJOCO_LOG.TXT/a.csv", "MUJOCO_LOG.TXT"),  # and a file here
+    ],
+)
+def test_a_table_does_not_go_among_the_files_of_the_episodes(
+    tmp_path, monkeypatch, capsys, modules, own, reason
+):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", own])
+    monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
+    with pytest.raises(SystemExit) as stop:
+        table.main()
+    printed = capsys.readouterr().err
+    assert stop.value.code == 2 and f"every episode writes to {reason}\n" in printed
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_way_to_a_table_blocks_no_log(tmp_path, monkeypatch, capsys, modules):
+    """The folders on the way are made, and logs/events.jsonl must not be one."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(table, "report", lambda rows: None)
+    monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
+    way = "logs/events.jsonl/../../table.csv"
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "1", "1", "--out", way])
+    table.main()
+    assert [path.name for path in tmp_path.iterdir()] == ["table.csv"]
+
+
+@pytest.mark.parametrize("fault", ["a folder", "a table", "a link", "its folder"])
+def test_an_output_that_is_not_new_is_refused_before_the_first_episode(
+    tmp_path, monkeypatch, capsys, modules, fault
+):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    out = Path("table.csv")
+
+    def refuse(*args, **options):
+        raise PermissionError(13, "Permission denied")
+
+    if fault == "a folder":
+        out.mkdir()
+    elif fault == "a table":
+        out.write_text("the reference", encoding="utf-8")
+    elif fault == "a link":
+        try:
+            out.symlink_to("nowhere.csv")
+        except OSError:
+            pytest.skip("Links need more rights here")
+    else:  # root may write everywhere, so the refusal of the system is played
+        monkeypatch.setattr(Path, "open", refuse)
+    before = sorted(os.listdir())
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--out", "table.csv"])
+    monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
+    with pytest.raises(SystemExit) as stop:
+        table.main()
+    monkeypatch.undo()
+    assert stop.value.code == 2 and "--out: " in capsys.readouterr().err
+    assert sorted(os.listdir(tmp_path)) == before
+    if fault == "a table":
+        assert (tmp_path / out).read_text(encoding="utf-8") == "the reference"
+
+
+@render
+@pytest.mark.parametrize(
+    ("seed", "stage", "attempts", "reason"),
+    [
+        (1000, "approach", 0, "Upper box turned"),  # the open jaws hit it
+        (1002, "descend", 0, "Upper box turned"),
+        (1010, "close", 1, "Not a vertical lift"),
+    ],
+)
+def test_the_table_tells_where_an_episode_broke_off(
+    tmp_path, monkeypatch, modules, seed, stage, attempts, reason
+):
+    """With an arm that sits 2 mm too low, see docs/pilot.md."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    row = table.evaluate(seed, "layout", ("height", -0.002))
+    assert (row["outcome"], row["reason"]) == ("failure", reason)
+    assert (row["stage"], row["attempts"]) == (stage, attempts)
