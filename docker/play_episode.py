@@ -10,7 +10,7 @@ import time
 import rclpy
 from compare_bag import Comparison
 from recheck_bag import DISPLAY_INTERVAL_S, check_trace
-from rosbag2_interfaces.srv import Resume
+from rosbag2_interfaces.srv import IsPaused, Resume
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
@@ -111,6 +111,10 @@ def stage(message):
     print(f"{event['sim_time_s']:5.2f}s  {event['stage']}", detail)
 
 
+def verdict(message):
+    results.append(json.loads(message.data))
+
+
 def check_viewer():
     try:
         os.kill(viewer, 0)
@@ -118,47 +122,89 @@ def check_viewer():
         sys.exit("RViz closed before playback finished.")
 
 
-def resume_when_ready(node, player, topics, subscriptions):
-    """A fixed delay can lose every event at t=0 under heavy rendering load."""
-    resume = node.create_client(Resume, "/rosbag2_player/resume")
+def wait_until(ready, node, deadline, failure, player=None):
+    """Keep the node running until ready() holds."""
+    while not ready():
+        check_viewer()
+        if time.monotonic() > deadline or (player and player.poll() is not None):
+            sys.exit(failure)
+        rclpy.spin_once(node, timeout_sec=0.1)
+
+
+def subscribe(node):
+    topics = [
+        (String, "/episode/stage", stage, 32),
+        (String, "/episode/result", verdict, 2),
+    ]
+    if verify:
+        topics.append((MarkerArray, "/episode/markers", marker_array, 32))
+        if not comparison:
+            topics.append((Image, camera, image, 32))
+    return [node.create_subscription(*topic) for topic in topics]
+
+
+def start_playback(node, player, topics):
+    """Resume the paused player when it knows everyone who listens.
+
+    What it sends before that is lost. A fixed delay can lose every event at t=0 under
+    heavy rendering load.
+    """
     deadline = time.monotonic() + 20
-    while not (
-        resume.service_is_ready()
-        and all(node.count_publishers(t) for t in (*topics, "/clock"))
-        and all(sub.get_publisher_count() for sub in subscriptions)
-    ):
+    replayed = (*topics, "/clock", "/episode/stage", "/episode/result")
+    wait_until(
+        lambda: all(node.count_publishers(t) for t in replayed),
+        node,
+        deadline,
+        "Player did not publish the replay topics before start.",
+        player,
+    )
+    # The player looks up an unknown message type before it accepts a reader. It knows
+    # the types that it publishes, so make our readers only now.
+    subscriptions = subscribe(node)
+    resume = node.create_client(Resume, "/rosbag2_player/resume")
+    probe = node.create_client(IsPaused, "/rosbag2_player/is_paused")
+    wait_until(
+        lambda: (
+            resume.service_is_ready()
+            and probe.service_is_ready()
+            and all(sub.get_publisher_count() for sub in subscriptions)
+        ),
+        node,
+        deadline,
+        "Player did not match all replay subscriptions before start.",
+        player,
+    )
+    # We may see the player before it sees us. It accepts readers in the order in which
+    # they are made, so an answer to the last one shows that it knows them all.
+    answers = []
+    while not any(answer.done() for answer in answers):
         check_viewer()
         if player.poll() is not None or time.monotonic() > deadline:
-            sys.exit("Player did not match all replay subscriptions before start.")
-        rclpy.spin_once(node, timeout_sec=0.1)
-    future = resume.call_async(Resume.Request())
-    rclpy.spin_until_future_complete(node, future, timeout_sec=5)
-    if not future.done() or future.result() is None:
-        sys.exit("No response from the rosbag2 resume service.")
+            sys.exit("Player did not find this node before start.")
+        answers.append(probe.call_async(IsPaused.Request()))
+        rclpy.spin_until_future_complete(node, answers[-1], timeout_sec=1)
+    # This answer can be lost among the first images and comes again only after 3 s.
+    # The first event also shows that the playback runs.
+    resumed = resume.call_async(Resume.Request())
+    wait_until(
+        lambda: resumed.done() or events,
+        node,
+        time.monotonic() + 10,
+        "No response from the rosbag2 resume service.",
+        player,
+    )
 
 
 with rclpy.init():
     node = rclpy.create_node("replay_check")
-    stage_sub = node.create_subscription(String, "/episode/stage", stage, 32)
-    result_sub = node.create_subscription(
-        String, "/episode/result", lambda m: results.append(json.loads(m.data)), 2
-    )
-    subscriptions = [stage_sub, result_sub]
-    deadline = time.monotonic() + 30
     topics = ["/episode/markers"] if comparison else [camera, "/episode/markers"]
-    while not all(node.count_subscribers(t) for t in topics):
-        check_viewer()
-        if time.monotonic() > deadline:
-            sys.exit(f"RViz did not subscribe to {topics}.")
-        rclpy.spin_once(node, timeout_sec=0.1)
-
-    # Count the viewer's subscriptions before adding our own.
-    if verify:
-        if not comparison:
-            subscriptions.append(node.create_subscription(Image, camera, image, 32))
-        subscriptions.append(
-            node.create_subscription(MarkerArray, "/episode/markers", marker_array, 32)
-        )
+    # Our own subscriptions come later, so these are the ones of the viewer.
+    wait_until(
+        lambda: all(node.count_subscribers(t) for t in topics),
+        node,
+        time.monotonic() + 30,
+        f"RViz did not subscribe to {topics}.",
+    )
     args = [
         "ros2",
         "bag",
@@ -176,7 +222,7 @@ with rclpy.init():
         args.extend(["--rate", "0.5"])
     player = subprocess.Popen(args)
     try:
-        resume_when_ready(node, player, topics, subscriptions)
+        start_playback(node, player, topics)
         while player.poll() is None:
             check_viewer()
             rclpy.spin_once(node, timeout_sec=0.1)
