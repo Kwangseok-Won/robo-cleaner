@@ -162,23 +162,27 @@ function update() {
   for (const button of buttons) button.setAttribute('aria-pressed', Number(button.dataset.q) === q);
 }
 slider.addEventListener('input', update);
-// On a phone the first touch sets a slider, also when the finger then scrolls the page. So the page does not hear of the new
-// value before the finger has moved sideways or has left. If it scrolls, the old value comes back and nothing has happened.
+// In Chrome the first touch sets a slider, also when the finger then scrolls the page. So the page does not hear of the new
+// value before it is clear what the finger wants. If it scrolls, the old value comes back and nothing has happened.
 const undecided = new Map(); // slider: the finger on it, until it is clear what the finger wants
-function decide(slider, meant) {
-  const { before, wanted } = undecided.get(slider);
-  undecided.delete(slider);
-  if (wanted === undefined) return; // the touch has not changed the slider
-  if (meant) {
-    slider.value = wanted;
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-  } else if (slider.value === wanted) slider.value = before;
+let stood = 0, rolled = -1000; // px, where the page stood; ms, when it last went more than 2 px at once
+addEventListener('scroll', () => {
+  if (Math.abs(scrollY - stood) > 2) rolled = performance.now();
+  stood = scrollY;
+});
+const comeDown = event => ({ id: event.pointerId, x: event.clientX, y: event.clientY,
+  scrolls: performance.now() - rolled < 100 || undefined }); // on a page that still rolls the finger only stops it
+function wantsValue(finger, event) { // true, false or undefined: not clear yet
+  const sideways = Math.abs(event.clientX - finger.x), along = Math.abs(event.clientY - finger.y);
+  if (Math.hypot(sideways, along) > 8) finger.scrolls ??= along >= sideways; // the way it sets out decides, as in the browser
+  if (event.type === 'pointermove') return sideways > Math.max(20, along) || undefined; // Chromium has decided within 16 px
+  return event.type === 'pointerup' && !finger.scrolls; // after a quick flick the page scrolls, but pointerup comes
 }
 addEventListener('pointerdown', event => {
   const slider = event.target;
   if (slider.type !== 'range' || event.pointerType === 'mouse') return;
   if (undecided.has(slider) && !event.isPrimary) return; // a second finger on the same slider
-  undecided.set(slider, { id: event.pointerId, x: event.clientX, y: event.clientY, before: slider.value });
+  undecided.set(slider, { ...comeDown(event), before: slider.value });
 }, true);
 addEventListener('input', event => {
   const finger = undecided.get(event.target);
@@ -187,11 +191,16 @@ addEventListener('input', event => {
   event.stopImmediatePropagation();
 }, true);
 for (const kind of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(kind, event => {
-  const finger = undecided.get(event.target);
-  if (event.pointerId !== finger?.id) return;
-  const sideways = Math.abs(event.clientX - finger.x), along = Math.abs(event.clientY - finger.y);
-  if (kind !== 'pointermove') decide(event.target, kind === 'pointerup' && along <= Math.max(8, sideways));
-  else if (sideways > Math.max(8, along)) decide(event.target, true);
+  const [slider, finger] = [...undecided].find(([, { id }]) => id === event.pointerId) ?? []; // a pen may leave beside the slider
+  if (!finger) return;
+  if (slider.value !== finger.wanted) finger.before = slider.value; // the page has moved it since
+  const answer = wantsValue(finger, event);
+  if (answer === undefined) return;
+  undecided.delete(slider);
+  if (answer && finger.wanted !== undefined && !slider.disabled) {
+    slider.value = finger.wanted;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  } else slider.value = finger.before;
 }, true);
 for (const button of buttons) button.addEventListener('click', () => {
   slider.value = button.dataset.q;
