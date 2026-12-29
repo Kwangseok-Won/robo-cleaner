@@ -6,6 +6,10 @@ import {
 const chart = page => page.getByRole("img", { name: "상자 높이와 상자에 닿은 턱 수의 시간 그래프" });
 const center = page => chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
 const height = ({ box }) => 1000 * (box[2] - success.desk);
+const tip = page => page.locator("#chart .tip");
+const lines = async page => await tip(page).isVisible() ? (await tip(page).textContent()).split("\n") : [];
+const expectSame = async page => // the tip and the views tell one sample
+  expect(parseFloat((await lines(page))[0])).toBe(Number(await slider(page).inputValue()));
 
 // Read the lines as a person does: values from the numbers beside them, names from the key.
 const read = page => page.locator("#chart").evaluate(figure => {
@@ -72,10 +76,12 @@ test("the sentence says until when both jaws touched the box", async ({ viewer }
 
 test("each part of the chart can be seen", async ({ viewer }) => {
   await press(viewer, "실패 시점");
-  await viewer.mouse.move(0, 0); // or the box beside the pointer would come between two pictures
+  await center(viewer);
+  await viewer.mouse.move((await places(viewer)).x(3), (await chart(viewer).boundingBox()).y + 40);
   const whole = await chart(viewer).screenshot();
   // Take one part away at a time, and none at first. If nothing changes, nobody could see it.
-  for (const part of ["none", "g[stroke-width='2'] path", "g[stroke-width='7'] path", "circle", "text", "line", ".now"]) {
+  for (const part of ["none", "g[stroke-width='2'] path", "g[stroke-width='7'] path", "circle", "text", "line",
+    ".now", ".tip", ".tip span"]) {
     const without = await chart(viewer).screenshot({ style: `#chart :is(${part}) { visibility: hidden }` });
     const seen = part === "none" ? "same" : "changed";
     expect([part, ...await compare(viewer, [whole], [without])]).toEqual([part, seen]);
@@ -115,39 +121,43 @@ test("a press or a drag on the chart stops the replay at that time", async ({ st
   await near(2);
   await mouse.move(x(failure.elapsed_s), y + tall / 3);
   await near(failure.elapsed_s);
+  await expectSame(stopped);
   await mouse.move(x(0) - 60, y + tall / 3);
   await near(0);
   await mouse.move(x(end) + 60, y + tall / 3);
   await near(end);
   await mouse.up();
+  await expect(tip(stopped)).toBeHidden();
   await mouse.move(x(1), y + tall / 3);
   await near(end);
 });
 
-// What the box beside the pointer says, line by line. Plot puts an empty character before each.
-const tip = async page => (await page.locator('#chart [aria-label="tip"] tspan').allTextContents())
-  .map(line => line.replaceAll("\u200b", ""));
-
 test("pointing at a time tells both episodes there, and a press goes to that very sample", async ({ viewer }) => {
   await center(viewer);
-  const { x, time } = await places(viewer), { y, height: tall } = await chart(viewer).boundingBox();
+  const { x, time } = await places(viewer), { x: left, y, width, height: tall } = await chart(viewer).boundingBox();
   const told = frame => frame ? `${height(frame).toFixed(1)} mm · 턱 ${frame.jaws}개` : "이미 끝남";
-  // The last time that a jaw touches or lets go in each episode, and one where nothing happens.
+  // The times when a jaw touches or lets go for good in each episode, and both sides of the chart.
   const turn = ({ frames }) => frames[frames.map(frame => frame.jaws).lastIndexOf(2) + 1].t;
-  const times = [turn(failure), 2, turn(success), success.frames.find(({ jaws }) => jaws === 2).t];
+  const times = [turn(failure), 0.1, turn(success), success.frames.find(({ jaws }) => jaws === 2).t, end - 0.1];
   // A pixel is wider than the time between two samples, and a sharp screen has places between pixels.
   // The first row is the title of the upper chart, the second one lies in the lower chart.
   for (const beside of [-1, -0.5, 0, 0.5]) for (const row of [0.04, 0.7]) for (const at of times) {
     const place = [Math.round(x(at)) + beside, y + tall * row];
     await viewer.mouse.move(...place);
-    await expect.poll(async () => Math.abs(parseFloat((await tip(viewer))[0]) - time(place[0]))).toBeLessThan(0.01);
-    const said = await tip(viewer);
-    const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0]));
+    const said = await lines(viewer);
+    expect(said).toHaveLength(3);
+    const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0])), { t, stage } = success.frames[i];
     expect(said).toEqual([
-      `${seconds(success.frames[i].t)}초 · ${stages[success.frames[i].stage]}`,
-      "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
+      `${seconds(t)}초 · ${stages[stage]}`, "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
+    expect(Math.abs(t - time(place[0]))).toBeLessThan(0.01);
+    // It stands where it says, and all of it can be read.
+    expect(time((await tip(viewer).boundingBox()).x)).toBeCloseTo(t, 2);
+    const words = await tip(viewer).locator("span").boundingBox();
+    expect(words.x).toBeGreaterThanOrEqual(left);
+    expect(words.x + words.width).toBeLessThanOrEqual(left + width);
     await viewer.mouse.click(...place);
-    await expectTime(viewer, success.frames[i].t);
+    await expectTime(viewer, t);
+    expect(await lines(viewer)).toEqual(said);
   }
 });
 
@@ -155,7 +165,8 @@ test("fingers scroll and zoom the page over the chart, and a tap or a sideways d
   const page = await browser.newPage(devices["Pixel 7"]);
   await page.goto("/");
   await expect(slider(page)).toBeVisible(slow);
-  await press(page, "처음으로");
+  const touch = name => page.getByRole("button", { name, exact: true }).tap(); // no mouse, it would clear the tip
+  await touch("처음으로");
   const top = () => page.evaluate(() => scrollY);
   const middle = async () => {
     const { x, y, width, height: tall } = await chart(page).boundingBox();
@@ -179,23 +190,29 @@ test("fingers scroll and zoom the page over the chart, and a tap or a sideways d
     let last;
     await expect.poll(async () => last === (last = await top())).toBe(true); // a tap only stops a page that still glides
     await expectTime(page, 0);
+    await expect(tip(page)).toBeHidden();
   }
-  await center(page);
-  const { x, y } = await middle();
   const expectTold = async time => {
     await expectNear(page, time);
-    await expect.poll(async () => parseFloat((await tip(page))[0])).toBe(Number(await slider(page).inputValue()));
+    await expectSame(page);
   };
+  await center(page);
+  const { x, y } = await middle();
   await page.touchscreen.tap(x, y);
   await expectTold((await places(page)).time(x));
-  const there = await swipe([14, 6], [40, 10], [80, 12]);
-  await expectTold(there);
-  const two = apart => [{ x: x - apart, y, id: 1 }, { x: x + apart, y, id: 2 }];
+  await expectTold(await swipe([9, 4])); // a finger often slips a little while it taps
+  await expectTold(await swipe([14, 6], [40, 10], [80, 12]));
+  // The tip would tell another time than the views, and no finger is there to take it away.
+  await touch("실패 시점");
+  await expectTime(page, failure.elapsed_s);
+  await expect(tip(page)).toBeHidden();
+  await center(page);
+  const from = await middle(), two = apart => [-apart, apart].map((side, id) => ({ x: from.x + side, y: from.y, id }));
   await send("touchStart", two(30)[0]);
   await send("touchStart", ...two(30));
   for (const apart of [36, 42, 60, 90]) await send("touchMove", ...two(apart));
   await send("touchEnd");
   await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1.2);
-  await expectNear(page, there);
+  await expectTime(page, failure.elapsed_s);
   await page.close();
 });

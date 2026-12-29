@@ -115,6 +115,12 @@ article, .player, details, #loading {
 .frame { position: relative; cursor: pointer; touch-action: pan-y pinch-zoom; user-select: none }
 .frame svg { width: auto; height: auto; color: var(--muted); overflow: visible; position: relative; z-index: 1 }
 .now { position: absolute; top: 24px; bottom: 24px; left: -1px; width: 2px; background: var(--brand); opacity: .7; pointer-events: none }
+.tip { position: absolute; z-index: 2; top: 24px; bottom: 24px; left: 0; border-left: 1px dashed var(--muted); pointer-events: none }
+.tip span {
+  position: absolute; top: 58px; left: 9px; padding: 6px 10px; white-space: pre; font-size: 13px; line-height: 1.45;
+  background: white; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 4px #0c274e29;
+}
+.tip.late span { left: auto; right: 9px }
 .guide { color: var(--muted); font-size: .85rem; margin: 14px 0 20px; text-align: center; word-break: keep-all }
 #logs { align-items: start; margin-bottom: 28px }
 details { border-radius: 12px }

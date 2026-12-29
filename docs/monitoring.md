@@ -326,7 +326,7 @@ claude --mcp-config web/compare/mcp.json
 
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
-| [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. |
+| [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. Plot의 설명 상자(`Plot.tip`)는 휴대폰에서 앞서 누른 시각이 남아 직접 그렸으므로, 이 점도 비교합니다. |
 | [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
 | [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | 휴대폰 브라우저를 지원하지 않습니다. 관제는 좁은 화면에서도 봐야 합니다. [설정 파일](../config/robo_cleaner.toml)에 쓰는 TOML 문법도 없습니다. | PC 전용 화면에서 두 실행의 설정을 나란히 비교하거나(`createDiffEditor`) JSON을 스키마로 검사하며 고칠 때입니다. 편집기는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)와 둘 중 하나만 씁니다. |
