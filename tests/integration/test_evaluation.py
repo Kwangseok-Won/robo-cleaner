@@ -549,10 +549,11 @@ def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules, linked):
 @pytest.mark.parametrize(
     ("own", "reason"),
     [
-        ("logs/run_201.csv", "writes its own files into logs/"),
-        ("results/runs/../runs/a.csv", "writes its own files into results/runs/"),
-        ("results", "writes its own files into results/runs/"),  # a folder is needed
-        ("./MUJOCO_LOG.TXT", "MuJoCo adds its warnings to this file"),
+        ("logs/run_201.csv", "logs"),
+        ("results/runs/../runs/a.csv", "results/runs"),
+        ("results", "results/runs"),  # a folder is needed there
+        ("./MUJOCO_LOG.TXT", "MUJOCO_LOG.TXT"),
+        ("MUJOCO_LOG.TXT/a.csv", "MUJOCO_LOG.TXT"),  # and a file here
     ],
 )
 def test_a_table_does_not_go_among_the_files_of_the_episodes(
@@ -564,9 +565,21 @@ def test_a_table_does_not_go_among_the_files_of_the_episodes(
     monkeypatch.setattr(run, "main", lambda *args, **options: pytest.fail("It ran"))
     with pytest.raises(SystemExit) as stop:
         table.main()
-    printed = capsys.readouterr().err.replace(os.sep, "/")
-    assert stop.value.code == 2 and reason in printed
+    printed = capsys.readouterr().err
+    assert stop.value.code == 2 and f"every episode writes to {reason}\n" in printed
     assert not list(tmp_path.iterdir())
+
+
+def test_the_way_to_a_table_blocks_no_log(tmp_path, monkeypatch, capsys, modules):
+    """The folders on the way are made, and logs/events.jsonl must not be one."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(table, "report", lambda rows: None)
+    monkeypatch.setattr(table, "evaluate", lambda seed, *_: {"seed": seed} | ROW)
+    way = "logs/events.jsonl/../../table.csv"
+    monkeypatch.setattr(sys, "argv", ["eval30.py", "--seeds", "1", "1", "--out", way])
+    table.main()
+    assert [path.name for path in tmp_path.iterdir()] == ["table.csv"]
 
 
 @pytest.mark.parametrize("fault", ["a folder", "a table", "a link", "its folder"])

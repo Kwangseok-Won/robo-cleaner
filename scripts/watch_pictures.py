@@ -26,7 +26,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from eval30 import taken
+from eval30 import create, place
 
 from robo_cleaner.config import load_config
 from robo_cleaner.run import LOGS, RUNS
@@ -168,7 +168,7 @@ def describe(records, shares):
     return lines
 
 
-def place(names):
+def pixels(names):
     """Where the tiles are in the picture, in pixels."""
     tiles = names.split("-")
     columns = [ord(name[0]) - 65 for name in tiles]
@@ -213,8 +213,10 @@ def main():
         "--out", type=Path, help="new CSV file with the share of each tile"
     )
     args = parser.parse_args()
-    if args.out and (reason := taken(args.out, LOGS, RUNS, args.runs)):
-        parser.error(f"--out: {reason}")
+    try:
+        out = args.out and place(args.out, LOGS, RUNS, args.runs)
+    except ValueError as fault:
+        parser.error(f"--out: {fault}")
     (records, missed), (first, last) = episodes(args.runs), args.usual
     if not 1 <= first <= last <= len(records) or last - first + 1 == len(records):
         parser.error(
@@ -233,10 +235,9 @@ def main():
             " and choose others with --usual"
         )
     lines = describe(records, shares)
-    if args.out:
+    if out:
         try:
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            with args.out.open("x", encoding="utf-8", newline="") as stream:
+            with create(out, numbered=False) as stream:
                 writer = csv.DictWriter(stream, lines[0], lineterminator="\n")
                 writer.writeheader()
                 writer.writerows(lines)
@@ -251,11 +252,11 @@ def main():
     if end["state"] == "BLURRED":
         parser.exit(
             1,
-            f"BLURRED: the last picture at {place(end['pair'])} of {picture}."
+            f"BLURRED: the last picture at {pixels(end['pair'])} of {picture}."
             " Wipe the lens and run the same seed again.\n",
         )
     if end["state"]:
-        print(f"One soft tile in the last picture: {place(end['tile'])} of {picture}")
+        print(f"One soft tile in the last picture: {pixels(end['tile'])} of {picture}")
 
 
 if __name__ == "__main__":
