@@ -26,7 +26,7 @@ def test_strict_seed_before_writing(tmp_path, monkeypatch, seed):
     assert not list(tmp_path.iterdir())
 
 
-def launch(tmp_path, *args):
+def launch(tmp_path, *args, env=None):
     command = shutil.which("robo-cleaner")
     assert command
     return subprocess.run(
@@ -36,7 +36,20 @@ def launch(tmp_path, *args):
         text=True,
         capture_output=True,
         timeout=120,
+        env=env,
     )
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Other systems have a display")
+def test_missing_graphics_is_an_error_and_not_a_verdict(tmp_path):
+    """An installation on a Linux machine without a display, before MUJOCO_GL is set."""
+    screens = ("DISPLAY", "WAYLAND_DISPLAY", "MUJOCO_GL")
+    env = {name: value for name, value in os.environ.items() if name not in screens}
+    result = launch(tmp_path, env=env)
+    assert result.returncode == 2 and not result.stdout
+    assert "Episode error: FatalError: " in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "logs/results.csv").exists()
 
 
 @render

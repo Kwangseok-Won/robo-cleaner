@@ -166,6 +166,9 @@ def cli() -> int:
         )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(2, f"Episode error: {exc}\n")
+    except Exception as exc:  # noqa: BLE001
+        # No graphics, for example. A traceback would end with 1, the code of a verdict.
+        parser.exit(2, f"Episode error: {type(exc).__name__}: {exc}\n")
     print(json.dumps(result, allow_nan=False))
     return 0 if result["outcome"] == "success" else 1
 
