@@ -138,6 +138,15 @@ def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys,
     own = Path("results/runs", latest["episode_id"], "episode.json")
     assert json.loads(own.read_text()) == latest
     assert (latest["status"], latest["stop_reason"]) == ("ERROR", "The disk is full")
+    assert f"\nIts folder: results/runs/{latest['episode_id']}\n" in printed.err
+
+    # The next one does not begin, so it must not point to the folder of another.
+    monkeypatch.setattr(sys, "argv", [*words, "--error", "zer0", "1"])
+    with pytest.raises(SystemExit) as stop:
+        run.cli()
+    printed = capsys.readouterr()
+    assert stop.value.code == 2 and "Unknown error: zer0" in printed.err
+    assert "Its folder" not in printed.err
 
 
 @render

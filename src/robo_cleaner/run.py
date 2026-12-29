@@ -192,11 +192,14 @@ def cli() -> int:
         result = main(
             args.seed, record=args.record, condition=args.condition, error=error
         )
-    except (OSError, RuntimeError, ValueError) as exc:
-        parser.exit(2, f"Episode error: {exc}\n")
     except Exception as exc:  # noqa: BLE001
-        # No graphics, for example. A traceback would end with 1, the code of a verdict.
-        parser.exit(2, f"Episode error: {type(exc).__name__}: {exc}\n")
+        # A traceback would end with 1, the code of a verdict.
+        expected = isinstance(exc, (OSError, RuntimeError, ValueError))
+        kind = "" if expected else f"{type(exc).__name__}: "  # no graphics, for example
+        text = f"Episode error: {kind}{exc}\n"
+        if hasattr(exc, "episode_id"):  # otherwise none began
+            text += f"Its folder: {(RUNS / exc.episode_id).as_posix()}\n"
+        parser.exit(2, text)
     print(json.dumps(result, allow_nan=False))
     return 0 if result["outcome"] == "success" else 1
 
