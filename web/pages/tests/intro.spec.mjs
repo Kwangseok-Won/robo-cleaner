@@ -355,7 +355,7 @@ test("a finger reads the explanations, turns the view and still scrolls the page
 });
 
 test("everything fits on narrow and wide screens", async ({ intro }) => {
-  for (const [width, height] of [[280, 650], [320, 570], [390, 800], [768, 1024], [844, 390], [1024, 700], [1024, 1366]]) {
+  for (const [width, height] of [[280, 650], [320, 570], [390, 800], [701, 700], [720, 700], [768, 1024], [844, 390], [912, 1368], [1024, 700], [1024, 1366]]) {
     await intro.setViewportSize({ width, height });
     await expect.poll(() => intro.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     // The scene and its marks follow when it is drawn in the new size.

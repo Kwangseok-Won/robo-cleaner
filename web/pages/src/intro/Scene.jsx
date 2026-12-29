@@ -309,8 +309,14 @@ function Phone({ on }) {
 
 // The first view. A new scene comes back to it.
 function View({ round, dragged }) {
-  const { camera, gl, invalidate } = useThree();
+  const { camera, gl, invalidate, size: { width, height } } = useThree();
   const orbit = useRef(null);
+  // A tall scene shows as much from side to side as one of 4:5, or marks at the sides are outside.
+  useLayoutEffect(() => {
+    camera.zoom = Math.min(1, width / height / 0.8);
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, width, height]);
   useEffect(() => {
     const controls = (orbit.current = new OrbitControls(camera, gl.domElement));
     controls.enablePan = false;
