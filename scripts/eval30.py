@@ -104,7 +104,9 @@ def records(episode, outcome):
     """What the episode left behind: its record, its events and its results."""
     own = run.RUNS / episode / "episode.json"
     record = json.loads(own.read_text(encoding="utf-8"))
-    return record, own_events(episode, outcome), count_results(episode)
+    # After a stop nobody asks for results, so a damaged file of them does not matter.
+    results = 0 if outcome == "stop" else count_results(episode)
+    return record, own_events(episode, outcome), results
 
 
 def broke_off(verdict, events):
@@ -218,6 +220,18 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
+def taken(path, *folders):
+    """Who else writes to the path of a table, or needs a folder there. Or None."""
+    path = path.resolve()
+    for folder in folders:
+        own = folder.resolve()
+        if path.is_relative_to(own) or own.is_relative_to(path):
+            return f"every episode writes its own files into {folder}/"
+    if path == Path("MUJOCO_LOG.TXT").resolve():
+        return "MuJoCo adds its warnings to this file"
+    return None
+
+
 def create(path, numbered):
     """Open a new file. Older tables and those of other runs are never overwritten.
 
@@ -279,9 +293,8 @@ def main():
             parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
-    for folder in (run.LOGS, run.RUNS):
-        if path.resolve().is_relative_to(folder.resolve()):
-            parser.error(f"--out: every episode writes its own files into {folder}/")
+    if reason := taken(path, run.LOGS, run.RUNS):
+        parser.error(f"--out: {reason}")
     try:  # before the first episode runs
         stream = create(path, numbered=args.out is None)
     except OSError as fault:
