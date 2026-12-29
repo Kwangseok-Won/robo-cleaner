@@ -4,15 +4,23 @@
 import { arrow, autoUpdate, flip, shift, useFloating } from "@floating-ui/react-dom";
 import { useEffect, useId, useRef } from "react";
 
-export function Tip({ name, open, onOpen, children }) {
+export function Tip({ name, open, onOpen, moved, children }) {
   const id = useId();
   const box = useRef(null), point = useRef(null);
-  const { refs, floatingStyles, middlewareData, placement } = useFloating({
+  const { refs, floatingStyles, middlewareData, placement, update } = useFloating({
     open,
     placement: "top",
     middleware: [flip({ padding: 6 }), shift({ padding: 6 }), arrow({ element: point, padding: 14 })],
-    whileElementsMounted: autoUpdate, // also follows the button when the scene moves it
+    whileElementsMounted: autoUpdate,
   });
+
+  // A scene that moves the button calls this right after it, so both are in the same picture.
+  // autoUpdate alone comes some pictures later. That shows where a picture takes long.
+  useEffect(() => {
+    if (!open || !moved) return;
+    moved.current = update;
+    return () => { moved.current = null; };
+  }, [open, update]);
 
   useEffect(() => {
     if (!open) return;

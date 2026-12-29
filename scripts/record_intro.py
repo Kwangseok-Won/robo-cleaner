@@ -9,7 +9,6 @@ Usage (from the repository root):
 
 import json
 from contextlib import chdir
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import cv2
@@ -144,10 +143,12 @@ def move(occupied, expected):
 
     # Samples come with a log. It goes to the current folder and is not wanted here.
     with TemporaryDirectory() as folder, chdir(folder):
-        model, _, _ = bins.run(tower=True, occupied=occupied, sample=sample, log=True)
-        first = Path("logs/events.jsonl").read_text(encoding="utf-8").splitlines()[0]
-    if (chosen := json.loads(first)["bin_id"]) != expected:
-        raise RuntimeError(f"Bin {chosen} instead of {expected}")
+        model, _, result = bins.run(
+            tower=True, occupied=occupied, sample=sample, log=True
+        )
+    # A run without a verdict has no target.
+    if result.get("target") != expected:
+        raise RuntimeError(f"Not a success in bin {expected}: {result}")
     step_s = round(model.opt.timestep * EVERY, 6)
     return {"step_s": step_s, "stages": stages, "joints": joints, "hand": hand}
 

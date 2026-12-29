@@ -1,6 +1,7 @@
 import { Canvas } from "@react-three/fiber";
 import { Component, Suspense, useReducer, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import licence from "../../../../models/robotstudio_so101/LICENSE?raw";
 import { Tip } from "../Tip.jsx";
 import Scene from "./Scene.jsx";
 import scene from "./scene.json";
@@ -26,7 +27,7 @@ function Intro() {
   const [state, act] = useReducer(reduce, undefined, start);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(null);
-  const skip = useRef(null), elements = useRef({});
+  const skip = useRef(null), elements = useRef({}), moved = useRef(null);
   const label = (name) => (element) => { elements.current[name] = element; };
   const busy = Boolean(state.order);
   const next = busy ? state.order.bin : nextBin(state);
@@ -40,7 +41,7 @@ function Intro() {
         <Canvas shadows flat frameloop="demand" dpr={[1, 2]} camera={{ fov: 36, near: 0.1, far: 8, up: [0, 0, 1] }}>
           <Suspense fallback={null}>
             <Scene
-              state={state} act={act} skip={skip} elements={elements}
+              state={state} act={act} skip={skip} elements={elements} moved={moved}
               looking={open === "camera"} onReady={() => setReady(true)}
             />
           </Suspense>
@@ -56,7 +57,7 @@ function Intro() {
             ))}
             {Object.entries(HINTS).map(([key, [name, text]]) => (
               <div key={key} ref={label(key)} style={{ zIndex: open === key ? 2 : 1 }}>
-                <Tip name={name} open={open === key} onOpen={(yes) => setOpen((now) => (yes ? key : now === key ? null : now))}>{text}</Tip>
+                <Tip name={name} open={open === key} moved={moved} onOpen={(yes) => setOpen((now) => (yes ? key : now === key ? null : now))}>{text}</Tip>
               </div>
             ))}
           </div>
@@ -86,6 +87,9 @@ function Intro() {
     </>
   );
 }
+
+// The meshes go wherever these pages go, and so must their licence.
+document.querySelector(".licence pre").textContent = licence;
 
 const sorry = (text) => <p className="wait" role="alert">{text}</p>;
 const drawable = document.createElement("canvas").getContext("webgl2");

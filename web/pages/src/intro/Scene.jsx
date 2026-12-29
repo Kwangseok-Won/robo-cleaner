@@ -104,15 +104,15 @@ function Desk() {
 const FLOOR = Array.from({ length: scene.floor.cells }, (_, row) =>
   Array.from({ length: scene.floor.cells }, (_, x) => (x + scene.floor.cells - 1 - row) % 2).join(""));
 
-function Bin({ number, chosen, onPress }) {
+function Bin({ number, chosen, dragged, onPress }) {
   const { at, parts } = scene.bins[number];
   const canvas = useThree((three) => three.gl.domElement);
   const point = (shape) => () => { canvas.style.cursor = shape; };
   return (
     <RigidBody type="fixed" colliders={false} position={at}>
       <group
-        // A drag that turns the view also ends with a click.
-        onClick={(event) => { event.stopPropagation(); if (event.delta < 5) onPress(number); }}
+        // A drag that turns the view also ends with a click, even where it began.
+        onClick={(event) => { event.stopPropagation(); if (!dragged.current) onPress(number); }}
         onPointerOver={point("pointer")}
         onPointerOut={point("")}
       >
@@ -307,9 +307,9 @@ function Phone({ on }) {
   );
 }
 
-// The first view, farther away on a narrow screen. A new scene comes back to it.
-function View({ round }) {
-  const { camera, gl, invalidate, size: { width, height } } = useThree();
+// The first view. A new scene comes back to it.
+function View({ round, dragged }) {
+  const { camera, gl, invalidate } = useThree();
   const orbit = useRef(null);
   useEffect(() => {
     const controls = (orbit.current = new OrbitControls(camera, gl.domElement));
@@ -322,17 +322,20 @@ function View({ round }) {
     // The browser needs about 15 pixels to tell, so nothing turns before that.
     const canvas = gl.domElement;
     canvas.style.touchAction = "pan-y";
-    let from = null;
+    let from = null, undecided = false;
     const down = ({ isPrimary, pointerType, clientX, clientY }) => {
       if (!isPrimary) return;
-      from = pointerType === "touch" ? [clientX, clientY] : null;
-      controls.rotateSpeed = from ? 0 : 1;
+      from = [clientX, clientY];
+      dragged.current = false;
+      undecided = pointerType === "touch";
+      controls.rotateSpeed = undecided ? 0 : 1;
     };
     const move = ({ isPrimary, clientX, clientY }) => {
       if (!isPrimary || !from) return;
       const [right, below] = [Math.abs(clientX - from[0]), Math.abs(clientY - from[1])];
-      if (Math.max(right, below) < 16) return;
-      from = null;
+      if (Math.max(right, below) > 5) dragged.current = true;
+      if (!undecided || Math.max(right, below) < 16) return;
+      undecided = false;
       if (right > below) controls.rotateSpeed = 1;
     };
     canvas.addEventListener("pointerdown", down);
@@ -343,18 +346,18 @@ function View({ round }) {
       controls.dispose();
     };
   }, [camera, gl]);
-  const far = Math.max(1, 1.05 / (width / height));
   useEffect(() => {
     orbit.current.target.set(0.12, 0.05, 0.67);
-    camera.position.set(0.12 + 1.02 * far, 0.05 - 0.24 * far, 0.67 + 0.7 * far);
+    camera.position.set(1.14, -0.19, 1.37);
     orbit.current.update();
     invalidate();
-  }, [round, far]);
+  }, [round]);
   return null;
 }
 
-// Puts the numbers and explanations of the page above their places in the scene.
-function Labels({ places, elements }) {
+// Puts the numbers and explanations of the page above their places in the scene. Who zooms
+// in leaves some of them outside. Those are hidden, so the keyboard does not go there.
+function Labels({ places, elements, moved }) {
   const { camera, size: { width, height } } = useThree();
   useFrame(() => {
     camera.updateMatrixWorld();
@@ -363,7 +366,9 @@ function Labels({ places, elements }) {
       if (!element) continue;
       spot.fromArray(typeof place === "function" ? place() : place).project(camera);
       element.style.transform = `translate(${(spot.x + 1) * width / 2}px, ${(1 - spot.y) * height / 2}px)`;
+      element.style.visibility = Math.abs(spot.x) > 1 || Math.abs(spot.y) > 1 ? "hidden" : "";
     }
+    moved.current?.(); // the open explanation
   });
   return null;
 }
@@ -373,9 +378,10 @@ function Ready({ onReady }) {
   return null;
 }
 
-export default function Scene({ state, act, skip, looking, elements, onReady }) {
+export default function Scene({ state, act, skip, looking, elements, moved, onReady }) {
   const arm = useMemo(() => buildArm(scene.links), []);
   const bodies = useMemo(() => new Map(), []);
+  const dragged = useRef(false); // the last press on the scene moved, so it is no press on a bin
   const places = useMemo(() => {
     const beside = ([x, y, z], [a, b, c]) => [x + a, y + b, z + c];
     const above = (number, offset) => {
@@ -407,7 +413,7 @@ export default function Scene({ state, act, skip, looking, elements, onReady }) 
         shadow-camera-left={-0.8} shadow-camera-right={0.8} shadow-camera-top={0.8} shadow-camera-bottom={-0.8}
         shadow-camera-near={0.2} shadow-camera-far={3}
       />
-      <View round={state.round} />
+      <View round={state.round} dragged={dragged} />
       <Phone on={state.step === "look" || looking} />
       <Arm arm={arm} />
       <Physics
@@ -416,14 +422,17 @@ export default function Scene({ state, act, skip, looking, elements, onReady }) 
       >
         <Desk />
         {BINS.map((bin) => (
-          <Bin key={bin} number={bin} chosen={bin === chosen} onPress={(number) => act({ type: "toggle", bin: number })} />
+          <Bin
+            key={bin} number={bin} chosen={bin === chosen} dragged={dragged}
+            onPress={(number) => act({ type: "toggle", bin: number })}
+          />
         ))}
         <group key={state.round}>
           {state.boxes.map((box) => <Box key={box.id} box={box} marked={box.id === state.marked} bodies={bodies} />)}
           <Robot arm={arm} bodies={bodies} state={state} act={act} skip={skip} />
         </group>
       </Physics>
-      <Labels places={places} elements={elements} />
+      <Labels places={places} elements={elements} moved={moved} />
       <Ready onReady={onReady} />
     </>
   );

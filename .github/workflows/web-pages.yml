@@ -2,8 +2,10 @@ name: Check web pages
 on:
   pull_request:
     paths:
+      # docker-check.yml compares the stored scene when the code of the experiment changes.
       - web/pages/**
-      - models/**  # the pages show the meshes of the arm
+      - models/**
+      - tests/integration/test_record_intro.py
       - .github/workflows/web-pages.yml
 
 permissions:
@@ -21,6 +23,13 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
+      - name: Install uv and the libraries that draw without a screen
+        run: |
+          pipx install uv==0.13.9
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+      - name: Compare the stored scene with the present model
+        run: MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_record_intro.py
       - name: Build the pages and open them in Chromium
         working-directory: web/pages
         run: |

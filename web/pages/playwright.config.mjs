@@ -1,7 +1,7 @@
 // Build the pages and open them in a real browser, as a visitor gets them.
 import { defineConfig, devices } from "@playwright/test";
 
-const url = "http://127.0.0.1:8766/";
+const url = "http://127.0.0.1:8767/";
 
 export default defineConfig({
   testDir: "tests",
@@ -23,8 +23,8 @@ export default defineConfig({
     { name: "msedge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
   ],
   webServer: {
-    command: "npm run build && npm run preview",
+    // The port is fixed, so the lock of Vite only stops a second run right after the first.
+    command: "npm run build && npm run preview -- --bypass-lock",
     url,
-    reuseExistingServer: !process.env.CI,
   },
 });

@@ -21,7 +21,7 @@ npm run dev --prefix web/pages
 
 브라우저에서 [http://127.0.0.1:8766](http://127.0.0.1:8766)을 엽니다. `Ctrl+C`로 끕니다.
 
-`npm run build --prefix web/pages`는 `web/pages/dist/`에 완성된 화면을 만듭니다. 이 폴더를 정적 파일 서버에 올리면 그대로 열립니다. 파일을 더블 클릭하면 브라우저가 코드를 막아 열리지 않습니다.
+`npm run build --prefix web/pages`는 `web/pages/dist/`에 완성된 화면을 만듭니다. 이 폴더를 정적 파일 서버에 올리면 그대로 열립니다. 파일을 더블 클릭하면 브라우저가 코드를 막아 열리지 않습니다. SO-101 모델의 라이선스 원문은 화면 아래에, npm 패키지의 라이선스는 `licenses.md`에 함께 들어갑니다. `@react-three/fiber`, `@react-three/rapier`와 `@dimforge/rapier3d-compat`은 배포된 패키지에 원문이 없어 이름만 적힙니다. 밖에 공개하기 전에 각 저장소의 원문을 더합니다.
 
 ## 소개 장면
 
@@ -61,18 +61,19 @@ uv run --locked python scripts/record_intro.py
 [Floating UI](https://floating-ui.com/docs/react)는 설명 상자의 자리만 계산합니다. 공식 문서는 자리를 계산하는 `@floating-ui/react-dom`은 계속 관리하고, 여닫는 기능까지 든 `@floating-ui/react`는 관리하지 않는다고 적었습니다. 그래서 앞의 것만 넣고 여닫는 일은 [직접 썼습니다](../web/pages/src/Tip.jsx).
 
 - 상자가 장면 밖으로 나가려 하면 반대쪽으로 뒤집거나 옆으로 밉니다.
-- 점은 장면을 돌리거나 팔이 움직이면 함께 움직입니다. 기본 `autoUpdate`만으로 따라가는지 390px 너비에서 움직이는 내내 재어 확인했습니다. 매 화면마다 다시 계산하는 `animationFrame`은 쓰지 않습니다.
+- 점은 장면을 돌리거나 팔이 움직이면 함께 움직입니다. 장면을 그릴 때마다 점을 옮긴 바로 뒤에 설명의 자리도 다시 구합니다. Floating UI의 `autoUpdate`에만 맡기면 몇 장 늦게 따라와, 초당 4장만 그리는 느린 화면에서 설명이 장면 밖으로 22px까지 나갔습니다.
 - 마우스를 올리거나 키보드로 옮겨 가거나 손가락으로 눌러 엽니다. `Esc`를 누르거나 벗어나면 닫힙니다. 화면 낭독기에는 단추의 설명으로 전달됩니다.
+- 확대해서 장면 밖으로 나간 점은 숨깁니다. 그대로 두면 키보드가 보이지 않는 점으로 옮겨 가고 장면이 밀립니다.
 
 ### 확인한 것
 
-- [브라우저 테스트](../web/pages/tests/intro.spec.mjs) 15건을 완성된 화면에서 돌립니다. [PR에서도 자동으로](../.github/workflows/web-pages.yml) 돌립니다. 첫 줄은 처음 한 번만 필요합니다.
+- [브라우저 테스트](../web/pages/tests/intro.spec.mjs) 17건을 완성된 화면에서 돌립니다. [PR에서도 자동으로](../.github/workflows/web-pages.yml) 돌립니다. 첫 줄은 처음 한 번만 필요합니다.
 
   ```bash
   npm exec --prefix web/pages -- playwright install chromium
   npm run test:browser --prefix web/pages
   ```
 
-- 화면을 51가지로 망가뜨려 모두 걸리는지 확인했습니다. 처음에는 팔을 책상 밑에 두어도 상자가 따라 움직이고 테스트도 통과했습니다. 그 뒤로 집게가 닿은 상자만 옮깁니다.
+- 화면을 53가지로 망가뜨려 모두 걸리는지 확인했습니다. 처음에는 팔을 책상 밑에 두어도 상자가 따라 움직이고 테스트도 통과했습니다. 그 뒤로 집게가 닿은 상자만 옮깁니다.
 - 그래픽 카드가 없는 Linux에서 처음 그리기까지 2초쯤 걸렸습니다. 가만히 있을 때는 그림을 다시 그리지 않습니다.
 - Edge, Safari와 실제 휴대폰에서는 아직 열어 보지 않았습니다.

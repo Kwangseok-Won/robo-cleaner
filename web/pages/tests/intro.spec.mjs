@@ -6,7 +6,7 @@ import { anglesAt, buildArm, lastSecond } from "../src/intro/arm.js";
 const file = new URL("../src/intro/scene.json", import.meta.url);
 const scene = JSON.parse(await readFile(file, "utf8"));
 const wide = { width: 1280, height: 860 };
-const slow = { timeout: 120_000 }; // the move takes 11 seconds, longer where each picture takes one
+const slow = { timeout: 240_000 }; // the move takes 11 seconds, much longer where pictures do
 const soon = { timeout: 6_000 }; // less than the move takes
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -165,14 +165,16 @@ test("a press on a bin in the scene works like its button, and a drag turns the 
   await expect(button(intro, "6번 비우기")).toBeVisible();
   await intro.mouse.click(...middle);
   await expect(button(intro, "6번 채우기")).toBeVisible();
-  for (const far of [20, 90]) { // the first one ends on the same bin
+  for (const way of [[20], [120, 0], [90]]) { // the first ends on the same bin, the second where it began
     await intro.mouse.move(...middle);
     await intro.mouse.down();
-    await intro.mouse.move(middle[0] + far, middle[1], { steps: 6 });
+    for (const far of way) await intro.mouse.move(middle[0] + far, middle[1], { steps: 6 });
     await intro.mouse.up();
+    // A box would change this at once, but only after the click has arrived.
+    await intro.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+    await expect(button(intro, "6번 채우기")).toBeVisible();
   }
   await expect.poll(async () => Math.abs((await number(intro, 6).boundingBox()).x - x)).toBeGreaterThan(20);
-  await expect(button(intro, "6번 채우기")).toBeVisible();
   // The numbers belong to the last picture, not to the one before it: drawing again moves nothing.
   const { x: last } = await number(intro, 6).boundingBox();
   await press(intro, "7번 채우기");
@@ -252,30 +254,63 @@ test("each explanation opens with a mouse and with the keyboard", async ({ intro
   await expect(tip(intro)).toHaveCount(0);
 });
 
-test("an explanation stays beside the gripper and inside a narrow scene while the arm moves", async ({ intro }) => {
+test("the keyboard stays inside the scene after zooming in", async ({ intro }) => {
+  const stage = await intro.locator(".stage").boundingBox();
+  await intro.mouse.move(stage.x + 60, stage.y + 60);
+  for (let i = 0; i < 20; i++) await intro.mouse.wheel(0, -90);
+  await expect(button(intro, "카메라")).toBeHidden();
+  await button(intro, "로봇에게 맡기기").focus();
+  const reached = [];
+  for (let i = 0; i < Object.keys(HINTS).length; i++) {
+    await intro.keyboard.press("Shift+Tab");
+    const { name, inside, scrolled } = await intro.evaluate(() => {
+      const [stage, focus] = [document.querySelector(".stage"), document.activeElement];
+      const [outer, inner] = [stage, focus].map((one) => one.getBoundingClientRect());
+      const [x, y] = [inner.x + inner.width / 2, inner.y + inner.height / 2];
+      return {
+        name: stage.contains(focus) && focus.ariaLabel,
+        inside: x >= outer.left && x <= outer.right && y >= outer.top && y <= outer.bottom,
+        scrolled: stage.scrollTop + stage.scrollLeft,
+      };
+    });
+    if (!name) break;
+    reached.push(name);
+    expect({ name, inside, scrolled }).toEqual({ name, inside: true, scrolled: 0 });
+  }
+  expect(reached.length).toBeGreaterThan(0);
+  expect(reached.length).toBeLessThan(Object.keys(HINTS).length);
+});
+
+test("an explanation stays beside the gripper and inside a narrow scene in every picture of a move", async ({ intro }) => {
   await intro.setViewportSize({ width: 390, height: 860 });
   await button(intro, "로봇에게 맡기기").focus();
   await intro.keyboard.press("Shift+Tab");
   await expect(tip(intro)).toContainText("집게");
-  const read = () => intro.evaluate(() => {
-    const [dot, arrow, text, stage] = [".hint[data-open] button", ".tip i", ".tip", ".stage"].map((one) => document.querySelector(one).getBoundingClientRect());
-    return {
-      x: dot.x,
-      across: Math.abs(arrow.x + arrow.width / 2 - dot.x - dot.width / 2),
-      away: Math.min(Math.abs(arrow.top - dot.bottom), Math.abs(arrow.bottom - dot.top)),
-      out: Math.max(stage.left - text.left, stage.top - text.top, text.right - stage.right, text.bottom - stage.bottom),
+  await intro.evaluate(() => {
+    window.seen = [];
+    const read = () => {
+      const [dot, arrow, text, stage] = [".hint[data-open] button", ".tip i", ".tip", ".stage"].map((one) => document.querySelector(one).getBoundingClientRect());
+      window.seen.push({
+        x: dot.x,
+        across: Math.abs(arrow.x + arrow.width / 2 - dot.x - dot.width / 2),
+        away: Math.min(Math.abs(arrow.top - dot.bottom), Math.abs(arrow.bottom - dot.top)),
+        out: Math.max(stage.left - text.left, stage.top - text.top, text.right - stage.right, text.bottom - stage.bottom),
+      });
+      // A slow computer draws four pictures a second, and the arm goes far between them.
+      const end = performance.now() + 200;
+      while (performance.now() < end);
+      requestAnimationFrame(read);
     };
+    requestAnimationFrame(read);
   });
-  const first = await read();
   await button(intro, "로봇에게 맡기기").dispatchEvent("click");
-  let far = 0;
-  for (const step of ["접근", "집기", "운반", "놓기"]) {
-    await expect(intro.locator("[aria-current=step]")).toHaveText(step, slow);
-    const { x, across, away, out } = await read();
-    far = Math.max(far, Math.abs(x - first.x));
-    expect({ step, across: across < 6, away: away < 12, out: out <= 0 }).toEqual({ step, across: true, away: true, out: true });
-  }
-  expect(far).toBeGreaterThan(25);
+  await expect(said(intro)).toHaveText("6번 수납장에 넣었습니다. 지금 맡기면 8번에 넣습니다.", slow);
+  const seen = await intro.evaluate(() => window.seen);
+  const most = (what) => Math.max(...seen.map((one) => one[what]));
+  expect(most("x") - Math.min(...seen.map(({ x }) => x))).toBeGreaterThan(25);
+  expect(most("across")).toBeLessThan(6);
+  expect(most("away")).toBeLessThan(12);
+  expect(most("out")).toBeLessThanOrEqual(0);
 });
 
 test("a finger reads the explanations, turns the view and still scrolls the page", async ({ browser }) => {
@@ -320,19 +355,17 @@ test("a finger reads the explanations, turns the view and still scrolls the page
 });
 
 test("everything fits on narrow and wide screens", async ({ intro }) => {
-  for (const width of [320, 390, 768, 844, 1024]) {
-    await intro.setViewportSize({ width, height: width === 844 ? 390 : 800 });
+  for (const [width, height] of [[280, 650], [320, 570], [390, 800], [768, 1024], [844, 390], [1024, 700], [1024, 1366]]) {
+    await intro.setViewportSize({ width, height });
     await expect.poll(() => intro.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-    const canvas = await intro.locator("canvas").boundingBox();
-    expect(canvas.width).toBeGreaterThan(width * 0.45);
-    expect(canvas.height).toBeGreaterThan(270);
-    for (const mark of await intro.locator(".number, .hint").all()) {
-      const { x, y, width: wide, height } = await mark.boundingBox();
-      expect(x).toBeGreaterThan(canvas.x);
-      expect(y).toBeGreaterThan(canvas.y);
-      expect(x + wide).toBeLessThan(canvas.x + canvas.width);
-      expect(y + height).toBeLessThan(canvas.y + canvas.height);
-    }
+    // The scene and its marks follow when it is drawn in the new size.
+    await expect.poll(() => intro.evaluate((width) => {
+      const [stage, canvas, ...marks] = [".stage", "canvas", ".number", ".hint"].flatMap(
+        (one) => [...document.querySelectorAll(one)].map((element) => element.getBoundingClientRect()));
+      const space = marks.map(({ left, top, right, bottom }) =>
+        Math.min(left - stage.left, top - stage.top, stage.right - right, stage.bottom - bottom));
+      return { big: canvas.width > 0.45 * width && canvas.height > 270, space: Math.min(...space) > 8 };
+    }, width)).toEqual({ big: true, space: true });
   }
 });
 
@@ -347,4 +380,14 @@ test("the page says why it shows no scene", async ({ browser }) => {
   await other.goto("/");
   await expect(other.getByRole("alert")).toContainText("장면을 불러오지 못했습니다.");
   await other.close();
+});
+
+test("the licences go where the built pages go", async ({ intro, request }) => {
+  await intro.getByText("SO-101 모델의 라이선스").click();
+  const licence = await readFile(new URL("../../../models/robotstudio_so101/LICENSE", import.meta.url), "utf8");
+  expect(await intro.locator(".licence pre").textContent()).toBe(licence);
+  await expect(intro.locator(".licence pre")).toBeVisible();
+  const { dependencies } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const packages = await (await request.get("licenses.md")).text();
+  for (const name of Object.keys(dependencies)) expect(packages).toContain(name);
 });

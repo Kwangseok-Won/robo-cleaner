@@ -2,6 +2,7 @@
 
 import json
 from importlib import import_module
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -32,3 +33,19 @@ def test_the_page_has_the_present_moves(scenes):
         # Another computer may give other last digits. Nobody sees half a degree.
         for part, limit in (("joints", 0.01), ("hand", 0.002)):
             np.testing.assert_allclose(stored[number][part], move[part], atol=limit)
+
+
+@pytest.mark.parametrize(
+    "result", [{"unconfirmed": "judge_unavailable"}, {"target": 7}]
+)
+def test_a_run_that_did_not_end_in_its_bin_is_not_stored(monkeypatch, tmp_path, result):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = import_module("record_intro")
+    stored = tmp_path / "scene.json"
+    stored.write_text("the last good one", encoding="utf-8")
+    model = SimpleNamespace(opt=SimpleNamespace(timestep=0.005))
+    monkeypatch.setattr(script, "OUTPUT", stored)
+    monkeypatch.setattr(script.bins, "run", lambda **_: (model, None, result))
+    with pytest.raises(RuntimeError, match="Not a success in bin 6"):
+        script.main()
+    assert stored.read_text(encoding="utf-8") == "the last good one"
