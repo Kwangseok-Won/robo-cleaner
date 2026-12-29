@@ -14,7 +14,7 @@ import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
-from bin_guard import MotionError, StartError
+from bin_guard import JudgedError, MotionError, StartError
 from bin_motion import body_name, plan, trial
 from bin_record import BinRecord
 from pick_poc import Workspace
@@ -510,8 +510,7 @@ def _execute(
         if trace:
             decision = trace.finish(model, data)
             if decision and decision["outcome"] == "failure":
-                # The motion saw nothing wrong. It still ends like any failed move.
-                raise MotionError(decision["reason"])
+                raise JudgedError(decision["reason"])  # ends like any failed move
             if not decision or decision["outcome"] != "success":
                 reason = decision["reason"] if decision else "judge_unavailable"
                 return model, data, {"unconfirmed": reason}
