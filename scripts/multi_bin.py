@@ -269,8 +269,12 @@ def run(
     change_moves=None,
     record_factory=BinRecord,
     save_artifacts=None,
+    arrange=None,
 ):
-    """Keep output optional, including for callers that expect an exception."""
+    """Keep output optional, including for callers that expect an exception.
+
+    arrange() may move the fixture of the compiled model before the first photograph.
+    """
     record = Episode(out) if out is not None else None
     trace = record_factory(record, sample=sample) if log else None
 
@@ -288,7 +292,16 @@ def run(
 
     try:
         model, data, result = _execute(
-            tag, count, tower, swap, occupied, target, record, trace, change_moves
+            tag,
+            count,
+            tower,
+            swap,
+            occupied,
+            target,
+            record,
+            trace,
+            change_moves,
+            arrange,
         )
     except (ValueError, RuntimeError) as exc:
         publish("STOP", reason=str(exc))
@@ -303,12 +316,25 @@ def run(
     return model, data, result
 
 
-def _execute(tag, count, tower, swap, occupied, target, record, trace, change_moves):
+def _execute(
+    tag,
+    count,
+    tower,
+    swap,
+    occupied,
+    target,
+    record,
+    trace,
+    change_moves,
+    arrange=None,
+):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
     if count not in (2, 3):
         raise ValueError("Use two or three bins")
     ids = BIN_IDS[:count]
     model = build(tag, ids, tower, swap, occupied)
+    if arrange is not None:
+        arrange(model)
     data = start(model)
     with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
         key = (

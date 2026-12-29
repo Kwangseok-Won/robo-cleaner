@@ -5,6 +5,8 @@ import csv
 import json
 import random
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,17 +14,30 @@ from robo_cleaner.config import ROOT
 
 LOGS = Path("logs")
 RUNS = Path("results/runs")
+# The fixed layout of day 11, then the conditions of scripts/bin_layout.py.
+CONDITIONS = ("fixed", "layout", "camera", "warm", "cold", "dim")
 
 
-def _experiment():
+def _load(*names):
     """Load the existing sibling experiments without relying on the caller's cwd."""
     sys.path.insert(0, str(ROOT / "scripts"))
     try:
-        import compare_episodes
-        import multi_bin
+        return [import_module(name) for name in names]
     finally:
         sys.path.pop(0)
-    return multi_bin, compare_episodes
+
+
+def _experiment():
+    return _load("multi_bin", "compare_episodes")
+
+
+def _fixture(seed, condition):
+    """The bins to fill, and a function that moves the fixture or None."""
+    if condition == "fixed":
+        return random.Random(seed).choice([(), (6,), (6, 8)]), None
+    (layouts,) = _load("bin_layout")
+    layout = layouts.draw(seed, condition)
+    return layout.occupied, partial(layouts.arrange, layout=layout)
 
 
 def _publish(seed, trace):
@@ -39,11 +54,13 @@ def _publish(seed, trace):
         ready.replace(LOGS / name)
 
 
-def main(seed: int = 0, *, record: bool = False) -> dict:
+def main(seed: int = 0, *, record: bool = False, condition: str = "fixed") -> dict:
     """Choose the fixture only. All bin decisions come from the current image."""
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
-    occupied = random.Random(seed).choice([(), (6,), (6, 8)])
+    if condition not in CONDITIONS:
+        raise ValueError(f"Expected a condition from {CONDITIONS}")
+    occupied, arrange = _fixture(seed, condition)
     bins, replay = _experiment()
     frames = []
     summary = model = None
@@ -58,7 +75,12 @@ def main(seed: int = 0, *, record: bool = False) -> dict:
         directory = trace.photos.directory
         if record:
             replay.save_frames(directory, model, frames)
-        result = {"seed": seed, "bin_id": trace.bin_id, **trace.result}
+        result = {
+            "seed": seed,
+            "condition": condition,
+            "bin_id": trace.bin_id,
+            **trace.result,
+        }
         (directory / "summary.json").write_text(
             json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
         )
@@ -73,6 +95,7 @@ def main(seed: int = 0, *, record: bool = False) -> dict:
             log=True,
             sample=sample if record else None,
             save_artifacts=save_artifacts,
+            arrange=arrange,
         )
     except bins.MotionError:
         # A failed move can still have an authoritative, logged verdict.
@@ -90,11 +113,17 @@ def cli() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=0, help="Non-negative layout seed")
     parser.add_argument("--record", action="store_true", help="Save model and poses")
+    parser.add_argument(
+        "--condition",
+        choices=CONDITIONS,
+        default="fixed",
+        help="fixed: only the full bins depend on the seed. layout: the places as well",
+    )
     args = parser.parse_args()
     if args.seed < 0:
         parser.error("--seed must be non-negative")
     try:
-        result = main(args.seed, record=args.record)
+        result = main(args.seed, record=args.record, condition=args.condition)
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(2, f"Episode error: {exc}\n")
     print(json.dumps(result, allow_nan=False))
