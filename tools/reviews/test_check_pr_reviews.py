@@ -153,3 +153,39 @@ def test_late_signal_does_not_succeed(monkeypatch):
     monkeypatch.setattr(reviews.time, "sleep", Mock())
     assert reviews.main(["72", "--wait", "2"]) == 3
     assert gh.call_args.kwargs["timeout"] == 1
+
+
+def test_first_page_hits_wait_deadline(monkeypatch, capsys):
+    gh = Mock(side_effect=subprocess.TimeoutExpired("gh", 1))
+    monkeypatch.setattr(subprocess, "check_output", gh)
+    monkeypatch.setattr(reviews.time, "monotonic", Mock(side_effect=[0, 0, 1.01]))
+    assert reviews.main(["72", "--wait", "1"]) == 3
+    assert not capsys.readouterr().out
+
+
+def test_late_thread_during_last_poll_interval(monkeypatch):
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def fetch(*args, **kwargs):
+        sleep(0.5)
+        return page(thread("new")) if now[0] > 35 else page()
+
+    monkeypatch.setattr(subprocess, "check_output", fetch)
+    monkeypatch.setattr(reviews.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(reviews.time, "sleep", sleep)
+    assert reviews.main(["72", "--wait", "60"]) == 1
+    assert 35 < now[0] < 60
+
+
+@pytest.mark.parametrize("reopened,expected", [(True, 2), (False, 0)])
+def test_confirm_clean_paginated_result(monkeypatch, reopened, expected):
+    first = page(thread("x", resolved=True), count=2, more=True)
+    last = page(thread("y", resolved=True), count=2)
+    again = page(thread("x", resolved=not reopened), count=2, more=True)
+    gh = Mock(side_effect=[first, last, again, last])
+    monkeypatch.setattr(subprocess, "check_output", gh)
+    assert reviews.main(["72"]) == expected
+    assert gh.call_count == 4

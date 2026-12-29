@@ -15,7 +15,8 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 ## PR 리뷰 확인과 대응
 
 PR 작업을 시작하거나 재개할 때, push 후, 병합 직전에 [미해결 대화](tools/reviews/check_pr_reviews.py)를 확인합니다.
-GitHub CLI(`gh`)로 로그인한 환경에서 실행합니다. PR 브랜치에 도구가 없으면 최신 `main` 작업본에서 실행합니다.
+GitHub CLI(`gh`)로 로그인한 뒤, 신뢰할 수 있는 최신 `main` 작업본에서 실행합니다.
+리뷰를 조회할 때는 PR 브랜치의 검사기를 실행하지 않습니다. 아직 도구가 없으면 GitHub에서 대화 탭과 변경 파일 탭을 직접 확인합니다.
 
 ```bash
 python -I -S tools/reviews/check_pr_reviews.py 72
@@ -143,7 +144,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 
 ```bash
 uv sync --locked
-uv run --locked pytest -q tests
+uv run --locked pytest -q tests tools/reviews
 uv run --locked ruff check .
 uv run --locked python scripts/check_scene.py
 uv run --locked python scripts/check_reach.py

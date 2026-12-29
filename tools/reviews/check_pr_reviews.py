@@ -87,7 +87,7 @@ def summarize(thread, number):
     }
 
 
-def read_reviews(number, deadline=None):
+def scan(number, deadline):
     args = [
         "gh",
         "api",
@@ -137,36 +137,52 @@ def read_reviews(number, deadline=None):
             raise ValueError
     if len(seen) != total:
         raise ValueError
-    return {
+    report = {
         "number": number,
         "head": head,
         "recent_sources": signals,
         "unresolved": unresolved,
     }
+    return report, seen, cursor is not None
+
+
+def read_reviews(number, deadline):
+    report, ids, paged = scan(number, deadline)
+    if paged and not report["unresolved"]:
+        # A thread may reopen between pages without a push or count change.
+        # A clean result requires two passes over exactly the same resolved IDs.
+        again, current, _ = scan(number, deadline)
+        if current != ids or again["head"] != report["head"] or again["unresolved"]:
+            raise ValueError
+        return again
+    return report
 
 
 def check(number, wait):
     deadline = time.monotonic() + wait if wait else None
-    report = read_reviews(number, deadline)
-    initial = report["head"]
-    while deadline is not None:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return report, 3
-        if report["unresolved"] or report["recent_sources"]:
-            break
-        time.sleep(min(30, wait / 2, remaining))
-        if time.monotonic() >= deadline:
-            return report, 3
+    initial = None
+    while True:
         try:
             report = read_reviews(number, deadline)
         except TIMEOUTS:
-            if time.monotonic() >= deadline:
-                return report, 3
+            if deadline is not None and time.monotonic() >= deadline:
+                return None, 3
             raise
-        if report["head"] != initial:
+        if initial is not None and report["head"] != initial:
             raise ValueError
-    return report, int(bool(report["unresolved"]))
+        if deadline is None:
+            return report, int(bool(report["unresolved"]))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, 3
+        if report["unresolved"] or report["recent_sources"]:
+            return report, int(bool(report["unresolved"]))
+        initial = report["head"]
+        # Leave room for another read even in the last 30 seconds.
+        interval = max(min(2, wait / 2), remaining / 2)
+        time.sleep(min(30, interval, remaining))
+        if time.monotonic() >= deadline:
+            return None, 3
 
 
 def main(argv=None):
@@ -192,6 +208,10 @@ def main(argv=None):
         )
         return 2
 
+    if report is None:
+        print("Wait expired. Recheck before acting.", file=sys.stderr)
+        return status
+
     rows = report["unresolved"]
     if args.json:
         print(json.dumps(report))
@@ -205,8 +225,6 @@ def main(argv=None):
                 f"@{row['author']} [{row['source']}, {state}] "
                 f"{row['path']!r}:{row['line'] or '-'} {row['url']}"
             )
-    if status == 3:
-        print("Wait expired. Recheck before acting.", file=sys.stderr)
     return status
 
 
