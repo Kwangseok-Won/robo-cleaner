@@ -332,7 +332,7 @@ function turnTo(degree) {
 
 let sliding = false; // the arrow keys do not catch: they reach every stop
 slider.addEventListener("pointerdown", () => { sliding = true; });
-for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => setTimeout(() => { sliding = false; })); // Firefox sets the slider once more after pointerup
+slider.addEventListener("keydown", () => { sliding = false; });
 slider.addEventListener("input", () => (sliding ? turnTo(stops[slider.value]) : turned()));
 // In Chrome the first touch sets a slider, also when the finger then scrolls the page. So a finger moves a slider only when it
 // is clear that it wants to. Until then the slider keeps its value and the page hears nothing.
