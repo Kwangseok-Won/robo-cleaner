@@ -74,8 +74,11 @@ def locate(image, destination, tag):
     return spot, yaw, goal
 
 
-def plan(destination, angle, observation, workspace):
-    """Plan from the image, known dimensions and isolated arm kinematics."""
+def plan(destination, angle, observation, workspace, *, offset=None):
+    """Plan from the image, known dimensions and isolated arm kinematics.
+
+    offset: correction of the release bias, for a route measured on its own.
+    """
     spot, yaw, goal = observation
     turn = np.deg2rad(angle)
     jaw = yaw - np.pi / 2
@@ -96,7 +99,7 @@ def plan(destination, angle, observation, workspace):
 
     # Compensation for measured release bias during straight transport.
     if destination != "home" and not angle:
-        goal = goal + TOP["straight_offset_m"]
+        goal = goal + (TOP["straight_offset_m"] if offset is None else offset)
     arm = pick.arm_model(READY)
     high = pick.DESK + TOP["lift_height_m"]
     low = pick.DESK + TASK["grip_height_m"] + stack.HEIGHT

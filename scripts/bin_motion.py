@@ -34,12 +34,10 @@ def _moves(spot, yaw, goal, tower, area):
     if not area.contains([*goal, area.top]):
         raise ValueError("Destination outside workspace")
     if tower:
-        # top_box compensates for drift towards +y on the original -y route.
-        # Keep the x correction only when carrying to the other side.
-        adjusted = goal.copy()
-        if goal[1] > PAN[1]:
-            adjusted[1] -= top_box.TOP["straight_offset_m"][1]
-        return top_box.plan("bin", 0, (spot, yaw, adjusted), area)
+        # The box lags behind the jaws while it is carried, so it lands short.
+        x, along = pick.CONFIG["multi_bin"]["carry_offset_m"]
+        offset = np.array([x, np.copysign(along, goal[1] - PAN[1])])
+        return top_box.plan("bin", 0, (spot, yaw, goal), area, offset=offset)
     heading = np.copysign(np.pi / 2, goal[1] - PAN[1])
     return pick.joint_targets(
         pick.arm_model(pick.READY),
