@@ -367,3 +367,156 @@ def test_write_failure_can_be_retried(kind):
     blocked.rename("original")
     write(record)
     assert len(read()) == 1
+
+
+# Added after breaking the logger one place at a time. The tests above did not
+# notice when these rules of docs/spec/logger.md were gone.
+HEADER = ",".join(COLUMNS) + "\n"
+
+
+def transition(**change):
+    # behavior.md row 6: a complete record, of which each case spoils one part.
+    return (
+        start_event()
+        | {"event": "transition", "row": 6, "next_stage": "RETRY", "target": "box"}
+        | {"bin_id": 8, "capture_seq": 1, "attempt": 1, "reason": "empty_grasp"}
+        | change
+    )
+
+
+# R1: people can read the file as UTF-8, without escapes.
+def test_text_stays_readable():
+    logger_module().write_event(start_event() | {"detail": "상자를 놓침"})
+    assert "상자를 놓침" in EVENTS.read_text(encoding="utf-8")
+
+
+# R1: a last line that was cut or edited by hand does not swallow the next one.
+def test_missing_newline_at_the_end_is_added():
+    EVENTS.parent.mkdir()
+    EVENTS.write_text(json.dumps(start_event()), encoding="utf-8")
+    logger_module().write_event(start_event() | {"seq": 2})
+    assert [event["seq"] for event in read_events()] == [1, 2]
+
+
+# R3: the table has rows 1 to 23, and both ends count.
+@pytest.mark.parametrize("row", [1, 23])
+def test_first_and_last_transition_row(row):
+    logger_module().write_event(transition(row=row))
+    assert [event["row"] for event in read_events()] == [row]
+
+
+# R3: a transition with a part missing cannot be followed.
+@pytest.mark.parametrize(
+    "key", ["row", "next_stage", "capture_seq", "bin_id", "target", "attempt"]
+)
+def test_missing_transition_field(key):
+    event = transition()
+    del event[key]
+    with pytest.raises(ValueError, match=key):
+        logger_module().write_event(event)
+    assert not EVENTS.exists() or read_events() == []
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("attempt", -1), ("capture_seq", 0), ("bin_id", "8"), ("target", "")],
+)
+def test_invalid_transition_field(key, value):
+    with pytest.raises(ValueError, match=key):
+        logger_module().write_event(transition(**{key: value}))
+    assert not EVENTS.exists() or read_events() == []
+
+
+# R3: the case above sends None, which is refused as no text. This one is empty.
+def test_error_with_an_empty_reason():
+    with pytest.raises(ValueError, match="reason"):
+        logger_module().write_event(start_event() | {"event": "error"})
+    assert not EVENTS.exists() or read_events() == []
+
+
+# R3: a value that JSON cannot hold is refused, not turned into something else.
+def test_value_that_is_not_json():
+    with pytest.raises(ValueError, match="JSON"):
+        logger_module().write_event(start_event() | {"photo": Path("top.png")})
+    assert not EVENTS.exists() or read_events() == []
+
+
+# R3, R6: a record is a dictionary, and its ID stays on one line in both files.
+@pytest.mark.parametrize("kind", ["event", "result"])
+def test_record_of_the_wrong_shape(kind):
+    logger = logger_module()
+    write, whole = (
+        (logger.write_event, start_event())
+        if kind == "event"
+        else (logger.write_result, success())
+    )
+    with pytest.raises(ValueError, match="dictionary"):
+        write([whole])
+    for newline in ("\n", "\r"):
+        with pytest.raises(ValueError, match="episode ID"):
+            write(whole | {"episode_id": f"ep{newline}1"})
+    assert not Path("logs").exists()
+
+
+# R6: a carriage return alone breaks a line too.
+def test_carriage_return_in_a_reason():
+    with pytest.raises(ValueError, match="reason"):
+        logger_module().write_result(success() | {"reason": "one\rtwo"})
+    assert not RESULTS.exists() or read_results() == []
+
+
+# R4: a file left empty before its first row still gets one header.
+def test_empty_results_file_gets_its_header():
+    RESULTS.parent.mkdir()
+    RESULTS.touch()
+    logger_module().write_result(success())
+    assert [row["episode_id"] for row in read_results()] == ["ep-1"]
+
+
+# R5: a file that cannot be compared is left as it is.
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("\n", "header"),
+        ("episode_id,outcome\nep-9,success\n", "header"),
+        (HEADER + "ep-9,success,8.3\n", "row"),  # cut short
+        (HEADER + "ep-9,success,8.3,,clear,core,8\n", "row"),  # a value too many
+        (HEADER + 'ep-9,failure,5.35,"lost,clear,core\n', "file"),  # an open quote
+        (HEADER + "ep-1,success,soon,,clear,core\n", "file"),  # not a number
+    ],
+)
+def test_damaged_results_are_not_extended(text, reason):
+    RESULTS.parent.mkdir()
+    RESULTS.write_text(text, encoding="utf-8", newline="")
+    with pytest.raises(ValueError, match=reason):
+        logger_module().write_result(success())
+    assert RESULTS.read_text(encoding="utf-8") == text
+
+
+# R7: what the system wrote before it ran out of room is taken back.
+@pytest.mark.parametrize("kind", ["event", "result"])
+def test_half_written_line_is_taken_back(kind):
+    resource = pytest.importorskip("resource", reason="Needs a limit on file sizes")
+    logger = logger_module()
+    path, write, first, second = (
+        (EVENTS, logger.write_event, start_event(), start_event() | {"seq": 2})
+        if kind == "event"
+        else (
+            RESULTS,
+            logger.write_result,
+            success(),
+            success() | {"episode_id": "ep-2"},
+        )
+    )
+    write(first)
+    before = path.read_bytes()
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (len(before) + 5, limits[1]))
+    try:
+        with pytest.raises(OSError, match="Incomplete write"):
+            write(second)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+    assert path.read_bytes() == before
+    write(second)
+    assert len(path.read_bytes().splitlines()) == len(before.splitlines()) + 1
