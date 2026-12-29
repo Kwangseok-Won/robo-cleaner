@@ -4,6 +4,7 @@ import csv
 import json
 import os
 import sys
+from pathlib import Path
 
 import cv2
 import mujoco as mj
@@ -59,6 +60,11 @@ def store(root, number, image, status="PASS", reason=None, seed=None):
     return folder.name
 
 
+def change(folder, **fields):
+    path = folder / "episode.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | fields))
+
+
 def watch(monkeypatch, capsys, module, *options):
     monkeypatch.setattr(sys, "argv", ["watch_pictures.py", *map(str, options)])
     try:
@@ -73,21 +79,22 @@ def test_a_smudge_is_found_in_its_place_and_from_its_day(
     tmp_path, monkeypatch, capsys, modules
 ):
     errors, module, _ = modules
-    rng = np.random.default_rng(1)
+    rng, runs = np.random.default_rng(1), tmp_path / "runs"
     spoil = errors.prepare(0, "smudge", 1)[1]
-    ids = [store(tmp_path, 0, photograph(rng, "D5"), seed=105)]
-    ids += [store(tmp_path, n, photograph(rng)) for n in range(1, 6)]
-    options = (tmp_path, "--usual", 1, 4, "--out", tmp_path / "out/watch.csv")
+    ids = [store(runs, 0, photograph(rng, "D5"), seed=105)]
+    ids += [store(runs, n, photograph(rng)) for n in range(1, 6)]
+    options = (runs, "--usual", 1, 4)
     code, printed = watch(monkeypatch, capsys, module, *options)
     assert code == 0 and "BLURRED" not in printed.out + printed.err
     assert f"105  {ids[0]}" in printed.out
 
     why = "Missing marker IDs: [8]"
-    ids += [store(tmp_path, n, spoil(photograph(rng)), "STOP", why) for n in (6, 7)]
-    code, printed = watch(monkeypatch, capsys, module, *options)
+    ids += [store(runs, n, spoil(photograph(rng)), "STOP", why) for n in (6, 7)]
+    out = tmp_path / "out/watch.csv"
+    code, printed = watch(monkeypatch, capsys, module, *options, "--out", out)
     assert code == 1 and why in printed.out
     assert "D2-E2 (x 240 to 400, y 80 to 160)" in printed.err
-    with (tmp_path / "out/watch.csv").open(newline="") as stream:
+    with out.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert [row["episode_id"] for row in rows] == ids
     assert [row["state"] for row in rows] == [""] * 6 + ["BLURRED"] * 2
@@ -98,9 +105,56 @@ def test_a_smudge_is_found_in_its_place_and_from_its_day(
     assert rows[1]["D5"] == ""  # it was covered once, so it cannot tell anything
     assert rows[0]["B2"] == ""  # no print there at all
 
-    ids.append(store(tmp_path, 8, photograph(rng)))
+    ids.append(store(runs, 8, photograph(rng)))
     code, _ = watch(monkeypatch, capsys, module, *options)
     assert code == 0  # somebody wiped the lens
+
+
+def test_the_numbers_of_the_table_prove_every_state(modules):
+    """69.8 percent is an alarm and must not look like 70 percent."""
+    _, module, _ = modules
+    record = dict.fromkeys(("episode_id", "seed", "started_at", "status", "reason"), "")
+    values = np.array([[[0.69, 0.698], [1, 1]], [[0.69, 0.6996], [1, 1]]])
+    shares = module.compare(values, np.ones((1, 2, 2)))
+    lines = module.describe([record] * 2, shares)
+    assert [line["state"] for line in lines] == ["BLURRED", "one tile"]
+    assert [line["pair_share"] for line in lines] == ["0.698", "0.700"]
+
+
+@pytest.mark.parametrize(
+    "out", ["logs/results.csv", "results/runs/new.csv", "a photograph", "a table"]
+)
+def test_the_table_replaces_nothing(tmp_path, monkeypatch, capsys, modules, out):
+    """Least of all what the episodes wrote."""
+    _, module, _ = modules
+    monkeypatch.chdir(tmp_path)
+    rng, runs = np.random.default_rng(7), Path("results/runs")
+    ids = [store(runs, number, photograph(rng)) for number in range(5)]
+    older = Path("results/watch.csv")
+    older.write_text("an older table", encoding="utf-8")
+    out = {"a photograph": runs / ids[4] / "top.png", "a table": older}.get(out, out)
+    before = {path: path.read_bytes() for path in Path().rglob("*") if path.is_file()}
+    options = ("--usual", 1, 4, "--out", out)
+    code, printed = watch(monkeypatch, capsys, module, *options)
+    assert code == 2 and "error: --out: " in printed.err and not printed.out
+    after = {path: path.read_bytes() for path in Path().rglob("*") if path.is_file()}
+    assert after == before
+
+
+def test_a_damaged_summary_costs_the_seed_only(tmp_path, monkeypatch, capsys, modules):
+    """The power went off while the last episode wrote it."""
+    errors, module, _ = modules
+    rng = np.random.default_rng(8)
+    spoil = errors.prepare(0, "smudge", 1)[1]
+    for number in range(4):
+        store(tmp_path, number, photograph(rng), seed=number)
+    last = store(tmp_path, 4, spoil(photograph(rng)), seed=4)
+    (tmp_path / last / "summary.json").write_text('{"seed": 4, "bin')
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == 1 and "BLURRED" in printed.err
+    assert f"No seed in {tmp_path / last / 'summary.json'}" in printed.err
+    seeds = [line[23:28].strip() for line in printed.out.splitlines()[1:6]]
+    assert seeds == ["0", "1", "2", "3", "-"]
 
 
 def test_a_covered_print_alone_is_named_and_raises_no_alarm(
@@ -148,18 +202,37 @@ def test_a_damaged_folder_does_not_hide_the_others(
 ):
     _, module, _ = modules
     rng = np.random.default_rng(6)
-    ids = [store(tmp_path, number, photograph(rng)) for number in range(10)]
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(14)]
     (tmp_path / ids[1] / "episode.json").write_text("{")
     (tmp_path / ids[2] / "top.png").unlink()
     (tmp_path / ids[3] / "episode.json").write_text("[]")
     cv2.imwrite(str(tmp_path / ids[4] / "top.png"), np.zeros((240, 320), np.uint8))
-    record = json.loads((tmp_path / ids[5] / "episode.json").read_text())
-    record["photos"]["top"] = None  # nothing is wrong with this one
-    (tmp_path / ids[5] / "episode.json").write_text(json.dumps(record))
+    change(tmp_path / ids[5], status=None)
+    change(tmp_path / ids[6], started_at="2026-01-01T06:00:00")  # in which time zone?
+    change(tmp_path / ids[7], photos={"top": {}})
+    record = tmp_path / ids[8] / "episode.json"
+    record.write_text(record.read_text().replace('"status"', '"state"'))
+    change(tmp_path / ids[9], photos={"top": None})  # nothing is wrong with this one
     code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 3)
-    assert code == 0 and printed.err.count("Left out") == 4
-    assert all(str(tmp_path / ids[number]) in printed.err for number in (1, 2, 3, 4))
+    assert code == 0 and printed.err.count("Left out") == 8
+    assert all(str(tmp_path / ids[number]) in printed.err for number in range(1, 9))
     assert len(printed.out.splitlines()) == 1 + 5
+
+
+@pytest.mark.parametrize(("top", "expected"), [({"path": "gone.png"}, 2), (None, 0)])
+def test_an_older_picture_does_not_speak_for_the_newest_episode(
+    tmp_path, monkeypatch, capsys, modules, top, expected
+):
+    """Its photograph is lost. Without one, the picture before is still the last."""
+    _, module, _ = modules
+    rng = np.random.default_rng(9)
+    ids = [store(tmp_path, number, photograph(rng)) for number in range(6)]
+    change(tmp_path / ids[5], photos={"top": top})
+    newest = (tmp_path / ids[5] / "episode.json").read_text()
+    (tmp_path / "latest.json").write_text(newest)
+    code, printed = watch(monkeypatch, capsys, module, tmp_path, "--usual", 1, 4)
+    assert code == expected and len(printed.out.splitlines()) == 1 + 5
+    assert ("could not be judged" in printed.err) == (expected == 2)
 
 
 @pytest.mark.parametrize("usual", [(0, 2), (2, 1), (1, 3), (1, 12)])

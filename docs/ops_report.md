@@ -53,7 +53,7 @@
 | --- | --- | --- |
 | 안착하거나 맞게 멈춘 횟수 | 12/12 | [사진을 보는 도구](../scripts/watch_pictures.py)의 `status`와 까닭. 멈춘 에피소드는 `logs/results.csv`에 없습니다 |
 | 한 에피소드의 시간 | 모두 8.3초 | `logs/results.csv`의 `elapsed_s` |
-| 집기를 시도한 횟수 | 모두 1회 | `logs/events.jsonl` 마지막 줄의 `attempt` |
+| 집기를 시도한 횟수 | 모두 1회 | `logs/events.jsonl`에서 `episode_id`가 같고 `seq`가 가장 큰 줄의 `attempt` |
 | 가운데에서 벗어난 거리 | 평균 1.1mm, 최대 2.9mm. 기준 5mm | 에피소드 폴더의 `episode.json`에 있는 `max_error_mm` |
 | 낙하, 작업 영역 이탈 | 0회 | `logs/results.csv`의 `reason`과 `safety` |
 | 가장 흐린 이웃 두 칸의 윤곽 세기 | 99–100%. 70% 아래면 알림 | 사진을 보는 도구 |

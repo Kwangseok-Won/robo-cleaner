@@ -60,14 +60,15 @@ def rule(x1, y1, x2, y2, color, dash):
 
 
 def draw_strip(name, episodes, y, step, start=0):
-    """One cell for every episode, with the number of good ones."""
-    parts = [text(MARGIN, y + CELL / 2 + 5, name)]
+    """One cell for every episode, with the number of good ones. None leaves a gap."""
+    parts, done = [text(MARGIN, y + CELL / 2 + 5, name)], [e for e in episodes if e]
     for number, episode in enumerate(episodes, start):
+        if episode is None:
+            continue
         hint = f"{episode['seed']}  {episode['outcome']}  {episode['reason']}"
         x = LEFT + number * step
         parts.append(cell(x, y, step - GAP, CELL, state(episode), hint.strip()))
-    good = sum(episode["all"] == "1" for episode in episodes)
-    score = f"{good}/{len(episodes)}"
+    score = f"{sum(episode['all'] == '1' for episode in done)}/{len(done)}"
     at = {"size": 17, "anchor": "end", "weight": 600}
     return [*parts, text(WIDTH - MARGIN, y + CELL / 2 + 6, score, **at)]
 
@@ -141,6 +142,15 @@ def draw_map(pictures, tiles, worst, words, top):
     return parts, top + 6 * height
 
 
+def repeated(episodes, rows):
+    """The rows in the order of the episodes, None for a layout that is missing."""
+    layouts = [(episode["condition"], episode["seed"]) for episode in episodes]
+    again = {(row["condition"], row["seed"]): row for row in rows}
+    if len(again) < len(rows) or not again.keys() <= set(layouts):
+        raise ValueError("The last table has a layout twice or one of its own")
+    return [again.get(layout) for layout in layouts]
+
+
 def draw(path, folder=None):
     """The words of a JSON file with the tables beside it, or with those of a folder."""
     figure = json.loads(path.read_text(encoding="utf-8"))
@@ -175,9 +185,8 @@ def draw(path, folder=None):
     parts += [*more, rule(x, first - 4, x, y, "#dc3c3d", "5 4")]
     more, y = draw_map(pictures[change:], tiles, worst, words, y + 36)
     parts += more
-    parts += draw_strip(
-        words["again"], read(folder / figure["again"]), y + 22, step, change
-    )
+    again = repeated(episodes[change:], read(folder / figure["again"]))
+    parts += draw_strip(words["again"], again, y + 22, step, change)
     height = round(y + 22 + CELL + 18)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}"'
