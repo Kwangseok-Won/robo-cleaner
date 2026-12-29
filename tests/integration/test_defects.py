@@ -58,7 +58,7 @@ def test_the_seed_that_failed_now_keeps_every_requirement(
     _, table, _ = modules
     monkeypatch.chdir(tmp_path)
     row = table.evaluate(seed, condition)
-    assert row["all"] == 1, row
+    assert (row["outcome"], row["all"]) == ("success", 1), row
 
 
 def test_full_bins_end_in_a_stop_and_not_in_an_error(tmp_path):
