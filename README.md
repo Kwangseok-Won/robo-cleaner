@@ -309,7 +309,7 @@ uv run --locked ruff check .
 | 13일차 | 결함 수정과 v1.0 | [릴리스 노트](docs/release.md) · [고친 결함 다섯 건](docs/fixes.md) · 같은 시드와 새 시드에서 각 30/30 · [에피소드별 결과](docs/demo/day13/) |
 | 14일차 | 인수 테스트와 파일럿 제안 | [사용자가 하는 일로 본 결과](docs/uat.md) · [오차를 넣어 본 결과와 파일럿 제안](docs/pilot.md) · 사진 잡음과 두 배 무거운 상자에는 30/30, 서보가 실물만큼 무르면 하나도 옮기지 못함 |
 | 15일차 | 설치 안내와 운영 절차 | [처음 한 번](#처음-한-번) · [매일 돌리는 순서와 증상별 대응](docs/runbook.md) · [배포 묶음](docs/register.md#배포-묶음) |
-| 16일차 | 7일 운영과 최종 정리 | [운영 리포트](docs/ops_report.md) · [최종 정리](docs/final.md) · 5일째 가정한 렌즈의 지문을 기록만으로 찾음 |
+| 16일차 | 7일 운영과 최종 정리 | [운영 리포트](docs/ops_report.md) · [최종 정리](docs/final.md) · 렌즈에 지문이 묻었다고 가정하고 기록으로 원인을 찾음 |
 | 작업 환경 | AM7T-106MP · 1,000 × 600 × 720mm | [평면도](docs/img/am7_layout.svg) · [크기 변경](docs/scene.md#공통-탁자) · [경계 테스트](tests/integration/test_table_workspace.py) |
 | 빈 수납장 선택 | 두 개와 세 개, 번호 지정과 자동 선택 | [실험](docs/multi_bin.md) · [테스트](docs/tests.md#빈-수납장-선택) |
 | 탑 실험 | 돌리기, 높이, 회피, 다리 놓기 | [난이도](docs/roadmap.md#탑-실험-난이도) · [결과](docs/tests.md#탑-실험) |
