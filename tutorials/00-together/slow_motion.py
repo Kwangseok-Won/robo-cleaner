@@ -64,16 +64,16 @@ try:
     gazebo.clear()
     while len(gazebo) == 0:
         rclpy.spin_once(node)
-    del mujoco[:-1]
+        del mujoco[:-1]
     # That is 1 s, or longer on a slow computer. But never push for more than 5 s,
     # and only while both simulators listen.
     latest = time.monotonic() + 5
     while len(mujoco) <= 50 or len(gazebo) <= 50:
-        command_publisher.publish(command)
-        rclpy.spin_once(node, timeout_sec=0.1)
         ended = command_publisher.get_subscription_count() < 2
         if ended or time.monotonic() > latest:
             raise SystemExit("a simulator has ended or is far behind, start all again")
+        command_publisher.publish(command)
+        rclpy.spin_once(node, timeout_sec=0.1)
     if not complete(mujoco) or not complete(gazebo):
         raise SystemExit("a state is missing or came twice, start all again")
 
