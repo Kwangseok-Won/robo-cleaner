@@ -455,7 +455,10 @@ def test_only_the_own_empty_table_is_removed(tmp_path, monkeypatch, modules):
     path = Path("results/eval/layout_100_129.csv")
 
     def swapped(*args):
-        path.rename("moved.csv")
+        try:
+            path.rename("moved.csv")
+        except PermissionError:
+            pytest.skip("An open file cannot be moved here")
         path.write_text("", encoding="utf-8")
         raise OSError("No renderer")
 
@@ -464,6 +467,26 @@ def test_only_the_own_empty_table_is_removed(tmp_path, monkeypatch, modules):
     with pytest.raises(OSError, match="No renderer"):
         table.main()
     assert path.exists() and Path("moved.csv").exists()
+
+
+def test_an_empty_table_in_use_does_not_hide_the_first_error(
+    tmp_path, monkeypatch, modules
+):
+    """Windows does not remove a file that another program reads."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+
+    def no_renderer(*args):
+        raise OSError("No renderer")
+
+    def in_use(self, **options):
+        raise PermissionError(13, "Another program reads it", str(self))
+
+    monkeypatch.setattr(table, "evaluate", no_renderer)
+    monkeypatch.setattr(Path, "unlink", in_use)
+    monkeypatch.setattr(sys, "argv", ["eval30.py"])
+    with pytest.raises(OSError, match="No renderer"):
+        table.main()
 
 
 def test_no_table_is_ever_overwritten(tmp_path, monkeypatch, modules):
