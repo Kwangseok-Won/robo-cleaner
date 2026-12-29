@@ -57,25 +57,28 @@ export function makeChart(parent, success, failure, end, stageName, jump) {
   draw(); // an error here ends in the refusal of the page
   new ResizeObserver(draw).observe(frame);
 
-  // Press or drag anywhere to go to that time, as with the slider. A finger may only want
-  // to scroll the page, so it has to tap or to go sideways first.
+  // Press or drag anywhere to go to the nearest sample, the one that the tip tells.
   function seek(event) {
     const x = event.clientX - frame.getBoundingClientRect().left - GUTTER;
-    jump(Math.max(0, Math.min(end, x / (width - 2 * GUTTER) * end)));
+    const off = ({ t }) => Math.abs(t - x / (width - 2 * GUTTER) * end);
+    jump(success.frames.reduce((best, next) => off(next) < off(best) ? next : best).t);
   }
-  let finger = null; // where it came down, until it goes sideways
+  // One finger may only want to scroll the page, so it has to tap or to go more sideways than
+  // up or down. Two fingers zoom the page.
+  let press = null, dragging = false;
   frame.addEventListener("pointerdown", event => {
     if (event.button) return;
     event.stopPropagation(); // or Plot pins its tip
     frame.setPointerCapture(event.pointerId);
-    finger = event.pointerType === "touch" ? event.clientX : null;
-    if (finger === null) seek(event);
+    press = event.isPrimary ? event : null;
+    dragging = event.pointerType !== "touch";
+    if (dragging) seek(event);
   }, true);
   frame.addEventListener("pointermove", event => {
-    if (!frame.hasPointerCapture(event.pointerId)) return;
-    if (finger !== null && Math.abs(event.clientX - finger) < 10) return;
-    finger = null;
-    seek(event);
+    if (event.pointerId !== press?.pointerId || !frame.hasPointerCapture(event.pointerId)) return;
+    const [right, down] = ["clientX", "clientY"].map(side => Math.abs(event[side] - press[side]));
+    dragging ||= right >= 10 && right > down;
+    if (dragging) seek(event);
   });
   frame.addEventListener("click", seek);
   return show;

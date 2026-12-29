@@ -121,28 +121,33 @@ test("a press or a drag on the chart stops the replay at that time", async ({ st
   await near(end);
 });
 
-test("pointing at a time tells both episodes there", async ({ viewer }) => {
-  const { x } = await places(viewer), { y, height: tall } = await chart(viewer).boundingBox();
+test("pointing at a time tells both episodes there, and a press goes to that very sample", async ({ viewer }) => {
+  const { x, time } = await places(viewer), { y, height: tall } = await chart(viewer).boundingBox();
   const lines = async () => (await viewer.locator('#chart [aria-label="tip"] tspan').allTextContents())
     .map(line => line.replaceAll("\u200b", "")); // Plot puts an empty character before each line
   const told = frame => frame ? `${height(frame).toFixed(1)} mm · 턱 ${frame.jaws}개` : "이미 끝남";
-  for (const time of [5, 6.7]) {
-    await viewer.mouse.move(x(time), y + tall / 3);
-    await expect.poll(async () => Math.abs(parseFloat((await lines())[0]) - time)).toBeLessThan(0.01);
+  // A mouse stops on whole pixels, and hardly any of them is the exact time of a sample.
+  const pixels = [-2, -1, 0, 1, 2].flatMap(k => [5, failure.elapsed_s, 6.7].map(at => Math.round(x(at)) + k));
+  for (const pixel of pixels) {
+    await viewer.mouse.move(pixel, y + tall / 3);
+    await expect.poll(async () => Math.abs(parseFloat((await lines())[0]) - time(pixel))).toBeLessThan(0.01);
     const said = await lines();
     const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0]));
     expect(said).toEqual([
       `${seconds(success.frames[i].t)}초 · ${stages[success.frames[i].stage]}`,
       "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
+    await viewer.mouse.click(pixel, y + tall / 3);
+    await expectTime(viewer, success.frames[i].t);
   }
 });
 
-test("a finger scrolls the page over the chart, and a tap or a sideways drag moves the time", async ({ browser }) => {
+test("fingers scroll and zoom the page over the chart, and a tap or a sideways drag moves the time", async ({ browser }) => {
   const page = await browser.newPage(devices["Pixel 7"]);
   await page.goto("/");
   await expect(slider(page)).toBeVisible(slow);
   await press(page, "처음으로");
-  await chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
+  const center = () => chart(page).evaluate(element => element.scrollIntoView({ block: "center" }));
+  await center();
   const top = () => page.evaluate(() => scrollY), before = await top();
   const middle = async () => {
     const { x, y, width, height: tall } = await chart(page).boundingBox();
@@ -150,21 +155,30 @@ test("a finger scrolls the page over the chart, and a tap or a sideways drag mov
   };
   const cdp = await page.context().newCDPSession(page);
   const send = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-  async function swipe(right, down) {
+  async function swipe(...path) {
     const { x, y } = await middle();
     await send("touchStart", { x, y });
-    for (let k = 1; k <= 10; k++) await send("touchMove", { x: x + right * k / 10, y: y + down * k / 10 });
+    for (const [right, down] of path) await send("touchMove", { x: x + right, y: y + down });
     await send("touchEnd");
-    return (await places(page)).time(x + right);
+    return (await places(page)).time(x + path.at(-1)[0]);
   }
-  await swipe(0, 120);
+  await swipe([6, 13], [12, 26], [16, 52], [22, 138]); // a thumb never goes straight down
   await expect.poll(top).toBeLessThan(before - 50);
   let last;
   await expect.poll(async () => last === (last = await top())).toBe(true); // a tap only stops a page that still glides
   await expectTime(page, 0);
+  await center();
   const { x, y } = await middle();
   await page.touchscreen.tap(x, y);
   await expectNear(page, (await places(page)).time(x));
-  await expectNear(page, await swipe(80, 0));
+  const there = await swipe([14, 6], [40, 10], [80, 12]);
+  await expectNear(page, there);
+  const two = apart => [{ x: x - apart, y, id: 1 }, { x: x + apart, y, id: 2 }];
+  await send("touchStart", two(30)[0]);
+  await send("touchStart", ...two(30));
+  for (const apart of [36, 42, 60, 90]) await send("touchMove", ...two(apart));
+  await send("touchEnd");
+  await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeGreaterThan(1.2);
+  await expectNear(page, there);
   await page.close();
 });

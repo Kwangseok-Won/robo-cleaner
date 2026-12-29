@@ -112,7 +112,7 @@ article, .player, details, #loading {
 .key { color: var(--muted); display: inline-flex; align-items: center; gap: 7px }
 .key::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--accent) }
 .key.failure::before { height: 7px; opacity: .5 }
-.frame { position: relative; cursor: pointer; touch-action: pan-y; user-select: none }
+.frame { position: relative; cursor: pointer; touch-action: pan-y pinch-zoom; user-select: none }
 .frame svg { width: auto; height: auto; color: var(--muted); overflow: visible; position: relative; z-index: 1 }
 .now { position: absolute; top: 24px; bottom: 24px; left: -1px; width: 2px; background: var(--brand); opacity: .7; pointer-events: none }
 .guide { color: var(--muted); font-size: .85rem; margin: 14px 0 20px; text-align: center; word-break: keep-all }
