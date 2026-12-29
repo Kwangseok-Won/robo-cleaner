@@ -17,11 +17,12 @@ import json
 import re
 import subprocess
 from collections import defaultdict
+from itertools import takewhile
 from pathlib import Path
 
+import bin_errors
 import bin_layout
 import numpy as np
-from bin_errors import ERRORS
 
 from robo_cleaner import run
 from robo_cleaner.config import ROOT, load_config
@@ -76,12 +77,21 @@ def latest():
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def last_event(episode):
+def own_events(episode):
+    """The events of the episode that ended last, in their order."""
     lines = (run.LOGS / "events.jsonl").read_text(encoding="utf-8").splitlines()
-    event = json.loads(lines[-1])
-    if event["episode_id"] != episode:
+    events = map(json.loads, reversed(lines))
+    own = list(takewhile(lambda event: event["episode_id"] == episode, events))
+    if not own:
         raise RuntimeError(f"No last event for episode {episode}")
-    return event
+    return own[::-1]
+
+
+def broke_off(verdict, events):
+    """The stage in which the episode ended early. Empty after a success."""
+    if verdict["outcome"] == "success":
+        return ""
+    return [event["stage"] for event in events if event["stage"] != "FINISH"][-1]
 
 
 def count_results(episode):
@@ -125,8 +135,8 @@ def evaluate(seed, condition, error=None):
         verdict = broken | {"bin_id": None, "elapsed_s": ""}
     record = latest()
     episode = record["episode_id"]
-    event = last_event(episode)
-    passed = check(verdict, event, count_results(episode), goals)
+    events = own_events(episode)
+    passed = check(verdict, events[-1], count_results(episode), goals)
     measured = record["result"] or {}
     return {
         "seed": seed,
@@ -139,8 +149,9 @@ def evaluate(seed, condition, error=None):
         "bin": verdict["bin_id"] or "",
         "outcome": verdict["outcome"],
         "reason": verdict["reason"],
+        "stage": broke_off(verdict, events),
         "elapsed_s": verdict["elapsed_s"],
-        "attempts": event["attempt"],
+        "attempts": events[-1]["attempt"],
         "center_error_mm": measured.get("max_error_mm", ""),
         "wall_gap_mm": measured.get("min_gap_mm", ""),
         "lower_box_shift_mm": measured.get("support_shift_mm", ""),
@@ -179,6 +190,17 @@ def report(rows):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
 
 
+def save(path, rows):
+    """After every episode, because a long evaluation may be interrupted.
+
+    An older table stays until the first episode has ended.
+    """
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -189,32 +211,33 @@ def main():
         "--error",
         nargs=2,
         metavar=("NAME", "SIZE"),
-        help="; ".join(f"{name}: {size}" for name, size in ERRORS.items()),
+        help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
     )
     parser.add_argument("--out", type=Path, help="CSV file, default results/eval/")
     args = parser.parse_args()
     first, last = args.seeds
     if not 0 <= first <= last:
         parser.error("--seeds needs two numbers, the smaller one first")
-    error = args.error and (args.error[0], float(args.error[1]))
+    error = None
+    if args.error:
+        try:
+            error = args.error[0], float(args.error[1])
+            bin_errors.check(*error)
+        except ValueError as fault:
+            parser.error(f"--error: {fault}")
     name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
     path = args.out or Path(f"results/eval/{name}.csv")
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
-    with path.open("w", encoding="utf-8", newline="") as stream:
-        for seed in range(first, last + 1):
-            row = evaluate(seed, args.condition, error)
-            if not rows:
-                writer = csv.DictWriter(stream, row, lineterminator="\n")
-                writer.writeheader()
-            writer.writerow(row)
-            stream.flush()  # a long evaluation may be interrupted
-            rows.append(row)
-            print(
-                f"seed {seed}  bin {row['bin'] or '-'}  {row['outcome']:8}"
-                f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
-                flush=True,
-            )
+    for seed in range(first, last + 1):
+        rows.append(evaluate(seed, args.condition, error))
+        save(path, rows)
+        row = rows[-1]
+        print(
+            f"seed {seed}  bin {row['bin'] or '-'}  {row['outcome']:8}"
+            f" {row['elapsed_s'] or 0:5.1f} s  {row['reason']}",
+            flush=True,
+        )
     report(rows)
     print(f"Wrote {path}")
 

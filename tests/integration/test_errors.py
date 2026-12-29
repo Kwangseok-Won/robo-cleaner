@@ -2,14 +2,16 @@
 
 import os
 import sys
+from pathlib import Path
 
+import mujoco as mj
 import numpy as np
 import pytest
 
 from robo_cleaner import run
 from robo_cleaner.config import ROOT
 
-NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn")
+NAMES = ("noise", "lens", "zero", "base", "soft", "mass", "worn", "low")
 render = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
@@ -54,6 +56,7 @@ def disturbed(errors, name, size, seed=5):
         "geom_friction",
         "body_mass",
         "body_inertia",
+        "body_pos",
     )
     before = {field: getattr(model, field).copy() for field in fields}
     errors.prepare(seed, name, size)[0](model)
@@ -87,6 +90,38 @@ def test_a_misplaced_arm_shifts_all_desk_markers_together(modules):
     assert {model.geom(g).name for g in moved} == {f"marker_{n}" for n in tags}
     np.testing.assert_allclose(np.linalg.norm(shift[moved], axis=1), 0.003)
     assert np.ptp(shift[moved], axis=0).max() < 1e-12
+
+
+def test_an_arm_that_sits_too_low_only_lowers_its_base(modules):
+    errors, _ = modules
+    model, before, changed = disturbed(errors, "low", 0.002)
+    assert changed == {"body_pos"}
+    shift = model.body_pos - before["body_pos"]
+    (moved,) = np.flatnonzero(shift.any(axis=1))
+    assert model.body(moved).name == "base"
+    np.testing.assert_allclose(shift[moved], [0, 0, -0.002])
+
+
+def test_a_heavier_box_is_the_same_as_one_built_that_heavy(modules, monkeypatch):
+    """MuJoCo derives how hard a contact pushes back from the mass it compiles."""
+    errors, _ = modules
+    bins = errors.bins
+    model, _, changed = disturbed(errors, "mass", 1.0)
+    assert changed == {"body_mass", "body_inertia"}
+    build = mj.MjSpec.compile
+
+    def heavier(spec):
+        spec.geom("box").mass *= 2
+        return build(spec)
+
+    monkeypatch.setattr(mj.MjSpec, "compile", heavier)
+    expected = bins.build("apriltag", bins.BIN_IDS, True, False)
+    for name in dir(expected):
+        value = getattr(expected, name)
+        if isinstance(value, np.ndarray) and value.dtype.kind in "fiu":
+            np.testing.assert_allclose(
+                getattr(model, name), value, rtol=1e-12, err_msg=name
+            )
 
 
 @pytest.mark.parametrize(
@@ -123,9 +158,38 @@ def test_noise_and_lens_spoil_only_the_photograph(modules):
     assert errors.prepare(5, "zero", 1)[1] is None
 
 
-@pytest.mark.parametrize("error", [("magic", 1.0), ("zero", -1.0), ("zero", np.inf)])
-def test_an_unknown_error_is_refused_before_writing(tmp_path, monkeypatch, error):
+WRONG = [
+    (("magic", "1"), "Unknown error: magic"),
+    (("zero", "-1"), "Size of zero is not 0 or more: -1"),
+    (("zero", "inf"), "Size of zero is not 0 or more: inf"),
+    (("zero", "nan"), "Size of zero is not 0 or more: nan"),
+    (("lens", "1.2"), "Size of lens is not from 0 to 1: 1.2"),
+    (("soft", "1.2"), "Size of soft is not from 0 to 1: 1.2"),
+    (("worn", "1.2"), "Size of worn is not from 0 to 1: 1.2"),
+]
+
+
+@pytest.mark.parametrize(("error", "reason"), WRONG)
+def test_a_wrong_error_is_refused_before_writing(tmp_path, monkeypatch, error, reason):
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(ValueError, match="Unknown error"):
-        run.main(0, error=error)
+    with pytest.raises(ValueError, match=reason):
+        run.main(0, error=(error[0], float(error[1])))
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"), [*WRONG, (("zero", "much"), "could not convert")]
+)
+def test_a_wrong_error_leaves_an_older_table_alone(
+    modules, tmp_path, monkeypatch, capsys, error, reason
+):
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    Path("older.csv").write_text("the only copy", encoding="utf-8")
+    words = ["eval30.py", "--out", "older.csv", "--error", *error]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        table.main()
+    assert stop.value.code == 2 and reason in capsys.readouterr().err
+    assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
+    assert len(list(tmp_path.iterdir())) == 1
