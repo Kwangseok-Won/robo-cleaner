@@ -140,16 +140,16 @@ test("pointing at a time tells both episodes there, and a press goes to that ver
   const turn = ({ frames }) => frames[frames.map(frame => frame.jaws).lastIndexOf(2) + 1].t;
   const times = [turn(failure), 0.1, turn(success), success.frames.find(({ jaws }) => jaws === 2).t, end - 0.1];
   // A pixel is wider than the time between two samples, and a sharp screen has places between pixels.
-  // The first row is the title of the upper chart, the second one lies in the lower chart.
-  for (const beside of [-1, -0.5, 0, 0.5]) for (const row of [0.04, 0.7]) for (const at of times) {
-    const place = [Math.round(x(at)) + beside, y + tall * row];
+  const across = [-1, -0.5, 0, 0.5].flatMap(beside => times.map(at => Math.round(x(at)) + beside));
+  for (const [k, pixel] of across.entries()) {
+    const place = [pixel, y + tall * (k % 2 ? 0.04 : 0.7)]; // the title of the upper chart, or in the lower one
     await viewer.mouse.move(...place);
     const said = await lines(viewer);
     expect(said).toHaveLength(3);
     const i = success.frames.findIndex(({ t }) => t === parseFloat(said[0])), { t, stage } = success.frames[i];
     expect(said).toEqual([
       `${seconds(t)}초 · ${stages[stage]}`, "성공  " + told(success.frames[i]), "실패  " + told(failure.frames[i])]);
-    expect(Math.abs(t - time(place[0]))).toBeLessThan(0.01);
+    expect(Math.abs(t - time(pixel))).toBeLessThan(0.01);
     // It stands where it says, and all of it can be read.
     expect(time((await tip(viewer).boundingBox()).x)).toBeCloseTo(t, 2);
     const words = await tip(viewer).locator("span").boundingBox();

@@ -9,7 +9,9 @@ export default defineConfig({
   timeout: 300_000, // reading and drawing the model without a graphics card is slow
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
-  // Once the page is open, a button that is missing should fail long before that.
+  // Once the page is open, a button that is missing or a wrong value should fail long before
+  // that. Without a graphics card, reading the page once can take more than the usual 5 seconds.
+  expect: { timeout: 30_000 },
   use: { baseURL: url, screenshot: "only-on-failure", actionTimeout: 30_000 },
   projects: [
     {
