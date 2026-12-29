@@ -358,6 +358,30 @@ def test_the_table_names_the_stage_in_which_only_the_judge_saw_a_fault(
     assert kept == {"R-02", "R-03", "R-05", "R-06"} - {broken}
 
 
+@render
+@pytest.mark.parametrize(
+    ("seed", "error", "limit", "stage"),
+    [
+        pytest.param(200, None, 6.0, "carry", id="timeout"),
+        pytest.param(204, ("height", 0.004), None, "carry", id="lost grip"),
+        pytest.param(229, ("zero", 0.5), None, "settle", id="off centre"),
+    ],
+)
+def test_the_log_names_the_stage_of_every_failure(
+    tmp_path, monkeypatch, modules, seed, error, limit, stage
+):
+    """The operator looks at one place, whoever saw the fault first."""
+    _, table = modules
+    monkeypatch.chdir(tmp_path)
+    if limit:  # the arm stops at the limit, so no sample is later than that
+        bins, _ = run._experiment()
+        monkeypatch.setitem(bins.pick.CONFIG, "episode_limit_s", limit)
+    row = table.evaluate(seed, "layout", error)
+    last = json.loads(Path("logs/events.jsonl").read_text().splitlines()[-1])
+    assert (row["outcome"], last["event"]) == ("failure", "judged")
+    assert last["fault_stage"] == row["stage"] == stage
+
+
 def test_a_run_that_never_began_is_not_a_result(tmp_path, monkeypatch, modules):
     _, table = modules
     monkeypatch.chdir(tmp_path)
