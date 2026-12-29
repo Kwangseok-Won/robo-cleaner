@@ -60,10 +60,13 @@ class Replay(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     for file in FILES.values():
         if not file.is_file():
-            raise SystemExit(
-                f"Missing {file}. Run scripts/compare_episodes.py and "
-                "npm ci --prefix web/compare --ignore-scripts first."
+            # Name only what is needed. Running the episodes again gives them new IDs.
+            command = (
+                "uv run --locked python scripts/compare_episodes.py"
+                if file.parent == DATA
+                else "npm ci --prefix web/compare --ignore-scripts"
             )
+            raise SystemExit(f"Missing {file}. Run {command} first.")
     with ThreadingHTTPServer(("127.0.0.1", 8765), Replay) as server:
         print("Open http://127.0.0.1:8765/ (Ctrl+C to stop)", flush=True)
         with contextlib.suppress(KeyboardInterrupt):

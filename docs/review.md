@@ -32,7 +32,7 @@ uv run --locked python scripts/compare_episodes.py
 
 6번에만 상자를 두고 두 번 실행합니다. 두 번 모두 사진에서 7·8번이 빈 것을 확인하고 8번을 고릅니다. 첫 번째는 8번에 안착합니다. 두 번째는 운반 중 일부러 집게를 일찍 열어 실패를 재현합니다. 터미널에서 `PASS T-07`과 함께 `logs/results.csv`의 행 수가 두 개 늘었는지 봅니다. 서로 다른 ID로 `success`와 `failure`가 한 행씩 남고, 실패 사유는 `Lost grip at carry`입니다.
 
-**웹에서 보려면** Node.js와 npm이 설치된 호스트에서 다음을 실행합니다. 첫 줄은 처음 한 번과 패키지가 바뀐 뒤에 필요합니다. 서버가 `Missing`으로 시작하는 문장을 내고 끝나면 첫 줄부터 다시 실행합니다.
+**웹에서 보려면** Node.js와 npm이 설치된 호스트에서 다음을 실행합니다. 첫 줄은 처음 한 번과 패키지가 바뀐 뒤에 필요합니다. 서버가 `Missing`으로 시작하는 문장을 내고 끝나면 그 문장에 적힌 명령을 실행합니다. 비교 기록이 없으면 위의 `compare_episodes.py`, 패키지가 없으면 `npm ci`입니다.
 
 ```bash
 npm ci --prefix web/compare --ignore-scripts
