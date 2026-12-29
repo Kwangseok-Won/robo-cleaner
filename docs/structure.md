@@ -49,7 +49,7 @@
 | 숫자: 회전축 위치와 반경 제한, 제어 주기, 상태별 시간, 촬영 크기, 배치 범위, 블록과 수납장의 크기, 인식용 책상 윗면의 월드 좌표 z, 마커 카드의 크기, 시작 자세의 관절각, 판정 기준 | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml) | 있음 |
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
 | 공통 실행기 | [`src/run.py`](../src/run.py) → [`robo_cleaner/run.py`](../src/robo_cleaner/run.py) | [시드로 수납 실행](integration.md#시드로-한-에피소드-실행하기) · [통합 결과](tests.md#실행기와-코어-통합-결과) |
-| [30회 평가](eval.md) | [eval30.py](../scripts/eval30.py), [bin_layout.py](../scripts/bin_layout.py), [draw_eval.py](../scripts/draw_eval.py), [결과](demo/day12/) | 있음. 시드로 배치를 정해 실행기를 30번 돌리고 요구사항마다 셈. 배치 코드는 시험에만 쓰고 제어에 넘기지 않음 |
+| [30회 평가](eval.md) | [eval30.py](../scripts/eval30.py), [bin_layout.py](../scripts/bin_layout.py), [draw_eval.py](../scripts/draw_eval.py), [결과](demo/day12/) | 있음. 시드로 배치를 정해 실행기를 30번 실행하고 요구사항마다 셈. 배치 코드는 테스트에만 쓰고 제어에 넘기지 않음 |
 | 11일차 한 에피소드 | [기존 비교 실험](../scripts/compare_episodes.py), [영상과 기록](demo/day11/) | 고정 배치에서 첫 번째 안착을 추출. [동일 조건으로 다시 실행](integration.md#한-에피소드의-영상과-기록) |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |
