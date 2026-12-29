@@ -10,7 +10,7 @@
 
 | 함수 | 입력 (단위) | 출력 (단위) | 근거 |
 | --- | --- | --- | --- |
-| `main(seed)` | 0 이상의 정수. 기본 시드 0. `condition`의 기본값은 `fixed` | 사진으로 빈 수납장을 골라 위 상자 한 개를 옮긴 뒤 사건·단계·결과를 기록하고 결과 사전을 반환 | [수납장 선택](../multi_bin.md), [기록 요건](../requirements.md#테스트) |
+| `main(seed)` | 0 이상의 정수. 기본 시드 0. `condition`의 기본값은 `fixed` | 사진으로 빈 수납장을 골라 위 상자 한 개를 옮긴 뒤 사건·단계·결과를 기록하고 결과 사전을 반환. 집기 전에 멈추면 `outcome`이 `stop`인 사전을 반환 | [수납장 선택](../multi_bin.md), [기록 요건](../requirements.md#테스트) |
 | `cli()` | `--seed`와 선택적인 `--record`, `--condition` | 표준 출력에 JSON 한 줄. 시드, 조건, 수납장 번호, 에피소드 ID, 판정·경과 시간(s)·사유·안전 상태·환경. 잘못된 입력이나 기록 실패는 0이 아닌 종료 코드 | 10일차 15–16쪽, 11일차 12·14쪽 |
 
 ## 규칙
@@ -22,6 +22,7 @@
 | R2-1 | `--condition`이 `fixed`가 아니면 [배치 코드](../../scripts/bin_layout.py)가 시드로 탑과 수납장의 자리, 찬 수납장을 정한다. `camera`, `warm`, `cold`, `dim`은 같은 배치에 카메라나 빛만 바꾼다. 이때도 배치는 모델에만 넣고 제어에는 사진만 준다. 모르는 조건은 기록하기 전에 거절한다. | [배치와 집계 테스트](../../tests/integration/test_evaluation.py) |
 | R3 | `logs/run_{seed}.csv`에는 이번 에피소드의 실제 단계가 바뀐 첫 시각과 단계만 `t_s,state`로 쓴다. 같은 시각의 다른 단계도 남긴다. 같은 시드의 직전 파일은 완성된 기록으로 교체한다. 에피소드별 사본과 공통 누적 기록은 보존한다. | 시드 0 두 번, [동작 설계](../behavior.md)와 직접 대조 |
 | R4 | [공통 기록](../../scripts/bin_record.py)에서 `logs/events.jsonl`과 `logs/results.csv`를 쓴다. 판정을 다시 만들어 추가하지 않는다. ID는 매번 다르지만 같은 환경에서 같은 시드의 단계·시각·결과는 같아야 한다. 정지나 예외를 안착 성공으로 표시하지 않는다. | 시드 0 두 번, [기록 통합 검사](../../tests/integration/test_bin_judgement.py) |
+| R4-1 | 집기 전 정지를 입력 오류와 구분한다. `outcome`은 `stop`, `reason`은 멈춘 까닭으로 돌려주고 종료 코드는 1로 한다. 판정을 요청하지 않으므로 `results.csv`에는 행을 더하지 않는다. | [시드 103의 정지](../../tests/integration/test_defects.py) |
 | R5 | `--record`는 영상·경로 재현에 쓸 같은 에피소드의 모델과 단계별 실제 자세를 저장한다. 기록과 제어를 분리한다. | [다시 읽은 모델에서 자세 복원](../../tests/integration/test_launcher.py) |
 
 ## 설정값
@@ -40,7 +41,7 @@
 uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_launcher.py
 ```
 
-두 파일 모두 기본 회귀 검사 대상입니다. 출력 경로는 명령을 실행한 폴더를 기준으로 합니다. 종료 코드는 성공 0, 판정된 동작 실패 1, 잘못된 입력·실행 오류·기록 오류 2입니다. 집기 전 정지는 안착 판정을 만들지 않습니다.
+두 파일 모두 기본 회귀 검사 대상입니다. 출력 경로는 명령을 실행한 폴더를 기준으로 합니다. 종료 코드는 성공 0, 판정된 동작 실패와 집기 전 정지 1, 잘못된 입력·실행 오류·기록 오류 2입니다. 집기 전 정지는 안착 판정을 만들지 않습니다.
 
 ## 점검 결과
 
@@ -53,4 +54,5 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 | R2-1 | `_fixture` → [`draw`, `arrange`](../../scripts/bin_layout.py) → [`run`의 `arrange`](../../scripts/multi_bin.py) | 시드 104의 배치가 다섯 조건에서 같습니다. 카메라 자세는 `camera`에서만 바뀝니다. |
 | R3 | [`BinRecord.emit`](../../scripts/bin_record.py) → `_publish` | 0초의 선택과 대기를 포함해 15행입니다. 같은 시드로 다시 실행해도 첫 사본은 유지합니다. |
 | R4 | `BinRecord.finish` → [`write_result`](../../src/robo_cleaner/logging/logger.py) | 시드 0을 두 번 실행해 ID가 다른 두 행을 확인했습니다. 손상된 결과 파일에 이어 쓸 때는 새 단계 CSV를 공개하지 않습니다. 재생 자료 저장이나 CSV 교체가 실패하면 최신 상태는 `ERROR`입니다. |
+| R4-1 | [`_execute`의 `StartError`](../../scripts/multi_bin.py) → `main` → `cli` | 세 곳이 모두 찬 시드 103이 `"outcome": "stop"`과 종료 코드 1로 끝나고 `results.csv`를 만들지 않습니다. |
 | R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. |
