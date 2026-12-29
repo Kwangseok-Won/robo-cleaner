@@ -52,6 +52,15 @@ def logs():
     return events, result
 
 
+def with_open_jaws(moves):
+    """Simulate the close command being ignored, without moving either box."""
+    opened = next(q for stage, _, q in moves if stage == "descend")
+    return [
+        (stage, duration, opened if stage in ("close", "hold") else q)
+        for stage, duration, q in moves
+    ]
+
+
 @needs_camera
 @pytest.mark.parametrize("failures", [1, 2])
 def test_t05_empty_grasp_retries_once_after_a_fresh_scan(bins, failures):
@@ -61,14 +70,7 @@ def test_t05_empty_grasp_retries_once_after_a_fresh_scan(bins, failures):
 
     def miss(moves):
         calls.append(1)
-        if len(calls) > failures:
-            return moves
-        # Simulate the close command being ignored, without moving either box.
-        opened = next(q for stage, _, q in moves if stage == "descend")
-        return [
-            (stage, duration, opened if stage in ("close", "hold") else q)
-            for stage, duration, q in moves
-        ]
+        return moves if len(calls) > failures else with_open_jaws(moves)
 
     def sample(stage, model, data):
         tips.append(data.site(TIP).xpos.copy())
@@ -101,10 +103,33 @@ def test_t05_empty_grasp_retries_once_after_a_fresh_scan(bins, failures):
     assert {e["episode_id"] for e in events} == {result["episode_id"]}
     assert {e["bin_id"] for e in events if e["stage"] == "close"} == {8}
     assert [e["capture_seq"] for e in events if e["stage"] == "close"] == [1, 2]
+    looks = [(e["capture_seq"], e["stage"], e["event"]) for e in events if "empty" in e]
+    chosen = [(1, "SELECT", "selected"), (2, "SELECT", "selected")]
+    assert looks == chosen + [(3, "CHECK", "checked")] * (failures - 1)
     assert result["safety"] == "clear"
     assert result["outcome"] == ("success" if failures == 1 else "failure")
     assert result["reason"] == ("" if failures == 1 else "empty_grasp")
     assert events[-1]["attempt"] == 2
+
+
+@needs_camera
+def test_t05_no_second_try_without_a_usable_photograph(bins):
+    """The first grasp misses the box, and the second photograph is black."""
+    photos = []
+
+    def spoil(image):
+        photos.append(image)
+        return image if len(photos) == 1 else np.zeros_like(image)
+
+    options = {"change_moves": with_open_jaws, "spoil": spoil, "log": True}
+    with pytest.raises(bins.MotionError, match="Missing marker IDs"):
+        bins.run(tower=True, occupied=(6,), **options)
+    events, result = logs()
+    (rejected,) = [e for e in events if e["event"] == "rejected"]
+    assert (rejected["stage"], rejected["capture_seq"]) == ("SELECT", 2)
+    assert rejected["empty"] is None and rejected["reason"] == result["reason"]
+    assert result["outcome"] == "failure"
+    assert [e["attempt"] for e in events if e["stage"] == "close"] == [1]
 
 
 def test_t06_closed_limits_and_rejected_rear_target(bins):

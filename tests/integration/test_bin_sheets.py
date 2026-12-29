@@ -1,5 +1,6 @@
 """docs/setup.md: the prints for the bins have the size that the camera code expects."""
 
+import errno
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 from robo_cleaner.config import ROOT
 
 SCALE = 8  # pixels of the drawn page per millimetre
+TAKEN = f"[Errno {errno.EEXIST}]"  # the words after it follow the system language
 
 
 @pytest.fixture(scope="module")
@@ -82,7 +84,7 @@ def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, mod
     monkeypatch.setattr(sys, "argv", [*words, str(tmp_path / "a.svg")])
     with pytest.raises(SystemExit) as stop:
         bins.main()
-    assert stop.value.code == 2 and "File exists" in capsys.readouterr().err
+    assert stop.value.code == 2 and TAKEN in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
     monkeypatch.setattr(sys, "argv", [*words, "b.svg"])
     bins.main()
@@ -90,18 +92,19 @@ def test_one_sheet_does_not_replace_the_other(tmp_path, monkeypatch, capsys, mod
 
 
 @pytest.mark.parametrize("option", ["--sheet", "--floor-sheet"])
-@pytest.mark.parametrize("name", ["bin_markers.pdf", "older.svg"])
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [("bin_markers.pdf", "does not end in .svg"), ("older.svg", TAKEN)],
+)
 def test_a_sheet_replaces_no_other_file(
-    tmp_path, monkeypatch, capsys, modules, option, name
+    tmp_path, monkeypatch, capsys, modules, option, name, reason
 ):
     bins, _ = modules
     (tmp_path / name).write_text("the only copy", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["multi_bin.py", option, str(tmp_path / name)])
     with pytest.raises(SystemExit) as stop:
         bins.main()
-    printed = capsys.readouterr().err
-    assert stop.value.code == 2
-    assert "File exists" in printed or "does not end in .svg" in printed
+    assert stop.value.code == 2 and reason in capsys.readouterr().err
     assert (tmp_path / name).read_text(encoding="utf-8") == "the only copy"
 
 
@@ -109,21 +112,22 @@ def test_two_runs_cannot_take_the_same_name(tmp_path, monkeypatch, capsys, modul
     """The second one starts while the first one still draws its other sheet."""
     bins, _ = modules
     monkeypatch.chdir(tmp_path)
-    draw, codes = bins.marker_sheet, []
+    draw, refused = bins.marker_sheet, []
 
     def interrupted(path, tag):
         monkeypatch.setattr(bins, "marker_sheet", draw)
         monkeypatch.setattr(sys, "argv", ["multi_bin.py", "--sheet", "shared.svg"])
         with pytest.raises(SystemExit) as stop:
             bins.main()
-        codes.append(stop.value.code)
+        refused.append((stop.value.code, TAKEN in capsys.readouterr().err))
         draw(path, tag)
 
     monkeypatch.setattr(bins, "marker_sheet", interrupted)
     words = ["multi_bin.py", "--sheet", "own.svg", "--floor-sheet", "shared.svg"]
     monkeypatch.setattr(sys, "argv", words)
     bins.main()
-    assert codes == [2] and "FLOORS" in Path("shared.svg").read_text(encoding="utf-8")
+    assert refused == [(2, True)]
+    assert "FLOORS" in Path("shared.svg").read_text(encoding="utf-8")
 
 
 def test_a_full_disk_leaves_no_half_sheet(tmp_path, monkeypatch, capsys, modules):

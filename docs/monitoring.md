@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.9 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.10 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포)
 
@@ -294,7 +294,7 @@ claude --mcp-config web/compare/mcp.json
 
 | 계기 | 검토할 도구와 확인할 점 |
 | --- | --- |
-| 웹 프로젝트 생성 | [pnpm test](https://pnpm.io/cli/test)로 웹 테스트를 실행합니다. 화면의 흐름은 비교 화면처럼 Playwright로 확인합니다. [Prettier](https://prettier.io/docs/configuration.html#editorconfig)는 [기존 LF 설정](../.editorconfig)을 유지합니다. [Tailwind 클래스 정렬](https://tailwindcss.com/blog/automatic-class-sorting-with-prettier)을 쓰면 [정렬 플러그인을 마지막에](https://github.com/tailwindlabs/prettier-plugin-tailwindcss#compatibility-with-other-prettier-plugins) 둡니다. |
+| 웹 프로젝트 생성 | [pnpm test](https://pnpm.io/cli/test)로 웹 테스트를 실행합니다. 날짜와 단위를 바꾸는 함수는 [Vitest](https://vitest.dev/guide/), 화면의 흐름은 비교 화면처럼 Playwright로 확인합니다. 에이전트가 쓴 테스트는 [같은 표](tests.md#ai에게-맡기고-검토하기)로 검토합니다. [Prettier](https://prettier.io/docs/configuration.html#editorconfig)는 [기존 LF 설정](../.editorconfig)을 유지합니다. [Tailwind 클래스 정렬](https://tailwindcss.com/blog/automatic-class-sorting-with-prettier)을 쓰면 [정렬 플러그인을 마지막에](https://github.com/tailwindlabs/prettier-plugin-tailwindcss#compatibility-with-other-prettier-plugins) 둡니다. |
 | 웹 의존성 갱신 | [Browserslist DB 갱신](https://github.com/browserslist/update-db#why-you-need-to-call-it-regularly)은 지원 브라우저 자료, [npm-check-updates](https://github.com/raineorshine/npm-check-updates#config-file)는 패키지 버전을 다룹니다. 두 변경을 구분해 잠금 파일과 테스트를 검토합니다. |
 | 웹 패키지가 여러 개로 늘 때 | [pnpm Workspaces](https://pnpm.io/workspaces) 적용 범위를 정하고 반복 빌드 비용이 크면 [Turborepo](https://turborepo.dev/docs/reference/telemetry#disable)를 검토합니다. 사용 통계를 끄는 방법은 [Next.js](https://nextjs.org/telemetry#how-do-i-opt-out)의 `NEXT_TELEMETRY_DISABLED=1`과 `turbo telemetry disable`입니다. 로봇의 사건 기록과 별개입니다. |
 | OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙, [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |

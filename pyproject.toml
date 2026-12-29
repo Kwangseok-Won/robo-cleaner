@@ -33,6 +33,12 @@ python_files = ["test_*.py", "*_test.py", "qa_run.py"]
 # io/sim.py turns this warning off, but pytest sets its own filters.
 filterwarnings = ["ignore:Attaching a spec with an empty prefix"]
 
+[tool.mutmut]
+# Break src/ one place at a time and see whether a unit test notices. docs/tests.md says how.
+source_paths = ["src/robo_cleaner/"]
+pytest_add_cli_args_test_selection = ["tests/unit/"]
+also_copy = ["config/", "models/", "scenes/", "tests/legacy/"]
+
 [tool.ty.environment]
 # The same folder for the type checker that .vscode/extensions.json recommends.
 extra-paths = ["tests/legacy"]
