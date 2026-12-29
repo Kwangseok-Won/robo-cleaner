@@ -53,7 +53,8 @@ svg .number{font-size:23px;font-weight:750;fill:var(--ink)}
 #window{cursor:ew-resize;outline:none}
 #window rect{fill:#08776c;fill-opacity:.13;stroke:var(--teal);stroke-width:1.5}
 #window:focus-visible rect{stroke:#0061bd;stroke-width:3}
-#chart{touch-action:pan-y;cursor:pointer}
+#picture{touch-action:pan-y pinch-zoom} /* on a <g> like #chart it has no effect */
+#chart{cursor:pointer}
 #way{border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:0}
 #why{border-radius:0 0 16px 16px;border-top:0;padding-top:0;margin-top:-16px}
 #play{position:absolute;top:16px;left:112px;min-height:42px;padding:2px 12px}
@@ -442,13 +443,16 @@ function follow(event) {
 }
 const chart = byId("chart");
 chart.onpointerdown = event => {
-  if (event.button !== 0 || holder !== null) return;
-  holder = event.pointerId;
-  chart.setPointerCapture(holder);
-  follow(event);
+  if (event.button !== 0 || holder) return;
+  holder = { ...comeDown(event), sure: event.pointerType !== "touch" }; // a finger may only want to scroll
+  chart.setPointerCapture(holder.id);
+  if (holder.sure) follow(event);
 };
-chart.onpointermove = event => { if (event.pointerId === holder) follow(event); };
-chart.onpointerup = chart.onpointercancel = event => { if (event.pointerId === holder) holder = null; };
+chart.onpointermove = chart.onpointerup = chart.onpointercancel = event => {
+  if (event.pointerId !== holder?.id) return;
+  if (event.type !== "pointercancel" && (holder.sure ||= wantsValue(holder, event))) follow(event);
+  if (event.type !== "pointermove") holder = null;
+};
 byId("window").onkeydown = event => {
   const move = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 25, PageDown: -25, Home: -999, End: 999 }[event.key];
   if (!move) return;
