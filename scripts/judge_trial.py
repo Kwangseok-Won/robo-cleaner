@@ -6,6 +6,7 @@ import sys
 from functools import partial
 
 import multi_bin as bins
+from bin_guard import JudgedError
 from bin_motion import MotionError
 from bin_record import BinRecord
 from compare_episodes import early_release
@@ -99,6 +100,8 @@ def main():
             record_factory=partial(ServiceRecord, gap=args.gap),
             change_moves=early_release if args.early_release else None,
         )
+    except JudgedError:
+        pass  # the ROS task has this result already
     except MotionError as exc:
         if not args.early_release or str(exc) != "Lost grip at carry":
             raise

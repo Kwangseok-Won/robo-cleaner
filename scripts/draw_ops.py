@@ -14,6 +14,7 @@ Usage (from the repository root):
 import argparse
 import json
 from html import escape
+from math import inf
 from pathlib import Path
 from statistics import median
 
@@ -31,6 +32,7 @@ from draw_eval import (
     cell,
     draw_legend,
     field,
+    hint,
     read,
     save,
     state,
@@ -40,14 +42,24 @@ from draw_eval import (
 
 LEFT = MARGIN + NAME
 PLOT = 130  # height of 100 percent
+APART = 14  # of the names beside the lines
 REST, WORST, ALARM = "#c4c4c4", "#2a78d6", "#8a8a8a"
 SHADES = ("#0d366b", "#256abf", "#5598e7", "#9ec5f4", "#cde2fb", "#f4f4f4")  # low first
 TILE = (46, 26)
 COLUMNS = "ABCDEFGH"  # and rows 1 to 6, as in a picture of 640 x 480
 
 
+def measured(row, name):
+    """A share of the usual sharpness."""
+    value = float(row[name] or "nan")
+    if not 0 <= value < inf:
+        raise ValueError(f"{name} of episode {row['episode_id']} is no share")
+    return value
+
+
 def share(row, tile):
-    return float(row[tile]) if row[tile] else None
+    """None where the usual pictures do not all show a print."""
+    return measured(row, tile) if row[tile] else None
 
 
 def line(points, color, width):
@@ -68,9 +80,8 @@ def draw_strip(name, episodes, y, step, start=0):
     for number, episode in enumerate(episodes, start):
         if episode is None:
             continue
-        hint = f"{episode['seed']}  {episode['outcome']}  {episode['reason']}"
         x = LEFT + number * step
-        parts.append(cell(x, y, step - GAP, CELL, state(episode), hint.strip()))
+        parts.append(cell(x, y, step - GAP, CELL, state(episode), hint(episode)))
     score = f"{sum(episode['all'] == '1' for episode in done)}/{len(done)}"
     at = {"size": 17, "anchor": "end", "weight": 600}
     return [*parts, text(WIDTH - MARGIN, y + CELL / 2 + 6, score, **at)]
@@ -101,13 +112,17 @@ def draw_lines(pictures, tiles, worst, words, top, step):
     ]
     right, y = LEFT + len(pictures) * step + 6, height(words["alarm"])
     parts.append(rule(LEFT, y, right - 6, y, ALARM, "3 4"))
-    for tag, at in (
-        ("rest_name", 1),
-        ("alarm_name", words["alarm"]),
-        ("worst_name", None),
-    ):
-        at = share(pictures[-1], worst) if at is None else at
-        parts.append(text(right, height(at) + 4, words[tag], size=12, color=MUTED))
+    rest, own = height(1), points[-1][1]
+    fixed = {"rest_name": rest, "alarm_name": max(y, rest + APART)}
+    beside = (at + side for at in fixed.values() for side in (-APART, APART))
+    free = [  # places for the third name, which may leave its line
+        place
+        for place in (own, *beside)
+        if all(abs(place - at) > APART - 1 for at in fixed.values())
+    ]
+    fixed["worst_name"] = min(free, key=lambda place: abs(place - own))
+    for tag, at in fixed.items():
+        parts.append(text(right, at + 4, words[tag], size=12, color=MUTED))
     return parts, bottom
 
 
@@ -145,9 +160,12 @@ def draw_map(pictures, tiles, worst, words, top):
     return parts, top + 6 * height
 
 
-def repeated(episodes, rows):
-    """The rows in the order of the episodes, None where a layout did not run again."""
-    old = {episode["episode_id"] for episode in episodes} | {""}
+def repeated(episodes, rows, earlier=()):
+    """The rows in the order of the episodes, None where a layout did not run again.
+
+    No row may be one of these or of the earlier episodes, which ran before the repair.
+    """
+    old = {episode["episode_id"] for episode in (*earlier, *episodes)} | {""}
     new = {row["episode_id"] for row in rows}
     if old & new or len(new) < len(rows) or any(row["error"] for row in rows):
         raise ValueError("The last table does not show new episodes without an error")
@@ -169,6 +187,10 @@ def draw(path, folder=None):
     episodes = [episode for table in days for episode in table]
     if [e["episode_id"] for e in episodes] != [p["episode_id"] for p in pictures]:
         raise ValueError("The tables do not show the same episodes")
+    low = [measured(row, "pair_share") < words["alarm"] for row in pictures]
+    if low != [row["state"] == "BLURRED" for row in pictures]:
+        limit = f"{words['alarm']:.0%}"
+        raise ValueError(f"The pictures were judged by another limit than {limit}")
     change = len(days[0])
     words["tiles"] = [name for name in pictures[0] if name[1:].isdecimal()]
     if words["tiles"] != [
@@ -183,6 +205,9 @@ def draw(path, folder=None):
     step = (WIDTH - 2 * MARGIN - NAME - TOTAL) / len(episodes)
     if step < 3 * GAP:
         raise ValueError(f"There is no room for {len(episodes)} episodes")
+    if [len(table) // per_day for table in days] != figure["days_each"]:
+        planned = " and ".join(map(str, figure["days_each"]))
+        raise ValueError(f"The words are about {planned} days, but the tables are not")
 
     parts = [
         text(MARGIN, 34, figure["title"], size=19, weight=600),
@@ -201,7 +226,8 @@ def draw(path, folder=None):
     parts += [*more, rule(x, first - 4, x, y, "#dc3c3d", "5 4")]
     more, y = draw_map(pictures[change:], tiles, worst, words, y + 36)
     parts += more
-    again = repeated(episodes[change:], read(folder / figure["again"]))
+    rows = read(folder / figure["again"])
+    again = repeated(episodes[change:], rows, episodes[:change])
     parts += draw_strip(words["again"], again, y + 22, step, change)
     height = round(y + 22 + CELL + 18)
     return (

@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import re
 import shutil
 import sys
 from importlib import import_module
@@ -110,6 +111,169 @@ def test_tables_that_do_not_fit_the_picture_are_refused(tmp_path, fault):
     why = {"a seventh row": "8 by 6 tiles", "a lost value": "same prints"}
     with pytest.raises(ValueError, match=why.get(fault, "no room for 129 episodes")):
         import_module("draw_ops").draw(figure, tmp_path)
+
+
+def copy_day16(folder):
+    """The words of the figure and the names of its tables, which are in the folder."""
+    figure = DEMO / "day16/figure.json"
+    words = json.loads(figure.read_text(encoding="utf-8"))
+    for name in (*words["days"], words["pictures"], words["again"]):
+        shutil.copy(DEMO / "day16" / name, folder)
+    return figure, words
+
+
+@pytest.mark.parametrize("lost", ["after success", "last character"])
+def test_a_table_that_was_cut_off_is_not_drawn(tmp_path, lost):
+    """Its last episode would be green and still not count as a good one."""
+    figure, words = copy_day16(tmp_path)
+    table = tmp_path / words["again"]
+    whole = table.read_text(encoding="utf-8").rstrip("\n")
+    end = whole.rindex("success") + len("success") if lost == "after success" else -1
+    table.write_text(whole[:end], encoding="utf-8")
+    with pytest.raises(ValueError, match=r"cleaned\.csv is damaged"):
+        import_module("draw_ops").draw(figure, tmp_path)
+    with pytest.raises(ValueError, match=r"cleaned\.csv is damaged"):
+        import_module("draw_eval").read(table)
+
+
+def rewrite(table, new):
+    """Change the rows of a table, a list of dicts, in the way of a function."""
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = new(list(csv.DictReader(stream)))
+    with table.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+@pytest.mark.parametrize("table", ["day12/layout.csv", "day13/v09_new_layout.csv"])
+def test_a_line_has_the_seeds_of_the_numbers_beside_it(tmp_path, table):
+    """The figure of day 13 has two blocks, each with its own seeds."""
+    for day in ("day12", "day13"):
+        shutil.copytree(DEMO / day, tmp_path / day)
+    figure = tmp_path / "day13/figure.json"
+    draw = import_module("draw_eval").draw
+    assert draw(figure) == draw(DEMO / "day13/figure.json")
+    other = "day13/v10_new_layout.csv" if "day12" in table else "day12/layout.csv"
+    shutil.copy(DEMO / other, tmp_path / table)
+    with pytest.raises(ValueError, match="has other seeds"):
+        draw(figure)
+
+
+def test_every_line_shows_the_seeds_below_the_figure(tmp_path):
+    """Seed 105 is missing, so all later cells would stand above another number."""
+    shutil.copytree(DEMO / "day12", tmp_path / "day12")
+    figure = tmp_path / "day12/figure.json"
+    draw = import_module("draw_eval").draw
+    assert draw(figure) == draw(DEMO / "day12/figure.json")
+    rewrite(tmp_path / "day12/warm.csv", lambda rows: [*rows[:5], *rows[6:]])
+    with pytest.raises(ValueError, match=r"warm\.csv has other seeds"):
+        draw(figure)
+
+
+def test_an_episode_before_the_fault_does_not_show_the_repair(tmp_path):
+    """The same layout ran on day 4 as well, and its good result is used again."""
+    figure, words = copy_day16(tmp_path)
+    days = rewrite(
+        tmp_path / words["days"][0],
+        lambda rows: [*rows[:-1], rows[-1] | {"seed": "313"}],
+    )
+    draw = import_module("draw_ops").draw
+    assert draw(figure, tmp_path)
+    rewrite(tmp_path / words["again"], lambda rows: [rows[0], days[-1], *rows[2:]])
+    with pytest.raises(ValueError, match="does not show new episodes"):
+        draw(figure, tmp_path)
+
+
+def test_a_missing_day_is_not_drawn_under_the_words_of_seven(tmp_path):
+    figure, words = copy_day16(tmp_path)
+    rewrite(tmp_path / words["days"][0], lambda rows: rows[:-3])
+    rewrite(tmp_path / words["pictures"], lambda rows: [*rows[:9], *rows[12:]])
+    with pytest.raises(ValueError, match="about 4 and 3 days"):
+        import_module("draw_ops").draw(figure, tmp_path)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-0.5"])
+def test_a_number_that_is_no_share_is_not_drawn(tmp_path, value):
+    figure, words = copy_day16(tmp_path)
+    at = tmp_path / words["pictures"]
+    rewrite(at, lambda rows: [rows[0] | {"D2": value}, *rows[1:]])
+    with pytest.raises(ValueError, match="D2 of episode"):
+        import_module("draw_ops").draw(figure, tmp_path)
+
+
+def test_only_a_counted_episode_is_green():
+    """The box settled, but the log has two results of it, so R-06 is broken."""
+    module = import_module("draw_eval")
+    state, hint = module.state, module.hint
+    row = {"outcome": "success", "chosen": "1", "R-06": "0", "all": "0"}
+    row |= {"seed": "200", "reason": "", "settled": "1"}
+    assert state(row) == "fail" and state(row | {"chosen": "0"}) == "farther"
+    assert hint(row) == "200  success  R-06"  # nothing else tells why it is red
+    good = row | {"R-06": "1", "all": "1"}
+    assert state(good) == "pass" and hint(good) == "200  success"
+    failed = row | {"outcome": "failure", "reason": "Lost grip at carry"}
+    assert hint(failed) == "200  failure  Lost grip at carry"
+
+
+def test_an_alarm_at_another_limit_is_not_drawn(tmp_path):
+    """Somebody raised alarm_share to 0.8, but the line of the figure is at 70 %."""
+    figure, words = copy_day16(tmp_path)
+    table = tmp_path / words["pictures"]
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+
+    def draw_with(state, share):
+        changed = [rows[0] | {"state": state, "pair_share": share}, *rows[1:]]
+        with table.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(changed)
+        return import_module("draw_ops").draw(figure, tmp_path)
+
+    for state, share in (("BLURRED", "0.750"), ("BLURRED", "0.700"), ("", "0.699")):
+        with pytest.raises(ValueError, match="another limit than 70%"):
+            draw_with(state, share)
+    for state, share in (("", "nan"), ("BLURRED", "-0.1"), ("", "")):
+        with pytest.raises(ValueError, match="pair_share of episode"):
+            draw_with(state, share)
+    assert draw_with("soft", "0.700") and draw_with("BLURRED", "0.699")
+
+
+@pytest.mark.parametrize(
+    ("last", "alarm"),
+    [
+        *(
+            (last, 0.7)
+            for last in ("0.700", "0.720", "0.680", "1.000", "0.527", "1.300")
+        ),
+        *((last, 0.85) for last in ("0.900", "0.925", "0.850")),  # no room in between
+        *((last, 0.99) for last in ("0.527", "0.990", "0.950", "1.050")),
+    ],
+)
+def test_the_names_beside_the_lines_do_not_cover_each_other(tmp_path, last, alarm):
+    figure, words = copy_day16(tmp_path)
+    words["words"]["alarm"] = alarm
+    figure = tmp_path / "figure.json"
+    figure.write_text(json.dumps(words), encoding="utf-8")
+    table = tmp_path / words["pictures"]
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[-1]["D2"] = last
+    with table.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    drawn = import_module("draw_ops").draw(figure, tmp_path)
+    places = [
+        float(re.search(rf'y="([\d.]+)" font-size="12"[^>]*>{name}<', drawn)[1])
+        for name in ("다른 칸", "알림 70%", "D2칸")
+    ]
+    rest, alarm, own = places
+    lines = 130 * (1 - words["words"]["alarm"])  # both names stay at them, if possible
+    assert alarm - rest == pytest.approx(max(lines, 14), abs=0.1)
+    assert min(abs(own - rest), abs(own - alarm)) >= 13, places
 
 
 @pytest.mark.parametrize("link", [os.link, os.symlink])

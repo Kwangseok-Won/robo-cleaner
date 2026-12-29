@@ -150,6 +150,73 @@ def test_an_unsaved_summary_cannot_publish_an_end(tmp_path, monkeypatch, capsys,
 
 
 @render
+@pytest.mark.parametrize(
+    ("seen", "reason", "safety", "stage"),
+    [
+        ("fall", "Box fell off the desk", "clear", "carry"),
+        ("leave", "out_of_bounds", "violation", "carry"),
+        ("late", "Episode timeout", "clear", "unfold"),
+    ],
+)
+def test_a_failure_that_only_the_judge_saw_is_a_verdict(
+    tmp_path, monkeypatch, capsys, seen, reason, safety, stage
+):
+    """The arm finishes all its moves, so nothing but the judge can tell."""
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+    recorder = sys.modules[bins.BinRecord.__module__]
+    observe = bins.BinRecord.observe
+
+    def look(self, now, model, data):
+        places = {"fall": data.geom("support"), "leave": data.site(recorder.TIP)}
+        if now != "carry" or seen not in places:
+            return observe(self, now, model, data)
+        place = places[seen].xpos
+        true = place.copy()
+        place[:] = -1, 0, 0  # beside the desk and on the floor
+        observe(self, now, model, data)
+        place[:] = true
+
+    monkeypatch.setattr(bins.BinRecord, "observe", look)
+    if seen == "late":
+        monkeypatch.setattr(recorder, "LIMIT", 1.0)
+    words = ["run.py", "--seed", "200", "--condition", "layout"]
+    monkeypatch.setattr(sys, "argv", words)
+    assert run.cli() == 1
+    printed = capsys.readouterr()
+    assert not printed.err
+    verdict = json.loads(printed.out)
+    assert (verdict["outcome"], verdict["reason"]) == ("failure", reason)
+    assert verdict["safety"] == safety
+    folder = Path("results/runs", verdict["episode_id"])
+    assert json.loads((folder / "summary.json").read_text()) == verdict
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    assert (latest["status"], latest["stop_reason"]) == ("STOP", reason)
+    with Path("logs/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert (row["episode_id"], row["outcome"]) == (verdict["episode_id"], "failure")
+    last = json.loads(Path("logs/events.jsonl").read_text().splitlines()[-1])
+    assert last["fallen"] == (["support"] if seen == "fall" else [])
+    assert last["fault_stage"] == stage
+
+
+@render
+def test_a_stop_without_words_is_still_a_stop(tmp_path, monkeypatch):
+    """No code of ours raises such an error, but a library may."""
+    monkeypatch.chdir(tmp_path)
+    bins, _ = run._experiment()
+
+    def silent(*args, **options):
+        raise ValueError
+
+    monkeypatch.setattr(bins, "plan", silent)
+    stop = run.main(0)
+    assert (stop["outcome"], stop["reason"]) == ("stop", "ValueError")
+    latest = json.loads(Path("results/runs/latest.json").read_text())
+    assert (latest["status"], latest["stop_reason"]) == ("STOP", "ValueError")
+
+
+@render
 def test_an_interrupted_run_tells_which_episode_it_was(tmp_path, monkeypatch):
     """Ctrl+C while the robot looks at the first photograph."""
     monkeypatch.chdir(tmp_path)

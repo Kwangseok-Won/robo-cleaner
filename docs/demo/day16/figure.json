@@ -8,6 +8,7 @@
   },
   "per_day": 3,
   "days": ["days1_4.csv", "days5_7.csv"],
+  "days_each": [4, 3],
   "pictures": "pictures.csv",
   "again": "cleaned.csv",
   "words": {

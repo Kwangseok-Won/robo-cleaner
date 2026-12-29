@@ -96,6 +96,7 @@ def test_a_smudge_is_found_in_its_place_and_from_its_day(
     code, printed = watch(monkeypatch, capsys, module, *options, "--out", out)
     assert code == 3 and why in printed.out
     assert "D2-E2 (x 240 to 400, y 80 to 160)" in printed.err
+    assert "If this episode was safe, wipe the lens" in printed.err
     with out.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert [row["episode_id"] for row in rows] == ids
@@ -404,7 +405,7 @@ def test_a_picture_without_neighbours_cannot_be_judged(
     assert code == 2 and "No two tiles side by side" in printed.err
 
 
-@pytest.mark.parametrize("usual", [(0, 2), (2, 1), (1, 3), (1, 12)])
+@pytest.mark.parametrize("usual", [(0, 2), (2, 1), (1, 3), (1, 12), (3, 3), (2, 3)])
 def test_the_usual_sharpness_needs_other_pictures(
     tmp_path, monkeypatch, capsys, modules, usual
 ):

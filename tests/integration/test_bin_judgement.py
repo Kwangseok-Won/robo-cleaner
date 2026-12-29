@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -129,6 +130,28 @@ def test_i04_finish_and_delivery(experiment, monkeypatch, fault):
             )
         else:
             assert result["outcome"] == "success"
+
+
+def test_a_failure_that_only_the_service_saw_ends_the_trial(experiment):
+    """Play the ROS 2 task. Its service has criteria of its own, such as the grip."""
+    command = [sys.executable, str(ROOT / "scripts/judge_trial.py")]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "text": True}
+    with subprocess.Popen(command, **pipes) as trial:
+        task = json.loads(trial.stdout.readline())
+        result = {
+            "episode_id": task["episode_id"],
+            "outcome": "failure",
+            "elapsed_s": task["end_ns"] / 1e9,
+            "reason": "still_held",
+            "safety": "clear",
+            "environment": "ros2",
+        }
+        reply = {"response": "processed", "accepted": True, "result": result}
+        print(json.dumps(reply), file=trial.stdin, flush=True)
+    assert task["stop_reason"] == ""  # the arm finished its moves
+    assert trial.returncode == 0  # otherwise the task takes it for a crash
+    last = events()[-1]
+    assert (last["event"], last["reason"]) == ("judged", "still_held")
 
 
 def test_stop_before_grasp_never_claims_placement(experiment):

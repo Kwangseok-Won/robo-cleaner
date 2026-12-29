@@ -14,7 +14,7 @@ import mujoco as mj
 import numpy as np
 import pick_place as pick
 import stack_boxes as stack
-from bin_guard import MotionError, StartError
+from bin_guard import JudgedError, MotionError, StartError
 from bin_motion import body_name, plan, trial
 from bin_record import BinRecord
 from pick_poc import Workspace
@@ -456,10 +456,11 @@ def _execute(
             observation = scan(1, "top")
             chosen, moves = plan(observation, target, tower, area)
         except ValueError as exc:
+            reason = str(exc) or type(exc).__name__  # the log needs one
             if trace:
-                trace.stop = str(exc)
-                trace.emit("SELECT", "stopped", trace.stop)
-            raise StartError(str(exc), key) from exc
+                trace.stop = reason
+                trace.emit("SELECT", "stopped", reason)
+            raise StartError(reason, key) from exc
         if trace:
             trace.selected(observation, chosen, model, data)
 
@@ -508,6 +509,8 @@ def _execute(
             raise
         if trace:
             decision = trace.finish(model, data)
+            if decision and decision["outcome"] == "failure":
+                raise JudgedError(decision["reason"])  # ends like any failed move
             if not decision or decision["outcome"] != "success":
                 reason = decision["reason"] if decision else "judge_unavailable"
                 return model, data, {"unconfirmed": reason}

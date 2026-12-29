@@ -9,6 +9,10 @@ class MotionError(RuntimeError):
     """A physical criterion failed or an active goal stopped."""
 
 
+class JudgedError(MotionError):
+    """The arm finished its moves, but the judge saw a failure."""
+
+
 class StartError(ValueError):
     """No usable photograph, or it does not show a safe job. The arm has not moved."""
 

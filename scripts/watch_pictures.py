@@ -257,10 +257,11 @@ def main():
         parser.error(f"--out: {fault}")
     (rows, undated), (first, last) = episodes(args.runs), args.usual
     records = [row for row in rows if not row["lost"]]
-    if not 1 <= first <= last <= len(rows) or last - first + 1 >= len(records):
+    # The last picture is compared with the usual ones, so it cannot be one of them.
+    if not 1 <= first <= last < len(rows) or last - first + 1 >= len(records):
         parser.error(
-            f"--usual {first} {last} needs these pictures and at least one more."
-            f" There are {len(records)} in {args.runs}"
+            f"--usual {first} {last} needs these pictures and, after them, at least one"
+            f" more. There are {len(records)} in {args.runs}"
         )
     for number, row in enumerate(rows[first - 1 : last], first):
         if row["lost"]:
@@ -299,7 +300,7 @@ def main():
         parser.exit(
             3,
             f"BLURRED: the last picture at {pixels(end['pair'])} of {picture}."
-            " Wipe the lens and run the same seed again.\n",
+            " If this episode was safe, wipe the lens and run the same seed again.\n",
         )
     if end["state"]:
         where = ", ".join(pixels(name) for name in soft(end, tiles))

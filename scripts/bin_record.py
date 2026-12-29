@@ -41,6 +41,7 @@ class BinRecord:
         self.bin_id = None
         self.steps = 0
         self.fallen = set()
+        self.fault_stage = ""  # where the first fault was seen
         self.settle_steps = 0
         self.settle_error = ""
         self.missing = self.unsafe = False
@@ -115,11 +116,14 @@ class BinRecord:
                 self.missing = True
             elif height < self.area.top:
                 self.fallen.add(name)
+        if not self.fault_stage and (self.unsafe or self.fallen or self.time > LIMIT):
+            self.fault_stage = stage
         if stage in ("settle", "check"):
             try:
                 check_result(model, data, self.bin_id)
             except MotionError as exc:
                 self.settle_error = str(exc)
+                self.fault_stage = self.fault_stage or stage
             if stage == "settle":
                 self.settle_steps += 1
         else:
@@ -185,6 +189,7 @@ class BinRecord:
         self.time = round(data.time, 9)
         if failure:
             self.emit(self.stage, "stopped", failure)
+            self.fault_stage = self.fault_stage or self.stage
         request = Finish(
             self.episode_id,
             self.bin_id,
@@ -208,6 +213,7 @@ class BinRecord:
                     outcome=self.result["outcome"],
                     safety=self.result["safety"],
                     fallen=sorted(self.fallen),
+                    fault_stage=self.fault_stage,
                     within_limit=self.time <= LIMIT,
                     requests=number,
                 )
