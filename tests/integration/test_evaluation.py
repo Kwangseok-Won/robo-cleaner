@@ -406,6 +406,7 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     write(("a", 2, "FINISH", "judged"), ("c", 3, "lift", "started"))
     write(("e", 1, "SELECT", "selected"), ("e", 2, "close", "started"))
     write('{"episode_id": "f"}')
+    write(("g", 1, None, "started"), ("g", 2, "FINISH", "judged"))
     own = table.own_events("a", "failure")
     assert [event["stage"] for event in own] == ["close", "FINISH"]
     assert table.broke_off({"outcome": "failure"}, own, 1) == "close"
@@ -413,8 +414,9 @@ def test_other_lines_in_the_log_do_not_matter(tmp_path, monkeypatch, modules):
     assert table.broke_off({"outcome": "error"}, own[:1], 0) == "close"
     assert len(table.own_events("b", "stop")) == 1
     assert len(table.own_events("e", "error")) == 2  # it may end anywhere
-    # One line of c is gone, all of d and the judgement of e. That of f says nothing.
-    lost = {"c": "error", "d": "error", "e": "success", "f": "error"}
+    # One line of c is gone, all of d and the judgement of e. That of f says nothing,
+    # and the first of g does not tell its stage.
+    lost = {"c": "error", "d": "error", "e": "success", "f": "error", "g": "failure"}
     for episode, outcome in lost.items():
         with pytest.raises(RuntimeError, match=f"episode {episode} are missing"):
             table.own_events(episode, outcome)
