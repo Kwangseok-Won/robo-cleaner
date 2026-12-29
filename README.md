@@ -66,7 +66,7 @@ uv run --locked robo-cleaner --seed 0
 
 **[8번 안착과 운반 실패 비교하기](docs/review.md#8번-안착과-운반-실패-비교하기)** · 같은 5.350초에 한쪽은 집게의 두 턱이 모두 상자에 닿았고, 다른 쪽은 한 턱만 닿아 멈췄습니다. [MuJoCo WASM 화면](docs/img/compare_grip.png)과 [RViz 2 최종 화면](docs/img/compare_rviz.png)에서 같은 두 에피소드를 확인할 수 있습니다.
 
-**첫 설치는 Galaxy S8+ 한 대입니다.** 상판 위 650mm에서 수직으로 내려다봅니다. [설치 도면과 점검표](static/sensor_installation.pdf)
+**첫 설치는 Galaxy S8+ 한 대입니다.** 상판 위 650mm에서 수직으로 내려다봅니다. [설치 도면과 점검표](static/sensor_installation.pdf) · [인쇄용 마커와 바닥 격자](static/bin_markers.pdf)
 
 [조명과 카메라 1–3대](docs/bin_views.md) · 8번 바닥에 그림자가 지면 7번을 골랐습니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)
 
