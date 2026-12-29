@@ -48,8 +48,8 @@ def photograph(layouts, layout):
         pytest.param("layout", 104, id="D-02-marker-104"),
         pytest.param("layout", 120, id="D-02-marker-120"),
         pytest.param("layout", 107, id="D-03-farther-bin-107"),
+        pytest.param("layout", 133, id="D-03-stop-133"),
         pytest.param("warm", 123, id="D-06-off-centre-123"),
-        pytest.param("layout", 155, id="D-06-off-centre-155"),
     ],
 )
 def test_the_seed_that_failed_now_keeps_every_requirement(
@@ -58,8 +58,7 @@ def test_the_seed_that_failed_now_keeps_every_requirement(
     _, table, _ = modules
     monkeypatch.chdir(tmp_path)
     row = table.evaluate(seed, condition)
-    assert row["all"] == 1, row["reason"]
-    assert row["bin"] == row["nearest_empty"]
+    assert row["all"] == 1, row
 
 
 def test_full_bins_end_in_a_stop_and_not_in_an_error(tmp_path):

@@ -23,6 +23,7 @@ LOOKS = {
     "pass": ("#0aac23", "circle", "#ffffff"),
     "right_stop": (PLAIN, "square", INK),
     "wrong_stop": ("#fbb315", "square", INK),
+    "farther": ("#fbb315", "arrow", INK),
     "fail": ("#dc3c3d", "cross", "#ffffff"),
 }
 FONT = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
@@ -34,10 +35,12 @@ def read(path):
 
 
 def state(row):
-    """What a cell shows. A stop is right only when every bin is full."""
-    if row["all"] == "1":
-        return "right_stop" if row["outcome"] == "stop" else "pass"
-    return "wrong_stop" if row["outcome"] == "stop" else "fail"
+    """What a cell shows. A stop is right only when no bin can be used."""
+    if row["outcome"] == "stop":
+        return "right_stop" if row["all"] == "1" else "wrong_stop"
+    if row["outcome"] == "success":
+        return "farther" if row["chosen"] == "0" else "pass"
+    return "fail"
 
 
 def text(x, y, words, *, size=14, color=INK, anchor="start", weight=400):
@@ -62,6 +65,10 @@ def cell(x, y, width, height, name, hint=""):
     shape = {
         "circle": f'<circle cx="{a:.1f}" cy="{b:.1f}" r="{r:.1f}"/>',
         "square": (f'<path d="M{a - r:.1f} {b - r:.1f}h{d:.1f}v{d:.1f}h-{d:.1f}z"/>'),
+        "arrow": (
+            f'<path d="M{a - r:.1f} {b:.1f}h{d:.1f}'
+            f'm-{r:.1f} -{r:.1f}l{r:.1f} {r:.1f}l-{r:.1f} {r:.1f}"/>'
+        ),
         "cross": (
             f'<path d="M{a - r:.1f} {b - r:.1f}l{d:.1f} {d:.1f}'
             f'm0 -{d:.1f}l-{d:.1f} {d:.1f}"/>'
