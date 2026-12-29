@@ -7,6 +7,7 @@ scripts/bin_layout.py draws come on top. Size 0 leaves an episode exactly as it 
 from functools import partial
 
 import cv2
+import mujoco as mj
 import multi_bin as bins
 import numpy as np
 from draw_photos import CAMERAS
@@ -24,8 +25,10 @@ ERRORS = {  # what the size of each error means
     "soft": "share of the stiffness of the arm servos that is missing",
     "mass": "share by which the carried box is too heavy",
     "worn": "share of the friction of the jaws that is missing",
+    "low": "height that the whole arm sits too low, in metres",
     "smudge": "strength of a fingerprint on the lens, from 0 to 1",
 }
+SHARES = ("lens", "soft", "worn", "smudge")  # from 0 to 1, the others from 0 up
 
 
 def _disturb(model, rng, name, size):
@@ -46,9 +49,13 @@ def _disturb(model, rng, name, size):
     elif name == "mass":
         model.body("box").mass *= 1 + size
         model.body("box").inertia *= 1 + size
+        # How hard a contact pushes back comes from the mass as it was when compiling.
+        mj.mj_setConst(model, mj.MjData(model))
     elif name == "worn":
         for jaw in JAWS:
             model.geom_friction[model.geom_bodyid == model.body(jaw).id] *= 1 - size
+    elif name == "low":
+        model.body("base").pos[2] -= size
 
 
 def _spoiler(rng, name, size):
@@ -82,13 +89,21 @@ def _spoiler(rng, name, size):
     return None
 
 
+def check(name, size):
+    """Refuse an unknown error and a size that it cannot have."""
+    if name not in ERRORS:
+        raise ValueError(f"Unknown error: {name}")
+    if not 0 <= size < np.inf or (name in SHARES and size > 1):
+        limit = "from 0 to 1" if name in SHARES else "0 or more"
+        raise ValueError(f"Size of {name} is not {limit}: {size:g}")
+
+
 def prepare(seed, name, size):
     """Two functions: one changes the scene, the other spoils the photographs or None.
 
     The same seed gives the same draw, so a larger error only goes further.
     """
-    if name not in ERRORS or not 0 <= size < np.inf:
-        raise ValueError(f"Unknown error: {name} {size}")
+    check(name, size)
     rng = np.random.default_rng((seed, list(ERRORS).index(name)))
     disturb = partial(_disturb, rng=rng, name=name, size=size)
     return disturb, _spoiler(rng, name, size)

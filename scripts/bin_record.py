@@ -45,6 +45,7 @@ class BinRecord:
         self.settle_error = ""
         self.missing = self.unsafe = False
         self.request = self.result = None
+        self.stop = ""  # why nothing moved. There is no result then.
 
     def emit(self, stage, event, reason="", **details):
         self.seq += 1
