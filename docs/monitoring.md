@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.14 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.15 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -155,6 +155,19 @@ bash scripts/docker.sh replay --recheck --latest
 
 [재생 파일 생성기](../docker/recheck_bag.py)는 `results/recheck/latest.json`의 ID로 `logs/events.jsonl`의 사건과 해당 에피소드의 사진을 찾습니다. 가상 화면에서 검사할 때는 `--headless`를 추가합니다. `--latest`를 생략하면 이미지에 담긴 기본 에피소드를 봅니다. 재생 중에는 실물 로봇이나 시뮬레이터에 동작 명령을 보내지 않습니다.
 
+### MoveIt 안내와 지금의 재생 비교
+
+[MoveIt 안내](https://moveit.picknik.ai/main/doc/tutorials/visualizing_in_rviz/visualizing_in_rviz.html)는 계획한 경로를 RViz에 띄우고 단계마다 사람의 확인을 기다립니다. 이 저장소의 재생은 이미 끝난 에피소드를 다시 보여 줍니다. 안내에 나온 네 기능을 [비교 재생](../docker/compare_bag.py)과 [재촬영 재생](../docker/recheck_bag.py)의 코드에서 찾아봤습니다.
+
+| MoveIt 안내의 기능 | 지금의 재생 |
+| --- | --- |
+| `publishText` · 로봇 위에 글자를 띄움 | 있습니다. 단계, 시각, 판정과 실패 사유를 띄웁니다 |
+| `publishTrajectoryLine` · 계획한 손끝 경로를 선으로 이음 | 있습니다. 계획이 아니라 실제로 지나간 자리를 잇습니다 |
+| `deleteAllMarkers`, `trigger` · 지운 뒤 모아서 한 번에 보냄 | 있습니다. 한 시각의 표시를 `MarkerArray` 하나로 보냅니다 |
+| `prompt` · RViz의 **Next** 단추를 누를 때까지 멈춤 | 단추는 없습니다. 터미널에서 스페이스바로 멈추고 이어 봅니다 |
+
+[MoveIt Visual Tools를 넣지 않은 까닭](#관제에-쓸-도구를-더-검토한-결과)은 아래 표에 적었습니다.
+
 ## RViz 2에서 첫 사진 확인하기
 
 사진과 카메라 변환만 따로 대조하던 초기 실험입니다. [단일 시점 MCAP](demo/bin_top.mcap)과 [RViz 2 설정](demo/bin_top.rviz)을 함께 받습니다. 6번만 사용하던 에피소드 `4dbe6c64-8bae-4ede-bef0-cf934f40a1a6`의 첫 사진 한 장으로 만들었습니다. ROS 2 노드에서 녹화한 전체 동작은 아직 없습니다.
@@ -248,7 +261,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 
 | 대상 | 적용 상태와 근거 |
 | --- | --- |
-| Python | [pytest](https://docs.pytest.org/en/stable/explanation/goodpractices.html#choosing-a-test-layout)와 Ruff를 [잠긴 환경](../pyproject.toml)에서 실행합니다. [pre-commit 설정](../.pre-commit-config.yaml)은 자동 수정 없이 Ruff를 실행하는 선택 사항입니다. |
+| Python | [pytest](https://docs.pytest.org/en/stable/explanation/goodpractices.html#choosing-a-test-layout)와 Ruff를 [잠긴 환경](../pyproject.toml)에서 실행합니다. [pre-commit 설정](../.pre-commit-config.yaml)은 자동 수정 없이 Ruff와 파일 검사를 실행합니다. 내 PC에 훅으로 설치하는 것은 선택 사항이고, [PR에서는 늘](../.github/workflows/files.yml) 돌립니다. |
 | 웹 화면 | [비교 화면](#두-에피소드의-운반-비교하기)을 [Playwright](https://playwright.dev/docs/intro) 1.66.1로 확인합니다. 반복하는 검사는 `npm run test:browser`, 에이전트가 화면을 직접 볼 때는 같은 패키지에 든 [CLI나 MCP](#에이전트로-화면-열어-보기)를 씁니다. |
 | 커밋과 변경 이력 | [commitlint](../tools/changes/README.md#커밋-메시지-검사하기)로 PR의 새 커밋을 검사합니다. [Commitizen](https://github.com/commitizen/cz-cli)과 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog)를 [선택 도구](../tools/changes/README.md)로 사용합니다. 이 폴더의 [CI](../.github/workflows/changes.yml)는 npm을 유지합니다. |
 | Docker 배포 | [Trivy](https://www.trivy.dev/)로 HIGH·CRITICAL 보고서와 [CycloneDX](https://cyclonedx.org/) 구성 명세서(SBOM)를 [따로 생성](../docker/release_scan.sh)합니다. 발견 건수는 공개하며 그 수로 배포를 차단하지 않습니다. |
@@ -301,7 +314,7 @@ claude --mcp-config web/compare/mcp.json
 | 웹 의존성 갱신 | [Browserslist DB 갱신](https://github.com/browserslist/update-db#why-you-need-to-call-it-regularly)은 지원 브라우저 자료, [npm-check-updates](https://github.com/raineorshine/npm-check-updates#config-file)는 패키지 버전을 다룹니다. 두 변경을 구분해 잠금 파일과 테스트를 검토합니다. |
 | 웹 패키지가 여러 개로 늘 때 | [pnpm Workspaces](https://pnpm.io/workspaces) 적용 범위를 정하고 반복 빌드 비용이 크면 [Turborepo](https://turborepo.dev/docs/reference/telemetry#disable)를 검토합니다. 사용 통계를 끄는 방법은 [Next.js](https://nextjs.org/telemetry#how-do-i-opt-out)의 `NEXT_TELEMETRY_DISABLED=1`과 `turbo telemetry disable`입니다. 로봇의 사건 기록과 별개입니다. |
 | OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙, [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |
-| 커밋 전 파일 검사 | [lint-staged](https://github.com/lint-staged/lint-staged#installation-and-setup)는 스테이징한 파일 검사용입니다. [Husky](https://github.com/typicode/husky)와 pre-commit을 같은 복제본에 중복 설치하지 않습니다. [pre-commit.ci](https://pre-commit.ci/#pricing)와 [MegaLinter](https://megalinter.io/latest/)는 기존 CI가 놓치는 검사부터 정합니다. |
+| 커밋 전 파일 검사 | [lint-staged](https://github.com/lint-staged/lint-staged#installation-and-setup)는 스테이징한 파일 검사용입니다. [Husky](https://github.com/typicode/husky)와 pre-commit을 같은 복제본에 중복 설치하지 않습니다. [pre-commit.ci](https://pre-commit.ci/#pricing)와 [MegaLinter](https://megalinter.io/latest/)는 기존 CI가 놓치는 검사부터 정합니다. 문서만 바꾸는 PR의 파일은 아무도 보지 않아서, [moveit_visual_tools의 설정](https://github.com/moveit/moveit_visual_tools/tree/ros2#linting-pre-commit)에서 고치지 않고 찾기만 하는 검사를 골라 넣었습니다. |
 | 의존성 검사 확대 | [OSV-Scanner](https://google.github.io/osv-scanner/)는 소스 의존성의 알려진 취약점, [Socket CLI](https://docs.socket.dev/docs/socket-cli)는 새 패키지의 위험 신호를 검토할 후보입니다. 현재 이미지 검사와 겹치는 결과를 구분합니다. |
 | 배포 대상 변경 | 받는 쪽에서 요구하면 [SPDX](https://spdx.dev/) 형식을, 컨테이너 레지스트리에 직접 게시하면 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) 서명을 검토합니다. |
 | 버전 자동화 | [semantic-release](https://semantic-release.gitbook.io/semantic-release)와 [bump-everywhere](https://github.com/undergroundwires/bump-everywhere#gitops)는 보류합니다. 문서 개정 번호, Python 패키지 버전, 정수형 `docker-lyrical-vN` 태그의 변경 시점이 서로 다릅니다. |
@@ -329,11 +342,13 @@ claude --mcp-config web/compare/mcp.json
 | [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. Plot의 설명 상자(`Plot.tip`)는 휴대폰에서 앞서 누른 시각이 남아 직접 그렸으므로, 이 점도 비교합니다. |
 | [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
 | [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
+| [perception_open3d](https://github.com/ros-perception/perception_open3d) 0.1 | ROS 2의 Point Cloud, 영상과 카메라 정보를 Open3D의 형식으로 바꾸고 되돌리기(C++) | 고정한 카메라 한 대에는 깊이가 없어서 바꿀 Point Cloud도 없습니다. | 깊이를 재는 센서를 로봇에 달 때입니다([5단계](roadmap.md#5단계-바퀴와-충전)). [ROS 색인](https://index.ros.org/r/perception_open3d/#lyrical)에는 Lyrical용이 있다고 나오지만 apt 저장소에는 Open3D 라이브러리(`ros-lyrical-open3d-vendor`, 설치하면 약 850MB)만 있습니다. 변환 패키지는 소스로 빌드해야 합니다. [Open3D의 Python 패키지](https://pypi.org/project/open3d/)는 3.14까지여서 이 저장소의 3.15에는 설치되지 않습니다. PCL로 충분하면 `ros-lyrical-pcl-ros`를 apt로 받습니다. |
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | 휴대폰 브라우저를 지원하지 않습니다. 관제는 좁은 화면에서도 봐야 합니다. [설정 파일](../config/robo_cleaner.toml)에 쓰는 TOML 문법도 없습니다. | PC 전용 화면에서 두 실행의 설정을 나란히 비교하거나(`createDiffEditor`) JSON을 스키마로 검사하며 고칠 때입니다. 편집기는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)와 둘 중 하나만 씁니다. |
+| [MoveIt Visual Tools](https://github.com/moveit/moveit_visual_tools/tree/ros2) 4.2 | RViz에 글자와 계획한 경로를 띄우고, **Next** 단추를 누를 때까지 프로그램을 멈추기 | 필요한 표시는 [지금의 재생에 이미 있습니다](#moveit-안내와-지금의-재생-비교). 안내와 README는 C++만 다루고, MoveIt의 로봇 모델(URDF와 SRDF)과 계획 그룹이 있어야 합니다. 이 저장소의 SO-101은 MJCF이고 경로를 직접 계산합니다. | 실물 팔의 경로를 MoveIt 2로 계획할 때입니다. README에는 소스 빌드만 있지만 Lyrical의 apt 저장소에 `ros-lyrical-moveit-visual-tools`가 있습니다. **Next** 단추만 필요하면 MoveIt 없이 `ros-lyrical-rviz-visual-tools`로 됩니다. |
 | [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, Monaco Editor와 CesiumJS는 설치해 보지 않았습니다.
+- CVAT, CloudCompare, perception_open3d, Monaco Editor, MoveIt Visual Tools와 CesiumJS는 설치해 보지 않았습니다. perception_open3d와 MoveIt Visual Tools는 12월 30일에 확인했습니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 

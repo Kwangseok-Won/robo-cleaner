@@ -267,6 +267,11 @@
 - 로봇의 위치도 시뮬레이터에서 읽지 않습니다. 바퀴가 돈 양에, 충전기와 벽에 붙인 마커를 로봇의 카메라로 본 결과를 합쳐 구합니다. 집 안 지도는 6단계에서 만듭니다.
 - [원고 14장 내비게이션](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md)을 참고합니다. [14.1절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#141-차동-구동-바퀴-두-개로-움직이는-법)이 차동 구동을, [14.7절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#147-막혔을-때-도착-판정과-복구-행동)이 막혔을 때의 복구 행동을 다룹니다. 팔로 상자를 미는 예제는 4장 18차시에 있습니다.
 - [14.9절의 실습](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#149-실습-방-안의-네-목적지-돌기)은 MuJoCo가 아는 위치로 달립니다. 그대로 따르지 않고 [14.6절](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/14-navigation.md#146-위치-추정과-합치기)의 위치 추정을 함께 씁니다.
+- 주행과 충전기로 돌아가기는 [Nav2](https://docs.nav2.org/rolling/)로 할 수 있는지 먼저 봅니다. [Open Navigation](https://opennav.org/about/)이 관리하는 이동 로봇용 ROS 2 패키지이고, Lyrical의 apt 저장소에 `ros-lyrical-navigation2`가 있습니다. 지금은 팔을 책상에 고정해 두어서 넣지 않습니다. 12월 30일에 안내만 읽었고 설치해 보지는 않았습니다.
+  - [처음 준비할 것](https://docs.nav2.org/rolling/configuration_and_development/first_time_robot_setup_guide/)은 좌표 변환, URDF, 바퀴가 돈 양(오도메트리), 센서, 지도와 위치 찾기, 바닥에서 로봇이 차지하는 윤곽, 주행 플러그인입니다. [SO-101은 MJCF만 있으므로](architecture.md#시뮬레이션과-시간) URDF부터 만듭니다.
+  - [도킹 서버](https://docs.nav2.org/rolling/configuration_and_development/configuration_guide/core_servers/configuring_docking_server/)는 카메라가 찾은 충전기의 포즈를 받을 수 있습니다(`use_external_detection_pose`). 위에 적은 충전기의 마커를 그대로 쓸 수 있는지 확인합니다.
+  - 속도 명령의 형식은 [Kilted부터 `TwistStamped`](https://docs.nav2.org/rolling/configuration_and_development/migration_guides/jazzy/Jazzy/)가 기본입니다. [남겨 둔 `cmd_vel`](architecture.md#뒤-단계를-막지-않으려고-고른-것)과 같습니다.
+  - 읽은 안내에는 로봇 팔이 나오지 않습니다. 집고 놓는 일은 지금의 코드가 맡습니다.
 
 ### 6단계: 집 안 정리와 심부름
 
