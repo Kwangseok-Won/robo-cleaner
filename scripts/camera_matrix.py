@@ -173,15 +173,6 @@ def lenses():
     return {"T": above, "F": lowered, "D": beyond, "R": right}
 
 
-def axes_of(lens):
-    """Axes of a camera at this lens: right in the picture, up in it, and backwards."""
-    back = (lens - AIM) / np.linalg.norm(lens - AIM)
-    right = np.cross([0, 0, 1], back)
-    # Straight down has no level side. Like scripts/bin_views.py, turn right to +x.
-    right = right / np.linalg.norm(right) if right.any() else np.array([1.0, 0, 0])
-    return np.column_stack((right, np.cross(back, right), back))
-
-
 def intrinsic(fovy):
     """A pinhole camera, with pixel centers at integer coordinates."""
     x, y = (views.WIDTH - 1) / 2, (views.HEIGHT - 1) / 2
@@ -356,7 +347,7 @@ def study(job):
     looks, images, facts = {}, {}, []
     with mj.Renderer(model, views.HEIGHT, views.WIDTH) as renderer:
         for place, lens in lenses().items():
-            axes = axes_of(lens)
+            axes = views.axes_of(lens, above=place == "T")
             mj.mju_mat2Quat(camera.quat, axes.ravel())
             camera.pos[:] = lens + np.array([0, 0, pick.DESK])
             eye = camera.pos.copy()

@@ -208,6 +208,26 @@ def test_the_program_still_sees_what_the_workbook_says(sheets, matrix, task, nam
     assert seen == told
 
 
+@render
+def test_only_the_phone_above_is_held_like_a_plan(matrix, monkeypatch):
+    """The others are level. Otherwise the workbook would tell of pictures that stand on
+    their side or upside down in the other experiment."""
+    views, real, asked = matrix.views, matrix.views.axes_of, {}
+
+    def axes_of(position, above):
+        asked[tuple(position)] = above
+        return real(position, above)
+
+    monkeypatch.setattr(views, "axes_of", axes_of)
+    monkeypatch.setattr(matrix, "LEVELS", (1,))
+    views.capture("apriltag", True, (6,), views=3)
+    places = {name: views.SETUP[name]["position_m"] for name in views.VIEWS}
+    assert asked == {tuple(lens): name == "s8" for name, lens in places.items()}
+    asked.clear()
+    matrix.study((0, (53, 53, 50)))
+    assert asked == {tuple(lens): name == "T" for name, lens in matrix.lenses().items()}
+
+
 @pytest.mark.parametrize(("x", "y"), [(10, -3), (-3, 10), (10, 0), (10, 99), (119, 10)])
 def test_a_cell_over_the_edge_of_the_picture_does_not_fit(matrix, x, y):
     """A dark picture fits the dark cells, but only where there is a picture."""
@@ -488,6 +508,7 @@ def test_no_row_of_an_earlier_measurement_stays(
     monkeypatch.setattr(workbook, "range_boundaries", lambda ref: ref)
     monkeypatch.setattr(workbook, "tables", lambda *_: {title: lines})
     monkeypatch.setattr(workbook, "other_angles", lambda *_: [])
+    monkeypatch.setattr(workbook, "untold", lambda _: [])
     book = {title: sheet, workbook.GUIDE: {"A15:A21": []}}
     assert workbook.check({"fovy_deg": ()}, book) == same
     count = 2 + below.count(OLD)
@@ -626,11 +647,37 @@ def test_the_height_of_a_box_keeps_its_decimals(
         workbook.tables(result, small_book(workbook))
 
 
-def test_another_angle_of_view_in_a_sentence_is_found(workbook):
-    told = "S8+ 53°, S7 edge 43°, Grand Max 50° · 960 x 720"
-    right = "S8+ 53°, S7 edge 53°, Grand Max 47.5° · 960 x 720"
+def book_with(*values):
+    """A workbook with these cells in a row."""
+    cells = [SimpleNamespace(value=value, coordinate="A1") for value in values]
+    return [SimpleNamespace(title="One", iter_rows=lambda: [cells])]
+
+
+@pytest.mark.parametrize("gap", [" ", "\n", "  \n "])
+def test_another_angle_of_view_in_a_sentence_is_found(workbook, gap):
+    """Also when a line ends before it."""
+    told = f"S8+ 53°, S7 edge{gap}43°, Grand Max{gap}50° · 960 x 720"
+    right = f"S8+ 53°, S7 edge{gap}53°, Grand Max{gap}47.5° · 960 x 720"
     assert workbook.with_angles(told, (53, 53, 47.5)) == right
-    cells = [SimpleNamespace(value=value) for value in (told, right, 43, None)]
-    book = [SimpleNamespace(iter_rows=lambda: [cells])]
+    book = book_with(told, right, 43, None)
     ((_, cell, text),) = workbook.other_angles((53, 53, 47.5), book)
     assert (cell.value, text) == (told, right)
+    workbook.tell_angles((53, 53, 47.5), book)
+    assert cell.value == right
+
+
+def test_an_angle_of_view_that_nobody_can_compare_is_told(
+    workbook, monkeypatch, capsys
+):
+    """The old one would stay beside the new pictures."""
+    monkeypatch.setattr(workbook, "tables", lambda *_: {})
+    told = {phone: f"{phone} 53°" for phone in workbook.PHONES}
+    angles = {"fovy_deg": (53, 53, 53)}
+    assert workbook.check(angles, book_with(*told.values()))
+    told |= {"S7 edge": "S7 edge(43°)", "Grand Max": "Grand Max 약 50°"}
+    book = book_with(*told.values(), "S7 edge", "53°")  # those are two cells
+    assert not workbook.check(angles, book)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == [f"No angle of view behind the name {phone}" for phone in told][1:]
+    with pytest.raises(ValueError, match="behind the name S7 edge, Grand Max"):
+        workbook.tell_angles((53, 53, 53), book)

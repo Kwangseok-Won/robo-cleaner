@@ -36,6 +36,18 @@ def test_default_overhead_s8(views):
     assert views.bins.plan(seen, None, True, views.default_workspace())[0] == 8
 
 
+@pytest.mark.parametrize(
+    "position", [[0.12, 0, 0.65], [0.12, 0.01, 0.65], [0.13, -0.01, 0.65]]
+)
+def test_the_picture_from_above_never_turns_around(views, position):
+    """A few millimetres to one side would do that to a level picture."""
+    axes = views.axes_of(position, above=True)
+    np.testing.assert_allclose(axes @ axes.T, np.eye(3), atol=1e-12)
+    away = np.subtract(position, views.SETUP["aim_m"])
+    np.testing.assert_allclose(axes[:, 2], away / np.linalg.norm(away))
+    assert axes[0, 0] > 0.99 and np.linalg.det(axes) > 0  # x is on the right
+
+
 @pytest.mark.parametrize("light", ["lamp", "cold", "warm", "dim"])
 @pytest.mark.parametrize("tag", ["apriltag", "4x4"])
 @pytest.mark.parametrize("tower, height", [(False, 0.040), (True, 0.080)])
