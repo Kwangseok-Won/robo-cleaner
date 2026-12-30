@@ -203,7 +203,7 @@ def finish(session, episode):
 
 
 class Trial:
-    """The process of the experiment: it asks, and once more after a timeout."""
+    """The process of the experiment: it asks, and once more if it has no result."""
 
     def __init__(self, task, status, args, **pipes):
         self.task, self.status = task, status
@@ -213,7 +213,7 @@ class Trial:
         for _ in range(2):
             yield json.dumps(self.task)
             answer = json.loads(self.stdin.getvalue().splitlines()[-1])
-            if answer["response"] != "timeout":
+            if answer.get("accepted"):
                 return
 
     def wait(self):
@@ -235,6 +235,18 @@ def told(receipt):
 
 
 NOTHING = "timeout", False, False, False, 0, 0, 0
+
+
+def handle_one(ros, session):
+    """The server takes one request from its queue. Then it stops again."""
+    node, handle = ros.services["/judge_episode"]
+
+    def once(*args):
+        session.executor.remove_node(node)
+        return handle(*args)
+
+    ros.services["/judge_episode"] = node, once
+    session.executor.add_node(node)
 
 
 def test_a_timeout_goes_back_before_any_callback(ros, session):
@@ -268,21 +280,13 @@ def test_one_callback_for_two_requests_does_not_say_whose_it_is(
     It comes to the late first request then and stops again. Or the first request never
     arrived, and the answer to the resend is lost. Both look the same from here.
     """
-    request, judge = finish(session, "a"), session.nodes[1]
-    session.executor.remove_node(judge)
+    request = finish(session, "a")
+    session.executor.remove_node(session.nodes[1])
     assert told(session.call(request, False)[0]) == NOTHING
-    if first == "late":
-        node, handle = ros.services["/judge_episode"]
-
-        def once(*args):
-            session.executor.remove_node(judge)
-            return handle(*args)
-
-        ros.services["/judge_episode"] = node, once
-    else:
+    if first == "lost":
         ros.jobs.clear()
         monkeypatch.setattr(session.client, "take", lambda *args: None)
-    session.executor.add_node(judge)
+    handle_one(ros, session)
     receipt, reply = session.call(request, False)
     assert reply == {"response": "timeout"}
     assert told(receipt) == ("timeout", None, None, None, 1, 1, 1)
@@ -311,6 +315,14 @@ def test_late_answers_of_an_episode_do_not_count_for_the_next(ros, session):
     assert reply["result"]["episode_id"] == receipt["episode_id"] == "new"
 
 
+def test_a_late_callback_of_another_episode_is_not_for_this_one(ros, session):
+    session.executor.remove_node(session.nodes[1])
+    assert told(session.call(finish(session, "old"), False)[0]) == NOTHING
+    handle_one(ros, session)
+    assert told(session.call(finish(session, "new"), False)[0]) == NOTHING
+    assert [r["episode_id"] for r in session.deliveries] == ["old"]
+
+
 def test_a_resend_counts_when_the_first_request_never_arrived(ros, session):
     request = finish(session, "a")
     session.executor.remove_node(session.nodes[1])
@@ -334,26 +346,64 @@ def test_a_request_that_the_server_takes_twice_is_an_error(ros, session):
         session.call(request, False)
 
 
-def test_an_answer_that_this_server_did_not_give_is_an_error(ros, session):
-    node, _ = ros.services["/judge_episode"]
+@pytest.mark.parametrize("before", [0, 1])
+def test_an_answer_that_this_server_did_not_give_is_an_error(ros, session, before):
+    """Also when it is the same as the answer of this server to the request before."""
+    request, (node, _) = finish(session, "a"), ros.services["/judge_episode"]
+    session.judge.physics.clear()
+    for _ in range(before):
+        receipt, _ = session.call(request, False)
+        assert told(receipt) == ("unknown_episode", *NOTHING[1:])
 
     def other(request, reply):
-        return Message(success=False, message="refused")
+        return Message(success=False, message="unknown_episode")
 
     ros.services["/judge_episode"] = node, other
     with pytest.raises(RuntimeError):
-        session.call(finish(session, "a"), False)
+        session.call(request, False)
 
 
-@pytest.mark.parametrize("status", [0, 1])
+def test_a_conflict_publishes_nothing_more(ros, session):
+    """Another request for an episode that the server has decided."""
+    request = finish(session, "a")
+    session.call(request, False)
+    request.bin_id = [7]
+    receipt, _ = session.call(request, False)
+    assert told(receipt) == ("conflict", False, False, False, 1, 1, 1)
+
+
+def test_requests_left_in_the_queue_do_not_use_up_the_refusals(
+    ros, session, monkeypatch
+):
+    """The server comes to both requests of the first episode only in the second."""
+    module, trials = import_module("judge_episode"), iter("ab")
+
+    def popen(*args, **pipes):
+        return Trial(end_of_trial(next(trials)), 0, *args, **pipes)
+
+    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    assert [told(receipt) for receipt in session.run("silent")] == [NOTHING] * 2
+    assert [told(receipt) for receipt in session.run("refused")] == [
+        ("refused", False, False, False, 0, 0, 0),
+        ("processed", True, True, False, 1, 1, 1),
+    ]
+
+
+@pytest.mark.parametrize(("status", "others"), [(0, 0), (1, 0), (0, 2)])
 def test_a_decision_with_late_answers_still_reaches_the_logger(
-    ros, session, monkeypatch, status
+    ros, session, monkeypatch, status, others
 ):
     """The server decides and publishes, but takes longer than the time to wait.
 
-    The row must stay, also when the process of the experiment ends with an error.
+    The row must stay, also when the process of the experiment ends with an error. And
+    results of another episode that somebody else published do not stand in for it.
     """
     module = import_module("judge_episode")
+    other = module.decide(finish(session, "b"), session.judge.physics["b"])
+    somebody = session.nodes[0].create_publisher(None, module.TOPIC, 10)
+    for _ in range(others):
+        somebody.publish(Message(data=json.dumps(other)))
+    session.wait(lambda: len(session.deliveries) == others, WAIT, "Not delivered")
     node, handle = ros.services["/judge_episode"]
 
     def slow(*args):
@@ -372,7 +422,8 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
             ("timeout", True, True, False, 1, 0, 0),
             ("timeout", True, True, True, 2, 0, 0),
         ]
-    assert len(session.deliveries) == 2 and module.row_count("a") == 1
+    assert [r["episode_id"] for r in session.deliveries] == ["b"] * others + ["a"] * 2
+    assert module.row_count("a") == 1
 
 
 def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):

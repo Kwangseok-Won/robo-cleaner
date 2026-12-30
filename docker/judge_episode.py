@@ -113,7 +113,7 @@ class Judge:
         self.physics = {}
         self.completed = {}
         self.requests = []
-        self.refusals = 0
+        self.refusals = Counter()  # injected: how many requests of an episode to refuse
         self.publisher = node.create_publisher(String, TOPIC, 10)
         self.server = node.create_service(JudgeEpisode, SERVICE, self.handle)
 
@@ -124,8 +124,8 @@ class Judge:
         if key in self.completed:
             original, result = self.completed[key]
             reply.message = "cached" if original == wire else "conflict"
-        elif self.refusals:
-            self.refusals -= 1
+        elif self.refusals[key]:
+            self.refusals[key] -= 1
             reply.message = "refused"
         elif key not in self.physics:
             reply.message = "unknown_episode"
@@ -207,6 +207,18 @@ class Session:
                 raise TimeoutError(error)
             self.executor.spin_once(timeout_sec=remaining)
 
+    def published(self):
+        """How many results the server published so far, by episode."""
+        return Counter(
+            json.loads(wire)["episode_id"]
+            for wire, _, _, published in self.judge.requests
+            if published
+        )
+
+    def received(self):
+        """How many of them the logger has, by episode."""
+        return Counter(result["episode_id"] for result in self.deliveries)
+
     def call(self, request, lose_reply):
         """Send a request once. A timeout goes back at once, with or without a callback.
 
@@ -224,9 +236,6 @@ class Session:
 
         def handled():
             return [entry for entry in self.judge.requests if entry[0] == wire]
-
-        def delivered():
-            return [r for r in self.deliveries if r["episode_id"] == key]
 
         before = len(handled())
         future = self.client.call_async(request)
@@ -248,12 +257,12 @@ class Session:
             self.client.remove_pending_request(future)
             response, own = "timeout", handled()[number - 1 :]
         else:
-            response, own = future.result().message, handled()[-1:]
+            response, own = future.result().message, handled()[before:][-1:]
         callbacks = Counter(entry[0] for entry in self.judge.requests)
         if not callbacks <= Counter(self.sent):
             raise RuntimeError("A ROS service callback without its own request")
         # A late callback for the first request has published the decision as well.
-        publications = sum(entry[3] for entry in handled())
+        publications = self.published()[key]
         if own:
             _, accepted, message, published = own[0]
             cached = message == "cached"
@@ -266,11 +275,11 @@ class Session:
             if future.result().success != accepted or response != message:
                 raise RuntimeError("Service response mismatch")
             self.wait(
-                lambda: len(delivered()) >= publications,
+                lambda: self.received()[key] >= publications,
                 timeout,
                 "No result at the ROS logger",
             )
-        deliveries = delivered()
+        deliveries = [r for r in self.deliveries if r["episode_id"] == key]
         result = deliveries[-1] if deliveries else None
         receipt = {
             "episode_id": key,
@@ -308,7 +317,7 @@ class Session:
             args.append("--early-release")
         if case == "gap":
             args.append("--gap")
-        self.judge.refusals = {"refused": 1, "twice": 2}.get(case, 0)
+        refusals = {"refused": 1, "twice": 2}.get(case, 0)
         silent = {"late": 1, "silent": 2}.get(case, 0)  # calls without a callback
         judge = self.nodes[1]
         calls = []
@@ -319,7 +328,9 @@ class Session:
                 for line in worker.stdout:
                     task = json.loads(line)
                     if not calls:
-                        self.judge.physics[task["episode_id"]] = task.pop("physics")
+                        key = task["episode_id"]
+                        self.judge.physics[key] = task.pop("physics")
+                        self.judge.refusals[key] = refusals
                     request = make_request(task)
                     # A server that nothing spins leaves the requests in its queue.
                     if len(calls) < silent:
@@ -335,7 +346,7 @@ class Session:
             # A timeout goes back before the logger has what the server published by
             # then. Its row must stay when the trial ends with an error, too.
             self.wait(
-                lambda: len(self.deliveries) >= sum(e[3] for e in self.judge.requests),
+                lambda: self.published() <= self.received(),
                 DECISION["finish_response_timeout_s"],
                 "No result at the ROS logger",
             )
