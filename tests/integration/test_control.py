@@ -219,7 +219,7 @@ def test_photographs_and_plans_of_every_try(
     else:
         with pytest.raises(bins.MotionError, match="empty_grasp"):
             bins.run(tower=True, occupied=(6,), change_moves=miss)
-    assert len(photos) == shots
+    assert (len(photos), len(plans)) == (shots, paths)
     assert [wanted for _, wanted, *_ in plans] == [None, *[8] * (paths - 1)]
     standby = scene(bins).key("standby").ctrl
     for camera, target, angle, speed in photos:
@@ -238,13 +238,33 @@ def is_number(index):
         return False
 
 
+def has_targets(mask):
+    """Whether a mask such as mjSTATE_QPOS | mjSTATE_CTRL has the targets.
+
+    One that is not known before the code runs counts as well.
+    """
+    if isinstance(mask, ast.BinOp) and isinstance(mask.op, ast.BitOr):
+        return has_targets(mask.left) or has_targets(mask.right)
+    name = getattr(mask, "attr", "")
+    bits = getattr(mj.mjtState, name) if name.startswith("mjSTATE_") else -1
+    return bool(bits & mj.mjtState.mjSTATE_CTRL)
+
+
+def last_name(node):
+    """b of a.b, and also of b alone."""
+    return getattr(node, "attr", getattr(node, "id", ""))
+
+
 def writers(tree):
     """The functions of a file in which a target could change.
 
     Only a copy, one number and a sum are safe ways to read the array. Every other name
-    for it, such as a slice, may share its memory. So may what getattr() finds.
+    for it, such as a slice, may share its memory. So may what getattr() finds. MuJoCo
+    can also set a whole state. mj_resetData() and its like do not count: they begin an
+    episode and put the arm there at once, which no servo does.
     """
     found = set()
+    finders = ("getattr", "setattr", "attrgetter", "__getattribute__", "__setattr__")
 
     def is_read(node, parent, above):
         copied = isinstance(parent, ast.Attribute) and parent.attr == "copy"
@@ -255,12 +275,24 @@ def writers(tree):
             or isinstance(parent, (ast.BinOp, ast.Compare))
         )
 
+    def sets_a_state(node, parent):
+        if last_name(node) not in ("mj_setState", "mj_copyState"):
+            return last_name(node) == "mj_copyData"
+        if not isinstance(parent, ast.Call) or parent.func is not node:
+            return True  # another name for it
+        given = [*parent.args, *(option.value for option in parent.keywords)]
+        return has_targets(given[-1])
+
     def search(node, names, parent=None, above=None):
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             names = [*names, node.name]
         targets = isinstance(node, ast.Attribute) and node.attr == "ctrl"
         named = isinstance(node, ast.Constant) and node.value == "ctrl"
-        if named or (targets and not is_read(node, parent, above)):
+        if (
+            (targets and not is_read(node, parent, above))
+            or (named and last_name(getattr(parent, "func", None)) in finders)
+            or sets_a_state(node, parent)
+        ):
             found.add(".".join(names))
         for child in ast.iter_child_nodes(node):
             search(child, names, node, parent)
@@ -297,6 +329,20 @@ def writers(tree):
         ("getattr(data, 'ctrl')[:] = goal", True),
         ("setattr(data, 'ctrl', goal)", True),
         ("operator.attrgetter('ctrl')(data)[0] = 1", True),
+        ("mj.mj_setState(model, data, goal, mj.mjtState.mjSTATE_CTRL)", True),
+        ("mj_setState(model, data, goal, mjtState.mjSTATE_INTEGRATION)", True),
+        ("mj.mj_setState(model, data, goal, S.mjSTATE_QPOS | S.mjSTATE_CTRL)", True),
+        ("mj.mj_setState(model, data, goal, S.mjSTATE_CTRL | S.mjSTATE_QPOS)", True),
+        ("mj.mj_setState(model, data, goal, S.mjSTATE_QPOS | more)", True),
+        ("mj.mj_setState(model, data, goal, sig=mask)", True),
+        ("mj.mj_setState(model, data, goal, 64)", True),
+        ("move = mj.mj_setState", True),
+        ("mj.mj_copyState(model, other, data, mj.mjtState.mjSTATE_CTRL)", True),
+        ("mj.mj_copyData(data, model, other)", True),
+        ("mj.mj_setState(model, data, goal, S.mjSTATE_QPOS | S.mjSTATE_QVEL)", False),
+        ("mj.mj_getState(model, data, seen, mj.mjtState.mjSTATE_CTRL)", False),
+        ("seen = {'ctrl': data.ctrl.copy()}", False),
+        ("print('ctrl', data.ctrl[0])", False),
         ("copy = data.ctrl.copy()", False),
         ("jaw = data.ctrl[-1]", False),
         ("error = angle - data.ctrl[-1]", False),
@@ -505,6 +551,21 @@ def clamp_a_target(model, low=-0.3, high=0.3):
     model.actuator_ctrlrange[0] = low, high
 
 
+def clamp_but_switch_it_off(model):
+    """MuJoCo has one switch for all of these limits."""
+    clamp_a_target(model)
+    model.opt.disableflags |= mj.mjtDisableBit.mjDSBL_CLAMPCTRL
+
+
+def damp_beside_the_law(model):
+    """MuJoCo takes this from the joint, so the torque of the servo does not show it."""
+    model.actuator_damping[0] = 1
+
+
+def damp_faster_turns_more(model):
+    model.actuator_dampingpoly[0, 1] = 1
+
+
 def slide_the_jaw(model):
     """Then the limit is a force in N, and the error a way in m."""
     model.jnt_type[model.joint("gripper").id] = mj.mjtJoint.mjJNT_SLIDE
@@ -564,6 +625,8 @@ def slide_the_jaw(model):
         ),
         (take_the_stiffness, 1008, "shoulder_lift is no PD position servo"),
         (take_the_damping, 1008, "shoulder_lift is no PD position servo"),
+        (damp_beside_the_law, 1008, "shoulder_pan is no PD position servo"),
+        (damp_faster_turns_more, 1008, "shoulder_pan is no PD position servo"),
         (spoil_a_number, 1008, f"gripper is no PD position servo; {OTHER_TORQUE}"),
         (slide_the_jaw, 1008, "gripper does not turn its joint one to one"),
         (
@@ -628,6 +691,7 @@ def only_say_where_compensation_counts(model):
     [
         (without_limit, ["-inf", "inf", "-inf", "inf"]),
         (without_range, ["-2.94", "2.94", "-0.169", "0.169"]),
+        (clamp_but_switch_it_off, ["-2.94", "2.94", "-0.169", "0.169"]),
         (weaken_one_direction, ["-1.00", "2.94", "-0.057", "0.169"]),
         (
             # The servo never gives that much, so nothing changes.
@@ -683,8 +747,14 @@ def test_script_fails_for_an_error_without_words_and_for_a_farther_bin(
 ):
     import check_control
 
+    trial = bins.trial
+
     def stumble(*task, **options):
         raise bins.MotionError
+
+    def told(change, *task, **options):
+        """The runner says something else about an episode that went well."""
+        return trial(*task, **options) | change
 
     argv = ["check_control.py", "--seeds", "1007", "1007"]
     monkeypatch.setattr(sys, "argv", argv)
@@ -693,17 +763,57 @@ def test_script_fails_for_an_error_without_words_and_for_a_farther_bin(
     farther = "FAIL seed 1007: not the nearest empty bin"
     assert capsys.readouterr().out.splitlines()[-1] == farther
     # The first try chose bin 6. A second one must not end anywhere else.
-    trial = bins.trial
-    monkeypatch.setattr(
-        bins, "trial", lambda *task, **more: trial(*task, **more) | {"target": 8}
-    )
+    monkeypatch.setattr(bins, "trial", partial(told, {"target": 8}))
     monkeypatch.setattr(check_control, "asked", lambda layout: [6, 8])
     assert check_control.main() == 1
     other = "FAIL seed 1007: bin 6 was chosen, not 8"
     assert capsys.readouterr().out.splitlines()[-1] == other
+    for away in (5.001, np.nan):  # the limit is 5 mm
+        monkeypatch.setattr(bins, "trial", partial(told, {"max_error_mm": away}))
+        assert check_control.main() == 1
+        far = f"FAIL seed 1007: {away} mm from the middle of the bin"
+        assert capsys.readouterr().out.splitlines()[-1] == far
     monkeypatch.setattr(bins, "trial", stumble)
     assert check_control.main() == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL seed 1007: MotionError"
+
+
+@needs_camera
+def test_script_looks_at_the_servos_of_every_episode(bins, monkeypatch, capsys):
+    import check_control as check
+
+    arrange = check.bin_layout.arrange
+
+    def change(model, layout):
+        arrange(model, layout)
+        take_the_damping(model)
+
+    monkeypatch.setattr(check.bin_layout, "arrange", change)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check.main() == 1
+    fault = "FAIL shoulder_lift is no PD position servo"
+    assert capsys.readouterr().out.splitlines()[-1] == fault
+
+
+@needs_camera
+def test_script_goes_on_after_an_episode_without_a_scene(bins, monkeypatch, capsys):
+    """Nobody has seen its servos then, and the error of the runner must stay."""
+    import check_control
+
+    run, seen = bins.run, []
+
+    def stumble(**task):
+        seen.append(task)
+        if len(seen) == 1:
+            raise bins.MotionError("No scene")
+        return run(**task)
+
+    monkeypatch.setattr(bins, "run", stumble)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1008"])
+    assert check_control.main() == 1
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[-1] == "FAIL seed 1007: No scene"
+    assert "seed 1008  bin -  every bin is full, so the arm stays" in printed
 
 
 @needs_camera
@@ -728,9 +838,8 @@ def test_script_keeps_every_try_apart(bins, monkeypatch, capsys, misses):
     episode = check.episode
 
     def kept(*args):
-        servos, result = episode(*args)
-        results.append(result)
-        return servos, result
+        results.append(episode(*args))
+        return results[-1]
 
     monkeypatch.setattr(bins, "plan", miss)
     monkeypatch.setattr(check, "episode", kept)
@@ -754,6 +863,11 @@ def test_script_keeps_every_try_apart(bins, monkeypatch, capsys, misses):
     assert any(f"of the {sum(steps.values())} steps of a try" in p for p in printed)
 
 
+def follow_late(servo, *_):
+    """Every target comes a tenth of a second late, so the servo keeps the last ones."""
+    servo.delay, servo.nsample = 0.1, 30
+
+
 @needs_camera
 @pytest.mark.parametrize(
     ("change", "fault", "integral"),
@@ -769,11 +883,12 @@ def test_script_keeps_every_try_apart(bins, monkeypatch, capsys, misses):
             lambda servo, kp, kv, limit: servo.set_to_position(
                 kp=kp, kv=kv, timeconst=0.05
             ),
-            "has a state, such as a filter",
+            "has a state, such as a filter or a delay",
             "no",
         ),
+        (follow_late, "has a state, such as a filter or a delay", "no"),
     ],
-    ids=["integral", "filter"],
+    ids=["integral", "filter", "delay"],
 )
 def test_script_fails_for_a_servo_with_a_memory(
     bins, monkeypatch, capsys, change, fault, integral
@@ -801,15 +916,16 @@ def test_the_law_is_compared_with_the_torque_that_moved_the_arm(bins, monkeypatc
     """After a step trial() computes the torque of the new state, which is another."""
     import check_control as check
 
-    drive_stage = check.pick_poc.drive_stage
+    drive_stage = check.bin_motion.drive_stage
 
     def disturbed(model, data, *stage, **options):
         for count, step in enumerate(drive_stage(model, data, *stage, **options)):
             data.qfrc_actuator[0] += count == 5
             yield step
 
-    monkeypatch.setattr(check.pick_poc, "drive_stage", disturbed)
-    _, result = check.episode(1007, check.fingertip())
+    # The runner has this function under a name of its own.
+    monkeypatch.setattr(check.bin_motion, "drive_stage", disturbed)
+    result = check.episode(1007, check.fingertip())
     assert not result.fault and result.law_error == pytest.approx(1)
 
 
@@ -825,7 +941,7 @@ def test_a_torque_that_is_no_number_hides_no_error(bins, monkeypatch):
         return values
 
     monkeypatch.setattr(check.Servos, "torque", spoiled)
-    _, result = check.episode(1007, check.fingertip())
+    result = check.episode(1007, check.fingertip())
     assert result.law_error == np.inf
 
 
