@@ -410,7 +410,8 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     folder = own_guide.parent / "out"
     folder.mkdir()
     out, other = folder / "guide.pdf", folder / "guide.html"
-    out.write_bytes(b"old")
+    old = b"%PDF\n% Printed from this\n"
+    out.write_bytes(old)
     other.write_text("mine", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
 
@@ -424,7 +425,7 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         faults = r"look\.png|7|no browser|no space left"
         with pytest.raises((SystemExit, RuntimeError, OSError), match=faults):
             printer.main()
-        assert out.read_bytes() == b"old"
+        assert out.read_bytes() == old
     else:
         printer.main()
         first, line, *rest = out.read_text("utf-8").splitlines(keepends=True)
@@ -436,12 +437,36 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     assert not any(path.exists() for path in opened)
 
 
-def test_the_printed_guide_has_the_name_of_a_pdf(printer, own_guide, monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(own_guide)])
-    before = own_guide.read_bytes()
-    with pytest.raises(SystemExit):
+@pytest.mark.parametrize("name", ["guide.md", "markers.pdf"])
+def test_only_an_older_guide_is_replaced(printer, own_guide, monkeypatch, name):
+    """Neither the text that it is made from nor any other PDF."""
+    path = own_guide.with_name(name)
+    if name != own_guide.name:
+        path.write_bytes(b"%PDF\nsomething else")
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(path)])
+    before = path.read_bytes()
+    with pytest.raises(SystemExit) as stop:
         printer.main()
-    assert own_guide.read_bytes() == before
+    assert stop.value.code == 2 and path.read_bytes() == before
+
+
+def test_the_head_of_the_guide_has_nothing_that_is_not_printed(printer, own_guide):
+    """A warning there would be missing on paper, and nobody would hear of it."""
+    text = own_guide.read_text("utf-8")
+    printer.pages(text.replace("\n\n##", "\n\n[a](b.md) · [c](d.md)\n\n##"))
+    for warning in ("Mind the battery.", "[a](b.md) · mind the battery"):
+        with pytest.raises(ValueError, match=r"not printed.*the battery"):
+            printer.pages(text.replace("\n\n##", f"\n\n{warning}\n\n##"))
+
+
+def test_a_picture_may_have_any_name(printer, own_guide):
+    """Some signs in it have a meaning in HTML."""
+    look = own_guide.with_name("look.png")
+    look.rename(look.with_name('s7&"front".png'))
+    page = printer.block('![a & "b"](s7&"front".png)')
+    assert page.endswith(
+        ' alt="a &amp; &quot;b&quot;" title="s7&amp;&quot;front&quot;.png"></p>'
+    )
 
 
 @pytest.mark.parametrize(
@@ -455,6 +480,28 @@ def test_the_printed_guide_has_the_name_of_a_pdf(printer, own_guide, monkeypatch
         ("a\n| b |", "No empty line before"),
         ("a\n### b", "No empty line before"),
         ("### a\nb\n1. c", "No empty line before"),
+        # GitHub would show all of these in another way than the PDF.
+        ("> - a", "A note has more than words"),
+        ("- a\n  - b", "such a line:   - b"),
+        ("#### a", "such a line"),
+        ("a\n---", "such a line: ---"),
+        ("a\n===", "such a line"),
+        ("- - -", "such a line"),
+        ("* a", "such a line"),
+        ("+ a", "such a line"),
+        ("1) a", "such a line"),
+        ("```\na\n```", "such a line"),
+        ("a *b* c", r"what \* means"),
+        ("**a", r"what \* means"),
+        ("a _b_ c", "what _ means"),
+        ("~~a~~", "what ~~ means"),
+        ("a\\* b", r"what \\ means"),
+        ("- [x] a", r"what \[ means"),
+        ("[a][b]", r"what \[ means"),
+        ("a<br>b", "what < means"),
+        ("a <!-- b -->", "what < means"),
+        ("a&nbsp;b", "what &nbsp; means"),
+        ("`a", "what ` means"),
     ],
 )
 def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
@@ -480,6 +527,7 @@ def test_the_numbers_go_on_after_an_empty_line(printer):
         ("`[a](b)` `![c](d)`", "<p><code>[a](b)</code> <code>![c](d)</code></p>"),
         ("**`a`** [`b`](c)", "<p><b><code>a</code></b> <code>b</code></p>"),
         ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
+        ("a_b `<c>` `&d;`", "<p>a_b <code>&lt;c&gt;</code> <code>&amp;d;</code></p>"),
         ("one\ntwo", "<p>one two</p>"),
         ("### one", "<h3>one</h3>"),
         ("### one\ntwo\nthree", "<h3>one</h3><p>two three</p>"),
@@ -497,12 +545,15 @@ def test_the_numbers_go_on_after_an_empty_line(printer):
                 '<tr><td>2</td><td class="write"></td></tr></table>'
             ),
         ),
-        (
-            "| a |\n| --- |\n| |",
+        *(
             (
-                '<table class="blank"><thead><tr><th>a</th></tr></thead>'
-                "<tr><td></td></tr></table>"
-            ),
+                f"| a | b |\n| --- | --- |\n{row}",
+                (
+                    '<table class="blank"><thead><tr><th>a</th><th>b</th></tr></thead>'
+                    "<tr><td></td><td></td></tr></table>"
+                ),
+            )
+            for row in ("| | |", "|||")
         ),
     ],
 )

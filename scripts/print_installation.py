@@ -98,6 +98,13 @@ def shows(image):
     return bool((ink * (image[..., 3:] > 0) if image.shape[2] == 4 else ink).any())
 
 
+# Signs with which Markdown does more than the guide needs. On GitHub they would look
+# otherwise than on paper, so they are an error. Below are those of whole lines.
+UNKNOWN = re.compile(r"[\\*`\[\]]|~~|<(?=[A-Za-z/!?])|&#?\w+;|(?<!\w)_|_(?!\w)")
+BLOCKS = r"#+ |> |\||- |\d+\. "
+OTHERS = r"\s|#{4}|## |# |[+*] |\d+\) |```|~~~|(- ?){3,}$|=+$"
+
+
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
     ready = []
@@ -105,7 +112,8 @@ def inline(text):
     def keep(match):
         """What looks like Markdown in here is none, so it waits for the rest."""
         words, name, code = match.groups()
-        ready.append(f"<code>{code}</code>" if code else picture(words, name))
+        code = code and f"<code>{html.escape(code, quote=False)}</code>"
+        ready.append(code or picture(words, name))
         return "\0"
 
     def picture(words, name):
@@ -117,16 +125,18 @@ def inline(text):
             raise ValueError(f"Damaged picture: {path}")
         if not shows(image):
             raise ValueError(f"Nothing to see in the picture: {path}")
-        words = words.replace('"', "&quot;")
+        words, name = html.escape(words), html.escape(name)
         # The page has the picture itself, so the hash is of what was printed.
         data = base64.b64encode(data).decode()
         return f'<img src="data:image/png;base64,{data}" alt="{words}" title="{name}">'
 
-    text = html.escape(text.strip(), quote=False)
-    text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)|`([^`]+)`", keep, text)
-    text = re.sub(r"\[([^]]*)\]\([^)]+\)", r"\1", text)
-    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
-    return re.sub("\0", lambda _: ready.pop(0), text)
+    text, bold = text.strip(), re.compile(r"\*\*(.+?)\*\*")
+    left = re.sub(r"!\[([^]]*)\]\(([^)]+)\)|`([^`]+)`", keep, text)
+    left = re.sub(r"\[([^]]*)\]\([^)]+\)", r"\1", left)
+    if sign := UNKNOWN.search(bold.sub(r"\1", left)):
+        raise ValueError(f"The printer does not know what {sign[0]} means here: {text}")
+    left = bold.sub(r"<b>\1</b>", html.escape(left, quote=False))
+    return re.sub("\0", lambda _: ready.pop(0), left)
 
 
 def listed(lines):
@@ -144,7 +154,8 @@ def listed(lines):
 
 
 def tabled(lines):
-    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    bare = [line.strip().removeprefix("|").removesuffix("|") for line in lines]
+    rows = [[cell.strip() for cell in line.split("|")] for line in bare]
     head, rule, *body = rows
     if not all(re.fullmatch(r":?-+:?", cell) for cell in rule):
         raise ValueError(f"No table: {lines[0]}")
@@ -181,15 +192,18 @@ def block(text):
     """One paragraph, or what stands in the place of one. No word may get lost."""
     lines = text.splitlines()
     first = lines[0]
+    if other := [line for line in lines if re.match(OTHERS, line)]:
+        raise ValueError(f"The printer does not know such a line: {other[0]}")
     if first.startswith("### "):
         rest = block("\n".join(lines[1:])) if lines[1:] else ""
         return f"<h3>{inline(first[4:])}</h3>{rest}"
     if first.startswith("> "):
         if not all(line.startswith("> ") for line in lines):
             raise ValueError(f"A note goes on without its mark: {first}")
-        return (
-            f"<blockquote>{inline(' '.join(line[2:] for line in lines))}</blockquote>"
-        )
+        words = [line[2:] for line in lines]
+        if any(re.match(f"{BLOCKS}|{OTHERS}", line) for line in words):
+            raise ValueError(f"A note has more than words: {first}")
+        return f"<blockquote>{inline(' '.join(words))}</blockquote>"
     if first.startswith("|"):
         return tabled(lines)
     if re.match(r"- |\d+\. ", first):
@@ -198,7 +212,7 @@ def block(text):
         name, data = map(html.escape, (drawing[1], drawn(GUIDE.parent / drawing[1])))
         return f'<figure title="{name}"><div data-svg="{data}"></div></figure>'
     for line in lines[1:]:
-        if re.match(r"#+ |> |\||- |\d+\. ", line):
+        if re.match(BLOCKS, line):
             raise ValueError(f"No empty line before: {line}")
     return f"<p>{inline(' '.join(lines))}</p>"
 
@@ -208,6 +222,13 @@ def pages(text):
     head, *parts = re.split(r"^## ", text, flags=re.MULTILINE)
     title = re.search(r"^# (.+)$", head, re.MULTILINE)[1]
     version = re.search(r"· (v\d+\.\d+)\b", head)[1]
+    # Who works with the paper does not need the rest of the head: who wrote it, links
+    # and how to print it. Anything else would be missing without a word.
+    links = r"(\[[^]]*\]\([^)]+\)( · )?)+"
+    known = rf"# .+|.*· v\d+\.\d+\b.*|{links}|.*/print_installation\.py`.*"
+    for part in re.split(r"\n{2,}", head.strip()):
+        if not re.fullmatch(known, part):
+            raise ValueError(f"This is not printed. It has to stand below: {part}")
     sheets = []
     for number, part in enumerate(parts, 1):
         name, _, rest = part.partition("\n")
@@ -344,6 +365,8 @@ def main():
     args = parser.parse_args()
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
+    if args.out.exists() and b"\n% Printed from " not in args.out.read_bytes():
+        parser.error(f"{args.out} is there, and this script did not print it. It stays")
     # Read once. Somebody may change the guide or a drawing while the browser prints.
     title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
     pdf = draw(document(title, sheets, args.css), args.css)

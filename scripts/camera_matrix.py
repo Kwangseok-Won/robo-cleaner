@@ -334,10 +334,17 @@ def select(task, images):
 def study(job):
     """Draw all pictures of one task and judge every row. Runs in its own process."""
     number, fovy = job
-    task = TASKS[number]
+    own = {name: dict(views.SETUP[name]) for name in views.VIEWS}
+    try:  # what scripts/bin_views.py works with, until the end of this
+        for name, angle in zip(views.VIEWS, fovy, strict=True):
+            views.SETUP[name]["fovy_deg"] = angle
+        return look_at(TASKS[number], fovy)
+    finally:
+        views.SETUP.update(own)
+
+
+def look_at(task, fovy):
     selecting = set(task.empty) == {7, 8}  # scripts/bin_views.py expects three bins
-    for name, angle in zip(views.VIEWS, fovy, strict=True):
-        views.SETUP[name]["fovy_deg"] = angle  # what scripts/bin_views.py works with
     with contextlib.redirect_stdout(io.StringIO()):  # the experiments report a lot
         model, data = task.scene()
     lamp, head = model.light(0), model.vis.headlight

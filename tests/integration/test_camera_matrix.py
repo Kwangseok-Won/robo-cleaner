@@ -228,6 +228,23 @@ def test_only_the_phone_above_is_held_like_a_plan(matrix, monkeypatch):
     assert asked == {tuple(lens): name == "T" for name, lens in matrix.lenses().items()}
 
 
+def test_other_angles_of_view_are_gone_with_the_study(matrix, monkeypatch):
+    """Another experiment in the same process has those of the settings again, also when
+    this one broke off."""
+    setup, seen = matrix.views.SETUP, []
+    before = {name: dict(setup[name]) for name in matrix.views.VIEWS}
+
+    def look_at(task, fovy):
+        seen.append([setup[name]["fovy_deg"] for name in matrix.views.VIEWS])
+        raise InterruptedError
+
+    monkeypatch.setattr(matrix, "look_at", look_at)
+    with pytest.raises(InterruptedError):
+        matrix.study((0, (41, 42, 43)))
+    assert seen == [[41, 42, 43]]
+    assert {name: setup[name] for name in matrix.views.VIEWS} == before
+
+
 @pytest.mark.parametrize(("x", "y"), [(10, -3), (-3, 10), (10, 0), (10, 99), (119, 10)])
 def test_a_cell_over_the_edge_of_the_picture_does_not_fit(matrix, x, y):
     """A dark picture fits the dark cells, but only where there is a picture."""
@@ -481,41 +498,48 @@ NOTE = ["200%에서는 멈춥니다.", None, None, None, None]
 
 
 @pytest.mark.parametrize(
-    ("below", "filtered", "same"),
+    ("below", "taken", "fault"),
     [
-        ([], 2, True),
-        ([NOTE, NOTE], 2, True),
-        ([OLD], 2, False),  # of an earlier measurement
-        ([NOTE, OLD], 2, False),
-        ([], 1, False),  # who filters the table would still see the other row
-        ([OLD], 3, False),
+        ([], "A4:E6", ""),
+        ([NOTE, NOTE], "A4:E6", ""),
+        ([OLD], "A4:E6", "3 rows instead of 2"),  # of an earlier measurement
+        ([NOTE, OLD], "A4:E6", "3 rows instead of 2"),
+        ([OLD], "A4:E7", "3 rows instead of 2"),
+        # Who filters the table would still see a row that is left out, or lose one.
+        ([], "A4:E5", "its filter takes A4:E5, not all of its 2 rows"),
+        ([], "A5:E7", "its filter takes A5:E7, not all of its 2 rows"),
+        ([], "A4:D6", "its filter takes A4:D6, not all of its 2 rows"),
+        ([], None, "its filter takes None, not all of its 2 rows"),
     ],
 )
 def test_no_row_of_an_earlier_measurement_stays(
-    workbook, monkeypatch, capsys, below, filtered, same
+    workbook, monkeypatch, capsys, below, taken, fault
 ):
     """Not even below the filter of the table, where a note may stand."""
     title, lines = workbook.CHOICE, [["수납장", light, *"abc"] for light in (1, 2)]
     rows = [*map(list, lines), *below]
     sheet = SimpleNamespace(
         title=title,
-        auto_filter=SimpleNamespace(ref=(1, 4, 5, 4 + filtered)),
+        auto_filter=SimpleNamespace(ref=taken),
         iter_rows=lambda min_row, max_col, values_only: [r[:max_col] for r in rows],
         cell=lambda row, column: SimpleNamespace(
             value=rows[row - 5][column - 1] if row > 4 else "", coordinate=""
         ),
     )
-    monkeypatch.setattr(workbook, "range_boundaries", lambda ref: ref)
+
+    def bounds(ref):  # of openpyxl, which is not installed here
+        (left, top), (right, bottom) = ((one[0], one[1:]) for one in ref.split(":"))
+        return ord(left) - 64, int(top), ord(right) - 64, int(bottom)
+
+    monkeypatch.setattr(workbook, "range_boundaries", bounds)
     monkeypatch.setattr(workbook, "tables", lambda *_: {title: lines})
     monkeypatch.setattr(workbook, "other_angles", lambda *_: [])
     monkeypatch.setattr(workbook, "untold", lambda _: [])
     book = {title: sheet, workbook.GUIDE: {"A15:A21": []}}
-    assert workbook.check({"fovy_deg": ()}, book) == same
-    count = 2 + below.count(OLD)
-    told = f"{title}: {count} rows, {filtered} in the filter"
-    assert (told in capsys.readouterr().out) == (not same)
-    if not same:
-        with pytest.raises(ValueError, match=f"2 lines for {told}"):
+    assert workbook.check({"fovy_deg": ()}, book) == (not fault)
+    if fault:
+        assert f"{title}: {fault}\n" in capsys.readouterr().out
+        with pytest.raises(ValueError, match=f"{title}: {fault}"):
             workbook.fill({}, book)
 
 

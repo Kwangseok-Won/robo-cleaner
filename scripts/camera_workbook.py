@@ -232,8 +232,8 @@ def check(result, book):
         same = False
     for title, lines in tables(result, book).items():
         sheet, equal, different = book[title], Counter(), []
-        if {rows_of(sheet), filtered(sheet)} != {len(lines)}:
-            print(f"{title}: {rows_of(sheet)} rows, {filtered(sheet)} in the filter")
+        if fault := beside(sheet, lines):
+            print(f"{title}: {fault}")
             same = False
         for number, line in enumerate(lines, start=FIRST):
             for column, value in enumerate(line, start=1):
@@ -259,10 +259,19 @@ def rows_of(sheet):
     return sum(None not in row for row in sheet.iter_rows(min_row=FIRST, **keys))
 
 
-def filtered(sheet):
-    """How many rows the filter of a table takes. It may be fewer than there are."""
-    _, head, _, last = range_boundaries(sheet.auto_filter.ref)
-    return last - head
+def beside(sheet, lines):
+    """What a table has beside these lines, or an empty text.
+
+    Its filter has to begin with the heads and to take all columns and rows. A row that
+    it leaves out would stay when somebody looks for one kind of them.
+    """
+    if rows_of(sheet) != len(lines):
+        return f"{rows_of(sheet)} rows instead of {len(lines)}"
+    head, taken = FIRST - 1, sheet.auto_filter.ref
+    whole = 1, head, len(lines[0]), head + len(lines)
+    if taken is None or range_boundaries(taken) != whole:
+        return f"its filter takes {taken}, not all of its {len(lines)} rows"
+    return ""
 
 
 def wide(text):
@@ -276,9 +285,8 @@ def fill(result, book):
     for title, lines in tables(result, book).items():
         sheet = book[title]
         # The rest would keep the values of the template.
-        if {rows_of(sheet), filtered(sheet)} != {len(lines)}:
-            there = f"{rows_of(sheet)} rows, {filtered(sheet)} in the filter"
-            raise ValueError(f"{len(lines)} lines for {title}: {there}")
+        if fault := beside(sheet, lines):
+            raise ValueError(f"{title}: {fault}")
         for number, line in enumerate(lines, start=FIRST):
             old = [cell.value for cell in sheet[number][: KEYS[title]]]
             if old != line[: KEYS[title]]:
