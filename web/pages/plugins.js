@@ -1,0 +1,83 @@
+// Parts of the pages that are put together while they are built.
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+
+const ROOT = new URL("../../", import.meta.url);
+export const PAGES = { "index.html": "소개", "eval.html": "평가" };
+
+// The same icon, name and links above every page. A page says <!-- header --> where they go.
+export const header = {
+  name: "header",
+  transformIndexHtml: {
+    order: "pre",
+    handler(html, { path }) {
+      const links = Object.entries(PAGES).map(([file, name]) => {
+        const here = path.endsWith(file) ? ' aria-current="page"' : "";
+        return `<a href="./${file}"${here}>${name}</a>`;
+      });
+      return html.replace("<!-- header -->", `<header>
+    <div class="wrap">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#14324a"/>
+        <path d="M8 26h12m-6 0-3-11 11-6 5 9m-4 4 4-4 3 4" stroke="white" stroke-width="2.4"/>
+        <circle cx="11" cy="15" r="3.6" fill="#42e0bc"/>
+        <circle cx="22" cy="9" r="2.8" fill="#42e0bc"/>
+      </svg>
+      <strong>Robo Cleaner</strong>
+      <nav aria-label="화면">${links.join("")}</nav>
+    </div>
+  </header>`);
+    },
+  },
+};
+
+const NAME = "virtual:settings", FILE = "config/robo_cleaner.toml";
+const FOLDERS = ["day12", "day13", "day14"].map((day) => `docs/demo/${day}/`);
+
+// The commits of the evaluations. All episodes of a table must have run the same code,
+// because the page shows one settings file for all of them.
+function commits(root) {
+  const codes = new Set();
+  for (const folder of FOLDERS) {
+    for (const name of readdirSync(new URL(folder, root)).filter((name) => name.endsWith(".csv"))) {
+      const [head, ...rows] = readFileSync(new URL(folder + name, root), "utf8").trim().split("\n").map((line) => line.split(","));
+      const [code, seed] = ["code", "seed"].map((column) => head.indexOf(column));
+      const other = rows.find((row) => row[code] !== rows[0][code]);
+      if (other) throw new Error(`${folder}${name}: seed ${other[seed]} ran ${other[code]}, and seed ${rows[0][seed]} ran ${rows[0][code]}`);
+      codes.add(rows[0][code]);
+    }
+  }
+  return codes;
+}
+
+// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
+// A clone without the old commits only has the present one.
+export function readSettings(root, building) {
+  const show = (commit) => {
+    try {
+      return execFileSync("git", ["show", `${commit}:${FILE}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch { /* not in this clone */ }
+  };
+  const texts = [], at = {};
+  for (const code of commits(root)) {
+    const commit = code.replace("+", ""); // the sign tells that something was not committed
+    const text = /^[0-9a-f]{7,40}$/.test(commit) ? show(commit) : undefined;
+    if (text === undefined) continue;
+    if (!texts.includes(text)) texts.push(text);
+    at[code] = texts.indexOf(text);
+  }
+  // Pages for others must not have what is not committed, so without Git they have nothing.
+  // The server for development shows the file itself.
+  return { texts, at, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8") };
+}
+
+let building = false;
+export const settings = {
+  name: "settings",
+  configResolved({ command }) { building = command === "build"; },
+  resolveId: (id) => (id === NAME ? `\0${NAME}` : undefined),
+  load(id) {
+    if (id !== `\0${NAME}`) return;
+    return Object.entries(readSettings(ROOT, building)).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join("\n");
+  },
+};

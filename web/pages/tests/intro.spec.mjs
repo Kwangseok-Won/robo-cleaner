@@ -221,7 +221,8 @@ async function expectInside(page) {
 }
 
 test("the explanation of the camera shows what it sees", async ({ intro }) => {
-  const look = () => intro.locator("canvas").screenshot({ style: ".labels { visibility: hidden }" });
+  // Hidden marks would lose the mouse, and the explanation would close.
+  const look = () => intro.locator("canvas").screenshot({ style: ".labels { opacity: 0 }" });
   const before = await look();
   await button(intro, "카메라").hover();
   await expect.poll(async () => count(intro, before, await look())).toBeGreaterThan(0.1);

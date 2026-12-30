@@ -10,9 +10,16 @@
     "test:edge": "playwright test --project=msedge"
   },
   "dependencies": {
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
     "@floating-ui/react-dom": "2.1.10",
+    "@lezer/highlight": "1.2.5",
     "@react-three/fiber": "9.8.2",
     "@react-three/rapier": "2.2.0",
+    "d3": "7.9.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.180.0"

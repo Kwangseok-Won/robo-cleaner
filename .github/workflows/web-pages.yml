@@ -2,10 +2,11 @@ name: Check web pages
 on:
   pull_request:
     paths:
-      # docker-check.yml compares the stored scene when the code of the experiment changes.
+      # docker-check.yml compares what is stored when the code of the experiment changes.
       - web/pages/**
       - models/**
-      - tests/integration/test_record_intro.py
+      - docs/demo/day1[2-4]/**
+      - tests/integration/test_record_*.py
       - .github/workflows/web-pages.yml
 
 permissions:
@@ -19,6 +20,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0 # the evaluation page has the settings of old commits
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.3
@@ -28,8 +30,8 @@ jobs:
           pipx install uv==0.13.9
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
-      - name: Compare the stored scene with the present model
-        run: MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_record_intro.py
+      - name: Compare the stored scene and layouts with the present code
+        run: MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_record_intro.py tests/integration/test_record_layouts.py
       - name: Build the pages and open them in Chromium
         working-directory: web/pages
         run: |
