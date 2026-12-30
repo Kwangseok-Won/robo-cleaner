@@ -32,7 +32,7 @@
 | 설계 ⑥ | 부품표 | Bill of Materials | 03 | PM | 개인 | 작성 | v0.10 | [bom.md](bom.md) | R-05 |
 | 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.6 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-02–R-06 |
 | 설계 ⑧ | 동작 설계 | Motion Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.16 | [behavior.md](behavior.md),<br />[정상 동작과 재시도](img/behavior_flow.svg),<br />[정지와 판정](img/behavior_stop.svg) | R-02–R-06 |
-| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.28 | [structure.md](structure.md) | R-02–R-06 |
+| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.29 | [structure.md](structure.md) | R-02–R-06 |
 | 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.14 | [모듈을 만드는 순서](spec/README.md),<br />[명세 양식](spec/_template.md), [점검표 양식](spec/_check_template.md),<br />[config.md](spec/config.md), [이전 판정 함수 철회](spec/judge.md), [sim.md](spec/sim.md), [로거 명세](spec/logger.md), [구현](../src/robo_cleaner/logging/logger.py), [U-09](../tests/unit/test_logger.py), [실행기 명세](spec/run.md), [실행기](../src/robo_cleaner/run.py), [인수 검사](../tests/integration/qa_run.py) | R-02–R-06 |
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.5 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | 없음 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.5 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | 없음 |

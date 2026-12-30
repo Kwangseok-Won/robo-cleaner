@@ -17,3 +17,5 @@ jobs:
         run: |
           pipx install uv==0.13.9
           uvx pre-commit==4.7.0 run --all-files
+      - name: Test the check that is written here
+        run: uv run --locked pytest -q tests/test_check_files.py

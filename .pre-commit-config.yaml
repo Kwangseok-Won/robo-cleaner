@@ -19,17 +19,12 @@ repos:
         entry: '[ \t]\r?$'
         language: pygrep
         types: [text]
-      - id: check-json
-        name: JSON can be read
-        entry: uvx --from pre-commit-hooks==6.0.0 check-json
+      - id: check-files
+        name: Names for Windows, and JSON for a browser
+        entry: uv run --locked python scripts/check_files.py
         language: system
-        types: [json]
-        exclude: ^\.vscode/ # VS Code allows comments there
-      - id: check-json-numbers
-        name: No NaN or Infinity in JSON, which a browser cannot read
-        entry: '(^|[\[:,])\s*-?(NaN|Infinity)\b'
-        language: pygrep
-        files: \.jsonl?$
+        pass_filenames: false
+        always_run: true
       - id: check-yaml
         name: YAML can be read
         entry: uvx --from pre-commit-hooks==6.0.0 check-yaml
@@ -40,18 +35,6 @@ repos:
         entry: uvx --from pre-commit-hooks==6.0.0 check-toml
         language: system
         types: [toml]
-      # Git writes a Korean name as "\354\247\221...", and the hook would not find it.
-      # The alias hands the setting to the Git that the hook starts.
-      - id: check-case-conflict
-        name: No two names that Windows takes for one
-        entry: git -c core.quotePath=false -c "alias.names=!uvx --from pre-commit-hooks==6.0.0 check-case-conflict" names
-        language: system
-        require_serial: true
-      - id: check-windows-names
-        name: No name that Windows cannot keep
-        entry: A clone on Windows would fail or lose these files
-        language: fail
-        files: '(?i)[<>:"\\|?*\x00-\x1f]|[. ](/|$)|(^|/)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|/|$)'
       - id: detect-private-key
         name: No private key
         entry: uvx --from pre-commit-hooks==6.0.0 detect-private-key
