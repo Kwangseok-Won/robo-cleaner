@@ -205,8 +205,9 @@ def finish(session, episode):
 class Trial:
     """The process of the experiment: it asks, and once more after a timeout."""
 
-    def __init__(self, task, args, **pipes):
-        self.task, self.stdin, self.stdout = task, StringIO(), self.ask()
+    def __init__(self, task, status, args, **pipes):
+        self.task, self.status = task, status
+        self.stdin, self.stdout = StringIO(), self.ask()
 
     def ask(self):
         for _ in range(2):
@@ -216,7 +217,7 @@ class Trial:
                 return
 
     def wait(self):
-        return 0
+        return self.status
 
     def __enter__(self):
         return self
@@ -344,10 +345,14 @@ def test_an_answer_that_this_server_did_not_give_is_an_error(ros, session):
         session.call(finish(session, "a"), False)
 
 
+@pytest.mark.parametrize("status", [0, 1])
 def test_a_decision_with_late_answers_still_reaches_the_logger(
-    ros, session, monkeypatch
+    ros, session, monkeypatch, status
 ):
-    """The server decides and publishes, but takes longer than the time to wait."""
+    """The server decides and publishes, but takes longer than the time to wait.
+
+    The row must stay, also when the process of the experiment ends with an error.
+    """
     module = import_module("judge_episode")
     node, handle = ros.services["/judge_episode"]
 
@@ -356,13 +361,17 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
         return handle(*args)
 
     ros.services["/judge_episode"] = node, slow
-    trial = partial(Trial, end_of_trial("a"))
+    trial = partial(Trial, end_of_trial("a"), status)
     monkeypatch.setattr(module.subprocess, "Popen", trial)
-    # Both timeouts go back first, before the logger has the decision.
-    assert [told(receipt) for receipt in session.run("success")] == [
-        ("timeout", True, True, False, 1, 0, 0),
-        ("timeout", True, True, True, 2, 0, 0),
-    ]
+    if status:
+        with pytest.raises(RuntimeError, match="did not complete"):
+            session.run("success")
+    else:
+        # Both timeouts go back first, before the logger has the decision.
+        assert [told(receipt) for receipt in session.run("success")] == [
+            ("timeout", True, True, False, 1, 0, 0),
+            ("timeout", True, True, True, 2, 0, 0),
+        ]
     assert len(session.deliveries) == 2 and module.row_count("a") == 1
 
 

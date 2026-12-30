@@ -312,28 +312,31 @@ class Session:
         silent = {"late": 1, "silent": 2}.get(case, 0)  # calls without a callback
         judge = self.nodes[1]
         calls = []
-        with subprocess.Popen(
-            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-        ) as worker:
-            for line in worker.stdout:
-                task = json.loads(line)
-                if not calls:
-                    self.judge.physics[task["episode_id"]] = task.pop("physics")
-                request = make_request(task)
-                # A server that nothing spins leaves the requests in its queue.
-                if len(calls) < silent:
-                    self.executor.remove_node(judge)
-                else:
-                    self.executor.add_node(judge)
-                receipt, reply = self.call(request, case == "lost" and not calls)
-                calls.append(receipt)
-                print(json.dumps(reply), file=worker.stdin, flush=True)
-            if worker.wait() or not calls:
-                raise RuntimeError(f"MuJoCo trial did not complete: {case}")
-        # A timeout goes back before the logger has what the server published by then.
-        self.wait(
-            lambda: len(self.deliveries) >= sum(e[3] for e in self.judge.requests),
-            DECISION["finish_response_timeout_s"],
-            "No result at the ROS logger",
-        )
+        try:
+            with subprocess.Popen(
+                args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            ) as worker:
+                for line in worker.stdout:
+                    task = json.loads(line)
+                    if not calls:
+                        self.judge.physics[task["episode_id"]] = task.pop("physics")
+                    request = make_request(task)
+                    # A server that nothing spins leaves the requests in its queue.
+                    if len(calls) < silent:
+                        self.executor.remove_node(judge)
+                    else:
+                        self.executor.add_node(judge)
+                    receipt, reply = self.call(request, case == "lost" and not calls)
+                    calls.append(receipt)
+                    print(json.dumps(reply), file=worker.stdin, flush=True)
+                if worker.wait() or not calls:
+                    raise RuntimeError(f"MuJoCo trial did not complete: {case}")
+        finally:
+            # A timeout goes back before the logger has what the server published by
+            # then. Its row must stay when the trial ends with an error, too.
+            self.wait(
+                lambda: len(self.deliveries) >= sum(e[3] for e in self.judge.requests),
+                DECISION["finish_response_timeout_s"],
+                "No result at the ROS logger",
+            )
         return calls
