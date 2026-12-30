@@ -45,6 +45,7 @@ export default function Diff({ before, after, fold, onChanges, go }) {
     const editor = diff.current = monaco.editor.createDiffEditor(box, {
       ...NAMES, theme: "robo", readOnly: true, automaticLayout: true, wordWrap: "on",
       useInlineViewWhenSpaceIsLimited: false, renderOverviewRuler: false, scrollBeyondLastLine: false,
+      ignoreTrimWhitespace: false, // Git does not ignore it either
       scrollbar: { alwaysConsumeMouseWheel: false }, // at its ends the page scrolls on
       fontFamily: "ui-monospace, Consolas, monospace", fontSize: 13,
     });
@@ -52,7 +53,10 @@ export default function Diff({ before, after, fold, onChanges, go }) {
     // As high as the text. The other side has the same height, and compare.css has the limit.
     const side = editor.getModifiedEditor();
     side.onDidContentSizeChange(() => { box.style.height = `${side.getContentHeight() + 2}px`; });
-    go.current = (way) => editor.goToDiff(way);
+    go.current = (way) => {
+      editor.goToDiff(way);
+      box.scrollIntoView({ block: "nearest" }); // a low window may show only a part of the editor
+    };
     return () => { editor.dispose(); diff.current = null; };
   }, []);
   useEffect(() => {

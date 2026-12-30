@@ -2,16 +2,17 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
 import { NoSettings } from "../no_settings.jsx";
-import { missing, v10, versions } from "./versions.js";
+import { missing, v10, versionOf, versions } from "./versions.js";
 
 // Monaco Editor does not support phones, and two texts need the width. page.css has the same condition.
 const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine)");
 const Diff = lazy(() => import("./diff.jsx"));
 
-// The address keeps the choice: #0ff44ad/now
+// The address keeps the choice: #0ff44ad/now. What it asks for may not be here.
 function fromAddress() {
-  const [before, after] = location.hash.slice(1).split("/").map((id) => versions.find((one) => one.id === id));
-  return before && after ? [before, after] : [versions[0], v10];
+  const ids = location.hash.slice(1).split("/").filter(Boolean), [before, after] = ids.map(versionOf);
+  if (before && after) return { before, after, lost: [] };
+  return { before: versions[0], after: v10, lost: ids.filter((id) => !versionOf(id)) };
 }
 
 // Lines that only this side has. The end is 0 where it has none.
@@ -35,23 +36,28 @@ const Choice = ({ id, name, value, onChange }) => (
 );
 
 function Compare() {
-  const [[before, after], choose] = useState(fromAddress);
+  const [{ before, after, lost }, setPair] = useState(fromAddress);
+  const choose = (pair) => setPair({ before, after, lost: [], ...pair });
   const [changes, setChanges] = useState(null);
   const [fold, setFold] = useState(true);
   const go = useRef(null);
-  useEffect(() => { history.replaceState(null, "", `#${before.id}/${after.id}`); }, [before, after]);
+  // An address that cannot be followed stays, for a clone that has more.
+  useEffect(() => { if (!lost.length) history.replaceState(null, "", `#${before.id}/${after.id}`); }, [before, after, lost]);
   useEffect(() => {
-    const follow = () => choose(fromAddress());
+    const follow = () => setPair(fromAddress());
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
   }, []);
   return (
     <>
       <div className="pick">
-        <Choice id="before" name="앞 설정" value={before} onChange={(next) => choose([next, after])} />
-        <button type="button" onClick={() => choose([after, before])}>서로 바꾸기</button>
-        <Choice id="after" name="뒤 설정" value={after} onChange={(next) => choose([before, next])} />
+        <Choice id="before" name="앞 설정" value={before} onChange={(next) => choose({ before: next })} />
+        <button type="button" onClick={() => choose({ before: after, after: before })}>서로 바꾸기</button>
+        <Choice id="after" name="뒤 설정" value={after} onChange={(next) => choose({ after: next })} />
       </div>
+      {lost.length > 0 && (
+        <p className="note" role="alert">주소에 적힌 설정 <code>{lost.join(", ")}</code>는 여기에 없습니다. 대신 처음의 두 설정을 보여 줍니다.</p>
+      )}
       <div className="tools">
         <p role="status">{say(changes)}</p>
         <button type="button" disabled={!changes?.length} onClick={() => go.current("previous")}>이전 달라진 곳</button>

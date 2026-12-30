@@ -128,8 +128,36 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await expect(choice(settings, "앞 설정")).toHaveValue("now");
   await settings.evaluate(() => { location.hash = "9e3e8f7/2d62c28"; });
   await expect(choice(settings, "앞 설정")).toHaveValue("9e3e8f7");
-  await open(settings, "nothing/here");
+  // A clone without 75519c0 calls the same text b600e58.
+  const lost = settings.locator("p", { hasText: "주소에 적힌 설정" });
+  await open(settings, "b600e58/now");
+  await expect(choice(settings, "앞 설정")).toHaveValue("75519c0");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("now");
+  await expect(lost).toHaveCount(0);
+  // What is not here is told, and the address stays for a clone that has it.
+  await open(settings, "abcdef0/now");
+  await expect(lost).toHaveText("주소에 적힌 설정 abcdef0는 여기에 없습니다. 대신 처음의 두 설정을 보여 줍니다.");
   await expect(choice(settings, "앞 설정")).toHaveValue("0ff44ad");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("75519c0");
+  expect(new URL(settings.url()).hash).toBe("#abcdef0/now");
+  await choice(settings, "뒤 설정").selectOption("now");
+  await expect(lost).toHaveCount(0);
+  expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
+});
+
+test("a line with other spaces is another line, like for Git", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let changed = 0;
+  await page.route("**/*.js", async (route) => {
+    const answer = await route.fetch(), body = await answer.text(), at = body.lastIndexOf("control_period_s"); // the present settings are the last
+    if (at < 0) return route.fulfill({ response: answer, body });
+    changed++;
+    return route.fulfill({ response: answer, body: `${body.slice(0, at)}  ${body.slice(at)}` });
+  });
+  await open(page, "2d62c28/now");
+  expect(changed).toBe(1);
+  const { places, before, after } = difference("2d62c28", "now");
+  await expect(said(page)).toHaveText(`달라진 곳은 ${places + 1}곳입니다. 앞 설정에만 있는 줄은 ${before.length + 1}개, 뒤 설정에만 있는 줄은 ${after.length + 1}개입니다.`);
 });
 
 test("equal lines are folded, and all of them can be seen", async ({ settings }) => {
@@ -169,6 +197,17 @@ test("the buttons go from place to place", async ({ settings }) => {
   for (const [way, start] of [["다음", first], ["다음", second], ["이전", first], ["이전", rest.at(-1)], ["다음", first]]) {
     await press(settings, `${way} 달라진 곳`);
     await expect.poll(place, `${way} ${start}`).toBe(start);
+  }
+  // In a low window the page goes along.
+  await settings.setViewportSize({ width: 900, height: 395 });
+  await settings.evaluate(() => scrollTo(0, 0));
+  for (let i = 0; i < starts.length; i++) {
+    await press(settings, "다음 달라진 곳");
+    await expect.poll(() => settings.locator(".diff .editor.modified .line-insert").evaluateAll((all) => all.some((one) => {
+      const { top, bottom } = one.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    })), `${i}`).toBe(true);
+    await settings.evaluate(() => scrollTo(0, 0));
   }
 });
 

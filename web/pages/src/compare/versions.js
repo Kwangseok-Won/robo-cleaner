@@ -10,16 +10,19 @@ for (const { title, runs } of groups) {
   for (const { code, short } of runs) {
     const index = at[code], id = code.replace("+", "");
     if (index === undefined) { missing.add(id); continue; }
-    if (!found.has(index)) found.set(index, { id, names: new Set(), text: texts[index] });
+    if (!found.has(index)) found.set(index, { id, ids: new Set(), names: new Set(), text: texts[index] });
+    found.get(index).ids.add(id);
     const name = short ?? (title.startsWith("v1.0에 오차") && "v1.0에 오차를 넣음");
     if (name) found.get(index).names.add(name);
   }
 }
 
 export const versions = [
-  ...[...found.values()].map(({ id, names, text }) => ({ id, name: `${[...names].join(", ")} · ${id}`, text })),
-  ...(now === null ? [] : [{ id: "now", name: "지금의 설정", text: now }]),
+  ...[...found.values()].map(({ names, ...one }) => ({ ...one, name: `${[...names].join(", ")} · ${one.id}` })),
+  ...(now === null ? [] : [{ id: "now", ids: new Set(["now"]), name: "지금의 설정", text: now }]),
 ];
+// Any commit with the same text will do. A clone without the first of them has another one in its links.
+export const versionOf = (id) => versions.find(({ ids }) => ids.has(id));
 // Two evaluations with the same text have one entry.
 export const idOf = (text) => versions.find((one) => one.text === text).id;
 export const v10 = versions.find(({ name }) => name.includes("v1.0")) ?? versions.at(-1);
