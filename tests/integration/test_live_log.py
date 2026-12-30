@@ -152,12 +152,10 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
         f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
     )
     expect(told).to_be_visible()
-    # The page tells where the program decides that.
+    # The page tells where the program decides that. Without a push it is no link.
     page.goto(f"{address}log.html#now/{result['episode_id'][:8]}")
     place = page.get_by_role("region", name="멈춘 곳")
     expect(place).to_contain_text("No empty bin")
     code = (ROOT / "scripts/bin_motion.py").read_text(encoding="utf-8").splitlines()
     decided = code.index('            raise ValueError("No empty bin")') + 1
-    expect(place.get_by_role("link", name=re.compile(r"\.py:\d+$"))).to_have_text(
-        f"scripts/bin_motion.py:{decided}"
-    )
+    expect(place.locator("span code")).to_have_text(f"scripts/bin_motion.py:{decided}")

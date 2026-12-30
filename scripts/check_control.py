@@ -34,12 +34,10 @@ import pick_poc
 from eval30 import asked
 
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
-# States of probe(): how far the target is from the angle, in rad, and the speed in
-# rad/s. At 0.01 rad the law asks for three times the limit of v1.0.
-PROBES = (0.001, 0), (-0.001, 0.1), (0.01, 0), (-0.01, 0)
-LAW_HEAD = """torque = kp * (target - angle) - kv * speed, never more than the limit
+LAW_HEAD = """torque = kp * (target - angle) - kv * speed, cut off at both limits
 
-joint           kp      kv   limit at rest from  integral  gravity comp."""
+                             limits, N m   at rest from, deg
+joint           kp      kv  lower  upper    lower   upper  integral  gravity comp."""
 STAGE_HEAD = """
               end of the stage, mm  during it, mm   steps at   fastest target
 stage       s   median   max lower   median   max  the limit   rad/s  rad/s2"""
@@ -60,6 +58,8 @@ class Servos:
     state: np.ndarray  # True where it remembers something else, such as past targets
     gravity: np.ndarray  # True where something else carries a part behind the joint
     geared: np.ndarray  # True where the joint does not get just the force of the servo
+    cut: np.ndarray  # True where the joint takes less than the servo gives
+    deaf: np.ndarray  # True where MuJoCo changes targets that the planner may ask for
     other: np.ndarray  # True where the force is not kp * error - kv * speed
 
     @classmethod
@@ -68,7 +68,12 @@ class Servos:
         offset, spring, damper = model.actuator_biasprm[:, :3].T
         on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
         joints = np.where(on_joint, model.actuator_trnid[:, 0], 0)
+        turns = on_joint & (model.jnt_type[joints] == mj.mjtJoint.mjJNT_HINGE)
         limited, (low, high) = model.actuator_forcelimited, model.actuator_forcerange.T
+        low, high = np.where(limited, low, -np.inf), np.where(limited, high, np.inf)
+        least, most = model.jnt_actfrcrange[joints].T
+        first, last = model.actuator_ctrlrange.T
+        planned_first, planned_last = bins.pick.arm_model().actuator_ctrlrange.T
         # Remembering needs a state. A PD servo has none, and a filter has one as well.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
@@ -79,8 +84,8 @@ class Servos:
             model.jnt_dofadr[joints],
             kp,
             -damper,
-            np.where(limited, low, -np.inf),
-            np.where(limited, high, np.inf),
+            low,
+            high,
             integral=integral,
             state=state & ~integral,
             gravity=np.array(
@@ -89,7 +94,11 @@ class Servos:
                     for root in model.jnt_bodyid[joints]
                 ]
             ),
-            geared=~on_joint | (model.actuator_gear[:, 0] != 1),
+            geared=~turns | (model.actuator_gear[:, 0] != 1),
+            cut=(model.jnt_actfrclimited[joints] != 0)
+            & ((least > low) | (most < high)),
+            deaf=(model.actuator_ctrllimited != 0)
+            & ((first > planned_first) | (last < planned_last)),
             other=(model.actuator_gaintype != mj.mjtGain.mjGAIN_FIXED)
             | (model.actuator_biastype != mj.mjtBias.mjBIAS_AFFINE)
             | (spring != -kp)
@@ -110,14 +119,21 @@ class Servos:
         return error.max() if np.isfinite(error).all() else np.inf
 
     def probe(self, model):
-        """The same without an episode, because the arm of some layouts never moves."""
+        """The same without an episode, because the arm of some layouts never moves.
+
+        Every joint gets a small error, and then one that asks for twice its limit.
+        """
         data, errors = mj.MjData(model), []
         mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
-        for away, speed in PROBES:
-            angles = data.ctrl - away
+        target = data.ctrl.copy()
+        with np.errstate(divide="ignore"):
+            far = 2 * np.maximum(self.high, -self.low) / self.kp
+        far = np.where(np.isfinite(far), far, 0.01)  # rad
+        for away, speed in ((0.001, 0), (-0.001, 0.1), (far, 0), (-far, 0)):
+            angles = target - away
             data.qpos[self.angles], data.qvel[self.speeds] = angles, speed
             mj.mj_forward(model, data)
-            errors.append(self.error(self.torque(data.ctrl, angles, speed), data))
+            errors.append(self.error(self.torque(target, angles, speed), data))
         return max(errors)
 
     def faults(self):
@@ -127,6 +143,8 @@ class Servos:
             "has a state, such as a filter": self.state,
             "has gravity compensation": self.gravity,
             "does not turn its joint one to one": self.geared,
+            "gives more torque than its joint takes": self.cut,
+            "does not take every target of the planner": self.deaf,
             "is no PD position servo": self.other,
         }
         return [
@@ -138,14 +156,14 @@ class Servos:
 
     def report(self):
         print(LAW_HEAD)
-        limits = np.minimum(self.high, -self.low)  # what it can do in both directions
         with np.errstate(divide="ignore"):
-            rest = np.rad2deg(limits / self.kp)
+            rest = np.rad2deg([self.low / self.kp, self.high / self.kp])
         for i, name in enumerate(self.names):
             print(
-                f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f} {limits[i]:6.2f}"
-                f" {rest[i]:8.3f} deg"
-                f" {'yes' if self.integral[i] else 'no':>8}"
+                f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f}"
+                f" {self.low[i]:6.2f} {self.high[i]:6.2f}"
+                f" {rest[0, i]:8.3f} {rest[1, i]:7.3f}"
+                f" {'yes' if self.integral[i] else 'no':>9}"
                 f" {'yes' if self.gravity[i] else 'no':>14}"
             )
 
@@ -240,7 +258,7 @@ def episode(seed, place):
             nonlocal before, driven
             before = state()
             for step in pick_poc.drive_stage(*stage, **options):
-                driven = servos.torque(data.ctrl, *before)
+                driven = servos.torque(data.ctrl.copy(), *before)
                 result.law_error = max(result.law_error, servos.error(driven, data))
                 yield step
                 before = state()
@@ -253,7 +271,7 @@ def episode(seed, place):
             stage.steps += 1
             full = (driven == servos.low) | (driven == servos.high)
             stage.limited += bool(full.any())
-            stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl)
+            stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl.copy())
             stage.lag = max(stage.lag, np.linalg.norm(stage.end))
 
         result.bin = target
@@ -279,7 +297,9 @@ def episode(seed, place):
         result.failed(fault)
     else:
         result.centre_mm = judged["max_error_mm"]
-        if result.bin not in goals:
+        if judged["target"] != result.bin:
+            result.fault = f"bin {result.bin} was chosen, not {judged['target']}"
+        elif result.bin not in goals:
             result.fault = "not the nearest empty bin"
     return servos, result
 
@@ -297,7 +317,7 @@ def report(placed):
             f"{name:9} {stages[0].seconds:3.1f}"
             f" {np.median(away):8.2f} {away.max():5.2f} {-np.median(ends[:, 2]):5.2f}"
             f" {np.median(lag):8.2f} {max(lag):5.2f}"
-            f" {limited:6.0f}/{stages[0].steps:<3}"
+            f" {limited:6g}/{stages[0].steps:<3}"
             f" {max(s.speed for s in stages):7.2f}"
             f" {max(s.acceleration for s in stages):7.1f}"
         )
@@ -310,7 +330,7 @@ def report(placed):
         f" stages, {np.median(lower):.2f} mm (median), {max(lower):.2f} mm at most"
     )
     print(
-        f"A servo at its limit in {np.median(limited):.0f} of the {steps} steps of a"
+        f"A servo at its limit in {np.median(limited):g} of the {steps} steps of a"
         f" try (median), {min(limited)} to {max(limited)}"
     )
     print(
