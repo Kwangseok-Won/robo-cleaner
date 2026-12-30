@@ -1,6 +1,6 @@
 # 카메라로 위치 구하기 · 고정 카메라 한 대로 어디까지 되나
 
-04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.5 · 관련 D03 위치 오차
+04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.6 · 관련 D03 위치 오차
 
 [센서 설계](sensors.md) · [기구 설계](mechanism.md) · [시스템 구조 D06](architecture.md) · [테스트 목록 D04](tests.md) · [로드맵](roadmap.md)
 
@@ -262,4 +262,4 @@ uv run --locked python scripts/compare_things.py --layouts 12
 uv run --locked python scripts/pick_place.py
 ```
 
-`compare_views.py`와 `find_blocks.py`에서 `--layouts`를 빼면 배치 다섯 개만 봅니다. `compare_lights.py`는 세 개, `compare_things.py`는 두 개입니다. 위의 그림은 `find_blocks.py --layouts 1 --first 8 --bump --picture docs/img/camera_only.png`로 저장했습니다.
+`compare_views.py`와 `find_blocks.py`에서 `--layouts`를 빼면 배치 다섯 개만 봅니다. `compare_lights.py`는 세 개, `compare_things.py`는 두 개입니다. `compare_lights.py`는 1보다 작은 수를 받지 않습니다. 위의 그림은 `find_blocks.py --layouts 1 --first 8 --bump --picture docs/img/camera_only.png`로 저장했습니다.

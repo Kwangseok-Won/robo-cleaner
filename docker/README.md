@@ -94,7 +94,7 @@ bash scripts/docker.sh check
 
 ## ROS 2 판정 서비스 검증
 
-WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다. 병합 전에는 [PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 `codex/logger-u09` 브랜치를 사용하세요.
+WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -103,8 +103,8 @@ bash scripts/docker.sh judge
 ```
 
 - **T-07**에서 8번 안착과 운반 중 집게를 일찍 연 실패를 한 번씩 실행합니다. `logs/events.jsonl`과 `logs/results.csv`의 기존 기록을 보존합니다. `PASS T-07` 뒤에 CSV 데이터 행이 2개 늘고 중복·누락이 각각 0건인지 확인하세요.
-- **I-04**에서 첫 요청 거절, 처리 직후 첫 응답 유실, 연속 거절, 운반 표본 누락을 각각 실행합니다. `results/ros2/<실행 ID>/i04/logs/`에 따로 저장합니다. 유실 때 두 번 받은 결과는 CSV 한 행입니다. 두 번 거절되면 결과 행 없이 `judge_unavailable`과 `r06=failure`가 남아야 합니다.
-- 마지막에 출력된 `results/ros2/<실행 ID>/report.json`에서 요청별 응답과 해당 에피소드의 누적 수신 횟수, CSV 행 수를 [검증 결과](../docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 대조하세요. 같은 폴더에서 여러 기록자를 동시에 실행하지 마세요.
+- **I-04**에서 첫 요청 거절, 처리 직후 첫 응답 유실, 연속 거절, 운반 표본 누락, 대기 시간이 지난 뒤의 처리, 연속 무응답을 각각 실행합니다. `results/ros2/<실행 ID>/i04/logs/`에 따로 저장합니다. 응답이 유실되거나 늦어 결과를 두 번 받아도 CSV는 한 행입니다. 두 번 모두 거절하거나(`twice`) 두 요청을 모두 처리하지 않으면(`silent`) 결과 행 없이 `judge_unavailable`과 `r06=failure`가 남아야 합니다. 서버가 결과를 발행했는데 응답만 두 번 모두 늦으면 오류 기록은 같지만 CSV에 한 행이 남습니다.
+- 마지막에 출력된 `results/ros2/<실행 ID>/report.json`에서 요청별 응답과 해당 에피소드의 누적 수신 횟수, CSV 행 수를 [검증 결과](../docs/tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 대조하세요. 시간 초과로 끝난 요청의 두 값은 로거가 결과를 늦게 받으면 더 작을 수 있습니다. 같은 폴더에서 여러 기록자를 동시에 실행하지 마세요.
 
 기록을 남기지 않고 검증만 하려면 위의 마지막 명령을 다음으로 바꿉니다. `bash scripts/docker.sh check`에도 이 검사가 포함됩니다.
 
@@ -116,7 +116,7 @@ bash scripts/docker.sh judge --isolated
 
 ## WSL에서 8번 안착과 운반 실패 비교하기
 
-[시연 브랜치](../docs/review.md#한-번-준비하기)에서 WSL Ubuntu 터미널을 열고 저장소 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
+WSL Ubuntu 터미널을 열고 [받아 둔 저장소](../docs/review.md#한-번-준비하기)의 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -251,7 +251,7 @@ bash scripts/docker.sh uv run --locked python scripts/check_scene.py
 
 ### ROS 2로 시연 사진 한 장 받기
 
-[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. 단일 사진용 `docs/demo/bin_top.mcap`은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)에서 시연 브랜치를 확인하세요.
+[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. 단일 사진용 `docs/demo/bin_top.mcap`은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)대로 `main`을 받으세요.
 
 `scripts/docker.sh`는 호출할 때마다 네트워크가 분리된 컨테이너를 만듭니다. 같은 컨테이너에서 먼저 이미지 구독자를 시작하고 재생합니다.
 
