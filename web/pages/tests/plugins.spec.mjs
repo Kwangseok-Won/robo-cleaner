@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import { PAGES, readSettings, settings, tablesOf } from "../plugins.js";
+import { PAGES, readReasons, readSettings, settings, tablesOf } from "../plugins.js";
 import { root } from "./git.mjs";
 import { files } from "./tables.mjs";
 
@@ -72,6 +72,85 @@ test("only another commit that begins like a commit stops the build", ({ reposit
   expect(() => read(root, true, ["twin.csv"])).toThrow(`${both}+ may be ${twins.join(" or ")}`);
 });
 
+test("every reason of the runbook leads to the code that gives it", () => {
+  const { found } = readReasons(root);
+  for (const [words, places] of Object.entries(found)) {
+    for (const [file, line] of places.map(({ name }) => name.split(":"))) expect(readFileSync(new URL(file, root), "utf8").split("\n")[line - 1]).toContain(`"${words}"`);
+  }
+  // The rows of the tables that begin with the reason. The other words in it name a stage.
+  const tables = readFileSync(new URL("docs/runbook.md", root), "utf8").match(/^\| `reason` .*\n(?:\|.*\n)+/gm);
+  const reasons = tables.flatMap((table) => table.split("\n").slice(2, -1)).flatMap((row) => row.split("|")[1].split(" · ")[0].match(/(?<=`)[^`,]+(?=`)/g));
+  expect(reasons.length).toBeGreaterThan(12);
+  for (const reason of reasons) {
+    const start = reason.split(/ \[| …| \d/)[0];
+    expect(Object.keys(found).some((words) => words.startsWith(start)), reason).toBe(true);
+  }
+  // The log has more: what the recorder gives, and the judge beside its outcome.
+  expect(Object.keys(found)).toEqual(expect.arrayContaining(["request_refused", "missing_samples", "judge_unavailable"]));
+  for (const outcome of ["failure", "indeterminate"]) expect(Object.keys(found)).not.toContain(outcome);
+  // They take one function from the stacking experiment. Its other reasons would lead to code that never ran.
+  const filesOf = (words) => found[words]?.map(({ name }) => name.split(":")[0]);
+  expect([filesOf("{name} is still moving"), filesOf("Invalid support or gripper contact on {name}"), filesOf("Invalid capture data")]).toEqual([["scripts/stack_boxes.py"], ["scripts/stack_boxes.py"], ["scripts/bin_capture.py"]]);
+  expect(filesOf("Box fell off the desk")).not.toContain("scripts/stack_boxes.py");
+  expect(readFileSync(new URL("scripts/stack_boxes.py", root), "utf8")).toContain('"Box fell off the desk"'); // it is there
+});
+
+test("a link to the code is there only when others have the same lines", ({ repository: { folder, git, root: own } }) => {
+  // The files whose lines others have, and those whose lines they do not have.
+  const filesOf = (found, wanted) => [...new Set(Object.values(found).flat().filter(({ shared }) => shared === wanted).map(({ name }) => name.split(":")[0]))].sort();
+  const reasons = () => { const { commit, found } = readReasons(own); return [commit, filesOf(found, true), filesOf(found, false)]; };
+  const files = Object.values(readReasons(root).found).flat().map(({ name }) => name.split(":")[0]).sort().filter((file, i, all) => file !== all[i - 1]);
+  for (const file of files) cpSync(new URL(file, root), join(folder, file));
+  git("add", "-A");
+  git("commit", "-q", "-m", "code");
+  const head = git("rev-parse", "HEAD");
+  expect(reasons()).toEqual([head, [], files]); // only this computer has the commit
+  // The links lead to one repository. That a fork or a branch of another name has the commit does not help them.
+  git("remote", "add", "fork", "https://github.com/somebody/robo-cleaner.git");
+  git("remote", "add", "origin", "https://example.invalid/Kwangseok-Won/robo-cleaner");
+  for (const ref of ["remotes/fork/main", "remotes/pull/97/merge", "remotes/original/main", "tags/v1"]) git("update-ref", `refs/${ref}`, "HEAD");
+  expect(reasons()).toEqual([head, [], files]);
+  git("update-ref", "refs/remotes/origin/main", "HEAD"); // as after a push
+  expect(reasons()).toEqual([head, [], files]); // to a place of the same name
+  // A fork that was copied to a folder, and other hosts
+  const ours = "Kwangseok-Won/robo-cleaner", others = [`${folder}/github.com`, "../github.com", "github.com", "C:/work/github.com", "file:///work/github.com", "https://example.invalid/github.com", "https://example.invalid/@github.com", "https://github.com.example.invalid", "https://github.com:443@example.invalid", "https://notgithub.com"];
+  for (const url of [...others.map((place) => `${place}/${ours}`), `git@example.invalid:github.com/${ours}`, `/work/git@github.com:${ours}`, `https://github.com/somebody/${ours}`, `https://github.com/${ours}-2`]) {
+    git("remote", "set-url", "origin", url);
+    expect(reasons(), url).toEqual([head, [], files]);
+  }
+  for (const url of [`git@github.com:${ours}.git`, `github.com:/${ours}`, `ssh://git@ssh.github.com:443/${ours.toLowerCase()}`, `https://somebody:token@github.com/${ours}.git`, `https://www.github.com/${ours}`, `https://github.com/${ours}/`]) {
+    git("remote", "set-url", "origin", url);
+    expect(reasons(), url).toEqual([head, files, []]);
+  }
+  // The name of a fork may begin like that of the repository.
+  git("config", "remote.origin/fork.url", "https://github.com/somebody/robo-cleaner.git");
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  git("update-ref", "refs/remotes/origin/fork/main", "HEAD");
+  expect(reasons()).toEqual([head, [], files]);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect(reasons()).toEqual([head, files, []]);
+  const [{ name }] = readReasons(own).found["No empty bin"], [file, line] = name.split(":");
+  writeFileSync(join(folder, file), `# a new line\n${readFileSync(join(folder, file), "utf8")}`);
+  expect(reasons()).toEqual([head, files.filter((one) => one !== file), [file]]);
+  expect(readReasons(own).found["No empty bin"]).toEqual([{ name: `${file}:${Number(line) + 1}`, shared: false }]); // the code that is there now
+  // Pages for others are made from the commit. What is not in it stays here, whatever word it is.
+  appendFileSync(join(folder, file), 'raise ValueError("constructor")\nraise ValueError("a secret")\n');
+  expect(readReasons(own).found).toMatchObject({ constructor: [{ shared: false }], "a secret": [{ shared: false }] });
+  const built = readReasons(own, true).found;
+  expect(built["No empty bin"]).toEqual([{ name, shared: true }]);
+  for (const reason of ["constructor", "a secret"]) expect(built[reason]).toBeUndefined();
+  git("commit", "-q", "-a", "-m", "more");
+  expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files]); // the numbers fit, but nobody else has them
+  expect(readReasons(own, true).found["a secret"]).toEqual([{ name: expect.stringContaining(file), shared: false }]);
+  // Somebody has taken one of the programs away. The page still knows the reasons of the others.
+  rmSync(join(folder, "scripts/multi_bin.py"));
+  expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files.filter((one) => one !== "scripts/multi_bin.py")]);
+  git("checkout", "-q", "--", ".");
+  rmSync(join(folder, ".git"), { recursive: true });
+  expect(reasons()).toEqual([null, [], files]); // a copy without a history
+  expect(readReasons(own, true)).toEqual({ commit: null, found: {} }); // nobody knows what is committed
+});
+
 test("the server for development watches the settings file", () => {
   const watched = [];
   const code = settings.load.call({ addWatchFile: (path) => watched.push(path) }, "\0virtual:settings");
@@ -120,6 +199,8 @@ test("pages that were built without Git say so", async ({ page }) => {
     await expect(page.getByText("PC에서 여는 화면입니다.")).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
   }
+  await page.goto("http://pages.test/log.html#bin8/120e231c"); // nobody knows which commit has the code
+  await expect(page.locator(".trouble p").last()).toHaveText("Lost grip at carry 그 줄 보기 할 일");
   rmSync(folder, { recursive: true });
 });
 

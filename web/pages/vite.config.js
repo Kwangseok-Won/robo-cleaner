@@ -1,13 +1,13 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { header, PAGES, settings } from "./plugins.js";
+import { follow, header, PAGES, reasons, settings } from "./plugins.js";
 
 const address = { host: "127.0.0.1", strictPort: true };
 
 export default defineConfig({
   base: "./", // the built pages also work from a folder of another site
-  plugins: [react(), header, settings],
-  server: { ...address, port: 8766, fs: { allow: ["../.."] } }, // models/ and docs/demo/
+  plugins: [react(), header, settings, reasons, follow()],
+  server: { ...address, port: 8766, cors: false, fs: { allow: ["../.."] } }, // models/ and docs/demo/, and for no other page
   preview: { ...address, port: 8767 }, // for the tests, beside a server for development
   build: {
     rolldownOptions: { input: Object.keys(PAGES) },

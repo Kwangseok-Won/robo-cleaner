@@ -95,7 +95,8 @@ test("each kind of result is told in words that a visitor knows", async ({ evalu
     expect(why.replaceAll("mm", "")).toMatch(/^[^A-Za-z]+(습니다|입니다)\.$/);
     const [full, answer, bin, off, , reason, code] = await one(evaluation).locator("dd").allTextContents();
     const numbers = (text) => (text.match(/\d+(?=번)/g) ?? []).join(" ");
-    expect([numbers(full), numbers(answer), numbers(bin), code]).toEqual([row.full_bins, row.asked, row.bin, row.code]);
+    expect([numbers(full), numbers(answer), numbers(bin)]).toEqual([row.full_bins, row.asked, row.bin]);
+    expect(code).toBe(name === "day12/layout" ? `${row.code} · 실행 로그` : row.code); // the log of one evaluation is stored
     expect(await evaluation.evaluate(() => scrollY)).toBe(0); // the settings below do not pull the page down
     expect(off).toBe(distance(row) ? `${Number(distance(row))}mm (기준 5mm)` : "없음");
     expect(reason).toBe(row.reason ? `${[row.reason, row.stage].filter(Boolean).join(" · ")} 할 일` : "없음");

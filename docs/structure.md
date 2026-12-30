@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.34 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.35 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -45,6 +45,7 @@
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
 | [평가 화면](web_pages.md#평가-화면) | [화면](../web/pages/src/eval/), [배치 기록](../scripts/record_layouts.py), [브라우저 테스트](../web/pages/tests/eval.spec.mjs) | 있음. 저장한 30회 평가 40개를 배치마다 보고 그때의 설정 파일을 읽음. 새로 실행하거나 판정하지 않음 |
 | [설정 비교](web_pages.md#설정-비교) | [화면](../web/pages/src/compare/), [브라우저 테스트](../web/pages/tests/settings.spec.mjs) | 있음. PC 전용. 평가를 돌린 설정과 지금의 설정 가운데 두 개를 나란히 읽음. 고치지 않음 |
+| [실행 로그](web_pages.md#실행-로그) | [화면](../web/pages/src/log/), [이어 보는 코드](../web/pages/plugins.js), [브라우저 테스트](../web/pages/tests/log.spec.mjs) | 있음. 저장한 사건 기록 다섯 개를 읽음. 개발 서버에서는 `logs/events.jsonl`을 실행하는 동안 이어서 봄. 입력은 받지 않음 |
 | [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py), [ROS 2 없이 하는 테스트](../tests/integration/test_judge_service.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 한 상자와 한 수납장을 마커로 찾아 운반 |
@@ -114,7 +115,8 @@
 | --- | --- | --- |
 | 집기 전에 멈춥니다 | 감지, 판단 | 재촬영은 `results/recheck/latest.json`의 `observations`에서 촬영별 번호와 정지 사유를 봅니다. 작업용 노드의 정지는 [전이표](behavior.md#상태-전이-테이블) 14–21행에서 확인합니다. |
 | 상자나 빈자리를 잘못 찾습니다 | 감지 | [multi_bin.py](../scripts/multi_bin.py)의 `sense` → 설정의 `[pick_place]`, `[multi_bin]` → [카메라 실험](vision.md) |
-| 상태의 순서가 이상합니다 | 판단, 기록 | `logs/events.jsonl`에서 같은 `episode_id`의 사건 순번 `seq`를 확인합니다. [재촬영 기록](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)의 `observations[].seq`는 촬영 순번 `capture_seq`와, `observations[].target`은 목적지 `bin_id`와 대조합니다. |
+| 어디서 멈췄고 어느 코드가 그렇게 판단했는지 찾습니다 | 기록 | [실행 로그](web_pages.md#실행-로그)에서 에피소드를 고릅니다. **문제가 난 곳**에 시각, 단계와 코드의 줄 번호가 나옵니다 |
+| 상태의 순서가 이상합니다 | 판단, 기록 | [실행 로그](web_pages.md#실행하는-동안-보기)나 `logs/events.jsonl`에서 같은 `episode_id`의 사건 순번 `seq`를 확인합니다. [재촬영 기록](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)의 `observations[].seq`는 촬영 순번 `capture_seq`와, `observations[].target`은 목적지 `bin_id`와 대조합니다. |
 | 엉뚱하게 움직입니다 | 행동 | [제어 방식의 표](control.md#무엇이-얼마나-자주-도나)에서 경로 계산, 목표, 서보 가운데 어디인지 고르고 그 줄의 코드를 봅니다. 단계마다 손끝이 목표에서 벗어난 거리는 [check_control.py](../scripts/check_control.py)로 잽니다. 대기 자세와 준비 자세는 설정의 `posture_rad`에서 읽습니다. `control/arm.py`는 예정이고, 설정의 `[control]`은 아직 아무 코드도 읽지 않습니다. |
 | 어떤 방식으로 제어하는지 알고 싶습니다 | 행동 | [제어 방식](control.md). PID, MPC, VLM 가운데 무엇을 쓰고 무엇을 쓰지 않는지와 그 까닭 |
 | 수납 결과가 예상과 다릅니다 | 기록 | [수납 기준](requirements.md#빈-수납장-선택)과 [동작 판정](../scripts/bin_motion.py)을 봅니다. 같은 ID의 `logs/events.jsonl` 마지막 사건과 `logs/results.csv`의 행이 다르면 [종료 요청 처리](../scripts/bin_record.py)를 확인합니다. |
