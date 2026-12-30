@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
@@ -24,6 +25,7 @@ WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
 VERSION = "v3"
+EARLIER = ("v2", "v1")  # the newest first
 # Digests of the scheduled copies that this version may replace.
 RELEASES = {
     "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c": "v1",
@@ -53,8 +55,8 @@ LOCK = Path(".git/robo-cleaner-sync.lock")
 LIMIT = 2 * 1024 * 1024
 REPLACED = b""  # a line of the base that is gone, with new lines in its place
 SETTINGS = ".vscode/settings.json"
-# The update goes on when both sides changed the same line of these, and mine stays.
-DOCUMENTS = (".md", ".gitignore")
+IGNORED = ".gitignore"
+BOM = b"\xef\xbb\xbf"  # in front of a text in UTF-8, on Windows
 
 
 class PauseError(Exception):
@@ -346,37 +348,58 @@ def agrees(old, mine, other, merged):
             for key in set().union(*values)
         )
     if all(isinstance(value, list) for value in values):
-        # Both sides may add to a list, such as the file associations. Its order can
-        # have a meaning, so all of both must be there in order, and nothing twice.
-        return (
-            within(mine, merged)
-            and within(other, merged)
-            and Counter(merged) == Counter(mine) | Counter(other)
-        )
+        # Both sides may only add to a list, such as the file associations. Its order
+        # can have a meaning, so all of both must be there in order, and nothing twice.
+        return all(
+            within(old, side) and within(side, merged) for side in (mine, other)
+        ) and Counter(merged) == Counter(mine) | Counter(other)
     return False
 
 
-def plain_rules(lines):
-    # Negative patterns and escapes can reverse the meaning of the other side.
-    check(
-        all(not s.lstrip().startswith(b"!") and b"\\" not in s for s in lines),
-        "Competing ignore rules.",
+def fixed(rule):
+    """Whether the place of an ignore rule matters, as for exceptions and escapes."""
+    return rule.startswith(b"!") or (b"\\" in rule and not rule.startswith(b"#"))
+
+
+def same_places(old, new):
+    """Whether every fixed rule still has the same rules in front of it and behind."""
+    (fixes, parts), (others, places) = map(split_rules, (old, new))
+    both = set().union(*parts) & set().union(*places)
+    return fixes == others and all(
+        part & both == place & both for part, place in zip(parts, places, strict=True)
     )
+
+
+def split_rules(text):
+    """The fixed rules, and the plain ones in front of, between and behind them."""
+    fixes, parts = [], [set()]
+    for rule in text.splitlines():
+        if fixed(rule):
+            fixes.append(rule)
+            parts.append(set())
+        elif rule.strip() and not rule.startswith(b"#"):
+            parts[-1].add(rule)
+    return fixes, parts
 
 
 def alike(old, new):
     """Pairs of places where a line is the same one before and after an edit."""
     near, pairs = [], []
+    # Words, because comparing the signs of a long line would take minutes.
     old, new = (
         [Counter(re.findall(r"\w+", line.decode())) for line in lines]
         for lines in (old, new)
     )
+    work = min(len(a) * sum(map(len, b)) for a, b in ((old, new), (new, old)))
+    check(work <= 20_000_000, "Large conflict.")
+    lengths = [after.total() for after in new]
     for k, before in enumerate(old):
+        length = before.total()
         for m, after in enumerate(new):
-            # The same line still has most of its words. To compare signs instead
-            # would take minutes for a long line.
-            words = before.total() + after.total()
-            same = 2 * (before & after).total()
+            few, many = sorted((before, after), key=len)
+            same = 2 * sum(min(count, many.get(word, 0)) for word, count in few.items())
+            # The same line still has most of its words.
+            words = length + lengths[m]
             if same > 0.6 * words:
                 near.append((-same / words, k, m))
     for _, k, m in sorted(near):  # the most alike first, and no pair may cross another
@@ -385,13 +408,23 @@ def alike(old, new):
     return sorted(pairs)
 
 
-def changes(base, lines):
-    """What became of every line of the base, and what was put in front of each."""
-    fate, added = list(base), [[] for _ in range(len(base) + 1)]
-    match = SequenceMatcher(None, base, lines, autojunk=False)
+def differences(base, lines, skip=lambda line: not line.strip()):
+    """The parts that differ. Empty lines do not tell which parts are the same."""
+    match = SequenceMatcher(skip, base, lines, autojunk=False)
     for tag, i, k, j, m in match.get_opcodes():
         if tag == "equal":
             continue
+        if not skip:
+            yield i, k, j, m
+            continue
+        for first, last, start, end in differences(base[i:k], lines[j:m], None):
+            yield i + first, i + last, j + start, j + end
+
+
+def changes(base, lines):
+    """What became of every line of the base, and what was put in front of each."""
+    fate, added = list(base), [[] for _ in range(len(base) + 1)]
+    for i, k, j, m in differences(base, lines):
         pairs = [(i + old, j + now) for old, now in alike(base[i:k], lines[j:m])]
         if k - i == m - j == 1:  # one line for another is the same line in any case
             pairs = [(i, j)]
@@ -444,36 +477,70 @@ def merge_text(name, old, local, remote, scratch):
     files = [scratch / side for side in ("local", "base", "remote")]
     for path, text in zip(files, texts, strict=True):
         new_file(path, text)
+    leaf = name.rpartition("/")[2]
+    rules = leaf == IGNORED
+    document = rules or leaf.endswith(".md")
     result, conflicts = merge_file(files)
     if not conflicts:
+        fine = not document or both_have(*count_lines(*texts, result))
+        check(fine, "Overlapping edits.")
         return result, False
-    check(name.endswith(DOCUMENTS) or name == SETTINGS, "Overlapping edits.")
+    check(document or name == SETTINGS, "Overlapping edits.")
+    if rules:
+        # One of them could take effect on the rules of the other side.
+        fine = same_places(old, local) and same_places(old, remote)
+        check(fine, "Competing ignore rules.")
     # Longer than all signs of that kind in the texts, so no line looks like a mark.
     size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
-    check(size <= 1000, "Overlapping edits.")
+    # Git writes four of them for a conflict, and there may be one for every line.
+    lines = min(text.count(b"\n") for text in (local, remote))
+    check(size <= 1000 and size * lines <= 5_000_000, "Overlapping edits.")
     marked, conflicts = merge_file(files, "--diff3", f"--marker-size={size}")
-    result, competes = resolve(marked, conflicts, size, name.endswith(".gitignore"))
-    check(nothing_lost(*texts, result, competes), "Overlapping edits.")
+    result, competes = resolve(marked, conflicts, size, rules)
+    counts = count_lines(*texts, result)
+    check(nothing_lost(*counts, competes), "Overlapping edits.")
+    competes |= still_there(*counts)
     # The end of the last line is the only one that may be missing. Mine stays.
     return result if local.endswith(b"\n") else result.removesuffix(b"\n"), competes
 
 
-def nothing_lost(mine, base, other, merged, competes):
-    """Whether all lines are there that must be, however the text has been merged."""
-    mine, base, other, merged = (
-        Counter(re.findall(rb"[^\n]+", text)) for text in (mine, base, other, merged)
+def count_lines(*texts):
+    return [Counter(re.findall(rb"[^\n]+", text)) for text in texts]
+
+
+def both_have(mine, base, other, merged):
+    """Whether every old line of both sides is there, and as often if nobody cared.
+
+    When each side has taken away another copy of it, Git leaves none."""
+    return all(
+        merged[line] >= (base[line] if mine[line] == base[line] == other[line] else 1)
+        for line in mine & base & other
     )
+
+
+def nothing_lost(mine, base, other, merged, competes):
+    """Whether no edit is missing, however the text has been merged."""
     return (
-        mine & base & other <= merged  # what nobody has touched
+        both_have(mine, base, other, merged)
         and mine - base <= merged
         and (competes or other - base <= merged)
+        # A line that I took away does not come back, unless the other side adds it.
+        and not any(
+            other[line] <= base[line] > mine[line] and merged[line] > mine[line]
+            for line in base
+        )
     )
+
+
+def still_there(mine, base, other, merged):
+    """Whether an old line stayed beside a new one, or is there once more."""
+    return any(mine[x] == base[x] and other[x] < merged[x] for x in merged)
 
 
 def resolve(marked, conflicts, size, rules):
     """Settle every conflict in a text that Git has marked."""
     marks = [sign * size for sign in (b"<", b"|", b"=", b">")]
-    result, sides, competes, found = [], [], False, 0
+    result, sides, competes, found, work = [], [], False, 0, 0
     for line in marked.splitlines(keepends=True):
         mark = next((mark for mark in marks if line.startswith(mark)), None)
         if mark is None:
@@ -482,9 +549,11 @@ def resolve(marked, conflicts, size, rules):
             sides.append([])  # my lines, those of the base, or those of the other side
         else:
             mine, base, other = sides
-            check(len(base) * max(len(mine), len(other)) <= 250_000, "Large conflict.")
+            work += len(base) * max(len(mine), len(other))
+            check(work <= 250_000, "Large conflict.")
             if rules:
-                plain_rules(mine + base + other)
+                place = any(map(fixed, mine + base + other))
+                check(not place, "Competing ignore rules.")
             lines, competing = settle(mine, base, other)
             result += lines
             competes |= competing
@@ -509,22 +578,28 @@ def combine(name, base, mine, other, scratch):
         not (b"\r\n" in mine and b"\n" in mine.replace(b"\r\n", b"")),
         "Mixed local line endings.",
     )
-    crlf = b"\r\n" in mine
-    old, local, remote = (x.replace(b"\r\n", b"\n") for x in texts)
+    # Only the start of a file may have the mark, so it takes no part in the merge.
+    was, own, their = (text.startswith(BOM) for text in texts)
+    mark = BOM if (their if own == was else own) else b""
+    old, local, remote = (
+        text.removeprefix(BOM).replace(b"\r\n", b"\n") for text in texts
+    )
     competes = False
     if local == remote or remote == old:
-        return mine, competes
-    if local == old:
+        result = local
+    elif local == old:
         result = remote
     else:
         result, competes = merge_text(name, old, local, remote, scratch)
-    if name == SETTINGS:
-        # Even a clean text merge can introduce a duplicate key or lose a value.
-        check(
-            agrees(*map(json_settings, (old, local, remote, result))),
-            "Competing VS Code setting values.",
-        )
-    return (result.replace(b"\n", b"\r\n") if crlf else result), competes
+        if name == SETTINGS:
+            # Even a clean text merge can introduce a duplicate key or lose a value.
+            check(
+                agrees(*map(json_settings, (old, local, remote, result))),
+                "Competing VS Code setting values.",
+            )
+    if b"\r\n" in mine:
+        result = result.replace(b"\n", b"\r\n")
+    return mark + result, competes
 
 
 def merge_edit(old, new, name):
@@ -933,7 +1008,8 @@ def replace_worker(restore):
         )
     wanted, version = source, VERSION
     if restore:
-        saved = [name for name in ("v2", "v1") if os.path.lexists(backup_of(name))]
+        older = EARLIER[EARLIER.index(release) + 1 :] if release else EARLIER
+        saved = [name for name in older if os.path.lexists(backup_of(name))]
         check(saved, "No earlier worker to restore.")
         version = saved[0]
         check(ordinary(backup_of(version)), "Unsafe backup of the worker.")
@@ -956,6 +1032,7 @@ def configure_task(options):
         check(not os.path.lexists(JOURNAL), "Scheduled recovery pending.")
         system = Path(os.environ["SYSTEMROOT"]) / "System32"
         owner = task_owner(system)
+        version = VERSION
         if options.install_task:
             register_task(system, owner[-1])
         else:
@@ -963,13 +1040,37 @@ def configure_task(options):
                 [system / "schtasks.exe", "/Query", "/TN", TASK, "/XML"], timeout=20
             )
             verify_task(data, owner)
-            print("The task now runs " + replace_worker(options.restore_task) + ".")
-    subprocess.run([sys.executable, "-I", "-S", WORKER, "--scheduled", GIT], check=True)
-    print(LOG.read_text(encoding="utf-8").splitlines()[-1])
+            version = replace_worker(options.restore_task)
+            print(f"The task now runs {version}.")
+    first_run(version)
+
+
+def first_run(version):
+    """Run the installed copy once and show its own result, not an older one."""
+    for _ in range(10):
+        before = last_result()
+        command = [sys.executable, "-I", "-S", WORKER, "--scheduled", GIT]
+        subprocess.run(command, check=True)
+        after = last_result()
+        writer = re.match(r"\S+ (v\d+) ", after)  # only v1 does not name itself
+        if after != before and (writer[1] if writer else "v1") == version:
+            print(after)
+            return
+        time.sleep(3)  # another run holds the lock
+    raise PauseError(f"Installed, but another run is busy. Look at {LOG} later.")
+
+
+def last_result():
+    if not ordinary(LOG):
+        return ""
+    text = LOG.read_text(encoding="utf-8", errors="replace")
+    return "".join(text.splitlines()[-1:])
 
 
 def write_log(answer):
     """The newest line is the last. The same answer again only gets a new time."""
+    # The name of a file may have signs that end a line, or that nobody could see.
+    answer = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in answer)
     lines = []
     if ordinary(LOG):
         lines = LOG.read_text(encoding="utf-8", errors="replace").splitlines()

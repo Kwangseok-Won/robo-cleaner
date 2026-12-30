@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+BOM = "\ufeff".encode()
 URL = "https://github.com/Kwangseok-Won/robo-cleaner.git"
 HELPER = ".git/robo-cleaner-sync.py"
 
@@ -255,7 +256,7 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
 
 
 # Every word is a line, and every sign of it a word. So abc1, abc2 and abc3 are one line
-# before and after small edits.
+# before and after small edits. An empty line is _.
 @pytest.mark.parametrize(
     "base, mine, other, result, competes",
     [
@@ -274,6 +275,9 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
         ("", "n", "n", "n", False),
         ("", "l n", "l o n", "l o n", False),
         ("", "l m n", "l n", "l m n", False),
+        # An empty line does not hide that both have the same one with words.
+        ("_ a", "a _ b", "a b", "a _ b", False),
+        ("_", "m", "o _", "o m", False),
         # Both change the same line.
         ("abc1", "abc2", "abc2", "abc2", False),
         ("abc1", "abc2", "abc3", "abc2", True),
@@ -294,7 +298,8 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
 )
 def test_edits_that_touch_or_compete(base, mine, other, result, competes):
     def lines(words):
-        return [" ".join(word).encode() + b"\n" for word in words.split()]
+        words = words.replace("_", "\n").split(" ") if words else []
+        return [" ".join(word).strip().encode() + b"\n" for word in words]
 
     settle = runpy.run_path(str(ROOT / "scripts/sync_main.py"))["settle"]
     assert settle(*map(lines, (mine, base, other))) == (lines(result), competes)
@@ -308,7 +313,13 @@ def test_edits_that_touch_or_compete(base, mine, other, result, competes):
         (b"a\n", b"a\nm\n", b"a\no", b"a\no\nm\n"),
         # My line ends stay, and a text may have rows of signs like those of Git.
         (b"a\nb\n", b"A\r\nb\r\n", b"a\nB\n", b"A\r\nB\r\n"),
+        (b"a\nb\n", b"a\r\nb\r\n", b"a\nB\n", b"a\r\nB\r\n"),
         (b"=======\nb\n", b"=======\nB\n", b"<<<<<<<\nb\n", b"<<<<<<<\nB\n"),
+        # The mark of a text in UTF-8 stays in front of the whole text.
+        (b"a\n", BOM + b"m\na\n", b"o\na\n", BOM + b"o\nm\na\n"),
+        (b"a\n", BOM + b"a\n", b"o\na\n", BOM + b"o\na\n"),
+        (b"a\n", b"m\na\n", BOM + b"a\n", BOM + b"m\na\n"),
+        (BOM + b"a\nb\n", BOM + b"A\nb\n", b"a\nB\n", b"A\nB\n"),
     ],
 )
 def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
@@ -316,7 +327,28 @@ def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
     assert combine("guide.md", base, mine, other, tmp_path) == (result, False)
 
 
-@pytest.mark.parametrize("case", ["a long line", "a long list"])
+@pytest.mark.parametrize(
+    "name, document",
+    [
+        ("docs/guide.md", True),
+        ("web/.gitignore", True),
+        ("rules.gitignore", False),
+        ("guide.md.py", False),
+    ],
+)
+def test_only_documents_go_on_when_edits_compete(tmp_path, name, document):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    sides = b"a\n", b"A\n", b"B\n"
+    if document:
+        assert module["combine"](name, *sides, tmp_path) == (b"A\n", True)
+    else:
+        with pytest.raises(module["PauseError"], match="Overlapping edits"):
+            module["combine"](name, *sides, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "case", ["a long line", "one line for many", "many words", "a long list"]
+)
 def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
     # Comparing it sign by sign, or counting every value again, would take hours.
     script = """if True:
@@ -327,6 +359,24 @@ def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
             text = b"ab " * 100_000
             sides = [text + word + b"\\n" for word in (b"old", b"mine", b"new")]
             result = sides[1], True
+        elif sys.argv[3] == "one line for many":
+            words = [b"%d" % i for i in range(200_000)]
+            rows = b"\\n".join(words) + b"\\n"
+            sides = b" ".join(words) + b"\\n", b"One sentence.\\n", rows
+            result = b"One sentence.\\n" + rows, True
+        elif sys.argv[3] == "many words":
+            sides = [
+                b"".join(
+                    b" ".join(b"%s%d" % (sign, word) for word in range(row, row + 1000))
+                    + b"\\n"
+                    for row in range(0, 400_000, 1000)
+                )
+                for sign in (b"a", b"b", b"c")
+            ]
+            try:
+                module["combine"](name, *sides, scratch)
+            except module["PauseError"] as exc:
+                sys.exit(str(exc) != "Large conflict.")
         else:
             name = module["SETTINGS"]
             rows = b"".join(b"%d,\\n" % i for i in range(200_000))
@@ -375,55 +425,145 @@ def test_a_broken_merge_never_becomes_the_file(tmp_path, monkeypatch, code, outp
 
 
 @pytest.mark.parametrize(
-    "merged, competes, fine",
+    "merged, competes, told",
     [
-        (b"same\nmine\nnew\n", False, True),
-        (b"same\nmine\n", True, True),  # told, because mine stands for it
-        (b"same\nmine\n", False, False),
-        (b"same\nnew\n", True, False),
-        (b"mine\nnew\n", True, False),
+        ("same same mine new", False, False),
+        ("same same mine", True, True),  # mine stands for the new line
+        ("same same mine", False, "pause"),
+        ("same same new", True, "pause"),
+        ("same mine new", True, "pause"),
+        ("same same gone mine new", True, "pause"),  # I have taken it away
+        ("same same both mine new", True, "pause"),  # and this one both of us
+        ("same same old mine new", False, True),  # beside what became of it
+        ("same same same mine new", False, True),
     ],
 )
-def test_a_merge_that_has_lost_a_line_pauses(
-    tmp_path, monkeypatch, merged, competes, fine
+def test_a_merge_with_missing_or_old_lines_pauses_or_tells(
+    tmp_path, monkeypatch, merged, competes, told
 ):
+    def text(words):
+        return "".join(f"{word}\n" for word in words.split()).encode()
+
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
-    combine = module["combine"]
-    monkeypatch.setitem(combine.__globals__, "resolve", lambda *_: (merged, competes))
-    sides = (b"same\nold\n", b"same\nmine\n", b"same\nnew\n")
-    if fine:
-        assert combine("guide.md", *sides, tmp_path) == (merged, competes)
-    else:
-        with pytest.raises(module["PauseError"]):
+    combine, answer = module["combine"], (text(merged), competes)
+    monkeypatch.setitem(combine.__globals__, "resolve", lambda *_: answer)
+    sides = (
+        text(f"same same {words}")
+        for words in ("gone old both", "old mine", "gone new")
+    )
+    if told == "pause":
+        with pytest.raises(module["PauseError"], match="Overlapping edits"):
             combine("guide.md", *sides, tmp_path)
+    else:
+        assert combine("guide.md", *sides, tmp_path) == (text(merged), told)
 
 
-def test_marks_cannot_fill_the_memory(tmp_path):
+@pytest.mark.parametrize(
+    "name, base, mine, other, result",
+    [
+        # Both have moved it, so in one place it looks removed and in another one new.
+        *(
+            (
+                name,
+                "tmp/ private.log cache/ build/ private.log.2",
+                "tmp/ private.log.2 build/ cache/ private.log",
+                "tmp/ private.log.2 cache/ build/ private.log",
+                None,
+            )
+            for name in (".gitignore", "guide.md")
+        ),
+        # Both have taken away another copy. For Git these are two edits.
+        (".gitignore", "k c k", "k c", "c k", None),
+        ("guide.md", "k c k", "k c", "c k", None),
+        ("tool.py", "k c k", "k c", "c k", "c"),
+        # Some are left when each has taken away another block.
+        (
+            "guide.md",
+            "f a f x f b f y f c f",
+            "x f b f y f c f",
+            "f a f x f b f y",
+            "x f b f y",
+        ),
+    ],
+)
+def test_a_line_that_both_sides_keep_cannot_get_lost(
+    tmp_path, name, base, mine, other, result
+):
+    def text(words):
+        return "".join(f"{word}\n" for word in words.split()).encode()
+
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
-    sides = [b"=" * 5000 + b"\n" + word for word in (b"a\n", b"A\n", b"B\n")]
+    sides = (name, *map(text, (base, mine, other)), tmp_path)
+    if result:
+        assert module["combine"](*sides) == (text(result), False)
+    else:
+        with pytest.raises(module["PauseError"], match="Overlapping edits"):
+            module["combine"](*sides)
+
+
+@pytest.mark.parametrize("length, conflicts", [(5000, 1), (900, 6000)])
+def test_marks_cannot_fill_the_memory(tmp_path, length, conflicts):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    monkey = module["combine"].__globals__
+    monkey["resolve"] = lambda *_: pytest.fail("Git has written all the marks.")
+    sides = [
+        b"=" * length + b"\n" + (word + b"\n-\n") * conflicts
+        for word in (b"a", b"A", b"B")
+    ]
     with pytest.raises(module["PauseError"]):
         module["combine"]("guide.md", *sides, tmp_path)
 
 
-def test_an_exception_of_the_ignore_rules_cannot_move_behind_others(tmp_path):
+@pytest.mark.parametrize(
+    "base, mine, other, result",
+    [
+        # An exception that moves behind other rules shows what these hide.
+        ("!k c t", "c t !k", "!k * o", None),
+        # So does a new one, also far from the edits that touch.
+        ("c", "k c", "o c !k", None),
+        ("c", "o c !k", "k c", None),
+        ("c d", "k c d", "o c !k d", None),
+        ("c", "k c", r"o c \!k", None),
+        # Here the comments move, and the exception with them.
+        ("#1 #2 #3 !k c", "!k c #1 #2 #3", "#1 #2 #3 o !k c", None),
+        ("!k #1", "#1 !k", "!k o", None),
+        # What is there on all sides stays where it is, between the same rules.
+        ("a !k c", "m a !k c", "o a !k d", "o m a !k d"),
+        ("a !k c", "a !k c m", "b !k c o", "b !k c o m"),
+        # Comments and empty lines hide nothing.
+        ("#1 _ a !k c", "#1 _ a !k c _ #1 m", "#1 _ a !k c o", "#1 _ a !k c o _ #1 m"),
+        (r"#a\b c", r"m #a\b c", r"o #a\c c", r"m o #a\c c"),
+    ],
+)
+def test_exceptions_of_the_ignore_rules_keep_their_place(
+    tmp_path, base, mine, other, result
+):
+    def text(rules):
+        return "".join(f"{rule.replace('_', '')}\n" for rule in rules.split()).encode()
+
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
-    base, mine, other = (
-        b"!keep.log\ncache/\ntmp/\n",
-        b"cache/\ntmp/\n!keep.log\n",
-        b"!keep.log\n*.log\nout/\n",
-    )
-    with pytest.raises(module["PauseError"], match="Competing ignore rules"):
-        module["combine"](".gitignore", base, mine, other, tmp_path)
+    sides = (".gitignore", *map(text, (base, mine, other)), tmp_path)
+    if result:
+        assert module["combine"](*sides) == (text(result), False)
+    else:
+        with pytest.raises(module["PauseError"], match="Competing ignore rules"):
+            module["combine"](*sides)
 
 
-def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
+@pytest.mark.parametrize("places", [1, 3])
+def test_conflicts_that_are_too_large_to_compare_pause(tmp_path, places):
+    # In one place, and together in several ones.
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
-    base, mine, other = (
-        b"".join(b"%s %d\n" % (word, i) for i in range(501))
+    size = 501 if places == 1 else 300
+    sides = (
+        b"same\nsame\nsame\nsame\n".join(
+            b"".join(b"%s %d %d\n" % (word, place, i) for i in range(size))
+            for place in range(places)
+        )
         for word in (b"base", b"mine", b"other")
     )
     with pytest.raises(module["PauseError"], match="Large conflict"):
-        module["combine"]("guide.md", base, mine, other, tmp_path)
+        module["combine"]("guide.md", *sides, tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -434,7 +574,10 @@ def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
         "both add without commas",
         "the same entry",
         "the order",
+        "the order in one line",
         "one takes away",
+        "one takes away in the same line",
+        "one takes all away",
         "the same value",
         "another kind of value",
     ],
@@ -461,10 +604,11 @@ def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
             settings(b"o", note=b"a note of the whole team"),
             settings(b"o", note=b"a note of my team"),
         ),
+        # Each side is right, and only the merged list lacks a comma.
         "both add without commas": (
-            settings(b"a"),
-            settings(b"a", b"m"),
-            settings(b"a", b"o"),
+            b'{"files": [\n]}\n',
+            b'{"files": [\n"m"\n]}\n',
+            b'{"files": [\n"o"\n]}\n',
             None,
         ),
         # In two places, so it would be there twice.
@@ -480,10 +624,29 @@ def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
             settings(b"b", b"a"),
             None,
         ),
+        # My line stays, and in it the new entry has another place.
+        "the order in one line": (
+            b'{"args": ["a", "b"]}\n',
+            b'{"args": ["a", "b", "n"]}\n',
+            b'{"args": ["a", "n", "b"]}\n',
+            None,
+        ),
         "one takes away": (
             settings(b"a", b"b", b"c"),
             settings(b"b", b"c"),
             settings(b"a", b"b", b"c", b"o"),
+            None,
+        ),
+        "one takes away in the same line": (
+            b'{"args": ["a", "b"]}\n',
+            b'{"args": ["a", "b", "m"]}\n',
+            b'{"args": ["a"]}\n',
+            None,
+        ),
+        "one takes all away": (
+            b'{"args": [\n"a", "b", "c"\n]}\n',
+            b'{"args": [\n]}\n',
+            b'{"args": [\n"a",\n"b",\n"c",\n"o"\n]}\n',
             None,
         ),
         "the same value": (
@@ -762,6 +925,24 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(clones, monkeypat
     assert worker.read_bytes() == b"separate installation"
 
 
+def test_a_restore_goes_back_from_the_version_that_runs(clones, monkeypatch):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    module = runpy.run_path("scripts/sync_main.py")
+    change, worker = module["replace_worker"], module["WORKER"]
+    for release in ("v1", "v2"):
+        digest = hashlib.sha256(release.encode()).hexdigest()
+        monkeypatch.setitem(module["RELEASES"], digest, release)
+    module["backup_of"]("v1").write_bytes(b"v1")  # made when v2 was installed
+    worker.write_bytes(b"v2")
+    assert change(True) == "v1"
+    assert worker.read_bytes() == b"v1"
+    assert module["backup_of"]("v2").read_bytes() == b"v2"
+    with pytest.raises(module["PauseError"], match="No earlier worker"):
+        change(True)
+    assert worker.read_bytes() == b"v1"
+
+
 def test_a_clone_that_is_behind_can_install_the_new_version(clones, monkeypatch):
     local, upstream = clones
     monkeypatch.chdir(local)
@@ -784,6 +965,49 @@ def test_a_clone_that_is_behind_can_install_the_new_version(clones, monkeypatch)
     assert git(local, "status", "--porcelain", "--untracked-files=no") == b""
 
 
+def test_the_first_run_waits_for_another_one(clones, monkeypatch, capsys):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    module = runpy.run_path("scripts/sync_main.py")
+    module["WORKER"].write_bytes(Path("scripts/sync_main.py").read_bytes())
+    old = "2026-01-01T00:00:00 v2 OK main = origin/main.\n"
+    module["LOG"].write_text(old, encoding="utf-8")
+    busy = module["exclusive"]()
+    busy.__enter__()  # a run of the task has just begun
+    waits = []
+
+    def wait(seconds):
+        waits.append(seconds)
+        if len(waits) == 1:  # it ends with the words of the version before
+            module["LOG"].write_text(old.replace("00:00", "05:00"), encoding="utf-8")
+        elif len(waits) == 2:
+            busy.__exit__(None, None, None)
+
+    monkeypatch.setattr(module["time"], "sleep", wait)
+    module["first_run"]("v3")
+    assert len(waits) == 2
+    assert " v3 OK Fast-forwarded" in capsys.readouterr().out
+    # When the other one never ends, no older result is shown for the new one.
+    busy = module["exclusive"]()
+    busy.__enter__()
+    monkeypatch.setattr(module["time"], "sleep", lambda _: None)
+    with pytest.raises(module["PauseError"], match="another run"):
+        module["first_run"]("v3")
+    busy.__exit__(None, None, None)
+    assert capsys.readouterr().out == ""
+    # The first version does not write its name.
+    line = "2026-01-02T00:00:00 Local sync skipped.\n"
+    module["WORKER"].write_text(
+        f"open('.git/robo-cleaner-sync.log', 'w').write({line!r})", encoding="utf-8"
+    )
+    with pytest.raises(module["PauseError"], match="another run"):
+        module["first_run"]("v2")
+    module["LOG"].write_text(old, encoding="utf-8")
+    capsys.readouterr()
+    module["first_run"]("v1")
+    assert capsys.readouterr().out == line
+
+
 def test_the_log_keeps_what_happened_before(clones):
     local, _ = clones
     log = local / ".git/robo-cleaner-sync.log"
@@ -799,6 +1023,19 @@ def test_the_log_keeps_what_happened_before(clones):
     (local / "incoming").unlink()
     assert b"v3 OK" in scheduled(local)
     assert log.read_bytes().splitlines()[-2].partition(b" ")[2] in reason
+
+
+def test_the_log_has_one_line_for_a_result(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path(".git").mkdir()
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    for _ in range(2):  # the same result again
+        module["write_log"]("v3 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits.")
+    text = module["LOG"].read_text(encoding="utf-8")
+    assert len(text.splitlines()) == 1
+    assert text.partition(" ")[2] == (
+        r"v3 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits." + "\n"
+    )
 
 
 def test_verify_scheduled_copy_has_the_right_clone(clones, monkeypatch):
