@@ -3,11 +3,9 @@ import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFi
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import react from "@vitejs/plugin-react";
-import { createServer } from "vite";
-import { follow, header, reasons, settings } from "../plugins.js";
+import { start } from "./live_server.mjs";
 
 const pages = fileURLToPath(new URL("..", import.meta.url));
 const test = base.extend({
@@ -20,12 +18,7 @@ const test = base.extend({
     let server;
     const serve = async (port) => {
       await server?.close();
-      server = await createServer({
-        configFile: false, root: pages, base: "./", logLevel: "error", cacheDir: join(folder, "vite"),
-        plugins: [react(), header, settings, reasons, follow(pathToFileURL(join(folder, "events.jsonl")))],
-        server: { host: "127.0.0.1", port, strictPort: Boolean(port), fs: { allow: ["../.."] } },
-      });
-      await server.listen();
+      server = await start(join(folder, "events.jsonl"), port);
       return server.httpServer.address().port;
     };
     serve.stop = () => server.close();

@@ -7,6 +7,11 @@ on:
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py
+      # The robot writes what the log page shows.
+      - src/robo_cleaner/**
+      - scripts/bin_*.py
+      - scripts/multi_bin.py
+      - tests/integration/test_live_log.py
       - .github/workflows/web-pages.yml
 
 permissions:
@@ -38,3 +43,7 @@ jobs:
           npm ci --ignore-scripts
           npx playwright install --with-deps --only-shell chromium
           npm run test:browser
+      - name: Follow a real run in the log page, from Python
+        run: |
+          uv run --locked playwright install --only-shell chromium
+          MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_live_log.py
