@@ -5,13 +5,11 @@ import { request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import react from "@vitejs/plugin-react";
-import { createServer } from "vite";
-import { follow, header, readReasons, reasons, settings } from "../plugins.js";
-import config from "../vite.config.js";
+import { readReasons } from "../plugins.js";
 import { root } from "./git.mjs";
+import { start } from "./live_server.mjs";
 
 const pages = fileURLToPath(new URL("..", import.meta.url));
 const test = base.extend({
@@ -24,12 +22,7 @@ const test = base.extend({
     let server;
     const serve = async (port, file = join(folder, "events.jsonl")) => {
       await server?.close();
-      server = await createServer({
-        configFile: false, root: pages, base: "./", logLevel: "error", cacheDir: join(folder, "vite"),
-        plugins: [react(), header, settings, reasons, follow(pathToFileURL(file))],
-        server: { ...config.server, port, strictPort: Boolean(port) },
-      });
-      await server.listen();
+      server = await start(file, port, join(folder, "vite"));
       return server.httpServer.address().port;
     };
     serve.stop = () => server.close();

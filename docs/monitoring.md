@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.18 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.19 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -346,9 +346,11 @@ claude --mcp-config web/compare/mcp.json
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | **[설정 비교](web_pages.md#설정-비교)에 넣었습니다.** 30회 평가를 돌린 [설정 파일](../config/robo_cleaner.toml) 두 개를 나란히 놓고 읽기만 합니다. 휴대폰 브라우저를 지원하지 않아 PC에서만 엽니다. TOML 문법은 없어서 필요한 만큼 적었습니다. | JSON을 스키마로 검사하며 고칠 때입니다. 한 파일을 읽는 일은 휴대폰에서도 되는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)가 맡습니다. 관제 화면은 좁은 화면에서도 봐야 하므로 Monaco Editor를 쓰지 않습니다. |
 | [MoveIt Visual Tools](https://github.com/moveit/moveit_visual_tools/tree/ros2) 4.2 | RViz에 글자와 계획한 경로를 띄우고, **Next** 단추를 누를 때까지 프로그램을 멈추기 | 필요한 표시는 [지금의 재생에 이미 있습니다](#moveit-안내와-지금의-재생-비교). 안내와 README는 C++만 다루고, MoveIt의 로봇 모델(URDF와 SRDF)과 계획 그룹이 있어야 합니다. 이 저장소의 SO-101은 MJCF이고 경로를 직접 계산합니다. | 실물 팔의 경로를 MoveIt 2로 계획할 때입니다. README에는 소스 빌드만 있지만 Lyrical의 apt 저장소에 `ros-lyrical-moveit-visual-tools`가 있습니다. **Next** 단추만 필요하면 MoveIt 없이 `ros-lyrical-rviz-visual-tools`로 됩니다. |
 | [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
+| [MSW](https://mswjs.io/guides/integrations/vitest) 3.0과 Vitest 5.1 | 브라우저가 보낸 요청을 가로채 꾸민 응답을 주기. SSE와 WebSocket도 됩니다 | 화면이 받는 것은 저장한 파일과 개발 서버가 보내는 사건뿐입니다. 파일은 Playwright의 `page.route()`로 바꾸고, 사건은 개발 서버를 실제로 띄워 [끊겼다 이어지는 것까지](web_pages.md#실행하는-동안-보기) 확인합니다. | 화면의 부품 하나만 Vitest로 검사하거나, 관제 서버의 사건이 늦고 뒤섞이는 순서를 꾸며야 할 때입니다. 안내한 방법은 Vitest Browser Mode 전용입니다. |
+| [Playwright Python](https://playwright.dev/python/docs/intro) 1.66 | pytest에서 브라우저를 열기 | **[실제 실행과 실행 로그의 대조](web_pages.md#실행-로그에서-확인한-것)에 씁니다.** 로봇을 돌리고 남은 사건을 읽는 일이 Python이라서 테스트 하나로 끝까지 볼 수 있습니다. 화면만 보는 테스트는 JavaScript로 계속 씁니다. | 화면과 로봇을 함께 돌려야 볼 수 있는 것이 더 생길 때입니다. 두 언어의 Playwright를 같은 버전으로 두어야 같은 브라우저를 씁니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools와 CesiumJS는 설치해 보지 않았습니다. perception_open3d와 MoveIt Visual Tools는 12월 30일에 확인했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS와 MSW는 설치해 보지 않았습니다. perception_open3d, MoveIt Visual Tools와 MSW는 12월 30일에 확인했습니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 
