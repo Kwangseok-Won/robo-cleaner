@@ -75,6 +75,7 @@ TROUBLE = {  # of a view other than the main one. Only the first two came up so 
     "pose": "자세 기준 미달",
     "target": "대상 번호 누락",
     "rays": "대상 모서리의 시선 교점 미확인",
+    "behind": "대상 모서리의 시선이 렌즈 뒤에서 교차",
     "corners": f"대상 모서리 {OFF}",
     "height": TOO_HIGH,
 }

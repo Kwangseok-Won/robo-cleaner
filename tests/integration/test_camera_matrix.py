@@ -237,6 +237,17 @@ def test_rays_that_do_not_meet_give_no_height(matrix, workbook):
     assert workbook.reasons(row, 5, LIMITS) == "D1 대상 모서리의 시선 교점 미확인"
 
 
+def test_rays_that_meet_behind_the_lenses_give_no_height(matrix, workbook):
+    """The corners fit both pictures there, but nobody sees what is behind a lens."""
+    task = SimpleNamespace(target=5, tiers=1, needed=(5,))
+    main, other = looking(matrix), looking(matrix, shift=(1, 0, 0))
+    other.found[5][:, 0] -= 1
+    row = matrix.judge(task, "TD", [main, other])
+    assert (row["diagnosis"], row["heights_mm"]) == ("height", {"D1": None})
+    said = workbook.reasons(row, 5, LIMITS)
+    assert said == "D1 대상 모서리의 시선이 렌즈 뒤에서 교차"
+
+
 def test_what_is_behind_a_lens_is_in_no_picture(matrix):
     """Divided by its depth it would get a place there all the same."""
     points = np.array([[0.0, 0, -1]])
@@ -560,6 +571,24 @@ def test_a_full_disk_takes_no_file_that_is_there(
     with pytest.raises(OSError, match="no space left"):
         matrix.save(result, (), [], [])
     assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_the_height_of_a_box_keeps_its_decimals(
+    matrix, workbook, monkeypatch, tmp_path
+):
+    """The pictures are judged with all of them, so the table must not have fewer."""
+    size = [*matrix.pick.TASK["box_size_m"][:2], 0.0404]
+    monkeypatch.setitem(matrix.pick.TASK, "box_size_m", size)
+    matrix.save(tmp_path / "matrix.json", (53, 53, 50), [], [])
+    tasks = json.loads((tmp_path / "matrix.json").read_text("utf-8"))["tasks"]
+    tiers = {task.name: task.tiers for task in matrix.TASKS}
+    for task in tasks:
+        tall = tiers[task["name"]]
+        assert task["height_mm"] == (tall and pytest.approx(40.4 * tall, abs=1e-9))
+    result = small_result()
+    result["tasks"][0]["height_mm"] = tasks[0]["height_mm"]
+    with pytest.raises(ValueError, match="is not the task"):  # it says 40
+        workbook.tables(result, small_book(workbook))
 
 
 def test_another_angle_of_view_in_a_sentence_is_found(workbook):

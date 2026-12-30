@@ -65,7 +65,7 @@ ul.boxes i {
   display: inline-block; width: 3.6mm; height: 3.6mm; margin-right: 3mm;
   border: .8pt solid #143344; border-radius: .6mm; vertical-align: -.5mm;
 }
-figure { margin: 0 0 3mm; text-align: center }
+figure { margin: 0 0 3mm; text-align: center; contain: paint }
 figure svg { width: auto; height: auto; max-width: 100%; max-height: 92mm }
 td img { display: block; width: 100% }
 table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 9.4pt }
@@ -88,6 +88,7 @@ code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
 
 SHAPES = {"svg", "g", "defs", "title", "desc", "text", "tspan", "path", "rect", "line"}
 SHAPES |= {"circle", "ellipse", "polyline", "polygon", "marker"}
+ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
 
 
 def inline(text):
@@ -150,18 +151,17 @@ def tabled(lines):
 def drawn(path):
     """A drawing as text. The browser would show half of one without a word.
 
-    It becomes a part of the page. A style in it could hide the words around it.
+    It becomes a part of the page. A style in it could hide the words around it. The
+    page gets only what was looked at here, because a browser may find the end of a
+    comment earlier and read on in it.
     """
-    text = path.read_text("utf-8")
     try:
-        parts = {
-            part.tag.split("}")[-1] for part in ElementTree.fromstring(text).iter()
-        }
+        drawing = ElementTree.fromstring(path.read_text("utf-8"))
     except ElementTree.ParseError as broken:
         raise ValueError(f"Damaged picture: {path} ({broken})") from None
-    if more := parts - SHAPES:
+    if more := {part.tag.split("}")[-1] for part in drawing.iter()} - SHAPES:
         raise ValueError(f"More than a drawing: {path} has {', '.join(sorted(more))}")
-    return text
+    return ElementTree.tostring(drawing, encoding="unicode")
 
 
 def block(text):
@@ -226,6 +226,22 @@ def document(title, sheets, css=None):
 
 LOST_FONTS = """document.fonts.ready.then(all =>
   [...all].filter(font => font.status === "error").map(font => font.family))"""
+# The signs of the page that no font has. The browser draws them all alike, as it does
+# with a number that no sign has. A weight that the page does not use is fetched first.
+NO_FONT = r"""(async () => {
+  const signs = [...new Set(document.body.textContent.match(/[^\s\p{Cc}\p{Cf}]/gu))];
+  const size = 50;
+  const pen = new OffscreenCanvas(size, size).getContext("2d");
+  pen.font = `32px ${getComputedStyle(document.body).fontFamily}`;
+  await document.fonts.load(pen.font, signs.join("")).catch(() => {});
+  const look = sign => {
+    pen.clearRect(0, 0, size, size);
+    pen.fillText(sign, 5, 38);
+    return pen.getImageData(0, 0, size, size).data.join();
+  };
+  const none = look("\u{3FFFD}");
+  return signs.filter(sign => look(sign) === none);
+})()"""
 ADD_FONTS = """css => {
   const style = document.createElement("style");
   style.textContent = css;
@@ -251,8 +267,12 @@ def draw(text, css=None):
         # The browser itself tells what it has read.
         if css and not page.evaluate(ADD_FONTS, css.read_text(encoding="utf-8")):
             raise SystemExit(f"--css {css} may only have @font-face rules")
+        unknown = page.evaluate(NO_FONT)
         if lost := page.evaluate(LOST_FONTS):  # another one may have no Korean letters
             raise SystemExit(f"The browser does not find the font {', '.join(lost)}")
+        if unknown:  # it would print empty boxes
+            words = f"No font here has {' '.join(unknown[:9])}"
+            raise SystemExit(f"{words}. Install one, or name its file with --css")
         absent = page.eval_on_selector_all(
             "img", "all => all.filter(p => !p.naturalWidth).map(p => p.title)"
         )

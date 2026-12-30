@@ -275,7 +275,10 @@ def compare_height(task, main, other):
     if not np.isfinite(xyzw).all() or (np.abs(xyzw[:, 3]) < 1e-10).any():
         return None, ["rays"]  # they do not meet, as in scripts/bin_views.py
     points = xyzw[:, :3] / xyzw[:, 3:]
-    if max(off_by(a, points, p), off_by(b, points, q)) > MAX_PX:
+    error = max(off_by(a, points, p), off_by(b, points, q))
+    if np.isinf(error):
+        return None, ["behind"]  # a lens, where it sees nothing
+    if error > MAX_PX:
         problems.append("corners")
     heights = points[:, 2] - views.PAPER_TOP
     known = task.tiers * pick.TASK["box_size_m"][2]
@@ -404,7 +407,8 @@ def save(path, fovy, rows, pictures):
     """One item per line, so that two results can be compared line by line."""
     tasks = []
     for task in TASKS:
-        height = task.tiers and round(1000 * task.tiers * pick.TASK["box_size_m"][2])
+        height = task.tiers and 1000 * task.tiers * pick.TASK["box_size_m"][2]
+        height = height and round(height, 3)
         about = {"needed": task.needed, "target": task.target, "height_mm": height}
         tasks.append({"name": task.name, **about, "empty": task.empty})
     # What the words of the workbook need. The settings may change later.

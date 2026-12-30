@@ -181,6 +181,16 @@ def test_a_drawing_is_whole_and_brings_nothing_but_shapes(
     assert "side.svg" in str(told.value)
 
 
+@pytest.mark.parametrize("sign", ["<?a {} ?>", "<!--{} -->"])
+def test_the_page_gets_only_what_was_looked_at(printer, own_guide, sign):
+    """For a browser both end at the first >, and what follows is no comment."""
+    hidden = sign.format("><style>li { display: none }</style>")
+    side = own_guide.with_name("side.svg")
+    side.write_text(hidden + SVG.format(hidden + '<path d="M0 0H9"/>'), "utf-8")
+    page = printer.block("![side](side.svg)")
+    assert "style" not in page and '<path d="M0 0H9"' in page
+
+
 def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
     """Git may give a drawing other ones on Windows, and the same is printed."""
     text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
@@ -191,11 +201,11 @@ def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
     assert len(marks) == 1
 
 
-def printed(guide, *options):
+def printed(guide, *options, act="printer.main()"):
     """Print another guide with the real browser, in a process of its own: only one part
     of a process may use Playwright at a time, and other tests do."""
-    code = "import sys, pathlib, print_installation as printer;"
-    code += "printer.GUIDE = pathlib.Path(sys.argv.pop(1)); printer.main()"
+    code = "import os, sys, pathlib, print_installation as printer\n"
+    code += f"printer.GUIDE = pathlib.Path(sys.argv.pop(1))\n{act}"
     done = subprocess.run(
         [
             sys.executable,
@@ -240,6 +250,29 @@ def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
     assert ("does not show side.svg" in done.stderr) == (not seen)
 
 
+LOOK = """
+from playwright.sync_api import sync_playwright
+with sync_playwright() as playwright:
+    here = os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
+    page = playwright.chromium.launch(executable_path=here).new_page()
+    page.set_content(printer.document(*printer.pages(printer.GUIDE.read_text("utf-8"))))
+    page.locator("h2").screenshot(path=printer.GUIDE.with_name("head.png"))
+"""
+
+
+def test_a_drawing_covers_nothing_around_it(own_guide):
+    """Its shapes may reach out of it. They end where its own place does."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    own_guide.write_text(text, encoding="utf-8")
+    wide = SVG.replace(">{}", ' overflow="visible">{}')
+    side = '<rect x="-999" y="-999" width="1999" height="1999"/>'
+    own_guide.with_name("side.svg").write_text(wide.format(side), encoding="utf-8")
+    done = printed(own_guide, act=LOOK)
+    assert done.returncode == 0, done.stderr
+    head = cv2.imread(str(own_guide.with_name("head.png")))
+    assert np.median(head) == 255 and head.min() < 100  # paper and its words
+
+
 @pytest.mark.parametrize(
     ("css", "fine"),
     [
@@ -274,6 +307,17 @@ def test_a_font_that_is_not_there_is_an_error(own_guide):
     assert done.returncode and "does not find the font" in done.stderr
     assert "Noto Sans CJK KR" in done.stderr
     assert not own_guide.with_name("a.pdf").exists()
+
+
+def test_a_sign_that_no_font_has_is_an_error(own_guide):
+    """Without a Korean font the whole guide would be printed as empty boxes."""
+    text = own_guide.read_text("utf-8")
+    unknown = "\U0003fffc"  # nobody has given this number a sign
+    for more, fine in (("가°", True), (f"가{unknown}", False)):
+        own_guide.write_text(f"{text}\n{more}\n", encoding="utf-8")
+        done = printed(own_guide)
+        assert (done.returncode == 0) == fine, done.stderr
+        assert (f"No font here has {unknown}. Install" in done.stderr) == (not fine)
 
 
 def test_the_added_style_finds_its_fonts(printer, own_guide):
