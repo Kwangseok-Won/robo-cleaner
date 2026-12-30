@@ -23,14 +23,33 @@ def check(monkeypatch):
 
 
 @pytest.fixture
-def look(check):
-    """Take a photo and let the script check it."""
+def camera(check):
+    """Straight above the page."""
     from find_blocks import rigid
 
-    camera = rigid(np.diag([1.0, -1.0, -1.0]), [0, 0, check.DESK_TOP + 0.7])
+    return rigid(np.diag([1.0, -1.0, -1.0]), [0, 0, check.DESK_TOP + 0.7])
+
+
+@pytest.fixture
+def look(check, camera):
+    """Take a photo and let the script check it."""
     size = check.WIDTH, check.HEIGHT
     lens = check.Lens(size, check.K, np.zeros(4), 0, 0, used=20, cover=90)
     return lambda *scene: check.check_photo(take_photo(check, camera, *scene), lens)
+
+
+def thing(check, x, y, scale=1):
+    """A box like the green block, x and y mm from the place of that."""
+    px, py, turn, *size = check.true_box("green")
+    return [px + x / 1000, py + y / 1000, turn, *(scale * side for side in size)]
+
+
+def is_outlined(check, camera, picture, box):
+    """Whether the picture for the report has a black line around the box."""
+    hull = cv2.convexHull(np.float32(check.in_picture(camera, check.box_corners(box))))
+    sides = np.round((hull + np.roll(hull, 1, axis=0))[:, 0] / 2).astype(int)
+    near = [picture[y - 2 : y + 3, x - 2 : x + 3].max(axis=2) for x, y in sides]
+    return max(pixels.min() for pixels in near) < 60
 
 
 def color(hue):
@@ -40,8 +59,8 @@ def color(hue):
 def take_photo(check, camera, green, others, moved=0):
     """The page with its blocks from straight above. The green block gets another hue.
 
-    Others are things of the same size: their hue, and how far from its place in x and
-    y, mm. The block itself can stand beside its place too, moved in x, mm.
+    Others are things like it: their hue, how far from its place in x and y, mm, and
+    their scale. The block itself can stand beside its place too, moved in x, mm.
     """
 
     def pixels(points):
@@ -57,11 +76,9 @@ def take_photo(check, camera, green, others, moved=0):
     size = np.array([check.WIDTH, check.HEIGHT])
     desk = (150, 120, 90)
     photo = cv2.warpPerspective(page, warp, size * FINE, borderValue=desk)
-    target = check.true_box("green")
     boxes = [(check.true_box(name), check.INK[name]) for name in ("red", "blue")]
-    for hue, x, y in [(green, moved, 0), *others]:
-        place = [target[0] + x / 1000, target[1] + y / 1000]
-        boxes.append(([*place, *target[2:]], color(hue)))
+    for hue, *where in [(green, moved, 0), *others]:
+        boxes.append((thing(check, *where), color(hue)))
     for box, paint in boxes:
         hull = cv2.convexHull(np.round(pixels(check.box_corners(box))).astype(np.int32))
         cv2.fillConvexPoly(photo, hull, paint, cv2.LINE_AA)
@@ -80,21 +97,41 @@ def take_photo(check, camera, green, others, moved=0):
         (36, [(60, 0, -72), (40, 0, 72)], 2),  # one thing in each look
     ],
 )
-def test_mistakes_of_both_looks_count_once(check, look, green, others, wrong):
+def test_mistakes_of_both_looks_count_once(check, camera, look, green, others, wrong):
     result = look(green, others)
     assert result.tuned == {"green"}  # the first look misses the block itself
     assert max(result.gaps.values()) < 1000 * check.MAX_ERROR
     assert result.wrong == wrong
+    for _, *where in others:
+        assert is_outlined(check, camera, result.picture, thing(check, *where))
     line = check.sum_up([result])
     assert line["found"] == "3 of 3" and line["wrong"] == str(wrong)
     assert line["result"] == ("FAIL" if wrong else "PASS")
 
 
-def test_no_second_look_when_the_robot_finds_the_block(check, look):
+@pytest.mark.parametrize("moved", [0, 3])
+def test_no_second_look_when_the_robot_finds_the_block(check, camera, look, moved):
     """Only the second look would take the other thing for it. The robot never does."""
-    result = look(47, [(40, 0, 72)])
-    assert result.gaps["green"] < 1000 * check.MAX_ERROR and not result.tuned
+    result = look(47, [(40, 0, 72)], moved)
+    assert result.gaps["green"] == pytest.approx(moved, abs=0.5) and not result.tuned
     assert result.wrong == 0 and check.sum_up([result])["result"] == "PASS"
+    assert not is_outlined(check, camera, result.picture, thing(check, 0, 72))
+
+
+@pytest.mark.parametrize(
+    ("green", "others", "wrong"),
+    [
+        (60, [], 0),
+        (36, [(60, 0, -72)], 1),  # what the robot takes for it is no block
+        (60, [(60, 0, -72, 0.6)], 0),  # too small, so the robot is not sure of it
+    ],
+)
+def test_a_block_that_is_not_there_is_missed(check, look, green, others, wrong):
+    result = look(green, others, 1000)
+    assert np.isnan(result.gaps["green"]) and not result.tuned
+    assert result.wrong == wrong
+    line = check.sum_up([result])
+    assert line["found"] == "2 of 3" and line["result"] == "FAIL"
 
 
 @pytest.mark.parametrize(

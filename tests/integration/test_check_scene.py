@@ -58,3 +58,19 @@ def test_a_body_called_desk_is_not_the_desk_top(check):
         other = f"FAIL {state}: contacts other than block on desk: "
         assert f"{other}[('{name}', 'body desk')]" in failed
     assert len(failed) == 6
+
+
+def test_another_thing_on_the_desk_counts_even_when_it_leaves(check):
+    """Only blocks may touch the desk top. This ball rises from it at once."""
+    spec = load_spec()
+    ball = spec.worldbody.add_body(name="ball", pos=[0.35, 0.3, 0.4199], gravcomp=2)
+    ball.add_freejoint()
+    ball.add_geom(name="ball", type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.02, 0, 0])
+    assert touched_by(spec.compile(), "ball") == set()  # not after a second
+
+    code, lines = check(spec)
+    assert code == 1
+    assert [line for line in lines if line.startswith("FAIL ")] == [
+        f"FAIL {state}: contacts other than block on desk: [('ball', 'desk')]"
+        for state in ("as written", "standby", "ready")
+    ]
