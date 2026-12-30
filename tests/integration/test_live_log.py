@@ -13,6 +13,8 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
+from urllib.parse import quote
 
 import pytest
 
@@ -52,6 +54,28 @@ STAGES = {
     "FINISH": "종료",
 }
 EVENTS = {"selected": "고름", "started": "시작", "judged": "판정"}
+# Runs the given program, but its robot waits for the test when it begins to carry.
+# Its guard stops a motion that hangs for some seconds. It must not count the waiting.
+WAITING = """
+import runpy, sys, time
+from robo_cleaner.logging import logger
+
+write, now, waited = logger.write_event, time.monotonic, 0
+
+
+def write_and_wait(event):
+    global waited
+    write(event)
+    if event["stage"] == "carry":
+        waited = now()
+        input()
+        waited = now() - waited
+
+
+logger.write_event = write_and_wait
+time.monotonic = lambda: now() - waited
+runpy.run_path(sys.argv.pop(1), run_name="__main__")
+"""
 
 
 @pytest.fixture(scope="session")
@@ -90,19 +114,32 @@ def address(tmp_path):
         server.stdin.close()
 
 
-def run(folder, seed, code):
-    """One episode as a person starts it, with its exit code, and all events so far."""
-    done = subprocess.run(
-        [sys.executable, ROOT / "src/run.py", "--seed", seed, "--condition", "layout"],
+@contextmanager
+def run(folder, seed, *through):
+    """One episode as a person starts it. It gives a function that waits for its end."""
+    command = [sys.executable, *through, ROOT / "src/run.py", "--seed", seed]
+    with subprocess.Popen(
+        [*command, "--condition", "layout"],
         cwd=folder,
-        check=False,
-        capture_output=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=120,
-    )
-    assert done.returncode == code, done.stderr
+    ) as robot:
+
+        def finish():
+            """Let the robot go on. The value is its exit code and its last line."""
+            printed, errors = robot.communicate("\n", timeout=120)
+            assert printed, (robot.returncode, errors)
+            return robot.returncode, json.loads(printed)
+
+        yield finish
+
+
+def read(folder):
+    """All events so far."""
     lines = (folder / "logs/events.jsonl").read_text(encoding="utf-8").splitlines()
-    return json.loads(done.stdout), [json.loads(line) for line in lines]
+    return [json.loads(line) for line in lines]
 
 
 def sentence(event):
@@ -121,26 +158,37 @@ def sentence(event):
 
 
 def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
-    page.set_viewport_size(
-        {"width": 1280, "height": 1000}
-    )  # all lines without scrolling
+    page.set_viewport_size({"width": 1280, "height": 1000})  # room for all lines
     page.goto(f"{address}log.html#now")
     expect(page.get_by_text("아직 기록이 없습니다.")).to_be_visible()
-
-    result, first = run(tmp_path, "200", 0)
-    assert result["outcome"] == "success"
-    assert {event["episode_id"] for event in first} == {result["episode_id"]}
-    assert {event["stage"] for event in first} == set(STAGES)
-    told = page.get_by_text(re.compile(rf"에피소드 1개, 사건 {len(first)}건\. 성공 1"))
-    expect(told).to_be_visible()
     # The terminal draws later than the rest of the page, so this waits for its rows.
     rows = page.locator(".xterm-rows > div").filter(has_text=re.compile(r"\S"))
-    title = f"에피소드 {result['episode_id'][:8]}"
+
+    with run(tmp_path, "200", "-c", WAITING) as finish:
+        # The robot has written its events up to here, and the page has them already.
+        expect(rows.last).to_contain_text("운반 시작", timeout=60_000)
+        begun = read(tmp_path)
+        episode = begun[0]["episode_id"]
+        told = f"에피소드 1개, 사건 {len(begun)}건. 진행 중 1."
+        expect(page.get_by_text(told, exact=True)).to_be_visible()
+        title = f"에피소드 {episode[:8]}"
+        expect(rows).to_have_text([title, *map(sentence, begun)])
+        code, result = finish()
+    first = read(tmp_path)
+    assert (code, result["outcome"], result["episode_id"]) == (0, "success", episode)
+    assert first[: len(begun)] == begun and len(first) > len(begun)
+    assert {event["episode_id"] for event in first} == {episode}
+    assert {event["stage"] for event in first} == set(STAGES)
+    assert (first[-1]["outcome"], first[-1]["safety"]) == ("success", "clear")
+    told = f"에피소드 1개, 사건 {len(first)}건. 성공 1."
+    expect(page.get_by_text(told, exact=True)).to_be_visible()
     expect(rows).to_have_text([title, *map(sentence, first)])
 
     # The next one finds no empty bin, and is added to the same log.
-    result, events = run(tmp_path, "212", 1)
-    assert result["outcome"] == "stop"
+    with run(tmp_path, "212") as finish:
+        code, result = finish()
+    assert (code, result["outcome"]) == (1, "stop")
+    events = read(tmp_path)
     assert events[: len(first)] == first
     (stop,) = events[len(first) :]
     assert (stop["episode_id"], stop["event"], stop["reason"]) == (
@@ -148,14 +196,12 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
         "stopped",
         "No empty bin",
     )
-    told = page.get_by_text(
-        f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
-    )
-    expect(told).to_be_visible()
+    told = f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
+    expect(page.get_by_text(told, exact=True)).to_be_visible()
     # The page tells where the program decides that. Without a push it is no link.
-    page.goto(f"{address}log.html#now/{result['episode_id'][:8]}")
+    page.goto(f"{address}log.html#now/{quote(result['episode_id'], safe='')}")
     place = page.get_by_role("region", name="멈춘 곳")
     expect(place).to_contain_text("No empty bin")
-    code = (ROOT / "scripts/bin_motion.py").read_text(encoding="utf-8").splitlines()
-    decided = code.index('            raise ValueError("No empty bin")') + 1
+    lines = (ROOT / "scripts/bin_motion.py").read_text(encoding="utf-8").splitlines()
+    decided = lines.index('            raise ValueError("No empty bin")') + 1
     expect(place.locator("span code")).to_have_text(f"scripts/bin_motion.py:{decided}")
