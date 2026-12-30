@@ -1,6 +1,7 @@
 """The guide for the three phones, the settings and the printed guide say the same."""
 
 import base64
+import hashlib
 import os
 import re
 import subprocess
@@ -96,7 +97,8 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
     text = re.sub(r"\[([^] ][^]]*)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"^\|[-:| ]+\|$", "", text, flags=re.MULTILINE)
     text = re.sub(r"^(#+|>|- \[ \]|-|\d+\.) ", "", text, flags=re.MULTILINE)
-    text = re.sub(r"\*\*|`|\|", " ", text)
+    # The signs in code stay. They are no Markdown.
+    text = re.sub(r"`([^`]+)`|\*\*|\|", lambda sign: sign[1] or " ", text)
     numbers = [f"0{number}" for number in range(1, 6)]
     heads = [line[3:] for line in GUIDE.splitlines() if line.startswith("## ")]
     for number, head in zip(numbers, heads, strict=True):
@@ -114,14 +116,17 @@ def printed_as(printer, text):
 
 
 def test_the_stored_guide_was_printed_from_this_text(printer):
-    """And with this look and these pictures. A comment in the PDF has their hash."""
+    """And with this look and these pictures. A comment in the PDF has their hash, and
+    that of the PDF: a damaged page may be white without any other sign of it."""
     title, _ = printer.pages(GUIDE)
     stored = (ROOT / "static/sensor_installation.pdf").read_bytes()
     (written,) = re.findall(rb"/Title <([0-9A-F]+)>", stored)
     assert bytes.fromhex(written.decode()).decode("utf-16") == title
     assert len(re.findall(rb"/Type /Page\b", stored)) == GUIDE.count("\n## ")
-    marks = re.findall(rb"^% Printed from ([0-9a-f]{64})$", stored, re.MULTILINE)
-    assert marks == [printed_as(printer, GUIDE).encode()]
+    line = re.compile(rb"^% Printed from (\w{64}) as (\w{64})\n", re.MULTILINE)
+    before, mark, whole, after = line.split(stored)
+    assert mark.decode() == printed_as(printer, GUIDE)
+    assert whole.decode() == hashlib.sha256(before + after).hexdigest()
     for words in ("안전 끈", "전원"):
         assert words in GUIDE
         changed = GUIDE.replace(words, "", 1)
@@ -148,6 +153,14 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
         look.write_bytes(data)
         with pytest.raises(ValueError, match=r"Damaged picture.*look\.png"):
             printer.pages(text)
+    clear, white = np.zeros((4, 4, 4), np.uint8), np.full((4, 4, 3), 255, np.uint8)
+    for picture in (clear, white, white[..., 0], white.astype(np.uint16) * 257):
+        look.write_bytes(cv2.imencode(".png", picture)[1])
+        with pytest.raises(ValueError, match=r"Nothing to see.*look\.png"):
+            printer.pages(text)
+    clear[0, 0] = 0, 0, 255, 255
+    look.write_bytes(cv2.imencode(".png", clear)[1])
+    assert "look.png" in printer.pages(text)[1]
     _, other = cv2.imencode(".png", np.zeros((4, 4, 3), np.uint8))
     look.write_bytes(other)
     assert printed_as(printer, text) != first
@@ -165,8 +178,7 @@ SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>'
         ("", "Damaged picture"),
         ("<svg><g></svg>", "Damaged picture"),
         ("<svg><path d=", "Damaged picture"),
-        # This would count for the whole page, and take the list away.
-        (SVG.replace("{}", "<style>li { display: none }</style>"), "has style"),
+        (SVG.replace("{}", "<style>path { display: none }</style>"), "has style"),
         (SVG.format("<foreignObject/>"), "has foreignObject"),
         (SVG.format("<script>document.body.remove()</script>"), "has script"),
     ],
@@ -179,16 +191,6 @@ def test_a_drawing_is_whole_and_brings_nothing_but_shapes(
     with pytest.raises(ValueError, match=fault) as told:
         printer.block("![side](side.svg)")
     assert "side.svg" in str(told.value)
-
-
-@pytest.mark.parametrize("sign", ["<?a {} ?>", "<!--{} -->"])
-def test_the_page_gets_only_what_was_looked_at(printer, own_guide, sign):
-    """For a browser both end at the first >, and what follows is no comment."""
-    hidden = sign.format("><style>li { display: none }</style>")
-    side = own_guide.with_name("side.svg")
-    side.write_text(hidden + SVG.format(hidden + '<path d="M0 0H9"/>'), "utf-8")
-    page = printer.block("![side](side.svg)")
-    assert "style" not in page and '<path d="M0 0H9"' in page
 
 
 def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
@@ -236,6 +238,7 @@ def printed(guide, *options, act="printer.main()"):
         ("", False),
         ('<defs><rect width="9" height="9"/></defs>', False),
         ('<rect width="9" height="9" fill="none"/>', False),
+        ('<rect width="9" height="9" fill="white"/>', False),
     ],
 )
 def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
@@ -251,26 +254,58 @@ def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
 
 
 LOOK = """
-from playwright.sync_api import sync_playwright
-with sync_playwright() as playwright:
-    here = os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
-    page = playwright.chromium.launch(executable_path=here).new_page()
-    page.set_content(printer.document(*printer.pages(printer.GUIDE.read_text("utf-8"))))
-    page.locator("h2").screenshot(path=printer.GUIDE.with_name("head.png"))
+from playwright.sync_api import Page
+
+
+def look(page, **_):
+    for number, part in enumerate(page.locator("h2, figure, li").all()):
+        part.screenshot(path=printer.GUIDE.with_name(f"{number}.png"))
+    return b"startxref"
+
+
+Page.pdf = look
+printer.main()
 """
+
+
+def looked(guide, *drawings):
+    """Pictures of the heading, the drawings and the list of a page, at the moment when
+    it would be printed."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n"
+    for number, drawing in enumerate(drawings):
+        guide.with_name(f"{number}.svg").write_text(drawing, encoding="utf-8")
+        text += f"![side]({number}.svg)\n\n"
+    guide.write_text(f"{text}- last\n", encoding="utf-8")
+    done = printed(guide, act=LOOK)
+    assert done.returncode == 0, done.stderr
+    return [cv2.imread(str(name)) for name in sorted(guide.parent.glob("?.png"))]
 
 
 def test_a_drawing_covers_nothing_around_it(own_guide):
     """Its shapes may reach out of it. They end where its own place does."""
-    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
-    own_guide.write_text(text, encoding="utf-8")
-    wide = SVG.replace(">{}", ' overflow="visible">{}')
     side = '<rect x="-999" y="-999" width="1999" height="1999"/>'
-    own_guide.with_name("side.svg").write_text(wide.format(side), encoding="utf-8")
-    done = printed(own_guide, act=LOOK)
-    assert done.returncode == 0, done.stderr
-    head = cv2.imread(str(own_guide.with_name("head.png")))
-    assert np.median(head) == 255 and head.min() < 100  # paper and its words
+    wide = SVG.replace(">{}", ' overflow="visible">{}').format(side)
+    head, _, last = looked(own_guide, wide)
+    for words in (head, last):
+        assert np.median(words) == 255 and words.min() < 100  # paper and its words
+
+
+def test_a_drawing_changes_nothing_but_itself(own_guide):
+    """Two may use one name for different things. And HTML has other ends for a comment,
+    an instruction and a title: what follows would count for the page."""
+    hidden = "><style>li { display: none }</style>"
+    ahead = f"<?a {hidden} ?><!--{hidden} -->"
+    arrow = """<desc>a<title/></desc>
+        <defs><marker id="arrow" markerWidth="9" markerHeight="9"><path
+        d="M0 0H9V9H0Z" fill="{}"/></marker></defs>
+        <path d="M0 0H4" marker-end="url(#arrow)"/>"""
+    head, *arrows, last = looked(
+        own_guide, *(ahead + SVG.format(arrow.format(c)) for c in ("red", "blue"))
+    )
+    assert max(head.min(), last.min()) < 100  # their words
+    red, blue = (0, 0, 255), (255, 0, 0)
+    seen = [[(one == c).all(axis=2).any() for c in (red, blue)] for one in arrows]
+    assert seen == [[True, False], [False, True]]
 
 
 @pytest.mark.parametrize(
@@ -313,7 +348,13 @@ def test_a_sign_that_no_font_has_is_an_error(own_guide):
     """Without a Korean font the whole guide would be printed as empty boxes."""
     text = own_guide.read_text("utf-8")
     unknown = "\U0003fffc"  # nobody has given this number a sign
-    for more, fine in (("가°", True), (f"가{unknown}", False)):
+    drawing = SVG.format(f'<text y="9">9{unknown}</text>')
+    own_guide.with_name("side.svg").write_text(drawing, encoding="utf-8")
+    for more, fine in (
+        ("가°", True),
+        (f"가{unknown}", False),
+        ("![side](side.svg)", False),
+    ):
         own_guide.write_text(f"{text}\n{more}\n", encoding="utf-8")
         done = printed(own_guide)
         assert (done.returncode == 0) == fine, done.stderr
@@ -337,6 +378,7 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     mark = printed_as(printer, own_guide.read_text("utf-8"))
     much = {"length": [7, 0], "width": [0, 7]}.get(fault, [0, 0])
     answers, paper = {"img": absent, "main": [[0, 0], much]}, []
+    empty = b"%PDF\nstartxref\n0\n%%EOF\n"
 
     def goto(address):
         assert paper == ["print"]  # the look on a screen may be another one
@@ -350,9 +392,9 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         emulate_media=lambda media: paper.append(media),
         goto=goto,
         evaluate=lambda _: [],
-        eval_on_selector_all=lambda selector, _: answers[selector],
+        eval_on_selector_all=lambda selector, *_: answers.get(selector),
         locator=lambda _: SimpleNamespace(all=list),
-        pdf=lambda **_: b"%PDF\nstartxref\n0\n%%EOF\n",
+        pdf=lambda **_: empty,
     )
 
     def launch(**_):
@@ -385,7 +427,10 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         assert out.read_bytes() == b"old"
     else:
         printer.main()
-        assert out.read_text("utf-8").splitlines()[1] == f"% Printed from {mark}"
+        first, line, *rest = out.read_text("utf-8").splitlines(keepends=True)
+        assert "".join((first, *rest)).encode() == empty
+        whole = hashlib.sha256(empty).hexdigest()
+        assert line == f"% Printed from {mark} as {whole}\n"
     assert other.read_text("utf-8") == "mine"
     assert sorted(folder.iterdir()) == [other, out]
     assert not any(path.exists() for path in opened)
@@ -417,10 +462,23 @@ def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
         printer.block(text)
 
 
+def test_the_numbers_go_on_after_an_empty_line(printer):
+    """As on GitHub. Three lists would all begin with 1."""
+    text = "# T\n\n· v0.1 ·\n\n## P\n\n1. a\n\n1. b\n\n\n2. c\n\nd\n\n4. e\n"
+    _, sheets = printer.pages(text)
+    lists = (
+        "<ol><li>a</li><li>b</li><li>c</li></ol>\n<p>d</p>\n<ol start=4><li>e</li></ol>"
+    )
+    assert lists in sheets
+
+
 @pytest.mark.parametrize(
     ("text", "page"),
     [
         ("[a](b.md)와 **c** `d`", "<p>a와 <b>c</b> <code>d</code></p>"),
+        ("`x**2 + y**2` **c**", "<p><code>x**2 + y**2</code> <b>c</b></p>"),
+        ("`[a](b)` `![c](d)`", "<p><code>[a](b)</code> <code>![c](d)</code></p>"),
+        ("**`a`** [`b`](c)", "<p><b><code>a</code></b> <code>b</code></p>"),
         ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
         ("one\ntwo", "<p>one two</p>"),
         ("### one", "<h3>one</h3>"),
@@ -428,6 +486,7 @@ def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
         ("### one\n- two", "<h3>one</h3><ul><li>two</li></ul>"),
         ("> a\n> b", "<blockquote>a b</blockquote>"),
         ("1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"),
+        ("3. a\n4. b", "<ol start=3><li>a</li><li>b</li></ol>"),
         ("- a\n- b", "<ul><li>a</li><li>b</li></ul>"),
         ("- [ ] a", "<ul class=boxes><li><i></i>a</li></ul>"),
         (

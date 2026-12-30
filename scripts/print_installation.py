@@ -8,9 +8,9 @@ paper cannot follow it.
 Chromium draws the pages. On a new computer it has to be fetched once:
     uv run --locked playwright install chromium
 
-The PDF has a comment with a hash of everything that was printed. With it,
-tests/integration/test_installation_guide.py notices a guide that was changed and not
-printed again.
+The PDF has a comment with a hash of everything that was printed, and one of itself.
+With them, tests/integration/test_installation_guide.py notices a guide that was changed
+and not printed again, and a PDF that was damaged.
 
 Usage (from the repository root):
     uv run --locked python scripts/print_installation.py
@@ -66,7 +66,7 @@ ul.boxes i {
   border: .8pt solid #143344; border-radius: .6mm; vertical-align: -.5mm;
 }
 figure { margin: 0 0 3mm; text-align: center; contain: paint }
-figure svg { width: auto; height: auto; max-width: 100%; max-height: 92mm }
+svg { width: auto; height: auto; max-width: 100%; max-height: 92mm }
 td img { display: block; width: 100% }
 table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 9.4pt }
 th { background: #143344; color: #fff; text-align: left; padding: 1.6mm 2.2mm }
@@ -91,26 +91,42 @@ SHAPES |= {"circle", "ellipse", "polyline", "polygon", "marker"}
 ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
 
 
+def shows(image):
+    """Whether a picture leaves anything on white paper. It may be all transparent."""
+    image = np.atleast_3d(image)
+    ink = np.iinfo(image.dtype).max - image[..., :3]
+    return bool((ink * (image[..., 3:] > 0) if image.shape[2] == 4 else ink).any())
+
+
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
+    ready = []
 
-    def picture(match):
-        words, name = match.groups()
+    def keep(match):
+        """What looks like Markdown in here is none, so it waits for the rest."""
+        words, name, code = match.groups()
+        ready.append(f"<code>{code}</code>" if code else picture(words, name))
+        return "\0"
+
+    def picture(words, name):
         path = GUIDE.parent / name
         data = path.read_bytes()
         # The browser would print half a picture without a word.
-        if not data or cv2.imdecode(np.frombuffer(data, np.uint8), -1) is None:
+        image = data and cv2.imdecode(np.frombuffer(data, np.uint8), -1)
+        if image is None or not len(image):
             raise ValueError(f"Damaged picture: {path}")
+        if not shows(image):
+            raise ValueError(f"Nothing to see in the picture: {path}")
         words = words.replace('"', "&quot;")
         # The page has the picture itself, so the hash is of what was printed.
         data = base64.b64encode(data).decode()
         return f'<img src="data:image/png;base64,{data}" alt="{words}" title="{name}">'
 
     text = html.escape(text.strip(), quote=False)
-    text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)", picture, text)
+    text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)|`([^`]+)`", keep, text)
     text = re.sub(r"\[([^]]*)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    return re.sub("\0", lambda _: ready.pop(0), text)
 
 
 def listed(lines):
@@ -121,7 +137,9 @@ def listed(lines):
             box = "<i></i>" if "boxes" in kind else ""
             items = [inline(re.sub(f"^{mark}", "", line)) for line in lines]
             rows = "".join(f"<li>{box}{item}</li>" for item in items)
-            return f"<{kind}>{rows}</{kind.split()[0]}>"
+            first = int(lines[0].partition(".")[0]) if kind == "ol" else 1
+            start = f" start={first}" * (first != 1)
+            return f"<{kind}{start}>{rows}</{kind.split()[0]}>"
     raise ValueError(f"Unknown list: {lines[0]}")
 
 
@@ -149,12 +167,7 @@ def tabled(lines):
 
 
 def drawn(path):
-    """A drawing as text. The browser would show half of one without a word.
-
-    It becomes a part of the page. A style in it could hide the words around it. The
-    page gets only what was looked at here, because a browser may find the end of a
-    comment earlier and read on in it.
-    """
+    """A drawing as text. The browser would show half of one without a word."""
     try:
         drawing = ElementTree.fromstring(path.read_text("utf-8"))
     except ElementTree.ParseError as broken:
@@ -182,9 +195,8 @@ def block(text):
     if re.match(r"- |\d+\. ", first):
         return listed(lines)
     if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
-        # Drawn into the page itself, so that it gets the fonts of the page.
-        name = html.escape(drawing[1])
-        return f'<figure title="{name}">{drawn(GUIDE.parent / drawing[1])}</figure>'
+        name, data = map(html.escape, (drawing[1], drawn(GUIDE.parent / drawing[1])))
+        return f'<figure title="{name}"><div data-svg="{data}"></div></figure>'
     for line in lines[1:]:
         if re.match(r"#+ |> |\||- |\d+\. ", line):
             raise ValueError(f"No empty line before: {line}")
@@ -199,6 +211,8 @@ def pages(text):
     sheets = []
     for number, part in enumerate(parts, 1):
         name, _, rest = part.partition("\n")
+        # A list with numbers goes on after an empty line, as on GitHub.
+        rest = re.sub(r"^(\d+\. .*)\n{2,}(?=\d+\. )", r"\1\n", rest, flags=re.MULTILINE)
         inner = "\n".join(map(block, re.split(r"\n{2,}", rest.strip())))
         sheets.append(
             f"<section><header><b>robo-cleaner</b><span>{inline(title)}</span></header>"
@@ -224,12 +238,24 @@ def document(title, sheets, css=None):
     )
 
 
+# Every drawing gets a room of its own, with the fonts of the page. Its names and styles
+# count only there. It is not read as HTML either, in which a comment or a title may end
+# elsewhere and take the words behind the drawing away.
+ADD_DRAWINGS = """(places, style) => places.forEach(place => {
+  const file = new DOMParser().parseFromString(place.dataset.svg, "image/svg+xml");
+  const room = place.attachShadow({mode: "open"});
+  room.innerHTML = `<style>${style}</style>`;
+  room.append(file.documentElement);
+})"""
 LOST_FONTS = """document.fonts.ready.then(all =>
   [...all].filter(font => font.status === "error").map(font => font.family))"""
 # The signs of the page that no font has. The browser draws them all alike, as it does
 # with a number that no sign has. A weight that the page does not use is fetched first.
 NO_FONT = r"""(async () => {
-  const signs = [...new Set(document.body.textContent.match(/[^\s\p{Cc}\p{Cf}]/gu))];
+  const rooms = [...document.querySelectorAll("figure > div")];
+  const parts = [document.body, ...rooms.map(room => room.shadowRoot)];
+  const text = parts.map(part => part.textContent).join("");
+  const signs = [...new Set(text.match(/[^\s\p{Cc}\p{Cf}]/gu))];
   const size = 50;
   const pen = new OffscreenCanvas(size, size).getContext("2d");
   pen.font = `32px ${getComputedStyle(document.body).fontFamily}`;
@@ -263,6 +289,7 @@ def draw(text, css=None):
         page = browser.new_page(java_script_enabled=False)  # but not for evaluate()
         page.emulate_media(media="print")  # a style may be another one on paper
         page.goto(page_file.as_uri())
+        page.eval_on_selector_all("figure > div", ADD_DRAWINGS, STYLE)
         # Any other rule could hide words, and the mark in the PDF knows nothing of it.
         # The browser itself tells what it has read.
         if css and not page.evaluate(ADD_FONTS, css.read_text(encoding="utf-8")):
@@ -277,8 +304,8 @@ def draw(text, css=None):
             "img", "all => all.filter(p => !p.naturalWidth).map(p => p.title)"
         )
         for figure in page.locator("figure").all():
-            seen = np.frombuffer(figure.screenshot(omit_background=True), np.uint8)
-            if not cv2.imdecode(seen, cv2.IMREAD_UNCHANGED).any():
+            seen = np.frombuffer(figure.screenshot(), np.uint8)
+            if not shows(cv2.imdecode(seen, cv2.IMREAD_UNCHANGED)):
                 absent.append(figure.get_attribute("title"))
         if absent:
             raise SystemExit(f"The browser does not show {', '.join(absent)}")
@@ -295,9 +322,13 @@ def draw(text, css=None):
 
 
 def signed(pdf, mark):
-    """The PDF with a comment in front of its last lines, where it moves nothing."""
+    """The PDF with a comment in front of its last lines, where it moves nothing.
+
+    It tells what was printed, and the hash of the PDF without this comment.
+    """
     head, end = pdf.rsplit(b"startxref", 1)
-    return head + f"% Printed from {mark}\n".encode() + b"startxref" + end
+    whole = hashlib.sha256(pdf).hexdigest()
+    return head + f"% Printed from {mark} as {whole}\n".encode() + b"startxref" + end
 
 
 def main():

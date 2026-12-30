@@ -33,6 +33,7 @@ from openpyxl.utils import range_boundaries
 
 FIRST = 5  # row below the heads of all tables
 PHONES = ("S8+", "S7 edge", "Grand Max")
+ANGLE = r"({}\s+)[\d.]+°"  # of view, behind the name of a phone or in the next line
 
 # The workbook is for readers of Korean. These are its sheets and its words.
 GUIDE, ADVICE = "시작 안내", "과제별 배치"
@@ -171,7 +172,8 @@ def tables(result, book):
     places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
     # The rows may stand in any order, and two tasks may need the same markers. So the
     # names tell which row belongs to which task. Compare what else it says.
-    advice = [*book[ADVICE].iter_rows(min_row=FIRST, values_only=True)]
+    advice = book[ADVICE].iter_rows(min_row=FIRST, values_only=True)
+    advice = [row for row in advice if any(value is not None for value in row)]
     names = [NAMES[task["name"]] for task in result["tasks"]]
     if sorted(names) != sorted(str(row[0]) for row in advice):
         raise ValueError(f"The tasks of {ADVICE} are not those of the pictures")
@@ -185,6 +187,8 @@ def tables(result, book):
             raise ValueError(f"{name} is not the task {task['name']}")
     # The light of every column. The head tells it, and not the order.
     heads = [cell.value for cell in book[LIGHTS][FIRST - 1]][KEYS[LIGHTS] :]
+    while heads and heads[-1] is None:  # a cell behind them may only have a look
+        heads.pop()
     levels = list(map(level, heads))
     details, lights, choice = [], {}, {}
     targets = {task["name"]: task["target"] for task in result["tasks"]}
@@ -222,6 +226,9 @@ def check(result, book):
     same = True
     for sheet, cell, text in other_angles(result["fovy_deg"], book):
         print(f"{sheet.title}!{cell.coordinate}: {cell.value!r} -> {text!r}")
+        same = False
+    for phone in untold(book):
+        print(f"No angle of view behind the name {phone}")
         same = False
     for title, lines in tables(result, book).items():
         sheet, equal, different = book[title], Counter(), []
@@ -295,9 +302,17 @@ def fill(result, book):
 def with_angles(text, fovy):
     """A sentence with the angles of view of these phones behind their names."""
     for phone, angle in zip(PHONES, fovy, strict=True):
-        pattern = rf"({re.escape(phone)}) [\d.]+°"
-        text = re.sub(pattern, rf"\g<1> {angle:g}°", text)
+        text = re.sub(ANGLE.format(re.escape(phone)), rf"\g<1>{angle:g}°", text)
     return text
+
+
+def untold(book):
+    """The phones without an angle of view behind their name. It cannot be compared."""
+    cells = (cell for sheet in book for row in sheet.iter_rows() for cell in row)
+    text = "|".join(str(cell.value) for cell in cells)
+    return [
+        phone for phone in PHONES if not re.search(ANGLE.format(re.escape(phone)), text)
+    ]
 
 
 def other_angles(fovy, book):
@@ -312,6 +327,8 @@ def other_angles(fovy, book):
 
 def tell_angles(fovy, book):
     """Change the angles of view in the sentences about the phones. Print them."""
+    if lost := untold(book):
+        raise ValueError(f"No angle of view behind the name {', '.join(lost)}")
     for sheet, cell, text in list(other_angles(fovy, book)):
         cell.value = text
         print(f"{sheet.title}!{cell.coordinate}: {text}")

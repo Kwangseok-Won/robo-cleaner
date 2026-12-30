@@ -56,9 +56,10 @@ def cells_of(path):
                 value, kind = cell.findtext(f"{MAIN}v"), cell.get("t")
                 if kind == "inlineStr":
                     table[cell.get("r")] = words(cell)
-                elif value is not None:
+                elif value:  # a formula that nobody has worked out yet has an empty one
                     text = shared[int(value)] if kind == "s" else value
-                    table[cell.get("r")] = text if kind in ("s", "str") else float(text)
+                    words_too = kind in ("s", "str", "e")  # the last is an error
+                    table[cell.get("r")] = text if words_too else float(text)
     return tables
 
 
@@ -205,6 +206,26 @@ def test_the_program_still_sees_what_the_workbook_says(sheets, matrix, task, nam
         for row in rows
     }
     assert seen == told
+
+
+@render
+def test_only_the_phone_above_is_held_like_a_plan(matrix, monkeypatch):
+    """The others are level. Otherwise the workbook would tell of pictures that stand on
+    their side or upside down in the other experiment."""
+    views, real, asked = matrix.views, matrix.views.axes_of, {}
+
+    def axes_of(position, above):
+        asked[tuple(position)] = above
+        return real(position, above)
+
+    monkeypatch.setattr(views, "axes_of", axes_of)
+    monkeypatch.setattr(matrix, "LEVELS", (1,))
+    views.capture("apriltag", True, (6,), views=3)
+    places = {name: views.SETUP[name]["position_m"] for name in views.VIEWS}
+    assert asked == {tuple(lens): name == "s8" for name, lens in places.items()}
+    asked.clear()
+    matrix.study((0, (53, 53, 50)))
+    assert asked == {tuple(lens): name == "T" for name, lens in matrix.lenses().items()}
 
 
 @pytest.mark.parametrize(("x", "y"), [(10, -3), (-3, 10), (10, 0), (10, 99), (119, 10)])
@@ -398,6 +419,40 @@ def test_two_tasks_with_the_same_markers_do_not_change_places(workbook):
         workbook.tables(small_result(names), small_book(workbook))
 
 
+def test_a_cell_that_only_has_a_look_is_no_task_and_no_light(workbook):
+    """Somebody may have drawn lines below the table or behind it."""
+    book, result = small_book(workbook), small_result()
+    whole = workbook.tables(result, book)
+    advice = [*book[workbook.ADVICE].iter_rows(), (None,) * 7, (None,) * 7]
+    book[workbook.ADVICE] = SimpleNamespace(iter_rows=lambda **_: advice)
+    heads = book[workbook.LIGHTS][workbook.FIRST - 1]
+    heads.append(SimpleNamespace(value=None))
+    assert workbook.tables(result, book) == whole
+    heads.append(SimpleNamespace(value="100%"))  # but this gap would move the light
+    with pytest.raises(ValueError, match="None"):
+        workbook.tables(result, book)
+
+
+def test_a_formula_without_a_result_is_a_cell_without_a_value(tmp_path):
+    """openpyxl works out none, and Excel does it only when somebody opens the file."""
+    main, office = MAIN.strip("{}"), LINK.partition("}")[0].strip("{")
+    cells = (
+        '<c r="A1"><f>1+1</f><v></v></c><c r="A2"><f>1/0</f></c>'
+        '<c r="A3" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="A4"><v>2</v></c>'
+    )
+    parts = {
+        "xl/workbook.xml": f'<workbook xmlns="{main}" xmlns:r="{office}"><sheets>'
+        '<sheet name="one" r:id="r1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1"'
+        ' Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{main}">{cells}</worksheet>',
+    }
+    with ZipFile(tmp_path / "book.xlsx", "w") as book:
+        for name, text in parts.items():
+            book.writestr(name, text)
+    assert cells_of(tmp_path / "book.xlsx") == {"one": {"A3": "#DIV/0!", "A4": 2}}
+
+
 @pytest.mark.parametrize(
     ("height", "told", "same"),
     [
@@ -453,6 +508,7 @@ def test_no_row_of_an_earlier_measurement_stays(
     monkeypatch.setattr(workbook, "range_boundaries", lambda ref: ref)
     monkeypatch.setattr(workbook, "tables", lambda *_: {title: lines})
     monkeypatch.setattr(workbook, "other_angles", lambda *_: [])
+    monkeypatch.setattr(workbook, "untold", lambda _: [])
     book = {title: sheet, workbook.GUIDE: {"A15:A21": []}}
     assert workbook.check({"fovy_deg": ()}, book) == same
     count = 2 + below.count(OLD)
@@ -591,11 +647,37 @@ def test_the_height_of_a_box_keeps_its_decimals(
         workbook.tables(result, small_book(workbook))
 
 
-def test_another_angle_of_view_in_a_sentence_is_found(workbook):
-    told = "S8+ 53°, S7 edge 43°, Grand Max 50° · 960 x 720"
-    right = "S8+ 53°, S7 edge 53°, Grand Max 47.5° · 960 x 720"
+def book_with(*values):
+    """A workbook with these cells in a row."""
+    cells = [SimpleNamespace(value=value, coordinate="A1") for value in values]
+    return [SimpleNamespace(title="One", iter_rows=lambda: [cells])]
+
+
+@pytest.mark.parametrize("gap", [" ", "\n", "  \n "])
+def test_another_angle_of_view_in_a_sentence_is_found(workbook, gap):
+    """Also when a line ends before it."""
+    told = f"S8+ 53°, S7 edge{gap}43°, Grand Max{gap}50° · 960 x 720"
+    right = f"S8+ 53°, S7 edge{gap}53°, Grand Max{gap}47.5° · 960 x 720"
     assert workbook.with_angles(told, (53, 53, 47.5)) == right
-    cells = [SimpleNamespace(value=value) for value in (told, right, 43, None)]
-    book = [SimpleNamespace(iter_rows=lambda: [cells])]
+    book = book_with(told, right, 43, None)
     ((_, cell, text),) = workbook.other_angles((53, 53, 47.5), book)
     assert (cell.value, text) == (told, right)
+    workbook.tell_angles((53, 53, 47.5), book)
+    assert cell.value == right
+
+
+def test_an_angle_of_view_that_nobody_can_compare_is_told(
+    workbook, monkeypatch, capsys
+):
+    """The old one would stay beside the new pictures."""
+    monkeypatch.setattr(workbook, "tables", lambda *_: {})
+    told = {phone: f"{phone} 53°" for phone in workbook.PHONES}
+    angles = {"fovy_deg": (53, 53, 53)}
+    assert workbook.check(angles, book_with(*told.values()))
+    told |= {"S7 edge": "S7 edge(43°)", "Grand Max": "Grand Max 약 50°"}
+    book = book_with(*told.values(), "S7 edge", "53°")  # those are two cells
+    assert not workbook.check(angles, book)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == [f"No angle of view behind the name {phone}" for phone in told][1:]
+    with pytest.raises(ValueError, match="behind the name S7 edge, Grand Max"):
+        workbook.tell_angles((53, 53, 53), book)
