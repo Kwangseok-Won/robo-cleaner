@@ -13,6 +13,7 @@ from copy import deepcopy
 from functools import partial
 from importlib import import_module
 from io import StringIO
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -20,6 +21,7 @@ import pytest
 from robo_cleaner.config import ROOT, load_config
 
 WAIT = load_config()["decision"]["finish_response_timeout_s"]
+START = 100.0  # of the clock. At 0 a sum and a difference are the same
 
 
 class Message(SimpleNamespace):
@@ -46,7 +48,7 @@ class Ros:
     """What is sent waits here until an executor spins the node that it goes to."""
 
     def __init__(self):
-        self.now, self.jobs, self.listeners, self.services = 0.0, [], [], {}
+        self.now, self.jobs, self.listeners, self.services = START, [], [], {}
 
 
 class Executor:
@@ -228,14 +230,18 @@ class Trial:
         pass
 
 
-def let_run(monkeypatch, episodes, status=0):
+def let_run(monkeypatch, episodes, status=0, jaws=0):
     """Every run of the session gets one of these trials for the real process."""
-    trials = iter(episodes)
+    trials = []
 
     def popen(*args, **pipes):
-        return Trial(end_of_trial(next(trials)), status, *args, **pipes)
+        task = end_of_trial(episodes[len(trials)])
+        task["physics"]["jaws"] = jaws
+        trials.append(Trial(task, status, *args, **pipes))
+        return trials[-1]
 
     monkeypatch.setattr(import_module("judge_episode").subprocess, "Popen", popen)
+    return trials
 
 
 def told(receipt):
@@ -272,6 +278,53 @@ def slow_down(ros, needs=1.1):
     ros.services["/judge_episode"] = node, slow
 
 
+def somebody_publishes(session, episode, times=1):
+    """Not the judge: a success, as the judge would publish it for the usual trial."""
+    success = {
+        "episode_id": episode,
+        "elapsed_s": 0.01,
+        "outcome": "success",
+        "reason": "",
+        "safety": "clear",
+        "environment": "ros2",
+    }
+    topic = import_module("judge_episode").TOPIC
+    publisher = session.nodes[0].create_publisher(None, topic, 10)
+    for _ in range(times):
+        publisher.publish(Message(data=json.dumps(success)))
+
+
+def go_wrong(ros, session, patch, what):
+    """Break one thing until this patch is undone. The next run is episode a."""
+    node, handle = ros.services["/judge_episode"]
+    logger = import_module("judge_episode").logger
+
+    def fail(*args):
+        raise TimeoutError("disk") if what == "disk" else RuntimeError("not sent")
+
+    def twice(request, reply):
+        handle(request, deepcopy(reply))
+        return handle(request, reply)
+
+    trials = let_run(patch, "a", status=what == "trial", jaws=what == "result")
+    if what == "question":
+        patch.setattr(Trial, "ask", lambda self: iter(()))
+    elif what == "file":
+        Path("logs").mkdir()
+        Path("logs/results.csv").write_text("episode_id,outcome\n")
+    elif what == "disk":
+        patch.setattr(logger, "write_result", fail)
+    elif what == "topic":
+        patch.setattr(ros, "listeners", [])
+    elif what == "server":
+        patch.setitem(ros.services, "/judge_episode", (node, twice))
+    elif what == "client":
+        patch.setattr(session.client, "call_async", fail)
+    elif what == "result":
+        somebody_publishes(session, "a")
+    return trials
+
+
 @pytest.mark.parametrize("lose_reply", [False, True])
 def test_a_timeout_goes_back_before_any_callback(ros, session, lose_reply):
     """Also when the check would throw the answer to the first request away."""
@@ -280,7 +333,7 @@ def test_a_timeout_goes_back_before_any_callback(ros, session, lose_reply):
     for number in (1, 2):
         receipt, reply = session.call(request, lose_reply and number == 1)
         assert reply == {"response": "timeout"} and told(receipt) == NOTHING
-        assert ros.now == pytest.approx(number * WAIT)
+        assert ros.now - START == pytest.approx(number * WAIT)
         assert not session.client.pending  # an answer that still comes is dropped
 
 
@@ -292,7 +345,8 @@ def test_a_request_has_one_time_to_wait(ros, session, needs, lose_reply, end):
     """The time goes on while the check waits for an answer to throw away."""
     slow_down(ros, needs)
     receipt, reply = session.call(finish(session, "a"), lose_reply)
-    assert reply == {"response": "timeout"} and ros.now == pytest.approx(end * WAIT)
+    assert reply == {"response": "timeout"}
+    assert ros.now - START == pytest.approx(end * WAIT)
     assert told(receipt)[:5] == ("timeout", True, True, False, 1)
 
 
@@ -398,9 +452,15 @@ def test_a_request_that_the_server_takes_twice_is_an_error(
     assert not hasattr(raised.value, "__notes__")
 
 
-def test_only_the_answer_to_a_published_result_can_be_lost(session):
-    request = finish(session, "a")
-    session.judge.physics.clear()
+@pytest.mark.parametrize("known", [True, False])
+def test_only_the_answer_to_a_published_result_can_be_lost(ros, session, known):
+    """The server refuses the request, or another one was faster with its answer."""
+    request, client = finish(session, "a"), session.client
+    if known:
+        answer = Message(success=True, message="processed")
+        ros.jobs.append((session.nodes[0], partial(client.take, 1, answer)))
+    else:
+        session.judge.physics.clear()
     with pytest.raises(RuntimeError, match="Expected a published result"):
         session.call(request, True)
 
@@ -455,9 +515,10 @@ def test_requests_left_in_the_queue_do_not_use_up_the_refusals(session, monkeypa
     assert [told(receipt) for receipt in session.run("twice")] == [refused] * 2
 
 
-@pytest.mark.parametrize(("status", "others"), [(0, 0), (1, 0), (0, 2)])
+@pytest.mark.parametrize("status", [0, 1])
+@pytest.mark.parametrize("other", ["", "unknown", "decided"])
 def test_a_decision_with_late_answers_still_reaches_the_logger(
-    ros, session, monkeypatch, status, others
+    ros, session, monkeypatch, status, other
 ):
     """The server decides and publishes, but takes longer than the time to wait.
 
@@ -465,11 +526,12 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
     results of another episode that somebody else published do not stand in for it.
     """
     module = import_module("judge_episode")
-    other = module.decide(finish(session, "b"), session.judge.physics["b"])
-    somebody = session.nodes[0].create_publisher(None, module.TOPIC, 10)
-    for _ in range(others):
-        somebody.publish(Message(data=json.dumps(other)))
-    session.wait(lambda: len(session.deliveries) == others, WAIT, "Not delivered")
+    if other == "decided":
+        session.call(finish(session, "b"), False)
+    if other:
+        somebody_publishes(session, "b", 2)
+        session.wait(lambda: not ros.jobs, WAIT, "Not delivered")
+        assert module.row_count("b") == 1
     slow_down(ros)
     let_run(monkeypatch, "a", status)
     if status:
@@ -482,7 +544,7 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
             ("timeout", True, True, False, 1, 0, 0),
             ("timeout", True, True, True, 2, 0, 0),
         ]
-    assert [r["episode_id"] for r in session.deliveries] == ["b"] * others + ["a"] * 2
+    assert [r["episode_id"] for r in session.deliveries][-2:] == ["a"] * 2
     assert module.row_count("a") == 1
 
 
@@ -513,21 +575,162 @@ def test_the_server_goes_on_after_a_trial(session, monkeypatch, case):
     assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
 
 
-def test_the_error_of_the_logger_is_the_one_that_shows(session, monkeypatch, tmp_path):
-    """The results file has another header. The missing row is a note to that error.
+@pytest.mark.parametrize(
+    ("case", "early", "error", "rows"),
+    [
+        ("success", False, "did not publish", ["still_held"]),
+        ("late", False, "did not publish", []),
+        ("success", True, "Conflicting result", [""]),
+    ],
+)
+def test_a_result_that_the_judge_did_not_publish_is_an_error(
+    ros, session, monkeypatch, case, early, error, rows
+):
+    """Somebody else says success, but the judge says that the gripper still holds it.
 
-    With the right file, the server and the logger go on.
+    That is before the result of the judge, before the server has the request, or before
+    the trial. Then the logger saves it, as the judge does not know the episode so far.
     """
-    (tmp_path / "logs").mkdir()
-    results = tmp_path / "logs/results.csv"
-    results.write_text("episode_id,outcome\n")
-    let_run(monkeypatch, "a")
-    with pytest.raises(ValueError, match="header") as raised:
+    trials = let_run(monkeypatch, "a", jaws=1)
+    somebody_publishes(session, "a")
+    if early:
+        session.wait(lambda: not ros.jobs, WAIT, "Not delivered")
+    with pytest.raises((RuntimeError, ValueError), match=error):
+        session.run(case)
+    assert not trials[0].stdin.getvalue()
+    assert [r["reason"] for r in import_module("check_judge").read_rows()] == rows
+
+
+@pytest.mark.parametrize(
+    ("what", "error", "text"),
+    [
+        ("file", ValueError, "header"),
+        ("disk", TimeoutError, "disk"),  # it is not the end of a wait
+        ("topic", TimeoutError, "No result at the ROS logger"),
+        ("server", RuntimeError, "callback"),
+        ("client", RuntimeError, "not sent"),
+        ("result", RuntimeError, "did not publish"),
+        ("trial", RuntimeError, "did not complete"),
+        ("question", RuntimeError, "did not complete"),
+    ],
+)
+def test_an_error_is_told_once(ros, session, monkeypatch, what, error, text):
+    """The trial gets no answer then, unless it fails itself. The next one is fine."""
+    with monkeypatch.context() as patch:
+        trials = go_wrong(ros, session, patch, what)
+        with pytest.raises(error, match=text) as raised:
+            session.run("success")
+    assert not hasattr(raised.value, "__notes__")
+    assert bool(trials[0].stdin.getvalue()) == (what == "trial")
+    if what == "file":
+        Path("logs/results.csv").unlink()
+    let_run(monkeypatch, "b")
+    assert [told(receipt) for receipt in session.run("success")] == [
+        ("processed", True, True, False, 1, 1, 1)
+    ]
+
+
+def test_the_other_errors_of_a_run_are_notes_to_the_first(ros, session, monkeypatch):
+    for what in ("server", "disk"):
+        go_wrong(ros, session, monkeypatch, what)
+    with pytest.raises(RuntimeError, match="callback") as raised:
         session.run("success")
-    assert raised.value.__notes__ == ["The logger did not save every published result."]
-    results.unlink()
+    assert raised.value.__notes__ == ["Also: TimeoutError('disk')"] * 2
+
+
+def test_an_error_of_the_last_wait_does_not_hide_the_first(ros, session, monkeypatch):
+    """ROS 2 stops at the end of the trial, with the results still on their way."""
+    judge, spin_once = session.nodes[1], session.executor.spin_once
+
+    def spin(timeout_sec):
+        if not session.executor.nodes[judge]:  # only the last wait goes without it
+            raise RuntimeError("shutdown")
+        spin_once(timeout_sec)
+
+    monkeypatch.setattr(session.executor, "spin_once", spin)
+    slow_down(ros)
+    let_run(monkeypatch, "a", status=1)
+    with pytest.raises(RuntimeError, match="did not complete") as raised:
+        session.run("success")
+    assert raised.value.__notes__ == ["Also: RuntimeError('shutdown')"]
+
+
+def test_a_missing_result_of_another_episode_does_not_take_the_answer_away(
+    session, monkeypatch
+):
+    """The server comes to an old request only now, and its result gets lost."""
+    judge, publish = session.nodes[1], session.judge.publisher.publish
+
+    def lose_old(message):
+        if json.loads(message.data)["episode_id"] != "old":
+            publish(message)
+
+    monkeypatch.setattr(session.judge.publisher, "publish", lose_old)
+    session.executor.remove_node(judge)
+    session.call(finish(session, "old"), False)
+    trials = let_run(monkeypatch, "a")
+    with pytest.raises(TimeoutError, match="No result at the ROS logger"):
+        session.run("success")
+    answer = json.loads(trials[0].stdin.getvalue())
+    assert answer["result"]["episode_id"] == "a"
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_a_request_that_nobody_can_read_does_not_lose_the_result(
+    ros, session, monkeypatch, answered
+):
+    """Somebody else sends it, and the server fails while the result is on its way.
+
+    The task waits for the logger then, or still for the answer. The result gets saved,
+    and the server goes on.
+    """
+    node, handle = ros.services["/judge_episode"]
+    bad = finish(session, "bad")
+    bad.target_x_m = [float("nan")]
+
+    def then(request, reply):
+        ros.jobs.append((node, partial(handle, bad, deepcopy(reply))))
+        return handle(request, reply)
+
+    let_run(monkeypatch, "a")
+    with monkeypatch.context() as patch:
+        patch.setitem(ros.services, "/judge_episode", (node, then))
+        if not answered:
+            patch.setattr(session.client, "take", lambda *args: None)
+        with pytest.raises(ValueError, match="JSON"):
+            session.run("success")
+    assert import_module("judge_episode").row_count("a") == 1
     receipt, _ = session.call(finish(session, "b"), False)
     assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
+
+
+def test_a_result_that_fails_does_not_stop_the_next(ros, session, monkeypatch):
+    """The disk fails for the first of two results that come after the last answer."""
+    module, errors = import_module("judge_episode"), [OSError("disk")]
+    save = module.logger.write_result
+
+    def write(result):
+        if errors:
+            raise errors.pop()
+        save(result)
+
+    monkeypatch.setattr(module.logger, "write_result", write)
+    slow_down(ros)
+    let_run(monkeypatch, "a")
+    with pytest.raises(OSError, match="disk"):
+        session.run("success")
+    assert module.row_count("a") == 1
+
+
+def test_a_request_that_was_not_sent_does_not_count(ros, session, monkeypatch):
+    """It cannot stand for one that the server takes twice."""
+    with monkeypatch.context() as patch:
+        go_wrong(ros, session, patch, "client")
+        with pytest.raises(RuntimeError, match="not sent"):
+            session.call(finish(session, "a"), False)
+    go_wrong(ros, session, monkeypatch, "server")
+    with pytest.raises(RuntimeError, match="callback"):
+        session.call(finish(session, "a"), False)
 
 
 def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):

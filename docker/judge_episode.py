@@ -6,7 +6,6 @@ import json
 import subprocess
 import time
 from collections import Counter
-from contextlib import suppress
 from pathlib import Path
 
 import rclpy
@@ -155,7 +154,10 @@ def row_count(episode_id):
 
 
 class Session:
-    """One ROS graph with task, judge and single-writer logger nodes."""
+    """One ROS graph with task, judge and single-writer logger nodes.
+
+    An error is told once, in the episode where it happens. The next one can go on.
+    """
 
     def __enter__(self):
         rclpy.init()
@@ -169,7 +171,9 @@ class Session:
         self.judge = Judge(judge)
         self.client = task.create_client(JudgeEpisode, SERVICE)
         self.sent = []  # the bytes of every request so far
-        self.deliveries = []
+        self.deliveries = []  # every result of the judge that the logger took
+        self.given_up = Counter()  # results that it did not get in time, by episode
+        self.errors = []  # what check() still has to tell
         self.subscription = sink.create_subscription(String, TOPIC, self.record, 10)
         try:
             self.wait(
@@ -196,9 +200,18 @@ class Session:
         self.close()
 
     def record(self, message):
-        result = json.loads(message.data)
-        logger.write_result(result)
-        self.deliveries.append(result)
+        """Save a result. An error waits for check(), as the next result may be fine."""
+        try:
+            result = json.loads(message.data)
+            key = result["episode_id"]
+            if key in self.judge.physics:
+                # The judge knows this episode. Nobody else may publish a result for it.
+                if result != self.judge.completed.get(key, (None, None))[1]:
+                    raise RuntimeError("A result that the judge did not publish")
+                self.deliveries.append(result)  # taken, even if saving it fails
+            logger.write_result(result)
+        except Exception as error:  # noqa: BLE001 - check() raises it
+            self.errors.append(error)
 
     def wait(self, complete, timeout, error):
         end = time.monotonic() + timeout
@@ -208,11 +221,20 @@ class Session:
                 raise TimeoutError(error)
             self.executor.spin_once(timeout_sec=remaining)
 
-    def check_callbacks(self):
-        """The server may handle a request once for every time that it was sent."""
+    def check(self):
+        """Raise the first error since the last check. The others are notes to it."""
         callbacks = Counter(entry[0] for entry in self.judge.requests)
-        if not callbacks <= Counter(self.sent):
-            raise RuntimeError("A ROS service callback without its own request")
+        # The server may handle a request once for every time that it was sent.
+        extra = callbacks - Counter(self.sent)
+        if extra:
+            self.sent += extra.elements()  # the next check starts even
+            error = "A ROS service callback without its own request"
+            self.errors.append(RuntimeError(error))
+        if self.errors:
+            (first, *others), self.errors = self.errors, []
+            for other in others:
+                first.add_note(f"Also: {other!r}")
+            raise first
 
     def published(self):
         """How many results the server published so far, by episode."""
@@ -222,9 +244,24 @@ class Session:
             if published
         )
 
-    def received(self):
-        """How many of them the logger has, by episode."""
-        return Counter(result["episode_id"] for result in self.deliveries)
+    def missing(self, episode):
+        """How many of them the logger did not take yet. None stands for all of them."""
+        taken = Counter(result["episode_id"] for result in self.deliveries)
+        counts = self.published() - taken - self.given_up
+        return {key: n for key, n in counts.items() if episode in (None, key)}
+
+    def wait_for_logger(self, episode=None):
+        """Wait until nothing is missing. An error waits for check() here, too."""
+        try:
+            self.wait(
+                lambda: not self.missing(episode),
+                DECISION["finish_response_timeout_s"],
+                "No result at the ROS logger",
+            )
+        except Exception as error:  # noqa: BLE001 - check() raises it
+            self.errors.append(error)
+            if isinstance(error, TimeoutError):  # after another one they may still come
+                self.given_up.update(self.missing(episode))  # the next wait starts even
 
     def call(self, request, lose_reply):
         """Send a request once. A timeout goes back at once, with or without a callback.
@@ -238,8 +275,6 @@ class Session:
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
-        self.sent.append(wire)
-        number = self.sent.count(wire)
 
         def handled():
             return [entry for entry in self.judge.requests if entry[0] == wire]
@@ -247,6 +282,8 @@ class Session:
         before, answer = len(handled()), None
         end = time.monotonic() + timeout  # for both waits of this send
         future = self.client.call_async(request)
+        self.sent.append(wire)  # not before, as nothing is sent when that fails
+        number = self.sent.count(wire)
         try:
             if lose_reply:
                 # Spin just the server callback first. Discard its pending reply
@@ -257,7 +294,8 @@ class Session:
                     "No server callback before loss injection",
                 )
                 if future.done() or not handled()[-1][3]:
-                    raise RuntimeError("Expected a published result and pending reply")
+                    error = "Expected a published result and pending reply"
+                    self.errors.append(RuntimeError(error))
                 self.client.remove_pending_request(future)
             self.wait(
                 future.done, end - time.monotonic(), "JudgeEpisode response timeout"
@@ -269,7 +307,7 @@ class Session:
         else:
             answer = future.result()
             response, own = answer.message, handled()[before:][-1:]
-        self.check_callbacks()
+        self.check()
         if own:
             _, accepted, message, published = own[0]
             cached = message == "cached"
@@ -281,12 +319,8 @@ class Session:
             if not own or (answer.success, answer.message) != (accepted, message):
                 raise RuntimeError("Service response mismatch")
             # A late callback for the first request has published the decision as well.
-            self.wait(
-                lambda: self.received()[key] >= self.published()[key],
-                timeout,
-                "No result at the ROS logger",
-            )
-            self.check_callbacks()  # the server goes on during this wait
+            self.wait_for_logger(key)
+            self.check()  # the server goes on during this wait
         deliveries = [r for r in self.deliveries if r["episode_id"] == key]
         result = deliveries[-1] if deliveries else None
         receipt = {
@@ -319,14 +353,8 @@ class Session:
         """
         judge = self.nodes[1]
         self.executor.remove_node(judge)
-        try:
-            self.wait(
-                lambda: self.published() <= self.received(),
-                DECISION["finish_response_timeout_s"],
-                "No result at the ROS logger",
-            )
-        finally:
-            self.executor.add_node(judge)
+        self.wait_for_logger()
+        self.executor.add_node(judge)
 
     def run(self, case):
         """The worker waits on the pipe while the task retries a frozen request."""
@@ -368,12 +396,9 @@ class Session:
                     print(json.dumps(reply), file=worker.stdin, flush=True)
                 if worker.wait() or not calls:
                     raise RuntimeError(f"MuJoCo trial did not complete: {case}")
-        except Exception as error:
-            # A published result must stay here, too. But this error is the one to show.
-            with suppress(Exception):
-                self.save_published()
-            if not self.published() <= self.received():
-                error.add_note("The logger did not save every published result.")
-            raise
+        except Exception as error:  # noqa: BLE001 - check() raises it
+            self.errors.append(error)
+        # A published result must stay here, also when the trial ends with an error.
         self.save_published()
+        self.check()
         return calls
