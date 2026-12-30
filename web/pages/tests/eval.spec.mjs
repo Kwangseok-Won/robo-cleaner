@@ -360,13 +360,21 @@ test("the settings can be searched but not changed", async ({ evaluation }) => {
 });
 
 test("every colour of the settings can be read", async ({ evaluation }) => {
+  await runs(evaluation).selectOption("day13/v10_same_layout"); // the first evaluation has nothing new
+  await evaluation.locator(".settings").scrollIntoViewIfNeeded(); // only the part in the window is there
+  await expect(evaluation.locator(".cm-line.changed").first()).toBeInViewport();
+  await expect(evaluation.locator(".cm-line.changed span", { hasText: /^# / }).first()).toBeAttached(); // the colours come after the words
   const colours = await evaluation.locator(".cm-line, .cm-line span, .cm-gutterElement").evaluateAll((all) => all.map((one) => {
     let back = one;
-    while (/, 0\)$/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement;
-    return [one.textContent, getComputedStyle(one).color, getComputedStyle(back).backgroundColor];
+    while (/^rgba\(.*, 0\)$/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    const kind = ["changed", "cm-line"].find((name) => one.closest(`.${name}`)) ?? "number";
+    return [one.textContent, kind, getComputedStyle(one).color, getComputedStyle(back).backgroundColor];
   }));
-  expect(new Set(colours.map(([, , back]) => back)).size).toBeGreaterThan(1); // also a changed line
-  for (const [text, front, back] of colours) expect(contrast(front, back), text).toBeGreaterThan(4.5);
+  const paper = (kind) => [...new Set(colours.filter(([, one]) => one === kind).map(([, , , back]) => back))];
+  expect(paper("changed")).toHaveLength(1); // the lines that are new in these settings are among them
+  expect(paper("cm-line")).toHaveLength(1);
+  expect(paper("changed")).not.toEqual(paper("cm-line"));
+  for (const [text, , front, back] of colours) expect(contrast(front, back), text).toBeGreaterThan(4.5);
 });
 
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {

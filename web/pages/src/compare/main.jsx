@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
 import { NoSettings } from "../no_settings.jsx";
-import { missing, v10, versionOf, versions } from "./versions.js";
+import { first, missing, versionOf, versions } from "./versions.js";
 
 // Monaco Editor does not support phones, and two texts need the width. page.css has the same condition.
 const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine)");
@@ -12,7 +12,7 @@ const Diff = lazy(() => import("./diff.jsx"));
 function fromAddress() {
   const ids = location.hash.slice(1).split("/").filter(Boolean), [before, after] = ids.map(versionOf);
   if (before && after) return { before, after, lost: [] };
-  return { before: versions[0], after: v10, lost: ids.filter((id) => !versionOf(id)) };
+  return { before: first[0], after: first[1], lost: ids.filter((id) => !versionOf(id)) };
 }
 
 // Lines that only this side has. The end is 0 where it has none.
@@ -20,10 +20,23 @@ const only = (changes, side) => changes.reduce((sum, change) => {
   const [start, end] = ["Start", "End"].map((edge) => change[`${side}${edge}LineNumber`]);
   return end ? sum + end - start + 1 : sum;
 }, 0);
-function say(changes) {
+// Monaco leaves the mark in front of the first line (BOM) and the ends of the lines out of its comparison.
+const ENDS = { "\r\n": "CRLF", "\n": "LF", "\r": "CR" };
+function beside(before, after) {
+  const marks = [before, after].map((text) => text.startsWith("\ufeff"));
+  const ends = [before, after].map((text) => [...new Set(text.match(/\r\n?|\n/g))].map((end) => ENDS[end]).sort().join("와 "));
+  return [
+    marks[0] !== marks[1] && ` 파일 맨 앞의 BOM은 ${marks[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
+    ends[0] !== ends[1] && ` 줄바꿈 문자는 앞 설정이 ${ends[0]}, 뒤 설정이 ${ends[1]}입니다.`,
+  ];
+}
+function say(changes, before, after) {
   if (!changes) return "비교하는 중입니다.";
-  if (!changes.length) return "두 설정이 같습니다.";
-  return `달라진 곳은 ${changes.length}곳입니다. 앞 설정에만 있는 줄은 ${only(changes, "original")}개, 뒤 설정에만 있는 줄은 ${only(changes, "modified")}개입니다.`;
+  if (before === after) return "두 설정이 같습니다.";
+  const lines = changes.length
+    ? `달라진 곳은 ${changes.length}곳입니다. 앞 설정에만 있는 줄은 ${only(changes, "original")}개, 뒤 설정에만 있는 줄은 ${only(changes, "modified")}개입니다.`
+    : "줄의 내용은 같습니다.";
+  return [lines, ...beside(before, after)].filter(Boolean).join("");
 }
 
 const Choice = ({ id, name, value, onChange }) => (
@@ -41,6 +54,7 @@ function Compare() {
   const [changes, setChanges] = useState(null);
   const [fold, setFold] = useState(true);
   const go = useRef(null);
+  const signed = [...new Set([before, after].flatMap((one) => [...one.signed]))];
   // An address that cannot be followed stays, for a clone that has more.
   useEffect(() => { if (!lost.length) history.replaceState(null, "", `#${before.id}/${after.id}`); }, [before, after, lost]);
   useEffect(() => {
@@ -59,7 +73,7 @@ function Compare() {
         <p className="note" role="alert">주소에 적힌 설정 <code>{lost.join(", ")}</code>는 여기에 없습니다. 대신 처음의 두 설정을 보여 줍니다.</p>
       )}
       <div className="tools">
-        <p role="status">{say(changes)}</p>
+        <p role="status">{say(changes, before.text, after.text)}</p>
         <button type="button" disabled={!changes?.length} onClick={() => go.current("previous")}>이전 달라진 곳</button>
         <button type="button" disabled={!changes?.length} onClick={() => go.current("next")}>다음 달라진 곳</button>
         <label><input type="checkbox" checked={fold} onChange={(event) => setFold(event.target.checked)} /> 같은 부분 접기</label>
@@ -67,6 +81,9 @@ function Compare() {
       <Suspense fallback={<p className="wait">비교 화면을 불러오는 중입니다.</p>}>
         <Diff before={before.text} after={after.text} fold={fold} onChanges={setChanges} go={go} />
       </Suspense>
+      {signed.length > 0 && (
+        <p className="note">고른 설정으로 돌린 평가 가운데 <code>{signed.join(", ")}</code>에는 커밋하지 않은 변경도 있었습니다. 여기에는 커밋에 든 설정이 나오므로 그때 쓴 값과 다를 수 있습니다.</p>
+      )}
       {missing.size > 0 && (
         <p className="note">이 복제본에는 평가 때의 커밋 {missing.size}개가 없어 그때의 설정은 고를 수 없습니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 나옵니다.</p>
       )}
