@@ -1,5 +1,6 @@
 // The stored evaluations, one table each, and what a row of them means. docs/eval.md
 import { csvParse } from "d3";
+import settings from "virtual:settings";
 import errors from "../../../../docs/demo/day14/figure.json";
 import { namesOf } from "../commit_names.js";
 
@@ -90,7 +91,10 @@ export const groups = Object.entries(GROUPS).map(([title, runs]) => ({
   title, runs: runs.map(([file, name, short]) => read(file, name, short, short ?? versionIn(title) ?? file)),
 }));
 export const all = groups.flatMap((group) => group.runs);
-export const nameOf = namesOf(all.map(({ code }) => code));
+// A commit that is in this clone is known with all its signs, whatever the table says of it.
+const whole = (code) => (Object.hasOwn(settings.ids, code) ? settings.ids[code] : code);
+const names = namesOf(all.map(({ code }) => whole(code)));
+export const nameOf = (code) => names(whole(code));
 // The versions with their runs, oldest version first.
 export const versions = [...new Set(all.map(({ version }) => version))].map((name) => ({ name, runs: all.filter(({ version }) => version === name) }));
 

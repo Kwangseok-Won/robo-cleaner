@@ -65,13 +65,13 @@ const marks = async (page) => {
 
 // The page with the settings of a test, with fewer commits, with one that brings the settings of
 // another one back, or in a clone with another history.
-const change = (page, { texts = {}, keep = () => true, back = {}, history } = {}) => serve(page, (built) => {
+const change = (page, { texts = {}, keep = () => true, back = {}, ids = {}, history } = {}) => serve(page, (built) => {
   const codes = Object.keys(built.at), indexOf = (id) => built.at[codes.find((code) => code.startsWith(id))];
   const others = Object.entries(texts).map(([id, words]) => [indexOf(id), words]);
   const at = codes.map((code) => [code, code.slice(0, 7)]).filter(([, id]) => keep(id)).map(([code, id]) => [code, indexOf(back[id] ?? id)]);
   return {
     texts: built.texts.map((words, i) => others.find(([index]) => index === i)?.[1] ?? words),
-    at: Object.fromEntries(at), now: texts.now ?? text("now"), history: history ?? built.history,
+    at: Object.fromEntries(at), ids: Object.fromEntries(at.map(([code]) => [code, ids[code.slice(0, 7)] ?? built.ids[code]])), now: texts.now ?? text("now"), history: history ?? built.history,
   };
 });
 async function open(page, pair = "") {
@@ -192,11 +192,19 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await expect(lost).toHaveCount(0);
   expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
   // So is what looks like one of them.
-  for (const wrong of ["n+ow", "0ff44a", "now+", "constructor"]) {
+  const whole = git("rev-parse", "0ff44ad").trim(), near = whole.slice(0, 7) + (whole[7] === "a" ? "b" : "a"); // another commit that begins alike
+  for (const wrong of ["n+ow", "0ff44a", "now+", "constructor", near]) {
     await open(settings, `${wrong}/now`);
     await expect(lost).toContainText(`설정 ${wrong}는 여기에 없습니다.`);
     expect(new URL(settings.url()).hash).toBe(`#${wrong}/now`);
   }
+  // When it is here as well, both have longer names, and what they share is the name of none.
+  await change(settings, { ids: { "9e3e8f7": near.padEnd(40, "0") } });
+  await open(settings, `${near}/${whole}`);
+  await expect(choice(settings, "앞 설정")).toHaveValue(near);
+  await expect(choice(settings, "뒤 설정")).toHaveValue(whole.slice(0, 8));
+  await open(settings, "0ff44ad/now");
+  await expect(lost).toContainText("설정 0ff44ad는 여기에 없습니다.");
 });
 
 test("nothing is said about the pair before", async ({ settings }) => {
@@ -450,6 +458,12 @@ test("a clone without the commits of some evaluations says how many", async ({ s
     await expect(choice(settings, "뒤 설정")).toHaveValue("now");
   }
 
+  // Nor when the present ones are the oldest ones again.
+  await change(settings, { keep: (code) => ["0ff44ad", "2d62c28"].includes(code), texts: { now: text("0ff44ad") } });
+  await open(settings);
+  await expect(choice(settings, "앞 설정")).toHaveValue("0ff44ad");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("2d62c28");
+
   // v0.9 is here as c8b57ef, which ran later. It is still the oldest version.
   await clone((code) => code !== "0ff44ad");
   expect(await offered()).toEqual(["c8b57ef", ...ids.slice(1)]);
@@ -471,7 +485,7 @@ test("a clone without the commits of some evaluations says how many", async ({ s
     await clone(() => false, history);
     expect(await offered()).toEqual(["now"]);
     await expect(said(settings)).toHaveText("두 설정이 같습니다.");
-    await expect(note).toContainText(`평가 때의 커밋 ${codes.length}개가 없어`);
+    await expect(note).toContainText(`평가 때의 커밋 ${new Set(codes.map((code) => code.replace("+", ""))).size}개가 없어`);
     expect(await note.locator("code").allTextContents()).toEqual(ways);
   }
 });

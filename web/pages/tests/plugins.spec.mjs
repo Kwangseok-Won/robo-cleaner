@@ -26,22 +26,24 @@ const test = base.extend({
     write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
     write("docs/demo/day13/two.csv", `seed,code\n100,${second}+\n`);
     write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
+    write("docs/demo/day14/odd.csv", "seed,code\n100,HEAD:config\n"); // for Git a folder without the settings
     await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
 });
 
-test("a build has the settings of the commits and nothing that is not committed", ({ repository: { root, first, second } }) => {
+test("a build has the settings of the commits and nothing that is not committed", ({ repository: { git, root, first, second } }) => {
   const built = readSettings(root, true);
-  expect(built).toEqual({ texts: ["a = 1\n", "a = 2\n"], at: { [first]: 0, [`${second}+`]: 1 }, now: "a = 2\n", history: "whole clone" });
+  const ids = { [first]: git("rev-parse", first), [`${second}+`]: git("rev-parse", second) };
+  expect(built).toEqual({ texts: ["a = 1\n", "a = 2\n"], at: { [first]: 0, [`${second}+`]: 1 }, ids, now: "a = 2\n", history: "whole clone" });
   expect(readSettings(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
 });
 
-test("a clone with only the newest commit says that it is not whole", ({ repository: { folder, root, second } }) => {
+test("a clone with only the newest commit says that it is not whole", ({ repository: { folder, git, root, second } }) => {
   const clone = join(folder, "clone");
   execFileSync("git", ["clone", "-q", "--depth", "1", root.href, clone]);
   cpSync(join(folder, "docs"), join(clone, "docs"), { recursive: true }); // the tables name the commits
-  expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, now: "a = 2\n", history: "shallow clone" });
+  expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, ids: { [`${second}+`]: git("rev-parse", second) }, now: "a = 2\n", history: "shallow clone" });
 });
 
 test("the server for development watches the settings file", () => {
@@ -53,8 +55,8 @@ test("the server for development watches the settings file", () => {
 
 test("a build without Git has no settings, because nobody knows what is committed", ({ repository: { folder, root } }) => {
   rmSync(join(folder, ".git"), { recursive: true });
-  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null, history: "no repository" });
-  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n", history: "no repository" });
+  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
+  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, ids: {}, now: "a = 3  # my note\n", history: "no repository" });
 });
 
 test("a page that misses one of its scripts says so", async ({ page }) => {

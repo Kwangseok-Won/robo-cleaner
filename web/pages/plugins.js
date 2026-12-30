@@ -70,20 +70,22 @@ export function readSettings(root, building) {
   };
   const show = (commit) => git("show", `${commit}:${FILE}`);
   const history = { true: "shallow clone", false: "whole clone" }[git("rev-parse", "--is-shallow-repository")?.trim()] ?? "no repository";
-  const texts = [], at = {};
+  const texts = [], at = {}, ids = {};
   for (const code of commits(root)) {
-    const commit = code.replace("+", ""); // the sign tells that something was not committed
-    const text = /^[0-9a-f]{7,40}$/.test(commit) ? show(commit) : undefined;
+    const commit = code.replace(/\+$/, ""); // the sign tells that something was not committed
+    if (!/^[0-9a-f]{7,40}$/.test(commit)) continue; // Git would take it for something else
+    const text = show(commit);
     if (text === undefined) {
       if (git("ls-tree", "--name-only", commit, "--", FILE) === "") throw new Error(`${commit} has no ${FILE}`); // in no clone
       continue;
     }
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
+    ids[code] = git("rev-parse", commit).trim(); // with all signs, to tell it from others
   }
   // Pages for others must not have what is not committed, so without Git they have nothing.
   // The server for development shows the file itself.
-  return { texts, at, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8"), history };
+  return { texts, at, ids, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8"), history };
 }
 
 let building = false;

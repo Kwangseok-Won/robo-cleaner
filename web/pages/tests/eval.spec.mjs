@@ -317,7 +317,8 @@ test("each evaluation shows the settings of its commit and marks what is new in 
     expect(shown.map(({ text }) => text).join("\n")).toBe(git("show", `${commit}:config/robo_cleaner.toml`));
     const added = before ? diff(before, commit, "config/robo_cleaner.toml").split("\n").filter((line) => /^\+(?!\+\+)/.test(line)) : [];
     expect(shown.filter(({ changed }) => changed).map(({ text }) => `+${text}`)).toEqual(added);
-    await expect(lead).toContainText(before ? `앞 설정에 없던 줄 ${added.length}개를 칠했습니다.` : "비교할 앞 설정이 없습니다.");
+    const told = added.length ? `앞 설정에 없던 줄 ${added.length}개를 칠했습니다.` : "앞 설정에 없던 줄은 없고 빠진 줄만 있습니다.";
+    await expect(lead).toContainText(before ? told : "비교할 앞 설정이 없습니다.");
     if (added.length) await expect(evaluation.locator(".cm-line.changed").first()).toBeInViewport();
     before = commit;
   }
@@ -378,7 +379,7 @@ test("every colour of the settings can be read", async ({ evaluation }) => {
 });
 
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {
-  const clone = (history) => serve(page, ({ now }) => ({ texts: [], at: {}, now, history }));
+  const clone = (history) => serve(page, ({ now }) => ({ texts: [], at: {}, ids: {}, now, history }));
   await clone("shallow clone");
   await open(page);
   await expect(page.getByText("git fetch --unshallow")).toBeVisible();
