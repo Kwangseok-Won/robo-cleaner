@@ -15,30 +15,35 @@ function fromAddress() {
   return { before: first[0], after: first[1], lost: ids.filter((id) => !versionOf(id)) };
 }
 
-// Lines that only this side has. The end is 0 where it has none.
-const only = (changes, side) => changes.reduce((sum, change) => {
-  const [start, end] = ["Start", "End"].map((edge) => change[`${side}${edge}LineNumber`]);
-  return end ? sum + end - start + 1 : sum;
-}, 0);
+// Lines that only this side has. The end is 0 where it has none, and the row behind the last end of a line is no line.
+function only(changes, side, text) {
+  const lines = text.split(/\r\n?|\n/).length - (isClosed(text) ? 1 : 0);
+  return changes.reduce((sum, change) => {
+    const [start, end] = ["Start", "End"].map((edge) => change[`${side}${edge}LineNumber`]);
+    return end ? sum + Math.min(end, lines) - start + 1 : sum;
+  }, 0);
+}
 // What is not in the lines that Monaco compares: a mark in front of the first one (BOM), and the characters behind each.
 const ENDS = { "\r\n": "CRLF", "\n": "LF", "\r": "CR" };
-function beside(before, after) {
-  const marks = [before, after].map((text) => text.startsWith("\ufeff"));
-  const ends = [before, after].map((text) => [...new Set(text.match(/\r\n?|\n/g))].map((end) => ENDS[end]).sort().join("와 "));
-  const closed = [before, after].map(isClosed);
+function beside(before, after, lines) {
+  const marks = [before, after].map((text) => text.startsWith("\ufeff")), closed = [before, after].map(isClosed);
+  const ends = [before, after].map((text) => text.match(/\r\n?|\n/g) ?? []);
+  const kinds = ends.map((all) => [...new Set(all)].map((end) => ENDS[end]).sort().join("와 "));
   return [
-    marks[0] !== marks[1] && ` 파일 맨 앞의 BOM은 ${marks[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
-    ends[0] !== ends[1] && ` 줄바꿈 문자는 앞 설정이 ${ends[0]}, 뒤 설정이 ${ends[1]}입니다.`,
-    closed[0] !== closed[1] && ` 파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
+    marks[0] !== marks[1] && `파일 맨 앞의 BOM은 ${marks[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
+    kinds[0] && kinds[1] && kinds[0] !== kinds[1] && `줄바꿈 문자는 앞 설정이 ${kinds[0]}, 뒤 설정이 ${kinds[1]}입니다.`,
+    // Where the lines are equal, their ends can be compared one by one.
+    !lines && kinds[0] === kinds[1] && ends[0].some((end, i) => ends[1][i] && end !== ends[1][i]) && "줄바꿈 문자가 서로 다른 줄이 있습니다.",
+    closed[0] !== closed[1] && `파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
   ];
 }
 function say(changes, before, after) {
   if (!changes) return "비교하는 중입니다.";
   if (before === after) return "두 설정이 같습니다.";
   const lines = changes.length
-    ? `달라진 곳은 ${changes.length}곳입니다. 앞 설정에만 있는 줄은 ${only(changes, "original")}개, 뒤 설정에만 있는 줄은 ${only(changes, "modified")}개입니다.`
+    ? `달라진 곳은 ${changes.length}곳입니다. 앞 설정에만 있는 줄은 ${only(changes, "original", before)}개, 뒤 설정에만 있는 줄은 ${only(changes, "modified", after)}개입니다.`
     : "줄의 내용은 같습니다.";
-  return [lines, ...beside(before, after)].filter(Boolean).join("");
+  return [lines, ...beside(before, after, changes.length)].filter(Boolean).join(" ");
 }
 
 const Choice = ({ id, name, value, onChange }) => (

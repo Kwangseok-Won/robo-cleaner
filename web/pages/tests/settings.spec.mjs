@@ -155,15 +155,29 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
 });
 
-// Shows another text as the present settings, which are the last ones in the script.
-async function present(page, words, pair) {
+// Puts other texts into the script. The bundler chooses the quotes, so every string is read as one.
+function exchange(body, texts) {
+  const begins = text("now").split("\n")[0], literals = [];
+  for (let at = body.indexOf(begins); at > 0; at = body.indexOf(begins, at + 1)) {
+    let end = at;
+    while (body[end] !== body[at - 1]) end += body[end] === "\\" ? 2 : 1;
+    literals.push([at - 1, end + 1, new Function(`return ${body.slice(at - 1, end + 1)}`)()]);
+  }
+  for (const [id, words] of Object.entries(texts)) {
+    const [one] = literals.filter(([, , own]) => own === text(id)).slice(id === "now" ? -1 : 0);
+    one.push(JSON.stringify(words));
+  }
+  return literals.reduceRight((rest, [start, end, , words]) => (words === undefined ? rest : rest.slice(0, start) + words + rest.slice(end)), body);
+}
+// Shows another text as the present settings, and other old ones too.
+async function present(page, words, pair, more = {}) {
   await page.unrouteAll();
   let changed = 0;
   await page.route("**/*.js", async (route) => {
-    const answer = await route.fetch(), body = await answer.text(), at = body.lastIndexOf(text("now"));
-    if (at < 0) return route.fulfill({ response: answer, body });
+    const answer = await route.fetch(), body = await answer.text();
+    if (!body.includes(text("now").split("\n")[0])) return route.fulfill({ response: answer, body });
     changed++;
-    return route.fulfill({ response: answer, body: body.slice(0, at) + words + body.slice(at + text("now").length) });
+    return route.fulfill({ response: answer, body: exchange(body, { ...more, now: words }) });
   });
   await open(page, pair);
   expect(changed).toBe(1);
@@ -192,21 +206,26 @@ test("a line with other spaces is another line, like for Git", async ({ page }) 
 
 test("what the editor leaves out of its lines is told as well", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const mark = (words) => `\\ufeff${words}`, same = text("75519c0");
+  const mark = (words) => `\ufeff${words}`, same = text("75519c0");
   await present(page, mark(same), "75519c0/now");
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.");
   await press(page, "서로 바꾸기");
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 앞 설정에만 있습니다.");
   await choice(page, "뒤 설정").selectOption("now");
   await expect(said(page)).toHaveText("두 설정이 같습니다.");
-  await present(page, same.replaceAll("\n", "\\r\n"), "75519c0/now");
+  await present(page, same.replaceAll("\n", "\r\n"), "75519c0/now");
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF입니다.");
-  await present(page, mark(same.replace("\n", "\\r\n")), "75519c0/now"); // only one line of them
+  await present(page, mark(same.replace("\n", "\r\n")), "75519c0/now"); // only one line of them
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF와 LF입니다.");
+  const [head, ...rest] = same.split("\n"), mixed = [`${head}\r\n${rest.join("\n")}`, `${head}\n${rest.join("\r\n")}`];
+  await present(page, mixed[0], "75519c0/now", { "75519c0": mixed[1] }); // both have both kinds
+  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 줄바꿈 문자가 서로 다른 줄이 있습니다.");
   await present(page, same.replace(/\n$/, ""), "75519c0/now"); // Git would call the last line another one
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 앞 설정에만 있습니다.");
   await press(page, "서로 바꾸기");
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 뒤 설정에만 있습니다.");
+  await present(page, "", "75519c0/now"); // an empty file has no end of a line to miss
+  await expect(said(page)).toHaveText(counted({ places: 1, before: same.trimEnd().split("\n"), after: [] }));
   await present(page, mark(text("now")), "75519c0/now"); // beside other lines
   await expect(said(page)).toHaveText(`${counted(difference("75519c0", "now"))} 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.`);
 });
