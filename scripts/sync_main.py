@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from xml.etree import ElementTree
@@ -22,7 +23,7 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-VERSION = "v2.2"
+VERSION = "v3"
 BACKUP = Path(f".git/robo-cleaner-scheduled.before-{VERSION}.bak")
 # Digest of the unmodified v1 scheduled copy, before overlap support.
 V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
@@ -35,6 +36,11 @@ V21 = {
     "6051320de0c7cd379634ad10a6f2a966dc1c00fbbc89a7a199a042bfac41f9b2",
     "bbe49eb654e100bbe0ad417aff3499d920782c6e22a6fcf9fec6e0efda143266",
 }
+V22 = {
+    "16224e130d0b49ca4af8a50268b69368f078b39e1d61f46230bb22637df9ac62",
+}
+BOM = b"\xef\xbb\xbf"
+CHANGED = ("diff", "--no-renames", "--name-only", "-z")
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
@@ -112,15 +118,17 @@ def exclusive():
         yield
 
 
-def git(*args, timeout=30):
-    return subprocess.check_output(
+def git(*args, timeout=30, stdout=subprocess.PIPE):
+    return subprocess.run(
         [GIT, "--no-optional-locks", "--literal-pathspecs", *args],
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         stdin=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        stdout=stdout,
+        check=True,
         timeout=timeout,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"},
-    )
+    ).stdout
 
 
 def rev(name):
@@ -131,7 +139,7 @@ def names(*args):
     return {n.decode("utf-8") for n in git(*args).split(b"\0") if n}
 
 
-def ready():
+def ready(*, allow_staged=False):
     check(
         not any(
             k in os.environ
@@ -180,7 +188,8 @@ def ready():
         ),
         "Hidden or unresolved index entries.",
     )
-    check(not git("diff", "--cached", "--name-only", "-z", "--"), "Staged changes.")
+    if not allow_staged:
+        check(not git("diff", "--cached", "--name-only", "-z", "--"), "Staged changes.")
 
 
 def tracked_changes():
@@ -238,64 +247,138 @@ def safe_path(name):
             )
             for parent in p.parents
         ),
-        "Linked or conflicting parent directory.",
+        f"Linked or conflicting parent directory: {name}.",
     )
     return p
+
+
+def guard_ignore(old, new, incoming, dirty):
+    """Protect nested ignore rules before combining changes at different depths."""
+    remote = {n for n in incoming if Path(n).name.casefold() == ".gitignore"}
+    if not remote:
+        return
+    # Git also reads untracked .gitignore files which are themselves ignored.
+    local = {n for n in dirty if Path(n).name.casefold() == ".gitignore"}
+    local |= names(
+        "--no-literal-pathspecs",
+        "ls-files",
+        "--others",
+        "-z",
+        "--",
+        ":(glob,icase)**/.gitignore",
+    )
+    if not local:
+        return
+    # Only rules at different levels on the same path can interact here.
+    # Same-file edits go through merge_ignore and the normal size limits.
+    folders = {Path(n).parent for n in local}
+    ancestors = {p for folder in folders for p in folder.parents}
+    remote = {
+        n
+        for n in remote
+        if Path(n).parent in ancestors or not folders.isdisjoint(Path(n).parent.parents)
+    }
+    check(len(remote) <= 32, "Too many related ignore files.")
+    remaining = 250_000
+
+    def read(name, commit):
+        nonlocal remaining
+        if commit:
+            entry = git("ls-tree", "-z", commit, "--", name)
+            if not entry:
+                return b""
+            check(entry.startswith(b"100644 blob "), "Unusual ignore file.")
+            data = blob(commit, name)
+        else:
+            path = safe_path(name)
+            if not os.path.lexists(path):
+                return b""
+            check(
+                ordinary(path) and path.stat().st_size <= LIMIT,
+                "Oversized or unusual ignore file.",
+            )
+            with path.open("rb") as stream:
+                data = stream.read(LIMIT + 1)
+        remaining -= data.count(b"\n") + 1
+        check(remaining >= 0 and len(data) <= LIMIT, "Too many ignore rules.")
+        return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
+
+    def adds_only(name, commit):
+        before, after = read(name, old), read(name, commit)
+        return (
+            (not before or before.endswith(b"\n"))
+            and after.startswith(before)
+            and b"\n!" not in (b"\n" + after[len(before) :])
+        )
+
+    # Appending plain rules cannot expose anything, even in ignored directories.
+    changed = [name for name in remote if not adds_only(name, new)]
+    if not changed:
+        return
+    examined = set()
+    for other in changed:
+        for name in local - {other}:
+            parent, child = Path(name).parent, Path(other).parent
+            if parent not in child.parents and child not in parent.parents:
+                continue
+            reason = f"{name}, {other}: Competing ignore rules."
+            # A deeper exception could override a new local exclusion.
+            check(child in parent.parents, reason)
+            if name not in examined:
+                check(len(examined) < 32, "Too many related ignore files.")
+                check(adds_only(name, None), reason)
+                examined.add(name)
+
+
+def access_error(name, exc):
+    if getattr(exc, "winerror", None) == 32:
+        return f"Another program has {name} open."
+    if isinstance(exc, PermissionError) or getattr(exc, "winerror", None) == 5:
+        return f"No permission to replace {name}."
+    return f"Check interrupted checkout of {name}."
 
 
 def check_replaceable(path, name):
     """Git would stop half-way, and every later run would stop at its traces."""
     try:
         path.rename(path)  # nothing happens, but Windows asks for the same right
-    except PermissionError as exc:
-        shared = getattr(exc, "winerror", None) == 32  # a sharing violation
-        raise PauseError(
-            f"Another program has {name} open."
-            if shared
-            else f"No permission to replace {name}."
-        ) from exc
+    except OSError as exc:
+        raise PauseError(access_error(name, exc)) from exc
 
 
 def paths(old, new):
-    incoming = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
-    added = names(
-        "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z", old, new, "--"
-    )
-    dirty = names("diff", "--no-renames", "--name-only", "-z", "--")
-    check(
-        len({n.casefold() for n in incoming | dirty}) == len(incoming | dirty),
-        "Case-insensitive filename collision.",
-    )
+    incoming = names(*CHANGED, old, new, "--")
+    added = names(*CHANGED, "--diff-filter=A", old, new, "--")
+    dirty = names(*CHANGED, "--")
+    folded = Counter(name.casefold() for name in incoming | dirty)
+    twins = sorted(n for n in incoming | dirty if folded[n.casefold()] > 1)
+    check(not twins, f"Names that Windows cannot tell apart: {', '.join(twins)}.")
     for name in incoming:
         p = safe_path(name)
         if name in added:
             check(
                 not os.path.lexists(p),
-                "Incoming path overlaps a local file or directory.",
+                f"Incoming path overlaps a local file or directory: {name}.",
             )
         else:
-            check(ordinary(p), "Incoming update to a missing, linked or special file.")
+            check(
+                ordinary(p),
+                f"Incoming update to a missing, linked or special file: {name}.",
+            )
             check_replaceable(p, name)
     both = dirty & incoming
     if both:
-        modified = names(
-            "diff",
-            "--no-renames",
-            "--diff-filter=M",
-            "--name-only",
-            "-z",
-            old,
-            new,
-            "--",
-        )
+        modified = names(*CHANGED, "--diff-filter=M", old, new, "--")
+        gone = ", ".join(sorted(both - modified))
+        check(not gone, f"Edited files are renamed or deleted: {gone}.")
+        check(len(both) <= 32, "Too many overlapping paths.")
         check(
-            both <= modified and len(both) <= 32,
-            "Rename, deletion or too many overlapping paths.",
-        )
-        check(
-            not any(Path(n).name == ".gitattributes" for n in incoming | dirty),
+            not any(
+                Path(n).name.casefold() == ".gitattributes" for n in incoming | dirty
+            ),
             "Attribute change with overlapping edits.",
         )
+    guard_ignore(old, new, incoming, dirty)
     return sorted(both)
 
 
@@ -326,7 +409,34 @@ def json_settings(data):
     return value
 
 
-def validate_fields(base, mine, other, result):
+def insertions(base, side):
+    """Find additions between the original items only when the anchors are unique."""
+
+    def anchors(original, values):
+        it = enumerate(values)
+        for wanted in original:
+            for i, value in it:
+                if value == wanted:
+                    yield i
+                    break
+            else:
+                raise PauseError("Missing or reordered VS Code list item.")
+
+    first = list(anchors(base, side))
+    # Matching from both ends detects ambiguity without a quadratic diff.
+    last = anchors(reversed(base), reversed(side))
+    check(
+        all(i == len(side) - 1 - j for i, j in zip(reversed(first), last, strict=True)),
+        "Ambiguous VS Code list positions.",
+    )
+    start = 0
+    for end in first:
+        yield side[start:end]
+        start = end + 1
+    yield side[start:]
+
+
+def validate_fields(base, mine, other, result, *, settings=False):
     """Check each setting in its original table without rewriting either format."""
     missing = object()
 
@@ -336,8 +446,23 @@ def validate_fields(base, mine, other, result):
             for key in old.keys() | local.keys() | remote.keys() | merged.keys():
                 verify(*(table.get(key, missing) for table in items))
             return
-        # Treat arrays as a unit. Keep missing, null, boolean and numeric
-        # values distinct even where Python equality would conflate them.
+        # JSON arrays may accept independent insertions if neither side lost
+        # an item or changed its position. Keep TOML arrays atomic.
+        if settings and all(isinstance(item, list) for item in items):
+            a, b, c, actual = (
+                [json.dumps(value, sort_keys=True) for value in side] for side in items
+            )
+            if a != b and a != c and b != c:
+                # Count additions at each original position. An option such
+                # as "-p" may be needed twice, with a different argument each time.
+                reason = "Competing VS Code list changes."
+                for left, right, combined in zip(
+                    *(insertions(a, side) for side in (b, c, actual)), strict=True
+                ):
+                    check(not left or not right or left == right, reason)
+                    check(combined == (left or right), reason)
+                return
+        # Keep missing, null, boolean and numeric values distinct.
         a, b, c, actual = map(repr, items)
         check(a in (b, c) or b == c, "Competing setting values.")
         check(actual == (c if a == b else b), "Setting changed unexpectedly.")
@@ -373,6 +498,29 @@ def merge_ignore(old, local, remote):
     return remote + (b"" if remote.endswith(b"\n") else b"\n") + tail
 
 
+def fence_after(fence, line):
+    # Four spaces or a tab are code content, not a closing fence.
+    stripped = line.rstrip(b" \t\n").lstrip(b" ")
+    if len(line) - len(line.lstrip(b" ")) > 3 or stripped.startswith(b"\t"):
+        return fence
+    if fence:
+        if len(stripped) >= len(fence) and not stripped.strip(fence[:1]):
+            return None
+        return fence
+    opening = re.match(rb"`{3,}|~{3,}", stripped)
+    return opening[0] if opening else None
+
+
+def front_matter_end(lines):
+    if lines and lines[0].rstrip() in (b"---", b"+++"):
+        delim = lines[0].rstrip()
+        for i, line in enumerate(lines[1:], 1):
+            if line.rstrip() == delim or (delim == b"---" and line.rstrip() == b"..."):
+                return i + 1
+        return len(lines)
+    return 0
+
+
 def replace_bullet(old, local, remote):
     """Resolve one edited AGENTS.md item only if it is still unambiguous."""
     before, mine, after = (data.split(b"\n") for data in (old, local, remote))
@@ -391,16 +539,12 @@ def replace_bullet(old, local, remote):
     )
 
     def section(lines, position):
+        check(position >= front_matter_end(lines), "List inside front matter.")
         heading = None
         fence = None
         for line in lines[:position]:
-            stripped = line.lstrip()
-            if fence:
-                if stripped.rstrip() == fence:
-                    fence = None
-            elif stripped.startswith((b"```", b"~~~")):
-                fence = stripped[:3]
-            elif line.startswith(b"#"):
+            fence = fence_after(fence, line)
+            if not fence and line.startswith(b"#"):
                 heading = line
         check(fence is None, "List item inside a code block.")
         return heading
@@ -421,6 +565,90 @@ def replace_bullet(old, local, remote):
     return b"\n".join(after)
 
 
+def check_length(data):
+    lines = data.count(b"\n") + int(bool(data) and not data.endswith(b"\n"))
+    check(lines <= 50_000, "Too many Markdown lines.")
+
+
+def plain_text(line):
+    # Only plain prose can cross a conflict boundary. A fence, heading,
+    # list marker or indentation can change the surrounding structure.
+    return line.decode("utf-8")[:1].isalpha()
+
+
+def merge_markdown(old, local, remote):
+    """Combine unambiguous adjacent edits only, never guess by word similarity."""
+    before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
+    if (
+        len(before) == 1
+        and before[0].startswith(b"# ")
+        and left
+        and right
+        and left[0].startswith(b"# ")
+    ):
+        # Ignore the final newline when comparing shared paragraphs, but
+        # preserve the original bytes of the longer version.
+        mine, theirs = local.splitlines(), remote.splitlines()
+        check(mine[0] == theirs[0], "Competing headings.")
+        if theirs == mine[: len(theirs)]:
+            return local
+        if mine == theirs[: len(mine)]:
+            return remote
+        check(
+            all(plain_text(line) for line in mine[1:] + theirs[1:])
+            and remote.endswith(b"\n")
+            and not set(mine[1:]).intersection(theirs[1:]),
+            "Ambiguous added paragraphs.",
+        )
+        return remote + b"".join(left[1:])
+    check(len(before) == len(left) == len(right), "Overlapping text edits.")
+    original = Counter(before)
+    result = []
+    fence = None
+    body = front_matter_end(before)
+    for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
+        if a != b or a != c:
+            check(
+                i >= body
+                and not fence
+                and original[a] == 1
+                and all(plain_text(line) for line in (a, b, c))
+                and (a in (b, c) or b == c)
+                and all(line == a or line not in original for line in (b, c)),
+                "Ambiguous or competing Markdown edits.",
+            )
+        # A changed line must be plain text, so all sides share the fences.
+        fence = fence_after(fence, a)
+        result.append(c if a == b else b)
+    return b"".join(result)
+
+
+def check_markdown(old, local, remote, result):
+    """A clean merge can resurrect an old line that the other side moved."""
+
+    def counts(data):
+        return Counter(line for line in data.split(b"\n") if line.strip())
+
+    base, left, right, merged = map(counts, (old, local, remote, result))
+    missing = (left & right) - merged
+    if missing:
+        # Both sides can retain a different copy of a repeated sentence.
+        # Accept only a complete, position-by-position three-way match.
+        rows = [data.splitlines() for data in (old, local, remote, result)]
+        check(
+            all(base[line] > 1 for line in missing)
+            and len({len(lines) for lines in rows}) == 1
+            and all(
+                (a == b and d == c) or (a == c and d == b) or b == c == d
+                for a, b, c, d in zip(*rows, strict=True)
+            ),
+            "Shared Markdown lines disappeared.",
+        )
+    for line in base:
+        if not left[line] or not right[line]:
+            check(not merged[line], "Removed Markdown line reappeared.")
+
+
 def combine(name, base, mine, other, scratch):
     for data in (base, mine, other):
         check(
@@ -434,11 +662,25 @@ def combine(name, base, mine, other, scratch):
     )
     crlf = b"\r\n" in mine
     old, local, remote = (x.replace(b"\r\n", b"\n") for x in (base, mine, other))
+    # Windows treats case variants as the same file. Keep the spelling on disk.
+    key_name = name.casefold()
+    markdown = key_name.endswith(".md")
+    ignore = Path(key_name).name == ".gitignore"
+    settings = key_name == ".vscode/settings.json"
+    mark = b""
+    if markdown or ignore or settings:
+        texts = old, local, remote
+        was, own, their = (data.startswith(BOM) for data in texts)
+        mark = BOM if (their if own == was else own) else b""
+        old, local, remote = (data.removeprefix(BOM) for data in texts)
+    if markdown:
+        for data in (old, local, remote):
+            check_length(data)
     if local == remote or remote == old:
         result = local
     elif local == old:
         result = remote
-    elif Path(name).name == ".gitignore":
+    elif ignore:
         result = merge_ignore(old, local, remote)
     else:
         for key, content in (("local", local), ("base", old), ("remote", remote)):
@@ -452,19 +694,43 @@ def combine(name, base, mine, other, scratch):
                 str(scratch / "remote"),
             )
         except subprocess.CalledProcessError as exc:
-            if name != "AGENTS.md" or exc.returncode != 1:
+            if not markdown or not 1 <= exc.returncode <= 127:
                 raise PauseError("Overlapping text edits.") from None
-            result = replace_bullet(old, local, remote)
-    if name == ".vscode/settings.json":
-        validate_fields(*map(json_settings, (old, local, remote, result)))
-    elif name == "pyproject.toml":
+            if key_name == "agents.md":
+                check(exc.returncode == 1, "Multiple list conflicts.")
+                result = replace_bullet(old, local, remote)
+            else:
+                result = merge_markdown(old, local, remote)
+        if markdown:
+            check_markdown(old, local, remote, result)
+    if markdown:
+        check_length(result)
+    if settings:
+        validate_fields(
+            *map(json_settings, (old, local, remote, result)), settings=True
+        )
+    elif key_name == "pyproject.toml":
         validate_fields(
             *(
                 tomllib.loads(data.decode("utf-8"))
                 for data in (old, local, remote, result)
             )
         )
-    return result.replace(b"\n", b"\r\n") if crlf else result
+    output = mark + (result.replace(b"\n", b"\r\n") if crlf else result)
+    check(len(output) <= LIMIT, "Merged text too large.")
+    return output
+
+
+def no_conversion(values):
+    if len(values) != 2 or not all(v in (b"unspecified", b"unset") for v in values):
+        return False
+    # check-attr prints the same word for a disabled attribute and a
+    # driver literally named "unset" (similarly for "unspecified").
+    prefix = b"filter." + values[0] + b"."
+    return not any(
+        key.startswith(prefix)
+        for key in git("config", "--null", "--name-only", "--list").split(b"\0")
+    )
 
 
 def prepare(old, new, overlap):
@@ -489,9 +755,7 @@ def prepare(old, new, overlap):
             name,
         ).split(b"\0")[2::3]
         check(
-            attrs[:2] == [b"unspecified"] * 2
-            and attrs[2] != b"unset"
-            and attrs[3] == b"lf",
+            no_conversion(attrs[:2]) and attrs[2] != b"unset" and attrs[3] == b"lf",
             "Binary file, custom checkout filter or encoding.",
         )
         local = path.read_bytes()
@@ -517,19 +781,68 @@ def move(src, dst):
         src.unlink()
 
 
-def swap(path, expected, proposed, archive):
-    check(ordinary(path) and path.read_bytes() == expected, "File changed during sync.")
+def matches(path, expected):
+    if not ordinary(path):
+        return False
+    digest, executable = expected
+    with path.open("rb") as stream:
+        if os.name != "nt":
+            mode = os.fstat(stream.fileno()).st_mode
+            # Git tracks the owner bit. Even a group-only change on an
+            # ordinary file is a user edit that a rollback must preserve.
+            if bool(mode & (0o100 if executable else 0o111)) != executable:
+                return False
+        return hashlib.file_digest(stream, "sha256").digest() == digest
+
+
+def capture(path, expected, archive):
+    """Check the moved file again, in case an editor saved it just before rename."""
+    check(
+        matches(path, expected),
+        f"File changed during sync: {path}.",
+    )
     check(not os.path.lexists(archive), "Backup file exists.")
     path.rename(archive)
     try:
         check(
-            archive.read_bytes() == expected,
-            "Concurrent edit captured. Original saved.",
+            matches(archive, expected),
+            f"Concurrent edit captured in backup: {path}.",
         )
+    except BaseException:
+        if not os.path.lexists(path):
+            move(archive, path)
+        raise
+
+
+def swap(path, expected, proposed, archive):
+    capture(path, (hashlib.sha256(expected).digest(), False), archive)
+    try:
         move(proposed, path)
     finally:
         if not os.path.lexists(path):
             move(archive, path)
+
+
+def checkout_config():
+    """Record conversion settings without putting config values in the backup."""
+    try:
+        values = git(
+            "config",
+            "--null",
+            "--get-regexp",
+            r"^(core\.(autocrlf|eol|filemode|safecrlf|attributesfile|checkroundtripencoding|ignorecase)|filter\..*)$",
+        )
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 1:
+            raise
+        values = b""
+    digest = hashlib.sha256(values)
+    info = Path(".git/info/attributes")
+    if os.path.lexists(info):
+        check(ordinary(info), "Check local attributes.")
+        with info.open("rb") as fp:
+            digest.update(hashlib.file_digest(fp, "sha256").digest())
+    return digest.hexdigest()
 
 
 def snapshot(old, new, edits):
@@ -549,7 +862,13 @@ def snapshot(old, new, edits):
             new_file(slot / field, content)
             hashes[field] = hashlib.sha256(content).hexdigest()
         records.append({"path": name, "hashes": hashes})
-    manifest = {"batch": batch, "old": old, "new": new, "files": records}
+    manifest = {
+        "batch": batch,
+        "old": old,
+        "new": new,
+        "files": records,
+        "checkout": checkout_config(),
+    }
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
     check(not os.path.lexists(JOURNAL), "Pending sync already exists.")
@@ -565,9 +884,8 @@ def verify_backup(slot, hashes, key):
     return data
 
 
-def restore_file(slot, record, arrived, head):
+def restore_file(slot, record, arrived, head, started):
     path = safe_path(record["path"])
-    check(folder(slot), "Missing backup folder.")
     hashes = record["hashes"]
     expected = verify_backup(slot, hashes, "incoming" if arrived else "base")
     desired = verify_backup(slot, hashes, "merged" if arrived else "local")
@@ -578,23 +896,296 @@ def restore_file(slot, record, arrived, head):
             and saved.read_bytes() == verify_backup(slot, hashes, "local"),
             "Original changed.",
         )
-    # A missing file could be a deliberate deletion while the worker was stopped.
-    check(ordinary(path), "Missing or linked file. Review backup.")
-    current = path.read_bytes()
-    if current == desired:
+    # Once seen, a later save must never be mistaken for Git's work,
+    # even if the user subsequently saves an exact copy of the remote file.
+    held = slot / "manual-edit"
+    temp, archive = slot / "replacement", slot / "checkout"
+    if ordinary(path) and path.read_bytes() == desired:
         return
-    check(current == expected and saved.exists(), "New edit during sync.")
-    temp = slot / uuid.uuid4().hex
-    new_file(temp, desired)
+    check(not os.path.lexists(held), "New edit during sync.")
+    if not ordinary(path):
+        # Only resume a proven interruption between the two moves. In every
+        # other case the missing path may be an intentional deletion.
+        if (
+            not started
+            and not arrived
+            and not os.path.lexists(path)
+            and ordinary(saved)
+            and ordinary(slot / "clean")
+            and (slot / "clean").read_bytes() == expected
+        ):
+            ready()
+            check(rev("HEAD") == head, "Checkout changed during recovery.")
+            move(saved, safe_path(record["path"]))
+            return
+        if (
+            not os.path.lexists(path)
+            and ordinary(archive)
+            and ordinary(temp)
+            and temp.read_bytes() == desired
+            and archive.read_bytes()
+            in (expected, verify_backup(slot, hashes, "incoming"))
+        ):
+            ready()
+            check(rev("HEAD") == head, "Checkout changed during recovery.")
+            move(temp, safe_path(record["path"]))
+            return
+        new_file(held, b"missing")
+        raise PauseError("Missing or linked file. Review backup.")
+    current = path.read_bytes()
+    if started and not arrived and current != expected:
+        # Git can write an entire incoming file before it updates HEAD.
+        expected = verify_backup(slot, hashes, "incoming")
+    if current != expected or not saved.exists():
+        new_file(held, b"changed")
+        raise PauseError("New edit during sync.")
+    check_replaceable(path, record["path"])
+    if not os.path.lexists(temp):
+        publish(temp, desired)
+    check(ordinary(temp) and temp.read_bytes() == desired, "Check saved replacement.")
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
-    swap(path, expected, temp, slot / ("checkout-" + uuid.uuid4().hex))
+    try:
+        swap(path, expected, temp, archive)
+    except PauseError:
+        new_file(held, b"concurrent")
+        raise
     check(path.read_bytes() == desired, "Check the saved original.")
+
+
+def fast_forward(new):
+    git(
+        "merge",
+        "--ff-only",
+        "--no-autostash",
+        "--no-overwrite-ignore",
+        "--no-edit",
+        "--no-stat",
+        new,
+        timeout=120,
+    )
+
+
+def checkout_digest(commit, name, base=None):
+    """Hash Git's checkout representation on disk, with its EOL conversion."""
+    entry = git("ls-tree", "-z", commit, "--", name)
+    attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
+    check(
+        entry.startswith((b"100644 blob ", b"100755 blob "))
+        and no_conversion(attrs.split(b"\0")[2::3]),
+        f"Check interrupted checkout of {name}.",
+    )
+    # Non-overlapping assets are not text merge inputs. Keep memory bounded
+    # even for binary files above the text limit.
+    with tempfile.TemporaryFile(dir=".git") as stream:
+        git(
+            "cat-file", "--filters", f"--path={name}", f"{commit}:{name}", stdout=stream
+        )
+        stream.seek(0)
+        executable = entry.startswith(b"100755 ")
+        expected = hashlib.file_digest(stream, "sha256").digest(), executable
+        if base is not None:
+            if not os.path.lexists(base):
+                stream.seek(0)
+                # Partial writes must not look like a completed base on retry.
+                with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
+                    staged = Path(tmp) / "copy"
+                    flags = (
+                        os.O_WRONLY
+                        | os.O_CREAT
+                        | os.O_EXCL
+                        | getattr(os, "O_BINARY", 0)
+                    )
+                    # Apply the process umask at creation, including execute bits.
+                    fd = os.open(staged, flags, 0o777 if executable else 0o666)
+                    with os.fdopen(fd, "wb") as saved:
+                        shutil.copyfileobj(stream, saved)
+                        saved.flush()
+                        os.fsync(saved.fileno())
+                    check(matches(staged, expected), f"Check copy of {name}.")
+                    move(staged, base)
+            check(matches(base, expected), f"Check saved base of {name}.")
+        return expected
+
+
+def undo_path(old, new, name, slot, added, deleted, clean, attributes):
+    """Resume a single rollback, including a stop between its two moves."""
+    path = safe_path(name)
+    record, archive, base = slot / "path", slot / "incoming", slot / "base"
+    if os.path.lexists(slot):
+        check(
+            folder(slot) and ordinary(record) and record.read_bytes() == name.encode(),
+            "Check checkout backup path.",
+        )
+    captured = os.path.lexists(archive)
+    held = slot.with_suffix(".hold")
+    reason = f"Partial checkout or new edit in {name}."
+
+    def hold():
+        if not os.path.lexists(held):
+            new_file(held, name.encode())
+
+    # A path cleared by the user no longer needs a rollback. An archive
+    # still has to be checked, even if the worktree path is now absent.
+    if clean and not captured:
+        return
+    if any(str(parent).casefold() in attributes for parent in path.parents):
+        hold()
+        raise PauseError(f"Attributes changed during checkout of {name}.")
+    if not deleted:
+        expected = checkout_digest(new, name)
+        if captured and not matches(archive, expected):
+            # The worker could have stopped after capturing a concurrent
+            # save but before validating it. Put that save back without clobbering.
+            hold()
+            if ordinary(archive) and not os.path.lexists(path):
+                ready()
+                check(rev("HEAD") == old, "Checkout changed during recovery.")
+                move(archive, safe_path(name))
+            raise PauseError(reason)
+    if clean:
+        return
+    check(not os.path.lexists(held), reason)
+    if deleted or captured:
+        if os.path.lexists(path):
+            hold()
+            raise PauseError(f"New edit in {name}.")
+    else:
+        if not matches(path, expected):
+            hold()
+            raise PauseError(reason)
+        check_replaceable(path, name)
+    if not slot.exists():
+        # A crash before recording the path must not leave a half-created slot.
+        with tempfile.TemporaryDirectory(dir=slot.parent) as tmp:
+            staged = Path(tmp) / "slot"
+            staged.mkdir()
+            new_file(staged / "path", name.encode())
+            staged.rename(slot)
+    if not added:
+        previous = checkout_digest(old, name, base)
+    ready()
+    check(rev("HEAD") == old, "Checkout changed during recovery.")
+    safe_path(name)
+    if not deleted and not captured:
+        try:
+            capture(path, expected, archive)
+        except BaseException as exc:
+            if isinstance(exc, PauseError):
+                hold()
+            # A lock may appear after the initial check. Only remove our
+            # verified scratch copy when the worktree file was never moved.
+            if not added and not os.path.lexists(archive) and matches(base, previous):
+                base.unlink()
+            raise
+    if not added:
+        # Git removes empty directories after deleting their final file.
+        for parent in reversed(path.parents):
+            if not os.path.lexists(parent):
+                parent.mkdir()
+            safe_path(name)
+        check(not os.path.lexists(path), f"New edit in {name}.")
+        check(matches(base, previous), "Checkout backup changed.")
+        move(base, path)
+
+
+def undo_checkout(old, new, root, edited):
+    """Archive only complete checkout files. Never remove a partial or later save."""
+    changed = names(*CHANGED, old, new, "--")
+    added = names(*CHANGED, "--diff-filter=A", old, new, "--")
+    deleted = names(*CHANGED, "--diff-filter=D", old, new, "--")
+    dirty = names(*CHANGED, "--")
+    # Local checkout rules can override a tracked parent, even when ignored.
+    extra = names(
+        "--no-literal-pathspecs",
+        "ls-files",
+        "--others",
+        "-z",
+        "--",
+        ":(glob,icase)**/.gitattributes",
+    )
+    attributes = {
+        str(Path(p).parent).casefold()
+        for p in changed | dirty | extra
+        if Path(p).name.casefold() == ".gitattributes"
+    }
+    # Freeze the candidate set. A later save to a previously clean path is
+    # never part of this checkout, even if it matches the remote byte for byte.
+    plan = root / "checkout-paths.json"
+    if not os.path.lexists(plan):
+        present = set()
+        for name in added:
+            try:
+                if os.path.lexists(safe_path(name)):
+                    present.add(name)
+            except PauseError, OSError:
+                present.add(name)
+        candidates = sorted((present | (dirty & changed)) - edited)
+        new_file(plan, json.dumps(candidates).encode())
+    check(ordinary(plan), "Missing checkout recovery plan.")
+    candidates = json.loads(plan.read_bytes())
+    check(
+        isinstance(candidates, list) and set(candidates) <= changed - edited,
+        "Check checkout recovery plan.",
+    )
+    failures = []
+    for name in candidates:
+        try:
+            token = hashlib.sha256((old + new + name).encode()).hexdigest()
+            done = root / ("restored-" + token)
+            if os.path.lexists(done):
+                check(
+                    ordinary(done) and done.read_bytes() == name.encode(),
+                    "Check recovery marker.",
+                )
+                continue
+            path = safe_path(name)
+            clean = not os.path.lexists(path) if name in added else name not in dirty
+            undo_path(
+                old,
+                new,
+                name,
+                root / ("undo-" + token[:16]),
+                name in added,
+                name in deleted,
+                clean,
+                attributes,
+            )
+            new_file(done, name.encode())
+        except PauseError as exc:
+            failures.append(str(exc))
+        except (OSError, subprocess.SubprocessError) as exc:
+            failures.append(access_error(name, exc))
+    if failures:
+        raise PauseError(" ".join(failures[:3]))
+
+
+def resume_index(old, new, attempted):
+    """Complete a stopped fast-forward only if its entire index is already in place."""
+    if not git("diff", "--cached", "--name-only", "-z", "--"):
+        return
+    check(attempted and rev("HEAD") == old, "Staged changes.")
+    # Another fetch can advance the tracking ref during the interruption.
+    # Only finish the recorded revision, and only on the same history.
+    git("merge-base", "--is-ancestor", new, rev(REMOTE))
+    changed = names(*CHANGED, old, new, "--")
+    deleted = names(*CHANGED, "--diff-filter=D", old, new, "--")
+    check(
+        not git("diff", "--cached", "--name-only", "-z", new, "--")
+        and not changed.intersection(names(*CHANGED, "--"))
+        and not any(os.path.lexists(safe_path(name)) for name in deleted),
+        "Index or worktree differs from the interrupted update.",
+    )
+    ready(allow_staged=True)
+    check(rev("HEAD") == old, "Checkout changed.")
+    git("merge-base", "--is-ancestor", new, rev(REMOTE))
+    fast_forward(new)
+    check(rev("HEAD") == new, "Check the interrupted fast-forward.")
 
 
 def recover():
     """Replay only a verified plan on its original or fast-forwarded revision."""
-    ready()
+    ready(allow_staged=True)
     check(ordinary(JOURNAL), "Check the pending sync file.")
     raw = JOURNAL.read_bytes()
     manifest = json.loads(raw)
@@ -609,16 +1200,63 @@ def recover():
         and index.read_bytes() == raw,
         "Check the backup index.",
     )
+    old, new = manifest["old"], manifest["new"]
+    check(
+        all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (old, new)),
+        "Unexpected revision.",
+    )
+    check(rev("HEAD") in (old, new), "Checkout changed.")
+    check(
+        manifest.get("checkout") == checkout_config(),
+        "Checkout settings changed. Check Git attributes and line endings.",
+    )
+    marker = root / "merge-started"
+    started = os.path.lexists(marker)
+    if not started:
+        marker = root / "merge-failed"
+    attempted = os.path.lexists(marker)
+    if attempted:
+        check(
+            ordinary(marker) and marker.read_bytes() == hashlib.sha256(raw).digest(),
+            "Check the interrupted update marker.",
+        )
+        git("merge-base", "--is-ancestor", old, new)
+    phase = root / "recovery-head"
+    if not os.path.lexists(phase):
+        # A ref lock can reject the final HEAD update after Git has already
+        # written the entire index. Only a verified full checkout can resume.
+        resume_index(old, new, attempted)
+        ready()
+        new_file(phase, rev("HEAD").encode())
+    ready()
     head = rev("HEAD")
-    check(head in (manifest["old"], manifest["new"]), "Checkout changed.")
-    arrived = head == manifest["new"]
+    check(
+        head in (old, new) and ordinary(phase) and phase.read_bytes() == head.encode(),
+        "Checkout changed during recovery.",
+    )
+    arrived = head == new
     pending = []
     for i, record in enumerate(manifest["files"]):
         try:
-            restore_file(root / str(i), record, arrived, head)
+            # A previous attempt may have restored this file and paused on a
+            # different one. All later edits, including a revert, belong to the user.
+            slot = root / str(i)
+            done = slot / "restored"
+            token = hashlib.sha256(raw + head.encode() + str(i).encode()).digest()
+            check(folder(slot), "Missing backup folder.")
+            if os.path.lexists(done):
+                check(
+                    ordinary(done) and done.read_bytes() == token,
+                    "Check recovery marker.",
+                )
+                continue
+            restore_file(slot, record, arrived, head, started)
+            new_file(done, token)
+        except OSError as exc:
+            pending.append(f"{i} ({access_error(record['path'], exc)})")
+        except PauseError as exc:
+            pending.append(f"{i} ({exc})")
         except (
-            PauseError,
-            OSError,
             subprocess.SubprocessError,
             KeyError,
             ValueError,
@@ -626,9 +1264,37 @@ def recover():
         ):
             # One late save must not block restoration of unrelated edits.
             pending.append(str(i))
+    if not arrived:
+        edited = {entry["path"] for entry in manifest["files"]}
+        if started:
+            undo_checkout(old, new, root, edited)
+        elif attempted:
+            # A refusal and a partial checkout can have the same exit code.
+            # Never move unowned files, even on the next retry.
+            check(
+                set(paths(old, new)) <= edited,
+                "Inspect local changes after failed merge.",
+            )
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
-    move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
+    completed = root / ("applied.json" if arrived else "restored.json")
+    move(JOURNAL, completed)
+    if attempted and not started and not arrived and not manifest["files"]:
+        # Git refused before any file changed. Only discard this attempt's
+        # verified bookkeeping. Never recurse into a backup directory.
+        empty = {
+            index: raw,
+            completed: raw,
+            phase: head.encode(),
+            marker: hashlib.sha256(raw).digest(),
+        }
+        if set(root.iterdir()) == empty.keys() and all(
+            ordinary(path) and path.read_bytes() == expected
+            for path, expected in empty.items()
+        ):
+            for path in empty:
+                path.unlink()
+            root.rmdir()
     return batch
 
 
@@ -639,9 +1305,8 @@ def advance(old, new, overlap, scheduled):
         rev("HEAD") == old and rev(REMOTE) == new and paths(old, new) == overlap,
         "Checkout changed during preparation.",
     )
-    root = None
-    if edits:
-        root = snapshot(old, new, edits)
+    # Even an update without overlapping edits can stop between checkout and HEAD.
+    root = snapshot(old, new, edits) if scheduled else None
     try:
         # Return only the verified overlapping files to the exact clean base.
         # Keep the original files and independent backup copies outside the worktree.
@@ -657,26 +1322,25 @@ def advance(old, new, overlap, scheduled):
         )
         if not scheduled:
             check(not tracked_changes(), "Tracked changes found during fetch.")
-        git(
-            "merge",
-            "--ff-only",
-            "--no-autostash",
-            "--no-overwrite-ignore",
-            "--no-edit",
-            "--no-stat",
-            new,
-            timeout=120,
-        )
+        if root is not None:
+            new_file(
+                root / "merge-started", hashlib.sha256(JOURNAL.read_bytes()).digest()
+            )
+        try:
+            fast_forward(new)
+        except subprocess.CalledProcessError as exc:
+            # A negative return code denotes interruption by a signal.
+            if root is not None and exc.returncode > 0:
+                (root / "merge-started").rename(root / "merge-failed")
+            raise
     finally:
         if root is not None:
             recover()
     check(rev("HEAD") == new and rev(REMOTE) == new, "Check fast-forward result.")
     ready()
     message = "Fast-forwarded to " + new[:12] + "."
-    if root:
-        message += (
-            " Preserved " + str(len(edits)) + " overlapping edits. Backup " + root.name
-        )
+    if edits:
+        message += f" Preserved edits in {len(edits)} file(s). Backup {root.name}."
     return message
 
 
@@ -706,11 +1370,11 @@ def reviewed_source():
 
 
 def sync(install, scheduled):
-    ready()
     if os.path.lexists(JOURNAL):
         check(scheduled, "Scheduled recovery pending.")
         batch = recover()
         raise PauseError(f"Recovered local edits. Backup {batch}. Retry next cycle.")
+    ready()
     if install:
         install_hook()
     if not scheduled:
@@ -862,7 +1526,7 @@ def replace_worker(restore):
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() in {V1, *V2, *V21}
+    old = hashlib.sha256(current).hexdigest() in {V1, *V2, *V21, *V22}
     check(old or current == source, "Different worker. Keep the existing copy.")
     if not restore and current == source:
         return
@@ -871,7 +1535,7 @@ def replace_worker(restore):
     check(ordinary(BACKUP), "Missing or unsafe pre-upgrade backup.")
     saved = BACKUP.read_bytes()
     check(
-        hashlib.sha256(saved).hexdigest() in {V1, *V2, *V21}
+        hashlib.sha256(saved).hexdigest() in {V1, *V2, *V21, *V22}
         and (not old or current == saved),
         "Unexpected pre-upgrade backup.",
     )
@@ -904,7 +1568,20 @@ def configure_task(options):
         # Run the verified code under the same lock. A competing task must not
         # leave us displaying an earlier run's success after installation.
         run(argparse.Namespace(install=False, scheduled=True))
-        print(LOG.read_text(encoding="utf-8").strip())
+        print(LOG.read_text(encoding="utf-8").splitlines()[-1])
+
+
+def write_log(answer):
+    """The newest line is the last. The same answer again only gets a new time."""
+    # The name of a file may have signs that end a line, or that nobody could see.
+    answer = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in answer)
+    lines = []
+    if ordinary(LOG) and LOG.stat().st_size <= LIMIT:
+        lines = LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines and lines[-1].partition(" ")[2] == answer:
+        lines.pop()
+    stamp = datetime.now().isoformat(timespec="seconds")
+    publish(LOG, "\n".join([*lines[-99:], f"{stamp} {answer}", ""]).encode())
 
 
 def run(options):
@@ -928,9 +1605,7 @@ def run(options):
         if os.path.lexists(JOURNAL):
             message += " Keep .git/robo-cleaner-pending.json and backups."
     if scheduled:
-        stamp = datetime.now().isoformat(timespec="seconds")
-        message = " ".join(message.splitlines())
-        publish(LOG, f"{stamp} {VERSION} {status} {message}\n".encode())
+        write_log(f"{VERSION} {status} {message}")
     else:
         print(message)
     return int(options.install and status == "PAUSED")
@@ -946,7 +1621,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--upgrade-task",
         action="store_true",
-        help="Upgrade the stock v1, v2 or v2.1 worker.",
+        help="Upgrade a stock v1, v2, v2.1 or v2.2 worker.",
     )
     mode.add_argument(
         "--restore-task", action="store_true", help="Restore the pre-upgrade worker."

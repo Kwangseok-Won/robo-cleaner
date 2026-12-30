@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+from functools import partial
 
 import mujoco as mj
 import numpy as np
@@ -98,6 +99,7 @@ def test_a_waiting_arm_stays_below_its_target(bins):
         mj.mj_step(model, data, nstep=round(1 / model.opt.timestep))
         error = data.ctrl[1] - data.qpos[1]
         gaps.append(abs(np.rad2deg(error)))
+        mj.mj_kinematics(model, data)  # a step ends with new angles and old places
         assert data.site("gripperframe").xpos[2] < asked
     # docs/drive.md: the shoulder needs 0.3552 N m there.
     kp, _, _ = law()
@@ -154,9 +156,38 @@ def test_the_totals_of_the_guide_fit_its_table():
     assert int(ends) == int(boxes) * len(table)
 
 
+def test_the_guide_names_the_stages_that_are_too_fast_for_a_real_servo():
+    """The curve needs 6 d / t^2 at its ends, and two equal halves need 4 d / t^2."""
+    (text,) = [line for line in GUIDE.splitlines() if "[권하는 가속도 설정 50]" in line]
+    limit = float(re.search(r"([\d.]+)rad/s\u00b2", text)[1])
+    named = [set(re.findall(r"`(\w+)`", sentence)) for sentence in text.split(". ")]
+    fast, halves, longer = filter(None, named)
+    needs = {name: row[-1] for name, row in stage_table().items()}
+    assert fast == {name for name, most in needs.items() if most > limit}
+    assert longer == {name for name, most in needs.items() if most * 4 / 6 > limit}
+    assert halves == fast - longer
+
+
+def tries():
+    """Empty grasps, photographs, plans and the end, from the small table."""
+    rows = re.findall(
+        r"^\| (\d)번 \| (\d)장 \| (\d)번 \| (\S+) \|$", GUIDE, re.MULTILINE
+    )
+    return [(*map(int, numbers), end) for *numbers, end in rows]
+
+
+def test_the_guide_tells_every_number_of_empty_grasps():
+    most = load_config()["decision"]["attempts_per_object"]
+    assert [(misses, end) for misses, _, _, end in tries()] == [
+        (misses, "놓음" if misses < most else "멈춤") for misses in range(most + 1)
+    ]
+
+
 @needs_camera
-@pytest.mark.parametrize("misses", [0, 1, 2])
-def test_photographs_and_plans_of_every_try(bins, monkeypatch, misses):
+@pytest.mark.parametrize(("misses", "shots", "paths", "end"), tries())
+def test_photographs_and_plans_of_every_try(
+    bins, monkeypatch, misses, shots, paths, end
+):
     """The first photograph chooses the bin. The next ones only look at it again."""
     photos, plans = [], []
     look, think = mj.Renderer.update_scene, bins.plan
@@ -182,14 +213,14 @@ def test_photographs_and_plans_of_every_try(bins, monkeypatch, misses):
 
     monkeypatch.setattr(mj.Renderer, "update_scene", watched_look)
     monkeypatch.setattr(bins, "plan", watched_plan)
-    if misses < 2:
+    if end == "놓음":
         _, _, result = bins.run(tower=True, occupied=(6,), change_moves=miss)
         assert result["target"] == 8
     else:
         with pytest.raises(bins.MotionError, match="empty_grasp"):
             bins.run(tower=True, occupied=(6,), change_moves=miss)
-    assert len(photos) == 1 + misses
-    assert [wanted for _, wanted, *_ in plans] == [None, 8][: 1 + misses]
+    assert len(photos) == shots
+    assert [wanted for _, wanted, *_ in plans] == [None, *[8] * (paths - 1)]
     standby = scene(bins).key("standby").ctrl
     for camera, target, angle, speed in photos:
         assert camera == "top"
@@ -199,43 +230,97 @@ def test_photographs_and_plans_of_every_try(bins, monkeypatch, misses):
         assert speed < 0.05
 
 
-def test_only_two_files_write_targets():
-    """Nobody else sends a command to the servos."""
-    found = set()
-
-    def is_command(node):
-        while isinstance(node, ast.Subscript):
-            node = node.value
-        return isinstance(node, ast.Attribute) and node.attr == "ctrl"
-
-    def writes(node):
-        if isinstance(getattr(node, "ctx", None), ast.Store):
-            return is_command(node)
-        if isinstance(node, ast.Assign):
-            # A second name for the array or a slice of it writes as well. One number
-            # of it is a copy.
-            value = node.value
-            one = isinstance(value, ast.Subscript) and not isinstance(
-                value.slice, ast.Slice
-            )
-            return is_command(value) and not one
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            filled = node.func.attr in ("copyto", "fill", "put")
-            return filled and any(map(is_command, [node.func.value, *node.args[:1]]))
+def is_number(index):
+    """An index that takes one number out of an array, such as 0 or -1."""
+    try:
+        return isinstance(ast.literal_eval(index), int)
+    except ValueError:
         return False
 
-    def search(node, path, names):
+
+def writers(tree):
+    """The functions of a file in which a target could change.
+
+    Only a copy, one number and a sum are safe ways to read the array. Every other name
+    for it, such as a slice, may share its memory. So may what getattr() finds.
+    """
+    found = set()
+
+    def is_read(node, parent, above):
+        copied = isinstance(parent, ast.Attribute) and parent.attr == "copy"
+        one = isinstance(parent, ast.Subscript) and is_number(parent.slice)
+        return isinstance(node.ctx, ast.Load) and (
+            (copied and isinstance(above, ast.Call))
+            or (one and isinstance(parent.ctx, ast.Load))
+            or isinstance(parent, (ast.BinOp, ast.Compare))
+        )
+
+    def search(node, names, parent=None, above=None):
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             names = [*names, node.name]
-        if writes(node):
-            found.add((path, ".".join(names)))
+        targets = isinstance(node, ast.Attribute) and node.attr == "ctrl"
+        named = isinstance(node, ast.Constant) and node.value == "ctrl"
+        if named or (targets and not is_read(node, parent, above)):
+            found.add(".".join(names))
         for child in ast.iter_child_nodes(node):
-            search(child, path, names)
+            search(child, names, node, parent)
 
-    for folder in ("src", "scripts", "docker"):
-        for path in ROOT.glob(f"{folder}/**/*.py"):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            search(tree, path.relative_to(ROOT).as_posix(), [])
+    search(tree, [])
+    return found
+
+
+@pytest.mark.parametrize(
+    ("line", "writes"),
+    [
+        ("data.ctrl = goal", True),
+        ("data.ctrl[:] = goal", True),
+        ("data.ctrl[0] = 1", True),
+        ("data.ctrl[0] += 1", True),
+        ("data.ctrl += 1", True),
+        ("seen, data.ctrl[0] = 1, 2", True),
+        ("data.actuator('gripper').ctrl = 1", True),
+        ("view = data.ctrl", True),
+        ("view = data.ctrl[:5]", True),
+        ("view = data.ctrl[...]", True),
+        ("view = data.ctrl[None]", True),
+        ("view = data.ctrl[:, None]", True),
+        ("view = data.ctrl[part]", True),
+        ("view = data.ctrl.T", True),
+        ("view = data.ctrl.reshape(2, 3)", True),
+        ("view = np.asarray(data.ctrl)", True),
+        ("view = [data.ctrl]", True),
+        ("(view := data.ctrl)[0] = 1", True),
+        ("np.copyto(data.ctrl, goal)", True),
+        ("np.add(goal, 1, out=data.ctrl)", True),
+        ("data.ctrl.fill(0)", True),
+        ("copy = data.ctrl.copy", True),
+        ("getattr(data, 'ctrl')[:] = goal", True),
+        ("setattr(data, 'ctrl', goal)", True),
+        ("operator.attrgetter('ctrl')(data)[0] = 1", True),
+        ("copy = data.ctrl.copy()", False),
+        ("jaw = data.ctrl[-1]", False),
+        ("error = angle - data.ctrl[-1]", False),
+        ("error = data.ctrl - angle", False),
+        ("near = data.ctrl < 1", False),
+        ("data.xfrc_applied[1, 2] = 0", False),
+    ],
+)
+def test_the_search_for_writers_knows_every_way(line, writes):
+    try:
+        tree = ast.parse(f"def move():\n    {line}")
+    except SyntaxError:  # Python knows no such line
+        pytest.fail(line)
+    assert writers(tree) == ({"move"} if writes else set())
+
+
+def test_only_two_files_write_targets():
+    """Nobody else sends a command to the servos."""
+    found = {
+        (path.relative_to(ROOT).as_posix(), name)
+        for folder in ("src", "scripts", "docker")
+        for path in ROOT.glob(f"{folder}/**/*.py")
+        for name in writers(ast.parse(path.read_text(encoding="utf-8")))
+    }
     assert found == {
         ("scripts/pick_poc.py", "drive_stage"),
         ("scripts/find_blocks.py", "World.start"),
@@ -294,6 +379,11 @@ def test_script_sums_up_every_stage_of_every_episode(bins, capsys):
         ("A servo at its limit in 200 of the 540 steps of a try (median), 150 to 300"),
         "Boxes 2.00 mm from the middle of the bin (median), 6.00 mm at most",
     ]
+    # With two tries the median may lie between two whole numbers.
+    check.report([episode(1, hold=(0.1, 20, n, 1, [0, 0, -0.1])) for n in (0, 1)])
+    printed = capsys.readouterr().out
+    assert "0.5/20" in printed
+    assert "A servo at its limit in 0.5 of the 20 steps of a try (median)" in printed
 
 
 def run_script(folder, *options):
@@ -326,8 +416,9 @@ def test_script_prints_the_law_and_the_stages_of_the_guide(tmp_path):
         "gripper",
     ]
     for words in joints:
-        assert [float(word) for word in words[1:4]] == [kp, kv, limit]
-        assert f"{float(words[4]):.2f}°" in GUIDE  # the error that takes all the torque
+        *numbers, low, high = map(float, words[1:7])
+        assert numbers == [kp, kv, -limit, limit] and low == -high
+        assert f"{high:.2f}°" in GUIDE  # the error that takes all the torque
     assert any(
         line.startswith("Below the target at the end of 12 of 12") for line in lines
     )
@@ -358,6 +449,8 @@ def test_finer_targets_keep_every_servo_below_its_limit(tmp_path):
 
 
 OTHER_TORQUE = "the law does not give the torque of MuJoCo"
+LESS_TORQUE = "gives more torque than its joint takes"
+FEWER_TARGETS = "does not take every target of the planner"
 
 
 def soften(model):
@@ -379,10 +472,15 @@ def add_a_gear(model):
     model.actuator_gear[1, 0] = 2
 
 
-def limit_the_joint(model):
-    """The servo gives more than its joint gets."""
+def limit_the_joint(model, low=-2, high=2):
+    """The servo gives up to 2.94 N m, and its joint gets less."""
     model.jnt_actfrclimited[0] = 1
-    model.jnt_actfrcrange[0] = -1, 1
+    model.jnt_actfrcrange[0] = low, high
+
+
+def soften_and_limit_the_joint(model):
+    soften(model)
+    limit_the_joint(model)
 
 
 def shift_the_zero(model):
@@ -402,9 +500,14 @@ def spoil_a_number(model):
     model.actuator_biasprm[5, 2] = np.nan
 
 
-def clamp_a_target(model):
+def clamp_a_target(model, low=-0.3, high=0.3):
     """MuJoCo cuts the target, and the law of the guide does not know that."""
-    model.actuator_ctrlrange[0] = -0.3, 0.3
+    model.actuator_ctrlrange[0] = low, high
+
+
+def slide_the_jaw(model):
+    """Then the limit is a force in N, and the error a way in m."""
+    model.jnt_type[model.joint("gripper").id] = mj.mjtJoint.mjJNT_SLIDE
 
 
 @needs_camera
@@ -440,7 +543,20 @@ def clamp_a_target(model):
             1008,
             f"shoulder_lift does not turn its joint one to one; {OTHER_TORQUE}",
         ),
-        (limit_the_joint, 1008, OTHER_TORQUE),
+        *(
+            (change, 1008, f"shoulder_pan {LESS_TORQUE}; {OTHER_TORQUE}")
+            for change in (
+                limit_the_joint,
+                partial(limit_the_joint, high=2.94),
+                partial(limit_the_joint, low=-2.94),
+            )
+        ),
+        # The softer servo needs a larger error before its joint cuts the torque.
+        (
+            soften_and_limit_the_joint,
+            1008,
+            f"shoulder_pan {LESS_TORQUE}; {OTHER_TORQUE}",
+        ),
         (
             shift_the_zero,
             1008,
@@ -449,7 +565,23 @@ def clamp_a_target(model):
         (take_the_stiffness, 1008, "shoulder_lift is no PD position servo"),
         (take_the_damping, 1008, "shoulder_lift is no PD position servo"),
         (spoil_a_number, 1008, f"gripper is no PD position servo; {OTHER_TORQUE}"),
-        (clamp_a_target, 1007, f"{OTHER_TORQUE}; seed 1007: Not a vertical lift"),
+        (slide_the_jaw, 1008, "gripper does not turn its joint one to one"),
+        (
+            clamp_a_target,
+            1007,
+            (
+                f"shoulder_pan {FEWER_TARGETS}; {OTHER_TORQUE};"
+                " seed 1007: Not a vertical lift"
+            ),
+        ),
+        # Where the arm stays, no target shows that a range is too narrow.
+        *(
+            (change, 1008, f"shoulder_pan {FEWER_TARGETS}")
+            for change in (
+                partial(clamp_a_target, high=9),
+                partial(clamp_a_target, low=-9),
+            )
+        ),
     ],
 )
 def test_script_fails_for_another_control(
@@ -475,6 +607,12 @@ def without_limit(model):
     model.actuator_forcelimited[0] = 0
 
 
+def without_range(model):
+    """The numbers may still be there. MuJoCo does not use them then."""
+    model.actuator_ctrllimited[0] = 0
+    model.actuator_ctrlrange[0] = 0
+
+
 def weaken_one_direction(model):
     model.actuator_forcerange[0, 0] = -1
 
@@ -488,9 +626,15 @@ def only_say_where_compensation_counts(model):
 @pytest.mark.parametrize(
     ("change", "first"),
     [
-        (without_limit, ["inf", "inf"]),
-        (weaken_one_direction, ["1.00", "0.057"]),
-        (only_say_where_compensation_counts, ["2.94", "0.169"]),
+        (without_limit, ["-inf", "inf", "-inf", "inf"]),
+        (without_range, ["-2.94", "2.94", "-0.169", "0.169"]),
+        (weaken_one_direction, ["-1.00", "2.94", "-0.057", "0.169"]),
+        (
+            # The servo never gives that much, so nothing changes.
+            partial(limit_the_joint, low=-2.94, high=5),
+            ["-2.94", "2.94", "-0.169", "0.169"],
+        ),
+        (only_say_where_compensation_counts, ["-2.94", "2.94", "-0.169", "0.169"]),
     ],
 )
 def test_script_passes_what_is_still_pd(bins, monkeypatch, capsys, change, first):
@@ -508,7 +652,8 @@ def test_script_passes_what_is_still_pd(bins, monkeypatch, capsys, change, first
     assert check_control.main() == 0
     printed = capsys.readouterr().out.splitlines()
     joints = [line.split() for line in printed if line.endswith(" no             no")]
-    assert [words[3:5] for words in joints] == [first, *[["2.94", "0.169"]] * 5]
+    others = [["-2.94", "2.94", "-0.169", "0.169"]] * 5
+    assert [words[3:7] for words in joints] == [first, *others]
 
 
 @needs_camera
@@ -547,6 +692,15 @@ def test_script_fails_for_an_error_without_words_and_for_a_farther_bin(
     assert check_control.main() == 1
     farther = "FAIL seed 1007: not the nearest empty bin"
     assert capsys.readouterr().out.splitlines()[-1] == farther
+    # The first try chose bin 6. A second one must not end anywhere else.
+    trial = bins.trial
+    monkeypatch.setattr(
+        bins, "trial", lambda *task, **more: trial(*task, **more) | {"target": 8}
+    )
+    monkeypatch.setattr(check_control, "asked", lambda layout: [6, 8])
+    assert check_control.main() == 1
+    other = "FAIL seed 1007: bin 6 was chosen, not 8"
+    assert capsys.readouterr().out.splitlines()[-1] == other
     monkeypatch.setattr(bins, "trial", stumble)
     assert check_control.main() == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL seed 1007: MotionError"
