@@ -1,12 +1,15 @@
 """A recorded episode as one page: scripts/draw_episode.py, seen in a browser."""
 
+import base64
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tomllib
+from compression import zstd
 
 import cv2
 import mujoco as mj
@@ -67,8 +70,10 @@ def test_an_episode_without_poses_is_told(draw, tmp_path):
     done = draw()
     assert (done.returncode, done.stdout) == (2, "")
     assert "no poses in results" in done.stderr and "--record" in done.stderr
-    stopped = tmp_path / "results/runs/stopped"
-    stopped.mkdir(parents=True)
+    stopped, other = (tmp_path / "results/runs" / name for name in ("stopped", "other"))
+    for folder in (stopped, other):
+        folder.mkdir(parents=True)
+    (other / "frames.jsonl").touch()  # nobody asked for this one
     done = draw(stopped)
     assert (done.returncode, done.stdout) == (2, "")
     assert "stopped. Record a run with --record" in done.stderr
@@ -94,6 +99,25 @@ def project(points, width, height):
     focal = height / 2 / np.tan(np.deg2rad(angle) / 2)
     pixels = [width / 2 + focal * x / z, height / 2 + focal * y / z]
     return np.column_stack(pixels) - 0.5
+
+
+def film(path):
+    """When the page has a pose, and what stands above the arm from when on.
+
+    viser keeps all messages with their times in the page, as MessagePack.
+    """
+    page = path.read_text(encoding="utf-8")
+    (packed,) = re.findall(r'__VISER_EMBED_DATA__="([^"]+)"', page)
+    messages = zstd.decompress(base64.b64decode(packed)[8:])  # behind their length
+    at = rb"\x92\xcb(.{8})[\x80-\x8f]\xa4name"
+    words = rb"\xa6/stage\xa7updates\x81\xa4text[\xa0-\xbf](.*?)\xa5owner"
+
+    def seconds(number):
+        return round(struct.unpack(">d", number)[0], 6)
+
+    times = {seconds(number) for number in re.findall(at, messages, re.DOTALL)}
+    told = re.findall(at + words, messages, re.DOTALL)
+    return sorted(times), [(seconds(number), text.decode()) for number, text in told]
 
 
 class Shown:
@@ -154,6 +178,19 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith(f"results/runs/{folder.name}/episode.html (")
 
+    # One pose for every 20 ms and the last one. Each has the name of its stage.
+    frames = list(map(json.loads, poses))
+    kept, begun = [*frames[:-1:4], frames[-1]], {}
+    for frame in kept:
+        begun.setdefault(frame["stage"], frame["t"])
+    *before, (stage, at) = begun.items()
+    times, told = film(folder / "episode.html")
+    assert times == [frame["t"] for frame in kept]
+    assert told == [
+        *((start, name) for name, start in before),
+        (at, f"{stage}: {result['reason']}"),
+    ]
+
     shown = Shown(page, folder / "episode.html")
     assert page.title() == f"201 failure: {result['reason']}"
     # The last pose stays for two seconds, or nobody would see it.
@@ -194,12 +231,14 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
 
     # The points where the jaws touch the box, on request. And a reason is no HTML.
     summary = folder / "summary.json"
-    told = json.loads(summary.read_text(encoding="utf-8")) | {"reason": "a <b> & c"}
+    told = json.loads(summary.read_text(encoding="utf-8")) | {
+        "reason": "a</title>&amp;"
+    }
     summary.write_text(json.dumps(told), encoding="utf-8")
     done = draw(folder, "--contacts", "--out", "contacts.html")
     assert done.stdout.startswith("contacts.html ("), done.stderr
     dotted = Shown(page, tmp_path / "contacts.html")
-    assert page.title() == "201 failure: a <b> & c"
+    assert page.title() == "201 failure: a</title>&amp;"
     changed = np.abs(dotted.at(seconds) - picture.astype(int))
     touched = [
         contact.pos.copy()
