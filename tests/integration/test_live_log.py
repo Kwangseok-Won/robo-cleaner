@@ -136,16 +136,22 @@ class Robot:
 
     def __init__(self, program, errors):
         self.program, self.errors = program, errors
+        self.late = threading.Event()
 
     @contextmanager
-    def minute(self):
+    def minute(self, seconds=60):
         """It has no more time than that, also when it has closed its output before."""
-        late = threading.Timer(60, self.program.kill)
-        late.start()
+
+        def stop():
+            self.late.set()
+            self.program.kill()
+
+        timer = threading.Timer(seconds, stop)
+        timer.start()
         try:
             yield
         finally:
-            late.cancel()
+            timer.cancel()
 
     def carries(self):
         """When it begins to carry the box, in seconds of the simulation."""
@@ -164,8 +170,9 @@ class Robot:
         with self.minute():
             printed = self.program.stdout.read()
             code = self.program.wait()
-        # Python ends with 1 after an error, as the robot does when it stops.
-        broken = code < 0 or "Traceback" in self.complaints()
+        # The robot ends with 1 when it stops. So does Python after an error, and on
+        # Windows a program that was killed because it took too long.
+        broken = code < 0 or self.late.is_set() or "Traceback" in self.complaints()
         if broken or printed.count("\n") != 1:
             self.fails(printed)
         return code, json.loads(printed)
@@ -177,6 +184,7 @@ class Robot:
     def fails(self, printed):
         code = self.program.wait()
         why = f"The robot ended with {code} and printed {printed!r}."
+        why += " It had taken too long." * self.late.is_set()
         pytest.fail(f"{why}\n{self.complaints()}")
 
 
@@ -316,5 +324,6 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     (decided,) = raised(ROOT / "scripts/bin_motion.py", "No empty bin")
     code = place.locator("a:has(code)")
     expect(code).to_have_text(f"scripts/bin_motion.py:{decided}")
-    line = rf"/blob/[0-9a-f]{{40}}/scripts/bin_motion\.py#L{decided}$"
+    ours = r"https://github\.com/Kwangseok-Won/robo-cleaner/blob/[0-9a-f]{40}/"
+    line = rf"^{ours}scripts/bin_motion\.py#L{decided}$"
     expect(code).to_have_attribute("href", re.compile(line))
