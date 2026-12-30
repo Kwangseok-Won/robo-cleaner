@@ -252,7 +252,13 @@ def episode(seed, place):
     """One episode with the runner of v1.0, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
     goals = asked(layout)  # by the true positions. None of them means stop
-    servos = None
+    servos, step, judging = None, mj.mj_step, False
+
+    def watched_step(*args, **options):
+        """No step of the runner may escape the watching below."""
+        if not judging:
+            raise bins.MotionError("The arm moved while the judge did not watch")
+        step(*args, **options)
 
     def arrange(model):
         nonlocal servos
@@ -262,6 +268,7 @@ def episode(seed, place):
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
         """The judge of v1.0. It gets everything as before."""
+        nonlocal judging
         before = driven = None
         drive_stage = bin_motion.drive_stage
 
@@ -302,8 +309,9 @@ def episode(seed, place):
 
         result.bin = target
         begin(moves)
+        judging = True
         with patch.object(bin_motion, "drive_stage", drive):
-            return judge(
+            judged = judge(
                 model,
                 data,
                 moves,
@@ -312,9 +320,18 @@ def episode(seed, place):
                 *task,
                 **options | {"observe": watch, "replan": look_again},
             )
+        judging = False
+        for name, stage in result.tries[-1].items():
+            steps = round(stage.seconds / model.opt.timestep)
+            if stage.steps != steps:
+                raise bins.MotionError(f"{stage.steps} of {steps} steps seen at {name}")
+        return judged
 
     try:
-        with patch.object(bins, "trial", partial(trial, bins.trial)):
+        with (
+            patch.object(mj, "mj_step", watched_step),
+            patch.object(bins, "trial", partial(trial, bins.trial)),
+        ):
             *_, judged = bins.run(tower=True, occupied=layout.occupied, arrange=arrange)
     except bins.StartError as stop:
         if goals or str(stop) != "No empty bin":
