@@ -1927,3 +1927,150 @@ def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
     assert b"PAUSED" in scheduled(local)
     assert note.read_bytes() == b"new\n" and note.stat().st_mode & execute
     assert git(local, "rev-parse", "HEAD") == old
+
+
+def test_markdown_does_not_merge_yaml_as_plain_text(helper, tmp_path):
+    base = b"---\nleft: A\nright: B\n---\n# Post\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "article.md",
+            base,
+            base.replace(b"left:", b"title:"),
+            base.replace(b"right:", b"title:"),
+            tmp_path,
+        )
+
+
+def test_repeated_sentence_in_separate_sections(helper, tmp_path):
+    base = "# A\n대기\n\n# B\n대기\n".encode()
+    mine = base.replace("대기".encode(), "완료".encode(), 1)
+    other = "# A\n대기\n\n# B\n취소\n".encode()
+    merged = helper["combine"]("article.md", base, mine, other, tmp_path)
+    assert merged == "# A\n완료\n\n# B\n취소\n".encode()
+
+
+def test_rollback_respects_core_eol_change_after_checkout(editable_files, monkeypatch):
+    local, upstream = editable_files
+    git(local, "config", "core.autocrlf", "false")
+    git(local, "config", "core.eol", "crlf")
+    rules = upstream / ".gitattributes"
+    rules.write_bytes(rules.read_bytes() + b"\n*.txt text !eol\n")
+    git(upstream, "commit", "-qam", "Use core.eol for text files")
+    git(local, "pull", "-q", "--ff-only")
+    name = "docs/a.txt"
+    (upstream / "docs").mkdir()
+    (upstream / name).write_bytes(b"A\n")
+    git(upstream, "add", name)
+    git(upstream, "commit", "-qm", "Add document")
+    path = local / name
+
+    def checkout_bytes():
+        return subprocess.check_output(
+            ["git", "cat-file", "--filters", f"--path={name}", f"origin/main:{name}"],
+            cwd=local,
+        )
+
+    def interrupted(new):
+        path.parent.mkdir()
+        path.write_bytes(checkout_bytes())
+        assert path.read_bytes() == b"A\r\n"
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    # Only Git configuration changed. The editor's LF save now looks like Git output.
+    git(local, "config", "core.eol", "lf")
+    path.write_bytes(b"A\n")
+    assert checkout_bytes() == path.read_bytes()
+    assert b"PAUSED" in scheduled(local)
+    assert path.is_file() and path.read_bytes() == b"A\n"
+    assert (local / ".git/robo-cleaner-pending.json").is_file()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_merge_terminated_by_signal_rolls_back_complete_files(
+    clones, monkeypatch, partial
+):
+    import signal
+
+    local, upstream = clones
+    monkeypatch.chdir(local)
+    module = runpy.run_path(HELPER)
+    original_git = module["git"]
+    old = git(local, "rev-parse", "HEAD")
+    note, incoming = local / "note.md", local / "incoming"
+    pending = local / ".git/robo-cleaner-pending.json"
+    started = []
+
+    def terminate_merge(*args, **kwargs):
+        if args[0] != "merge":
+            return original_git(*args, **kwargs)
+        # Simulate a signal after checkout, before index commit.
+        started.append(args[-1])
+        note.write_bytes(b"new\n")
+        incoming.write_bytes(b"inc" if partial else b"incoming\n")
+        raise subprocess.CalledProcessError(-signal.SIGTERM, args)
+
+    monkeypatch.setitem(module["run"].__globals__, "git", terminate_merge)
+    module["run"](module["argparse"].Namespace(install=False, scheduled=True))
+    assert started == [git(upstream, "rev-parse", "HEAD").decode()]
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+    assert note.read_bytes() == b"old\n"
+    if partial:
+        assert pending.is_file() and incoming.read_bytes() == b"inc"
+        incoming.unlink()  # The user has dealt with the incomplete file.
+        assert b"Recovered" in scheduled(local)
+    assert not pending.exists() and not incoming.exists()
+    assert b"Fast-forwarded" in scheduled(local)
+    assert note.read_bytes() == b"new\n" and incoming.read_bytes() == b"incoming\n"
+
+
+def test_unsigned_merge_refusals_do_not_accumulate_backups(clones):
+    local, upstream = clones
+    old = git(local, "rev-parse", "HEAD")
+    target = git(upstream, "rev-parse", "HEAD")
+    backups = local / ".git/robo-cleaner-backups"
+    git(local, "config", "merge.verifySignatures", "true")
+    for attempt in range(3):
+        assert b"PAUSED" in scheduled(local)
+        assert git(local, "rev-parse", "HEAD") == old
+        assert git(local, "rev-parse", "origin/main") == target
+        assert not git(local, "status", "--porcelain")
+        assert git(local, "config", "merge.verifySignatures") == b"true"
+        count = sum(path.is_dir() for path in backups.glob("*"))
+        if attempt == 0:
+            first = count
+        else:
+            assert count <= first
+    # Restore the disposable clone's original policy and verify the next update.
+    git(local, "config", "--unset", "merge.verifySignatures")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == target
+
+
+def test_named_unset_filter_pauses_before_overlapping_edit(editable_files):
+    local, upstream = editable_files
+    # Both "-filter" and "filter=unset" are reported as "unset" by check-attr.
+    with (upstream / ".gitattributes").open("ab") as attrs:
+        attrs.write(b"\nguide.md filter=unset\n")
+    git(upstream, "commit", "-qam", "Set guide checkout filter")
+    git(local, "pull", "--ff-only")
+    git(local, "config", "--local", "filter.unset.smudge", "sed s/Content/Filtered/")
+    assert git(local, "check-attr", "filter", "--", "guide.md").endswith(b": unset")
+    assert b"Filtered" in git(
+        local, "cat-file", "--filters", "--path=guide.md", "HEAD:guide.md"
+    )
+
+    old = git(local, "rev-parse", "HEAD")
+    guide = local / "guide.md"
+    mine = b"# Local\n\nContent\n\nOld footer\n"
+    guide.write_bytes(mine)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Update footer")
+
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == mine
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+    assert not (local / ".git/robo-cleaner-pending.json").exists()

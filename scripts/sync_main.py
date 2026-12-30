@@ -511,6 +511,16 @@ def fence_after(fence, line):
     return opening[0] if opening else None
 
 
+def front_matter_end(lines):
+    if lines and lines[0].rstrip() in (b"---", b"+++"):
+        delim = lines[0].rstrip()
+        for i, line in enumerate(lines[1:], 1):
+            if line.rstrip() == delim or (delim == b"---" and line.rstrip() == b"..."):
+                return i + 1
+        return len(lines)
+    return 0
+
+
 def replace_bullet(old, local, remote):
     """Resolve one edited AGENTS.md item only if it is still unambiguous."""
     before, mine, after = (data.split(b"\n") for data in (old, local, remote))
@@ -529,6 +539,7 @@ def replace_bullet(old, local, remote):
     )
 
     def section(lines, position):
+        check(position >= front_matter_end(lines), "List inside front matter.")
         heading = None
         fence = None
         for line in lines[:position]:
@@ -594,10 +605,12 @@ def merge_markdown(old, local, remote):
     original = Counter(before)
     result = []
     fence = None
-    for a, b, c in zip(before, left, right, strict=True):
+    body = front_matter_end(before)
+    for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
         if a != b or a != c:
             check(
-                not fence
+                i >= body
+                and not fence
                 and original[a] == 1
                 and all(plain_text(line) for line in (a, b, c))
                 and (a in (b, c) or b == c)
@@ -617,7 +630,20 @@ def check_markdown(old, local, remote, result):
         return Counter(line for line in data.split(b"\n") if line.strip())
 
     base, left, right, merged = map(counts, (old, local, remote, result))
-    check(left & right <= merged, "Shared Markdown lines disappeared.")
+    missing = (left & right) - merged
+    if missing:
+        # Both sides can retain a different copy of a repeated sentence.
+        # Accept only a complete, position-by-position three-way match.
+        rows = [data.splitlines() for data in (old, local, remote, result)]
+        check(
+            all(base[line] > 1 for line in missing)
+            and len({len(lines) for lines in rows}) == 1
+            and all(
+                (a == b and d == c) or (a == c and d == b) or b == c == d
+                for a, b, c, d in zip(*rows, strict=True)
+            ),
+            "Shared Markdown lines disappeared.",
+        )
     for line in base:
         if not left[line] or not right[line]:
             check(not merged[line], "Removed Markdown line reappeared.")
@@ -696,7 +722,15 @@ def combine(name, base, mine, other, scratch):
 
 
 def no_conversion(values):
-    return len(values) == 2 and all(v in (b"unspecified", b"unset") for v in values)
+    if len(values) != 2 or not all(v in (b"unspecified", b"unset") for v in values):
+        return False
+    # check-attr prints the same word for a disabled attribute and a
+    # driver literally named "unset" (similarly for "unspecified").
+    prefix = b"filter." + values[0] + b"."
+    return not any(
+        key.startswith(prefix)
+        for key in git("config", "--null", "--name-only", "--list").split(b"\0")
+    )
 
 
 def prepare(old, new, overlap):
@@ -789,6 +823,28 @@ def swap(path, expected, proposed, archive):
             move(archive, path)
 
 
+def checkout_config():
+    """Record conversion settings without putting config values in the backup."""
+    try:
+        values = git(
+            "config",
+            "--null",
+            "--get-regexp",
+            r"^(core\.(autocrlf|eol|filemode|safecrlf|attributesfile|checkroundtripencoding|ignorecase)|filter\..*)$",
+        )
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 1:
+            raise
+        values = b""
+    digest = hashlib.sha256(values)
+    info = Path(".git/info/attributes")
+    if os.path.lexists(info):
+        check(ordinary(info), "Check local attributes.")
+        with info.open("rb") as fp:
+            digest.update(hashlib.file_digest(fp, "sha256").digest())
+    return digest.hexdigest()
+
+
 def snapshot(old, new, edits):
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
@@ -806,7 +862,13 @@ def snapshot(old, new, edits):
             new_file(slot / field, content)
             hashes[field] = hashlib.sha256(content).hexdigest()
         records.append({"path": name, "hashes": hashes})
-    manifest = {"batch": batch, "old": old, "new": new, "files": records}
+    manifest = {
+        "batch": batch,
+        "old": old,
+        "new": new,
+        "files": records,
+        "checkout": checkout_config(),
+    }
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
     check(not os.path.lexists(JOURNAL), "Pending sync already exists.")
@@ -1144,6 +1206,10 @@ def recover():
         "Unexpected revision.",
     )
     check(rev("HEAD") in (old, new), "Checkout changed.")
+    check(
+        manifest.get("checkout") == checkout_config(),
+        "Checkout settings changed. Check Git attributes and line endings.",
+    )
     marker = root / "merge-started"
     started = os.path.lexists(marker)
     if not started:
@@ -1211,7 +1277,24 @@ def recover():
             )
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
-    move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
+    completed = root / ("applied.json" if arrived else "restored.json")
+    move(JOURNAL, completed)
+    if attempted and not started and not arrived and not manifest["files"]:
+        # Git refused before any file changed. Only discard this attempt's
+        # verified bookkeeping. Never recurse into a backup directory.
+        empty = {
+            index: raw,
+            completed: raw,
+            phase: head.encode(),
+            marker: hashlib.sha256(raw).digest(),
+        }
+        if set(root.iterdir()) == empty.keys() and all(
+            ordinary(path) and path.read_bytes() == expected
+            for path, expected in empty.items()
+        ):
+            for path in empty:
+                path.unlink()
+            root.rmdir()
     return batch
 
 
@@ -1245,8 +1328,9 @@ def advance(old, new, overlap, scheduled):
             )
         try:
             fast_forward(new)
-        except subprocess.CalledProcessError:
-            if root is not None:
+        except subprocess.CalledProcessError as exc:
+            # A negative return code denotes interruption by a signal.
+            if root is not None and exc.returncode > 0:
                 (root / "merge-started").rename(root / "merge-failed")
             raise
     finally:
