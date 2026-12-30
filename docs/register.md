@@ -71,6 +71,9 @@
 
 기능 분해서와 개념 설계서의 머리말은 스테이지와 설계 번호(03 Design ①, 03 Design ②)로 시작합니다(5일차 교안 13쪽, 5일차 교안 17쪽).
 
+![기능 분해서 예시](../static/day5-page13.png)
+![개념 설계서 예시](../static/day5-page17.png)
+
 ## 배포 묶음
 
 v1.0을 넘겨줄 때 함께 주는 것입니다(15일차 교안 6쪽).
@@ -111,3 +114,10 @@ v1.0을 넘겨줄 때 함께 주는 것입니다(15일차 교안 6쪽).
 ## Repository
 
 https://github.com/Kwangseok-Won/robo-cleaner
+
+## 교안 이미지
+
+![5일차 교안 10쪽](../static/day5-page10.png)
+![5일차 교안 8쪽](../static/day5-page8.png)
+![9일차 교안 10쪽](../static/day9-page10.png)
+![10일차 교안 18쪽](../static/day10-page18.png)
