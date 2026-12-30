@@ -507,6 +507,17 @@ def replace_bullet(old, local, remote):
     return b"\n".join(after)
 
 
+def check_length(data):
+    lines = data.count(b"\n") + int(bool(data) and not data.endswith(b"\n"))
+    check(lines <= 50_000, "Too many Markdown lines.")
+
+
+def plain_text(line):
+    # Only plain prose can cross a conflict boundary. A fence, heading,
+    # list marker or indentation can change the surrounding structure.
+    return line.decode("utf-8")[:1].isalpha()
+
+
 def merge_markdown(old, local, remote):
     """Combine unambiguous adjacent edits only, never guess by word similarity."""
     before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
@@ -518,9 +529,7 @@ def merge_markdown(old, local, remote):
             return remote
         check(
             left[0].startswith(b"# ")
-            # A section, list, fence or setext heading can change the meaning
-            # of text appended after it. Only combine plain independent lines.
-            and all(line.decode("utf-8")[:1].isalnum() for line in left[1:] + right[1:])
+            and all(plain_text(line) for line in left[1:] + right[1:])
             and remote.endswith(b"\n")
             and not set(left[1:]).intersection(right[1:]),
             "Ambiguous added paragraphs.",
@@ -533,7 +542,7 @@ def merge_markdown(old, local, remote):
         if a != b or a != c:
             check(
                 original[a] == 1
-                and a.strip()
+                and all(plain_text(line) for line in (a, b, c))
                 and (a in (b, c) or b == c)
                 and all(line == a or line not in original for line in (b, c)),
                 "Ambiguous or competing Markdown edits.",
@@ -580,10 +589,8 @@ def combine(name, base, mine, other, scratch):
         mark = BOM if (their if own == was else own) else b""
         old, local, remote = (data.removeprefix(BOM) for data in texts)
     if markdown:
-        check(
-            max(x.count(b"\n") for x in (old, local, remote)) <= 50_000,
-            "Too many Markdown lines.",
-        )
+        for data in (old, local, remote):
+            check_length(data)
     if local == remote or remote == old:
         result = local
     elif local == old:
@@ -611,6 +618,8 @@ def combine(name, base, mine, other, scratch):
                 result = merge_markdown(old, local, remote)
         if markdown:
             check_markdown(old, local, remote, result)
+    if markdown:
+        check_length(result)
     if settings:
         validate_fields(
             *map(json_settings, (old, local, remote, result)), settings=True
@@ -757,20 +766,60 @@ def restore_file(slot, record, arrived, head, started):
             and saved.read_bytes() == verify_backup(slot, hashes, "local"),
             "Original changed.",
         )
-    # A missing file could be a deliberate deletion while the worker was stopped.
-    check(ordinary(path), "Missing or linked file. Review backup.")
-    current = path.read_bytes()
-    if current == desired:
+    # Once seen, a later save must never be mistaken for Git's work,
+    # even if the user subsequently saves an exact copy of the remote file.
+    held = slot / "manual-edit"
+    temp, archive = slot / "replacement", slot / "checkout"
+    if ordinary(path) and path.read_bytes() == desired:
         return
+    check(not os.path.lexists(held), "New edit during sync.")
+    if not ordinary(path):
+        # Only resume a proven interruption between the two moves. In every
+        # other case the missing path may be an intentional deletion.
+        if (
+            not started
+            and not arrived
+            and not os.path.lexists(path)
+            and ordinary(saved)
+            and ordinary(slot / "clean")
+            and (slot / "clean").read_bytes() == expected
+        ):
+            ready()
+            check(rev("HEAD") == head, "Checkout changed during recovery.")
+            move(saved, safe_path(record["path"]))
+            return
+        if (
+            not os.path.lexists(path)
+            and ordinary(archive)
+            and ordinary(temp)
+            and temp.read_bytes() == desired
+            and archive.read_bytes()
+            in (expected, verify_backup(slot, hashes, "incoming"))
+        ):
+            ready()
+            check(rev("HEAD") == head, "Checkout changed during recovery.")
+            move(temp, safe_path(record["path"]))
+            return
+        new_file(held, b"missing")
+        raise PauseError("Missing or linked file. Review backup.")
+    current = path.read_bytes()
     if started and not arrived and current != expected:
         # Git can write an entire incoming file before it updates HEAD.
         expected = verify_backup(slot, hashes, "incoming")
-    check(current == expected and saved.exists(), "New edit during sync.")
-    temp = slot / uuid.uuid4().hex
-    new_file(temp, desired)
+    if current != expected or not saved.exists():
+        new_file(held, b"changed")
+        raise PauseError("New edit during sync.")
+    check_replaceable(path, record["path"])
+    if not os.path.lexists(temp):
+        publish(temp, desired)
+    check(ordinary(temp) and temp.read_bytes() == desired, "Check saved replacement.")
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
-    swap(path, expected, temp, slot / ("checkout-" + uuid.uuid4().hex))
+    try:
+        swap(path, expected, temp, archive)
+    except PauseError:
+        new_file(held, b"concurrent")
+        raise
     check(path.read_bytes() == desired, "Check the saved original.")
 
 
@@ -792,7 +841,7 @@ def checkout_digest(commit, name, base=None):
     entry = git("ls-tree", "-z", commit, "--", name)
     attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
     check(
-        entry.startswith(b"100644 blob ")
+        entry.startswith((b"100644 blob ", b"100755 blob "))
         and attrs.split(b"\0")[2::3] == [b"unspecified"] * 2,
         f"Check interrupted checkout of {name}.",
     )
@@ -807,15 +856,27 @@ def checkout_digest(commit, name, base=None):
         if base is not None:
             if not os.path.lexists(base):
                 stream.seek(0)
-                with base.open("xb") as saved:
-                    shutil.copyfileobj(stream, saved)
-                    saved.flush()
-                    os.fsync(saved.fileno())
+                # Partial writes must not look like a completed base on retry.
+                with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
+                    staged = Path(tmp) / "copy"
+                    with staged.open("xb") as saved:
+                        shutil.copyfileobj(stream, saved)
+                        saved.flush()
+                        os.fsync(saved.fileno())
+                    if os.name != "nt" and entry.startswith(b"100755 "):
+                        staged.chmod(staged.stat().st_mode | 0o111)
+                    check(matches(staged, digest), f"Check copy of {name}.")
+                    move(staged, base)
             check(matches(base, digest), f"Check saved base of {name}.")
+            if os.name != "nt":
+                check(
+                    bool(base.stat().st_mode & 0o100) == entry.startswith(b"100755 "),
+                    f"Check saved mode of {name}.",
+                )
         return digest
 
 
-def undo_path(old, new, name, slot, added, deleted):
+def undo_path(old, new, name, slot, added, deleted, clean, attributes):
     """Resume a single rollback, including a stop between its two moves."""
     path = safe_path(name)
     record, archive, base = slot / "path", slot / "incoming", slot / "base"
@@ -825,17 +886,44 @@ def undo_path(old, new, name, slot, added, deleted):
             "Check checkout backup path.",
         )
     captured = os.path.lexists(archive)
-    if deleted or captured:
-        check(not os.path.lexists(path), f"New edit in {name}.")
-    else:
-        check(ordinary(path), f"Partial checkout or new edit in {name}.")
-        check_replaceable(path, name)
+    held = slot.with_suffix(".hold")
+    reason = f"Partial checkout or new edit in {name}."
+
+    def hold():
+        if not os.path.lexists(held):
+            new_file(held, name.encode())
+
+    # A path cleared by the user no longer needs a rollback. An archive
+    # still has to be checked, even if the worktree path is now absent.
+    if clean and not captured:
+        return
+    check(
+        all(str(parent).casefold() not in attributes for parent in path.parents),
+        f"Attributes changed during checkout of {name}.",
+    )
     if not deleted:
         expected = checkout_digest(new, name)
-        check(
-            matches(archive if captured else path, expected),
-            f"Partial checkout or new edit in {name}.",
-        )
+        if captured and not matches(archive, expected):
+            # The worker could have stopped after capturing a concurrent
+            # save but before validating it. Put that save back without clobbering.
+            hold()
+            if ordinary(archive) and not os.path.lexists(path):
+                ready()
+                check(rev("HEAD") == old, "Checkout changed during recovery.")
+                move(archive, safe_path(name))
+            raise PauseError(reason)
+    if clean:
+        return
+    check(not os.path.lexists(held), reason)
+    if deleted or captured:
+        if os.path.lexists(path):
+            hold()
+            raise PauseError(f"New edit in {name}.")
+    else:
+        if not matches(path, expected):
+            hold()
+            raise PauseError(reason)
+        check_replaceable(path, name)
     if not slot.exists():
         slot.mkdir()
         new_file(record, name.encode())
@@ -847,7 +935,9 @@ def undo_path(old, new, name, slot, added, deleted):
     if not deleted and not captured:
         try:
             capture(path, expected, archive)
-        except BaseException:
+        except BaseException as exc:
+            if isinstance(exc, PauseError):
+                hold()
             # A lock may appear after the initial check. Only remove our
             # verified scratch copy when the worktree file was never moved.
             if not added and not os.path.lexists(archive) and matches(base, previous):
@@ -870,14 +960,22 @@ def undo_checkout(old, new, root, edited):
     added = names(*CHANGED, "--diff-filter=A", old, new, "--")
     deleted = names(*CHANGED, "--diff-filter=D", old, new, "--")
     dirty = names(*CHANGED, "--")
-    attributes_changed = any(
-        Path(p).name.casefold() == ".gitattributes" for p in changed | dirty
-    )
+    attributes = {
+        str(Path(p).parent).casefold()
+        for p in changed | dirty
+        if Path(p).name.casefold() == ".gitattributes"
+    }
     # Freeze the candidate set. A later save to a previously clean path is
     # never part of this checkout, even if it matches the remote byte for byte.
     plan = root / "checkout-paths.json"
     if not os.path.lexists(plan):
-        present = {name for name in added if os.path.lexists(safe_path(name))}
+        present = set()
+        for name in added:
+            try:
+                if os.path.lexists(safe_path(name)):
+                    present.add(name)
+            except PauseError, OSError:
+                present.add(name)
         candidates = sorted((present | (dirty & changed)) - edited)
         new_file(plan, json.dumps(candidates).encode())
     check(ordinary(plan), "Missing checkout recovery plan.")
@@ -886,31 +984,36 @@ def undo_checkout(old, new, root, edited):
         isinstance(candidates, list) and set(candidates) <= changed - edited,
         "Check checkout recovery plan.",
     )
+    failures = []
     for name in candidates:
-        token = hashlib.sha256((old + new + name).encode()).hexdigest()
-        done = root / ("restored-" + token)
-        if os.path.lexists(done):
-            check(
-                ordinary(done) and done.read_bytes() == name.encode(),
-                "Check recovery marker.",
+        try:
+            token = hashlib.sha256((old + new + name).encode()).hexdigest()
+            done = root / ("restored-" + token)
+            if os.path.lexists(done):
+                check(
+                    ordinary(done) and done.read_bytes() == name.encode(),
+                    "Check recovery marker.",
+                )
+                continue
+            path = safe_path(name)
+            clean = not os.path.lexists(path) if name in added else name not in dirty
+            undo_path(
+                old,
+                new,
+                name,
+                root / ("undo-" + token[:16]),
+                name in added,
+                name in deleted,
+                clean,
+                attributes,
             )
-            continue
-        path = safe_path(name)
-        if (name in added and not os.path.lexists(path)) or (
-            name not in added and name not in dirty
-        ):
             new_file(done, name.encode())
-            continue
-        check(not attributes_changed, "Attributes changed during checkout.")
-        undo_path(
-            old,
-            new,
-            name,
-            root / ("undo-" + token[:16]),
-            name in added,
-            name in deleted,
-        )
-        new_file(done, name.encode())
+        except PauseError as exc:
+            failures.append(str(exc))
+        except OSError, subprocess.SubprocessError:
+            failures.append(f"Check interrupted checkout of {name}.")
+    if failures:
+        raise PauseError(" ".join(failures[:3]))
 
 
 def resume_index(old, new, started):
