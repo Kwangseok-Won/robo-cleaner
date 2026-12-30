@@ -10,7 +10,8 @@ const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf
 // The commits of the evaluations with different settings, oldest first. docs/fixes.md
 const names = { "0ff44ad": "v0.9", "9e3e8f7": "D-01", "815e1b9": "D-06, D-02", "75519c0": "D-03, v1.0", "2d62c28": "v1.0에 오차를 넣음", now: "지금의 설정" };
 const ids = Object.keys(names);
-const commit = (id) => (id === "now" ? "HEAD" : id);
+// The present settings of these tests are those of an old commit, so a later change of the file breaks none of them.
+const commit = (id) => (id === "now" ? "cf2d726" : id);
 const text = (id) => git("show", `${commit(id)}:${FILE}`);
 
 // Every code in the tables of the evaluations. A sign behind it tells that something was not committed.
@@ -58,6 +59,35 @@ const marks = async (page) => {
   return { before: only(before), after: only(after) };
 };
 
+// The ways in which a bundler writes a text into a script. It takes the shortest one.
+const WRITTEN = [
+  (text) => `\`${text.replace(/[\\`]|\$\{/g, "\\$&")}\``,
+  (text) => JSON.stringify(text),
+  (text) => `'${JSON.stringify(text).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`,
+];
+const real = git("show", `HEAD:${FILE}`);
+function exchange(body, id, words) {
+  const written = WRITTEN.map((write) => write(id === "now" ? real : text(id))).find((one) => body.includes(one));
+  const at = id === "now" ? body.lastIndexOf(written) : body.indexOf(written); // the present ones are the last
+  return body.slice(0, at) + JSON.stringify(words) + body.slice(at + written.length);
+}
+// The page with the settings of a test, with fewer commits, or in a clone with another history.
+async function serve(page, { texts = {}, keep, history } = {}) {
+  await page.unrouteAll();
+  await page.route("**/*.js", async (route) => {
+    if (/diff-|worker/.test(route.request().url())) return route.continue(); // the large editor has none
+    const answer = await route.fetch();
+    let body = await answer.text();
+    if (WRITTEN.some((write) => body.includes(write(real)))) {
+      for (const [id, words] of Object.entries({ now: text("now"), ...texts })) body = exchange(body, id, words);
+      if (keep) {
+        body = body.replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) => at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
+      }
+      if (history) body = body.replace(/=`(?:no repository|shallow clone|whole clone)`/, `=\`${history}\``);
+    }
+    await route.fulfill({ response: answer, body });
+  });
+}
 async function open(page, pair = "") {
   await page.goto("about:blank");
   await page.goto(`/settings.html${pair && `#${pair}`}`);
@@ -70,10 +100,22 @@ const test = base.extend({
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => { if (["error", "warning"].includes(message.type())) problems.push(message.text()); });
     await page.setViewportSize({ width: 1280, height: 1500 });
+    await serve(page);
     await open(page);
     await use(page);
     expect(problems).toEqual([]);
   },
+});
+
+const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
+
+test("the present settings are those of the last commit", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, "0ff44ad/now"); // as it was built
+  await page.getByLabel("같은 부분 접기").uncheck();
+  await expect.poll(async () => (await read(page, "modified")).length).toBeGreaterThan(10);
+  const committed = real.split("\n");
+  for (const { number, text } of await read(page, "modified")) expect(committed[number - 1].startsWith(text), `${number}`).toBe(true); // the last one in sight may be cut
 });
 
 test("it opens with what the fixes changed, and offers every version", async ({ settings }) => {
@@ -115,9 +157,7 @@ test("both sides mark the lines that Git finds, for every pair", async ({ settin
       await choice(settings, "앞 설정").selectOption(before);
       await choice(settings, "뒤 설정").selectOption(after);
       const wanted = difference(before, after);
-      await expect(said(settings)).toHaveText(wanted.places
-        ? `달라진 곳은 ${wanted.places}곳입니다. 앞 설정에만 있는 줄은 ${wanted.before.length}개, 뒤 설정에만 있는 줄은 ${wanted.after.length}개입니다.`
-        : "두 설정이 같습니다.");
+      await expect(said(settings)).toHaveText(wanted.places ? counted(wanted) : "두 설정이 같습니다.");
       await expect.poll(() => marks(settings), `${before} ${after}`).toEqual({ before: wanted.before, after: wanted.after });
       expect(new URL(settings.url()).hash).toBe(`#${before}/${after}`);
       const note = await settings.locator(".note", { hasText: "커밋하지 않은 변경" }).allTextContents();
@@ -155,35 +195,6 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
 });
 
-// Puts other texts into the script. The bundler chooses the quotes, so every string is read as one.
-function exchange(body, texts) {
-  const begins = text("now").split("\n")[0], literals = [];
-  for (let at = body.indexOf(begins); at > 0; at = body.indexOf(begins, at + 1)) {
-    let end = at;
-    while (body[end] !== body[at - 1]) end += body[end] === "\\" ? 2 : 1;
-    literals.push([at - 1, end + 1, new Function(`return ${body.slice(at - 1, end + 1)}`)()]);
-  }
-  for (const [id, words] of Object.entries(texts)) {
-    const [one] = literals.filter(([, , own]) => own === text(id)).slice(id === "now" ? -1 : 0);
-    one.push(JSON.stringify(words));
-  }
-  return literals.reduceRight((rest, [start, end, , words]) => (words === undefined ? rest : rest.slice(0, start) + words + rest.slice(end)), body);
-}
-// Shows another text as the present settings, and other old ones too.
-async function present(page, words, pair, more = {}) {
-  await page.unrouteAll();
-  let changed = 0;
-  await page.route("**/*.js", async (route) => {
-    const answer = await route.fetch(), body = await answer.text();
-    if (!body.includes(text("now").split("\n")[0])) return route.fulfill({ response: answer, body });
-    changed++;
-    return route.fulfill({ response: answer, body: exchange(body, { ...more, now: words }) });
-  });
-  await open(page, pair);
-  expect(changed).toBe(1);
-}
-const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
-
 test("nothing is said about the pair before", async ({ settings }) => {
   await open(settings, "0ff44ad/0ff44ad");
   // What the page says at the very moment of another choice, before the editor has compared the texts.
@@ -198,36 +209,37 @@ test("nothing is said about the pair before", async ({ settings }) => {
   }
 });
 
-test("a line with other spaces is another line, like for Git", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await present(page, text("now").replace("control_period_s", "  control_period_s"), "2d62c28/now");
-  await expect(said(page)).toHaveText(counted(difference("2d62c28", "now"), 1));
+test("a line with other spaces is another line, like for Git", async ({ settings }) => {
+  await serve(settings, { texts: { now: text("now").replace("control_period_s", "  control_period_s") } });
+  await open(settings, "2d62c28/now");
+  await expect(said(settings)).toHaveText(counted(difference("2d62c28", "now"), 1));
 });
 
-test("what the editor leaves out of its lines is told as well", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const mark = (words) => `\ufeff${words}`, same = text("75519c0");
-  await present(page, mark(same), "75519c0/now");
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.");
-  await press(page, "서로 바꾸기");
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 앞 설정에만 있습니다.");
-  await choice(page, "뒤 설정").selectOption("now");
-  await expect(said(page)).toHaveText("두 설정이 같습니다.");
-  await present(page, same.replaceAll("\n", "\r\n"), "75519c0/now");
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF입니다.");
-  await present(page, mark(same.replace("\n", "\r\n")), "75519c0/now"); // only one line of them
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF와 LF입니다.");
-  const [head, ...rest] = same.split("\n"), mixed = [`${head}\r\n${rest.join("\n")}`, `${head}\n${rest.join("\r\n")}`];
-  await present(page, mixed[0], "75519c0/now", { "75519c0": mixed[1] }); // both have both kinds
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 줄바꿈 문자가 서로 다른 줄이 있습니다.");
-  await present(page, same.replace(/\n$/, ""), "75519c0/now"); // Git would call the last line another one
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 앞 설정에만 있습니다.");
-  await press(page, "서로 바꾸기");
-  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 뒤 설정에만 있습니다.");
-  await present(page, "", "75519c0/now"); // an empty file has no end of a line to miss
-  await expect(said(page)).toHaveText(counted({ places: 1, before: same.trimEnd().split("\n"), after: [] }));
-  await present(page, mark(text("now")), "75519c0/now"); // beside other lines
-  await expect(said(page)).toHaveText(`${counted(difference("75519c0", "now"))} 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.`);
+test("what the editor leaves out of its lines is told as well", async ({ settings }) => {
+  const mark = (words) => `\ufeff${words}`, same = text("75519c0"), [head, ...rest] = same.split("\n");
+  const present = async (now, words, more) => {
+    await serve(settings, { texts: { now, ...more } });
+    await open(settings, "75519c0/now");
+    await expect(said(settings)).toHaveText(words);
+  };
+  await present(mark(same), "줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.");
+  await press(settings, "서로 바꾸기");
+  await expect(said(settings)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 앞 설정에만 있습니다.");
+  await choice(settings, "뒤 설정").selectOption("now");
+  await expect(said(settings)).toHaveText("두 설정이 같습니다.");
+  await present(same.replaceAll("\n", "\r\n"), "줄의 내용은 같습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF입니다.");
+  await present(mark(same.replace("\n", "\r\n")), "줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF와 LF입니다.");
+  // Both have both kinds, but in other places.
+  await present(`${head}\r\n${rest.join("\n")}`, "줄의 내용은 같습니다. 줄바꿈 문자가 서로 다른 줄이 있습니다.", { "75519c0": `${head}\n${rest.join("\r\n")}` });
+  // Git would call the last line another one.
+  await present(same.replace(/\n$/, ""), "줄의 내용은 같습니다. 파일 끝의 줄바꿈은 앞 설정에만 있습니다.");
+  await press(settings, "서로 바꾸기");
+  await expect(said(settings)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 뒤 설정에만 있습니다.");
+  // An empty file has no line and misses no end of one.
+  await present("", counted({ places: 1, before: same.trimEnd().split("\n"), after: [] }));
+  await present("", counted({ places: 1, before: [1], after: [] }), { "75519c0": "a = 1" });
+  // Beside other lines.
+  await present(mark(text("now")), `${counted(difference("75519c0", "now"))} 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.`);
 });
 
 test("equal lines are folded, and all of them can be seen", async ({ settings }) => {
@@ -251,7 +263,7 @@ test("the buttons go from place to place", async ({ settings }) => {
   await choice(settings, "앞 설정").selectOption("0ff44ad");
   await choice(settings, "뒤 설정").selectOption("now");
   await settings.getByLabel("같은 부분 접기").uncheck();
-  const starts = git("diff", "-U0", "0ff44ad", "HEAD", "--", FILE).match(/^@@ .*$/gm).map((hunk) => Number(hunk.match(/\+(\d+)/)[1]));
+  const starts = git("diff", "-U0", "0ff44ad", commit("now"), "--", FILE).match(/^@@ .*$/gm).map((hunk) => Number(hunk.match(/\+(\d+)/)[1]));
   expect(starts.length).toBeGreaterThan(2);
   // The marked line that is nearest to the middle of the editor, and the place it belongs to.
   const place = async () => {
@@ -359,45 +371,31 @@ test("the evaluation page leads to the pair of its settings", async ({ page, bro
   await small.close();
 });
 
-test("a clone without the commits of some evaluations says how many", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  let keep, history = "shallow clone";
-  await page.route("**/*.js", async (route) => {
-    const answer = await route.fetch();
-    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) =>
-      at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")))
-      .replace(/=`(?:no repository|shallow clone|whole clone)`/, `=\`${history}\``);
-    await route.fulfill({ response: answer, body });
-  });
-  const note = page.locator(".note", { hasText: "평가 때의 커밋" });
-  const offered = () => choice(page, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
-  keep = () => true;
-  await open(page);
+test("a clone without the commits of some evaluations says how many", async ({ settings }) => {
+  const note = settings.locator(".note", { hasText: "평가 때의 커밋" });
+  const offered = () => choice(settings, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
+  const clone = async (keep, history = "shallow clone") => { await serve(settings, { keep, history }); await open(settings); };
+  await clone(() => true);
   expect(await offered()).toEqual(ids);
   await expect(note).toHaveCount(0);
 
-  keep = (code) => code !== "9e3e8f7";
-  await open(page);
+  await clone((code) => code !== "9e3e8f7");
   expect(await offered()).toEqual(ids.filter((id) => id !== "9e3e8f7"));
   await expect(note).toContainText("평가 때의 커밋 1개가 없어");
 
   // Without the fixes it opens with the present settings on the right, never with the same ones twice.
   for (const few of [["2d62c28"], ["b600e58"], ["0ff44ad", "2d62c28"]]) {
-    keep = (code) => few.includes(code);
-    await open(page);
+    await clone((code) => few.includes(code));
     expect(await offered()).toEqual([...few, "now"]);
-    await expect(choice(page, "앞 설정")).toHaveValue(few[0]);
-    await expect(choice(page, "뒤 설정")).toHaveValue("now");
+    await expect(choice(settings, "앞 설정")).toHaveValue(few[0]);
+    await expect(choice(settings, "뒤 설정")).toHaveValue("now");
   }
 
-  keep = () => false;
-  await open(page);
-  expect(await offered()).toEqual(["now"]);
-  await expect(said(page)).toHaveText("두 설정이 같습니다.");
   // What helps depends on what is here.
-  for (const [found, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch origin", "no repository": "git clone" })) {
-    history = found;
-    await open(page);
+  for (const [history, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch origin", "no repository": "git clone" })) {
+    await clone(() => false, history);
+    expect(await offered()).toEqual(["now"]);
+    await expect(said(settings)).toHaveText("두 설정이 같습니다.");
     await expect(note).toContainText(`평가 때의 커밋 ${codes.length}개가 없어`);
     expect(await note.locator("code").allTextContents()).toEqual([way]);
   }

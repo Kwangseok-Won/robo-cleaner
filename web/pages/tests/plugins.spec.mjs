@@ -25,7 +25,7 @@ const test = base.extend({
     write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
     write("docs/demo/day13/two.csv", `seed,code\n100,${second}+\n`);
     write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
-    await use({ folder, first, second, root: pathToFileURL(`${folder}/`) });
+    await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
 });
@@ -76,6 +76,14 @@ test("pages that were built without Git say so", async ({ page }) => {
     await expect(page.getByRole("combobox")).toHaveCount(0);
   }
   rmSync(folder, { recursive: true });
+});
+
+test("a commit without the settings file stops the build, because fetching would not help", ({ repository: { folder, root, git } }) => {
+  git("rm", "-q", "--cached", "config/robo_cleaner.toml");
+  git("commit", "-q", "-m", "moved away");
+  const code = git("rev-parse", "--short=7", "HEAD");
+  writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
+  expect(() => readSettings(root, true)).toThrow(`${code} has no config/robo_cleaner.toml`);
 });
 
 test("a table with two versions of the code stops the build", ({ repository: { folder, root, first, second } }) => {

@@ -65,7 +65,10 @@ export function readSettings(root, building) {
   for (const code of commits(root)) {
     const commit = code.replace("+", ""); // the sign tells that something was not committed
     const text = /^[0-9a-f]{7,40}$/.test(commit) ? show(commit) : undefined;
-    if (text === undefined) continue;
+    if (text === undefined) {
+      if (git("ls-tree", "--name-only", commit, "--", FILE) === "") throw new Error(`${commit} has no ${FILE}`); // in no clone
+      continue;
+    }
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
   }

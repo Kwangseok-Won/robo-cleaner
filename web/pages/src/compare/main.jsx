@@ -34,7 +34,7 @@ function beside(before, after, lines) {
     kinds[0] && kinds[1] && kinds[0] !== kinds[1] && `줄바꿈 문자는 앞 설정이 ${kinds[0]}, 뒤 설정이 ${kinds[1]}입니다.`,
     // Where the lines are equal, their ends can be compared one by one.
     !lines && kinds[0] === kinds[1] && ends[0].some((end, i) => ends[1][i] && end !== ends[1][i]) && "줄바꿈 문자가 서로 다른 줄이 있습니다.",
-    closed[0] !== closed[1] && `파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
+    before && after && closed[0] !== closed[1] && `파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
   ];
 }
 function say(changes, before, after) {
