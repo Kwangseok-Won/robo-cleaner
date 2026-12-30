@@ -1095,6 +1095,42 @@ def test_script_fails_when_a_hand_carries_the_arm(bins, monkeypatch, capsys, fie
     assert last == "FAIL seed 1007: A force from outside moves the arm"
 
 
+@needs_camera
+@pytest.mark.parametrize("carried", [False, True])
+def test_script_fails_when_a_stage_makes_its_steps_in_parts(
+    bins, monkeypatch, capsys, carried
+):
+    """Between the parts a hand could carry the arm, and the clock would not tell."""
+    import bin_motion
+    import check_control
+
+    drive_stage = bin_motion.drive_stage
+
+    def in_parts(model, data):
+        forearm = model.body("lower_arm")
+        mj.mj_step1(model, data)
+        if carried:
+            weight = -model.opt.gravity[2] * model.body_mass[forearm.id]
+            data.xfrc_applied[forearm.id, 2] = weight
+        mj.mj_step2(model, data)
+        data.xfrc_applied[:] = 0
+
+    def drive(*stage, **options):
+        stepping = drive_stage(*stage, **options)
+        while True:
+            with monkeypatch.context() as patch:
+                patch.setattr(mj, "mj_step", in_parts)
+                if next(stepping, "end") == "end":
+                    return
+            yield
+
+    monkeypatch.setattr(bin_motion, "drive_stage", drive)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL seed 1007: A step went past the look for outside forces"
+
+
 def test_script_fails_when_the_planner_knows_another_arm(bins, monkeypatch, capsys):
     import check_control
 

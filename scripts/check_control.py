@@ -270,16 +270,18 @@ def episode(seed, place):
     """One episode with the runner of v1.0, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
     goals = asked(layout)  # by the true positions. None of them means stop
-    servos, step, judging = None, mj.mj_step, False
+    servos, step, judging, watched = None, mj.mj_step, False, 0
 
     def watched_step(model, data, *more, **options):
         """No step of the runner may escape the watching below."""
+        nonlocal watched
         if not judging:
             raise bins.MotionError("The arm moved while the judge did not watch")
         # A hand that carries the arm shows in no torque of a servo.
         if data.xfrc_applied.any() or data.qfrc_applied.any():
             raise bins.MotionError("A force from outside moves the arm")
         step(model, data, *more, **options)
+        watched += 1
 
     def arrange(model):
         nonlocal servos
@@ -298,12 +300,14 @@ def episode(seed, place):
 
         def compared(torques):
             """The clock knows every step of the physics, whoever makes it."""
-            nonlocal clock
+            nonlocal clock, watched
             steps = round((data.time - clock) / model.opt.timestep)
-            clock = data.time
+            seen, clock, watched = watched, data.time, 0
             if steps != torques:
                 text = f"physics steps: {steps}, compared torques: {torques}"
                 raise bins.MotionError(text)
+            if steps != seen:  # with mj_step1() and mj_step2(), for example
+                raise bins.MotionError("A step went past the look for outside forces")
 
         def begin(moves):
             result.tries.append(dict(planned(moves, data.ctrl.copy())))
