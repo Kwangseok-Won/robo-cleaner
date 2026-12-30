@@ -311,7 +311,7 @@ def episode(seed, place):
             result.fault = f"bin {result.bin} was chosen, not {judged['target']}"
         elif result.bin not in goals:
             result.fault = "not the nearest empty bin"
-        elif not result.centre_mm <= CENTRE_MM:
+        elif not 0 <= result.centre_mm <= CENTRE_MM:
             result.fault = f"{result.centre_mm:g} mm from the middle of the bin"
     return result
 

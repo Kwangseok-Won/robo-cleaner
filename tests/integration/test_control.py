@@ -265,6 +265,7 @@ def writers(tree):
     """
     found = set()
     finders = ("getattr", "setattr", "attrgetter", "__getattribute__", "__setattr__")
+    setters = ("mj_setState", "mj_copyState", "mj_copyData")
 
     def is_read(node, parent, above):
         copied = isinstance(parent, ast.Attribute) and parent.attr == "copy"
@@ -276,10 +277,14 @@ def writers(tree):
         )
 
     def sets_a_state(node, parent):
-        if last_name(node) not in ("mj_setState", "mj_copyState"):
-            return last_name(node) == "mj_copyData"
+        if isinstance(node, ast.alias):  # from mujoco import mj_setState as put
+            return node.asname is not None and node.name in setters
+        if last_name(node) not in setters:
+            return False
         if not isinstance(parent, ast.Call) or parent.func is not node:
             return True  # another name for it
+        if last_name(node) == "mj_copyData":
+            return True
         given = [*parent.args, *(option.value for option in parent.keywords)]
         return has_targets(given[-1])
 
@@ -287,7 +292,7 @@ def writers(tree):
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             names = [*names, node.name]
         targets = isinstance(node, ast.Attribute) and node.attr == "ctrl"
-        named = isinstance(node, ast.Constant) and node.value == "ctrl"
+        named = isinstance(node, ast.Constant) and node.value in ("ctrl", *setters)
         if (
             (targets and not is_read(node, parent, above))
             or (named and last_name(getattr(parent, "func", None)) in finders)
@@ -337,6 +342,11 @@ def writers(tree):
         ("mj.mj_setState(model, data, goal, sig=mask)", True),
         ("mj.mj_setState(model, data, goal, 64)", True),
         ("move = mj.mj_setState", True),
+        ("from mujoco import mj_setState as put", True),
+        ("from mujoco import mj_step, mj_copyData as put", True),
+        ("getattr(mj, 'mj_setState')(model, data, goal, 64)", True),
+        ("from mujoco import mj_setState", False),
+        ("from mujoco import mj_step as step", False),
         ("mj.mj_copyState(model, other, data, mj.mjtState.mjSTATE_CTRL)", True),
         ("mj.mj_copyData(data, model, other)", True),
         ("mj.mj_setState(model, data, goal, S.mjSTATE_QPOS | S.mjSTATE_QVEL)", False),
@@ -768,7 +778,7 @@ def test_script_fails_for_an_error_without_words_and_for_a_farther_bin(
     assert check_control.main() == 1
     other = "FAIL seed 1007: bin 6 was chosen, not 8"
     assert capsys.readouterr().out.splitlines()[-1] == other
-    for away in (5.001, np.nan):  # the limit is 5 mm
+    for away in (5.001, np.nan, np.inf, -np.inf, -1):  # the limit is 5 mm
         monkeypatch.setattr(bins, "trial", partial(told, {"max_error_mm": away}))
         assert check_control.main() == 1
         far = f"FAIL seed 1007: {away} mm from the middle of the bin"
