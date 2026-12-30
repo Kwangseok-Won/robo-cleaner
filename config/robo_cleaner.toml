@@ -264,5 +264,5 @@ height_tolerance_m = 0.005
 # at 650 mm above the surface. The other cameras are optional height checks.
 aim_m = [0.120, 0.000, 0.000]
 s8 = { fovy_deg = 53, position_m = [0.120, 0.000, 0.650] }
-s6 = { fovy_deg = 43, position_m = [0.650, 0.000, 0.620] }
+s7 = { fovy_deg = 53, position_m = [0.650, 0.000, 0.620] }
 grand = { fovy_deg = 50, position_m = [0.120, -0.500, 0.880] }

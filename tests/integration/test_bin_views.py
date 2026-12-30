@@ -43,7 +43,7 @@ def test_one_to_three_views(views, tag, tower, height, light):
     frames = views.capture(tag, tower, (6,), views=3, light=light)
     area = views.default_workspace()
     active = {}
-    for name in ("s8", "s6", "grand"):
+    for name in ("s8", "s7", "grand"):
         active[name] = frames[name]
         seen, heights = views.inspect_views(active, tag, tower)
         if light == "dim":
@@ -67,11 +67,11 @@ def test_missing_dark_or_mismatched_views_stop(views):
     single = views.capture("apriltag", False, (6,), views=3)
     for bad in [
         {},
-        {"s6": frames["s6"]},
+        {"s7": frames["s7"]},
         {"s8": frames["s8"], "grand": frames["grand"]},
-        {**frames, "s6": frames["s8"]},
+        {**frames, "s7": frames["s8"]},
         {**frames, "grand": frames["grand"][:-1]},
-        {**frames, "s6": single["s6"]},
+        {**frames, "s7": single["s7"]},
         {**frames, "grand": single["grand"]},
         *({**frames, key: np.zeros_like(image)} for key, image in frames.items()),
     ]:

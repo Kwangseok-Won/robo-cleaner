@@ -1,0 +1,249 @@
+"""Put the rows of scripts/camera_matrix.py into the workbook, or compare the two.
+
+"write" takes an existing workbook as the template. It replaces every value that comes
+from the pictures, and the angles of view of the phones. The look stays:
+fonts, colours, widths, filters, frozen panes, links, input rules and print settings. A
+diagnosis gets the colours of the same word on the first sheet. The recommendations and
+all other sentences stay as well, because people wrote them. Compare them with the new
+rows afterwards.
+
+"check" says for every column how many cells are equal, and lists the differences.
+
+Usage (from the repository root). Needs openpyxl, which the project does not install:
+    uv run --no-project --with openpyxl==3.1.5 python scripts/camera_workbook.py \
+        check results/matrix.json static/camera_matrix.xlsx
+    uv run --no-project --with openpyxl==3.1.5 python scripts/camera_workbook.py \
+        write results/matrix.json static/camera_matrix.xlsx results/camera_matrix.xlsx
+"""
+
+import argparse
+import json
+import math
+import re
+import unicodedata
+from collections import Counter
+from copy import copy
+from pathlib import Path
+
+import openpyxl
+from openpyxl.utils import range_boundaries
+
+FIRST = 5  # row below the heads of all tables
+PHONES = ("S8+", "S7 edge", "Grand Max")
+
+# The workbook is for readers of Korean. These are its sheets and its words.
+GUIDE, ADVICE = "시작 안내", "과제별 배치"
+LIGHTS, DETAILS, CHOICE = "광량 비교", "조합 상세", "수납장 선택"
+KEYS = {LIGHTS: 6, DETAILS: 4, CHOICE: 2}  # columns that say what a row is about
+DIAGNOSES = {
+    "ok": "충족",
+    "number": "번호",
+    "pose": "자세",
+    "floor": "격자",
+    "height": "높이",
+    "seen": "보임",
+    "hidden": "가림",
+}
+TROUBLE = {  # of a view other than the main one. The last two never came up so far.
+    "pose": "자세 기준 미달",
+    "target": "대상 번호 누락",
+    "corners": "대상 모서리 재투영 오차 2px 초과",
+    "height": "추정 높이 5mm 초과 이탈",
+}
+VIEWS = ("상부", "정면", "측면")  # of scripts/bin_views.py
+CHOSEN, STOPPED = "충족", "자세"  # a selection has the colours of these words
+
+
+def reasons(row, target):
+    """Everything that speaks against an arrangement, the main view first."""
+    if row["diagnosis"] == "hidden":
+        return f"모든 카메라에서 {target}번 미검출"
+    if row["diagnosis"] == "seen":
+        return f"한 시점 이상에서 {target}번 검출"
+    found = []
+    if row["missing"]:
+        found.append(f"주 시점에서 {', '.join(map(str, row['missing']))}번 누락")
+    if row["error_px"] is None:
+        found.append("상판 기준점 부족")
+    elif row["error_px"] > 2:
+        found.append("주 시점 재투영 오차 2px 초과")
+    for number, (_, hidden, wrong) in row["floors"].items():
+        if hidden:
+            found.append(f"{number}번 바닥 {hidden}칸 가림")
+        if wrong:
+            found.append(f"{number}번 보이는 {wrong}칸 밝기 이탈")
+    for view, problems in row["trouble"].items():
+        found += [f"{view} {TROUBLE[problem]}" for problem in problems]
+    if found:
+        return " · ".join(found)
+    if row["trouble"]:
+        return "주 시점과 모든 높이 비교 충족"
+    return "주 시점 관측 기준 충족"
+
+
+def selection(value):
+    """The bin that scripts/bin_views.py proposed, or why it stopped."""
+    if isinstance(value, int):
+        return f"{value}번"
+    if value == "No empty bin":
+        return "중단 · 빈자리 미확인"
+    if match := re.fullmatch(r"Missing marker IDs: \[(.+)\]", value):
+        return f"중단 · {VIEWS[0]} {match[1]}번 누락"
+    if match := re.fullmatch(r"(\w+): missing markers \[(.+)\]", value):
+        view = {"s8": 0, "grand": 2}.get(match[1], 1)
+        return f"중단 · {VIEWS[view]} {match[2]}번 누락"
+    raise ValueError(f"No Korean words for this stop yet: {value}")
+
+
+def cells(row, name, target):
+    """One line of the sheet with all details."""
+    floors = [f"{n}번 {c[0]}/{sum(c)}" for n, c in row.get("floors", {}).items()]
+    heights = [
+        f"{view} 입력 부족" if height is None else f"{view} {height}mm"
+        for view, height in row.get("heights_mm", {}).items()
+    ]
+    return [
+        name,
+        len(row["places"]),
+        row["places"],
+        row["light"],
+        DIAGNOSES[row["diagnosis"]],
+        row["main"],
+        " ".join(map(str, row.get("missing", ()))) or None,
+        None if row["error_px"] is None else round(row["error_px"], 3),
+        "\n".join(floors) or None,
+        "\n".join(heights) or None,
+        reasons(row, target),
+        selection(row["selected"]) if "selected" in row else None,
+    ]
+
+
+def tables(result, book):
+    """All lines of the three sheets that come from the pictures."""
+    places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
+    tasks = {}
+    # The workbook has the same tasks in the same order. Compare what it says of them.
+    for task, row in zip(
+        result["tasks"],
+        book[ADVICE].iter_rows(min_row=FIRST, values_only=True),
+        strict=True,
+    ):
+        name, _, _, _, height, needed, _ = row
+        known = task["height_mm"], " ".join(map(str, task["needed"]))
+        if task["height_mm"] is not None and (height, needed) != known:
+            raise ValueError(f"{name} is not the task {task['name']}")
+        tasks[task["name"]] = name, task["target"]
+    details, lights, choice = [], {}, {}
+    for row in result["rows"]:
+        name, target = tasks[row["task"]]
+        line = cells(row, name, target)
+        details.append(line)
+        code, light, word, chosen = line[2], line[3], line[4], line[-1]
+        stands = [places[letter] for letter in code] + ["·"] * (3 - len(code))
+        lights.setdefault((name, code), [name, len(code), code, *stands]).append(word)
+        if chosen:
+            choice.setdefault((name, light), [name, light]).append(chosen)
+    return {
+        LIGHTS: list(lights.values()),
+        DETAILS: details,
+        CHOICE: list(choice.values()),
+    }
+
+
+def check(result, book):
+    """Compare cell by cell."""
+    for title, lines in tables(result, book).items():
+        sheet, equal, different = book[title], Counter(), []
+        for number, line in enumerate(lines, start=FIRST):
+            for column, value in enumerate(line, start=1):
+                cell = sheet.cell(number, column)
+                if cell.value == value:
+                    equal[column] += 1
+                else:
+                    different.append((cell.coordinate, cell.value, value))
+        print(f"{title}: {len(lines)} rows, {len(different)} different cells")
+        for column in range(1, len(lines[0]) + 1):
+            head = " ".join(str(sheet.cell(FIRST - 1, column).value).split())
+            share = f"{equal[column]} of {len(lines)} equal"
+            print(f"  {share:22} {equal[column] / len(lines):8.2%}  {head}")
+        for coordinate, old, new in different:
+            print(f"    {coordinate}: {old!r} -> {new!r}")
+
+
+def wide(text):
+    """Width of a text in half-width letters."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def fill(result, book):
+    """Replace all values that come from the pictures."""
+    look = {row[0].value: row[0]._style for row in book[GUIDE]["A15:A21"]}
+    for title, lines in tables(result, book).items():
+        sheet = book[title]
+        _, head, _, last = range_boundaries(sheet.auto_filter.ref)
+        if len(lines) != last - head:  # the rest would keep the values of the template
+            raise ValueError(f"{len(lines)} lines for the {last - head} of {title}")
+        for number, line in enumerate(lines, start=FIRST):
+            old = [cell.value for cell in sheet[number][: KEYS[title]]]
+            if old != line[: KEYS[title]]:
+                raise ValueError(f"{title}, row {number} is about something else")
+            for column, value in enumerate(line, start=1):
+                cell = sheet.cell(number, column)
+                cell.value = value
+                if title == CHOICE and column > KEYS[title]:
+                    word = STOPPED if value.startswith("중단") else CHOSEN
+                    cell._style = copy(look[word])
+                elif value in look:
+                    cell._style = copy(look[value])
+            if title == DETAILS:  # room for the reasons, 43 half-width letters a line
+                room = 6 + 17 * math.ceil(wide(line[10]) / 43)
+                sheet.row_dimensions[number].height = max(39, room)
+
+
+def tell_angles(fovy, book):
+    """Change the angles of view in the sentences about the phones. Print them."""
+    for sheet in book:
+        for cell in (cell for row in sheet.iter_rows() for cell in row):
+            if not isinstance(cell.value, str):
+                continue
+            text = cell.value
+            for phone, angle in zip(PHONES, fovy, strict=True):
+                pattern = rf"({re.escape(phone)}) [\d.]+°"
+                text = re.sub(pattern, rf"\g<1> {angle:g}°", text)
+            if text != cell.value:
+                cell.value = text
+                print(f"{sheet.title}!{cell.coordinate}: {text}")
+
+
+def keep_merged(book):
+    """openpyxl drops the look of all merged cells but the first. Give it back."""
+    for sheet in book:
+        for area in sheet.merged_cells.ranges:
+            first, *others = (cell for row in sheet[area.coord] for cell in row)
+            for cell in others:
+                cell._style = copy(first._style)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=("check", "write"))
+    parser.add_argument("result", type=Path, help="JSON of scripts/camera_matrix.py")
+    parser.add_argument("book", type=Path, help="workbook to compare or to fill in")
+    parser.add_argument("out", type=Path, nargs="?", help="the new workbook")
+    args = parser.parse_args()
+    if (args.action == "write") != (args.out is not None):
+        parser.error("write needs a path for the new workbook, check does not")
+    result = json.loads(args.result.read_text(encoding="utf-8"))
+    book = openpyxl.load_workbook(args.book)
+    if args.action == "check":
+        check(result, book)
+        return
+    fill(result, book)
+    tell_angles(result["fovy_deg"], book)
+    keep_merged(book)
+    book.save(args.out)
+    print(f"Wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

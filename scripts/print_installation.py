@@ -1,0 +1,217 @@
+"""Print docs/sensor_installation.md as static/sensor_installation.pdf, A4.
+
+Every part of the guide gets a page of its own, so the text and the numbers are written
+in one place only. This reads just the Markdown that the guide has: headings, lists,
+tables, notes, pictures, bold words and code. A link keeps its words, because a sheet of
+paper cannot follow it.
+
+Chromium draws the pages. On a new computer it has to be fetched once:
+    uv run --locked playwright install chromium
+
+Usage (from the repository root):
+    uv run --locked python scripts/print_installation.py
+    uv run --locked python scripts/print_installation.py --out results/guide.pdf \
+        --css fonts.css
+"""
+
+import argparse
+import html
+import os
+import re
+from pathlib import Path
+
+from robo_cleaner.config import ROOT
+
+GUIDE = ROOT / "docs/sensor_installation.md"
+STYLE = """
+@page { size: A4; margin: 0 }
+* { box-sizing: border-box }
+body {
+  margin: 0; color: #143344; font: 10.4pt/1.6 "Noto Sans CJK KR", "Noto Sans KR",
+    "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all;
+  -webkit-print-color-adjust: exact;
+}
+section {
+  width: 210mm; height: 297mm; padding: 11mm 14mm 9mm; break-after: page;
+  display: flex; flex-direction: column;
+}
+section > main { flex: 1; overflow: hidden }
+header, footer { display: flex; justify-content: space-between; align-items: center }
+header { border-bottom: 1.5pt solid #143344; padding-bottom: 3mm; font-size: 8.5pt }
+header b { font-size: 12.5pt }
+footer { border-top: .5pt solid #9db0b9; padding-top: 2.5mm; font-size: 7.8pt }
+header, footer { color: #47616f }
+header b, footer b { color: #00766a }
+h2 { margin: 6mm 0 3mm; font-size: 20.5pt; line-height: 1.2 }
+h2 i { color: #00766a; font-style: normal; margin-right: 2mm }
+h3 { margin: 5mm 0 2mm; font-size: 12.5pt; line-height: 1.3 }
+p, ul, ol { margin: 0 0 2.6mm }
+ul, ol { padding-left: 6mm }
+li { margin-bottom: 1.3mm; padding-left: 1mm }
+li::marker { color: #00766a; font-weight: 700 }
+ul.boxes { list-style: none; padding-left: 0 }
+ul.boxes i {
+  display: inline-block; width: 3.6mm; height: 3.6mm; margin-right: 3mm;
+  border: .8pt solid #143344; border-radius: .6mm; vertical-align: -.5mm;
+}
+figure { margin: 0 0 3mm; text-align: center }
+figure svg { width: auto; height: auto; max-width: 100%; max-height: 92mm }
+td img { display: block; width: 100% }
+table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 9.4pt }
+th { background: #143344; color: #fff; text-align: left; padding: 1.6mm 2.2mm }
+td { border-bottom: .5pt solid #cfdbe0; padding: 1.7mm 2.2mm }
+.write { width: 38mm }
+td.write { border-left: .5pt solid #cfdbe0 }
+td:first-child { font-weight: 700 }
+tr:nth-child(even) td { background: #f3f7f9 }
+table.pictures td, table.pictures th { text-align: center; font-weight: 400 }
+table.pictures td:has(img) { padding: 0 1px }
+table.blank td { height: 8mm; border: .5pt solid #cfdbe0; background: none }
+blockquote {
+  margin: 3mm 0 0; padding: 2.4mm 4mm; border-left: 1.2mm solid #00766a;
+  background: #e9f5f1; font-size: 9.6pt;
+}
+code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
+"""
+
+
+def inline(text):
+    """Bold words, code and pictures. Of a link only the words stay."""
+
+    def picture(match):
+        words, name = match.groups()
+        source = html.escape((GUIDE.parent / name).as_uri())
+        return f'<img src="{source}" alt="{words}">'
+
+    text = html.escape(text.strip(), quote=False)
+    text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)", picture, text)
+    text = re.sub(r"\[([^]]*)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+
+def listed(lines):
+    """A list with numbers, points or boxes to tick."""
+    kinds = {"ol": r"\d+\. ", "ul class=boxes": r"- \[ \] ", "ul": "- "}
+    for kind, mark in kinds.items():
+        if all(re.match(mark, line) for line in lines):
+            box = "<i></i>" if "boxes" in kind else ""
+            items = [inline(re.sub(f"^{mark}", "", line)) for line in lines]
+            rows = "".join(f"<li>{box}{item}</li>" for item in items)
+            return f"<{kind}>{rows}</{kind.split()[0]}>"
+    raise ValueError(f"Unknown list: {lines[0]}")
+
+
+def tabled(lines):
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    head, rule, *body = rows
+    if not all(re.fullmatch(r":?-+:?", cell) for cell in rule):
+        raise ValueError(f"No table: {lines[0]}")
+    if any(len(row) != len(head) for row in body):
+        raise ValueError(f"A row has another number of cells: {lines[0]}")
+    kind = "blank" if not any(map("".join, body)) else ""
+    kind = "pictures" if "![" in lines[2] else kind
+    # A column without words is there to write in.
+    use = [
+        "" if any(column) else ' class="write"' for column in zip(*body, strict=True)
+    ]
+
+    def cells(row, tag):
+        pairs = zip(row, [""] * len(row) if kind else use, strict=True)
+        return "".join(f"<{tag}{own}>{inline(cell)}</{tag}>" for cell, own in pairs)
+
+    rows = "".join(f"<tr>{cells(row, 'td')}</tr>" for row in body)
+    head = f"<thead><tr>{cells(head, 'th')}</tr></thead>"
+    return f'<table class="{kind}">{head}{rows}</table>'
+
+
+def block(text):
+    """One paragraph, or what stands in the place of one."""
+    lines = text.splitlines()
+    first = lines[0]
+    if first.startswith("### "):
+        return f"<h3>{inline(first[4:])}</h3>"
+    if first.startswith("> "):
+        return (
+            f"<blockquote>{inline(' '.join(line[2:] for line in lines))}</blockquote>"
+        )
+    if first.startswith("|"):
+        return tabled(lines)
+    if re.match(r"- |\d+\. ", first):
+        return listed(lines)
+    if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
+        # Drawn into the page itself, so that it gets the fonts of the page.
+        return f"<figure>{(GUIDE.parent / drawing[1]).read_text('utf-8')}</figure>"
+    return f"<p>{inline(' '.join(lines))}</p>"
+
+
+def pages(text):
+    """Title and version of the guide, and a page for every heading of the 2nd level."""
+    head, *parts = re.split(r"^## ", text, flags=re.MULTILINE)
+    title = re.search(r"^# (.+)$", head, re.MULTILINE)[1]
+    version = re.search(r"· (v\d+\.\d+)\b", head)[1]
+    sheets = []
+    for number, part in enumerate(parts, 1):
+        name, _, rest = part.partition("\n")
+        inner = "\n".join(map(block, re.split(r"\n{2,}", rest.strip())))
+        sheets.append(
+            f"<section><header><b>robo-cleaner</b><span>{inline(title)}</span></header>"
+            f"<main><h2><i>{number:02}</i>{inline(name)}</h2>{inner}</main>"
+            f"<footer><span>AM7T-106MP · {version}</span>"
+            f"<b>{number} / {len(parts)}</b></footer></section>"
+        )
+    return f"{title} {version}", "".join(sheets)
+
+
+def document(css=""):
+    title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
+    return (
+        '<!doctype html><html lang="ko"><meta charset="utf-8">'
+        f"<title>{html.escape(title)}</title><style>{css}{STYLE}</style>{sheets}</html>"
+    )
+
+
+def draw(path, text):
+    """One sheet for every part, or an error. Nothing may be cut off."""
+    from playwright.sync_api import sync_playwright
+
+    page_file = path.with_suffix(".html")
+    page_file.write_text(text, encoding="utf-8")
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                executable_path=os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
+            )
+            page = browser.new_page()
+            page.goto(page_file.resolve().as_uri())
+            page.evaluate("document.fonts.ready")
+            full = page.eval_on_selector_all(
+                "main",
+                "parts => parts.map(p => p.scrollHeight - p.clientHeight)",
+            )
+            if max(full) > 0:
+                raise SystemExit(f"Too long for a page, in px: {full}")
+            page.pdf(path=path, prefer_css_page_size=True, print_background=True)
+            browser.close()
+    finally:
+        page_file.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--out", type=Path, default=ROOT / "static/sensor_installation.pdf"
+    )
+    parser.add_argument(
+        "--css",
+        type=Path,
+        help="more style, for example @font-face for a font that is not installed",
+    )
+    args = parser.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    draw(args.out, document(args.css.read_text(encoding="utf-8") if args.css else ""))
+    print(f"Wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.33 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.34 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -37,7 +37,8 @@
 | [손목 회전](wrist_place.md) | [scripts/wrist_place.py](../scripts/wrist_place.py)와 기존 수납장·쌓기 Scene | 있음. 집기와 운반 사이에 손목을 돌림 |
 | [굴려 쌓기](roll_stack.md) | [scripts/roll_stack.py](../scripts/roll_stack.py)와 [scenes/roll_stack.xml](../scenes/roll_stack.xml) | 있음. 옆면과 밑면에 마커를 더 붙임 |
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
-| [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
+| [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py), [조합표 계산](../scripts/camera_matrix.py)과 [쓰기](../scripts/camera_workbook.py), [조합표 테스트](../tests/integration/test_camera_matrix.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
+| [카메라 센서 설치 가이드](sensor_installation.md) | [print_installation.py](../scripts/print_installation.py), [테스트](../tests/integration/test_installation_guide.py) | 있음. 가이드를 A4 다섯 쪽의 [현장용 PDF](../static/sensor_installation.pdf)로 인쇄함 |
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
 | [수납장 판정과 기록](tests.md#i-04와-t-07-판정-및-기록-검증) | [bin_record.py](../scripts/bin_record.py), [compare_episodes.py](../scripts/compare_episodes.py) | 있음. 동작 단계와 정지 사유를 기록하고 종료 요청 재전송, 판정 결과의 누락·중복을 확인 |
 | [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [브라우저 테스트](../web/compare/tests/), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생하고, 웹에서는 상자 높이와 턱 접촉 수를 [시간 그래프](../web/compare/chart.js)로도 표시 |
