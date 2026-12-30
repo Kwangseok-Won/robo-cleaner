@@ -219,6 +219,9 @@ test("events of a second try have words too", () => {
     event({ stage: "close", event: "started", attempt: 2 }),
     event({ stage: "CHECK", event: "checked", empty: [] }),
     event({ stage: "check", event: "started" }),
+    event({ stage: "FINISH", event: "requested", requests: 2 }),
+    event({ stage: "FINISH", event: "requested" }), // nobody has counted them
+    event({ stage: "FINISH", event: "requested", requests: null }),
     event({ stage: "FINISH", event: "judged", outcome: "failure", safety: "violation", reason: "out_of_bounds", fault_stage: "carry", fallen: ["box", "stored_6"] }),
     event({ stage: "dance", event: "sung" }), // not known yet
     event({ stage: "toString", event: "constructor" }), // every object has these
@@ -226,6 +229,7 @@ test("events of a second try have words too", () => {
   expect(lines.map((line) => line.replace(/\s+/g, " ").trim())).toEqual([
     "에피소드 e", "1.000초 다시 집기 시작 empty_grasp", "1.000초 수납장 선택 쓰지 않음 Missing marker IDs: [8]", "1.000초 수납장 선택 고름 7번 · 빈 곳 7번",
     "1.000초 집기 시작 2번째 시도", "1.000초 다시 확인 확인 7번 · 빈 곳 없음", "1.000초 다시 확인 시작",
+    "1.000초 종료 판정 요청 2번째", "1.000초 종료 판정 요청", "1.000초 종료 판정 요청",
     "1.000초 종료 판정 실패 · out_of_bounds · 안전 위반 · 실패한 단계 운반 · 떨어진 상자 box, stored_6", "1.000초 dance sung", "1.000초 toString constructor",
   ]);
 });
@@ -617,6 +621,46 @@ test("in a replay every episode has a clock of its own", async ({ page }) => {
   expect(longest).toBe(2 ** 31 - 1);
 });
 
+// Opens the page with another log in the place of the first record.
+async function openWith(page, text) {
+  await page.route(/bin8_events-[^/]*\.js$/, (route) => route.fulfill({ contentType: "text/javascript", body: `export default ${JSON.stringify(text)};` }));
+  await page.goto("/log.html#bin8");
+}
+const small = (seq, sim_time_s, more) => JSON.stringify({ episode_id: "a", seq, sim_time_s, stage: "carry", event: "started", reason: "", ...more });
+
+test("an event that comes late does not hold up a replay", async ({ page }) => {
+  await openWith(page, [small(1, 0), small(3, 6), small(2, 4), small(4, 7)].join("\n"));
+  await expect.poll(() => words(page)).toHaveLength(6);
+  const times = async () => (await words(page)).filter((row) => /초/.test(row)).map((row) => Number.parseFloat(row));
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+  await press(page, "실제 속도로 보기");
+  let now = 0;
+  for (const [time, wanted] of [[5.8, [0]], [6.2, [0, 6, 4]], [6.8, [0, 6, 4]], [7.2, [0, 6, 4, 7]]]) {
+    for (; now < time; now += 0.05) await page.clock.runFor(50);
+    await expect.poll(times, `${time}`).toEqual(wanted);
+  }
+});
+
+test("only what can be read is counted as an event", async ({ page }) => {
+  const cases = [
+    ["", "기록이 비어 있습니다.", []],
+    ["\n", "에피소드 0개, 사건 0건, 읽을 수 없는 줄 1개.", ["읽을 수 없는 줄 ·"]],
+    [`${small(1, 0)}\n`, "에피소드 1개, 사건 1건. 진행 중 1.", ["에피소드 a", "0.000초 운반 시작"]],
+    [`${small(1, 0)}\n{"half\n`, "에피소드 1개, 사건 1건, 읽을 수 없는 줄 1개. 진행 중 1.", ["에피소드 a", "0.000초 운반 시작", '읽을 수 없는 줄 · {"half']],
+    // Somebody has saved the file with empty lines at its end.
+    [`${small(1, 0)}\n\n\n`, "에피소드 1개, 사건 1건, 읽을 수 없는 줄 2개. 진행 중 1.", ["에피소드 a", "0.000초 운반 시작", "읽을 수 없는 줄 ·", "읽을 수 없는 줄 ·"]],
+  ];
+  for (const [text, summary, wanted] of cases) {
+    await page.goto("about:blank");
+    await openWith(page, text);
+    await expect(said(page)).toHaveText(summary);
+    await expect.poll(() => words(page), summary).toEqual(wanted);
+  }
+  await episode(page).selectOption("a");
+  await expect(said(page)).toHaveText("사건 1건, 읽을 수 없는 줄 2개, 0초. 진행 중");
+});
+
 test("a replay takes as long as the robot did", async ({ log }) => {
   await open(log, "day11");
   const events = linesIn("day11").map((line) => JSON.parse(line));
@@ -661,14 +705,23 @@ test("the button to a line that a replay has not come to yet ends the replay", a
   await open(log, "bin8/120e231c");
   await log.clock.install({ time: 0 });
   await log.clock.pauseAt(60_000);
-  await press(log, "실제 속도로 보기");
-  for (let i = 0; i < 20; i++) await log.clock.runFor(50);
-  await expect.poll(() => words(log)).toHaveLength(4); // the title and the three events of the first second
-  await press(log, "그 줄 보기");
-  await log.clock.runFor(200);
-  await expect.poll(() => marked(log)).toEqual(["5.350초 운반 멈춤 Lost grip at carry", true]);
-  await expect.poll(() => words(log)).toHaveLength(13);
-  await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
+  // As they are in the file, the lines go on in a second row, and nobody can count these before they are there.
+  for (const [raw, line, first] of [[false, "5.350초 운반 멈춤 Lost grip at carry", 4], [true, expect.stringMatching(/"reason":"Lost grip at carry"/), 8]]) {
+    await log.getByRole("checkbox", { name: "원문 보기" }).setChecked(raw);
+    await log.clock.runFor(200);
+    await expect.poll(async () => (await words(log))[1]).toMatch(raw ? /^\{/ : /^0\.000초/);
+    const all = (await words(log)).length;
+    await press(log, "실제 속도로 보기");
+    for (let i = 0; i < 20; i++) await log.clock.runFor(50);
+    await expect.poll(() => words(log)).toHaveLength(first); // the title and the three events of the first second
+    await press(log, "그 줄 보기");
+    await log.clock.runFor(20);
+    await expect.poll(() => marked(log)).toEqual([line, true]);
+    await log.clock.runFor(400);
+    expect(await marked(log)).toEqual([line, true]);
+    await expect.poll(() => words(log)).toHaveLength(all);
+    await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
+  }
 });
 
 test("a replay sleeps until the next event", async ({ log }) => {
@@ -878,6 +931,36 @@ test("what somebody asks before the terminal has loaded is done when it has", as
   load();
   await expect.poll(async () => (await marked(page)) ?? []).toEqual([expect.stringMatching(/안착 확인 멈춤 Off centre/), true]);
   await expect(page.getByRole("search").getByRole("status")).toHaveText("2곳 가운데 1번째");
+});
+
+for (const [name, device] of [["a window", { viewport: { width: 1280, height: 860 } }], ["a phone", phone]]) test(`in ${name} nobody is led to a line of another record`, async ({ browser }) => {
+  const context = await browser.newContext(device), page = await context.newPage(), problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  // The record is chosen after the button was pressed, and only then the terminal comes.
+  for (const [ask, found] of [
+    [() => page.getByRole("button", { name: "그 줄 보기" }).click(), ""],
+    [() => page.getByRole("searchbox").fill("촬영"), /^\d곳 가운데 1번째$/], // a word can be found in any record
+  ]) {
+    let load;
+    await page.route("**/screen-*.js", async (route) => {
+      await new Promise((done) => { load = done; });
+      await route.continue();
+    });
+    await page.goto("about:blank");
+    await page.goto("/log.html#bin8/120e231c");
+    await ask();
+    await record(page).selectOption("recheck");
+    await expect(said(page)).toContainText("사건 6건");
+    await expect.poll(() => typeof load).toBe("function");
+    load();
+    await expect.poll(async () => (await words(page)).length).toBeGreaterThan(5);
+    await drawn(page);
+    await expect(page.getByRole("search").getByRole("status")).toHaveText(found);
+    if (!found) expect(await marked(page)).toBeFalsy();
+    await page.unroute("**/screen-*.js");
+  }
+  expect(problems).toEqual([]);
+  await context.close();
 });
 
 test("an episode that was asked for stays in the address when its record cannot be loaded", async ({ page }) => {
