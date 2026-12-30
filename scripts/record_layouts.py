@@ -1,7 +1,8 @@
 """Write where the tower and the bins stand for every seed of the stored evaluations.
 
 The evaluation page draws them. The numbers come from Python, so JavaScript cannot
-repeat them. docs/web_pages.md
+repeat them. A stored layout never changes, because its evaluations ran with it.
+docs/web_pages.md
 
 Usage (from the repository root):
     uv run --locked python scripts/record_layouts.py
@@ -45,10 +46,17 @@ def layouts():
 
 
 def main():
-    # A line for every seed, so a change of one layout is a change of one line.
+    stored = json.loads(OUTPUT.read_text(encoding="utf-8")) if OUTPUT.exists() else {}
+    now = layouts()
+    moved = [seed for seed in now if stored.get(seed, now[seed]) != now[seed]]
+    if moved:
+        raise RuntimeError(
+            f"The evaluations of seeds {', '.join(moved)} ran with other places"
+        )
+    # A line for every seed, so a new layout is a new line.
     lines = [
         f"{json.dumps(seed)}: {json.dumps(layout, separators=(',', ':'))}"
-        for seed, layout in layouts().items()
+        for seed, layout in now.items()
     ]
     text = "{\n" + ",\n".join(lines) + "\n}\n"
     OUTPUT.write_text(text, encoding="utf-8", newline="\n")

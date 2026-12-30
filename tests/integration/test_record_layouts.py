@@ -22,6 +22,16 @@ def test_the_page_has_the_present_layouts(script):
     assert module.OUTPUT.read_text(encoding="utf-8") == stored
 
 
+def test_a_stored_layout_is_not_replaced(script, monkeypatch):
+    module, stored = script
+    module.OUTPUT.write_text(stored, encoding="utf-8")
+    # The same bins stay full, so the tables do not notice it.
+    monkeypatch.setitem(module.bin_layout.SETUP, "stored_shift_m", 0.010)
+    with pytest.raises(RuntimeError, match="ran with other places"):
+        module.main()
+    assert module.OUTPUT.read_text(encoding="utf-8") == stored
+
+
 def test_a_seed_that_gives_another_layout_is_refused(script, monkeypatch):
     module, _ = script
     draw = module.bin_layout.draw
