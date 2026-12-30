@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { at, now, texts } from "virtual:settings";
-import { changedLines, Settings } from "../Settings.jsx";
-import { History } from "./History.jsx";
-import { FRAME, Plan } from "./Plan.jsx";
-import { all, groups, history, STATES } from "./runs.js";
+import settings from "virtual:settings";
+import { idOf } from "../compare/versions.js";
+import { mount } from "../mount.js";
+import { HowToGetThem, NoSettings } from "../no_settings.jsx";
+import { changedLines, Settings } from "../settings_file.jsx";
+import { History } from "./history_chart.jsx";
+import { FRAME, Plan } from "./layout_plan.jsx";
+import { all, groups, history, nameOf, STATES, versions } from "./runs.js";
 
 // The address keeps the choice, so a link can lead to one episode: #day13/fix2_layout/107
 function fromAddress() {
@@ -15,14 +17,27 @@ function fromAddress() {
 // Open with an episode that has something to tell.
 const first = (run) => run.rows.find((row) => row.all !== "1") ?? run.rows[0];
 
+const { at, now, texts } = settings;
+// The settings of every version, oldest first. One that is not in this clone keeps its place,
+// so nobody takes older settings for those just before.
+const stored = versions.map(({ name, runs }) => {
+  const { code } = runs.find((run) => texts[at[run.code]] !== undefined) ?? runs[0];
+  return { name, commit: nameOf(code), text: texts[at[code]] };
+});
 // The settings of a run, and the lines that the settings before it did not have.
-const order = [...new Set(all.map((run) => at[run.code]).filter((index) => index !== undefined))];
 function settingsOf(run) {
-  const index = at[run.code];
-  if (index === undefined) return { text: now, changed: [], known: false };
-  const before = texts[order[order.indexOf(index) - 1]];
-  return { text: texts[index], changed: before ? changedLines(before, texts[index]) : [], known: true, oldest: !before };
+  const text = texts[at[run.code]];
+  if (text === undefined) return { text: now, changed: [], known: false };
+  const others = stored.slice(0, versions.findIndex(({ name }) => name === run.version)).filter((one) => one.text !== text);
+  const older = others.findLast((one) => one.text !== undefined), last = others.at(-1);
+  return { text, changed: older ? changedLines(older.text, text) : [], known: true, older, lost: last !== older && last };
 }
+const Version = ({ name, commit }) => <>{name}(<code>{commit}</code>)</>;
+const Compared = ({ changed, older, lost }) => {
+  const count = changed.length ? `없던 줄 ${changed.length}개를 칠했습니다.` : "없던 줄은 없고 빠진 줄만 있습니다.";
+  if (!lost) return older ? `앞 설정에 ${count}` : "비교할 앞 설정이 없습니다.";
+  return <>앞 버전 <Version {...lost} />은 여기에 없어 {older ? <><Version {...older} />의 설정과 비교했습니다. 거기에 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
+};
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
 // The words of the log, to look for in the runbook and in logs/events.jsonl.
@@ -51,7 +66,7 @@ function Evaluation() {
   const [[run, seed], choose] = useState(fromAddress);
   const row = run.rows.find((one) => one.seed === seed);
   const runs = useMemo(() => history(run), [run]);
-  const { text, changed, known, oldest } = useMemo(() => settingsOf(run), [run]);
+  const { text, changed, known, older, lost } = useMemo(() => settingsOf(run), [run]);
   useEffect(() => { window.history.replaceState(null, "", `#${run.file}/${seed}`); }, [run, seed]);
   useEffect(() => {
     const follow = () => choose(fromAddress());
@@ -112,17 +127,17 @@ function Evaluation() {
 
       <section>
         <h2>이 평가에 쓴 설정 파일</h2>
-        {text === null ? (
-          <p className="lead">이 화면을 만들 때 Git 기록을 읽지 못해 설정을 넣지 않았습니다. Git으로 받은 저장소에서 다시 빌드하면 나옵니다.</p>
-        ) : (
+        {text === null ? <NoSettings /> : (
           <>
             <p className="lead">
               {known
-                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{oldest ? "비교할 앞 설정이 없습니다." : `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.`}</>
-                : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 그때의 설정이 나옵니다.</>}
+                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}<Compared {...{ changed, older, lost }} /></>
+                : <>커밋 <code>{run.code}</code>가 여기에 없어 <b>지금의 설정</b>을 보여 줍니다. <HowToGetThem /></>}
               {" "}읽기만 할 수 있습니다.
             </p>
-            <Settings text={text} changed={changed} />
+            <Settings text={text} changed={changed}>
+              {older && <a className="desktop" href={`./settings.html#${idOf(older.text)}/${idOf(text)}`}>{lost ? `${older.name}의` : "앞"} 설정과 나란히 비교</a>}
+            </Settings>
           </>
         )}
       </section>
@@ -130,4 +145,4 @@ function Evaluation() {
   );
 }
 
-createRoot(document.querySelector("#eval")).render(<Evaluation />);
+mount("#eval", <Evaluation />);

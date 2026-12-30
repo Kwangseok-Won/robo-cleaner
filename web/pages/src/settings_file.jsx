@@ -8,7 +8,7 @@ import { tags } from "@lezer/highlight";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const colours = HighlightStyle.define([
-  { tag: tags.comment, color: "#5b7183" },
+  { tag: tags.comment, color: "#4a6072" },
   { tag: [tags.propertyName, tags.definition(tags.variableName)], color: "#155cb3" },
   { tag: [tags.number, tags.atom, tags.bool], color: "#8a3b12" },
   { tag: tags.string, color: "#006a50" },
@@ -44,8 +44,9 @@ const fixed = [
 const mark = Decoration.line({ class: "changed" });
 
 // The numbers of the lines that the older text does not have, by the longest common part.
+// Like for Git, a line has its end, and nothing behind the last end is a line.
 export function changedLines(older, text) {
-  const [a, b] = [older.split("\n"), text.split("\n")];
+  const [a, b] = [older, text].map((all) => all.match(/[^\n]*\n|[^\n]+$/g) ?? []);
   const best = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
@@ -61,7 +62,7 @@ export function changedLines(older, text) {
   return found;
 }
 
-export function Settings({ text, changed }) {
+export function Settings({ text, changed, children }) {
   const place = useRef(null), view = useRef(null);
   const [section, setSection] = useState("");
   const sections = useMemo(() => text.split("\n").flatMap((line, i) => {
@@ -95,6 +96,7 @@ export function Settings({ text, changed }) {
           </select>
         </label>
         <button type="button" onClick={() => openSearchPanel(view.current)}>찾기</button>
+        {children}
       </div>
       <div className="settings" ref={place} />
     </>

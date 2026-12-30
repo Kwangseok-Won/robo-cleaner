@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.15 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.16 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -335,7 +335,7 @@ claude --mcp-config web/compare/mcp.json
 
 ### 관제에 쓸 도구를 더 검토한 결과
 
-12월 29일에 공식 문서와 배포된 패키지로 확인했습니다. **지금 넣은 것은 Observable Plot 하나입니다.** 비교 화면은 한 시각의 접촉 수만 글자로 보여 줘서, 두 에피소드가 언제 갈렸는지 보려면 시각을 옮겨 가며 찾아야 했습니다.
+12월 29일에 공식 문서와 배포된 패키지로 확인했습니다. 비교 화면에는 Observable Plot을, 12월 30일에 만든 PC 전용 [설정 비교](web_pages.md#설정-비교)에는 Monaco Editor를 넣었습니다. 나머지는 넣지 않았습니다. 비교 화면은 한 시각의 접촉 수만 글자로 보여 줘서, 두 에피소드가 언제 갈렸는지 보려면 시각을 옮겨 가며 찾아야 했습니다.
 
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
@@ -343,12 +343,12 @@ claude --mcp-config web/compare/mcp.json
 | [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
 | [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
 | [perception_open3d](https://github.com/ros-perception/perception_open3d) 0.1 | ROS 2의 Point Cloud, 영상과 카메라 정보를 Open3D의 형식으로 바꾸고 되돌리기(C++) | 고정한 카메라 한 대에는 깊이가 없어서 바꿀 Point Cloud도 없습니다. | 깊이를 재는 센서를 로봇에 달 때입니다([5단계](roadmap.md#5단계-바퀴와-충전)). [ROS 색인](https://index.ros.org/r/perception_open3d/#lyrical)에는 Lyrical용이 있다고 나오지만 apt 저장소에는 Open3D 라이브러리(`ros-lyrical-open3d-vendor`, 설치하면 약 850MB)만 있습니다. 변환 패키지는 소스로 빌드해야 합니다. [Open3D의 Python 패키지](https://pypi.org/project/open3d/)는 3.14까지여서 이 저장소의 3.15에는 설치되지 않습니다. PCL로 충분하면 `ros-lyrical-pcl-ros`를 apt로 받습니다. |
-| [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | 휴대폰 브라우저를 지원하지 않습니다. 관제는 좁은 화면에서도 봐야 합니다. [설정 파일](../config/robo_cleaner.toml)에 쓰는 TOML 문법도 없습니다. | PC 전용 화면에서 두 실행의 설정을 나란히 비교하거나(`createDiffEditor`) JSON을 스키마로 검사하며 고칠 때입니다. 편집기는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)와 둘 중 하나만 씁니다. |
+| [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | **[설정 비교](web_pages.md#설정-비교)에 넣었습니다.** 30회 평가를 돌린 [설정 파일](../config/robo_cleaner.toml) 두 개를 나란히 놓고 읽기만 합니다. 휴대폰 브라우저를 지원하지 않아 PC에서만 엽니다. TOML 문법은 없어서 필요한 만큼 적었습니다. | JSON을 스키마로 검사하며 고칠 때입니다. 한 파일을 읽는 일은 휴대폰에서도 되는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)가 맡습니다. 관제 화면은 좁은 화면에서도 봐야 하므로 Monaco Editor를 쓰지 않습니다. |
 | [MoveIt Visual Tools](https://github.com/moveit/moveit_visual_tools/tree/ros2) 4.2 | RViz에 글자와 계획한 경로를 띄우고, **Next** 단추를 누를 때까지 프로그램을 멈추기 | 필요한 표시는 [지금의 재생에 이미 있습니다](#moveit-안내와-지금의-재생-비교). 안내와 README는 C++만 다루고, MoveIt의 로봇 모델(URDF와 SRDF)과 계획 그룹이 있어야 합니다. 이 저장소의 SO-101은 MJCF이고 경로를 직접 계산합니다. | 실물 팔의 경로를 MoveIt 2로 계획할 때입니다. README에는 소스 빌드만 있지만 Lyrical의 apt 저장소에 `ros-lyrical-moveit-visual-tools`가 있습니다. **Next** 단추만 필요하면 MoveIt 없이 `ros-lyrical-rviz-visual-tools`로 됩니다. |
 | [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, Monaco Editor, MoveIt Visual Tools와 CesiumJS는 설치해 보지 않았습니다. perception_open3d와 MoveIt Visual Tools는 12월 30일에 확인했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools와 CesiumJS는 설치해 보지 않았습니다. perception_open3d와 MoveIt Visual Tools는 12월 30일에 확인했습니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 
