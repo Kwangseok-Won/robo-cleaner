@@ -1,6 +1,6 @@
 # 두 층 탑을 건드리지 않고 지나가기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.1 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02, R-03, R-05
 
 [실험 코드](../scripts/tower_paths.py) · [설정](../config/robo_cleaner.toml) · [테스트](../tests/integration/test_tower_paths.py) · [탑 배치](setup.md#맨-위-상자만-옮기기)
 
