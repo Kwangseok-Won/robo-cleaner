@@ -1017,6 +1017,49 @@ def test_script_fails_when_the_judge_does_not_look_once_at_every_step(
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
 
 
+@needs_camera
+def test_script_fails_when_two_stages_have_each_others_names(bins, monkeypatch, capsys):
+    """Both take 200 steps, so their numbers alone do not tell it."""
+    import check_control as check
+
+    trial, other = bins.trial, {"prepare": "approach", "approach": "prepare"}
+
+    def confused(*task, observe, **options):
+        def look(name, model, data):
+            observe(other.get(name, name), model, data)
+
+        return trial(*task, observe=look, **options)
+
+    monkeypatch.setattr(bins, "trial", confused)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check.main() == 1
+    fault = "FAIL seed 1007: a step of prepare was seen as approach"
+    assert capsys.readouterr().out.splitlines()[-1] == fault
+
+
+@needs_camera
+@pytest.mark.parametrize("options", [(), ("--every-step",)])
+def test_script_fails_when_an_episode_has_another_period(
+    bins, monkeypatch, capsys, options
+):
+    """The first line tells the one of the model without an episode."""
+    import check_control as check
+
+    arrange = check.bin_layout.arrange
+
+    def faster(model, layout):
+        arrange(model, layout)
+        model.opt.timestep = 0.0025
+
+    monkeypatch.setattr(check.bin_layout, "arrange", faster)
+    words = ["check_control.py", "--seeds", "1008", "1008", *options]
+    monkeypatch.setattr(sys, "argv", words)
+    assert check.main() == 1
+    first, *_, last = capsys.readouterr().out.splitlines()
+    assert first.endswith("a new torque every 0.005 s")
+    assert last == "FAIL seed 1008 has a new torque every 0.0025 s"
+
+
 def one_more_step(model, data):
     mj.mj_step(model, data)
 
@@ -1166,6 +1209,29 @@ def test_script_fails_when_the_planner_knows_another_arm(bins, monkeypatch, caps
         check_control.Servos.of(other)
 
 
+def test_script_fails_when_the_planner_misses_a_joint(bins, monkeypatch, capsys):
+    """Six actuators are not enough. The path means each joint by its name."""
+    import check_control
+
+    xml = "".join(
+        f'<body><joint name="{name}"/><geom size="1"/>'
+        for name in (*check_control.pick_poc.ARM_JOINTS, "jaw")
+    )
+    servos = "".join(
+        f'<position joint="{name}"/>'
+        for name in (*check_control.pick_poc.ARM_JOINTS, "jaw")
+    )
+    other = mj.MjModel.from_xml_string(
+        f"<mujoco><worldbody>{xml}{'</body>' * 6}</worldbody>"
+        f"<actuator>{servos}</actuator></mujoco>"
+    )
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: other)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL the planner has no joint gripper"
+
+
 def test_the_order_of_a_target_is_that_of_the_path(bins, monkeypatch):
     """Not that of the actuators. Two of them may have changed places everywhere."""
     import check_control as check
@@ -1181,14 +1247,18 @@ def test_the_order_of_a_target_is_that_of_the_path(bins, monkeypatch):
     assert servos.faults() == [f"shoulder_pan {wrong}", f"shoulder_lift {wrong}"]
 
 
-def test_a_servo_without_a_joint_is_told_and_breaks_nothing(bins, monkeypatch):
-    """The jaws could hang on a tendon, in the scene and in the arm of the planner."""
+@pytest.mark.parametrize("where", ["both", "scene", "planner"])
+def test_a_servo_without_a_joint_is_told_and_breaks_nothing(bins, monkeypatch, where):
+    """The jaws could hang on a tendon, in the scene or in the arm of the planner."""
     import check_control as check
 
-    arm = bins.pick.arm_model()
-    arm.actuator_trntype[5] = mj.mjtTrn.mjTRN_TENDON
-    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: arm)
-    servos = check.Servos.of(arm)
+    scene, planner = bins.pick.arm_model(), bins.pick.arm_model()
+    assert scene is not planner
+    for arm, name in ((scene, "scene"), (planner, "planner")):
+        if where in ("both", name):
+            arm.actuator_trntype[5] = mj.mjtTrn.mjTRN_TENDON
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: planner)
+    servos = check.Servos.of(scene)
     assert "gripper turns another joint than the planner means" in servos.faults()
     assert servos.table().splitlines()[-1].startswith("gripper ")
 

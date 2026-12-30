@@ -83,6 +83,10 @@ class Servos:
         for count, who in ((arm.nu, "the planner knows"), (len(PATH), "a target has")):
             if model.nu != count:
                 raise bins.MotionError(f"{model.nu} actuators, and {who} {count}")
+        known = {arm.joint(joint).name for joint in range(arm.njnt)}
+        if unknown := [name for name in PATH if name not in known]:
+            text = f"the planner has no joint {', '.join(unknown)}"
+            raise bins.MotionError(text)
         planned_first, planned_last = arm.actuator_ctrlrange.T
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
         # Remembering needs a state or a delay. A PD servo has none of them.
@@ -111,7 +115,12 @@ class Servos:
                 ]
             ),
             crossed=np.array(
-                [own != meant for own, meant in zip(turned(model), PATH, strict=True)]
+                [
+                    {own, planned} != {meant}
+                    for own, planned, meant in zip(
+                        turned(model), turned(arm), PATH, strict=True
+                    )
+                ]
             ),
             geared=~turns | (model.actuator_gear[:, 0] != 1),
             cut=(model.jnt_actfrclimited[joints] != 0)
@@ -233,6 +242,7 @@ class Result:
     fault: str = ""
     centre_mm: float | None = None
     servos: Servos | None = None  # None when the episode ended before its Scene
+    period: float | None = None  # s from one torque to the next in that Scene
     law_error: float = 0.0  # N m
     tries: list = field(default_factory=list)  # the stages of every try
 
@@ -286,12 +296,14 @@ def episode(seed, place):
         nonlocal servos
         bin_layout.arrange(model, layout)
         servos = result.servos = Servos.of(model)
+        result.period = model.opt.timestep
         result.law_error = servos.probe(model)
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
         """The judge of v1.0. It gets everything as before."""
         nonlocal judging
         before = driven = None
+        seen = []  # the names under which the judge looked at the steps of this try
         drive_stage, clock = bin_motion.drive_stage, data.time
 
         def state():
@@ -309,6 +321,7 @@ def episode(seed, place):
                 raise bins.MotionError("A step went past the look for outside forces")
 
         def begin(moves):
+            seen.clear()
             result.tries.append(dict(planned(moves, data.ctrl.copy())))
 
         def look_again(attempt):
@@ -333,6 +346,7 @@ def episode(seed, place):
             stage = result.tries[-1].get(name)
             if stage is None:  # on the way back from an empty grasp
                 return
+            seen.append(name)
             stage.steps += 1
             full = (driven == servos.low) | (driven == servos.high)
             stage.limited += bool(full.any())
@@ -360,6 +374,11 @@ def episode(seed, place):
             steps = round(stage.seconds / model.opt.timestep)
             if stage.steps != steps:
                 raise bins.MotionError(f"{stage.steps} of {steps} steps seen at {name}")
+        # Two stages may be equally long. The errors of one would count for the other.
+        due = [name for name, s in result.tries[-1].items() for _ in range(s.steps)]
+        for name, right in zip(seen, due, strict=True):
+            if name != right:
+                raise bins.MotionError(f"a step of {right} was seen as {name}")
         return judged
 
     try:
@@ -425,7 +444,8 @@ def check(seeds):
     # The path is cut into targets with one of them, and the steps with the other.
     periods = sorted({pick_poc.PERIOD, bin_motion.PERIOD})
     period = " and ".join(f"{seconds:g} s" for seconds in periods)
-    print(f"A new target every {period}, a new torque every {model.opt.timestep:g} s")
+    torques = model.opt.timestep
+    print(f"A new target every {period}, a new torque every {torques:g} s")
     try:
         servos = Servos.of(model)
     except bins.MotionError as fault:
@@ -445,6 +465,8 @@ def check(seeds):
         results.append(result)
         if result.servos is not None:
             faults |= set(result.servos.faults())
+            if result.period != torques:
+                faults.add(f"seed {seed} has a new torque every {result.period:g} s")
             if (own := result.servos.table()) != shown:
                 print(f"\nseed {seed} has other servos: {own}", end="\n\n")
                 shown = own
