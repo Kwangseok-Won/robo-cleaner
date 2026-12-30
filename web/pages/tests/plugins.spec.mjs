@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import { PAGES, readSettings, settings } from "../plugins.js";
+import { PAGES, readSettings, settings, tablesOf } from "../plugins.js";
+import { root } from "./git.mjs";
+import { files } from "./tables.mjs";
+
+const TABLES = ["one", "two", "old"].map((name) => `docs/demo/evaluations/${name}.csv`);
+const read = (root, building, more = []) => readSettings(root, building, [...TABLES, ...more]);
 
 // A small repository with three versions of the settings. The last one is not committed.
 const test = base.extend({
@@ -14,7 +19,7 @@ const test = base.extend({
     const own = ["user.name=test", "user.email=test@example.invalid", "commit.gpgSign=false", "core.autocrlf=false", "core.hooksPath=none"].flatMap((setting) => ["-c", setting]);
     const git = (...words) => execFileSync("git", [...own, ...words], { cwd: folder, encoding: "utf8" }).trim();
     const write = (name, text) => writeFileSync(join(folder, name), text);
-    for (const name of ["config", "docs/demo/day12", "docs/demo/day13", "docs/demo/day14"]) mkdirSync(join(folder, name), { recursive: true });
+    for (const name of ["config", "docs/demo/evaluations"]) mkdirSync(join(folder, name), { recursive: true });
     git("init", "-q", "--object-format=sha1"); // some names below are alike only there
     const [first, second] = ["a = 1\n", "a = 2\n"].map((text) => {
       write("config/robo_cleaner.toml", text);
@@ -23,34 +28,32 @@ const test = base.extend({
       return git("rev-parse", "--short=7", "HEAD");
     });
     write("config/robo_cleaner.toml", "a = 3  # my note\n");
-    write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
-    write("docs/demo/day13/two.csv", `"seed","reason","code"\r\n"100","Missing marker IDs: [7, 8]","${second}+"\r\n`); // as other programs write it
-    write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
-    write("docs/demo/day14/none.csv", "seed,code\n");
-    write("docs/demo/day14/sizes.csv", "name,size\nbox,40\n"); // no evaluation
+    write(TABLES[0], `seed,code\n100,${first}\n101,${first}\n`);
+    write(TABLES[1], `"seed","reason","code"\r\n"100","Missing marker IDs: [7, 8]","${second}+"\r\n`); // as other programs write it
+    write(TABLES[2], "seed,code\n100,0000000\n");
     await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
 });
 
 test("a build has the settings of the commits and nothing that is not committed", ({ repository: { git, root, first, second } }) => {
-  const built = readSettings(root, true);
+  const built = read(root, true);
   const ids = { [first]: git("rev-parse", first), [`${second}+`]: git("rev-parse", second) };
   expect(built).toEqual({ texts: ["a = 1\n", "a = 2\n"], at: { [first]: 0, [`${second}+`]: 1 }, ids, now: "a = 2\n", history: "whole clone" });
-  expect(readSettings(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
+  expect(read(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
 });
 
 test("a clone with only the newest commit says that it is not whole", ({ repository: { folder, git, root, second } }) => {
   const clone = join(folder, "clone");
   execFileSync("git", ["clone", "-q", "--depth", "1", root.href, clone]);
   cpSync(join(folder, "docs"), join(clone, "docs"), { recursive: true }); // the tables name the commits
-  expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, ids: { [`${second}+`]: git("rev-parse", second) }, now: "a = 2\n", history: "shallow clone" });
+  expect(read(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, ids: { [`${second}+`]: git("rev-parse", second) }, now: "a = 2\n", history: "shallow clone" });
 });
 
 test("a tag that is called like a commit is no commit", ({ repository: { git, root, first, second } }) => {
   const id = git("rev-parse", first);
   git("tag", first, second); // Git would take the tag
-  const { at, ids, texts } = readSettings(root, true);
+  const { at, ids, texts } = read(root, true);
   expect([ids[first], texts[at[first]]]).toEqual([id, "a = 1\n"]);
 });
 
@@ -60,13 +63,13 @@ test("only another commit that begins like a commit stops the build", ({ reposit
   const commit = (title) => put("commit", `tree ${git("rev-parse", "HEAD~:")}\nauthor ${who}\ncommitter ${who}\n\n${title}\n`);
   const id = commit("7845"), code = id.slice(0, 7);
   expect(put("blob", "3274\n").slice(0, 7)).toBe(code);
-  writeFileSync(join(folder, "docs/demo/day14/twin.csv"), `seed,code\n100,${code}\n`);
-  const { at, ids, texts } = readSettings(root, true);
+  writeFileSync(join(folder, "twin.csv"), `seed,code\n100,${code}\n`);
+  const { at, ids, texts } = read(root, true, ["twin.csv"]);
   expect([ids[code], texts[at[code]]]).toEqual([id, "a = 1\n"]);
 
   const twins = ["5140", "13135"].map(commit).sort(), both = twins[0].slice(0, 7);
-  writeFileSync(join(folder, "docs/demo/day14/twin.csv"), `seed,code\n100,${both}+\n`);
-  expect(() => readSettings(root, true)).toThrow(`${both}+ may be ${twins.join(" or ")}`);
+  writeFileSync(join(folder, "twin.csv"), `seed,code\n100,${both}+\n`);
+  expect(() => read(root, true, ["twin.csv"])).toThrow(`${both}+ may be ${twins.join(" or ")}`);
 });
 
 test("the server for development watches the settings file", () => {
@@ -78,14 +81,14 @@ test("the server for development watches the settings file", () => {
 
 test("a build without Git has no settings, because nobody knows what is committed", ({ repository: { folder, root } }) => {
   rmSync(join(folder, ".git"), { recursive: true });
-  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
-  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, ids: {}, now: "a = 3  # my note\n", history: "no repository" });
+  expect(read(root, true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
+  expect(read(root, false)).toEqual({ texts: [], at: {}, ids: {}, now: "a = 3  # my note\n", history: "no repository" });
 });
 
 test("a copy without a history says so, also in the repository of something else", ({ repository: { folder } }) => {
   const copy = join(folder, "copy"); // the repository around it has other files with the same names
   for (const name of ["config", "docs"]) cpSync(join(folder, name), join(copy, name), { recursive: true });
-  expect(readSettings(pathToFileURL(`${copy}/`), true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
+  expect(read(pathToFileURL(`${copy}/`), true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
 });
 
 test("a page that misses one of its scripts says so", async ({ page }) => {
@@ -128,22 +131,43 @@ test("a commit without the settings file stops the build, because fetching would
     if (entry) git("update-index", "--add", "--cacheinfo", ...entry);
     git("commit", "-q", "-m", what);
     const id = git("rev-parse", "HEAD");
-    expect(() => readSettings(root, true), what).toThrow("HEAD has no file config/robo_cleaner.toml");
+    expect(() => read(root, true), what).toThrow("HEAD has no file config/robo_cleaner.toml");
     git("reset", "-q", "HEAD~");
-    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${id.slice(0, 7)}\n`);
-    expect(() => readSettings(root, true), what).toThrow(`${id} has no file config/robo_cleaner.toml`);
-    writeFileSync(join(folder, "docs/demo/day14/old.csv"), "seed,code\n100,0000000\n");
+    writeFileSync(join(folder, TABLES[2]), `seed,code\n100,${id.slice(0, 7)}\n`);
+    expect(() => read(root, true), what).toThrow(`${id} has no file config/robo_cleaner.toml`);
+    writeFileSync(join(folder, TABLES[2]), "seed,code\n100,0000000\n");
   }
 });
 
 test("a table that names no commit stops the build, because fetching would not help", ({ repository: { folder, root, first } }) => {
   for (const code of ["unknown", "abcXYZ9", "HEAD", first.slice(1), `${first}++`, ` ${first}`, `${first} `, ""]) { // Git knows some of them
-    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
-    expect(() => readSettings(root, true), code).toThrow(`docs/demo/day14/old.csv: the code "${code}" is no commit`);
+    writeFileSync(join(folder, TABLES[2]), `seed,code\n100,${code}\n`);
+    expect(() => read(root, true), code).toThrow(`${TABLES[2]}: the code "${code}" is no commit`);
   }
 });
 
 test("a table with two versions of the code stops the build", ({ repository: { folder, root, first, second } }) => {
-  appendFileSync(join(folder, "docs/demo/day12/one.csv"), `102,${second}\n`);
-  expect(() => readSettings(root, true)).toThrow(`docs/demo/day12/one.csv: seed 102 ran ${second}, and seed 100 ran ${first}`);
+  appendFileSync(join(folder, TABLES[0]), `102,${second}\n`);
+  expect(() => read(root, true)).toThrow(`${TABLES[0]}: seed 102 ran ${second}, and seed 100 ran ${first}`);
+});
+
+test("a table without an episode or without its commits stops the build, because the pages could not start", ({ repository: { folder, root } }) => {
+  for (const text of ["", "seed,code\n", "seed\n100\n", "name,size\nbox,40\n"]) {
+    writeFileSync(join(folder, TABLES[2]), text);
+    expect(() => read(root, true), text).toThrow(`${TABLES[2]} has no episode with a code`);
+  }
+  rmSync(join(folder, TABLES[2]));
+  expect(() => read(root, true)).toThrow(/ENOENT.*old\.csv/);
+});
+
+test("the build looks at the tables that the pages show, whatever lies beside them", ({ repository: { folder, root: small, first } }) => {
+  expect(tablesOf(root).sort()).toEqual(files.map((file) => `docs/demo/${file}.csv`).sort());
+  for (const [i, file] of tablesOf(root).entries()) {
+    mkdirSync(join(folder, file, ".."), { recursive: true });
+    writeFileSync(join(folder, file), `seed,code\n100,${i ? first : "0000000"}\n`);
+  }
+  cpSync(fileURLToPath(new URL("docs/demo/day14/figure.json", root)), join(folder, "docs/demo/day14/figure.json"));
+  writeFileSync(join(folder, "docs/demo/day14/sizes.csv"), "name,size\nbox,40\n");
+  writeFileSync(join(folder, "docs/demo/day14/started.csv"), "seed,code\n");
+  expect(Object.keys(readSettings(small, true).at)).toEqual([first]);
 });
