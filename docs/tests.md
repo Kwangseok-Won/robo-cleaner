@@ -238,7 +238,7 @@ uv run --locked --with mutmut==3.10.0 mutmut show <이름>
 | [평가 화면](../web/pages/src/eval/) | 75 | 72곳 가운데 46 | 75 | 없음 |
 | [설정 비교](../web/pages/src/compare/) | 162 | 57곳 가운데 41 | 162 | 없음 |
 | [실행 로그](../web/pages/src/log/) | 310 | 71곳 가운데 51 | 310 | 없음 |
-| [로봇이 적고 실행 로그가 읽는 곳](../tests/integration/test_live_log.py) | 44 | 24곳 가운데 17 | 44 | 없음 |
+| [로봇이 적고 실행 로그가 읽는 곳](../tests/integration/test_live_log.py) | 47 | 24곳 가운데 17 | 47 | 없음 |
 
 로거의 14곳 가운데 3곳은 JSON의 띄어쓰기나 CSV의 줄 끝이 달라집니다. 명세는 값만 정하므로 테스트로 고정하지 않았습니다.
 

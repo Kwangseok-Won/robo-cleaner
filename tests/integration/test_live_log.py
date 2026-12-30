@@ -137,26 +137,42 @@ class Robot:
     def __init__(self, program, errors):
         self.program, self.errors = program, errors
 
-    def says(self):
-        """Its next line. One that ends or hangs before that fails, and tells why."""
+    @contextmanager
+    def minute(self):
+        """It has no more time than that, also when it has closed its output before."""
         late = threading.Timer(60, self.program.kill)
         late.start()
-        line = self.program.stdout.readline()
-        late.cancel()
-        if not line.endswith("\n"):
-            code = self.program.wait()
-            self.errors.seek(0)
-            pytest.fail(f"The robot ended with {code}:\n{self.errors.read()}")
-        return json.loads(line)
+        try:
+            yield
+        finally:
+            late.cancel()
+
+    def carries(self):
+        """When it begins to carry the box, in seconds of the simulation."""
+        with self.minute():
+            line = self.program.stdout.readline()
+            if not re.fullmatch(r"[\d.]+\n", line):  # it has ended before that
+                self.fails(line + self.program.stdout.read())
+        return float(line)
 
     def goes_on(self):
         self.program.stdin.write("\n")
         self.program.stdin.flush()
 
     def ends(self):
-        """Its exit code and its result, which is its last line."""
-        result = self.says()
-        return self.program.wait(60), result
+        """Its exit code and its result, the only line that it still prints."""
+        with self.minute():
+            printed = self.program.stdout.read()
+            code = self.program.wait()
+        if code < 0 or printed.count("\n") != 1:
+            self.fails(printed)
+        return code, json.loads(printed)
+
+    def fails(self, printed):
+        code = self.program.wait()
+        self.errors.seek(0)
+        why = f"The robot ended with {code} and printed {printed!r}."
+        pytest.fail(f"{why}\n{self.errors.read()}")
 
 
 @contextmanager
@@ -224,7 +240,7 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
 
     with run(tmp_path, "200", "-c", WAITING, ROOT / "scripts") as robot:
         # The robot carries the box, and the page has every event up to here already.
-        carried = robot.says()
+        carried = robot.carries()
         expect(rows.last).to_contain_text("운반 시작", timeout=30_000)
         begun = read(tmp_path)
         episode = begun[0]["episode_id"]
