@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -21,9 +22,14 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-BACKUP = Path(".git/robo-cleaner-scheduled.v1.bak")
+BACKUP = Path(".git/robo-cleaner-scheduled.before-v2.1.bak")
 # Digest of the unmodified v1 scheduled copy, before overlap support.
 V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
+# The repository installer and the standalone v2 release have different bytes.
+V2 = {
+    "af2ae772208cdf38863fb988a8bcf429fbdbe601987bb26dd0dedf71d205f128",
+    "0415590a8d1d0bae7477fe1b635d5bc41b5cb83c7c277739295a63cb33e951e5",
+}
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
@@ -301,16 +307,99 @@ def json_settings(data):
     return value
 
 
-def validate_settings(base, mine, other, result):
-    # Even a clean text merge can introduce a duplicate key or lose a value.
-    old, local, remote, merged = map(json_settings, (base, mine, other, result))
+def validate_fields(base, mine, other, result):
+    """Check each setting in its original table without rewriting either format."""
     missing = object()
-    for key in old.keys() | local.keys() | remote.keys() | merged.keys():
-        a, b, c, actual = (
-            obj.get(key, missing) for obj in (old, local, remote, merged)
-        )
-        check(a in (b, c) or b == c, "Competing VS Code setting values.")
-        check(actual == (c if a == b else b), "VS Code setting changed unexpectedly.")
+
+    def verify(old, local, remote, merged):
+        items = (old, local, remote, merged)
+        if all(isinstance(item, dict) for item in items):
+            for key in old.keys() | local.keys() | remote.keys() | merged.keys():
+                verify(*(table.get(key, missing) for table in items))
+            return
+        # Treat arrays as a unit. Keep missing, null, boolean and numeric
+        # values distinct even where Python equality would conflate them.
+        a, b, c, actual = map(repr, items)
+        check(a in (b, c) or b == c, "Competing setting values.")
+        check(actual == (c if a == b else b), "Setting changed unexpectedly.")
+
+    verify(base, mine, other, result)
+
+
+def merge_ignore(old, local, remote):
+    """Preserve the upstream file and a local suffix of ordinary ignore rules."""
+    check(
+        (not old or old.endswith(b"\n")) and local.startswith(old) and remote,
+        "Expected a local append to .gitignore.",
+    )
+    tail = local[len(old) :]
+
+    def sensitive(data):
+        return [
+            line
+            for line in data.split(b"\n")
+            if line.lstrip().startswith(b"!") or b"\\" in line
+        ]
+
+    # Appending a positive rule cannot unignore a path. Never interleave the
+    # suffix with changed exceptions or combine two independent rule removals.
+    check(
+        not sensitive(tail) and sensitive(old) == sensitive(remote),
+        "Competing ignore rules.",
+    )
+    if remote == tail or remote.endswith(b"\n" + tail):
+        return remote
+    if remote.startswith(old) and tail.endswith(b"\n" + remote[len(old) :]):
+        return local
+    return remote + (b"" if remote.endswith(b"\n") else b"\n") + tail
+
+
+def replace_bullet(old, local, remote):
+    """Resolve one edited AGENTS.md item only if it is still unambiguous."""
+    before, mine, after = (data.split(b"\n") for data in (old, local, remote))
+    check(len(before) == len(mine), "List structure changed.")
+    changes = [i for i, (a, b) in enumerate(zip(before, mine, strict=True)) if a != b]
+    check(len(changes) == 1, "Multiple overlapping changes.")
+    i = changes[0]
+    item, replacement = before[i], mine[i]
+    check(
+        item.startswith(b"- ")
+        and replacement.startswith(b"- ")
+        and replacement[2:].strip()
+        and before.count(item) == after.count(item) == 1
+        and replacement not in after,
+        "Ambiguous or competing list edits.",
+    )
+
+    def section(lines, position):
+        heading = None
+        fence = None
+        for line in lines[:position]:
+            stripped = line.lstrip()
+            if fence:
+                if stripped.rstrip() == fence:
+                    fence = None
+            elif stripped.startswith((b"```", b"~~~")):
+                fence = stripped[:3]
+            elif line.startswith(b"#"):
+                heading = line
+        check(fence is None, "List item inside a code block.")
+        return heading
+
+    j = after.index(item)
+    check(
+        section(before, i) == section(after, j)
+        and i > 0
+        and j > 0
+        and before[i - 1] == after[j - 1]
+        and i + 1 < len(before)
+        and j + 1 < len(after)
+        and before[i + 1].startswith(b"- ")
+        and after[j + 1].startswith(b"- "),
+        "List context changed.",
+    )
+    after[j] = replacement
+    return b"\n".join(after)
 
 
 def combine(name, base, mine, other, scratch):
@@ -327,31 +416,11 @@ def combine(name, base, mine, other, scratch):
     crlf = b"\r\n" in mine
     old, local, remote = (x.replace(b"\r\n", b"\n") for x in (base, mine, other))
     if local == remote or remote == old:
-        return mine
-    if local == old:
+        result = local
+    elif local == old:
         result = remote
-    elif (
-        Path(name).name == ".gitignore"
-        and (not old or old.endswith(b"\n"))
-        and local.startswith(old)
-        and remote.startswith(old)
-    ):
-        left = local[len(old) :]
-        right = remote[len(old) :]
-        # Negative patterns and escapes can reverse the meaning of the other side.
-        check(
-            all(
-                not s.lstrip().startswith(b"!") and b"\\" not in s
-                for s in (left + b"\n" + right).splitlines()
-            ),
-            "Competing ignore rules.",
-        )
-        if right == left or right.endswith(b"\n" + left):
-            result = remote
-        elif left.endswith(b"\n" + right):
-            result = local
-        else:
-            result = remote + (b"" if remote.endswith(b"\n") else b"\n") + left
+    elif Path(name).name == ".gitignore":
+        result = merge_ignore(old, local, remote)
     else:
         for key, content in (("local", local), ("base", old), ("remote", remote)):
             new_file(scratch / key, content)
@@ -363,10 +432,19 @@ def combine(name, base, mine, other, scratch):
                 str(scratch / "base"),
                 str(scratch / "remote"),
             )
-        except subprocess.CalledProcessError:
-            raise PauseError("Overlapping text edits.") from None
+        except subprocess.CalledProcessError as exc:
+            if name != "AGENTS.md" or exc.returncode != 1:
+                raise PauseError("Overlapping text edits.") from None
+            result = replace_bullet(old, local, remote)
     if name == ".vscode/settings.json":
-        validate_settings(old, local, remote, result)
+        validate_fields(*map(json_settings, (old, local, remote, result)))
+    elif name == "pyproject.toml":
+        validate_fields(
+            *(
+                tomllib.loads(data.decode("utf-8"))
+                for data in (old, local, remote, result)
+            )
+        )
     return result.replace(b"\n", b"\r\n") if crlf else result
 
 
@@ -401,7 +479,12 @@ def prepare(old, new, overlap):
         base = blob(old, name)
         other = blob(new, name)
         with tempfile.TemporaryDirectory(dir=Path(".git")) as tmp:
-            merged = combine(name, base, local, other, Path(tmp))
+            try:
+                merged = combine(name, base, local, other, Path(tmp))
+            except PauseError as exc:
+                raise PauseError(f"{name}: {exc}") from None
+            except ValueError, RecursionError:
+                raise PauseError(f"{name}: Invalid encoding or file format.") from None
         edits[name] = (local, base, other, merged)
     return edits
 
@@ -720,36 +803,59 @@ def verify_task(data, owner):
     actions = task.find("{*}Actions")
     check(actions is not None and len(actions) == 1, "Unexpected task actions.")
     folder_name = actions.findtext("{*}Exec/{*}WorkingDirectory")
-    command = actions.findtext("{*}Exec/{*}Command", "")
+    pythonw = Path(actions.findtext("{*}Exec/{*}Command", ""))
     args = subprocess.list2cmdline(
         ["-I", "-S", str(Path.cwd() / WORKER), "--scheduled", GIT]
     )
     check(
         folder_name
         and Path(folder_name) == Path.cwd()
-        and Path(command).name.lower() == "pythonw.exe"
+        and pythonw.is_absolute()
+        and pythonw.name.lower() == "pythonw.exe"
+        and pythonw.is_file()
+        and pythonw.with_name("python315.dll").is_file()
         and actions.findtext("{*}Exec/{*}Arguments") == args
         and task.findtext(".//{*}UserId", "").casefold()
         in {v.casefold() for v in owner}
         and task.findtext(".//{*}LogonType") == "InteractiveToken"
-        and task.findtext(".//{*}RunLevel", "LeastPrivilege") == "LeastPrivilege"
-        and task.findtext(".//{*}Repetition/{*}Interval") == "PT5M",
-        "Check the existing five-minute task, folder and command.",
+        and task.findtext(".//{*}RunLevel", "LeastPrivilege") == "LeastPrivilege",
+        "Check the existing task owner, folder, Python 3.15 and command.",
+    )
+    triggers = task.find("{*}Triggers")
+    trigger = task.find("{*}Triggers/{*}TimeTrigger")
+    check(
+        triggers is not None
+        and len(triggers) == 1
+        and trigger is not None
+        and trigger.findtext("{*}Repetition/{*}Interval") == "PT5M"
+        and trigger.find("{*}Repetition/{*}Duration") is None
+        and trigger.find("{*}EndBoundary") is None
+        and trigger.findtext("{*}Enabled", "true") == "true"
+        and task.findtext("{*}Settings/{*}Enabled", "true") == "true"
+        and task.findtext("{*}Settings/{*}MultipleInstancesPolicy", "IgnoreNew")
+        == "IgnoreNew",
+        "Check the enabled, repeating five-minute task and overlapping run policy.",
     )
 
 
 def replace_worker(restore):
-    """Only replace the stock v1 worker or this reviewed version."""
+    """Keep one exact rollback copy without touching earlier version backups."""
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() == V1
+    old = hashlib.sha256(current).hexdigest() in {V1, *V2}
     check(old or current == source, "Different worker. Keep the existing copy.")
+    if not restore and current == source:
+        return
     if not restore and old and not os.path.lexists(BACKUP):
         new_file(BACKUP, current)
-    check(ordinary(BACKUP), "Missing or unsafe v1 backup.")
+    check(ordinary(BACKUP), "Missing or unsafe pre-upgrade backup.")
     saved = BACKUP.read_bytes()
-    check(hashlib.sha256(saved).hexdigest() == V1, "Unexpected v1 backup.")
+    check(
+        hashlib.sha256(saved).hexdigest() in {V1, *V2}
+        and (not old or current == saved),
+        "Unexpected pre-upgrade backup.",
+    )
     wanted = saved if restore else source
     if current != wanted:
         check(ordinary(WORKER) and WORKER.read_bytes() == current, "Worker changed.")
@@ -772,10 +878,14 @@ def configure_task(options):
             )
             verify_task(data, owner)
             replace_worker(options.restore_task)
-            print("Restored v1." if options.restore_task else "Upgraded to v2.")
-            return
-    subprocess.run([sys.executable, "-I", "-S", WORKER, "--scheduled", GIT], check=True)
-    print(LOG.read_text(encoding="utf-8").strip())
+            if options.restore_task:
+                print("Restored the previous scheduled worker.")
+                return
+            print("Verified scheduled worker v2.1.")
+        # Run the verified code under the same lock. A competing task must not
+        # leave us displaying an earlier run's success after installation.
+        run(argparse.Namespace(install=False, scheduled=True))
+        print(LOG.read_text(encoding="utf-8").strip())
 
 
 def run(options):
@@ -800,7 +910,8 @@ def run(options):
             message += " Keep .git/robo-cleaner-pending.json and backups."
     if scheduled:
         stamp = datetime.now().isoformat(timespec="seconds")
-        publish(LOG, f"{stamp} v2 {status} {message}\n".encode())
+        message = " ".join(message.splitlines())
+        publish(LOG, f"{stamp} v2.1 {status} {message}\n".encode())
     else:
         print(message)
     return int(options.install and status == "PAUSED")
@@ -814,10 +925,10 @@ if __name__ == "__main__":
         "--install-task", action="store_true", help="Schedule on Windows."
     )
     mode.add_argument(
-        "--upgrade-task", action="store_true", help="Upgrade the stock v1 worker."
+        "--upgrade-task", action="store_true", help="Upgrade the stock v1 or v2 worker."
     )
     mode.add_argument(
-        "--restore-task", action="store_true", help="Restore the v1 backup."
+        "--restore-task", action="store_true", help="Restore the pre-upgrade worker."
     )
     mode.add_argument("--scheduled", nargs="?", const="git", metavar="GIT")
     options = parser.parse_args()
