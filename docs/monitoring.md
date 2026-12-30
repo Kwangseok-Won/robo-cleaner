@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.16 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.17 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -58,7 +58,7 @@ flowchart TD
 
 오른쪽의 **SVG 내려받기**를 누른 뒤 GitHub 파일 화면에서 **Download raw file**을 선택하면 원본 SVG를 저장할 수 있습니다.
 
-표·그래프·사진은 같은 에피소드를 보여 주는 React 화면의 구성 요소입니다. 조회 서버가 끊겨도 로봇은 제어와 기록을 계속할 수 있게 분리합니다. 원격 조작과 알림은 후속 과제입니다.
+표·그래프·사진은 같은 에피소드를 보여 주는 React 화면의 구성 요소입니다. 조회 서버가 끊겨도 로봇은 제어와 기록을 계속할 수 있게 분리합니다. 웹에서 제어하기는 [로드맵의 2-2단계](roadmap.md#2-2단계-웹에서-제어하기)에서 하고, 휴대폰 알림은 [나중으로 미뤘습니다](roadmap.md#2-3단계-휴대폰으로-알리기).
 
 ## 두 에피소드의 운반 비교하기
 
@@ -340,7 +340,7 @@ claude --mcp-config web/compare/mcp.json
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
 | [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. Plot의 설명 상자(`Plot.tip`)는 휴대폰에서 앞서 누른 시각이 남아 직접 그렸으므로, 이 점도 비교합니다. |
-| [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
+| [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#4단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
 | [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
 | [perception_open3d](https://github.com/ros-perception/perception_open3d) 0.1 | ROS 2의 Point Cloud, 영상과 카메라 정보를 Open3D의 형식으로 바꾸고 되돌리기(C++) | 고정한 카메라 한 대에는 깊이가 없어서 바꿀 Point Cloud도 없습니다. | 깊이를 재는 센서를 로봇에 달 때입니다([5단계](roadmap.md#5단계-바퀴와-충전)). [ROS 색인](https://index.ros.org/r/perception_open3d/#lyrical)에는 Lyrical용이 있다고 나오지만 apt 저장소에는 Open3D 라이브러리(`ros-lyrical-open3d-vendor`, 설치하면 약 850MB)만 있습니다. 변환 패키지는 소스로 빌드해야 합니다. [Open3D의 Python 패키지](https://pypi.org/project/open3d/)는 3.14까지여서 이 저장소의 3.15에는 설치되지 않습니다. PCL로 충분하면 `ros-lyrical-pcl-ros`를 apt로 받습니다. |
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | **[설정 비교](web_pages.md#설정-비교)에 넣었습니다.** 30회 평가를 돌린 [설정 파일](../config/robo_cleaner.toml) 두 개를 나란히 놓고 읽기만 합니다. 휴대폰 브라우저를 지원하지 않아 PC에서만 엽니다. TOML 문법은 없어서 필요한 만큼 적었습니다. | JSON을 스키마로 검사하며 고칠 때입니다. 한 파일을 읽는 일은 휴대폰에서도 되는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)가 맡습니다. 관제 화면은 좁은 화면에서도 봐야 하므로 Monaco Editor를 쓰지 않습니다. |
