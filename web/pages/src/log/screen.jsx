@@ -70,6 +70,7 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     const touch = {
       touchstart({ touches: [{ clientY }] }) { from = clientY; own = undefined; },
       touchmove(event) {
+        if (event.touches.length > 1) own = false; // two fingers zoom
         const up = from - event.touches[0].clientY, { active } = term.buffer;
         own ??= active.viewportY !== (up > 0 ? active.baseY : 0);
         if (!own) return;
@@ -116,7 +117,7 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     return () => { observer.disconnect(); term.dispose(); };
   }, []);
   useEffect(() => {
-    terminal.current.write("\x1bc"); // behind the text that is still on its way. reset() would come before it
+    terminal.current.write("\x1bc", () => fit.current()); // behind the text that is still on its way. reset() would come before it
     written.current = room.current = 0;
   }, [id]);
   useEffect(() => {

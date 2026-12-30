@@ -1,6 +1,7 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
@@ -126,20 +127,31 @@ const OURS = /^(?:(?:https?|ssh|git):\/\/(?:[^/@]*@)?(?:www\.|ssh\.)?github\.com
 // Where the code writes a reason, so that a line of the log leads to a line of code. The programs that
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";
-const WRITERS = [...["bin_motion", "multi_bin", "bin_guard", "bin_record", "pick_place", "pick_poc"].map((name) => `scripts/${name}.py`), "docker/judge_episode.py"];
+const WRITERS = {
+  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc"].map((name) => [`scripts/${name}.py`, ""])),
+  "scripts/stack_boxes.py": "check_rest", // the only function that they take from it
+  "docker/judge_episode.py": "",
+};
 const GIVEN = /(?:raise \w+\(|\breason =(?!.*",)|"(?:indeterminate|error|failure)",)\s*f?"([^"]+)"/dg;
 // Others have a line as well when its file is unchanged since the commit, and the repository to which the links
 // lead has the commit. A fork may have others.
 // Pages for others must not have what is not committed, so they are made from the commit.
 export function readReasons(root, building) {
   const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = { __proto__: null }; // a reason may be any word
-  const names = (git("remote") ?? "").split("\n").filter((name) => name && OURS.test(git("remote", "get-url", name)?.trim()));
-  const pushed = names.some((name) => commit && git("for-each-ref", "--count=1", "--contains", commit, `refs/remotes/${name}/`)?.trim());
-  for (const file of WRITERS) {
+  const linesOf = (text) => (text ?? "").split("\n").filter(Boolean), names = linesOf(git("remote")).sort((a, b) => b.length - a.length);
+  const ours = names.filter((name) => OURS.test(git("remote", "get-url", name)?.trim()));
+  // A fork may be called origin/fork, and then its branches look like some of origin.
+  const pushed = linesOf(commit && git("for-each-ref", "--contains", commit, "--format=%(refname)", "refs/remotes/"))
+    .some((ref) => ours.includes(names.find((name) => ref.startsWith(`refs/remotes/${name}/`))));
+  for (const [file, only] of Object.entries(WRITERS)) {
     const shared = pushed && (building || git("diff", "--quiet", "HEAD", "--", file) !== undefined);
     let text = "";
     try { text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8"); } catch { /* the log is there without it */ }
-    for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
+    const from = only && text.indexOf(`\ndef ${only}(`), end = only && text.indexOf("\ndef ", from + 1);
+    for (const { 1: words, index, indices } of text.matchAll(GIVEN)) {
+      if (only && (from < 0 || index < from || (end > 0 && index > end))) continue;
+      (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
+    }
   }
   return { commit, found };
 }
@@ -148,28 +160,34 @@ export const reasons = {
   resolveId: (id) => (id === REASONS ? `\0${REASONS}` : undefined),
   load(id) {
     if (id !== `\0${REASONS}`) return;
-    for (const file of WRITERS) this.addWatchFile(fileURLToPath(new URL(file, ROOT))); // the numbers of the lines change
+    for (const file of Object.keys(WRITERS)) this.addWatchFile(fileURLToPath(new URL(file, ROOT))); // the numbers of the lines change
     return `export default ${JSON.stringify(readReasons(ROOT, building))};`;
   },
 };
 
 // What came to a file since the last call: its new lines, and whether it is another log than before.
 // All that it has read stays here, because another log may begin or end with the same words.
-function tail(file) {
-  let key, old, told;
+const PART = 2 ** 22; // bytes. A long log goes to the page in parts, because no text can be longer than half a gigabyte
+const LATER = 2000; // ms. Some file systems tell the time in steps of two seconds, so a later change may have the same
+function tail(address) {
+  const file = fileURLToPath(address);
+  let key, old = Buffer.alloc(0), told = 0, another = true;
   return () => {
     const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
     if (what && !what.isFile()) throw new Error("파일이 아님"); // to read a pipe could stop the server
+    // A link could lead to any file of this computer.
+    if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("다른 폴더의 파일로 가는 링크");
     const now = [ino, size, mtimeMs, ctimeMs].join();
-    if (now === key) return { start: false, lines: [] };
-    const bytes = ino === undefined ? Buffer.alloc(0) : readFileSync(file);
-    const start = !old || !bytes.subarray(0, old.length).equals(old);
-    [key, old] = [now, bytes]; // not before it could be read
-    if (start) told = 0;
-    // A line that is still being written waits for its end.
-    const end = bytes.lastIndexOf("\n") + 1, lines = bytes.toString("utf8", told, end).split("\n").slice(0, -1);
-    told = end;
-    return { start, lines };
+    if (now !== key) {
+      const bytes = what ? readFileSync(file) : Buffer.alloc(0), half = told > 0 && old[told - 1] !== 10; // it was told without its end
+      if (half || !bytes.subarray(0, old.length).equals(old)) [another, told] = [true, 0];
+      [key, old] = [Date.now() - Math.max(mtimeMs, ctimeMs) > LATER ? now : undefined, bytes]; // not before it could be read
+    }
+    // A line that is still being written waits for its end. When nobody has written for a while, it has none.
+    const end = old.lastIndexOf("\n", told + PART) + 1, next = (end > told ? end : old.indexOf("\n", told + PART) + 1) || (now === key ? old.length : told);
+    const news = { start: another, lines: next > told ? old.toString("utf8", told, next).replace(/\n$/, "").split("\n") : [] };
+    [told, another] = [next, false];
+    return news;
   };
 }
 
@@ -182,17 +200,17 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT)) => ({
     middlewares.use("/events", (request, response) => {
       response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       const news = tail(file);
-      let failed = 0;
+      let failed = 0, cause;
       const send = () => {
         let what;
         try {
           what = news();
           const again = failed >= TRIES; // the page still says that the file cannot be read
-          failed = 0;
+          [failed, cause] = [0];
           if (!again && !what.start && !what.lines.length) return;
         } catch ({ code, message }) {
-          if (++failed !== TRIES) return;
-          what = { error: code ?? message };
+          if (++failed < TRIES || cause === (code ?? message)) return;
+          what = { error: cause = code ?? message };
         }
         response.write(`data: ${JSON.stringify(what)}\n\n`);
       };
