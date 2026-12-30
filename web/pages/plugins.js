@@ -54,6 +54,8 @@ function commits(root) {
       const [code, seed] = ["code", "seed"].map((column) => head.indexOf(column));
       const other = rows.find((row) => row[code] !== rows[0][code]);
       if (other) throw new Error(`${folder}${name}: seed ${other[seed]} ran ${other[code]}, and seed ${rows[0][seed]} ran ${rows[0][code]}`);
+      // The sign behind it tells that something was not committed.
+      if (!/^[0-9a-f]{7,40}\+?$/.test(rows[0][code])) throw new Error(`${folder}${name}: the code "${rows[0][code]}" is no commit`);
       codes.add(rows[0][code]);
     }
   }
@@ -68,20 +70,22 @@ export function readSettings(root, building) {
       return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     } catch { /* no Git, no repository or no such commit */ }
   };
-  const show = (commit) => git("show", `${commit}:${FILE}`);
+  // The text in a commit, null if there is no such file, but a folder perhaps, or undefined if Git cannot tell.
+  const show = (commit) => {
+    const entry = git("ls-tree", commit, "--", FILE);
+    return entry === undefined || /^100\d+ blob /.test(entry) ? git("show", `${commit}:${FILE}`) : null;
+  };
+  // The commits that begin with these signs. A tag, a file or a folder in Git may be called the same.
+  const find = (start) => (git("rev-parse", `--disambiguate=${start}`) ?? "").split("\n").filter((id) => id && git("cat-file", "-t", id) === "commit\n");
   const history = { true: "shallow clone", false: "whole clone" }[git("rev-parse", "--is-shallow-repository")?.trim()] ?? "no repository";
   const texts = [], at = {}, ids = {};
   for (const code of commits(root)) {
-    const commit = code.replace(/\+$/, ""); // the sign tells that something was not committed
-    if (!/^[0-9a-f]{7,40}$/.test(commit)) continue; // Git would take it for something else
-    // With all signs, to tell it from others. A file or a folder in Git may begin alike.
-    const id = git("rev-parse", "--verify", "--quiet", `${commit}^{commit}`)?.trim();
+    const [id, twin] = find(code.replace("+", "")); // with all signs, to tell it from others
+    if (twin) throw new Error(`${code} may be ${id} or ${twin}`);
     if (!id) continue; // not in this clone
     const text = show(id);
-    if (text === undefined) {
-      if (git("ls-tree", "--name-only", id, "--", FILE) === "") throw new Error(`${commit} has no ${FILE}`); // in no clone
-      continue;
-    }
+    if (text === null) throw new Error(`${code} has no file ${FILE}`); // in no clone
+    if (text === undefined) continue; // some clones fetch the files later
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
     ids[code] = id;

@@ -15,7 +15,7 @@ const test = base.extend({
     const git = (...words) => execFileSync("git", [...own, ...words], { cwd: folder, encoding: "utf8" }).trim();
     const write = (name, text) => writeFileSync(join(folder, name), text);
     for (const name of ["config", "docs/demo/day12", "docs/demo/day13", "docs/demo/day14"]) mkdirSync(join(folder, name), { recursive: true });
-    git("init", "-q");
+    git("init", "-q", "--object-format=sha1"); // some names below are alike only there
     const [first, second] = ["a = 1\n", "a = 2\n"].map((text) => {
       write("config/robo_cleaner.toml", text);
       git("add", "-A");
@@ -26,8 +26,6 @@ const test = base.extend({
     write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
     write("docs/demo/day13/two.csv", `seed,code\n100,${second}+\n`);
     write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
-    write("docs/demo/day14/word.csv", "seed,code\n100,HEAD\n"); // Git knows this one
-    write("docs/demo/day14/folder.csv", "seed,code\n100,HEAD:config\n"); // and this one, which has no settings
     await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
@@ -47,14 +45,26 @@ test("a clone with only the newest commit says that it is not whole", ({ reposit
   expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, ids: { [`${second}+`]: git("rev-parse", second) }, now: "a = 2\n", history: "shallow clone" });
 });
 
-test("something else in Git that begins like a commit does not stop the build", ({ repository: { folder, git, root } }) => {
+test("a tag that is called like a commit is no commit", ({ repository: { git, root, first, second } }) => {
+  const id = git("rev-parse", first);
+  git("tag", first, second); // Git would take the tag
+  const { at, ids, texts } = readSettings(root, true);
+  expect([ids[first], texts[at[first]]]).toEqual([id, "a = 1\n"]);
+});
+
+test("only another commit that begins like a commit stops the build", ({ repository: { folder, git, root } }) => {
   const put = (type, text) => execFileSync("git", ["hash-object", "-w", "-t", type, "--stdin"], { cwd: folder, input: text, encoding: "utf8" }).trim();
   const who = "test <test@example.invalid> 0 +0000";
-  const commit = put("commit", `tree ${git("rev-parse", "HEAD~:")}\nauthor ${who}\ncommitter ${who}\n\n7845\n`), code = commit.slice(0, 7);
+  const commit = (title) => put("commit", `tree ${git("rev-parse", "HEAD~:")}\nauthor ${who}\ncommitter ${who}\n\n${title}\n`);
+  const id = commit("7845"), code = id.slice(0, 7);
   expect(put("blob", "3274\n").slice(0, 7)).toBe(code);
   writeFileSync(join(folder, "docs/demo/day14/twin.csv"), `seed,code\n100,${code}\n`);
   const { at, ids, texts } = readSettings(root, true);
-  expect([ids[code], texts[at[code]]]).toEqual([commit, "a = 1\n"]);
+  expect([ids[code], texts[at[code]]]).toEqual([id, "a = 1\n"]);
+
+  const twins = ["5140", "13135"].map(commit).sort(), both = twins[0].slice(0, 7);
+  writeFileSync(join(folder, "docs/demo/day14/twin.csv"), `seed,code\n100,${both}+\n`);
+  expect(() => readSettings(root, true)).toThrow(`${both}+ may be ${twins.join(" or ")}`);
 });
 
 test("the server for development watches the settings file", () => {
@@ -103,11 +113,26 @@ test("pages that were built without Git say so", async ({ page }) => {
 });
 
 test("a commit without the settings file stops the build, because fetching would not help", ({ repository: { folder, root, git } }) => {
-  git("rm", "-q", "--cached", "config/robo_cleaner.toml");
-  git("commit", "-q", "-m", "moved away");
-  const code = git("rev-parse", "--short=7", "HEAD");
-  writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
-  expect(() => readSettings(root, true)).toThrow(`${code} has no config/robo_cleaner.toml`);
+  const text = git("rev-parse", "HEAD:config/robo_cleaner.toml");
+  const instead = { nothing: null, "a folder": [`100644,${text},config/robo_cleaner.toml/part.toml`], "a link": [`120000,${text},config/robo_cleaner.toml`] };
+  for (const [what, entry] of Object.entries(instead)) {
+    git("rm", "-q", "-r", "--cached", "config");
+    if (entry) git("update-index", "--add", "--cacheinfo", ...entry);
+    git("commit", "-q", "-m", what);
+    const code = git("rev-parse", "--short=7", "HEAD");
+    writeFileSync(join(folder, "docs/demo/day14/old.csv"), "seed,code\n100,0000000\n");
+    expect(readSettings(root, true).now, what).toBeNull(); // the present one is no list of files either
+    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
+    expect(() => readSettings(root, true), what).toThrow(`${code} has no file config/robo_cleaner.toml`);
+    git("reset", "-q", "HEAD~");
+  }
+});
+
+test("a table that names no commit stops the build, because fetching would not help", ({ repository: { folder, root, first } }) => {
+  for (const code of ["unknown", "abcXYZ9", "HEAD", first.slice(1), `${first}++`, ` ${first}`, ""]) { // Git knows some of them
+    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
+    expect(() => readSettings(root, true), code).toThrow(`docs/demo/day14/old.csv: the code "${code}" is no commit`);
+  }
 });
 
 test("a table with two versions of the code stops the build", ({ repository: { folder, root, first, second } }) => {
