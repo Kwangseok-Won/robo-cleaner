@@ -256,7 +256,7 @@
 #### 첫 화면을 만들 때
 
 - [빈 수납장 기록](multi_bin.md#에피소드별-기록)을 예제로 씁니다. 같은 에피소드의 사진과 사유만 보여 줍니다. `photos.settled`가 비었으면 이전 사진을 숨깁니다. 시뮬레이션 시각과 마지막 수신 시각을 구분합니다.
-- [FastAPI](https://fastapi.tiangolo.com/)는 제어와 분리한 조회 서버로 씁니다. DB 변경은 [Alembic](https://alembic.sqlalchemy.org/)으로 관리합니다. [Next.js](https://nextjs.org/)와 [pnpm](https://pnpm.io/)으로 화면을 만들고, 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 사용법을 설명합니다.
+- [FastAPI](https://fastapi.tiangolo.com/)는 제어와 분리한 조회 서버로 씁니다. DB 변경은 [Alembic](https://alembic.sqlalchemy.org/)으로 관리합니다. [Next.js](https://nextjs.org/)와 [pnpm](https://pnpm.io/)으로 화면을 만들고, 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 사용법을 설명합니다. 조회 서버가 필요 없는 [소개 Scene](web_pages.md)은 [Vite](https://vite.dev/)와 npm으로 따로 만들었습니다.
 - 표는 [TanStack Table](https://tanstack.com/table/latest/)과 [AG Grid Community](https://www.ag-grid.com/react-data-grid/)를 같은 기록으로 비교해 하나를 고릅니다. 사진 위에 설명을 띄울 때는 [Floating UI](https://floating-ui.com/docs/react)의 위치 계산용 `@floating-ui/react-dom`을 씁니다.
 - 조회 재시도와 조작 명령은 분리합니다. 연결이 끊기면 지난 기록임을 표시하고 조작 명령을 자동으로 재전송하지 않습니다.
 
