@@ -116,7 +116,7 @@ bash scripts/docker.sh judge --isolated
 
 ## WSL에서 8번 안착과 운반 실패 비교하기
 
-[시연 브랜치](../docs/review.md#한-번-준비하기)에서 WSL Ubuntu 터미널을 열고 저장소 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
+WSL Ubuntu 터미널을 열고 [받아 둔 저장소](../docs/review.md#한-번-준비하기)의 루트로 이동합니다. RViz 2 창을 띄우려면 WSLg가 필요합니다.
 
 ```bash
 bash scripts/docker.sh build
@@ -251,7 +251,7 @@ bash scripts/docker.sh uv run --locked python scripts/check_scene.py
 
 ### ROS 2로 시연 사진 한 장 받기
 
-[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. 단일 사진용 `docs/demo/bin_top.mcap`은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)에서 시연 브랜치를 확인하세요.
+[시연 자료](../docs/monitoring.md#rviz-2에서-첫-사진-확인하기)가 있는 저장소 루트에서 실행합니다. 단일 사진용 `docs/demo/bin_top.mcap`은 저장소를 연결해야 보입니다. 배포 이미지 자체에는 이 파일이 없습니다. 파일이 없으면 [외부 검토 가이드](../docs/review.md#한-번-준비하기)대로 `main`을 받으세요.
 
 `scripts/docker.sh`는 호출할 때마다 네트워크가 분리된 컨테이너를 만듭니다. 같은 컨테이너에서 먼저 이미지 구독자를 시작하고 재생합니다.
 
