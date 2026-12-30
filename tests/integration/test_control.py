@@ -1,0 +1,415 @@
+"""docs/control.md: how the arm is controlled, and what the guide says it does not do.
+
+The numbers come from the guide, so neither the guide nor the code can change alone.
+Only the medians over twenty layouts are not compared here, because that takes a minute.
+scripts/check_control.py measures them again.
+"""
+
+import ast
+import os
+import re
+import subprocess
+import sys
+
+import mujoco as mj
+import numpy as np
+import pytest
+
+from robo_cleaner.config import ROOT, load_config
+
+needs_camera = pytest.mark.skipif(
+    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    reason="Requires a MuJoCo rendering backend",
+)
+GUIDE = (ROOT / "docs/control.md").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def law():
+    """kp, kv and the limit from the only text block of the guide."""
+    (block,) = re.findall(r"```text\n(.*?)```", GUIDE, re.DOTALL)
+    kp, kv, limit = map(float, re.findall(r"\d+\.\d+", block))
+    return kp, kv, limit
+
+
+def rates():
+    """Seconds between two targets and between two torques, from the diagram."""
+    target, servo, guard = re.findall(r"<br/>([\d.]+)초마다", GUIDE)
+    assert guard == servo
+    # The README says it in a table: first the angle, then the force.
+    assert re.findall(r"\| ([\d.]+)초마다 \|", README) == [target, servo]
+    return float(target), float(servo)
+
+
+def stage_table():
+    """The folded table: stage, seconds and the numbers behind them."""
+    rows = re.findall(
+        r"^\| `(\w+)` \|[^|]*\| ([\d.]+)초 \|(.*)\|$", GUIDE, re.MULTILINE
+    )
+    return {
+        name: [float(seconds), *map(float, re.findall(r"\d+(?:\.\d+)?", rest))]
+        for name, seconds, rest in rows
+    }
+
+
+@pytest.fixture
+def bins(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import multi_bin
+
+    return multi_bin
+
+
+def scene(bins):
+    return bins.build("apriltag", bins.BIN_IDS, True, False)
+
+
+def test_every_joint_has_the_pd_servo_of_the_guide(bins):
+    kp, kv, limit = law()
+    model = scene(bins)
+    assert model.nu == 6
+    for i in range(model.nu):
+        servo = model.actuator(i)
+        assert servo.trntype == mj.mjtTrn.mjTRN_JOINT and servo.gear[0] == 1
+        assert servo.gaintype == mj.mjtGain.mjGAIN_FIXED
+        assert servo.biastype == mj.mjtBias.mjBIAS_AFFINE
+        assert list(servo.gainprm[:3]) == [kp, 0, 0]
+        assert list(servo.biasprm[:3]) == [0, -kp, -kv]
+        assert list(servo.forcerange) == [-limit, limit] and servo.forcelimited
+    assert model.na == 0  # an integral part would need a state for the past errors
+    assert not model.body_gravcomp.any() and not model.jnt_actgravcomp.any()
+
+
+def test_a_waiting_arm_stays_below_its_target(bins):
+    """An integral part or gravity compensation would close the gap."""
+    model = scene(bins)
+    data = mj.MjData(model)
+    mj.mj_resetDataKeyframe(model, data, model.key("ready").id)
+    mj.mj_forward(model, data)
+    asked, gaps = data.site("gripperframe").xpos[2], []
+    for _ in range(2):
+        mj.mj_step(model, data, nstep=round(1 / model.opt.timestep))
+        error = data.ctrl[1] - data.qpos[1]
+        gaps.append(abs(np.rad2deg(error)))
+        assert data.site("gripperframe").xpos[2] < asked
+    # docs/drive.md: the shoulder needs 0.3552 N m there.
+    kp, _, _ = law()
+    assert gaps == pytest.approx([np.rad2deg(0.3552 / kp)] * 2, abs=0.0005)
+    assert f"{gaps[1]:.3f}°" in GUIDE
+
+
+@needs_camera
+def test_targets_follow_the_plan_and_nothing_else(bins):
+    """The arm is never quite where it should be, and no target reacts to that."""
+    plans, targets = [], []
+
+    def keep(moves):
+        plans.append(moves)
+        return moves
+
+    def sample(stage, model, data):
+        targets.append(data.ctrl.copy())
+
+    model, _, _ = bins.run(
+        tower=True, occupied=(6,), log=True, sample=sample, change_moves=keep
+    )
+    period, step = rates()
+    assert model.opt.timestep == step
+    assert load_config()["control_period_s"] == period
+    (moves,) = plans
+    at = model.key("standby").ctrl
+    expected = [at]
+    for _, seconds, goal in moves:
+        cycles = round(seconds / period)
+        u = np.arange(1, cycles + 1)[:, None] / cycles
+        curve = at + (3 * u**2 - 2 * u**3) * (goal - at)
+        expected.extend(np.repeat(curve, round(period / step), axis=0))
+        at = goal
+    np.testing.assert_allclose(targets, expected, rtol=0, atol=1e-12)
+
+
+def test_the_totals_of_the_guide_fit_its_table():
+    table, (_, step) = stage_table(), rates()
+    total = sum(seconds for seconds, *_ in table.values())
+    assert len(table) == 12 and f"모두 {total:.1f}초입니다" in GUIDE
+    assert f"{round(total / step):,}개인데" in GUIDE
+    ((boxes, ends),) = re.findall(r"상자를 옮긴 (\d+)회, (\d+)단계", GUIDE)
+    assert int(ends) == int(boxes) * len(table)
+
+
+@needs_camera
+@pytest.mark.parametrize("misses", [0, 1, 2])
+def test_photographs_and_plans_of_every_try(bins, monkeypatch, misses):
+    """The first photograph chooses the bin. The next ones only look at it again."""
+    photos, plans = [], []
+    look, think = mj.Renderer.update_scene, bins.plan
+
+    def watched_look(renderer, data, camera=-1, **options):
+        arm = data.qpos[:6].copy(), abs(data.qvel[:6]).max()
+        photos.append((camera, data.ctrl.copy(), *arm))
+        return look(renderer, data, camera=camera, **options)
+
+    def watched_plan(*seen):
+        plans.append(seen)
+        return think(*seen)
+
+    def miss(moves):
+        """The jaws stay open, so the first try holds nothing."""
+        if len(plans) > misses:
+            return moves
+        opened = next(goal for stage, _, goal in moves if stage == "descend")
+        return [
+            (stage, seconds, opened if stage in ("close", "hold") else goal)
+            for stage, seconds, goal in moves
+        ]
+
+    monkeypatch.setattr(mj.Renderer, "update_scene", watched_look)
+    monkeypatch.setattr(bins, "plan", watched_plan)
+    if misses < 2:
+        _, _, result = bins.run(tower=True, occupied=(6,), change_moves=miss)
+        assert result["target"] == 8
+    else:
+        with pytest.raises(bins.MotionError, match="empty_grasp"):
+            bins.run(tower=True, occupied=(6,), change_moves=miss)
+    assert len(photos) == 1 + misses
+    assert [wanted for _, wanted, *_ in plans] == [None, 8][: 1 + misses]
+    standby = scene(bins).key("standby").ctrl
+    for camera, target, angle, speed in photos:
+        assert camera == "top"
+        np.testing.assert_allclose(target, standby, rtol=0, atol=1e-12)
+        # The arm waits there. After the way back it still swings by 0.02 rad/s.
+        np.testing.assert_allclose(angle, standby, rtol=0, atol=0.001)
+        assert speed < 0.05
+
+
+def test_only_two_files_write_targets():
+    """Nobody else sends a command to the servos."""
+    found = set()
+
+    def is_command(node):
+        while isinstance(node, ast.Subscript):
+            node = node.value
+        return isinstance(node, ast.Attribute) and node.attr == "ctrl"
+
+    def writes(node):
+        if isinstance(getattr(node, "ctx", None), ast.Store):
+            return is_command(node)
+        if isinstance(node, ast.Assign):
+            # A second name for the array or a slice of it writes as well. One number
+            # of it is a copy.
+            value = node.value
+            one = isinstance(value, ast.Subscript) and not isinstance(
+                value.slice, ast.Slice
+            )
+            return is_command(value) and not one
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            filled = node.func.attr in ("copyto", "fill", "put")
+            return filled and any(map(is_command, [node.func.value, *node.args[:1]]))
+        return False
+
+    def search(node, path, names):
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names = [*names, node.name]
+        if writes(node):
+            found.add((path, ".".join(names)))
+        for child in ast.iter_child_nodes(node):
+            search(child, path, names)
+
+    for folder in ("src", "scripts", "docker"):
+        for path in ROOT.glob(f"{folder}/**/*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            search(tree, path.relative_to(ROOT).as_posix(), [])
+    assert found == {
+        ("scripts/pick_poc.py", "drive_stage"),
+        ("scripts/find_blocks.py", "World.start"),
+        ("scripts/find_blocks.py", "World.move"),
+    }
+    assert all(f"(../{path})" in GUIDE for path, _ in found)
+
+
+def test_script_sums_up_every_stage_of_every_episode(bins, capsys):
+    import check_control as check
+
+    def episode(centre, **stages):
+        """Per stage: seconds, steps, steps at the limit, the lag and the end in mm."""
+        made = {
+            name: check.Stage(
+                seconds, centre, 2 * centre, steps, limited, lag / 1000, np.array(end)
+            )
+            for name, (seconds, steps, limited, lag, end) in stages.items()
+        }
+        for stage in made.values():
+            stage.end /= 1000
+        return check.Result(0, 7, centre_mm=centre, stages=made)
+
+    check.report(
+        [
+            episode(
+                1,
+                unfold=(1.5, 300, 100, 5, [0, 0, -0.1]),
+                carry=(1.2, 240, 50, 2, [0.3, 0, -0.4]),
+            ),
+            episode(
+                2,
+                unfold=(1.5, 300, 120, 7, [0, 0, -0.2]),
+                carry=(1.2, 240, 80, 1, [0, 0, 0.1]),
+            ),
+            episode(
+                6,
+                unfold=(1.5, 300, 140, 6, [0, 0, -0.3]),
+                carry=(1.2, 240, 160, 5, [0, 0.8, -0.6]),
+            ),
+        ]
+    )
+    lines = [" ".join(line.split()) for line in capsys.readouterr().out.splitlines()]
+    # Seconds, the distance at the end (median, most, lower), the lag (median, most),
+    # the steps at the limit, and the fastest target of all episodes.
+    assert lines[-6:] == [
+        "unfold 1.5 0.20 0.30 0.20 6.00 7.00 120/300 6.00 12.0",
+        "carry 1.2 0.50 1.00 0.40 2.00 5.00 80/240 6.00 12.0",
+        "",
+        (
+            "Below the target at the end of 5 of 6 stages,"
+            " 0.25 mm (median), 0.60 mm at most"
+        ),
+        (
+            "A servo at its limit in 200 of the 540 steps of an episode (median),"
+            " 150 to 300"
+        ),
+        "Boxes 2.00 mm from the middle of the bin (median), 6.00 mm at most",
+    ]
+
+
+def run_script(folder, *options):
+    path = ROOT / "scripts/check_control.py"
+    done = subprocess.run(
+        [sys.executable, str(path), *options],
+        cwd=folder,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    return done.returncode, done.stdout.splitlines()
+
+
+@needs_camera
+def test_script_prints_the_law_and_the_stages_of_the_guide(tmp_path):
+    kp, kv, limit = law()
+    # Seed 1008 fills every bin, so the arm has to stay where it is.
+    code, lines = run_script(tmp_path, "--seeds", "1007", "1008")
+    assert code == 0 and lines[-1].startswith("PASS")
+    assert lines[-1].endswith("placed: 1. Stopped because every bin was full: 1")
+    joints = [line.split() for line in lines if line.endswith(" no             no")]
+    assert [words[0] for words in joints] == [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll",
+        "gripper",
+    ]
+    for words in joints:
+        assert [float(word) for word in words[1:4]] == [kp, kv, limit]
+        assert f"{float(words[4]):.2f}°" in GUIDE  # the error that takes all the torque
+    assert any(
+        line.startswith("Below the target at the end of 12 of 12") for line in lines
+    )
+    table = stage_table()
+    printed = {}
+    for line in lines:
+        if re.search(r"\d/\d", line):  # steps at the limit, only the stages have them
+            name, *words = line.replace("/", " ").split()
+            printed[name] = [float(word) for word in words]
+    assert list(printed) == list(table)
+    assert [row[0] for row in printed.values()] == [row[0] for row in table.values()]
+    # The arm unfolds in the same way whatever the layout is, so this row is the same.
+    seconds, end, end_max, _, lag, lag_max, limited, steps, _, bend = printed["unfold"]
+    assert table["unfold"] == pytest.approx(
+        [seconds, end, end_max, lag, lag_max, limited, steps, bend], rel=0.01
+    )
+
+
+@needs_camera
+def test_finer_targets_keep_every_servo_below_its_limit(tmp_path):
+    _, step = rates()
+    code, lines = run_script(tmp_path, "--seeds", "1007", "1007", "--every-step")
+    assert code == 0 and lines[-1].startswith("PASS")
+    assert lines[0].startswith(f"A new target every {step:g} s")
+    assert any(
+        line.startswith("A servo at its limit in 0 of the 1660") for line in lines
+    )
+
+
+def soften(model):
+    """The servos of docs/pilot.md with which v1.0 moved no box."""
+    model.actuator_gainprm[:5, 0] /= 55
+    model.actuator_biasprm[:5, 1] /= 55
+
+
+def carry_the_weight(model):
+    model.body_gravcomp[model.body("upper_arm").id] = 1
+
+
+def shift_the_zero(model):
+    model.actuator_biasprm[2, 0] = 1
+
+
+def clamp_a_target(model):
+    """MuJoCo cuts the target, and the law of the guide does not know that."""
+    model.actuator_ctrlrange[0] = -0.3, 0.3
+
+
+@needs_camera
+@pytest.mark.parametrize(
+    ("change", "seed", "reason"),
+    [
+        (soften, 1007, "seed 1007: Upper box turned"),
+        (carry_the_weight, 1008, "shoulder_lift has gravity compensation"),
+        (shift_the_zero, 1008, "elbow_flex is no PD position servo"),
+        (
+            clamp_a_target,
+            1007,
+            (
+                "the law does not give the torque of MuJoCo;"
+                " seed 1007: Not a vertical lift"
+            ),
+        ),
+    ],
+)
+def test_script_fails_for_another_control(
+    bins, monkeypatch, capsys, change, seed, reason
+):
+    import check_control
+
+    build = bins.build
+
+    def changed(*fixture):
+        model = build(*fixture)
+        change(model)
+        return model
+
+    monkeypatch.setattr(bins, "build", changed)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", *[str(seed)] * 2])
+    assert check_control.main() == 1
+    assert capsys.readouterr().out.splitlines()[-1] == f"FAIL {reason}"
+
+
+@needs_camera
+def test_script_fails_for_an_integral_part(bins, monkeypatch, capsys):
+    import check_control
+
+    compiled, (kp, kv, limit) = mj.MjSpec.compile, law()
+
+    def with_integral(spec):
+        for servo in spec.actuators:
+            servo.set_to_pid(kp=kp, kv=kv, ki=kp, imax=limit / kp, ctrlspec=1)
+        return compiled(spec)
+
+    monkeypatch.setattr(mj.MjSpec, "compile", with_integral)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[-1].startswith("FAIL elbow_flex has an integral part; ")
+    assert sum(line.endswith(" yes             no") for line in printed) == 6
