@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-16일차 · 상태 작성 · v0.68
+16일차 · 상태 작성 · v0.67
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -18,7 +18,7 @@
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.12 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.46 | [tests.md](tests.md) | R-02–R-06 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.57 | [wbs.md](wbs.md) | R-02–R-06 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.56 | [wbs.md](wbs.md) | R-02–R-06 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.12 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.7 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.24 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
@@ -71,6 +71,9 @@
 
 기능 분해서와 개념 설계서의 머리말은 스테이지와 설계 번호(03 Design ①, 03 Design ②)로 시작합니다(5일차 교안 13쪽, 5일차 교안 17쪽).
 
+![기능 분해서 예시](../static/day5-page13.png)
+![개념 설계서 예시](../static/day5-page17.png)
+
 ## 배포 묶음
 
 v1.0을 넘겨줄 때 함께 주는 것입니다(15일차 교안 6쪽).
@@ -111,3 +114,10 @@ v1.0을 넘겨줄 때 함께 주는 것입니다(15일차 교안 6쪽).
 ## Repository
 
 https://github.com/Kwangseok-Won/robo-cleaner
+
+## 교안 이미지
+
+![5일차 교안 10쪽](../static/day5-page10.png)
+![5일차 교안 8쪽](../static/day5-page8.png)
+![9일차 교안 10쪽](../static/day9-page10.png)
+![10일차 교안 18쪽](../static/day10-page18.png)
