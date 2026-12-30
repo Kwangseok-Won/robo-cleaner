@@ -27,6 +27,7 @@ import json
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import mujoco as mj
 import numpy as np
@@ -36,6 +37,8 @@ from mjviser import ViserMujocoScene
 RUNS = Path("results/runs")
 # What a page is made of. The last one tells whether the others belong together.
 PARTS = "frames.jsonl", "model.mjb", "summary.json", "recording.json"
+# By this a page of this script is known. Only such a one may be replaced.
+MADE = '<meta name="generator" content="draw_episode.py">'
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -93,15 +96,17 @@ def read(folder):
     """
     *parts, record = ((folder / name).read_bytes() for name in PARTS)
     record = json.loads(record)
-    if record["episode_id"] != folder.resolve().name:
-        raise ValueError(f"recording.json is of episode {record['episode_id']}")
     for name, part in zip(PARTS, parts, strict=False):
         if hashlib.sha256(part).hexdigest() != record["sha256"][name]:
             raise ValueError(f"{name} is not what was recorded")
     poses, model, result = parts
+    result = json.loads(result)
+    for name, one in (("recording.json", record), ("summary.json", result)):
+        if one["episode_id"] != folder.resolve().name:
+            raise ValueError(f"{name} is of episode {one['episode_id']}")
     return (
         mj.MjModel.from_binary_path("model.mjb", {"model.mjb": model}),
-        json.loads(result),
+        result,
         list(map(json.loads, poses.splitlines())),
     )
 
@@ -142,7 +147,8 @@ def draw(folder, contacts=False):
     title = f"{result['seed']} {result['outcome']}"
     if result["reason"]:
         title += f": {result['reason']}"
-    return page.replace("<title>Viser</title>", f"<title>{html.escape(title)}</title>")
+    title = f"<title>{html.escape(title)}</title>"
+    return page.replace("<title>Viser</title>", title + MADE)
 
 
 def main():
@@ -175,16 +181,21 @@ def main():
             parser.error(f"no poses in {RUNS}. Record a run with --record")
         folder = max(runs, key=lambda run: (run / PARTS[0]).stat().st_mtime)
     out = args.out or folder / "episode.html"
-    kept = [path for path in folder.iterdir() if path.suffix != ".html"]
-    kept = [path for path in kept if path.exists()]  # a link may lead to nothing
-    if out.exists() and any(out.samefile(path) for path in kept):
-        parser.error(f"--out {out} would take the place of a part of the episode")
+    # Nobody can make the photographs and poses of an episode again, of this or of
+    # another one. A link to them or another name does not help.
+    if out.exists() and not (out.is_file() and MADE.encode() in out.read_bytes()):
+        parser.error(f"{out} is there, and it is no page of this script. It stays")
     try:
         with redirect_stdout(StringIO()):  # viser tells the address of its server
             page = draw(folder, args.contacts)
     except (KeyError, TypeError, ValueError, mj.FatalError) as broken:
         parser.exit(1, f"{folder} cannot be drawn: {broken}\n")
-    out.write_text(page, encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # If the disk is full, a page that is there stays whole. So does the end of a link.
+    with TemporaryDirectory(dir=out.parent) as place:
+        ready = Path(place) / out.name
+        ready.write_text(page, encoding="utf-8")
+        ready.replace(out)
     print(f"{out.as_posix()} ({len(page) / 1e6:.1f} MB)")
 
 

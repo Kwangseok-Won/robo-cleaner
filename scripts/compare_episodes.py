@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import mujoco as mj
 import multi_bin as bins
+import numpy as np
 from bin_motion import MotionError
 from check_scene import ARM_JOINTS, GRIPPER_SITE
 from pick_poc import JAWS, touching
@@ -44,21 +45,25 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def save_frames(directory, model, frames):
+def save_frames(directory, model, frames, summary):
     """Save the very model used to step these poses, including its marker textures.
 
-    Many episodes take equally long, so their files look alike. recording.json comes
-    last and tells what belongs to this episode, with the summary that is there already.
+    summary: the text of summary.json, which is there already. Many episodes take
+    equally long, so their files look alike. recording.json comes last and tells what
+    belongs to this one, by the hashes of what was written. Another program may have
+    changed a file by then.
     """
-    parts = [directory / name for name in ("model.mjb", "frames.jsonl", "summary.json")]
-    mj.mj_saveModel(model, str(parts[0]))
-    with parts[1].open("x", encoding="utf-8", newline="\n") as f:
-        for frame in frames:
-            f.write(json.dumps(frame, allow_nan=False, separators=(",", ":")) + "\n")
-    record = {
-        "episode_id": directory.name,
-        "sha256": {part.name: checksum(part) for part in parts},
-    }
+    binary = np.empty(mj.mj_sizeModel(model), np.uint8)
+    mj.mj_saveModel(model, None, binary)
+    lines = (json.dumps(f, allow_nan=False, separators=(",", ":")) for f in frames)
+    poses = "".join(f"{line}\n" for line in lines)
+    parts = {"model.mjb": binary.tobytes(), "frames.jsonl": poses.encode()}
+    (directory / "model.mjb").write_bytes(parts["model.mjb"])
+    with (directory / "frames.jsonl").open("xb") as stream:
+        stream.write(parts["frames.jsonl"])
+    parts["summary.json"] = summary.encode()
+    hashes = {name: hashlib.sha256(part).hexdigest() for name, part in parts.items()}
+    record = {"episode_id": directory.name, "sha256": hashes}
     (directory / "recording.json").write_text(
         json.dumps(record) + "\n", encoding="utf-8", newline="\n"
     )

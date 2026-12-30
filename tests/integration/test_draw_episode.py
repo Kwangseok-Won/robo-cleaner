@@ -1,6 +1,7 @@
 """A recorded episode as one page: scripts/draw_episode.py, seen in a browser."""
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import sys
 import tomllib
 from compression import zstd
 from functools import partial
+from pathlib import Path
 
 import cv2
 import mujoco as mj
@@ -131,8 +133,8 @@ def record(tmp_path, monkeypatch):
             for i, z in enumerate(heights)
         ]
         result = {"episode_id": name, "seed": seed, "elapsed_s": poses[-1]["t"]}
-        write_result(folder, result | {"outcome": "failure", "reason": "Lost grip"})
-        save_frames(folder, model, poses)
+        result |= {"outcome": "failure", "reason": "Lost grip"}
+        save_frames(folder, model, poses, write_result(folder, result))
         (folder / "top.png").write_bytes(b"a photograph")
         return folder
 
@@ -145,45 +147,56 @@ def small(record):
 
 
 def write_result(folder, result):
-    (folder / "summary.json").write_text(json.dumps(result), encoding="utf-8")
+    text = json.dumps(result)
+    (folder / "summary.json").write_text(text, encoding="utf-8")
+    return text
 
 
 def read_result(folder):
     return json.loads((folder / "summary.json").read_text(encoding="utf-8"))
 
 
-def test_the_page_never_takes_the_place_of_the_episode(draw, small, tmp_path):
-    """Nobody can make the poses again. Another name for them is just as dangerous."""
-    before = {path: path.read_bytes() for path in small.iterdir()}
+def test_the_page_takes_the_place_of_no_other_file(draw, small, record, tmp_path):
+    """Nobody can make the poses and photographs again, neither those of this episode
+    nor those of another one. Another name for them is just as dangerous."""
+    (tmp_path / "mine.html").write_text("<!doctype html><title>Viser</title>")
     os.link(small / "model.mjb", tmp_path / "other.html")
-    for out in (*before, "other.html"):
+    names = [*small.iterdir(), *record("another").iterdir()]
+    names += [tmp_path / "mine.html", tmp_path / "other.html"]
+    before = {path: path.read_bytes() for path in names}
+    for out in (*names, tmp_path):
         done = draw(small, "--out", out)
         assert (done.returncode, done.stdout) == (2, ""), out
-        assert "would take the place of a part of the episode" in done.stderr
-    assert {path: path.read_bytes() for path in small.iterdir()} == before
-    for _ in range(2):  # a page may take the place of an older one
-        assert draw(small).returncode == 0
-    page = (small / "episode.html").read_text(encoding="utf-8")
+        assert "it is no page of this script. It stays" in done.stderr
+    assert {path: path.read_bytes() for path in names} == before
+    for out in ("new/a.html", "new/a.html"):  # one page may replace an older one
+        assert draw(small, "--out", out).returncode == 0
+    page = (tmp_path / "new/a.html").read_text(encoding="utf-8")
     assert "<title>1 failure: Lost grip</title>" in page
+    assert sorted(tmp_path.glob("new/*")) == [tmp_path / "new/a.html"]
 
 
 def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
+    link = tmp_path / "link.html"
     try:
-        (tmp_path / "link.html").symlink_to(small / "frames.jsonl")
+        link.symlink_to(small / "frames.jsonl")
     except OSError as refused:  # Windows allows it only to a developer
         if getattr(refused, "winerror", None) != 1314:
             raise
         pytest.skip("Requires the right to make symbolic links")
     before = (small / "frames.jsonl").read_bytes()
-    done = draw(small, "--out", "link.html")
+    done = draw(small, "--out", link)
     assert (done.returncode, done.stdout) == (2, "")
-    assert "would take the place of a part of the episode" in done.stderr
+    assert "it is no page of this script. It stays" in done.stderr
     assert (small / "frames.jsonl").read_bytes() == before
-    (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
-    (small / "episode.html").touch()
-    assert draw(small).returncode == 0
     (tmp_path / "last").symlink_to(small, target_is_directory=True)
     assert draw("last").returncode == 0  # another name for the folder of the episode
+    # A link to a page becomes a page of its own, and the other one stays.
+    link.unlink()
+    link.symlink_to(small / "episode.html")
+    first = (small / "episode.html").read_bytes()
+    assert draw(small, "--contacts", "--out", link).returncode == 0
+    assert not link.is_symlink() and (small / "episode.html").read_bytes() == first
 
 
 @pytest.mark.parametrize(
@@ -193,8 +206,10 @@ def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
         (["model.mjb"], "model.mjb"),
         (["frames.jsonl"], "frames.jsonl"),
         (["frames.jsonl", "model.mjb"], "frames.jsonl"),
-        # Nothing of the page is left of the first one, only its photograph is.
+        # Nothing of the page is left of the first one, only its photograph is. Its
+        # record may even tell that the files belong to it.
         (["frames.jsonl", "model.mjb", "summary.json", "recording.json"], None),
+        (["frames.jsonl", "model.mjb", "summary.json", "recording.json"], "small"),
     ],
 )
 def test_files_of_two_episodes_are_not_drawn_together(
@@ -204,11 +219,15 @@ def test_files_of_two_episodes_are_not_drawn_together(
     other = record("other", seed=2)
     for name in names:
         shutil.copy(other / name, small / name)
+    why = f"{wrong} is not what was recorded"
+    if len(names) == 4:
+        path = small / "recording.json"
+        told = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps(told | {"episode_id": wrong or "other"}))
+        why = f"{'summary' if wrong else 'recording'}.json is of episode other"
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
-    why = f"{wrong} is not what was recorded" if wrong else "recording.json is of"
-    assert f"small cannot be drawn: {why}" in done.stderr
-    assert wrong or "is of episode other\n" in done.stderr
+    assert f"small cannot be drawn: {why}\n" in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
@@ -233,6 +252,27 @@ def test_a_damaged_episode_is_not_drawn(draw, small, name, damage):
     assert (done.returncode, done.stdout) == (1, "")
     assert f"{name} is not what was recorded" in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
+
+
+def test_the_record_is_of_what_was_written(record, monkeypatch):
+    """Another program may change a file as soon as it is there. Then it is no part of
+    the episode any more, and the page must not be made of it."""
+    first = record("first")
+    names = "model.mjb", "frames.jsonl", "summary.json"
+    whole = {name: (first / name).read_bytes() for name in names}
+    whole["summary.json"] = whole["summary.json"].replace(b"first", b"again")
+    look = Path.open
+
+    def changed(path, mode="r", *rest, **more):
+        if "r" in mode and path.name in names:
+            path.write_bytes(b"changed")
+        return look(path, mode, *rest, **more)
+
+    monkeypatch.setattr(Path, "open", changed)
+    told = json.loads((record("again") / "recording.json").read_text())
+    assert told["sha256"] == {
+        name: hashlib.sha256(part).hexdigest() for name, part in whole.items()
+    }
 
 
 def test_a_recording_that_broke_off_is_told(draw, small):
@@ -426,10 +466,10 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
 
     # The points where the jaws touch the box, on request. And a reason is no HTML.
     # A thick marker would hide its picture if that were as high as its middle.
-    write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
+    line = write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
     model.geom("marker_1").size[2] = 0.001
     (folder / "frames.jsonl").unlink()
-    save_frames(folder, model, frames)
+    save_frames(folder, model, frames, line)
     done = draw(folder, "--contacts", "--out", "contacts.html")
     assert done.stdout.startswith("contacts.html ("), done.stderr
     dotted = Shown(page, tmp_path / "contacts.html")
