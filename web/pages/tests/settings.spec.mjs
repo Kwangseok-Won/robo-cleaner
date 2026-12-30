@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
+import { csvParse } from "d3";
 import { contrast } from "./contrast.mjs";
 import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
@@ -18,10 +19,7 @@ const text = (id) => git("show", `${commit(id)}:${FILE}`);
 const short = (code) => code.slice(0, 7) + (code.endsWith("+") ? "+" : "");
 const codes = [...new Set(["day12", "day13", "day14"].flatMap((day) => {
   const folder = new URL(`docs/demo/${day}/`, root);
-  return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => {
-    const [head, row] = readFileSync(new URL(name, folder), "utf8").split("\n").map((line) => line.split(","));
-    return short(row[head.indexOf("code")]);
-  });
+  return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => short(csvParse(readFileSync(new URL(name, folder), "utf8"))[0].code));
 }))];
 const signed = (id) => codes.filter((code) => id !== "now" && code.endsWith("+") && text(code.slice(0, -1)) === text(id));
 const option = (id) => (id === "now" ? names[id] : `${names[id]} · ${id}${signed(id).includes(`${id}+`) ? "+" : ""}`);
@@ -42,21 +40,37 @@ const said = (page) => page.getByRole("status");
 const side = (page, name) => page.getByRole("textbox", { name });
 const phone = { ...devices["iPhone 13"], defaultBrowserType: undefined };
 
-// What a person reads on one side: the number and the text of every line, and whether it is
-// marked. A long line has several rows, and only the first of them has the number.
-const read = (page, which) => page.locator(`.diff .editor.${which}`).evaluate((editor) => {
-  const at = (one) => Math.round(one.getBoundingClientRect().top);
+// What a person sees on one side: every row with its height in the whole text, its number and
+// whether it is marked. A long line has several rows, and only the first of them has the number.
+const rows = (page, which) => page.locator(`.diff .editor.${which}`).evaluate((editor) => {
+  const { top } = editor.querySelector(".view-lines").getBoundingClientRect();
+  const at = (one) => Math.round(one.getBoundingClientRect().top - top);
   const find = (what) => [...editor.querySelectorAll(what)];
   const numbers = new Map(find(".line-numbers").map((one) => [at(one), Number(one.textContent)]));
   const marked = new Set(find(":is(.line-insert, .line-delete)").map(at));
+  return find(".view-line").map((row) => [at(row), { number: numbers.get(at(row)), text: row.textContent.replaceAll("\u00a0", " "), marked: marked.has(at(row)) }]);
+});
+function linesOf(rows) {
   const lines = [];
-  for (const row of find(".view-line").sort((a, b) => at(a) - at(b))) {
-    const words = row.textContent.replaceAll("\u00a0", " "), number = numbers.get(at(row));
-    if (number) lines.push({ number, text: words, marked: marked.has(at(row)) });
-    else if (lines.length) lines.at(-1).text += words;
+  for (const [, row] of [...rows].sort(([a], [b]) => a - b)) {
+    if (row.number) lines.push({ ...row });
+    else if (lines.length) lines.at(-1).text += row.text;
   }
   return lines;
-});
+}
+const read = async (page, which) => linesOf(await rows(page, which));
+// The editor draws only what is in sight, so somebody goes through the text.
+async function readAll(page, which) {
+  const seen = new Map();
+  await page.locator(`.diff .editor.${which}`).getByRole("textbox").focus();
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let before = -1; seen.size > before; await page.keyboard.press("PageDown")) {
+    before = seen.size;
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    for (const [at, row] of await rows(page, which)) seen.set(at, row);
+  }
+  return linesOf(seen);
+}
 const marks = async (page) => {
   const [before, after] = await Promise.all(["original", "modified"].map((which) => read(page, which)));
   const only = (lines) => lines.filter(({ marked }) => marked).map(({ number, text }) => [number, text]);
@@ -100,12 +114,12 @@ test("the present settings are those of the last commit", async ({ page }) => {
   if (committed.at(-1)) committed.push(""); // the editor always has a row behind the last line
   // Monaco draws a tab as blanks up to the next stop, and every other blank as one.
   const drawn = (line) => new RegExp(`^${line.split("\t").map((part) => part.replaceAll("\u00a0", " ").replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join(" +")}$`);
-  await page.setViewportSize({ width: 1280, height: 600 + 60 * committed.length }); // room for every line, also for long ones
+  await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, "now/now"); // as it was built. Beside a longer text its last row would be far below
   await page.getByLabel("같은 부분 접기").uncheck();
   await expect.poll(async () => {
-    const rows = await read(page, "modified");
-    return [rows.length, ...committed.flatMap((line, i) => (drawn(line).test(rows[i]?.text) ? [] : [[i + 1, line, rows[i]?.text]]))];
+    const lines = await readAll(page, "modified");
+    return [lines.length, ...committed.flatMap((line, i) => (drawn(line).test(lines[i]?.text) ? [] : [[i + 1, line, lines[i]?.text]]))];
   }).toEqual([committed.length]);
 });
 
@@ -212,7 +226,19 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await expect(choice(settings, "앞 설정")).toHaveValue(near);
   await expect(choice(settings, "뒤 설정")).toHaveValue(whole.slice(0, 8));
   await open(settings, "0ff44ad/now");
-  await expect(lost).toContainText("설정 0ff44ad는 여기에 없습니다.");
+  const shared = settings.locator("p[role=alert]");
+  await expect(shared).toHaveText("주소에 적힌 0ff44ad로 시작하는 커밋이 둘 이상이라 더 긴 번호가 필요합니다. 대신 처음의 두 설정을 보여 줍니다.");
+  // So it is when the tables name another one that is not here.
+  await change(settings, { keep: (code) => code !== "9e3e8f7" });
+  await settings.route(/\/assets\/(?!settings_data).*\.js$/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("9e3e8f7", near) });
+  });
+  await open(settings, "0ff44ad/abcdef0");
+  await expect(shared).toHaveText("주소에 적힌 설정 abcdef0는 여기에 없습니다. 주소에 적힌 0ff44ad로 시작하는 커밋이 둘 이상이라 더 긴 번호가 필요합니다. 대신 처음의 두 설정을 보여 줍니다.");
+  expect(new URL(settings.url()).hash).toBe("#0ff44ad/abcdef0");
+  await open(settings, `${near}/${whole}`);
+  await expect(shared).toHaveText(`주소에 적힌 설정 ${near}는 여기에 없습니다. 대신 처음의 두 설정을 보여 줍니다.`);
 });
 
 test("nothing is said about the pair before", async ({ settings }) => {

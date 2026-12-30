@@ -11,9 +11,10 @@ const Diff = lazy(() => import("./diff.jsx"));
 
 // The address keeps the choice: #0ff44ad/now. What it asks for may not be here, or it does not name two of them.
 function fromAddress() {
-  const asked = location.hash.slice(1), ids = asked.split("/"), [before, after] = ids.map(versionOf);
-  if (ids.length === 2 && before && after) return { before, after, lost: null };
-  return { before: first[0], after: first[1], lost: asked ? ids.filter((id) => id && !versionOf(id)) : null };
+  const asked = location.hash.slice(1), ids = asked.split("/"), found = ids.map(versionOf);
+  if (ids.length === 2 && found.every(Boolean)) return { before: found[0], after: found[1], lost: null };
+  const those = (what) => ids.filter((id, i) => id && found[i] === what).join(", ");
+  return { before: first[0], after: first[1], lost: asked ? { unknown: those(undefined), shared: those(null) } : null };
 }
 
 // Lines that only this side has. The end is 0 where it has none, and the row behind the last end of a line is no line.
@@ -91,7 +92,9 @@ function Compare() {
       </div>
       {lost && (
         <p className="note" role="alert">
-          {lost.length ? <>주소에 적힌 설정 <code>{lost.join(", ")}</code>는 여기에 없습니다.</> : "주소에는 비교할 설정 두 개를 적어야 합니다."}{" "}
+          {lost.unknown && <>주소에 적힌 설정 <code>{lost.unknown}</code>는 여기에 없습니다. </>}
+          {lost.shared && <>주소에 적힌 <code>{lost.shared}</code>로 시작하는 커밋이 둘 이상이라 더 긴 번호가 필요합니다. </>}
+          {!lost.unknown && !lost.shared && "주소에는 비교할 설정 두 개를 적어야 합니다. "}
           대신 처음의 두 설정을 보여 줍니다.
         </p>
       )}

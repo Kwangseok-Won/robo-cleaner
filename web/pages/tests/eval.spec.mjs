@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { devices, expect, test as base } from "@playwright/test";
+import { csvParse } from "d3";
 import { contrast } from "./contrast.mjs";
 import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
@@ -18,10 +19,7 @@ const files = [
   ...["same", "new"].flatMap((seeds) => lights.map((name) => `day13/v10_${seeds}_${name}`)),
   ...day14.rows.map(({ table }) => `day14/${table.replace(".csv", "")}`),
 ];
-const tables = Object.fromEntries(await Promise.all(files.map(async (file) => {
-  const [head, ...lines] = (await readFile(new URL(`docs/demo/${file}.csv`, root), "utf8")).trim().split("\n").map((line) => line.split(","));
-  return [file, lines.map((line) => Object.fromEntries(head.map((name, i) => [name, line[i]])))];
-})));
+const tables = Object.fromEntries(await Promise.all(files.map(async (file) => [file, csvParse(await readFile(new URL(`docs/demo/${file}.csv`, root), "utf8"))])));
 const good = (rows) => rows.filter((row) => row.all === "1").length;
 function meaning({ outcome, chosen, all }) {
   if (outcome === "stop") return all === "1" ? "모두 차서 멈춤(맞음)" : "빈 곳이 있는데 멈춤";

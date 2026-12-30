@@ -24,8 +24,10 @@ const test = base.extend({
     });
     write("config/robo_cleaner.toml", "a = 3  # my note\n");
     write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
-    write("docs/demo/day13/two.csv", `seed,code\n100,${second}+\n`);
+    write("docs/demo/day13/two.csv", `"seed","reason","code"\r\n"100","Missing marker IDs: [7, 8]","${second}+"\r\n`); // as other programs write it
     write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
+    write("docs/demo/day14/none.csv", "seed,code\n");
+    write("docs/demo/day14/sizes.csv", "name,size\nbox,40\n"); // no evaluation
     await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
@@ -80,6 +82,12 @@ test("a build without Git has no settings, because nobody knows what is committe
   expect(readSettings(root, false)).toEqual({ texts: [], at: {}, ids: {}, now: "a = 3  # my note\n", history: "no repository" });
 });
 
+test("a copy without a history says so, also in the repository of something else", ({ repository: { folder } }) => {
+  const copy = join(folder, "copy"); // the repository around it has other files with the same names
+  for (const name of ["config", "docs"]) cpSync(join(folder, name), join(copy, name), { recursive: true });
+  expect(readSettings(pathToFileURL(`${copy}/`), true)).toEqual({ texts: [], at: {}, ids: {}, now: null, history: "no repository" });
+});
+
 test("a page that misses one of its scripts says so", async ({ page }) => {
   for (const name of Object.keys(PAGES)) {
     await page.unrouteAll();
@@ -119,12 +127,12 @@ test("a commit without the settings file stops the build, because fetching would
     git("rm", "-q", "-r", "--cached", "config");
     if (entry) git("update-index", "--add", "--cacheinfo", ...entry);
     git("commit", "-q", "-m", what);
-    const code = git("rev-parse", "--short=7", "HEAD");
-    writeFileSync(join(folder, "docs/demo/day14/old.csv"), "seed,code\n100,0000000\n");
-    expect(readSettings(root, true).now, what).toBeNull(); // the present one is no list of files either
-    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
-    expect(() => readSettings(root, true), what).toThrow(`${code} has no file config/robo_cleaner.toml`);
+    const id = git("rev-parse", "HEAD");
+    expect(() => readSettings(root, true), what).toThrow("HEAD has no file config/robo_cleaner.toml");
     git("reset", "-q", "HEAD~");
+    writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${id.slice(0, 7)}\n`);
+    expect(() => readSettings(root, true), what).toThrow(`${id} has no file config/robo_cleaner.toml`);
+    writeFileSync(join(folder, "docs/demo/day14/old.csv"), "seed,code\n100,0000000\n");
   }
 });
 

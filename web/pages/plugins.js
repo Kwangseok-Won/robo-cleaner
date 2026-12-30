@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { csvParse } from "d3";
 
 const ROOT = new URL("../../", import.meta.url);
 export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교" };
@@ -50,13 +51,13 @@ function commits(root) {
   const codes = new Set();
   for (const folder of FOLDERS) {
     for (const name of readdirSync(new URL(folder, root)).filter((name) => name.endsWith(".csv"))) {
-      const [head, ...rows] = readFileSync(new URL(folder + name, root), "utf8").trim().split("\n").map((line) => line.split(","));
-      const [code, seed] = ["code", "seed"].map((column) => head.indexOf(column));
-      const other = rows.find((row) => row[code] !== rows[0][code]);
-      if (other) throw new Error(`${folder}${name}: seed ${other[seed]} ran ${other[code]}, and seed ${rows[0][seed]} ran ${rows[0][code]}`);
+      const rows = csvParse(readFileSync(new URL(folder + name, root), "utf8")), [first] = rows;
+      if (first?.code === undefined) continue; // no evaluation
+      const other = rows.find(({ code }) => code !== first.code);
+      if (other) throw new Error(`${folder}${name}: seed ${other.seed} ran ${other.code}, and seed ${first.seed} ran ${first.code}`);
       // The sign behind it tells that something was not committed.
-      if (!/^[0-9a-f]{7,40}\+?$/.test(rows[0][code])) throw new Error(`${folder}${name}: the code "${rows[0][code]}" is no commit`);
-      codes.add(rows[0][code]);
+      if (!/^[0-9a-f]{7,40}\+?$/.test(first.code)) throw new Error(`${folder}${name}: the code "${first.code}" is no commit`);
+      codes.add(first.code);
     }
   }
   return codes;
@@ -65,15 +66,18 @@ function commits(root) {
 // config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
 // A clone without the old commits only has the present one. What helps then depends on the history.
 export function readSettings(root, building) {
-  const git = (...words) => {
+  const ask = (...words) => {
     try {
       return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     } catch { /* no Git, no repository or no such commit */ }
   };
-  // The text in a commit, null if there is no such file, but a folder perhaps, or undefined if Git cannot tell.
+  // A copy without a history may lie in the repository of something else.
+  const git = ask("rev-parse", "--show-prefix")?.trim() === "" ? ask : () => undefined;
+  // The text in a commit. No other clone has it when there is a folder or a link in its place, or nothing.
   const show = (commit) => {
     const entry = git("ls-tree", commit, "--", FILE);
-    return entry === undefined || /^100\d+ blob /.test(entry) ? git("show", `${commit}:${FILE}`) : null;
+    if (entry !== undefined && !/^100\d+ blob /.test(entry)) throw new Error(`${commit} has no file ${FILE}`);
+    return git("show", `${commit}:${FILE}`);
   };
   // The commits that begin with these signs. A tag, a file or a folder in Git may be called the same.
   const find = (start) => (git("rev-parse", `--disambiguate=${start}`) ?? "").split("\n").filter((id) => id && git("cat-file", "-t", id) === "commit\n");
@@ -84,7 +88,6 @@ export function readSettings(root, building) {
     if (twin) throw new Error(`${code} may be ${id} or ${twin}`);
     if (!id) continue; // not in this clone
     const text = show(id);
-    if (text === null) throw new Error(`${code} has no file ${FILE}`); // in no clone
     if (text === undefined) continue; // some clones fetch the files later
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
