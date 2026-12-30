@@ -29,7 +29,7 @@ def color(hue):
 def take_photo(check, camera, green, others):
     """The page with its blocks from straight above. The green block gets another hue.
 
-    Others are things of the same size: their hue and how far they are away in y, mm.
+    Others are things of the same size: their hue, and how far away in x and y, mm.
     """
 
     def pixels(points):
@@ -48,8 +48,9 @@ def take_photo(check, camera, green, others):
     target = check.true_box("green")
     boxes = [(check.true_box(name), check.INK[name]) for name in ("red", "blue")]
     boxes.append((target, color(green)))
-    for hue, away in others:
-        boxes.append(([target[0], target[1] + away / 1000, *target[2:]], color(hue)))
+    for hue, x, y in others:
+        place = [target[0] + x / 1000, target[1] + y / 1000]
+        boxes.append(([*place, *target[2:]], color(hue)))
     for box, paint in boxes:
         hull = cv2.convexHull(np.round(pixels(check.box_corners(box))).astype(np.int32))
         cv2.fillConvexPoly(photo, hull, paint, cv2.LINE_AA)
@@ -61,9 +62,10 @@ def take_photo(check, camera, green, others):
     ("green", "others", "wrong"),
     [
         (36, [], 0),  # that only the second look finds a block is no mistake
-        (36, [(60, -72)], 1),  # only the first look takes it for the block
-        (40, [(47, -72)], 1),  # both looks do, and it is still one thing
-        (36, [(60, -72), (40, 72)], 2),  # one thing in each look
+        (36, [(60, 0, -72)], 1),  # only the first look takes it for the block
+        (36, [(60, -38, 18)], 1),  # so near that their short sides are 7 mm apart
+        (40, [(47, 0, -72)], 1),  # both looks do, and it is still one thing
+        (36, [(60, 0, -72), (40, 0, 72)], 2),  # one thing in each look
     ],
 )
 def test_mistakes_of_both_looks_count_once(check, green, others, wrong):
