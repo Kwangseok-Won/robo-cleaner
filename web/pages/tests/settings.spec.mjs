@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
 import { csvParse } from "d3";
 import { contrast } from "./contrast.mjs";
 import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
+import { files } from "./tables.mjs";
 
 const FILE = "config/robo_cleaner.toml";
 
@@ -17,10 +18,7 @@ const text = (id) => git("show", `${commit(id)}:${FILE}`);
 // Every code in the tables of the evaluations, as the page writes it: the first seven signs of the commit,
 // and another one when something was not committed.
 const short = (code) => code.slice(0, 7) + (code.endsWith("+") ? "+" : "");
-const codes = [...new Set(["day12", "day13", "day14"].flatMap((day) => {
-  const folder = new URL(`docs/demo/${day}/`, root);
-  return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => short(csvParse(readFileSync(new URL(name, folder), "utf8"))[0].code));
-}))];
+const codes = [...new Set(files.map((file) => short(csvParse(readFileSync(new URL(`docs/demo/${file}.csv`, root), "utf8"))[0].code)))];
 const signed = (id) => codes.filter((code) => id !== "now" && code.endsWith("+") && text(code.slice(0, -1)) === text(id));
 const option = (id) => (id === "now" ? names[id] : `${names[id]} · ${id}${signed(id).includes(`${id}+`) ? "+" : ""}`);
 

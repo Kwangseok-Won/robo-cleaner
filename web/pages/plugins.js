@@ -1,8 +1,9 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
+import { groupsOf } from "./src/eval/tables.js";
 
 const ROOT = new URL("../../", import.meta.url);
 export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교" };
@@ -43,29 +44,32 @@ export const header = {
 };
 
 const NAME = "virtual:settings", FILE = "config/robo_cleaner.toml";
-const FOLDERS = ["day12", "day13", "day14"].map((day) => `docs/demo/${day}/`);
 
-// The commits of the evaluations. All episodes of a table must have run the same code,
-// because the page shows one settings file for all of them.
-function commits(root) {
+// The tables of the evaluations that the pages show.
+export function tablesOf(root) {
+  const errors = JSON.parse(readFileSync(new URL("docs/demo/day14/figure.json", root), "utf8"));
+  return Object.values(groupsOf(errors)).flat().map(([file]) => `docs/demo/${file}.csv`);
+}
+
+// Their commits. The pages cannot start with a table that has none. All its episodes must have
+// run the same code, because the page shows one settings file for all of them.
+function commits(root, tables) {
   const codes = new Set();
-  for (const folder of FOLDERS) {
-    for (const name of readdirSync(new URL(folder, root)).filter((name) => name.endsWith(".csv"))) {
-      const rows = csvParse(readFileSync(new URL(folder + name, root), "utf8")), [first] = rows;
-      if (first?.code === undefined) continue; // no evaluation
-      const other = rows.find(({ code }) => code !== first.code);
-      if (other) throw new Error(`${folder}${name}: seed ${other.seed} ran ${other.code}, and seed ${first.seed} ran ${first.code}`);
-      // The sign behind it tells that something was not committed.
-      if (!/^[0-9a-f]{7,40}\+?$/.test(first.code)) throw new Error(`${folder}${name}: the code "${first.code}" is no commit`);
-      codes.add(first.code);
-    }
+  for (const table of tables) {
+    const rows = csvParse(readFileSync(new URL(table, root), "utf8")), [first] = rows;
+    if (first?.code === undefined) throw new Error(`${table} has no episode with a code`);
+    const other = rows.find(({ code }) => code !== first.code);
+    if (other) throw new Error(`${table}: seed ${other.seed} ran ${other.code}, and seed ${first.seed} ran ${first.code}`);
+    // The sign behind it tells that something was not committed.
+    if (!/^[0-9a-f]{7,40}\+?$/.test(first.code)) throw new Error(`${table}: the code "${first.code}" is no commit`);
+    codes.add(first.code);
   }
   return codes;
 }
 
 // config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
 // A clone without the old commits only has the present one. What helps then depends on the history.
-export function readSettings(root, building) {
+export function readSettings(root, building, tables = tablesOf(root)) {
   const ask = (...words) => {
     try {
       return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -83,7 +87,7 @@ export function readSettings(root, building) {
   const find = (start) => (git("rev-parse", `--disambiguate=${start}`) ?? "").split("\n").filter((id) => id && git("cat-file", "-t", id) === "commit\n");
   const history = { true: "shallow clone", false: "whole clone" }[git("rev-parse", "--is-shallow-repository")?.trim()] ?? "no repository";
   const texts = [], at = {}, ids = {};
-  for (const code of commits(root)) {
+  for (const code of commits(root, tables)) {
     const [id, twin] = find(code.replace("+", "")); // with all signs, to tell it from others
     if (twin) throw new Error(`${code} may be ${id} or ${twin}`);
     if (!id) continue; // not in this clone
