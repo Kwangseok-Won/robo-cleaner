@@ -121,7 +121,8 @@ export const settings = {
   },
 };
 
-const OURS = /(?:^|[/@.])github\.com(?::\d+)?[/:]kwangseok-won\/robo-cleaner(?:\.git)?\/?$/i;
+// The address of the repository to which the links lead, as Git may write it. A folder of that name is another one.
+const OURS = /^(?:(?:https?|ssh|git):\/\/(?:[^/@]*@)?(?:www\.|ssh\.)?github\.com(?::\d+)?\/|(?:[^/@:]*@)?(?:ssh\.)?github\.com:\/?)kwangseok-won\/robo-cleaner(?:\.git)?\/?$/i;
 // Where the code writes a reason, so that a line of the log leads to a line of code. The programs that
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";

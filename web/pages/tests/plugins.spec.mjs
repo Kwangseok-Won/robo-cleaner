@@ -107,7 +107,13 @@ test("a link to the code is there only when others have the same lines", ({ repo
   expect(reasons()).toEqual([head, [], files]);
   git("update-ref", "refs/remotes/origin/main", "HEAD"); // as after a push
   expect(reasons()).toEqual([head, [], files]); // to a place of the same name
-  for (const url of ["git@github.com:Kwangseok-Won/robo-cleaner.git", "ssh://git@ssh.github.com:443/kwangseok-won/robo-cleaner", "https://github.com/Kwangseok-Won/robo-cleaner/"]) {
+  // A fork that was copied to a folder, and other hosts
+  const ours = "Kwangseok-Won/robo-cleaner", others = [`${folder}/github.com`, "../github.com", "github.com", "C:/work/github.com", "file:///work/github.com", "https://example.invalid/github.com", "https://example.invalid/@github.com", "https://github.com.example.invalid", "https://github.com:443@example.invalid", "https://notgithub.com"];
+  for (const url of [...others.map((place) => `${place}/${ours}`), `git@example.invalid:github.com/${ours}`, `/work/git@github.com:${ours}`, `https://github.com/somebody/${ours}`, `https://github.com/${ours}-2`]) {
+    git("remote", "set-url", "origin", url);
+    expect(reasons(), url).toEqual([head, [], files]);
+  }
+  for (const url of [`git@github.com:${ours}.git`, `github.com:/${ours}`, `ssh://git@ssh.github.com:443/${ours.toLowerCase()}`, `https://somebody:token@github.com/${ours}.git`, `https://www.github.com/${ours}`, `https://github.com/${ours}/`]) {
     git("remote", "set-url", "origin", url);
     expect(reasons(), url).toEqual([head, files, []]);
   }
