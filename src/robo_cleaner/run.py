@@ -56,8 +56,9 @@ def _fixture(seed, condition, error):
 def _summarize(directory, result):
     """Keep the printed line. Only this one has the seed and the condition."""
     line = json.dumps(result, allow_nan=False) + "\n"
-    with (directory / "summary.json").open("x", encoding="utf-8", newline="\n") as own:
-        own.write(line)
+    own = directory / "summary.json"
+    own.touch(exist_ok=False)  # never over what another program left there
+    own.write_text(line, encoding="utf-8", newline="\n")
     return line
 
 
