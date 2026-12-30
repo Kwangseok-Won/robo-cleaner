@@ -51,6 +51,7 @@ STORE = Path(".git/robo-cleaner-backups")
 JOURNAL = Path(".git/robo-cleaner-pending.json")
 LOCK = Path(".git/robo-cleaner-sync.lock")
 LIMIT = 2 * 1024 * 1024
+REPLACED = b""  # a line of the base that is gone, with new lines in its place
 SETTINGS = ".vscode/settings.json"
 # The update goes on when both sides changed the same line of these, and mine stays.
 DOCUMENTS = (".md", ".gitignore")
@@ -313,7 +314,16 @@ def json_settings(data):
     except json.JSONDecodeError:
         value = None
     check(isinstance(value, dict), "Unexpected VS Code settings format.")
-    return value
+    return written(value)
+
+
+def written(value):
+    """Every value as JSON writes it. For Python, false would be the same as 0."""
+    if isinstance(value, dict):
+        return {key: written(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [json.dumps(item, sort_keys=True) for item in value]
+    return json.dumps(value)
 
 
 def within(part, whole):
@@ -338,9 +348,10 @@ def agrees(old, mine, other, merged):
     if all(isinstance(value, list) for value in values):
         # Both sides may add to a list, such as the file associations. Its order can
         # have a meaning, so all of both must be there in order, and nothing twice.
-        return all(within(side, merged) for side in (mine, other)) and all(
-            merged.count(item) == max(mine.count(item), other.count(item))
-            for item in merged
+        return (
+            within(mine, merged)
+            and within(other, merged)
+            and Counter(merged) == Counter(mine) | Counter(other)
         )
     return False
 
@@ -381,14 +392,15 @@ def changes(base, lines):
     for tag, i, k, j, m in match.get_opcodes():
         if tag == "equal":
             continue
-        fate[i:k] = [None] * (k - i)
-        new = lines[j:m]
-        done = 0
-        for old, now in alike(base[i:k], new):
-            added[i + old] = new[done:now]
-            fate[i + old] = new[now]
-            done = now + 1
-        added[k] = new[done:]
+        pairs = [(i + old, j + now) for old, now in alike(base[i:k], lines[j:m])]
+        if k - i == m - j == 1:  # one line for another is the same line in any case
+            pairs = [(i, j)]
+        for old, now in [*pairs, (k, m)]:
+            fate[i:old] = [REPLACED if now > j else None] * (old - i)
+            added[old] = lines[j:now]
+            if old < k:
+                fate[old] = lines[now]
+            i, j = old + 1, now + 1
     return fate, added
 
 
@@ -403,7 +415,7 @@ def both_added(other, mine):
 def settle(mine, base, other):
     """Resolve one conflict of Git. Return its lines, and if both changed one line.
 
-    Then mine stays. Nothing else gets lost: edits that only touch are all there."""
+    Then mine stays. New lines and edits that only touch are all there."""
     (own, my_lines), (others, their_lines) = (changes(base, x) for x in (mine, other))
     result, competes = [], False
     for old, ours, theirs, lines, more in zip(
@@ -411,9 +423,19 @@ def settle(mine, base, other):
     ):
         result += both_added(more, lines)
         now = theirs if ours == old else ours
-        result += [now] if now is not None else []
-        competes |= old not in (ours, theirs) and ours != theirs
+        result += [now] if now else []
+        competes |= old not in (ours, theirs) and (ours != theirs or ours == REPLACED)
     return result, competes
+
+
+def merge_file(files, *options):
+    """Let Git merge. Return the text, and the number of conflicts marked in it."""
+    try:
+        return git("merge-file", "-p", *options, *map(str, files)), 0
+    except subprocess.CalledProcessError as exc:
+        # Everything else is an error or a signal, and the text may not be whole.
+        check(0 < exc.returncode < 128, "Overlapping edits.")
+        return exc.output, exc.returncode
 
 
 def merge_text(name, old, local, remote, scratch):
@@ -422,28 +444,36 @@ def merge_text(name, old, local, remote, scratch):
     files = [scratch / side for side in ("local", "base", "remote")]
     for path, text in zip(files, texts, strict=True):
         new_file(path, text)
-    try:
-        return git("merge-file", "-p", *map(str, files)), False
-    except subprocess.CalledProcessError as exc:
-        check(exc.returncode < 128, "Overlapping edits.")
+    result, conflicts = merge_file(files)
+    if not conflicts:
+        return result, False
     check(name.endswith(DOCUMENTS) or name == SETTINGS, "Overlapping edits.")
-    result, competes = resolve(texts, files, name.endswith(".gitignore"))
+    # Longer than all signs of that kind in the texts, so no line looks like a mark.
+    size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
+    check(size <= 1000, "Overlapping edits.")
+    marked, conflicts = merge_file(files, "--diff3", f"--marker-size={size}")
+    result, competes = resolve(marked, conflicts, size, name.endswith(".gitignore"))
+    check(nothing_lost(*texts, result, competes), "Overlapping edits.")
     # The end of the last line is the only one that may be missing. Mine stays.
     return result if local.endswith(b"\n") else result.removesuffix(b"\n"), competes
 
 
-def resolve(texts, files, rules):
-    """Settle every conflict that Git marks."""
-    # Longer than all signs of that kind in the texts, so no line looks like a mark.
-    size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
+def nothing_lost(mine, base, other, merged, competes):
+    """Whether all lines are there that must be, however the text has been merged."""
+    mine, base, other, merged = (
+        Counter(re.findall(rb"[^\n]+", text)) for text in (mine, base, other, merged)
+    )
+    return (
+        mine & base & other <= merged  # what nobody has touched
+        and mine - base <= merged
+        and (competes or other - base <= merged)
+    )
+
+
+def resolve(marked, conflicts, size, rules):
+    """Settle every conflict in a text that Git has marked."""
     marks = [sign * size for sign in (b"<", b"|", b"=", b">")]
-    command = ("merge-file", "-p", "--diff3", f"--marker-size={size}")
-    try:
-        marked = git(*command, *map(str, files))
-    except subprocess.CalledProcessError as exc:  # with the number of conflicts
-        check(exc.returncode < 128, "Overlapping edits.")
-        marked = exc.output
-    result, sides, competes = [], [], False
+    result, sides, competes, found = [], [], False, 0
     for line in marked.splitlines(keepends=True):
         mark = next((mark for mark in marks if line.startswith(mark)), None)
         if mark is None:
@@ -454,11 +484,13 @@ def resolve(texts, files, rules):
             mine, base, other = sides
             check(len(base) * max(len(mine), len(other)) <= 250_000, "Large conflict.")
             if rules:
-                plain_rules((set(mine) ^ set(base)) | (set(other) ^ set(base)))
+                plain_rules(mine + base + other)
             lines, competing = settle(mine, base, other)
             result += lines
             competes |= competing
-            sides = []
+            sides, found = [], found + 1
+    # Git counts up to 127.
+    check(not sides and min(found, 127) == conflicts, "Overlapping edits.")
     return b"".join(result), competes
 
 
@@ -495,7 +527,7 @@ def combine(name, base, mine, other, scratch):
     return (result.replace(b"\n", b"\r\n") if crlf else result), competes
 
 
-def merge_file(old, new, name):
+def merge_edit(old, new, name):
     """Return the local, old, incoming and merged content, and if edits compete."""
     path = safe_path(name)
     check(
@@ -533,7 +565,7 @@ def prepare(old, new, overlap):
     edits, kept = {}, []
     for name in overlap:
         try:
-            edits[name], competes = merge_file(old, new, name)
+            edits[name], competes = merge_edit(old, new, name)
         except PauseError as exc:
             raise PauseError(f"{name}: {exc}") from None
         if competes:
@@ -565,7 +597,7 @@ def swap(path, expected, proposed, archive):
             move(archive, path)
 
 
-def snapshot(old, new, edits):
+def snapshot(old, new, edits, kept):
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
     batch = uuid.uuid4().hex
@@ -582,7 +614,7 @@ def snapshot(old, new, edits):
             new_file(slot / field, content)
             hashes[field] = hashlib.sha256(content).hexdigest()
         records.append({"path": name, "hashes": hashes})
-    manifest = {"batch": batch, "old": old, "new": new, "files": records}
+    manifest = {"batch": batch, "old": old, "new": new, "files": records, "kept": kept}
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
     check(not os.path.lexists(JOURNAL), "Pending sync already exists.")
@@ -662,7 +694,13 @@ def recover():
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
     move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
-    return batch
+    # Nothing has been merged yet when the checkout is still the old one.
+    return f"Backup {batch}." + (told(manifest.get("kept")) if arrived else "")
+
+
+def told(kept):
+    """Tell in which files a line of the other side is not there."""
+    return " Kept your lines in " + ", ".join(kept) + "." if kept else ""
 
 
 def advance(old, new, overlap, scheduled):
@@ -674,7 +712,7 @@ def advance(old, new, overlap, scheduled):
     )
     root = None
     if edits:
-        root = snapshot(old, new, edits)
+        root = snapshot(old, new, edits, kept)
     try:
         # Return only the verified overlapping files to the exact clean base.
         # Keep the original files and independent backup copies outside the worktree.
@@ -707,12 +745,8 @@ def advance(old, new, overlap, scheduled):
     ready()
     message = "Fast-forwarded to " + new[:12] + "."
     if root:
-        message += (
-            " Preserved " + str(len(edits)) + " overlapping edits. Backup " + root.name
-        )
-    if kept:
-        message += ". Kept your lines in " + ", ".join(kept) + "."
-    return message
+        message += f" Preserved {len(edits)} overlapping edits. Backup {root.name}."
+    return message + told(kept)
 
 
 def install_hook():
@@ -748,8 +782,7 @@ def sync(install, scheduled):
     ready()
     if os.path.lexists(JOURNAL):
         check(scheduled, "Scheduled recovery pending.")
-        batch = recover()
-        raise PauseError(f"Recovered local edits. Backup {batch}. Retry next cycle.")
+        raise PauseError(f"Recovered local edits. {recover()} Retry next cycle.")
     if install:
         install_hook()
     if not scheduled:
@@ -890,8 +923,14 @@ def replace_worker(restore):
     current = WORKER.read_bytes()
     release = RELEASES.get(hashlib.sha256(current).hexdigest())
     check(release or current == source, "Different worker. Keep the existing copy.")
-    if release and not os.path.lexists(backup_of(release)):
-        new_file(backup_of(release), current)
+    if release:
+        backup = backup_of(release)
+        if not os.path.lexists(backup):
+            new_file(backup, current)
+        check(
+            ordinary(backup) and backup.read_bytes() == current,
+            f"Another backup of the worker is at {backup}. Move it away first.",
+        )
     wanted, version = source, VERSION
     if restore:
         saved = [name for name in ("v2", "v1") if os.path.lexists(backup_of(name))]

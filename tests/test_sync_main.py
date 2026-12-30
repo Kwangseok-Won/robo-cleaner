@@ -281,10 +281,15 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
         ("abc1", "abc2", "o abc3", "o abc2", True),
         ("abc1 b", "b", "abc2 b", "b", True),
         ("abc1 b", "abc2 b", "b", "abc2 b", True),
-        # A line that is not like the old one is a new one, and nobody loses it.
-        ("abc1", "abc2", "o", "abc2 o", True),
+        # One line for another is the same line, however little they are alike.
+        ("abc1", "abc2", "o", "abc2", True),
         ("abc1", "m", "abc2", "m", True),
-        ("a b", "m b", "x y", "m x y", False),
+        ("a b", "a", "a o", "a", True),
+        ("a b", "m b", "x y", "m x y", True),
+        # Otherwise nobody knows which is which. All new lines stay, and it is told.
+        ("a b", "a", "x y z", "x y z", True),
+        ("a b", "m", "x y z", "x y z m", True),
+        ("abc1 b", "abc2 b", "x y z", "abc2 x y z", True),
     ],
 )
 def test_edits_that_touch_or_compete(base, mine, other, result, competes):
@@ -311,18 +316,104 @@ def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
     assert combine("guide.md", base, mine, other, tmp_path) == (result, False)
 
 
-def test_long_lines_do_not_keep_the_worker_busy(tmp_path):
-    # Comparing them sign by sign would take hours.
+@pytest.mark.parametrize("case", ["a long line", "a long list"])
+def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
+    # Comparing it sign by sign, or counting every value again, would take hours.
     script = """if True:
         import pathlib, runpy, sys
-        combine = runpy.run_path(sys.argv[1])["combine"]
-        text = b"ab " * 100_000
-        sides = [text + word + b"\\n" for word in (b"old", b"mine", b"new")]
-        result = combine("guide.md", *sides, pathlib.Path(sys.argv[2]))
-        assert result == (sides[1], True)
+        module = runpy.run_path(sys.argv[1])
+        name, scratch = "guide.md", pathlib.Path(sys.argv[2])
+        if sys.argv[3] == "a long line":
+            text = b"ab " * 100_000
+            sides = [text + word + b"\\n" for word in (b"old", b"mine", b"new")]
+            result = sides[1], True
+        else:
+            name = module["SETTINGS"]
+            rows = b"".join(b"%d,\\n" % i for i in range(200_000))
+            sides = [
+                b'{"list": [\\n' + first + rows + last + b"]}\\n"
+                for first, last in ((b"", b""), (b"-1,\\n", b""), (b"", b"-2,\\n"))
+            ]
+            result = b'{"list": [\\n-1,\\n' + rows + b"-2,\\n]}\\n", False
+        assert module["combine"](name, *sides, scratch) == result
     """
-    command = [sys.executable, "-c", script, ROOT / "scripts/sync_main.py", tmp_path]
-    subprocess.run(command, check=True, timeout=60)
+    script = [sys.executable, "-c", script, ROOT / "scripts/sync_main.py"]
+    subprocess.run([*script, tmp_path, case], check=True, timeout=60)
+
+
+@pytest.mark.parametrize(
+    "code, output",
+    [
+        (-9, b""),  # stopped by a signal before it could write
+        (255, b""),
+        (1, b"<<<<<<<< mine\nA\n"),  # not whole
+        (2, b"<<<<<<<< mine\nA\n|||||||| base\na\n========\nB\n>>>>>>>> other\n"),
+    ],
+)
+def test_a_broken_merge_never_becomes_the_file(tmp_path, monkeypatch, code, output):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    combine = module["combine"]
+    calls = []
+
+    def merge(*words, **_):
+        calls.append(words)
+        answer = (1, b"") if len(calls) == 1 else (code, output)
+        raise subprocess.CalledProcessError(answer[0], words, answer[1])
+
+    monkeypatch.setitem(combine.__globals__, "git", merge)
+    with pytest.raises(module["PauseError"]):
+        combine("guide.md", b"a\n", b"A\n", b"B\n", tmp_path)
+    assert len(calls) == 2
+    calls[:] = [None]  # and the same when the first merge breaks
+    monkeypatch.setitem(
+        combine.__globals__, "resolve", lambda *_: pytest.fail("It has gone on.")
+    )
+    if code in (-9, 255):
+        (tmp_path / "again").mkdir()
+        with pytest.raises(module["PauseError"]):
+            combine("guide.md", b"a\n", b"A\n", b"B\n", tmp_path / "again")
+
+
+@pytest.mark.parametrize(
+    "merged, competes, fine",
+    [
+        (b"same\nmine\nnew\n", False, True),
+        (b"same\nmine\n", True, True),  # told, because mine stands for it
+        (b"same\nmine\n", False, False),
+        (b"same\nnew\n", True, False),
+        (b"mine\nnew\n", True, False),
+    ],
+)
+def test_a_merge_that_has_lost_a_line_pauses(
+    tmp_path, monkeypatch, merged, competes, fine
+):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    combine = module["combine"]
+    monkeypatch.setitem(combine.__globals__, "resolve", lambda *_: (merged, competes))
+    sides = (b"same\nold\n", b"same\nmine\n", b"same\nnew\n")
+    if fine:
+        assert combine("guide.md", *sides, tmp_path) == (merged, competes)
+    else:
+        with pytest.raises(module["PauseError"]):
+            combine("guide.md", *sides, tmp_path)
+
+
+def test_marks_cannot_fill_the_memory(tmp_path):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    sides = [b"=" * 5000 + b"\n" + word for word in (b"a\n", b"A\n", b"B\n")]
+    with pytest.raises(module["PauseError"]):
+        module["combine"]("guide.md", *sides, tmp_path)
+
+
+def test_an_exception_of_the_ignore_rules_cannot_move_behind_others(tmp_path):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    base, mine, other = (
+        b"!keep.log\ncache/\ntmp/\n",
+        b"cache/\ntmp/\n!keep.log\n",
+        b"!keep.log\n*.log\nout/\n",
+    )
+    with pytest.raises(module["PauseError"], match="Competing ignore rules"):
+        module["combine"](".gitignore", base, mine, other, tmp_path)
 
 
 def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
@@ -345,6 +436,7 @@ def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
         "the order",
         "one takes away",
         "the same value",
+        "another kind of value",
     ],
 )
 def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
@@ -398,6 +490,13 @@ def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
             settings(b"a"),
             settings(b"a", size=4),
             settings(b"a", size=8),
+            None,
+        ),
+        # For Python these two are equal.
+        "another kind of value": (
+            b'{"demo.mode": 2}\n',
+            b'{"demo.mode": false}\n',
+            b'{"demo.mode": 0}\n',
             None,
         ),
     }[case]
@@ -587,6 +686,35 @@ def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch,
             assert first.read_bytes() == b"cache/\nout/\n"
 
 
+@pytest.mark.parametrize("phase", ["before", "after"])
+def test_a_recovery_still_tells_which_file_kept_my_lines(touching, monkeypatch, phase):
+    local, upstream, _ = touching
+    (upstream / "guide.md").write_bytes(b"# Guide\n\n- Say what it does and why.\n")
+    git(upstream, "commit", "-qam", "Change the same line")
+    monkeypatch.chdir(local)
+    sync = runpy.run_path(HELPER)["sync"]
+    original_git = sync.__globals__["git"]
+
+    def interrupted(*args, **kwargs):
+        if phase == "before" and args[0] == "merge":
+            raise InterruptedError
+        return original_git(*args, **kwargs)
+
+    def stop():
+        raise InterruptedError
+
+    # The computer stops right before or after the fast-forward.
+    monkeypatch.setitem(sync.__globals__, "git", interrupted)
+    monkeypatch.setitem(sync.__globals__, "recover", stop)
+    with pytest.raises(InterruptedError):
+        sync(False, True)
+    answer = scheduled(local)
+    assert b"v3 PAUSED" in answer and b"Recovered local edits." in answer
+    assert (b"Kept your lines in guide.md." in answer) == (phase == "after")
+    assert b"- Say what it does, in short.\n" in (local / "guide.md").read_bytes()
+    assert b"v3 OK" in scheduled(local)
+
+
 def test_refuse_rewritten_origin(clones):
     local, upstream = clones
     git(local, "config", "url.file:///other.insteadOf", upstream.as_uri())
@@ -615,13 +743,19 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(clones, monkeypat
     assert change(True) == "v2"
     assert worker.read_bytes() == second
     assert backups[0].read_bytes() == first
+    # A copy that could not come back is not replaced, and no other one comes instead.
     for wrong in (b"unverified", first):
         backups[1].write_bytes(wrong)
-        with pytest.raises(module["PauseError"]):
-            change(True)
-        assert worker.read_bytes() == second
+        for restore in (False, True):
+            with pytest.raises(module["PauseError"], match="Another backup"):
+                change(restore)
+            assert worker.read_bytes() == second
     backups[1].write_bytes(second)
     assert change(False) == "v3"
+    backups[1].write_bytes(b"unverified")
+    with pytest.raises(module["PauseError"], match="Unexpected backup"):
+        change(True)
+    assert worker.read_bytes() == script.read_bytes()
     worker.write_bytes(b"separate installation")
     with pytest.raises(module["PauseError"]):
         change(False)
