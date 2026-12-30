@@ -60,6 +60,7 @@ class Servos:
     integral: np.ndarray  # True where the servo remembers past errors
     state: np.ndarray  # True where it remembers something else, such as past targets
     gravity: np.ndarray  # True where something else carries a part behind the joint
+    crossed: np.ndarray  # True where it turns another joint than the planner means
     geared: np.ndarray  # True where the joint does not get just the force of the servo
     cut: np.ndarray  # True where the joint takes less than the servo gives
     deaf: np.ndarray  # True where MuJoCo changes targets that the planner may ask for
@@ -76,7 +77,9 @@ class Servos:
         low, high = np.where(limited, low, -np.inf), np.where(limited, high, np.inf)
         least, most = model.jnt_actfrcrange[joints].T
         first, last = model.actuator_ctrlrange.T
-        planned_first, planned_last = bins.pick.arm_model().actuator_ctrlrange.T
+        arm = bins.pick.arm_model()
+        planned_first, planned_last = arm.actuator_ctrlrange.T
+        pairs = zip(turned(model), turned(arm), strict=True)
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
         # Remembering needs a state or a delay. A PD servo has none of them.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
@@ -98,6 +101,7 @@ class Servos:
                     for root in model.jnt_bodyid[joints]
                 ]
             ),
+            crossed=np.array([own != meant for own, meant in pairs]),
             geared=~turns | (model.actuator_gear[:, 0] != 1),
             cut=(model.jnt_actfrclimited[joints] != 0)
             & ((least > low) | (most < high)),
@@ -149,6 +153,7 @@ class Servos:
             "has an integral part": self.integral,
             "has a state, such as a filter or a delay": self.state,
             "has gravity compensation": self.gravity,
+            "turns another joint than the planner means": self.crossed,
             "does not turn its joint one to one": self.geared,
             "gives more torque than its joint takes": self.cut,
             "does not take every target of the planner": self.deaf,
@@ -161,18 +166,28 @@ class Servos:
             if wrong
         ]
 
-    def report(self):
-        print(LAW_HEAD)
+    def table(self):
+        """The law of every joint in one text."""
         with np.errstate(divide="ignore"):
             rest = np.rad2deg([self.low / self.kp, self.high / self.kp])
-        for i, name in enumerate(self.names):
-            print(
-                f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f}"
-                f" {self.low[i]:6.2f} {self.high[i]:6.2f}"
-                f" {rest[0, i]:8.3f} {rest[1, i]:7.3f}"
-                f" {'yes' if self.integral[i] else 'no':>9}"
-                f" {'yes' if self.gravity[i] else 'no':>14}"
-            )
+        rows = [
+            f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f}"
+            f" {self.low[i]:6.2f} {self.high[i]:6.2f}"
+            f" {rest[0, i]:8.3f} {rest[1, i]:7.3f}"
+            f" {'yes' if self.integral[i] else 'no':>9}"
+            f" {'yes' if self.gravity[i] else 'no':>14}"
+            for i, name in enumerate(self.names)
+        ]
+        return "\n".join([LAW_HEAD, *rows])
+
+
+def turned(model):
+    """Every actuator with the joint it turns. The path has its angles in this order."""
+    on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
+    return [
+        (model.actuator(i).name, model.joint(joint).name if on_joint[i] else None)
+        for i, joint in enumerate(model.actuator_trnid[:, 0])
+    ]
 
 
 def above(model, part):
@@ -202,7 +217,7 @@ class Result:
     bin: int | None = None
     fault: str = ""
     centre_mm: float | None = None
-    servos: set = field(default_factory=set)  # what is wrong with them
+    servos: Servos | None = None  # None when the episode ended before its Scene
     law_error: float = 0.0  # N m
     tries: list = field(default_factory=list)  # the stages of every try
 
@@ -242,8 +257,7 @@ def episode(seed, place):
     def arrange(model):
         nonlocal servos
         bin_layout.arrange(model, layout)
-        servos = Servos.of(model)
-        result.servos = set(servos.faults())
+        servos = result.servos = Servos.of(model)
         result.law_error = servos.probe(model)
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
@@ -282,6 +296,8 @@ def episode(seed, place):
             full = (driven == servos.low) | (driven == servos.high)
             stage.limited += bool(full.any())
             stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl.copy())
+            if not np.isfinite(stage.end).all():  # max() would overlook it
+                raise bins.MotionError("The place of the fingertip is no number")
             stage.lag = max(stage.lag, np.linalg.norm(stage.end))
 
         result.bin = target
@@ -359,9 +375,8 @@ def check(seeds):
         f" a new torque every {model.opt.timestep:g} s"
     )
     servos = Servos.of(model)
-    servos.report()
-
-    print()
+    shown = servos.table()
+    print(shown, end="\n\n")
     faults, results, place = set(servos.faults()), [], fingertip()
     for seed in seeds:
         try:
@@ -369,8 +384,12 @@ def check(seeds):
         except mj.FatalError as fault:  # no graphics
             print(f"ERROR: {fault}", file=sys.stderr)
             return 2
-        faults |= result.servos
         results.append(result)
+        if result.servos is not None:
+            faults |= set(result.servos.faults())
+            if (own := result.servos.table()) != shown:
+                print(f"\nseed {seed} has other servos: {own}", end="\n\n")
+                shown = own
         text = "placed" if result.bin else "every bin is full, so the arm stays"
         if len(result.tries) > 1:
             text += " in the second try, after an empty grasp"
