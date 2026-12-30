@@ -7,10 +7,13 @@ on:
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py
-      # The robot writes what the log page shows.
-      - src/robo_cleaner/**
-      - scripts/bin_*.py
-      - scripts/multi_bin.py
+      # The robot writes what the log page shows. A run reads all of these.
+      - config/robo_cleaner.toml
+      - scenes/**
+      - scripts/*.py
+      - src/**
+      - pyproject.toml
+      - uv.lock
       - tests/integration/test_live_log.py
       - .github/workflows/web-pages.yml
 
