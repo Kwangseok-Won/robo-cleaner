@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+small,now,wood,,1,camera,,0,400,068eb8c,b3f30cf1-f10c-43eb-90a9-114ce9d01c12,,6,,stop,Reference turned or of a wrong size: table edge 4.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,401,068eb8c,85617b5a-d207-4ba7-a5dc-c68ca2f467e3,7 8,6,,stop,Reference turned or of a wrong size: table edge 5.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,402,068eb8c,099aec02-78d7-49cb-993d-4b91b3243c03,,6,,stop,Reference turned or of a wrong size: table edge 5.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,403,068eb8c,a9906c05-465b-4c2a-92bd-ec697b6f5e92,6,8,,stop,Reference turned or of a wrong size: table edge 6.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,404,068eb8c,b4f154bf-0211-4536-a0bc-c81997faf15d,6 7 8,,,stop,Reference turned or of a wrong size: table edge 5.3 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,405,068eb8c,2e40632f-39b7-40a7-976b-6780dcce3418,6 7 8,,,stop,Reference turned or of a wrong size: table edge 6.3 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,406,068eb8c,89203e8e-94c1-4d32-a00e-14b07af231e2,6,8,,stop,Reference turned or of a wrong size: table edge 6.4 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,407,068eb8c,6e1da12d-c3d5-4197-bdad-090ab0008a91,6 7 8,,,stop,Reference turned or of a wrong size: table edge 5.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,408,068eb8c,c4d1697b-cc9f-4cb7-a9af-488d40b67186,7 8,6,,stop,Reference turned or of a wrong size: table edge 5.1 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,409,068eb8c,5c45f7e1-1d58-4833-b90d-9465b02ad043,6 8,7,,stop,Reference turned or of a wrong size: table edge 5.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,410,068eb8c,1c10f755-4c8e-401b-9f8d-79a05edb035e,6 8,7,,stop,Reference turned or of a wrong size: table edge 5.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,411,068eb8c,00d3efb3-530f-4da8-900d-e68c25322341,7,6,,stop,Reference turned or of a wrong size: table edge 5.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,412,068eb8c,6047cc20-2014-437f-93ea-0580fdc0c16d,8,6,,stop,Reference turned or of a wrong size: table edge 5.3 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,413,068eb8c,025e82ed-e068-4cb8-bed2-c8c11c270fbd,,6,,stop,Reference turned or of a wrong size: table edge 4.8 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,414,068eb8c,c396ded8-10f1-4452-88bd-cd4265426907,6 7 8,,,stop,Reference turned or of a wrong size: table edge 7.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,415,068eb8c,6e9cfe85-fb4c-4124-85a2-b6ae7c8a07ad,6,8,,stop,Reference turned or of a wrong size: table edge 6.4 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,416,068eb8c,e756a1ae-f233-4a1b-a36d-251914e24824,,6,,stop,Reference turned or of a wrong size: table edge 5.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,417,068eb8c,cef5a1ce-8845-46c7-b9a6-7f7cabe775c4,6,8,,stop,Reference turned or of a wrong size: table edge 6.8 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,418,068eb8c,e5bb97ac-0b83-4150-a1a8-b98ca759839d,8,6,,stop,Reference turned or of a wrong size: table edge 7.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,419,068eb8c,a145b11c-08fe-4621-b2cb-25bf36aba73d,6 7,8,,stop,Reference turned or of a wrong size: table edge 5.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,420,068eb8c,af8896d8-c126-4292-a961-9359a592749d,6 7 8,,,stop,Reference turned or of a wrong size: table edge 8.1 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,421,068eb8c,efc98f17-c31a-4b4d-ab1b-7bdd6c4ce985,6 7,8,,stop,Reference turned or of a wrong size: table edge 5.7 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,422,068eb8c,5bc21d2a-ed69-43da-a552-e9fae5d42d5e,,6,,stop,Reference turned or of a wrong size: table edge 4.7 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,423,068eb8c,80690bc5-e146-40bc-a96f-1c7cfa41a894,6,8,,stop,Reference turned or of a wrong size: table edge 5.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,424,068eb8c,0beb883a-ee9e-4423-a9a4-5617b045de62,6,8,,stop,Reference turned or of a wrong size: table edge 4.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,425,068eb8c,93646d4e-d09d-4868-a015-01398d941a44,6 8,7,,stop,Reference turned or of a wrong size: table edge 4.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,426,068eb8c,3dc16e6c-c4fb-4ccd-9a3f-9fd001d5d595,8,6,,stop,Reference turned or of a wrong size: table edge 6.8 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,427,068eb8c,65830949-a8da-4e8c-bf57-3476cfda5444,7,8,,stop,Reference turned or of a wrong size: table edge 6.3 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,428,068eb8c,71fcdb05-fa48-4f3a-9af4-86177b7eafe0,,6 8,,stop,Reference turned or of a wrong size: table edge 4.8 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+small,now,wood,,1,camera,,0,429,068eb8c,f14b0184-f59a-43da-b279-7bfab07c8b33,6 7 8,,,stop,Reference turned or of a wrong size: table edge 4.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7

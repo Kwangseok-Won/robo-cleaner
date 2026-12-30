@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+sheet,now,white,,1,camera,,0,430,068eb8c,1f705e0b-0cd2-40c0-bb24-195624f0393c,7,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,431,068eb8c,99e1658a-68c1-4dc8-ad74-e661e07f4aff,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,432,068eb8c,0c83b35f-6637-4569-87be-846ca2c3c3a1,7 8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,433,068eb8c,82404584-ffa7-43ff-a367-0160849c5197,6 7,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,434,068eb8c,86631376-a496-40c6-afe0-73cb58256c5f,7,6 8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,435,068eb8c,49d34cba-b89d-40e0-8dcf-b872df4fe621,6,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,436,068eb8c,d3fad247-1e5b-4e97-9af6-01681e26732b,7,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,437,068eb8c,1fd4d050-97c5-4ecd-91bf-8c4c0430873a,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,438,068eb8c,e8dae5c5-0222-43a9-bead-03b1706799e1,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,439,068eb8c,b47ef6b0-4663-454a-b01a-3a7300c584ac,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,440,068eb8c,2394c732-3f4a-461e-860e-1ecd4cebb74e,6 7,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,441,068eb8c,102ed519-4b17-4fbb-ba59-c5948fb389fa,6 7 8,,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,442,068eb8c,0c0f8771-0536-4e41-84a8-85fffb02df59,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,443,068eb8c,66b2c2ae-855d-4adf-a265-856140a217c2,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,444,068eb8c,1a8c7203-513b-4c3a-973e-c6fb54418d2e,7,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,445,068eb8c,896e989c-fff8-4821-9539-eee21cc18885,6 7,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,446,068eb8c,e9a38c91-2de4-4bf2-aeb7-bf20374f31d6,6,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,447,068eb8c,f6c80688-b691-474e-afef-f23919247b1e,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,448,068eb8c,b0fdfdb4-9507-4530-991f-43beeade887a,7,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,449,068eb8c,fd37ce60-e57b-4b4e-9e13-1cb6bd100952,6 7 8,,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,450,068eb8c,b93e1730-9e12-492c-80da-16c457dcd9c7,6 8,7,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,451,068eb8c,56d6999d-9e72-4a46-b454-b7eb1b10def9,6 7,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,452,068eb8c,ba753a23-2b0f-47ff-91c0-1fc83386122a,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,453,068eb8c,c2c85c5c-7431-4c56-99c2-16f8adc04885,6 7,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,454,068eb8c,e22dade3-54b1-40d4-a7eb-65a4d2ea8ec3,,8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,455,068eb8c,f4990a77-4232-4d22-86a2-3992355dd5e5,,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,456,068eb8c,0a6128ed-6d78-442e-8d91-8056713d65a2,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,457,068eb8c,92c725a4-24dd-4ee3-8673-0610923871bc,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,458,068eb8c,0ec3e479-00cb-4784-a4c3-d3c60fddde2d,8,6,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+sheet,now,white,,1,camera,,0,459,068eb8c,9f0bf5a4-d272-405f-b01a-67ca422ae7c5,,6 8,,stop,0 boxes look like the one to pick,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7

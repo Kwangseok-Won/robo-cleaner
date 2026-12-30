@@ -1,0 +1,198 @@
+{
+  "title": "마커를 줄이면, 카메라를 옮기면",
+  "note": "MuJoCo 시뮬레이션. 한 칸이 정리 한 번입니다. 카메라는 매번 10mm와 1°까지 건드렸습니다.",
+  "legend": {
+    "pass": "안착",
+    "right_stop": "모두 차서 멈춤(맞음)",
+    "wrong_stop": "옮기지 못하고 멈춤",
+    "farther": "더 먼 곳에 놓음"
+  },
+  "strips": [
+    {
+      "title": "① 11장을 8장으로, 나무색 책상이면 4장으로",
+      "note": "시드 430–459. 세로로 나란한 칸은 모두 같은 배치입니다.",
+      "count": "종이 수",
+      "cells": "30회",
+      "rows": [
+        {
+          "group": "나무색 책상",
+          "name": "지금",
+          "prints": "11",
+          "table": "now_now_camera_430_459.csv"
+        },
+        {
+          "name": "책상 마커만 A4 한 장으로",
+          "prints": "8",
+          "table": "joined_now_camera_430_459.csv"
+        },
+        {
+          "name": "상자와 테두리 마커도 뗌",
+          "prints": "4",
+          "table": "sheet_now_camera_430_459.csv"
+        },
+        {
+          "group": "흰 책상",
+          "name": "지금",
+          "prints": "11",
+          "table": "now_now_white_camera_430_459.csv"
+        },
+        {
+          "name": "책상 마커만 A4 한 장으로",
+          "prints": "8",
+          "table": "joined_now_white_camera_430_459.csv"
+        },
+        {
+          "name": "상자와 테두리 마커도 뗌",
+          "prints": "4",
+          "table": "sheet_now_white_camera_430_459.csv"
+        }
+      ]
+    },
+    {
+      "title": "② 마커 하나(50mm)로는 모자라고, 종이를 치우면 멈춥니다",
+      "note": "시드 400–429, 나무색 책상. 상자와 테두리의 마커는 모두 뗐습니다.",
+      "count": "종이 수",
+      "cells": "30회",
+      "rows": [
+        {
+          "name": "A4 한 장(50mm 마커 네 개)",
+          "prints": "4",
+          "table": "sheet_now_camera_400_429.csv"
+        },
+        {
+          "name": "150mm 마커 하나",
+          "prints": "4",
+          "table": "large_now_camera_400_429.csv"
+        },
+        {
+          "name": "50mm 마커 하나",
+          "prints": "4",
+          "table": "small_now_camera_400_429.csv"
+        },
+        {
+          "name": "처음에 보정하고 A4를 치움",
+          "prints": "3",
+          "table": "once_now_camera_400_429.csv"
+        },
+        {
+          "name": "A4만 두고 체커보드도 뗌",
+          "prints": "1",
+          "table": "sheet_only_now_camera_400_429.csv"
+        }
+      ]
+    }
+  ],
+  "places": {
+    "title": "③ 정수리 위는 팔이 가립니다",
+    "notes": [
+      "시드 1000–1099의 배치 100개 가운데 접은 팔이나",
+      "벽이 바닥 체커보드를 가린 배치의 수"
+    ],
+    "table": "hidden_1000_1099.csv",
+    "ahead_m": [
+      0.0,
+      0.0388,
+      0.06,
+      0.08,
+      0.1,
+      0.12,
+      0.16,
+      0.2,
+      0.25
+    ],
+    "above": "높이",
+    "ahead": "받침에서 앞으로 나온 거리(mm)",
+    "marks": [
+      {
+        "ahead_m": 0.0388,
+        "above_m": 0.65,
+        "name": "정수리"
+      },
+      {
+        "ahead_m": 0.12,
+        "above_m": 0.65,
+        "name": "지금"
+      },
+      {
+        "ahead_m": 0.2,
+        "above_m": 0.55,
+        "name": "가까이"
+      }
+    ]
+  },
+  "cameras": {
+    "title": "④ 화각을 넓히면 테두리 마커를 못 읽습니다",
+    "left_px": 500,
+    "name_px": 176,
+    "notes": [
+      "시드 400–429. 사진 한 장에서 가장 크게 틀린 위치",
+      "선의 왼쪽 끝이 중앙값, 점이 최댓값(mm)"
+    ],
+    "table": "pictures.csv",
+    "seeds": [
+      400,
+      429
+    ],
+    "axis": [
+      "마커를 다 읽은 사진에서 쟀습니다. 선이 하나뿐이면",
+      "다른 쪽 마커는 사진에 다 들어오지 않습니다."
+    ],
+    "ticks_mm": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "unread_px": 104,
+    "unread": "{}/{}장 못 읽음",
+    "series": [
+      {
+        "marks": "now",
+        "name": "지금 11장"
+      },
+      {
+        "marks": "sheet",
+        "name": "A4 한 장, 4장"
+      }
+    ],
+    "rows": [
+      {
+        "camera": "now",
+        "name": "지금(50°, 640×480)"
+      },
+      {
+        "camera": "s8_here",
+        "name": "S8+, 지금 자리"
+      },
+      {
+        "camera": "near",
+        "name": "S8+, 가까이(550mm)"
+      },
+      {
+        "camera": "s8",
+        "name": "S8+, 90° 돌림(500mm)"
+      },
+      {
+        "camera": "crown",
+        "name": "정수리 위"
+      },
+      {
+        "camera": "turned",
+        "name": "지금 자리에서 90° 돌림"
+      },
+      {
+        "camera": "wide60",
+        "name": "넓은 렌즈 60°"
+      },
+      {
+        "camera": "wide70",
+        "name": "넓은 렌즈 70°"
+      },
+      {
+        "camera": "webcam",
+        "name": "웹캠 43°, 750mm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+now,now,wood,,0,camera,smudge 1,0,400,068eb8c,1d19501f-a9b8-446f-a18d-8951fb880dc3,,6,6,success,,,8.3,1,2.665,30.073,0.328,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,401,068eb8c,6bfb8d83-1a1e-45ad-87a4-dce86b76c980,7 8,6,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,402,068eb8c,605f4970-5928-40c7-9f0e-8f10fbaa7e30,,6,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,403,068eb8c,45631246-36e4-48b7-b345-70947a74c121,6,8,8,success,,,8.3,1,1.143,29.005,0.307,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,404,068eb8c,65a5faaa-ac0c-4edc-a124-f828b30431f3,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,405,068eb8c,26a1242e-3714-487b-8e75-eb22d810af67,6 7 8,,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,406,068eb8c,2cc6a5ad-c437-4c7e-a10d-6b1867b1e2b2,6,8,8,success,,,8.3,1,0.581,29.544,0.326,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,407,068eb8c,7a208caa-b2aa-45d1-9e7c-2ce9e6c764a3,6 7 8,,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,408,068eb8c,83d3812f-cd2c-474f-aa07-304250c5ca2d,7 8,6,6,success,,,8.3,1,2.525,30.314,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,409,068eb8c,8e4ef968-a55c-4f82-acef-65c2f1e8d74b,6 8,7,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,410,068eb8c,f9943484-7d2e-4321-ba7f-0d2f27154435,6 8,7,7,success,,,8.3,1,1.696,31.818,0.322,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,411,068eb8c,c5024017-6065-4654-9775-0a024d88b6ad,7,6,6,success,,,8.3,1,2.289,29.207,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,412,068eb8c,35bb3e1d-bfea-446f-ba4b-cde1ce1b4e6b,8,6,6,success,,,8.3,1,0.133,31.696,0.334,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,413,068eb8c,094944b0-1e02-46d7-8ad4-54ff8c735365,,6,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,414,068eb8c,c82aa2ba-5b0e-479d-86d1-dd32cb94c109,6 7 8,,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,415,068eb8c,507cb2fe-67fb-454e-936b-28db43cffc18,6,8,8,success,,,8.3,1,2.15,29.216,0.336,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,416,068eb8c,7d799dd2-1d1c-4edf-b22f-9f6e59124748,,6,6,success,,,8.3,1,2.727,29.305,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,417,068eb8c,f3d8faab-b70e-4d2f-8487-e17baaeafc90,6,8,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,418,068eb8c,10689f47-9c03-49d3-b649-022c6805cc4a,8,6,6,success,,,8.3,1,0.459,31.856,0.304,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,419,068eb8c,5e7691df-d24f-48e8-aaea-5f1c02d2d05f,6 7,8,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,420,068eb8c,760fb4be-a063-455c-a2e5-765c56e29976,6 7 8,,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,421,068eb8c,b1759ffa-60bb-4bce-9d69-12af3b419841,6 7,8,8,success,,,8.3,1,0.651,30.404,0.34,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,422,068eb8c,0d869417-4e57-45a6-b871-ca0510c555bc,,6,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,423,068eb8c,d77b85e3-93d0-4466-bbf6-284ac3638ccc,6,8,8,success,,,8.3,1,2.169,29.793,0.325,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,424,068eb8c,651d72f6-8a4e-469c-9e63-5866e2a34e6d,6,8,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,425,068eb8c,71bd1fc8-50c0-4ce7-9553-9e4edaa67c9e,6 8,7,7,success,,,8.3,1,0.88,29.51,0.325,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,426,068eb8c,860aa9a0-053f-4a5e-9d15-6cc93a17dfc2,8,6,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,427,068eb8c,d0402cc8-011c-47ab-bcce-116d213122d1,7,8,8,success,,,8.3,1,0.671,30.008,0.373,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,428,068eb8c,a52e3e4a-4faf-441c-bae2-b69a06840471,,6 8,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+now,now,wood,,0,camera,smudge 1,0,429,068eb8c,7838d9fe-6178-49b2-9010-01893724cf4f,6 7 8,,,stop,Missing marker IDs: [8],SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7

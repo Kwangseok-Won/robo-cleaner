@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+once,now,wood,,1,layout,,0,400,068eb8c,165add37-eaaf-4852-8337-c5c7ff5fd4e1,,6,6,success,,,8.3,1,2.989,30.041,0.327,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,401,068eb8c,5af354ff-0944-485d-9f73-021a9fa200fb,7 8,6,6,success,,,8.3,1,2.633,29.902,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,402,068eb8c,02d30eab-3bfb-4752-bea2-d3b25d0b1d84,,6,6,success,,,8.3,1,3.437,29.628,0.333,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,403,068eb8c,3d1fe420-9de6-4180-a824-b4c1a0922bbf,6,8,8,success,,,8.3,1,0.979,29.288,0.312,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,404,068eb8c,5918c181-c216-4086-9b15-5802a5c63b78,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,405,068eb8c,36077d21-dc87-4fac-b126-286aac91c3a7,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,406,068eb8c,8848f000-124d-48dd-bc52-9a5f4c2aab13,6,8,8,success,,,8.3,1,0.624,29.223,0.327,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,407,068eb8c,b417ca3b-93cf-44ab-a78b-c57d751f99c0,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,408,068eb8c,1f50a534-4b5b-45f2-b8e3-50fa41154cc1,7 8,6,6,success,,,8.3,1,3.166,29.963,0.342,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,409,068eb8c,b81f954f-8c90-4b83-b98f-4b18c960e19d,6 8,7,7,success,,,8.3,1,2.124,31.936,0.341,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,410,068eb8c,de8000bc-5320-4a9f-b602-a75e5f46d0b0,6 8,7,7,success,,,8.3,1,1.394,31.883,0.337,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,411,068eb8c,f54d7481-78e1-42c9-9ff0-d93a5752a751,7,6,6,success,,,8.3,1,2.758,29.145,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,412,068eb8c,a568dd69-7f33-4c46-ac5c-6b5bfe6ce881,8,6,6,success,,,8.3,1,0.406,31.69,0.343,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,413,068eb8c,1f765a10-7e53-44e2-ba2e-60bf20b9a663,,6,6,success,,,8.3,1,0.667,31.843,0.299,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,414,068eb8c,c20a5345-a69c-4259-a44c-f39cf12bb0fe,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,415,068eb8c,8304130f-08e3-458a-afa3-1fad537468b2,6,8,8,success,,,8.3,1,2.437,29.218,0.344,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,416,068eb8c,a2f89ddd-c574-4a61-b10b-3eacbfd0f4fe,,6,6,success,,,8.3,1,2.966,29.392,0.294,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,417,068eb8c,648b2bc2-2b41-4b9b-a555-1d3171768377,6,8,8,success,,,8.3,1,1.641,32.076,0.335,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,418,068eb8c,7cffdcd3-bde6-4048-8842-6a4f9ad3d69b,8,6,6,success,,,8.3,1,0.381,31.982,0.353,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,419,068eb8c,02ea0ca5-2cd5-49b8-a201-687cf16bac6b,6 7,8,8,success,,,8.3,1,1.553,31.988,0.351,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,420,068eb8c,a37ce414-06d2-413f-bc08-05b3d17d56fe,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,421,068eb8c,736df8ee-978d-45e4-a7fa-e8c3447385e6,6 7,8,8,success,,,8.3,1,0.845,30.265,0.381,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,422,068eb8c,9c26cd63-b165-41b5-9508-7fbaabf8d585,,6,6,success,,,8.3,1,2.985,29.075,0.292,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,423,068eb8c,0d6065e2-7834-4cce-8dea-f1f29d2ec9f5,6,8,8,success,,,8.3,1,2.127,29.849,0.309,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,424,068eb8c,7de769d3-f3ca-4515-a7f6-88db1fd4494d,6,8,8,success,,,8.3,1,0.81,30.448,0.299,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,425,068eb8c,d55cdd7a-e849-45b2-af28-48ceb5f8d1de,6 8,7,7,success,,,8.3,1,0.929,29.464,0.331,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,426,068eb8c,5e66b2f1-eccc-4d6c-ac4f-7f280d14aff3,8,6,6,success,,,8.3,1,0.589,31.747,0.336,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,427,068eb8c,6b779670-a32b-4620-b34b-5316ce7dfbf3,7,8,8,success,,,8.3,1,0.565,30.148,0.34,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,428,068eb8c,fc0a58fd-18dc-43e9-91f9-37f804b41a51,,6 8,6,success,,,8.3,1,0.559,31.91,0.302,1,1,1,1,1,1,1,d9ba397 15403e7
+once,now,wood,,1,layout,,0,429,068eb8c,bb3431e9-59af-46c9-affa-2552add69419,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7

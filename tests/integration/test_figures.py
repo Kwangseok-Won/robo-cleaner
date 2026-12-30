@@ -29,6 +29,7 @@ def scripts(monkeypatch):
         ("draw_eval", "day13", "eval_day13"),
         ("draw_eval", "day14", "eval_day14"),
         ("draw_ops", "day16", "ops_day16"),
+        ("draw_marks", "marks", "fewer_marks"),
     ],
 )
 def test_a_stored_picture_shows_its_tables(script, day, picture):

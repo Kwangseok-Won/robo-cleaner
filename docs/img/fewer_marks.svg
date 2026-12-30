@@ -1,0 +1,590 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1053" width="960" height="1053" font-family="'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img">
+<title>마커를 줄이면, 카메라를 옮기면</title>
+<rect width="960" height="1053" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">마커를 줄이면, 카메라를 옮기면</text>
+<text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">MuJoCo 시뮬레이션. 한 칸이 정리 한 번입니다. 카메라는 매번 10mm와 1°까지 건드렸습니다.</text>
+<g><title>안착</title><rect x="214.0" y="71.0" width="16.0" height="16" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="222.0" cy="79.0" r="3.2"/></g></g>
+<text x="236.0" y="84.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착</text>
+<g><title>모두 차서 멈춤(맞음)</title><rect x="280.0" y="71.0" width="16.0" height="16" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M284.8 75.8h6.4v6.4h-6.4z"/></g></g>
+<text x="302.0" y="84.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">모두 차서 멈춤(맞음)</text>
+<g><title>옮기지 못하고 멈춤</title><rect x="452.0" y="71.0" width="16.0" height="16" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M456.8 75.8h6.4v6.4h-6.4z"/></g></g>
+<text x="474.0" y="84.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">옮기지 못하고 멈춤</text>
+<g><title>더 먼 곳에 놓음</title><rect x="610.0" y="71.0" width="16.0" height="16" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M614.8 79.0h6.4m-3.2 -3.2l3.2 3.2l-3.2 3.2"/></g></g>
+<text x="632.0" y="84.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">더 먼 곳에 놓음</text>
+<text x="24.0" y="120.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">① 11장을 8장으로, 나무색 책상이면 4장으로</text>
+<text x="24.0" y="139.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">시드 430–459. 세로로 나란한 칸은 모두 같은 배치입니다.</text>
+<text x="284.0" y="160.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">종이 수</text>
+<text x="326.0" y="160.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">30회</text>
+<text x="24.0" y="186.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">나무색 책상</text>
+<text x="24.0" y="212.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">지금</text>
+<text x="284.0" y="212.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">11</text>
+<g><title>430  success</title><rect x="326.0" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="207.0" r="3.2"/></g></g>
+<g><title>431  success</title><rect x="343.9" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="207.0" r="3.2"/></g></g>
+<g><title>432  success</title><rect x="361.7" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="207.0" r="3.2"/></g></g>
+<g><title>433  success</title><rect x="379.6" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="207.0" r="3.2"/></g></g>
+<g><title>434  success</title><rect x="397.5" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="405.4" cy="207.0" r="3.2"/></g></g>
+<g><title>435  success</title><rect x="415.3" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="423.3" cy="207.0" r="3.2"/></g></g>
+<g><title>436  success</title><rect x="433.2" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="207.0" r="3.2"/></g></g>
+<g><title>437  success</title><rect x="451.1" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="459.0" cy="207.0" r="3.2"/></g></g>
+<g><title>438  success</title><rect x="468.9" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="207.0" r="3.2"/></g></g>
+<g><title>439  success</title><rect x="486.8" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="207.0" r="3.2"/></g></g>
+<g><title>440  success</title><rect x="504.7" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="207.0" r="3.2"/></g></g>
+<g><title>441  stop  No empty bin</title><rect x="522.5" y="194.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 203.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  success</title><rect x="540.4" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="207.0" r="3.2"/></g></g>
+<g><title>443  success</title><rect x="558.3" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="207.0" r="3.2"/></g></g>
+<g><title>444  success</title><rect x="576.1" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="584.1" cy="207.0" r="3.2"/></g></g>
+<g><title>445  success</title><rect x="594.0" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="207.0" r="3.2"/></g></g>
+<g><title>446  success</title><rect x="611.9" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="207.0" r="3.2"/></g></g>
+<g><title>447  success</title><rect x="629.7" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="207.0" r="3.2"/></g></g>
+<g><title>448  success</title><rect x="647.6" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="207.0" r="3.2"/></g></g>
+<g><title>449  stop  No empty bin</title><rect x="665.5" y="194.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 203.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  success</title><rect x="683.3" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="691.3" cy="207.0" r="3.2"/></g></g>
+<g><title>451  success</title><rect x="701.2" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="207.0" r="3.2"/></g></g>
+<g><title>452  success</title><rect x="719.1" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="207.0" r="3.2"/></g></g>
+<g><title>453  success</title><rect x="736.9" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="207.0" r="3.2"/></g></g>
+<g><title>454  success</title><rect x="754.8" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="207.0" r="3.2"/></g></g>
+<g><title>455  success</title><rect x="772.7" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="207.0" r="3.2"/></g></g>
+<g><title>456  success</title><rect x="790.5" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="207.0" r="3.2"/></g></g>
+<g><title>457  success</title><rect x="808.4" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="207.0" r="3.2"/></g></g>
+<g><title>458  success</title><rect x="826.3" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="207.0" r="3.2"/></g></g>
+<g><title>459  success</title><rect x="844.1" y="194.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="852.1" cy="207.0" r="3.2"/></g></g>
+<text x="936.0" y="213.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="243.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">책상 마커만 A4 한 장으로</text>
+<text x="284.0" y="243.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">8</text>
+<g><title>430  success</title><rect x="326.0" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="238.0" r="3.2"/></g></g>
+<g><title>431  success</title><rect x="343.9" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="238.0" r="3.2"/></g></g>
+<g><title>432  success</title><rect x="361.7" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="238.0" r="3.2"/></g></g>
+<g><title>433  success</title><rect x="379.6" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="238.0" r="3.2"/></g></g>
+<g><title>434  success</title><rect x="397.5" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="405.4" cy="238.0" r="3.2"/></g></g>
+<g><title>435  success</title><rect x="415.3" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="423.3" cy="238.0" r="3.2"/></g></g>
+<g><title>436  success</title><rect x="433.2" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="238.0" r="3.2"/></g></g>
+<g><title>437  success</title><rect x="451.1" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="459.0" cy="238.0" r="3.2"/></g></g>
+<g><title>438  success</title><rect x="468.9" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="238.0" r="3.2"/></g></g>
+<g><title>439  success</title><rect x="486.8" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="238.0" r="3.2"/></g></g>
+<g><title>440  success</title><rect x="504.7" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="238.0" r="3.2"/></g></g>
+<g><title>441  stop  No empty bin</title><rect x="522.5" y="225.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 234.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  success</title><rect x="540.4" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="238.0" r="3.2"/></g></g>
+<g><title>443  success</title><rect x="558.3" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="238.0" r="3.2"/></g></g>
+<g><title>444  success</title><rect x="576.1" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="584.1" cy="238.0" r="3.2"/></g></g>
+<g><title>445  success</title><rect x="594.0" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="238.0" r="3.2"/></g></g>
+<g><title>446  success</title><rect x="611.9" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="238.0" r="3.2"/></g></g>
+<g><title>447  success</title><rect x="629.7" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="238.0" r="3.2"/></g></g>
+<g><title>448  success</title><rect x="647.6" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="238.0" r="3.2"/></g></g>
+<g><title>449  stop  No empty bin</title><rect x="665.5" y="225.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 234.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  success</title><rect x="683.3" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="691.3" cy="238.0" r="3.2"/></g></g>
+<g><title>451  success</title><rect x="701.2" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="238.0" r="3.2"/></g></g>
+<g><title>452  success</title><rect x="719.1" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="238.0" r="3.2"/></g></g>
+<g><title>453  success</title><rect x="736.9" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="238.0" r="3.2"/></g></g>
+<g><title>454  success</title><rect x="754.8" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="238.0" r="3.2"/></g></g>
+<g><title>455  success</title><rect x="772.7" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="238.0" r="3.2"/></g></g>
+<g><title>456  success</title><rect x="790.5" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="238.0" r="3.2"/></g></g>
+<g><title>457  success</title><rect x="808.4" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="238.0" r="3.2"/></g></g>
+<g><title>458  success</title><rect x="826.3" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="238.0" r="3.2"/></g></g>
+<g><title>459  success</title><rect x="844.1" y="225.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="852.1" cy="238.0" r="3.2"/></g></g>
+<text x="936.0" y="244.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="274.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">상자와 테두리 마커도 뗌</text>
+<text x="284.0" y="274.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">4</text>
+<g><title>430  success</title><rect x="326.0" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="269.0" r="3.2"/></g></g>
+<g><title>431  success</title><rect x="343.9" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="269.0" r="3.2"/></g></g>
+<g><title>432  success</title><rect x="361.7" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="269.0" r="3.2"/></g></g>
+<g><title>433  success</title><rect x="379.6" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="269.0" r="3.2"/></g></g>
+<g><title>434  success</title><rect x="397.5" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="405.4" cy="269.0" r="3.2"/></g></g>
+<g><title>435  success</title><rect x="415.3" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="423.3" cy="269.0" r="3.2"/></g></g>
+<g><title>436  success</title><rect x="433.2" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="269.0" r="3.2"/></g></g>
+<g><title>437  success</title><rect x="451.1" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="459.0" cy="269.0" r="3.2"/></g></g>
+<g><title>438  success</title><rect x="468.9" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="269.0" r="3.2"/></g></g>
+<g><title>439  success</title><rect x="486.8" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="269.0" r="3.2"/></g></g>
+<g><title>440  success</title><rect x="504.7" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="269.0" r="3.2"/></g></g>
+<g><title>441  stop  No empty bin</title><rect x="522.5" y="256.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 265.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  success</title><rect x="540.4" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="269.0" r="3.2"/></g></g>
+<g><title>443  success</title><rect x="558.3" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="269.0" r="3.2"/></g></g>
+<g><title>444  success</title><rect x="576.1" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="584.1" cy="269.0" r="3.2"/></g></g>
+<g><title>445  success</title><rect x="594.0" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="269.0" r="3.2"/></g></g>
+<g><title>446  success</title><rect x="611.9" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="269.0" r="3.2"/></g></g>
+<g><title>447  success</title><rect x="629.7" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="269.0" r="3.2"/></g></g>
+<g><title>448  success</title><rect x="647.6" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="269.0" r="3.2"/></g></g>
+<g><title>449  stop  No empty bin</title><rect x="665.5" y="256.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 265.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  success</title><rect x="683.3" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="691.3" cy="269.0" r="3.2"/></g></g>
+<g><title>451  success</title><rect x="701.2" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="269.0" r="3.2"/></g></g>
+<g><title>452  success</title><rect x="719.1" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="269.0" r="3.2"/></g></g>
+<g><title>453  success</title><rect x="736.9" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="269.0" r="3.2"/></g></g>
+<g><title>454  success</title><rect x="754.8" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="269.0" r="3.2"/></g></g>
+<g><title>455  success</title><rect x="772.7" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="269.0" r="3.2"/></g></g>
+<g><title>456  success</title><rect x="790.5" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="269.0" r="3.2"/></g></g>
+<g><title>457  success</title><rect x="808.4" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="269.0" r="3.2"/></g></g>
+<g><title>458  success</title><rect x="826.3" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="269.0" r="3.2"/></g></g>
+<g><title>459  success</title><rect x="844.1" y="256.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="852.1" cy="269.0" r="3.2"/></g></g>
+<text x="936.0" y="275.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="303.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">흰 책상</text>
+<text x="24.0" y="329.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">지금</text>
+<text x="284.0" y="329.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">11</text>
+<g><title>430  success</title><rect x="326.0" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="324.0" r="3.2"/></g></g>
+<g><title>431  success</title><rect x="343.9" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="324.0" r="3.2"/></g></g>
+<g><title>432  success</title><rect x="361.7" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="324.0" r="3.2"/></g></g>
+<g><title>433  success</title><rect x="379.6" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="324.0" r="3.2"/></g></g>
+<g><title>434  success</title><rect x="397.5" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="405.4" cy="324.0" r="3.2"/></g></g>
+<g><title>435  success</title><rect x="415.3" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="423.3" cy="324.0" r="3.2"/></g></g>
+<g><title>436  success</title><rect x="433.2" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="324.0" r="3.2"/></g></g>
+<g><title>437  success</title><rect x="451.1" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="459.0" cy="324.0" r="3.2"/></g></g>
+<g><title>438  success</title><rect x="468.9" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="324.0" r="3.2"/></g></g>
+<g><title>439  success</title><rect x="486.8" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="324.0" r="3.2"/></g></g>
+<g><title>440  success</title><rect x="504.7" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="324.0" r="3.2"/></g></g>
+<g><title>441  stop  No empty bin</title><rect x="522.5" y="311.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 320.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  success</title><rect x="540.4" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="324.0" r="3.2"/></g></g>
+<g><title>443  success</title><rect x="558.3" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="324.0" r="3.2"/></g></g>
+<g><title>444  success</title><rect x="576.1" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="584.1" cy="324.0" r="3.2"/></g></g>
+<g><title>445  success</title><rect x="594.0" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="324.0" r="3.2"/></g></g>
+<g><title>446  success</title><rect x="611.9" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="324.0" r="3.2"/></g></g>
+<g><title>447  success</title><rect x="629.7" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="324.0" r="3.2"/></g></g>
+<g><title>448  success</title><rect x="647.6" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="324.0" r="3.2"/></g></g>
+<g><title>449  stop  No empty bin</title><rect x="665.5" y="311.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 320.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  success</title><rect x="683.3" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="691.3" cy="324.0" r="3.2"/></g></g>
+<g><title>451  success</title><rect x="701.2" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="324.0" r="3.2"/></g></g>
+<g><title>452  success</title><rect x="719.1" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="324.0" r="3.2"/></g></g>
+<g><title>453  success</title><rect x="736.9" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="324.0" r="3.2"/></g></g>
+<g><title>454  success</title><rect x="754.8" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="324.0" r="3.2"/></g></g>
+<g><title>455  success</title><rect x="772.7" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="324.0" r="3.2"/></g></g>
+<g><title>456  success</title><rect x="790.5" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="324.0" r="3.2"/></g></g>
+<g><title>457  success</title><rect x="808.4" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="324.0" r="3.2"/></g></g>
+<g><title>458  success</title><rect x="826.3" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="324.0" r="3.2"/></g></g>
+<g><title>459  success</title><rect x="844.1" y="311.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="852.1" cy="324.0" r="3.2"/></g></g>
+<text x="936.0" y="330.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="360.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">책상 마커만 A4 한 장으로</text>
+<text x="284.0" y="360.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">8</text>
+<g><title>430  success</title><rect x="326.0" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="355.0" r="3.2"/></g></g>
+<g><title>431  success</title><rect x="343.9" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="355.0" r="3.2"/></g></g>
+<g><title>432  success</title><rect x="361.7" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="355.0" r="3.2"/></g></g>
+<g><title>433  success</title><rect x="379.6" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="355.0" r="3.2"/></g></g>
+<g><title>434  success</title><rect x="397.5" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="405.4" cy="355.0" r="3.2"/></g></g>
+<g><title>435  success</title><rect x="415.3" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="423.3" cy="355.0" r="3.2"/></g></g>
+<g><title>436  success</title><rect x="433.2" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="355.0" r="3.2"/></g></g>
+<g><title>437  success</title><rect x="451.1" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="459.0" cy="355.0" r="3.2"/></g></g>
+<g><title>438  success</title><rect x="468.9" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="355.0" r="3.2"/></g></g>
+<g><title>439  success</title><rect x="486.8" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="355.0" r="3.2"/></g></g>
+<g><title>440  success</title><rect x="504.7" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="355.0" r="3.2"/></g></g>
+<g><title>441  stop  No empty bin</title><rect x="522.5" y="342.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 351.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  success</title><rect x="540.4" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="355.0" r="3.2"/></g></g>
+<g><title>443  success</title><rect x="558.3" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="355.0" r="3.2"/></g></g>
+<g><title>444  success</title><rect x="576.1" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="584.1" cy="355.0" r="3.2"/></g></g>
+<g><title>445  success</title><rect x="594.0" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="355.0" r="3.2"/></g></g>
+<g><title>446  success</title><rect x="611.9" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="355.0" r="3.2"/></g></g>
+<g><title>447  success</title><rect x="629.7" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="355.0" r="3.2"/></g></g>
+<g><title>448  success</title><rect x="647.6" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="355.0" r="3.2"/></g></g>
+<g><title>449  stop  No empty bin</title><rect x="665.5" y="342.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 351.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  success</title><rect x="683.3" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="691.3" cy="355.0" r="3.2"/></g></g>
+<g><title>451  success</title><rect x="701.2" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="355.0" r="3.2"/></g></g>
+<g><title>452  success</title><rect x="719.1" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="355.0" r="3.2"/></g></g>
+<g><title>453  success</title><rect x="736.9" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="355.0" r="3.2"/></g></g>
+<g><title>454  success</title><rect x="754.8" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="355.0" r="3.2"/></g></g>
+<g><title>455  success</title><rect x="772.7" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="355.0" r="3.2"/></g></g>
+<g><title>456  success</title><rect x="790.5" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="355.0" r="3.2"/></g></g>
+<g><title>457  success</title><rect x="808.4" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="355.0" r="3.2"/></g></g>
+<g><title>458  success</title><rect x="826.3" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="355.0" r="3.2"/></g></g>
+<g><title>459  success</title><rect x="844.1" y="342.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="852.1" cy="355.0" r="3.2"/></g></g>
+<text x="936.0" y="361.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="391.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">상자와 테두리 마커도 뗌</text>
+<text x="284.0" y="391.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">4</text>
+<g><title>430  stop  0 boxes look like the one to pick</title><rect x="326.0" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M330.8 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>431  stop  0 boxes look like the one to pick</title><rect x="343.9" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M348.6 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>432  stop  0 boxes look like the one to pick</title><rect x="361.7" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M366.5 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>433  stop  0 boxes look like the one to pick</title><rect x="379.6" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M384.4 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>434  stop  0 boxes look like the one to pick</title><rect x="397.5" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>435  stop  0 boxes look like the one to pick</title><rect x="415.3" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>436  stop  0 boxes look like the one to pick</title><rect x="433.2" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M438.0 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>437  stop  0 boxes look like the one to pick</title><rect x="451.1" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>438  stop  0 boxes look like the one to pick</title><rect x="468.9" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M473.7 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>439  stop  0 boxes look like the one to pick</title><rect x="486.8" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M491.6 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>440  stop  0 boxes look like the one to pick</title><rect x="504.7" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M509.4 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>441  stop  0 boxes look like the one to pick</title><rect x="522.5" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>442  stop  0 boxes look like the one to pick</title><rect x="540.4" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M545.2 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>443  stop  0 boxes look like the one to pick</title><rect x="558.3" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M563.0 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>444  stop  0 boxes look like the one to pick</title><rect x="576.1" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>445  stop  0 boxes look like the one to pick</title><rect x="594.0" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M598.8 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>446  stop  0 boxes look like the one to pick</title><rect x="611.9" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M616.6 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>447  stop  0 boxes look like the one to pick</title><rect x="629.7" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M634.5 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>448  stop  0 boxes look like the one to pick</title><rect x="647.6" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M652.4 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>449  stop  0 boxes look like the one to pick</title><rect x="665.5" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>450  stop  0 boxes look like the one to pick</title><rect x="683.3" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>451  stop  0 boxes look like the one to pick</title><rect x="701.2" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M706.0 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>452  stop  0 boxes look like the one to pick</title><rect x="719.1" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M723.8 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>453  stop  0 boxes look like the one to pick</title><rect x="736.9" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M741.7 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>454  stop  0 boxes look like the one to pick</title><rect x="754.8" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M759.6 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>455  stop  0 boxes look like the one to pick</title><rect x="772.7" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M777.4 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>456  stop  0 boxes look like the one to pick</title><rect x="790.5" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M795.3 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>457  stop  0 boxes look like the one to pick</title><rect x="808.4" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M813.2 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>458  stop  0 boxes look like the one to pick</title><rect x="826.3" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M831.0 382.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>459  stop  0 boxes look like the one to pick</title><rect x="844.1" y="373.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 382.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="392.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">0/30</text>
+<text x="24.0" y="440.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">② 마커 하나(50mm)로는 모자라고, 종이를 치우면 멈춥니다</text>
+<text x="24.0" y="459.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">시드 400–429, 나무색 책상. 상자와 테두리의 마커는 모두 뗐습니다.</text>
+<text x="284.0" y="480.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">종이 수</text>
+<text x="326.0" y="480.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">30회</text>
+<text x="24.0" y="508.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">A4 한 장(50mm 마커 네 개)</text>
+<text x="284.0" y="508.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">4</text>
+<g><title>400  success</title><rect x="326.0" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="503.0" r="3.2"/></g></g>
+<g><title>401  success</title><rect x="343.9" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="503.0" r="3.2"/></g></g>
+<g><title>402  success</title><rect x="361.7" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="503.0" r="3.2"/></g></g>
+<g><title>403  success</title><rect x="379.6" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="503.0" r="3.2"/></g></g>
+<g><title>404  stop  No empty bin</title><rect x="397.5" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 499.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>405  stop  No empty bin</title><rect x="415.3" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 499.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>406  success</title><rect x="433.2" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="503.0" r="3.2"/></g></g>
+<g><title>407  stop  No empty bin</title><rect x="451.1" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 499.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>408  success</title><rect x="468.9" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="503.0" r="3.2"/></g></g>
+<g><title>409  success</title><rect x="486.8" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="503.0" r="3.2"/></g></g>
+<g><title>410  success</title><rect x="504.7" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="503.0" r="3.2"/></g></g>
+<g><title>411  success</title><rect x="522.5" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="530.5" cy="503.0" r="3.2"/></g></g>
+<g><title>412  success</title><rect x="540.4" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="503.0" r="3.2"/></g></g>
+<g><title>413  success</title><rect x="558.3" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="503.0" r="3.2"/></g></g>
+<g><title>414  stop  No empty bin</title><rect x="576.1" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 499.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>415  success</title><rect x="594.0" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="503.0" r="3.2"/></g></g>
+<g><title>416  success</title><rect x="611.9" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="503.0" r="3.2"/></g></g>
+<g><title>417  success</title><rect x="629.7" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="503.0" r="3.2"/></g></g>
+<g><title>418  success</title><rect x="647.6" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="503.0" r="3.2"/></g></g>
+<g><title>419  success</title><rect x="665.5" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="673.4" cy="503.0" r="3.2"/></g></g>
+<g><title>420  stop  No empty bin</title><rect x="683.3" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 499.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>421  success</title><rect x="701.2" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="503.0" r="3.2"/></g></g>
+<g><title>422  success</title><rect x="719.1" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="503.0" r="3.2"/></g></g>
+<g><title>423  success</title><rect x="736.9" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="503.0" r="3.2"/></g></g>
+<g><title>424  success</title><rect x="754.8" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="503.0" r="3.2"/></g></g>
+<g><title>425  success</title><rect x="772.7" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="503.0" r="3.2"/></g></g>
+<g><title>426  success</title><rect x="790.5" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="503.0" r="3.2"/></g></g>
+<g><title>427  success</title><rect x="808.4" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="503.0" r="3.2"/></g></g>
+<g><title>428  success</title><rect x="826.3" y="490.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="503.0" r="3.2"/></g></g>
+<g><title>429  stop  No empty bin</title><rect x="844.1" y="490.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 499.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="509.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">30/30</text>
+<text x="24.0" y="539.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">150mm 마커 하나</text>
+<text x="284.0" y="539.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">4</text>
+<g><title>400  success</title><rect x="326.0" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="534.0" r="3.2"/></g></g>
+<g><title>401  success</title><rect x="343.9" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="534.0" r="3.2"/></g></g>
+<g><title>402  success</title><rect x="361.7" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="534.0" r="3.2"/></g></g>
+<g><title>403  success</title><rect x="379.6" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="534.0" r="3.2"/></g></g>
+<g><title>404  stop  No empty bin</title><rect x="397.5" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>405  stop  No empty bin</title><rect x="415.3" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>406  success</title><rect x="433.2" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="534.0" r="3.2"/></g></g>
+<g><title>407  stop  No empty bin</title><rect x="451.1" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>408  success</title><rect x="468.9" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="534.0" r="3.2"/></g></g>
+<g><title>409  success</title><rect x="486.8" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="534.0" r="3.2"/></g></g>
+<g><title>410  success</title><rect x="504.7" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="534.0" r="3.2"/></g></g>
+<g><title>411  success</title><rect x="522.5" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="530.5" cy="534.0" r="3.2"/></g></g>
+<g><title>412  success</title><rect x="540.4" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="534.0" r="3.2"/></g></g>
+<g><title>413  success</title><rect x="558.3" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="534.0" r="3.2"/></g></g>
+<g><title>414  stop  No empty bin</title><rect x="576.1" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>415  success</title><rect x="594.0" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="534.0" r="3.2"/></g></g>
+<g><title>416  success</title><rect x="611.9" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="534.0" r="3.2"/></g></g>
+<g><title>417  success</title><rect x="629.7" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="534.0" r="3.2"/></g></g>
+<g><title>418  success</title><rect x="647.6" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="534.0" r="3.2"/></g></g>
+<g><title>419  success</title><rect x="665.5" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="673.4" cy="534.0" r="3.2"/></g></g>
+<g><title>420  stop  No empty bin</title><rect x="683.3" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>421  success</title><rect x="701.2" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="534.0" r="3.2"/></g></g>
+<g><title>422  success</title><rect x="719.1" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="534.0" r="3.2"/></g></g>
+<g><title>423  success</title><rect x="736.9" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="744.9" cy="534.0" r="3.2"/></g></g>
+<g><title>424  success</title><rect x="754.8" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="534.0" r="3.2"/></g></g>
+<g><title>425  success</title><rect x="772.7" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="534.0" r="3.2"/></g></g>
+<g><title>426  success</title><rect x="790.5" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="534.0" r="3.2"/></g></g>
+<g><title>427  success</title><rect x="808.4" y="521.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="534.0" r="3.2"/></g></g>
+<g><title>428  stop  Reference turned or of a wrong size: table edge 2.2 mm off</title><rect x="826.3" y="521.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M831.0 530.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>429  stop  No empty bin</title><rect x="844.1" y="521.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 530.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="540.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">29/30</text>
+<text x="24.0" y="570.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">50mm 마커 하나</text>
+<text x="284.0" y="570.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">4</text>
+<g><title>400  stop  Reference turned or of a wrong size: table edge 4.0 mm off</title><rect x="326.0" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M330.8 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>401  stop  Reference turned or of a wrong size: table edge 5.0 mm off</title><rect x="343.9" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M348.6 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>402  stop  Reference turned or of a wrong size: table edge 5.2 mm off</title><rect x="361.7" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M366.5 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>403  stop  Reference turned or of a wrong size: table edge 6.0 mm off</title><rect x="379.6" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M384.4 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>404  stop  Reference turned or of a wrong size: table edge 5.3 mm off</title><rect x="397.5" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>405  stop  Reference turned or of a wrong size: table edge 6.3 mm off</title><rect x="415.3" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>406  stop  Reference turned or of a wrong size: table edge 6.4 mm off</title><rect x="433.2" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M438.0 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>407  stop  Reference turned or of a wrong size: table edge 5.5 mm off</title><rect x="451.1" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>408  stop  Reference turned or of a wrong size: table edge 5.1 mm off</title><rect x="468.9" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M473.7 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>409  stop  Reference turned or of a wrong size: table edge 5.9 mm off</title><rect x="486.8" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M491.6 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>410  stop  Reference turned or of a wrong size: table edge 5.2 mm off</title><rect x="504.7" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M509.4 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>411  stop  Reference turned or of a wrong size: table edge 5.5 mm off</title><rect x="522.5" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>412  stop  Reference turned or of a wrong size: table edge 5.3 mm off</title><rect x="540.4" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M545.2 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>413  stop  Reference turned or of a wrong size: table edge 4.8 mm off</title><rect x="558.3" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M563.0 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>414  stop  Reference turned or of a wrong size: table edge 7.2 mm off</title><rect x="576.1" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>415  stop  Reference turned or of a wrong size: table edge 6.4 mm off</title><rect x="594.0" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M598.8 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>416  stop  Reference turned or of a wrong size: table edge 5.2 mm off</title><rect x="611.9" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M616.6 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>417  stop  Reference turned or of a wrong size: table edge 6.8 mm off</title><rect x="629.7" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M634.5 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>418  stop  Reference turned or of a wrong size: table edge 7.0 mm off</title><rect x="647.6" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M652.4 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>419  stop  Reference turned or of a wrong size: table edge 5.5 mm off</title><rect x="665.5" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>420  stop  Reference turned or of a wrong size: table edge 8.1 mm off</title><rect x="683.3" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>421  stop  Reference turned or of a wrong size: table edge 5.7 mm off</title><rect x="701.2" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M706.0 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>422  stop  Reference turned or of a wrong size: table edge 4.7 mm off</title><rect x="719.1" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M723.8 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>423  stop  Reference turned or of a wrong size: table edge 5.0 mm off</title><rect x="736.9" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M741.7 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>424  stop  Reference turned or of a wrong size: table edge 4.2 mm off</title><rect x="754.8" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M759.6 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>425  stop  Reference turned or of a wrong size: table edge 4.2 mm off</title><rect x="772.7" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M777.4 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>426  stop  Reference turned or of a wrong size: table edge 6.8 mm off</title><rect x="790.5" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M795.3 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>427  stop  Reference turned or of a wrong size: table edge 6.3 mm off</title><rect x="808.4" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M813.2 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>428  stop  Reference turned or of a wrong size: table edge 4.8 mm off</title><rect x="826.3" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M831.0 561.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>429  stop  Reference turned or of a wrong size: table edge 4.9 mm off</title><rect x="844.1" y="552.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 561.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="571.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">0/30</text>
+<text x="24.0" y="601.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">처음에 보정하고 A4를 치움</text>
+<text x="284.0" y="601.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">3</text>
+<g><title>400  stop  Camera moved: table edge 15.1 mm off</title><rect x="326.0" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M330.8 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>401  stop  Camera moved: table edge 5.2 mm off</title><rect x="343.9" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M348.6 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>402  stop  Camera moved: table edge 13.4 mm off</title><rect x="361.7" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M366.5 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>403  stop  Camera moved: table edge 15.1 mm off</title><rect x="379.6" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M384.4 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>404  stop  Camera moved: table edge 13.8 mm off</title><rect x="397.5" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>405  stop  Camera moved: table edge 13.9 mm off</title><rect x="415.3" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>406  stop  Camera moved: table edge 11.2 mm off</title><rect x="433.2" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M438.0 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>407  stop  Camera moved: table edge 9.9 mm off</title><rect x="451.1" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>408  stop  Camera moved: table edge 8.5 mm off</title><rect x="468.9" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M473.7 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>409  stop  Camera moved: table edge 14.5 mm off</title><rect x="486.8" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M491.6 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>410  stop  Camera moved: table edge 16.6 mm off</title><rect x="504.7" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M509.4 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>411  stop  Camera moved: table edge 7.1 mm off</title><rect x="522.5" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M527.3 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>412  stop  Camera moved: table edge 10.0 mm off</title><rect x="540.4" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M545.2 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>413  stop  Camera moved: table edge 14.2 mm off</title><rect x="558.3" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M563.0 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>414  stop  Camera moved: table edge 14.0 mm off</title><rect x="576.1" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>415  stop  Camera moved: table edge 15.9 mm off</title><rect x="594.0" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M598.8 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>416  stop  Camera moved: table edge 11.4 mm off</title><rect x="611.9" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M616.6 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>417  stop  Camera moved: table edge 13.0 mm off</title><rect x="629.7" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M634.5 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>418  stop  Camera moved: table edge 7.4 mm off</title><rect x="647.6" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M652.4 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>419  stop  Camera moved: table edge 14.6 mm off</title><rect x="665.5" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M670.2 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>420  stop  Camera moved: table edge 10.9 mm off</title><rect x="683.3" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>421  stop  Camera moved: table edge 14.7 mm off</title><rect x="701.2" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M706.0 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>422  stop  Camera moved: table edge 15.7 mm off</title><rect x="719.1" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M723.8 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>423  stop  Camera moved: table edge 15.5 mm off</title><rect x="736.9" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M741.7 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>424  stop  Camera moved: table edge 13.6 mm off</title><rect x="754.8" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M759.6 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>425  stop  Camera moved: table edge 6.6 mm off</title><rect x="772.7" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M777.4 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>426  stop  Camera moved: table edge 14.9 mm off</title><rect x="790.5" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M795.3 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>427  stop  Camera moved: table edge 13.0 mm off</title><rect x="808.4" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M813.2 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>428  stop  Camera moved: table edge 14.2 mm off</title><rect x="826.3" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M831.0 592.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>429  stop  Camera moved: table edge 9.3 mm off</title><rect x="844.1" y="583.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 592.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="602.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">0/30</text>
+<text x="24.0" y="632.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">A4만 두고 체커보드도 뗌</text>
+<text x="284.0" y="632.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">1</text>
+<g><title>400  success</title><rect x="326.0" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="333.9" cy="627.0" r="3.2"/></g></g>
+<g><title>401  success</title><rect x="343.9" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="351.8" cy="627.0" r="3.2"/></g></g>
+<g><title>402  success</title><rect x="361.7" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="369.7" cy="627.0" r="3.2"/></g></g>
+<g><title>403  success</title><rect x="379.6" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="387.5" cy="627.0" r="3.2"/></g></g>
+<g><title>404  stop  No empty bin</title><rect x="397.5" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M402.2 623.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>405  stop  No empty bin</title><rect x="415.3" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M420.1 623.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>406  success</title><rect x="433.2" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="441.1" cy="627.0" r="3.2"/></g></g>
+<g><title>407  stop  No empty bin</title><rect x="451.1" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M455.8 623.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>408  success</title><rect x="468.9" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="476.9" cy="627.0" r="3.2"/></g></g>
+<g><title>409  success</title><rect x="486.8" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="494.7" cy="627.0" r="3.2"/></g></g>
+<g><title>410  success</title><rect x="504.7" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="512.6" cy="627.0" r="3.2"/></g></g>
+<g><title>411  success</title><rect x="522.5" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="530.5" cy="627.0" r="3.2"/></g></g>
+<g><title>412  success</title><rect x="540.4" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="548.3" cy="627.0" r="3.2"/></g></g>
+<g><title>413  success</title><rect x="558.3" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="566.2" cy="627.0" r="3.2"/></g></g>
+<g><title>414  stop  No empty bin</title><rect x="576.1" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M580.9 623.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>415  success</title><rect x="594.0" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="601.9" cy="627.0" r="3.2"/></g></g>
+<g><title>416  success</title><rect x="611.9" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="619.8" cy="627.0" r="3.2"/></g></g>
+<g><title>417  success</title><rect x="629.7" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="637.7" cy="627.0" r="3.2"/></g></g>
+<g><title>418  success</title><rect x="647.6" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="655.5" cy="627.0" r="3.2"/></g></g>
+<g><title>419  success</title><rect x="665.5" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="673.4" cy="627.0" r="3.2"/></g></g>
+<g><title>420  stop  No empty bin</title><rect x="683.3" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M688.1 623.8h6.3v6.3h-6.3z"/></g></g>
+<g><title>421  success</title><rect x="701.2" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="709.1" cy="627.0" r="3.2"/></g></g>
+<g><title>422  success</title><rect x="719.1" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="727.0" cy="627.0" r="3.2"/></g></g>
+<g><title>423  success</title><rect x="736.9" y="614.0" width="15.9" height="26" rx="3" fill="#fbb315"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M741.7 627.0h6.3m-3.2 -3.2l3.2 3.2l-3.2 3.2"/></g></g>
+<g><title>424  success</title><rect x="754.8" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="762.7" cy="627.0" r="3.2"/></g></g>
+<g><title>425  success</title><rect x="772.7" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="780.6" cy="627.0" r="3.2"/></g></g>
+<g><title>426  success</title><rect x="790.5" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="798.5" cy="627.0" r="3.2"/></g></g>
+<g><title>427  success</title><rect x="808.4" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="816.3" cy="627.0" r="3.2"/></g></g>
+<g><title>428  success</title><rect x="826.3" y="614.0" width="15.9" height="26" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="834.2" cy="627.0" r="3.2"/></g></g>
+<g><title>429  stop  No empty bin</title><rect x="844.1" y="614.0" width="15.9" height="26" rx="3" fill="#d5d5d5"/><g fill="none" stroke="#191919" stroke-width="2"><path d="M848.9 623.8h6.3v6.3h-6.3z"/></g></g>
+<text x="936.0" y="633.0" font-size="17" fill="#191919" text-anchor="end" font-weight="600">29/30</text>
+<text x="24.0" y="681.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">③ 정수리 위는 팔이 가립니다</text>
+<text x="24.0" y="700.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">시드 1000–1099의 배치 100개 가운데 접은 팔이나</text>
+<text x="24.0" y="719.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">벽이 바닥 체커보드를 가린 배치의 수</text>
+<text x="74.0" y="779.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">높이</text>
+<text x="102.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="144.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">39</text>
+<text x="186.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">60</text>
+<text x="228.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">80</text>
+<text x="270.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<text x="312.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">120</text>
+<text x="354.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">160</text>
+<text x="396.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">200</text>
+<text x="438.0" y="779.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">250</text>
+<text x="74.0" y="803.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1100</text>
+<rect x="82" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="102.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="124" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="144.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="166" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="186.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="208" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="228.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="250" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="270.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="292" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="312.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="334" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="787" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="802.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="827.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">900</text>
+<rect x="82" y="811" width="40" height="22" rx="2" fill="#cce3fd" stroke="#e7e7e7"/>
+<text x="102.0" y="826.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">4</text>
+<rect x="124" y="811" width="40" height="22" rx="2" fill="#cce3fd" stroke="#e7e7e7"/>
+<text x="144.0" y="826.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">3</text>
+<rect x="166" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="186.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="208" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="228.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="250" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="270.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="292" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="312.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="334" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="811" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="826.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="851.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">750</text>
+<rect x="82" y="835" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="102.0" y="850.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">18</text>
+<rect x="124" y="835" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="144.0" y="850.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">18</text>
+<rect x="166" y="835" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="186.0" y="850.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">13</text>
+<rect x="208" y="835" width="40" height="22" rx="2" fill="#cce3fd" stroke="#e7e7e7"/>
+<text x="228.0" y="850.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">3</text>
+<rect x="250" y="835" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="270.0" y="850.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="292" y="835" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="312.0" y="850.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="334" y="835" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="850.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="835" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="850.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="835" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="850.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="875.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">650</text>
+<rect x="82" y="859" width="40" height="22" rx="2" fill="#519ced" stroke="#e7e7e7"/>
+<text x="102.0" y="874.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">35</text>
+<rect x="124" y="859" width="40" height="22" rx="2" fill="#519ced" stroke="#e7e7e7"/>
+<text x="144.0" y="874.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">37</text>
+<rect x="166" y="859" width="40" height="22" rx="2" fill="#519ced" stroke="#e7e7e7"/>
+<text x="186.0" y="874.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">39</text>
+<rect x="208" y="859" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="228.0" y="874.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">20</text>
+<rect x="250" y="859" width="40" height="22" rx="2" fill="#cce3fd" stroke="#e7e7e7"/>
+<text x="270.0" y="874.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">2</text>
+<rect x="292" y="859" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="312.0" y="874.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="334" y="859" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="874.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="859" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="874.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="859" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="874.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="899.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">550</text>
+<rect x="82" y="883" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="102.0" y="898.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">57</text>
+<rect x="124" y="883" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="144.0" y="898.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">61</text>
+<rect x="166" y="883" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="186.0" y="898.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">61</text>
+<rect x="208" y="883" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="228.0" y="898.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">62</text>
+<rect x="250" y="883" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="270.0" y="898.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">21</text>
+<rect x="292" y="883" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="312.0" y="898.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="334" y="883" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="898.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="883" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="898.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="883" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="898.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="923.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">500</text>
+<rect x="82" y="907" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="102.0" y="922.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">71</text>
+<rect x="124" y="907" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="144.0" y="922.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">81</text>
+<rect x="166" y="907" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="186.0" y="922.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">83</text>
+<rect x="208" y="907" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="228.0" y="922.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">83</text>
+<rect x="250" y="907" width="40" height="22" rx="2" fill="#2370cd" stroke="#e7e7e7"/>
+<text x="270.0" y="922.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">60</text>
+<rect x="292" y="907" width="40" height="22" rx="2" fill="#cce3fd" stroke="#e7e7e7"/>
+<text x="312.0" y="922.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">1</text>
+<rect x="334" y="907" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="922.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="907" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="922.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="907" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="922.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="74.0" y="947.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">450</text>
+<rect x="82" y="931" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="102.0" y="946.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">98</text>
+<rect x="124" y="931" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="144.0" y="946.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">91</text>
+<rect x="166" y="931" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="186.0" y="946.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">94</text>
+<rect x="208" y="931" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="228.0" y="946.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">95</text>
+<rect x="250" y="931" width="40" height="22" rx="2" fill="#0e3d7e" stroke="#e7e7e7"/>
+<text x="270.0" y="946.0" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="400">89</text>
+<rect x="292" y="931" width="40" height="22" rx="2" fill="#9dc8f7" stroke="#e7e7e7"/>
+<text x="312.0" y="946.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">12</text>
+<rect x="334" y="931" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="354.0" y="946.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="376" y="931" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="396.0" y="946.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="418" y="931" width="40" height="22" rx="2" fill="#ffffff" stroke="#e7e7e7"/>
+<text x="438.0" y="946.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="82.0" y="971.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">받침에서 앞으로 나온 거리(mm)</text>
+<rect x="123" y="858" width="42" height="24" rx="3" fill="none" stroke="#191919" stroke-width="2"/>
+<text x="144.0" y="761.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="600">정수리</text>
+<rect x="291" y="858" width="42" height="24" rx="3" fill="none" stroke="#191919" stroke-width="2"/>
+<text x="312.0" y="761.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="600">지금</text>
+<rect x="375" y="882" width="42" height="24" rx="3" fill="none" stroke="#191919" stroke-width="2"/>
+<text x="396.0" y="761.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="600">가까이</text>
+<text x="500.0" y="681.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">④ 화각을 넓히면 테두리 마커를 못 읽습니다</text>
+<text x="500.0" y="700.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">시드 400–429. 사진 한 장에서 가장 크게 틀린 위치</text>
+<text x="500.0" y="719.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">선의 왼쪽 끝이 중앙값, 점이 최댓값(mm)</text>
+<circle cx="681.0" cy="747" r="5" fill="#257de0"/>
+<text x="691.0" y="751.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">지금 11장</text>
+<circle cx="793.0" cy="747" r="5" fill="#f47230"/>
+<text x="803.0" y="751.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">A4 한 장, 4장</text>
+<rect x="676.0" y="783.0" width="1.0" height="220" rx="0" fill="#e7e7e7"/>
+<text x="676.0" y="777.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="715.0" y="783.0" width="1.0" height="220" rx="0" fill="#e7e7e7"/>
+<text x="715.0" y="777.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.25</text>
+<rect x="754.0" y="783.0" width="1.0" height="220" rx="0" fill="#e7e7e7"/>
+<text x="754.0" y="777.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.5</text>
+<rect x="793.0" y="783.0" width="1.0" height="220" rx="0" fill="#e7e7e7"/>
+<text x="793.0" y="777.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.75</text>
+<rect x="832.0" y="783.0" width="1.0" height="220" rx="0" fill="#e7e7e7"/>
+<text x="832.0" y="777.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1</text>
+<text x="500.0" y="803.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금(50°, 640×480)</text>
+<g><title>0.20 / 0.82 mm</title><path d="M707.9 795.0H804.1" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="804.1" cy="795.0" r="4" fill="#257de0"/></g>
+<g><title>0.20 / 0.42 mm</title><path d="M707.4 803.0H741.8" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="741.8" cy="803.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="827.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 지금 자리</text>
+<g><title>0.13 / 0.37 mm</title><path d="M695.8 819.0H733.6" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="733.6" cy="819.0" r="4" fill="#257de0"/></g>
+<g><title>0.20 / 0.42 mm</title><path d="M706.4 827.0H742.1" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="742.1" cy="827.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="851.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 가까이(550mm)</text>
+<g><title>0.31 / 0.45 mm</title><path d="M724.4 851.0H746.7" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="746.7" cy="851.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="875.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 90° 돌림(500mm)</text>
+<circle cx="844.0" cy="871.0" r="3" fill="#257de0"/>
+<text x="851.0" y="875.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">2/30장 못 읽음</text>
+<g><title>0.08 / 0.28 mm</title><path d="M688.2 867.0H719.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="719.5" cy="867.0" r="4" fill="#257de0"/></g>
+<text x="500.0" y="899.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">정수리 위</text>
+<g><title>0.24 / 0.53 mm</title><path d="M713.1 891.0H757.9" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="757.9" cy="891.0" r="4" fill="#257de0"/></g>
+<text x="500.0" y="923.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금 자리에서 90° 돌림</text>
+<g><title>0.28 / 0.63 mm</title><path d="M718.9 915.0H774.7" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="774.7" cy="915.0" r="4" fill="#257de0"/></g>
+<text x="500.0" y="947.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 60°</text>
+<circle cx="844.0" cy="943.0" r="3" fill="#257de0"/>
+<text x="851.0" y="947.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">2/30장 못 읽음</text>
+<g><title>0.33 / 0.67 mm</title><path d="M727.2 939.0H781.1" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="781.1" cy="939.0" r="4" fill="#257de0"/></g>
+<g><title>0.26 / 0.69 mm</title><path d="M716.7 947.0H783.3" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="783.3" cy="947.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="971.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 70°</text>
+<circle cx="844.0" cy="967.0" r="3" fill="#257de0"/>
+<text x="851.0" y="971.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">28/30장 못 읽음</text>
+<g><title>0.36 / 0.49 mm</title><path d="M732.5 963.0H752.1" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="752.1" cy="963.0" r="4" fill="#257de0"/></g>
+<g><title>0.41 / 0.73 mm</title><path d="M739.4 971.0H790.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="790.0" cy="971.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="995.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">웹캠 43°, 750mm</text>
+<g><title>0.28 / 0.86 mm</title><path d="M719.7 987.0H810.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="810.5" cy="987.0" r="4" fill="#257de0"/></g>
+<circle cx="844.0" cy="991.0" r="3" fill="#f47230"/>
+<text x="851.0" y="995.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">1/30장 못 읽음</text>
+<g><title>0.27 / 0.61 mm</title><path d="M718.6 995.0H771.3" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="771.3" cy="995.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="1019.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">마커를 다 읽은 사진에서 쟀습니다. 선이 하나뿐이면</text>
+<text x="500.0" y="1035.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">다른 쪽 마커는 사진에 다 들어오지 않습니다.</text>
+</svg>

@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+joined,s8_here,white,,1,camera,,0,430,068eb8c,efeef71b-ef5b-46b3-b2eb-5878573f3b08,7,6,6,success,,,8.3,1,0.489,31.798,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,431,068eb8c,19a27a20-370d-43ae-b366-132816226943,,6,6,success,,,8.3,1,0.329,31.769,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,432,068eb8c,86f9a669-f2b1-4435-9dab-4ec92c32673d,7 8,6,6,success,,,8.3,1,0.408,31.875,0.302,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,433,068eb8c,9739cc7e-b179-452a-8014-38487066f054,6 7,8,8,success,,,8.3,1,0.804,30.026,0.304,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,434,068eb8c,403bf859-aba6-433f-ad6a-dcc6146c2a85,7,6 8,6,success,,,8.3,1,0.185,31.969,0.327,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,435,068eb8c,a91188cf-98ad-43ed-ac83-d0ad51ec6426,6,8,8,success,,,8.3,1,1.808,32.216,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,436,068eb8c,0e457a80-cd92-4b22-99c8-f294acfc499c,7,6,6,success,,,8.3,1,0.448,31.807,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,437,068eb8c,eaf57f4b-fe16-4bdd-bad7-da5ed61375f7,,6,6,success,,,8.3,1,1.956,29.962,0.312,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,438,068eb8c,d5df1f46-50b2-47c5-bb65-323b10870bf5,,6,6,success,,,8.3,1,0.304,31.813,0.32,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,439,068eb8c,3809b69d-f4f2-46ab-a37c-0f38f51e289e,,6,6,success,,,8.3,1,0.102,31.789,0.371,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,440,068eb8c,f58f4f5f-6927-4ef5-a2a7-26dcc045924b,6 7,8,8,success,,,8.3,1,0.679,30.101,0.315,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,441,068eb8c,4fd7ea09-de37-43fe-a3fd-2643e9d507e9,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,442,068eb8c,42ec2854-69df-4feb-b7ee-3ec22f31b14c,8,6,6,success,,,8.3,1,0.775,31.933,0.321,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,443,068eb8c,62ba64a0-2f81-4f76-8baa-42842b5d85cb,8,6,6,success,,,8.3,1,3.276,29.004,0.338,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,444,068eb8c,8306a461-f0a3-4103-ba24-0fecd05f8b22,7,6,6,success,,,8.3,1,0.251,31.776,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,445,068eb8c,1542212f-ee5c-44b3-8a7d-7d561bf47332,6 7,8,8,success,,,8.3,1,0.895,29.636,0.339,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,446,068eb8c,2c8d19e8-532a-4569-aae3-b3a8f6b16cd1,6,8,8,success,,,8.3,1,2.711,30.082,0.344,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,447,068eb8c,1e96b06a-e8d8-4177-ba37-f2c26703ab9c,8,6,6,success,,,8.3,1,1.331,30.65,0.34,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,448,068eb8c,0168c081-4d3e-4e33-98a1-70335909f701,7,6,6,success,,,8.3,1,1.986,29.965,0.34,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,449,068eb8c,2616fbfa-679f-44c6-a74c-1633f6f01ba9,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,450,068eb8c,9270bda4-13ec-4750-bcc7-13bca5a93506,6 8,7,7,success,,,8.3,1,1.138,30.847,0.32,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,451,068eb8c,dde10b62-5524-4643-a1f2-d9b0d19eaeba,6 7,8,8,success,,,8.3,1,1.293,30.428,0.399,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,452,068eb8c,c64c2b0c-dc3f-4e98-8f13-0805e8d41e8e,,6,6,success,,,8.3,1,0.149,31.785,0.335,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,453,068eb8c,e60584bf-5bb4-4f5c-b3d0-8d00c004f20a,6 7,8,8,success,,,8.3,1,1.112,32.224,0.343,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,454,068eb8c,7ab6c200-d132-4c85-a822-150051873495,,8,8,success,,,8.3,1,1.041,32.017,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,455,068eb8c,58885804-da6a-4145-992b-e921fc940130,,6,6,success,,,8.3,1,0.283,31.783,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,456,068eb8c,d2ff936c-99a3-45e1-aedd-8c1220f4f6ca,8,6,6,success,,,8.3,1,0.356,31.752,0.338,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,457,068eb8c,fa2b490d-f66c-4dff-bab6-8e76e77d0b2f,8,6,6,success,,,8.3,1,0.627,31.9,0.307,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,458,068eb8c,7c860ca5-0850-488a-afac-1ef0b263263b,8,6,6,success,,,8.3,1,0.791,31.827,0.338,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,s8_here,white,,1,camera,,0,459,068eb8c,fbe923ce-33ff-4493-9dc2-10e8bc52ecee,,6 8,8,success,,,8.3,1,2.828,29.609,0.327,1,1,1,1,1,1,1,d9ba397 15403e7

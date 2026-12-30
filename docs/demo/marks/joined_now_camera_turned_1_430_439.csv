@@ -1,0 +1,11 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+joined,now,wood,turned 1,1,camera,,0,430,068eb8c,48a7d594-4726-40b3-8a06-31590e5ef736,7,6,6,success,,,8.3,1,3.983,31.429,0.348,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,431,068eb8c,d1185f18-0eb3-440c-9917-dcc2812ff123,,6,6,success,,,8.3,1,4.071,31.635,0.356,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,432,068eb8c,ed3db206-0a9b-4c1f-b4af-277c4ab643e3,7 8,6,6,success,,,8.3,1,4.017,31.519,0.364,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,433,068eb8c,eb023f03-5eb2-4d2d-bb1c-b2b19c362f64,6 7,8,8,success,,,8.3,1,0.12,28.781,0.403,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,434,068eb8c,9ab3aed3-b1cf-4c1b-88e1-19d7851c5587,7,6 8,6,success,,,8.3,1,4.026,31.544,0.418,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,435,068eb8c,83863a70-dfb6-4ed4-a101-33faf9e45cc2,6,8,8,success,,,8.3,1,3.17,32.058,0.318,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,436,068eb8c,9b29cebe-5b71-43f7-8480-b9daae6f0ae8,7,6,6,success,,,8.3,1,3.708,31.709,0.368,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,437,068eb8c,a3561320-50f9-498c-80b3-ca1803820dae,,6,6,success,,,8.3,1,4.195,31.693,0.397,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,438,068eb8c,efcb5c95-7bf5-4474-84fe-d679445bf50c,,6,6,success,,,8.3,1,4.012,31.622,0.403,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,turned 1,1,camera,,0,439,068eb8c,d50f60a6-aa84-45a2-8c00-544a0b0289c2,,6,6,success,,,8.3,1,3.845,31.722,0.351,1,1,1,1,1,1,1,d9ba397 15403e7

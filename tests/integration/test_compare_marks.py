@@ -3,6 +3,7 @@
 import csv
 import os
 import sys
+from itertools import groupby
 
 import cv2
 import numpy as np
@@ -510,3 +511,56 @@ def test_one_sheet_is_enough_for_an_episode(marks, monkeypatch):
     for number, place in observation.bins.items():
         assert any(place is floor for floor in study.look.floors)
         assert 0 < np.linalg.norm(place - true[number][:2]) < 0.001
+
+
+def stored_tables():
+    """docs/demo/marks, by the name of the file."""
+    tables = {}
+    for path in (ROOT / "docs/demo/marks").glob("*.csv"):
+        with path.open(encoding="utf-8", newline="") as stream:
+            tables[path.stem] = list(csv.DictReader(stream))
+    return tables
+
+
+def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
+    """One committed version of the study, and no layout twice or left out."""
+    keys = "marks", "camera", "table", "fault", "condition", "error", "photo"
+    keys += "tiers", "told", "trusted"
+    tables = stored_tables()
+    hidden = tables.pop("hidden_1000_1099")
+    assert {row["layouts"] for row in hidden} == {"100"}
+    rows = [row for table in tables.values() for row in table]
+    ((code, _),) = {(row["code"], row["files"]) for row in (*hidden, *rows)}
+    assert "+" not in code  # nothing was changed after that commit
+    for name, table in tables.items():
+        for _, own in groupby(table, lambda row: [row.get(key) for key in keys]):
+            lines = list(own)
+            seeds = [int(line["seed"]) for line in lines]
+            first, last = seeds[0], seeds[-1]
+            assert first in (400, 430) and seeds == list(range(first, last + 1)), name
+            assert len(seeds) == (10 if lines[0]["fault"] else 30), name
+            if "outcome" in lines[0]:  # and the name of the file says so
+                assert name.endswith(f"_{first}_{last}")
+    pictures = [row for row in rows if "full_as_empty" in row]
+    assert len(pictures) > 2000 and not any(int(r["full_as_empty"]) for r in pictures)
+
+
+@render
+def test_a_stored_line_comes_out_again(marks):
+    """A sheet that lies 1 degree turned, so that its errors are far from zero.
+
+    Another graphics driver draws the edges a little differently, hence the tolerance.
+    """
+    wanted = {"marks": "sheet", "camera": "now", "fault": "turned 1", "seed": "400"}
+    (old,) = (row for row in stored_tables()["faults"] if wanted.items() <= row.items())
+    study = marks.Study("sheet", "now", ("turned", 1), trust=True, photo=True)
+    row = marks.compare(study, 400, "camera")
+    new = {key: str(value) for key, value in row.items()}
+    assert new.keys() == old.keys()
+    near = {"camera_mm", "camera_deg", "box_mm", "box_deg", "bins_mm"}
+    for key in old.keys() - near - {"code", "files", "reason"}:
+        assert new[key] == old[key], key
+    assert new["reason"].split(":")[0] == old["reason"].split(":")[0]
+    for key in near:
+        told, before = ([*map(float, line[key].split())] for line in (new, old))
+        assert told == pytest.approx(before, abs=0.5) and min(told) > 0.5, key

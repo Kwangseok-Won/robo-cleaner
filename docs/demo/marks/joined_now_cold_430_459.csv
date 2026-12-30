@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+joined,now,wood,,1,cold,,0,430,068eb8c,a0edfdad-8516-4eee-b0f0-0d0bd6f559df,7,6,6,success,,,8.3,1,0.699,31.872,0.317,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,431,068eb8c,0d81d7a3-3787-4d4d-8255-dcc52e40e211,,6,6,success,,,8.3,1,0.662,31.569,0.358,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,432,068eb8c,378e6f34-7687-4cb0-b233-6dec39e864cd,7 8,6,6,success,,,8.3,1,0.726,31.894,0.322,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,433,068eb8c,af2ca8ba-c668-4575-b3d3-25c5bd20e939,6 7,8,8,success,,,8.3,1,1.12,29.975,0.342,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,434,068eb8c,294da62e-98fa-4bc4-8567-5987e1f8057b,7,6 8,6,success,,,8.3,1,0.972,31.909,0.331,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,435,068eb8c,48d7b7f4-e47d-42cc-ac52-831d506782c2,6,8,8,success,,,8.3,1,2.298,32.105,0.321,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,436,068eb8c,34248ec9-d65d-4932-a87b-7d44b270461b,7,6,6,success,,,8.3,1,0.563,31.41,0.359,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,437,068eb8c,97f6bb1e-ba2b-4c6f-bf32-ca9d7c9d2338,,6,6,success,,,8.3,1,1.681,29.695,0.35,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,438,068eb8c,4e2f3522-0aa1-42cc-93a2-f93cdf7a16c8,,6,6,success,,,8.3,1,0.617,31.809,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,439,068eb8c,f86f837c-1245-4ba2-928e-d9ac909977c0,,6,6,success,,,8.3,1,0.66,31.862,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,440,068eb8c,5e1aa1f1-bc2c-4411-8cfe-58f4665d1ea1,6 7,8,8,success,,,8.3,1,0.992,30.107,0.341,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,441,068eb8c,40f3070d-f04f-4620-a849-1ee6b4c900a9,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,442,068eb8c,c0a0986b-1108-4ea0-89cc-5ffaa0d199d1,8,6,6,success,,,8.3,1,1.687,31.952,0.315,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,443,068eb8c,de5dcba6-cef2-40ef-9ed2-083854cd36cb,8,6,6,success,,,8.3,1,3.352,29.081,0.307,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,444,068eb8c,55ea75ca-a7f2-4528-8a2a-14a4f7d882c4,7,6,6,success,,,8.3,1,1.322,31.699,0.32,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,445,068eb8c,d4483de3-97cc-4f97-b5a0-98ed0a283176,6 7,8,8,success,,,8.3,1,1.113,29.747,0.32,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,446,068eb8c,183b1a2f-28cb-470c-82bb-ba0169fc8841,6,8,8,success,,,8.3,1,3.102,30.012,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,447,068eb8c,271c3db8-b78f-465d-888e-9c4a1077b09a,8,6,6,success,,,8.3,1,0.724,30.22,0.341,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,448,068eb8c,5dabc051-cac2-4ab0-9dfd-6c58410d64e1,7,6,6,success,,,8.3,1,1.679,30.116,0.34,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,449,068eb8c,284713df-7fd1-43c3-a3c5-57bda35c6d01,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,450,068eb8c,a17b9e07-50c3-442e-8d47-5cc3c5bbcebb,6 8,7,7,success,,,8.3,1,2.188,30.738,0.313,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,451,068eb8c,36019de3-e166-487d-b02c-67774e4d49ce,6 7,8,8,success,,,8.3,1,1.44,30.534,0.364,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,452,068eb8c,4cbc1e0c-8dff-4338-b999-a6621a1e7b0e,,6,6,success,,,8.3,1,0.879,31.822,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,453,068eb8c,c7d9b4d6-fc19-4e1c-ba98-1684bfefe09e,6 7,8,8,success,,,8.3,1,1.676,31.732,0.354,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,454,068eb8c,63ea376f-b71e-4d0c-95ee-abefdf624caa,,8,8,success,,,8.3,1,1.302,31.88,0.32,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,455,068eb8c,9896c9d5-74fb-4e0f-8fed-986e8941cc75,,6,6,success,,,8.3,1,1.015,31.581,0.308,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,456,068eb8c,2542a625-0b0d-41da-bbe9-62b530ad6eb4,8,6,6,success,,,8.3,1,1.374,31.662,0.318,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,457,068eb8c,ffaf8796-a65b-4f00-a318-bd93e8a7f5fc,8,6,6,success,,,8.3,1,1.336,31.836,0.321,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,458,068eb8c,9821484b-e77e-4e34-90cc-003c2279de31,8,6,6,success,,,8.3,1,0.677,31.864,0.339,1,1,1,1,1,1,1,d9ba397 15403e7
+joined,now,wood,,1,cold,,0,459,068eb8c,0b4c85b8-7831-4c8c-8111-05a5d4d251b2,,6 8,8,success,,,8.3,1,2.925,29.489,0.321,1,1,1,1,1,1,1,d9ba397 15403e7

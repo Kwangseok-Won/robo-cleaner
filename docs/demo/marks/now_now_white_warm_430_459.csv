@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+now,now,white,,1,warm,,0,430,068eb8c,58e2a11d-b01a-42b9-a2a0-7c878b14281e,7,6,6,success,,,8.3,1,0.358,31.832,0.293,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,431,068eb8c,9b429ac8-2a07-4b24-94b6-f33a9478eddb,,6,6,success,,,8.3,1,0.124,31.873,0.318,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,432,068eb8c,25e4929e-31d1-40a5-8fac-99cb4d60215d,7 8,6,6,success,,,8.3,1,0.505,31.789,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,433,068eb8c,a1d5de17-a7bc-4091-8bf8-341622f54b36,6 7,8,8,success,,,8.3,1,0.655,29.935,0.324,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,434,068eb8c,b6663e7c-08f7-460a-95a0-97e2ba777d73,7,6 8,6,success,,,8.3,1,0.208,31.929,0.302,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,435,068eb8c,1919e9aa-1f80-4d8a-9b35-c8237ac26f2c,6,8,8,success,,,8.3,1,1.755,32.124,0.332,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,436,068eb8c,1dffd1f2-444e-4392-b1f0-048315f9db31,7,6,6,success,,,8.3,1,0.303,31.81,0.31,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,437,068eb8c,5c9eff53-d1b3-4e0d-9229-c4d19776cd4f,,6,6,success,,,8.3,1,1.994,29.959,0.299,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,438,068eb8c,38ab3e02-57fb-4f3e-83f1-ecd974611b39,,6,6,success,,,8.3,1,0.152,31.873,0.314,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,439,068eb8c,3e60fb05-ef79-4ac7-ae82-f4a4ce03f7d3,,6,6,success,,,8.3,1,0.11,31.927,0.335,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,440,068eb8c,f1985a40-7b5a-4486-b45b-b27e62e03cb2,6 7,8,8,success,,,8.3,1,0.736,30.192,0.294,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,441,068eb8c,94ee5a3c-0961-461e-aece-f755772add26,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,442,068eb8c,ae0247d1-8cf0-4091-b99b-cde241fd094e,8,6,6,success,,,8.3,1,0.796,31.789,0.334,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,443,068eb8c,e1de2dbb-8698-416d-a156-122d867484c5,8,6,6,success,,,8.3,1,3.653,29.022,0.333,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,444,068eb8c,f2c81db4-6496-46f3-a4dd-60f299b0fdbf,7,6,6,success,,,8.3,1,0.373,31.843,0.334,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,445,068eb8c,bbb43879-34d3-464b-a9af-8a27eb904aaf,6 7,8,8,success,,,8.3,1,0.469,29.682,0.3,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,446,068eb8c,dadde928-9e24-41fd-bbe9-11ebc81a5754,6,8,8,success,,,8.3,1,2.566,30.044,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,447,068eb8c,d24cf5ab-0539-43ce-9bf5-69ba32396569,8,6,6,success,,,8.3,1,0.925,30.891,0.309,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,448,068eb8c,e3396e52-bcbf-41e0-a607-6833491c0b88,7,6,6,success,,,8.3,1,2.338,29.062,0.349,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,449,068eb8c,c11ab6bf-ba84-4fe8-8297-ee0c0af32eee,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,450,068eb8c,92baf086-7f98-4a7d-aa35-5e1fe0477ce0,6 8,7,7,success,,,8.3,1,1.19,31.085,0.318,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,451,068eb8c,dc0ad26e-c406-4fd8-8f5e-254b8ec5a19a,6 7,8,8,success,,,8.3,1,1.551,30.221,0.315,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,452,068eb8c,916a45a4-ec91-4a07-ba51-0e18062793b3,,6,6,success,,,8.3,1,0.444,31.988,0.323,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,453,068eb8c,cfc55d87-0b9b-4214-8a70-e2df1dedc69c,6 7,8,8,success,,,8.3,1,1.2,32.173,0.306,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,454,068eb8c,d4fd86fc-28dc-4246-9e1f-403723dfca82,,8,8,success,,,8.3,1,0.562,32.043,0.324,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,455,068eb8c,f9b9b792-d84f-48db-8ab5-eafd271e9182,,6,6,success,,,8.3,1,0.515,31.349,0.342,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,456,068eb8c,79dbcab5-78ea-4b91-8914-e0ee3ad46e78,8,6,6,success,,,8.3,1,0.546,31.724,0.329,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,457,068eb8c,8d2e4948-e408-4733-a9b2-acb40d0d8b02,8,6,6,success,,,8.3,1,0.508,31.801,0.33,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,458,068eb8c,66c25ad0-8cba-417a-bb28-fd962edb2abd,8,6,6,success,,,8.3,1,0.758,31.931,0.324,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,white,,1,warm,,0,459,068eb8c,6d01a953-ae9e-4d9f-9e21-edc0db5945cd,,6 8,8,success,,,8.3,1,1.927,29.832,0.341,1,1,1,1,1,1,1,d9ba397 15403e7

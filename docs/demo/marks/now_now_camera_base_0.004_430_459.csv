@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+now,now,wood,,1,camera,base 0.004,0,430,068eb8c,ca0b7de6-1d25-4d86-bffe-c5b64972a42f,7,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,431,068eb8c,66ddd683-50fe-4e93-9a62-41c2a2e522e4,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,432,068eb8c,6035b84f-3d95-4785-9220-48610d7d2b3a,7 8,6,6,success,,,8.3,1,1.425,31.376,0.374,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,433,068eb8c,05ebff6a-de1a-49b1-b911-d60b3c3a66f0,6 7,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,434,068eb8c,d58a1d00-66ff-4c8b-9aa8-cbe4e34cce46,7,6 8,6,success,,,8.3,1,1.227,31.461,0.319,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,435,068eb8c,fb69427f-425b-44b0-8258-065ee6962380,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,436,068eb8c,c14c731b-6b92-4268-8119-d28e53fe02e1,7,6,6,success,,,8.3,1,0.537,31.472,0.326,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,437,068eb8c,7ddb67c4-8103-440b-8d7d-ddcf55ad6251,,6,6,success,,,8.3,1,1.697,31.564,0.338,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,438,068eb8c,8581ad5c-7050-4acd-9978-fba8b90d496a,,6,6,success,,,8.3,1,1.348,31.868,0.349,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,439,068eb8c,32d7755e-c5b8-4fd1-b969-93b7a860536b,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,440,068eb8c,7c08486f-a698-438f-a66d-f318aec9c011,6 7,8,8,success,,,8.3,1,1.766,29.69,1.193,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,441,068eb8c,45ea9e14-9b10-4f4e-b780-98f6196f69f9,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,442,068eb8c,c50c151b-fe35-4cf5-9300-3c5c63a56db1,8,6,6,failure,Not a vertical lift,close,4.435,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,443,068eb8c,7be355a6-82ca-4f5e-b0bb-10667298368a,8,6,6,failure,Not a vertical lift,close,4.435,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,444,068eb8c,7520bd9e-02e2-4521-8b5c-33aa274887d2,7,6,6,success,,,8.3,1,1.292,31.473,0.315,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,445,068eb8c,3d64b8cd-82c4-492d-b486-1b496d9079cb,6 7,8,8,success,,,8.3,1,2.803,29.024,1.123,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,446,068eb8c,99ed5c70-8295-41d2-9a87-f99925bef03a,6,8,8,failure,Not a vertical lift,close,4.29,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,447,068eb8c,b0303195-c258-4c98-81b3-27600f2e6864,8,6,6,success,,,8.3,1,2.119,31.437,0.365,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,448,068eb8c,1dbd3b01-ba05-4083-af18-45166d797e20,7,6,6,success,,,8.3,1,3.695,29.561,0.984,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,449,068eb8c,dbb5b89c-63e5-4195-949b-8c31f577613e,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,450,068eb8c,b3d3dda5-0199-46b5-86a6-bc030d6864f2,6 8,7,7,failure,Not a vertical lift,hold,4.52,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,451,068eb8c,7358b05d-0fd4-4a54-84a5-ef802b10f0e9,6 7,8,8,success,,,8.3,1,3.671,30.993,0.341,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,452,068eb8c,8b6af720-b1cf-4c65-b3f3-6bc38129f28d,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,453,068eb8c,81f374d7-b791-445b-ae53-fa7e91fe4d61,6 7,8,8,failure,Not a vertical lift,close,4.455,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,454,068eb8c,f185e309-7e65-49f9-8263-0c10f482e8db,,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,455,068eb8c,443a4790-f6d3-41b2-befa-8ed3d85e7c4e,,6,6,failure,Not a vertical lift,close,4.43,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,456,068eb8c,83e61795-60d5-4bf7-aa6f-8f7d20e7aa02,8,6,6,success,,,8.3,1,1.089,31.949,0.35,1,1,1,1,1,1,1,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,457,068eb8c,f15bf323-9b1c-4c63-b024-b80fd505a1ee,8,6,6,failure,Not a vertical lift,close,4.435,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,458,068eb8c,3278cd8f-911d-48bd-b434-366124aec045,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0,d9ba397 15403e7
+now,now,wood,,1,camera,base 0.004,0,459,068eb8c,4f7e5291-379e-47e2-9504-e8d6935a6514,,6 8,8,success,,,8.3,1,3.202,29.08,0.374,1,1,1,1,1,1,1,d9ba397 15403e7

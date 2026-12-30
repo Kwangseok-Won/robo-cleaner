@@ -1,0 +1,31 @@
+marks,camera,table,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+once,now,wood,,1,camera,,0,400,068eb8c,bdfd63af-d6fe-4fbc-af32-c28262e0753c,,6,,stop,Camera moved: table edge 15.1 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,401,068eb8c,9808b77d-1d72-4220-bab4-b31b28f8b499,7 8,6,,stop,Camera moved: table edge 5.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,402,068eb8c,698d7ac4-7552-48f2-b869-551f286f7c66,,6,,stop,Camera moved: table edge 13.4 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,403,068eb8c,8b60b3c5-db90-4289-a49d-ce167f97c91f,6,8,,stop,Camera moved: table edge 15.1 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,404,068eb8c,8fc29310-dee5-4f66-a5f9-35dbc8870a52,6 7 8,,,stop,Camera moved: table edge 13.8 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,405,068eb8c,55cadfc2-d5f7-46a2-9cd5-2a716ed3b30a,6 7 8,,,stop,Camera moved: table edge 13.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,406,068eb8c,a8c9fdb0-dcae-40de-9797-72c771a6499f,6,8,,stop,Camera moved: table edge 11.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,407,068eb8c,fb04d585-f98b-4f55-a584-b7a706c647f4,6 7 8,,,stop,Camera moved: table edge 9.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,408,068eb8c,da51bd11-2389-4ca2-92bc-23645310e699,7 8,6,,stop,Camera moved: table edge 8.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,409,068eb8c,743ee228-28fe-4ed9-a53e-42b68c0c97f6,6 8,7,,stop,Camera moved: table edge 14.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,410,068eb8c,19648a53-a41d-4603-a4e6-6cf0caae326f,6 8,7,,stop,Camera moved: table edge 16.6 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,411,068eb8c,a507a4ec-6f7e-4c9a-92f8-2dabe91efac8,7,6,,stop,Camera moved: table edge 7.1 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,412,068eb8c,2027cbd4-1fac-489a-9dba-f94ec95dcc41,8,6,,stop,Camera moved: table edge 10.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,413,068eb8c,ca27d210-fdac-4179-b35c-b590badee499,,6,,stop,Camera moved: table edge 14.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,414,068eb8c,6c747311-e5f3-4e32-9939-2afe5482e4f4,6 7 8,,,stop,Camera moved: table edge 14.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,415,068eb8c,99610c01-23cf-4178-b274-e611dc3630eb,6,8,,stop,Camera moved: table edge 15.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,416,068eb8c,bf13119b-8aa3-4258-b820-d0e07136ecaf,,6,,stop,Camera moved: table edge 11.4 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,417,068eb8c,5111a0f3-b915-4d6d-8cd3-7f5dbeebbd6c,6,8,,stop,Camera moved: table edge 13.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,418,068eb8c,1aa1ec59-9479-417a-ab57-8facd77df294,8,6,,stop,Camera moved: table edge 7.4 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,419,068eb8c,7eceb090-873a-49e7-a35f-fb1a4625fe88,6 7,8,,stop,Camera moved: table edge 14.6 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,420,068eb8c,02a9f106-5dd1-4867-95c8-e00876796fa1,6 7 8,,,stop,Camera moved: table edge 10.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,421,068eb8c,59695a23-d892-4e63-bf69-313fa96b1b5e,6 7,8,,stop,Camera moved: table edge 14.7 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,422,068eb8c,c3db5fb3-9e28-4e54-ab54-1db1e86acdf5,,6,,stop,Camera moved: table edge 15.7 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,423,068eb8c,3b0fb242-0cd4-4321-aa54-65de97686f94,6,8,,stop,Camera moved: table edge 15.5 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,424,068eb8c,c6891426-0466-4832-ad06-2c111a9aa67a,6,8,,stop,Camera moved: table edge 13.6 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,425,068eb8c,ef97cb5f-56c1-42d7-87ce-1ad73c5d2000,6 8,7,,stop,Camera moved: table edge 6.6 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,426,068eb8c,ac61fcae-d181-4ca8-b83e-27ca25001a9b,8,6,,stop,Camera moved: table edge 14.9 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,427,068eb8c,c83fa140-0f99-4f90-894e-065c2ffd6df5,7,8,,stop,Camera moved: table edge 13.0 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,428,068eb8c,65d0a36f-ecd3-4b52-bab1-60dde591afc2,,6 8,,stop,Camera moved: table edge 14.2 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
+once,now,wood,,1,camera,,0,429,068eb8c,ba855229-cc13-4143-93a2-16a91aacf437,6 7 8,,,stop,Camera moved: table edge 9.3 mm off,SELECT,0.0,0,,,,0,0,1,1,1,,0,d9ba397 15403e7
