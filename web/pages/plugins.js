@@ -80,11 +80,13 @@ export function readSettings(root, building) {
 let building = false;
 export const settings = {
   name: "settings",
+  // They stay in a file of their own, so a test can put others in their place.
+  config: () => ({ build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: "settings_data", test: NAME }] } } } } }),
   configResolved({ command }) { building = command === "build"; },
   resolveId: (id) => (id === NAME ? `\0${NAME}` : undefined),
   load(id) {
     if (id !== `\0${NAME}`) return;
     this.addWatchFile(fileURLToPath(new URL(FILE, ROOT))); // a change shows at once while developing
-    return Object.entries(readSettings(ROOT, building)).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join("\n");
+    return `export default ${JSON.stringify(readSettings(ROOT, building))};`;
   },
 };

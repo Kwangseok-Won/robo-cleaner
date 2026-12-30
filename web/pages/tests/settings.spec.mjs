@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
 import { contrast } from "./contrast.mjs";
+import { serve } from "./served.mjs";
 
 const root = new URL("../../../", import.meta.url);
 const FILE = "config/robo_cleaner.toml";
@@ -14,12 +15,14 @@ const ids = Object.keys(names);
 const commit = (id) => (id === "now" ? "cf2d726" : id);
 const text = (id) => git("show", `${commit(id)}:${FILE}`);
 
-// Every code in the tables of the evaluations. A sign behind it tells that something was not committed.
+// Every code in the tables of the evaluations, as the page writes it: the first seven signs of the commit,
+// and another one when something was not committed.
+const short = (code) => code.slice(0, 7) + (code.endsWith("+") ? "+" : "");
 const codes = [...new Set(["day12", "day13", "day14"].flatMap((day) => {
   const folder = new URL(`docs/demo/${day}/`, root);
   return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => {
     const [head, row] = readFileSync(new URL(name, folder), "utf8").split("\n").map((line) => line.split(","));
-    return row[head.indexOf("code")];
+    return short(row[head.indexOf("code")]);
   });
 }))];
 const signed = (id) => codes.filter((code) => id !== "now" && code.endsWith("+") && text(code.slice(0, -1)) === text(id));
@@ -62,35 +65,17 @@ const marks = async (page) => {
   return { before: only(before), after: only(after) };
 };
 
-// The ways in which a bundler writes a text into a script. It takes the shortest one.
-const WRITTEN = [
-  (text) => `\`${text.replace(/[\\`]|\$\{/g, "\\$&")}\``,
-  (text) => JSON.stringify(text),
-  (text) => `'${JSON.stringify(text).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`,
-];
-const real = git("show", `HEAD:${FILE}`);
-function exchange(body, id, words) {
-  const written = WRITTEN.map((write) => write(id === "now" ? real : text(id))).find((one) => body.includes(one));
-  const at = id === "now" ? body.lastIndexOf(written) : body.indexOf(written); // the present ones are the last
-  return body.slice(0, at) + JSON.stringify(words) + body.slice(at + written.length);
-}
-// The page with the settings of a test, with fewer commits, or in a clone with another history.
-async function serve(page, { texts = {}, keep, history } = {}) {
-  await page.unrouteAll();
-  await page.route("**/*.js", async (route) => {
-    if (/diff-|worker/.test(route.request().url())) return route.continue(); // the large editor has none
-    const answer = await route.fetch();
-    let body = await answer.text();
-    if (WRITTEN.some((write) => body.includes(write(real)))) {
-      for (const [id, words] of Object.entries({ now: text("now"), ...texts })) body = exchange(body, id, words);
-      if (keep) {
-        body = body.replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) => at.replace(/"?([0-9a-f]{7,40})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
-      }
-      if (history) body = body.replace(/=`(?:no repository|shallow clone|whole clone)`/, `=\`${history}\``);
-    }
-    await route.fulfill({ response: answer, body });
-  });
-}
+// The page with the settings of a test, with fewer commits, with one that brings the settings of
+// another one back, or in a clone with another history.
+const change = (page, { texts = {}, keep = () => true, back = {}, history } = {}) => serve(page, (built) => {
+  const codes = Object.keys(built.at), indexOf = (id) => built.at[codes.find((code) => code.startsWith(id))];
+  const others = Object.entries(texts).map(([id, words]) => [indexOf(id), words]);
+  const at = codes.map((code) => [code, code.slice(0, 7)]).filter(([, id]) => keep(id)).map(([code, id]) => [code, indexOf(back[id] ?? id)]);
+  return {
+    texts: built.texts.map((words, i) => others.find(([index]) => index === i)?.[1] ?? words),
+    at: Object.fromEntries(at), now: texts.now ?? text("now"), history: history ?? built.history,
+  };
+});
 async function open(page, pair = "") {
   await page.goto("about:blank");
   await page.goto(`/settings.html${pair && `#${pair}`}`);
@@ -103,7 +88,7 @@ const test = base.extend({
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => { if (["error", "warning"].includes(message.type())) problems.push(message.text()); });
     await page.setViewportSize({ width: 1280, height: 1500 });
-    await serve(page);
+    await change(page);
     await open(page);
     await use(page);
     expect(problems).toEqual([]);
@@ -113,11 +98,13 @@ const test = base.extend({
 const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
 
 test("the present settings are those of the last commit", async ({ page }) => {
-  const committed = real.replace(/^\ufeff/, "").split(/\r?\n/);
+  const plain = (line) => line.replace(/\s+/g, " "); // Monaco draws a tab and other blanks as blanks of its own
+  const committed = git("show", `HEAD:${FILE}`).replace(/^\ufeff/, "").split(/\r?\n/).map(plain);
+  if (committed.at(-1)) committed.push(""); // the editor always has a row behind the last line
   await page.setViewportSize({ width: 1280, height: 600 + 60 * committed.length }); // room for every line, also for long ones
   await open(page, "0ff44ad/now"); // as it was built
   await page.getByLabel("같은 부분 접기").uncheck();
-  await expect.poll(async () => (await read(page, "modified")).map(({ text }) => text)).toEqual(committed);
+  await expect.poll(async () => (await read(page, "modified")).map(({ text }) => plain(text))).toEqual(committed);
 });
 
 test("it opens with what the fixes changed, and offers every version", async ({ settings }) => {
@@ -180,6 +167,8 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await expect(choice(settings, "앞 설정")).toHaveValue("now");
   await settings.evaluate(() => { location.hash = "9e3e8f7/2d62c28"; });
   await expect(choice(settings, "앞 설정")).toHaveValue("9e3e8f7");
+  await settings.evaluate((id) => { location.hash = `${id}/now`; }, git("rev-parse", "815e1b9").trim()); // with all 40 signs
+  await expect(choice(settings, "앞 설정")).toHaveValue("815e1b9");
   // A clone without 75519c0 calls the same text b600e58.
   const lost = settings.locator("p", { hasText: "주소에 적힌 설정" });
   await open(settings, "b600e58/now");
@@ -212,7 +201,7 @@ test("nothing is said about the pair before", async ({ settings }) => {
 });
 
 test("a line with other spaces is another line, like for Git", async ({ settings }) => {
-  await serve(settings, { texts: { now: text("now").replace("control_period_s", "  control_period_s") } });
+  await change(settings, { texts: { now: text("now").replace("control_period_s", "  control_period_s") } });
   await open(settings, "2d62c28/now");
   await expect(said(settings)).toHaveText(counted(difference("2d62c28", "now"), 1));
 });
@@ -220,7 +209,7 @@ test("a line with other spaces is another line, like for Git", async ({ settings
 test("what the editor leaves out of its lines is told as well", async ({ settings }) => {
   const mark = (words) => `\ufeff${words}`, same = text("75519c0"), [head, ...rest] = same.split("\n");
   const present = async (now, words, more) => {
-    await serve(settings, { texts: { now, ...more } });
+    await change(settings, { texts: { now, ...more } });
     await open(settings, "75519c0/now");
     await expect(said(settings)).toHaveText(words);
   };
@@ -352,6 +341,26 @@ test("a phone, a tablet and a narrow window get an explanation and load no edito
   }
 });
 
+// A pen that works only by touching is exact but cannot hover. Some touch screens say that they can hover.
+for (const [who, what] of [["a pen that cannot hover", "any-hover"], ["a finger that says it can hover", "any-pointer"]]) {
+  test(`${who} is no mouse, for the page and for the link to it`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    let changed = 0;
+    await page.route(/\.(?:js|css)$/, async (route) => { // the browser of the tests always has a mouse
+      const answer = await route.fetch();
+      const body = (await answer.text()).replace(new RegExp(`\\(${what}: ?\\w+\\)`, "g"), () => { changed++; return "(max-width: 0px)"; });
+      await route.fulfill({ response: answer, body });
+    });
+    await page.goto("/settings.html");
+    await expect(page.getByText("PC에서 여는 화면입니다.")).toBeVisible();
+    await expect(page.locator(".diff")).toHaveCount(0);
+    await page.goto("/eval.html#day13/fix2_layout/107");
+    await expect(page.getByRole("heading", { name: "시드 107" })).toBeVisible();
+    await expect(page.getByText("앞 설정과 나란히 비교")).toBeHidden();
+    expect(changed).toBeGreaterThan(1);
+  });
+}
+
 test("the evaluation page leads to the pair of its settings", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const link = (where) => where.getByRole("link", { name: "앞 설정과 나란히 비교" });
@@ -373,35 +382,41 @@ test("the evaluation page leads to the pair of its settings", async ({ page, bro
   await small.close();
 });
 
-test("the evaluation page says which settings it compares when those just before are not here", async ({ settings: page }) => {
+test("the evaluation page compares with the settings just before and says so when they are not here", async ({ settings: page }) => {
   const lead = page.locator("section", { hasText: "이 평가에 쓴 설정 파일" }).locator(".lead"), link = page.getByRole("link", { name: "나란히 비교" });
-  const visit = async (options) => {
-    await serve(page, options);
+  const visit = async (options, episode = "day13/fix2_layout/107", code = "815e1b9") => {
+    await change(page, options);
     await page.goto("about:blank");
-    await page.goto("/eval.html#day13/fix2_layout/107"); // 815e1b9
-    await expect(lead).toContainText("커밋 815e1b9");
+    await page.goto(`/eval.html#${episode}`);
+    await expect(lead).toContainText(`커밋 ${code}`);
   };
-  const count = (before) => `달라진 줄 ${difference(before, "815e1b9").after.length}개를 칠했습니다.`;
   await visit({ keep: (code) => code !== "9e3e8f7", history: "shallow clone" });
-  await expect(lead).toContainText(`바로 앞 평가의 커밋(9e3e8f7)은 여기에 없어 0ff44ad의 설정과 ${count("0ff44ad")} git fetch --unshallow`);
+  await expect(lead).toContainText(`바로 앞 버전의 커밋(9e3e8f7)은 여기에 없어 0ff44ad의 설정과 비교했습니다. 거기에 없던 줄 ${difference("0ff44ad", "815e1b9").after.length}개를 칠했습니다. git fetch --unshallow`);
   await expect(link).toHaveText("0ff44ad의 설정과 나란히 비교");
   await expect(link).toHaveAttribute("href", "./settings.html#0ff44ad/815e1b9");
+  await visit({ keep: (code) => code !== "0ff44ad" }, "day13/fix1_layout/107", "9e3e8f7"); // v0.9 is here as c8b57ef
+  await expect(lead).toContainText(`앞 설정에 없던 줄 ${difference("0ff44ad", "9e3e8f7").after.length}개를 칠했습니다.`);
+  await expect(link).toHaveAttribute("href", "./settings.html#c8b57ef/9e3e8f7");
   await visit({ keep: (code) => code === "815e1b9" });
-  await expect(lead).toContainText("바로 앞 평가의 커밋(9e3e8f7)은 여기에 없어 비교하지 않았습니다.");
+  await expect(lead).toContainText("바로 앞 버전의 커밋(9e3e8f7)은 여기에 없어 비교하지 않았습니다.");
   await expect(link).toHaveCount(0);
   // An empty file is here, and every line is new.
   await visit({ texts: { "9e3e8f7": "" } });
-  await expect(lead).toContainText(`앞 설정과 달라진 줄 ${text("815e1b9").trimEnd().split("\n").length}개를 칠했습니다.`);
+  await expect(lead).toContainText(`앞 설정에 없던 줄 ${text("815e1b9").trimEnd().split("\n").length}개를 칠했습니다.`);
   await expect(link).toHaveAttribute("href", "./settings.html#9e3e8f7/815e1b9");
   await page.getByRole("textbox", { name: "설정 파일 내용" }).press("ControlOrMeta+Home");
   await expect(page.locator(".cm-line").first()).toBeInViewport();
   expect(await page.locator(".cm-line:not(.changed)").count()).toBe(0);
+  // The last evaluation has the settings of the second one again. Those before it are still the newer ones.
+  await visit({ back: { "2d62c28": "9e3e8f7" } }, "day14/none/200", "2d62c28");
+  await expect(lead).toContainText("앞 설정에 없던 줄은 없고 빠진 줄만 있습니다.");
+  await expect(link).toHaveAttribute("href", "./settings.html#75519c0/9e3e8f7");
 });
 
 test("a clone without the commits of some evaluations says how many", async ({ settings }) => {
   const note = settings.locator(".note", { hasText: "평가 때의 커밋" });
   const offered = () => choice(settings, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
-  const clone = async (keep, history = "shallow clone") => { await serve(settings, { keep, history }); await open(settings); };
+  const clone = async (keep, history = "shallow clone") => { await change(settings, { keep, history }); await open(settings); };
   await clone(() => true);
   expect(await offered()).toEqual(ids);
   await expect(note).toHaveCount(0);

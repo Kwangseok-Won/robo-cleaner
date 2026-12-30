@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { devices, expect, test as base } from "@playwright/test";
 import { contrast } from "./contrast.mjs";
+import { serve } from "./served.mjs";
 
 const root = new URL("../../../", import.meta.url);
 const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf8" });
@@ -318,6 +319,7 @@ test("each evaluation shows the settings of its commit and marks what is new in 
     expect(shown.map(({ text }) => text).join("\n")).toBe(git("show", `${commit}:config/robo_cleaner.toml`));
     const added = before ? git("diff", "-U0", before, commit, "--", "config/robo_cleaner.toml").split("\n").filter((line) => /^\+(?!\+\+)/.test(line)) : [];
     expect(shown.filter(({ changed }) => changed).map(({ text }) => `+${text}`)).toEqual(added);
+    await expect(lead).toContainText(before ? `앞 설정에 없던 줄 ${added.length}개를 칠했습니다.` : "비교할 앞 설정이 없습니다.");
     if (added.length) await expect(evaluation.locator(".cm-line.changed").first()).toBeInViewport();
     before = commit;
   }
@@ -378,18 +380,12 @@ test("every colour of the settings can be read", async ({ evaluation }) => {
 });
 
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {
-  let changed = 0, history = "shallow clone";
-  await page.route("**/*.js", async (route) => {
-    const answer = await route.fetch();
-    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, () => { changed++; return "{}"; })
-      .replace(/=`(?:no repository|shallow clone|whole clone)`/, () => { changed++; return `=\`${history}\``; });
-    await route.fulfill({ response: answer, body });
-  });
+  const clone = (history) => serve(page, ({ now }) => ({ texts: [], at: {}, now, history }));
+  await clone("shallow clone");
   await open(page);
-  expect(changed).toBe(2);
   await expect(page.getByText("git fetch --unshallow")).toBeVisible();
   expect((await lines(page)).map(({ text }) => text).join("\n")).toBe(git("show", "HEAD:config/robo_cleaner.toml"));
-  history = "no repository"; // a folder that never was a clone
+  await clone("no repository"); // a folder that never was a clone
   await open(page);
   await expect(page.getByText("이 폴더에는 Git 이력이 없습니다.")).toBeVisible();
 });

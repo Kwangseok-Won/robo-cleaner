@@ -5,7 +5,8 @@ import { HowToGetThem, NoSettings } from "../no_settings.jsx";
 import { first, isClosed, missing, versionOf, versions } from "./versions.js";
 
 // Monaco Editor does not support phones, and two texts need the width. page.css has the same condition.
-const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine)");
+// A pen that works only by touching is as exact as a mouse, but it cannot hover.
+const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine) and (any-hover: hover)");
 const Diff = lazy(() => import("./diff.jsx"));
 
 // The address keeps the choice: #0ff44ad/now. What it asks for may not be here.

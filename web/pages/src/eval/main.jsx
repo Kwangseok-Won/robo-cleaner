@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { at, now, texts } from "virtual:settings";
+import settings from "virtual:settings";
 import { idOf } from "../compare/versions.js";
 import { mount } from "../mount.js";
 import { HowToGetThem, NoSettings } from "../no_settings.jsx";
@@ -17,21 +17,28 @@ function fromAddress() {
 // Open with an episode that has something to tell.
 const first = (run) => run.rows.find((row) => row.all !== "1") ?? run.rows[0];
 
+const { at, now, texts } = settings;
+// Every version of the code, oldest first, with its settings. A version that is not in this clone keeps
+// its place with its commit, so nobody takes older settings for those just before.
+const order = [...new Set(all.map(({ version }) => version))];
+const stored = order.map((version) => {
+  const codes = all.filter((run) => run.version === version).map(({ code }) => code);
+  return codes.map((code) => at[code]).find(Number.isInteger) ?? codes[0].slice(0, 7);
+});
 // The settings of a run, and the lines that the settings before it did not have.
-// A commit that is not in this clone keeps its place, so nobody takes older settings for those just before.
-const order = [...new Set(all.map(({ code }) => at[code] ?? code.replace("+", "")))];
 function settingsOf(run) {
   const index = at[run.code];
   if (index === undefined) return { text: now, changed: [], known: false };
-  const earlier = order.slice(0, order.indexOf(index)), before = earlier.findLast(Number.isInteger);
-  const found = { text: texts[index], changed: [], known: true, lost: earlier.at(-1) !== before && earlier.at(-1) };
+  const others = stored.slice(0, order.indexOf(run.version)).filter((one) => one !== index);
+  const before = others.findLast(Number.isInteger);
+  const found = { text: texts[index], changed: [], known: true, lost: others.at(-1) !== before && others.at(-1) };
   if (before === undefined) return found;
   return { ...found, changed: changedLines(texts[before], texts[index]), older: idOf(texts[before]), id: idOf(texts[index]) };
 }
 const Compared = ({ changed, older, lost }) => {
-  const count = `달라진 줄 ${changed.length}개를 칠했습니다.`;
-  if (!lost) return older ? `앞 설정과 ${count}` : "비교할 앞 설정이 없습니다.";
-  return <>바로 앞 평가의 커밋(<code>{lost}</code>)은 여기에 없어 {older ? <><code>{older}</code>의 설정과 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
+  const count = changed.length ? `없던 줄 ${changed.length}개를 칠했습니다.` : "없던 줄은 없고 빠진 줄만 있습니다.";
+  if (!lost) return older ? `앞 설정에 ${count}` : "비교할 앞 설정이 없습니다.";
+  return <>바로 앞 버전의 커밋(<code>{lost}</code>)은 여기에 없어 {older ? <><code>{older}</code>의 설정과 비교했습니다. 거기에 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
 };
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";

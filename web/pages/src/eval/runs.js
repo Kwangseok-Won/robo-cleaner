@@ -74,16 +74,20 @@ function why({ outcome, reason, stage, bin, asked, chosen, state, off }) {
   return reason;
 }
 
-function read(file, name, short) {
+function read(file, name, short, version) {
   const rows = csvParse(TABLES[`${PLACE}${file}.csv`]).map((row) => {
     const more = { ...row, state: stateOf(row), off: offCentre(row) };
     return { ...more, why: why(more) };
   });
   const good = rows.filter((row) => row.all === "1").length;
-  return { file, name, short, rows, good, code: rows[0].code, first: rows[0].seed };
+  return { file, name, short, version, rows, good, code: rows[0].code, first: rows[0].seed };
 }
 
-export const groups = Object.entries(GROUPS).map(([title, runs]) => ({ title, runs: runs.map((run) => read(...run)) }));
+// The version of the code that a run had. An old one that ran again with other seeds is no newer version.
+const versionIn = (title) => title.match(/^v1\.0에 오차를 넣음|v\d+\.\d+$/)?.[0];
+export const groups = Object.entries(GROUPS).map(([title, runs]) => ({
+  title, runs: runs.map(([file, name, short]) => read(file, name, short, short ?? versionIn(title) ?? file)),
+}));
 export const all = groups.flatMap((group) => group.runs);
 
 // What the same seeds gave each time the code changed, and the chosen run if it is another one.
