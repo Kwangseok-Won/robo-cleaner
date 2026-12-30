@@ -2,13 +2,13 @@
 // and the present one. While developing, that is the file with what is not committed yet.
 // Pages that were built without Git have none of them.
 import settings from "virtual:settings";
-import { all } from "../eval/runs.js";
+import { nameOf, versions as order } from "../eval/runs.js";
 
 const { at, now, texts } = settings;
 const found = new Map();
 export const missing = new Set(); // commits that are not in this clone
-for (const { code, version } of all) {
-  const index = at[code], id = code.slice(0, 7), sign = code.endsWith("+") ? "+" : ""; // short, also when the table is not
+for (const { code, version } of order.flatMap(({ runs }) => runs)) {
+  const index = at[code], id = nameOf(code), sign = code.endsWith("+") ? "+" : "";
   if (index === undefined) { missing.add(id); continue; }
   if (!found.has(index)) found.set(index, { id, first: id + sign, ids: new Set(), signed: new Set(), names: new Set(), text: texts[index] });
   const one = found.get(index);
@@ -24,7 +24,7 @@ export const versions = [
 // Whether the last line has an end. Some editors take it away. A file without a line misses none.
 export const isClosed = (text) => /(?:^|[\r\n])$/.test(text);
 // Any commit with the same text will do. A clone without the first of them has another one in its links.
-export const versionOf = (id) => versions.find(({ ids }) => ids.has(id.slice(0, 7)));
+export const versionOf = (id) => versions.find(({ ids }) => ids.has(nameOf(id)));
 // Two evaluations with the same text have one entry.
 export const idOf = (text) => versions.find((one) => one.text === text).id;
 // The page opens with what the fixes changed, from the first evaluation to v1.0. A clone without one of them has another pair.

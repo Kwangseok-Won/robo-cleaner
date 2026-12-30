@@ -1,12 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
 import { contrast } from "./contrast.mjs";
+import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
 
-const root = new URL("../../../", import.meta.url);
 const FILE = "config/robo_cleaner.toml";
-const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf8" });
 
 // The commits of the evaluations with different settings, oldest first. docs/fixes.md
 const names = { "0ff44ad": "v0.9", "9e3e8f7": "D-01", "815e1b9": "D-06, D-02", "75519c0": "D-03, v1.0", "2d62c28": "v1.0에 오차를 넣음", now: "지금의 설정" };
@@ -30,7 +28,7 @@ const option = (id) => (id === "now" ? names[id] : `${names[id]} · ${id}${signe
 
 // What Git says about two of them: the lines that only one side has, and the number of places.
 function difference(before, after) {
-  const hunks = git("diff", "-U0", commit(before), commit(after), "--", FILE).match(/^@@ .*$/gm) ?? [];
+  const hunks = diff(commit(before), commit(after), FILE).match(/^@@ .*$/gm) ?? [];
   const only = (id, sign) => hunks.flatMap((hunk) => {
     const [, start, count = 1] = hunk.match(new RegExp(`\\${sign}(\\d+)(?:,(\\d+))?`)).map((part) => part && (Number(part) || part));
     return text(id).split("\n").slice(start - 1, start - 1 + Number(count)).map((line, i) => [start + i, line]);
@@ -98,13 +96,17 @@ const test = base.extend({
 const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
 
 test("the present settings are those of the last commit", async ({ page }) => {
-  const plain = (line) => line.replace(/\s+/g, " "); // Monaco draws a tab and other blanks as blanks of its own
-  const committed = git("show", `HEAD:${FILE}`).replace(/^\ufeff/, "").split(/\r?\n/).map(plain);
+  const committed = git("show", `HEAD:${FILE}`).replace(/^\ufeff/, "").split(/\r?\n/);
   if (committed.at(-1)) committed.push(""); // the editor always has a row behind the last line
+  // Monaco draws a tab as blanks up to the next stop, and every other blank as one.
+  const drawn = (line) => new RegExp(`^${line.split("\t").map((part) => part.replaceAll("\u00a0", " ").replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join(" +")}$`);
   await page.setViewportSize({ width: 1280, height: 600 + 60 * committed.length }); // room for every line, also for long ones
-  await open(page, "0ff44ad/now"); // as it was built
+  await open(page, "now/now"); // as it was built. Beside a longer text its last row would be far below
   await page.getByLabel("같은 부분 접기").uncheck();
-  await expect.poll(async () => (await read(page, "modified")).map(({ text }) => plain(text))).toEqual(committed);
+  await expect.poll(async () => {
+    const rows = await read(page, "modified");
+    return [rows.length, ...committed.flatMap((line, i) => (drawn(line).test(rows[i]?.text) ? [] : [[i + 1, line, rows[i]?.text]]))];
+  }).toEqual([committed.length]);
 });
 
 test("it opens with what the fixes changed, and offers every version", async ({ settings }) => {
@@ -254,7 +256,7 @@ test("the buttons go from place to place", async ({ settings }) => {
   await choice(settings, "앞 설정").selectOption("0ff44ad");
   await choice(settings, "뒤 설정").selectOption("now");
   await settings.getByLabel("같은 부분 접기").uncheck();
-  const starts = git("diff", "-U0", "0ff44ad", commit("now"), "--", FILE).match(/^@@ .*$/gm).map((hunk) => Number(hunk.match(/\+(\d+)/)[1]));
+  const starts = diff("0ff44ad", commit("now"), FILE).match(/^@@ .*$/gm).map((hunk) => Number(hunk.match(/\+(\d+)/)[1]));
   expect(starts.length).toBeGreaterThan(2);
   // The marked line that is nearest to the middle of the editor, and the place it belongs to.
   const place = async () => {
@@ -391,14 +393,18 @@ test("the evaluation page compares with the settings just before and says so whe
     await expect(lead).toContainText(`커밋 ${code}`);
   };
   await visit({ keep: (code) => code !== "9e3e8f7", history: "shallow clone" });
-  await expect(lead).toContainText(`바로 앞 버전의 커밋(9e3e8f7)은 여기에 없어 0ff44ad의 설정과 비교했습니다. 거기에 없던 줄 ${difference("0ff44ad", "815e1b9").after.length}개를 칠했습니다. git fetch --unshallow`);
-  await expect(link).toHaveText("0ff44ad의 설정과 나란히 비교");
+  const older = `앞 버전 D-01(9e3e8f7)은 여기에 없어 v0.9(0ff44ad)의 설정과 비교했습니다. 거기에 없던 줄 ${difference("0ff44ad", "815e1b9").after.length}개를 칠했습니다. git fetch --unshallow`;
+  await expect(lead).toContainText(older);
+  await expect(link).toHaveText("v0.9의 설정과 나란히 비교");
   await expect(link).toHaveAttribute("href", "./settings.html#0ff44ad/815e1b9");
+  // D-06 comes between the two, but it has the same settings as D-02.
+  await visit({ keep: (code) => code !== "9e3e8f7", history: "shallow clone" }, "day13/fix3_layout/107", "19b7022");
+  await expect(lead).toContainText(older);
   await visit({ keep: (code) => code !== "0ff44ad" }, "day13/fix1_layout/107", "9e3e8f7"); // v0.9 is here as c8b57ef
   await expect(lead).toContainText(`앞 설정에 없던 줄 ${difference("0ff44ad", "9e3e8f7").after.length}개를 칠했습니다.`);
   await expect(link).toHaveAttribute("href", "./settings.html#c8b57ef/9e3e8f7");
   await visit({ keep: (code) => code === "815e1b9" });
-  await expect(lead).toContainText("바로 앞 버전의 커밋(9e3e8f7)은 여기에 없어 비교하지 않았습니다.");
+  await expect(lead).toContainText("앞 버전 D-01(9e3e8f7)은 여기에 없어 비교하지 않았습니다.");
   await expect(link).toHaveCount(0);
   // An empty file is here, and every line is new.
   await visit({ texts: { "9e3e8f7": "" } });
@@ -433,13 +439,19 @@ test("a clone without the commits of some evaluations says how many", async ({ s
     await expect(choice(settings, "뒤 설정")).toHaveValue("now");
   }
 
+  // v0.9 is here as c8b57ef, which ran later. It is still the oldest version.
+  await clone((code) => code !== "0ff44ad");
+  expect(await offered()).toEqual(["c8b57ef", ...ids.slice(1)]);
+  await expect(choice(settings, "앞 설정")).toHaveValue("c8b57ef");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("75519c0");
+
   // What helps depends on what is here.
-  for (const [history, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch --all", "no repository": "git clone" })) {
+  for (const [history, ways] of Object.entries({ "shallow clone": ["git fetch --unshallow"], "whole clone": ["git fetch 원격이름 main", "git remote"], "no repository": ["git clone"] })) {
     await clone(() => false, history);
     expect(await offered()).toEqual(["now"]);
     await expect(said(settings)).toHaveText("두 설정이 같습니다.");
     await expect(note).toContainText(`평가 때의 커밋 ${codes.length}개가 없어`);
-    expect(await note.locator("code").allTextContents()).toEqual([way]);
+    expect(await note.locator("code").allTextContents()).toEqual(ways);
   }
 });
 

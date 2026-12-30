@@ -11,7 +11,8 @@ import { readSettings, settings } from "../plugins.js";
 const test = base.extend({
   repository: async ({}, use) => {
     const folder = mkdtempSync(join(tmpdir(), "settings-"));
-    const git = (...words) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.invalid", ...words], { cwd: folder, encoding: "utf8" }).trim();
+    const own = ["user.name=test", "user.email=test@example.invalid", "commit.gpgSign=false", "core.autocrlf=false", "core.hooksPath=none"].flatMap((setting) => ["-c", setting]);
+    const git = (...words) => execFileSync("git", [...own, ...words], { cwd: folder, encoding: "utf8" }).trim();
     const write = (name, text) => writeFileSync(join(folder, name), text);
     for (const name of ["config", "docs/demo/day12", "docs/demo/day13", "docs/demo/day14"]) mkdirSync(join(folder, name), { recursive: true });
     git("init", "-q");

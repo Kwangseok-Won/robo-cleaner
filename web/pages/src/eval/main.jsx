@@ -6,7 +6,7 @@ import { HowToGetThem, NoSettings } from "../no_settings.jsx";
 import { changedLines, Settings } from "../settings_file.jsx";
 import { History } from "./history_chart.jsx";
 import { FRAME, Plan } from "./layout_plan.jsx";
-import { all, groups, history, STATES } from "./runs.js";
+import { all, groups, history, nameOf, STATES, versions } from "./runs.js";
 
 // The address keeps the choice, so a link can lead to one episode: #day13/fix2_layout/107
 function fromAddress() {
@@ -18,27 +18,25 @@ function fromAddress() {
 const first = (run) => run.rows.find((row) => row.all !== "1") ?? run.rows[0];
 
 const { at, now, texts } = settings;
-// Every version of the code, oldest first, with its settings. A version that is not in this clone keeps
-// its place with its commit, so nobody takes older settings for those just before.
-const order = [...new Set(all.map(({ version }) => version))];
-const stored = order.map((version) => {
-  const codes = all.filter((run) => run.version === version).map(({ code }) => code);
-  return codes.map((code) => at[code]).find(Number.isInteger) ?? codes[0].slice(0, 7);
+// The settings of every version, oldest first. One that is not in this clone keeps its place,
+// so nobody takes older settings for those just before.
+const stored = versions.map(({ name, runs }) => {
+  const { code } = runs.find((run) => at[run.code] !== undefined) ?? runs[0];
+  return { name, commit: nameOf(code), text: texts[at[code]] };
 });
 // The settings of a run, and the lines that the settings before it did not have.
 function settingsOf(run) {
-  const index = at[run.code];
-  if (index === undefined) return { text: now, changed: [], known: false };
-  const others = stored.slice(0, order.indexOf(run.version)).filter((one) => one !== index);
-  const before = others.findLast(Number.isInteger);
-  const found = { text: texts[index], changed: [], known: true, lost: others.at(-1) !== before && others.at(-1) };
-  if (before === undefined) return found;
-  return { ...found, changed: changedLines(texts[before], texts[index]), older: idOf(texts[before]), id: idOf(texts[index]) };
+  const text = texts[at[run.code]];
+  if (text === undefined) return { text: now, changed: [], known: false };
+  const others = stored.slice(0, versions.findIndex(({ name }) => name === run.version)).filter((one) => one.text !== text);
+  const older = others.findLast((one) => one.text !== undefined), last = others.at(-1);
+  return { text, changed: older ? changedLines(older.text, text) : [], known: true, older, lost: last !== older && last };
 }
+const Version = ({ name, commit }) => <>{name}(<code>{commit}</code>)</>;
 const Compared = ({ changed, older, lost }) => {
   const count = changed.length ? `없던 줄 ${changed.length}개를 칠했습니다.` : "없던 줄은 없고 빠진 줄만 있습니다.";
   if (!lost) return older ? `앞 설정에 ${count}` : "비교할 앞 설정이 없습니다.";
-  return <>바로 앞 버전의 커밋(<code>{lost}</code>)은 여기에 없어 {older ? <><code>{older}</code>의 설정과 비교했습니다. 거기에 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
+  return <>앞 버전 <Version {...lost} />은 여기에 없어 {older ? <><Version {...older} />의 설정과 비교했습니다. 거기에 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
 };
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
@@ -68,7 +66,7 @@ function Evaluation() {
   const [[run, seed], choose] = useState(fromAddress);
   const row = run.rows.find((one) => one.seed === seed);
   const runs = useMemo(() => history(run), [run]);
-  const { text, changed, known, older, id, lost } = useMemo(() => settingsOf(run), [run]);
+  const { text, changed, known, older, lost } = useMemo(() => settingsOf(run), [run]);
   useEffect(() => { window.history.replaceState(null, "", `#${run.file}/${seed}`); }, [run, seed]);
   useEffect(() => {
     const follow = () => choose(fromAddress());
@@ -138,7 +136,7 @@ function Evaluation() {
               {" "}읽기만 할 수 있습니다.
             </p>
             <Settings text={text} changed={changed}>
-              {older && <a className="desktop" href={`./settings.html#${older}/${id}`}>{lost ? `${older}의` : "앞"} 설정과 나란히 비교</a>}
+              {older && <a className="desktop" href={`./settings.html#${idOf(older.text)}/${idOf(text)}`}>{lost ? `${older.name}의` : "앞"} 설정과 나란히 비교</a>}
             </Settings>
           </>
         )}
