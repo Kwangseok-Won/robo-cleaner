@@ -459,6 +459,16 @@ def merge_ignore(old, local, remote):
     return remote + (b"" if remote.endswith(b"\n") else b"\n") + tail
 
 
+def fence_after(fence, line):
+    stripped = line.strip()
+    if fence:
+        if len(stripped) >= len(fence) and not stripped.strip(fence[:1]):
+            return None
+        return fence
+    opening = re.match(rb"`{3,}|~{3,}", stripped)
+    return opening[0] if opening else None
+
+
 def replace_bullet(old, local, remote):
     """Resolve one edited AGENTS.md item only if it is still unambiguous."""
     before, mine, after = (data.split(b"\n") for data in (old, local, remote))
@@ -480,13 +490,8 @@ def replace_bullet(old, local, remote):
         heading = None
         fence = None
         for line in lines[:position]:
-            stripped = line.lstrip()
-            if fence:
-                if stripped.rstrip() == fence:
-                    fence = None
-            elif stripped.startswith((b"```", b"~~~")):
-                fence = stripped[:3]
-            elif line.startswith(b"#"):
+            fence = fence_after(fence, line)
+            if not fence and line.startswith(b"#"):
                 heading = line
         check(fence is None, "List item inside a code block.")
         return heading
@@ -521,32 +526,38 @@ def plain_text(line):
 def merge_markdown(old, local, remote):
     """Combine unambiguous adjacent edits only, never guess by word similarity."""
     before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
-    if len(before) == 1 and left and right and left[0].strip() and left[0] == right[0]:
-        # Both sides replaced the same heading. Preserve distinct new text below it.
-        if right == left[: len(right)]:
+    if len(before) == 1 and left and right and left[0].startswith(b"# "):
+        # Ignore the final newline when comparing shared paragraphs, but
+        # preserve the original bytes of the longer version.
+        mine, theirs = local.splitlines(), remote.splitlines()
+        check(mine[0] == theirs[0], "Competing headings.")
+        if theirs == mine[: len(theirs)]:
             return local
-        if left == right[: len(left)]:
+        if mine == theirs[: len(mine)]:
             return remote
         check(
-            left[0].startswith(b"# ")
-            and all(plain_text(line) for line in left[1:] + right[1:])
+            all(plain_text(line) for line in mine[1:] + theirs[1:])
             and remote.endswith(b"\n")
-            and not set(left[1:]).intersection(right[1:]),
+            and not set(mine[1:]).intersection(theirs[1:]),
             "Ambiguous added paragraphs.",
         )
         return remote + b"".join(left[1:])
     check(len(before) == len(left) == len(right), "Overlapping text edits.")
     original = Counter(before)
     result = []
+    fence = None
     for a, b, c in zip(before, left, right, strict=True):
         if a != b or a != c:
             check(
-                original[a] == 1
+                not fence
+                and original[a] == 1
                 and all(plain_text(line) for line in (a, b, c))
                 and (a in (b, c) or b == c)
                 and all(line == a or line not in original for line in (b, c)),
                 "Ambiguous or competing Markdown edits.",
             )
+        # A changed line must be plain text, so all sides share the fences.
+        fence = fence_after(fence, a)
         result.append(c if a == b else b)
     return b"".join(result)
 
@@ -636,6 +647,10 @@ def combine(name, base, mine, other, scratch):
     return output
 
 
+def no_conversion(values):
+    return len(values) == 2 and all(v in (b"unspecified", b"unset") for v in values)
+
+
 def prepare(old, new, overlap):
     edits = {}
     for name in overlap:
@@ -658,9 +673,7 @@ def prepare(old, new, overlap):
             name,
         ).split(b"\0")[2::3]
         check(
-            attrs[:2] == [b"unspecified"] * 2
-            and attrs[2] != b"unset"
-            and attrs[3] == b"lf",
+            no_conversion(attrs[:2]) and attrs[2] != b"unset" and attrs[3] == b"lf",
             "Binary file, custom checkout filter or encoding.",
         )
         local = path.read_bytes()
@@ -686,10 +699,16 @@ def move(src, dst):
         src.unlink()
 
 
-def matches(path, digest):
+def matches(path, expected):
     if not ordinary(path):
         return False
+    digest, executable = expected
     with path.open("rb") as stream:
+        if (
+            os.name != "nt"
+            and bool(os.fstat(stream.fileno()).st_mode & 0o100) != executable
+        ):
+            return False
         return hashlib.file_digest(stream, "sha256").digest() == digest
 
 
@@ -713,7 +732,7 @@ def capture(path, expected, archive):
 
 
 def swap(path, expected, proposed, archive):
-    capture(path, hashlib.sha256(expected).digest(), archive)
+    capture(path, (hashlib.sha256(expected).digest(), False), archive)
     try:
         move(proposed, path)
     finally:
@@ -842,7 +861,7 @@ def checkout_digest(commit, name, base=None):
     attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
     check(
         entry.startswith((b"100644 blob ", b"100755 blob "))
-        and attrs.split(b"\0")[2::3] == [b"unspecified"] * 2,
+        and no_conversion(attrs.split(b"\0")[2::3]),
         f"Check interrupted checkout of {name}.",
     )
     # Non-overlapping assets are not text merge inputs. Keep memory bounded
@@ -852,7 +871,8 @@ def checkout_digest(commit, name, base=None):
             "cat-file", "--filters", f"--path={name}", f"{commit}:{name}", stdout=stream
         )
         stream.seek(0)
-        digest = hashlib.file_digest(stream, "sha256").digest()
+        executable = entry.startswith(b"100755 ")
+        expected = hashlib.file_digest(stream, "sha256").digest(), executable
         if base is not None:
             if not os.path.lexists(base):
                 stream.seek(0)
@@ -863,17 +883,12 @@ def checkout_digest(commit, name, base=None):
                         shutil.copyfileobj(stream, saved)
                         saved.flush()
                         os.fsync(saved.fileno())
-                    if os.name != "nt" and entry.startswith(b"100755 "):
+                    if os.name != "nt" and executable:
                         staged.chmod(staged.stat().st_mode | 0o111)
-                    check(matches(staged, digest), f"Check copy of {name}.")
+                    check(matches(staged, expected), f"Check copy of {name}.")
                     move(staged, base)
-            check(matches(base, digest), f"Check saved base of {name}.")
-            if os.name != "nt":
-                check(
-                    bool(base.stat().st_mode & 0o100) == entry.startswith(b"100755 "),
-                    f"Check saved mode of {name}.",
-                )
-        return digest
+            check(matches(base, expected), f"Check saved base of {name}.")
+        return expected
 
 
 def undo_path(old, new, name, slot, added, deleted, clean, attributes):
@@ -897,10 +912,9 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
     # still has to be checked, even if the worktree path is now absent.
     if clean and not captured:
         return
-    check(
-        all(str(parent).casefold() not in attributes for parent in path.parents),
-        f"Attributes changed during checkout of {name}.",
-    )
+    if any(str(parent).casefold() in attributes for parent in path.parents):
+        hold()
+        raise PauseError(f"Attributes changed during checkout of {name}.")
     if not deleted:
         expected = checkout_digest(new, name)
         if captured and not matches(archive, expected):
@@ -925,8 +939,12 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
             raise PauseError(reason)
         check_replaceable(path, name)
     if not slot.exists():
-        slot.mkdir()
-        new_file(record, name.encode())
+        # A crash before recording the path must not leave a half-created slot.
+        with tempfile.TemporaryDirectory(dir=slot.parent) as tmp:
+            staged = Path(tmp) / "slot"
+            staged.mkdir()
+            new_file(staged / "path", name.encode())
+            staged.rename(slot)
     if not added:
         previous = checkout_digest(old, name, base)
     ready()
@@ -960,9 +978,18 @@ def undo_checkout(old, new, root, edited):
     added = names(*CHANGED, "--diff-filter=A", old, new, "--")
     deleted = names(*CHANGED, "--diff-filter=D", old, new, "--")
     dirty = names(*CHANGED, "--")
+    # Local checkout rules can override a tracked parent, even when ignored.
+    extra = names(
+        "--no-literal-pathspecs",
+        "ls-files",
+        "--others",
+        "-z",
+        "--",
+        ":(glob,icase)**/.gitattributes",
+    )
     attributes = {
         str(Path(p).parent).casefold()
-        for p in changed | dirty
+        for p in changed | dirty | extra
         if Path(p).name.casefold() == ".gitattributes"
     }
     # Freeze the candidate set. A later save to a previously clean path is
@@ -1109,8 +1136,17 @@ def recover():
         ):
             # One late save must not block restoration of unrelated edits.
             pending.append(str(i))
-    if started and not arrived:
-        undo_checkout(old, new, root, {entry["path"] for entry in manifest["files"]})
+    if not arrived:
+        edited = {entry["path"] for entry in manifest["files"]}
+        if started:
+            undo_checkout(old, new, root, edited)
+        elif os.path.lexists(root / "merge-failed"):
+            # A refusal and a partial checkout can have the same exit code.
+            # Never move unowned files, even on the next retry.
+            check(
+                set(paths(old, new)) <= edited,
+                "Inspect local changes after failed merge.",
+            )
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
     move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
@@ -1145,7 +1181,12 @@ def advance(old, new, overlap, scheduled):
             new_file(
                 root / "merge-started", hashlib.sha256(JOURNAL.read_bytes()).digest()
             )
-        fast_forward(new)
+        try:
+            fast_forward(new)
+        except subprocess.CalledProcessError:
+            if root is not None:
+                (root / "merge-started").rename(root / "merge-failed")
+            raise
     finally:
         if root is not None:
             recover()

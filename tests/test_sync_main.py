@@ -1079,7 +1079,7 @@ def test_capture_preserves_a_save_between_check_and_rename(tmp_path, monkeypatch
 
     monkeypatch.setattr(Path, "rename", save_before_rename)
     with pytest.raises(module["PauseError"], match="Concurrent edit"):
-        module["capture"](path, hashlib.sha256(b"complete").digest(), archive)
+        module["capture"](path, (hashlib.sha256(b"complete").digest(), False), archive)
     assert path.read_bytes() == b"late save"
     assert not archive.exists()
 
@@ -1537,3 +1537,229 @@ def test_interrupted_overlap_swap(editable_files, monkeypatch, stop):
     assert guide.read_bytes() == (mine if stop == "original" else combined)
     assert b"v3 OK" in scheduled(local)
     assert guide.read_bytes() == combined
+
+
+@pytest.mark.parametrize("fence", [b"```", b"~~~"])
+def test_do_not_combine_adjacent_code_inside_fences(helper, tmp_path, fence):
+    src = fence + b"python\na = b = 1\nprint(a)\n" + fence + b"\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "example.md",
+            src,
+            src.replace(b"b = 1", b"1"),
+            src.replace(b"print(a)", b"print(b)"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_end_of_line_is_not_an_independent_paragraph(helper, tmp_path, reverse):
+    shorter = b"# Updated\nMemo"
+    longer = b"# Updated\nMemo\nMore\n"
+    left, right = (longer, shorter) if reverse else (shorter, longer)
+    assert helper["combine"]("example.md", b"# Plan\n", left, right, tmp_path) == longer
+
+
+def test_refused_merge_keeps_new_untracked_and_tracked_saves(
+    editable_files, monkeypatch
+):
+    local, upstream = editable_files
+    (upstream / "b.txt").write_bytes(b"initial\n")
+    git(upstream, "add", "b.txt")
+    git(upstream, "commit", "-qm", "Add tracked file")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    guide = local / "guide.md"
+    original = guide.read_bytes()
+    mine = original.replace(b"# Guide", b"# Mine")
+    guide.write_bytes(mine)
+    (upstream / "guide.md").write_bytes(original.replace(b"Old footer", b"New footer"))
+    (upstream / "a.txt").write_bytes(b"")
+    (upstream / "b.txt").write_bytes(b"updated\n")
+    git(upstream, "add", "a.txt", "b.txt", "guide.md")
+    git(upstream, "commit", "-qm", "Add empty file and change two tracked files")
+    monkeypatch.chdir(local)
+    module = runpy.run_path(HELPER)
+    namespace = module["sync"].__globals__
+    original_git = namespace["git"]
+    added, tracked = local / "a.txt", local / "b.txt"
+    refused = []
+
+    def save_before_merge(*args, **kwargs):
+        if args[0] != "merge":
+            return original_git(*args, **kwargs)
+        # The last preflight check has passed and the overlap is backed up.
+        assert guide.read_bytes() == original
+        added.write_bytes(b"")
+        tracked.write_bytes(b"local editor save\n")
+        try:
+            return original_git(*args, **kwargs)
+        except subprocess.CalledProcessError as exc:
+            assert guide.read_bytes() == original
+            refused.append(exc.returncode)
+            raise
+
+    namespace["git"] = save_before_merge
+    module["run"](module["argparse"].Namespace(install=False, scheduled=True))
+    assert refused and git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+    assert guide.read_bytes() == mine
+    assert tracked.read_bytes() == b"local editor save\n"
+    assert added.is_file() and added.read_bytes() == b""
+    # A second scheduled run must still treat both files as user edits.
+    assert b"PAUSED" in scheduled(local)
+    assert added.is_file() and added.read_bytes() == b""
+    assert tracked.read_bytes() == b"local editor save\n"
+    assert guide.read_bytes() == mine
+
+
+@pytest.mark.parametrize("ignored", [False, True])
+def test_rollback_respects_untracked_attributes_after_checkout(
+    editable_files, monkeypatch, ignored
+):
+    local, upstream = editable_files
+    root = upstream / ".gitattributes"
+    root.write_bytes(root.read_bytes() + b"\ndocs/*.txt text eol=crlf\n")
+    git(upstream, "commit", "-qam", "Check out documents with CRLF")
+    git(local, "pull", "-q", "--ff-only")
+    name = "docs/a.txt"
+    (upstream / "docs").mkdir()
+    (upstream / name).write_bytes(b"A\n")
+    git(upstream, "add", name)
+    git(upstream, "commit", "-qm", "Add document")
+    path = local / name
+    rules = local / "docs/.gitattributes"
+    if ignored:
+        with (local / ".git/info/exclude").open("ab") as stream:
+            stream.write(b"\ndocs/.gitattributes\n")
+
+    def interrupted(new):
+        path.parent.mkdir()
+        data = subprocess.check_output(
+            ["git", "cat-file", "--filters", f"--path={name}", f"{new}:{name}"],
+            cwd=local,
+        )
+        assert data == b"A\r\n"
+        path.write_bytes(data)
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    # Changing the checkout representation must not erase a subsequent LF save.
+    rules.write_bytes(b"*.txt text eol=lf\n")
+    path.write_bytes(b"A\n")
+    if ignored:
+        assert (
+            git(local, "check-ignore", "docs/.gitattributes") == b"docs/.gitattributes"
+        )
+    assert b"PAUSED" in scheduled(local)
+    assert path.is_file() and path.read_bytes() == b"A\n"
+    assert rules.read_bytes() == b"*.txt text eol=lf\n"
+    assert (local / ".git/robo-cleaner-pending.json").is_file()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX execute bits")
+@pytest.mark.parametrize(
+    "name, data", [("incoming", b"incoming\n"), ("note.md", b"new\n")]
+)
+@pytest.mark.parametrize("late", [False, True])
+def test_rollback_keeps_executable_bit_edit(clones, monkeypatch, name, data, late):
+    local, upstream = clones
+    path = local / name
+    assert git(upstream, "ls-tree", "HEAD", "--", name).startswith(b"100644 ")
+    old = interrupt_checkout(local, monkeypatch, lambda new: path.write_bytes(data))
+    assert not path.stat().st_mode & 0o100
+    module = runpy.run_path(HELPER)
+    options = module["argparse"].Namespace(install=False, scheduled=True)
+    rename = Path.rename
+
+    def chmod_before_capture(source, destination):
+        if source.absolute() == path and destination != source:
+            source.chmod(source.stat().st_mode | 0o100)
+        return rename(source, destination)
+
+    with monkeypatch.context() as patch:
+        if late:
+            patch.setattr(Path, "rename", chmod_before_capture)
+        else:
+            path.chmod(path.stat().st_mode | 0o100)
+        module["run"](options)
+    pending = local / ".git/robo-cleaner-pending.json"
+    assert pending.is_file() and path.read_bytes() == data
+    assert path.stat().st_mode & 0o100
+    assert b"PAUSED" in scheduled(local)
+    assert pending.is_file() and path.read_bytes() == data
+    assert path.stat().st_mode & 0o100
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+
+
+def test_rollback_with_explicitly_disabled_filter(editable_files, monkeypatch):
+    local, upstream = editable_files
+    path = local / "photo.png"
+    original = path.read_bytes()
+    incoming = b"\x89PNG\r\n\x1a\n\x00incoming"
+    (local / ".git/info/attributes").write_bytes(b"*.png -filter\n")
+    assert git(local, "check-attr", "filter", "--", "photo.png").endswith(b": unset")
+    (upstream / "photo.png").write_bytes(incoming)
+    git(upstream, "commit", "-qam", "Replace PNG")
+    old = interrupt_checkout(local, monkeypatch, lambda new: path.write_bytes(incoming))
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert path.read_bytes() == original
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert b"Fast-forwarded" in scheduled(local)
+    assert path.read_bytes() == incoming
+
+
+def test_rollback_retries_missing_path_record(clones, monkeypatch):
+    local, _ = clones
+    note = local / "note.md"
+    pending = local / ".git/robo-cleaner-pending.json"
+    old = interrupt_checkout(local, monkeypatch, lambda new: note.write_bytes(b"new\n"))
+    module = runpy.run_path(HELPER)
+    options = module["argparse"].Namespace(install=False, scheduled=True)
+    create = module["new_file"]
+    attempts = []
+
+    def stop_before_record(path, data):
+        if path.name.startswith("path") and data == b"note.md":
+            assert path.parent.is_dir() and not path.exists()
+            attempts.append(path)
+            raise OSError("Interrupted before writing the path")
+        create(path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setitem(module["run"].__globals__, "new_file", stop_before_record)
+        module["run"](options)
+    assert len(attempts) == 1
+    assert pending.is_file() and note.read_bytes() == b"new\n"
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not pending.exists() and note.read_bytes() == b"old\n"
+    assert b"Fast-forwarded" in scheduled(local)
+    assert note.read_bytes() == b"new\n"
+
+
+def test_failed_partial_checkout_does_not_claim_local_saves(clones, monkeypatch):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    module = runpy.run_path(HELPER)
+    old = git(local, "rev-parse", "HEAD")
+    note = local / "note.md"
+    pending = local / ".git/robo-cleaner-pending.json"
+
+    def fail(new):
+        note.write_bytes(b"new\n")
+        raise subprocess.CalledProcessError(1, "git merge")
+
+    monkeypatch.setitem(module["run"].__globals__, "fast_forward", fail)
+    module["run"](module["argparse"].Namespace(install=False, scheduled=True))
+    assert pending.exists() and note.read_bytes() == b"new\n"
+    assert b"PAUSED" in scheduled(local)
+    assert pending.exists() and note.read_bytes() == b"new\n"
+    assert git(local, "rev-parse", "HEAD") == old
+    note.write_bytes(b"old\n")
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists()
+    assert b"Fast-forwarded" in scheduled(local)
