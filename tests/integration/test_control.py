@@ -102,7 +102,8 @@ def test_every_joint_has_the_pd_servo_of_the_guide(bins):
         assert list(servo.biasprm[:3]) == [0, -kp, -kv]
         assert list(servo.forcerange) == [-limit, limit] and servo.forcelimited
     assert model.na == 0  # an integral part would need a state for the past errors
-    assert not model.body_gravcomp.any() and not model.jnt_actgravcomp.any()
+    # jnt_actgravcomp only says which force would count it, if there were any.
+    assert not model.body_gravcomp.any()
 
 
 def test_a_waiting_arm_stays_below_its_target(bins):
@@ -553,6 +554,13 @@ def test_script_prints_the_law_and_the_stages_of_the_guide(tmp_path):
     assert table["unfold"] == pytest.approx(
         [seconds, end, end_max, lag, lag_max, limited, steps, bend], rel=0.01
     )
+    # So are the targets of the gripper. Those of the arm go farther in some layouts.
+    same = ("unfold", "close", "hold", "release", "settle")
+    for name, (*_, bend) in printed.items():
+        if name in same:
+            assert table[name][-1] == bend, name
+        else:
+            assert table[name][-1] >= bend > 0, name
 
 
 @needs_camera
@@ -1009,6 +1017,49 @@ def test_script_fails_when_the_judge_does_not_look_once_at_every_step(
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
 
 
+@needs_camera
+def test_script_fails_when_two_stages_have_each_others_names(bins, monkeypatch, capsys):
+    """Both take 200 steps, so their numbers alone do not tell it."""
+    import check_control as check
+
+    trial, other = bins.trial, {"prepare": "approach", "approach": "prepare"}
+
+    def confused(*task, observe, **options):
+        def look(name, model, data):
+            observe(other.get(name, name), model, data)
+
+        return trial(*task, observe=look, **options)
+
+    monkeypatch.setattr(bins, "trial", confused)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check.main() == 1
+    fault = "FAIL seed 1007: a step of prepare was seen as approach"
+    assert capsys.readouterr().out.splitlines()[-1] == fault
+
+
+@needs_camera
+@pytest.mark.parametrize("options", [(), ("--every-step",)])
+def test_script_fails_when_an_episode_has_another_period(
+    bins, monkeypatch, capsys, options
+):
+    """The first line tells the one of the model without an episode."""
+    import check_control as check
+
+    arrange = check.bin_layout.arrange
+
+    def faster(model, layout):
+        arrange(model, layout)
+        model.opt.timestep = 0.0025
+
+    monkeypatch.setattr(check.bin_layout, "arrange", faster)
+    words = ["check_control.py", "--seeds", "1008", "1008", *options]
+    monkeypatch.setattr(sys, "argv", words)
+    assert check.main() == 1
+    first, *_, last = capsys.readouterr().out.splitlines()
+    assert first.endswith("a new torque every 0.005 s")
+    assert last == "FAIL seed 1008 has a new torque every 0.0025 s"
+
+
 def one_more_step(model, data):
     mj.mj_step(model, data)
 
@@ -1052,6 +1103,195 @@ def test_script_fails_for_a_step_whose_torque_it_did_not_compare(
     counts = (steps + 1, 1) if when == "before" else (steps, 0)
     fault = "physics steps: {}, compared torques: {}".format(*counts)
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
+
+
+@needs_camera
+@pytest.mark.parametrize("field", ["xfrc_applied", "qfrc_applied"])
+def test_script_fails_when_a_hand_carries_the_arm(bins, monkeypatch, capsys, field):
+    """The servos still follow their law then, and no part has a compensation."""
+    import check_control
+
+    start = bins.start
+
+    def carried(model):
+        data = start(model)
+        forearm = model.body("lower_arm")
+        weight = -model.opt.gravity[2] * model.body_mass[forearm.id]
+        if field == "xfrc_applied":
+            data.xfrc_applied[forearm.id, 2] = weight
+        else:
+            mj.mj_applyFT(
+                model,
+                data,
+                np.array([0, 0, weight]),
+                np.zeros(3),
+                data.xipos[forearm.id],
+                forearm.id,
+                data.qfrc_applied,
+            )
+        return data
+
+    monkeypatch.setattr(bins, "start", carried)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL seed 1007: A force from outside moves the arm"
+
+
+@needs_camera
+def test_a_force_that_cannot_reach_the_arm_is_no_fault(bins, monkeypatch, capsys):
+    """The table and the foot of the arm do not move, whatever pushes them."""
+    import check_control
+
+    start = bins.start
+
+    def pushed(model):
+        data = start(model)
+        for part in ("world", "base"):
+            data.xfrc_applied[model.body(part).id, 2] = 1
+        return data
+
+    monkeypatch.setattr(bins, "start", pushed)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 0, capsys.readouterr().out
+
+
+@needs_camera
+@pytest.mark.parametrize("carried", [False, True])
+def test_script_fails_when_a_stage_makes_its_steps_in_parts(
+    bins, monkeypatch, capsys, carried
+):
+    """Between the parts a hand could carry the arm, and the clock would not tell."""
+    import bin_motion
+    import check_control
+
+    drive_stage = bin_motion.drive_stage
+
+    def in_parts(model, data):
+        forearm = model.body("lower_arm")
+        mj.mj_step1(model, data)
+        if carried:
+            weight = -model.opt.gravity[2] * model.body_mass[forearm.id]
+            data.xfrc_applied[forearm.id, 2] = weight
+        mj.mj_step2(model, data)
+        data.xfrc_applied[:] = 0
+
+    def drive(*stage, **options):
+        stepping = drive_stage(*stage, **options)
+        while True:
+            with monkeypatch.context() as patch:
+                patch.setattr(mj, "mj_step", in_parts)
+                if next(stepping, "end") == "end":
+                    return
+            yield
+
+    monkeypatch.setattr(bin_motion, "drive_stage", drive)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL seed 1007: A step went past the look for outside forces"
+
+
+def test_script_fails_when_the_planner_knows_another_arm(bins, monkeypatch, capsys):
+    import check_control
+
+    other = mj.MjModel.from_xml_string(
+        """<mujoco><worldbody><body><joint name="one"/><geom size="1"/></body>
+           </worldbody><actuator><position joint="one"/></actuator></mujoco>"""
+    )
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: other)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL 6 actuators, and the planner knows 1"
+    # The path has six angles, however many servos there are.
+    with pytest.raises(bins.MotionError, match=r"^1 actuators, and a target has 6$"):
+        check_control.Servos.of(other)
+
+
+def test_script_fails_when_the_planner_misses_a_joint(bins, monkeypatch, capsys):
+    """Six actuators are not enough. The path means each joint by its name."""
+    import check_control
+
+    xml = "".join(
+        f'<body><joint name="{name}"/><geom size="1"/>'
+        for name in (*check_control.pick_poc.ARM_JOINTS, "jaw")
+    )
+    servos = "".join(
+        f'<position joint="{name}"/>'
+        for name in (*check_control.pick_poc.ARM_JOINTS, "jaw")
+    )
+    other = mj.MjModel.from_xml_string(
+        f"<mujoco><worldbody>{xml}{'</body>' * 6}</worldbody>"
+        f"<actuator>{servos}</actuator></mujoco>"
+    )
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: other)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL the planner has no joint gripper"
+
+
+def test_the_order_of_a_target_is_that_of_the_path(bins, monkeypatch):
+    """Not that of the actuators. Two of them may have changed places everywhere."""
+    import check_control as check
+
+    angles = np.array([0.4, -0.3, 0.5, 0.2, -0.6, 0.1])
+    tip, arm = check.fingertip()(angles), bins.pick.arm_model()
+    assert tuple(check.turned(arm)) == check.PATH
+    arm.actuator_trnid[:2, 0] = arm.actuator_trnid[1::-1, 0]
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: arm)
+    np.testing.assert_allclose(check.fingertip()(angles), tip, atol=1e-12)
+    servos = check.Servos.of(arm)  # the scene has the same arm
+    wrong = "turns another joint than the planner means"
+    assert servos.faults() == [f"shoulder_pan {wrong}", f"shoulder_lift {wrong}"]
+
+
+@pytest.mark.parametrize("where", ["both", "scene", "planner"])
+def test_a_servo_without_a_joint_is_told_and_breaks_nothing(bins, monkeypatch, where):
+    """The jaws could hang on a tendon, in the scene or in the arm of the planner."""
+    import check_control as check
+
+    scene, planner = bins.pick.arm_model(), bins.pick.arm_model()
+    assert scene is not planner
+    for arm, name in ((scene, "scene"), (planner, "planner")):
+        if where in ("both", name):
+            arm.actuator_trntype[5] = mj.mjtTrn.mjTRN_TENDON
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: planner)
+    servos = check.Servos.of(scene)
+    assert "gripper turns another joint than the planner means" in servos.faults()
+    assert servos.table().splitlines()[-1].startswith("gripper ")
+
+
+def test_the_table_has_the_servos_as_they_were_compared(bins):
+    """The runner may change the model behind the last look at it."""
+    import check_control as check
+
+    arm = bins.pick.arm_model()
+    servos = check.Servos.of(arm)
+    table = servos.table()
+    arm.actuator_gainprm[:], arm.actuator_biasprm[:] = 0, 0
+    arm.actuator_forcerange[:], arm.actuator_ctrlrange[:] = 0, 0
+    assert servos.table() == table and "998.22" in table
+
+
+def test_script_adds_up_only_stages_of_the_same_length(bins, monkeypatch, capsys):
+    """30 steps are half of one episode and more than all of another one."""
+    import check_control as check
+
+    def episode(seed, place):
+        stage = check.Stage(0.1, 0, 0, steps=20 * seed, limited=20 * seed, end=place(0))
+        return check.Result(seed, 7, centre_mm=1, tries=[{"hold": stage}])
+
+    monkeypatch.setattr(check, "fingertip", lambda: lambda _: np.zeros(3))
+    monkeypatch.setattr(check, "episode", episode)
+    assert check.check([1, 1]) == 0
+    assert "20/20" in capsys.readouterr().out
+    assert check.check([1, 2]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert not any("/20" in line for line in lines)
+    fault = "the stages do not take as many steps in every episode"
+    assert lines[-1] == f"FAIL {fault}"
 
 
 @needs_camera

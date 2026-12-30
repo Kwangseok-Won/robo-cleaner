@@ -37,6 +37,7 @@ from robo_cleaner.config import load_config
 
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
 CENTRE_MM = 1000 * load_config()["stack_boxes"]["center_max_m"]  # of the judge
+PATH = *pick_poc.ARM_JOINTS, pick_poc.GRIPPER_JOINT  # the angles of a target in order
 LAW_HEAD = """torque = kp * (target - angle) - kv * speed, cut off at both limits
 
                              limits, N m   at rest from, deg
@@ -50,7 +51,7 @@ stage       s   median   max lower   median   max  the limit   rad/s  rad/s2"""
 class Servos:
     """The servos of the compiled model, one entry per joint."""
 
-    names: list  # of the joints, in the order of the path
+    names: tuple  # of the joints, in the order of the path
     called: list  # the actuators whose names the planner does not know
     angles: np.ndarray  # where qpos keeps the angle of the joint
     speeds: np.ndarray  # where qvel and the torques keep it
@@ -69,7 +70,7 @@ class Servos:
 
     @classmethod
     def of(cls, model):
-        kp = model.actuator_gainprm[:, 0]
+        kp = model.actuator_gainprm[:, 0].copy()  # as it is now
         offset, spring, damper = model.actuator_biasprm[:, :3].T
         on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
         joints = np.where(on_joint, model.actuator_trnid[:, 0], 0)
@@ -79,18 +80,24 @@ class Servos:
         least, most = model.jnt_actfrcrange[joints].T
         first, last = model.actuator_ctrlrange.T
         arm = bins.pick.arm_model()
+        for count, who in ((arm.nu, "the planner knows"), (len(PATH), "a target has")):
+            if model.nu != count:
+                raise bins.MotionError(f"{model.nu} actuators, and {who} {count}")
+        known = {arm.joint(joint).name for joint in range(arm.njnt)}
+        if unknown := [name for name in PATH if name not in known]:
+            text = f"the planner has no joint {', '.join(unknown)}"
+            raise bins.MotionError(text)
         planned_first, planned_last = arm.actuator_ctrlrange.T
-        joint_names, planned_names = turned(model), turned(arm)
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
         # Remembering needs a state or a delay. A PD servo has none of them.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
         held = [part for part in range(model.nbody) if model.body_gravcomp[part]]
         return cls(
-            planned_names,
+            PATH,
             [
                 (name, own)
-                for i, name in enumerate(planned_names)
+                for i, name in enumerate(PATH)
                 if (own := model.actuator(i).name) != arm.actuator(i).name
             ],
             model.jnt_qposadr[joints],
@@ -109,8 +116,10 @@ class Servos:
             ),
             crossed=np.array(
                 [
-                    own != meant
-                    for own, meant in zip(joint_names, planned_names, strict=True)
+                    {own, planned} != {meant}
+                    for own, planned, meant in zip(
+                        turned(model), turned(arm), PATH, strict=True
+                    )
                 ]
             ),
             geared=~turns | (model.actuator_gear[:, 0] != 1),
@@ -197,7 +206,7 @@ class Servos:
 
 
 def turned(model):
-    """The joint of every actuator. The path has its angles in this order."""
+    """The joint of every actuator. None where it turns something else."""
     on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
     return [
         model.joint(joint).name if on_joint[i] else None
@@ -233,6 +242,7 @@ class Result:
     fault: str = ""
     centre_mm: float | None = None
     servos: Servos | None = None  # None when the episode ended before its Scene
+    period: float | None = None  # s from one torque to the next in that Scene
     law_error: float = 0.0  # N m
     tries: list = field(default_factory=list)  # the stages of every try
 
@@ -244,10 +254,10 @@ class Result:
 def fingertip():
     """A function from six joint angles to the tip. It uses the arm of the planner."""
     arm = bins.pick.arm_model()
-    data = mj.MjData(arm)
+    data, spots = mj.MjData(arm), [arm.joint(name).qposadr[0] for name in PATH]
 
     def place(angles):
-        data.qpos[:] = angles
+        data.qpos[spots] = angles
         mj.mj_kinematics(arm, data)
         return data.site(pick_poc.TIP).xpos.copy()
 
@@ -267,24 +277,33 @@ def episode(seed, place):
     """One episode with the runner of v1.0, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
     goals = asked(layout)  # by the true positions. None of them means stop
-    servos, step, judging = None, mj.mj_step, False
+    servos, step, judging, watched = None, mj.mj_step, False, 0
 
-    def watched_step(*args, **options):
+    def watched_step(model, data, *more, **options):
         """No step of the runner may escape the watching below."""
+        nonlocal watched
         if not judging:
             raise bins.MotionError("The arm moved while the judge did not watch")
-        step(*args, **options)
+        # A hand that carries the arm shows in no torque of a servo.
+        root = model.body_rootid[model.jnt_bodyid[model.dof_jntid[servos.speeds[0]]]]
+        links = (model.body_rootid == root) & (model.body_weldid != 0)
+        if data.xfrc_applied[links].any() or data.qfrc_applied[servos.speeds].any():
+            raise bins.MotionError("A force from outside moves the arm")
+        step(model, data, *more, **options)
+        watched += 1
 
     def arrange(model):
         nonlocal servos
         bin_layout.arrange(model, layout)
         servos = result.servos = Servos.of(model)
+        result.period = model.opt.timestep
         result.law_error = servos.probe(model)
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
         """The judge of v1.0. It gets everything as before."""
         nonlocal judging
         before = driven = None
+        seen = []  # the names under which the judge looked at the steps of this try
         drive_stage, clock = bin_motion.drive_stage, data.time
 
         def state():
@@ -292,14 +311,17 @@ def episode(seed, place):
 
         def compared(torques):
             """The clock knows every step of the physics, whoever makes it."""
-            nonlocal clock
+            nonlocal clock, watched
             steps = round((data.time - clock) / model.opt.timestep)
-            clock = data.time
+            seen, clock, watched = watched, data.time, 0
             if steps != torques:
                 text = f"physics steps: {steps}, compared torques: {torques}"
                 raise bins.MotionError(text)
+            if steps != seen:  # with mj_step1() and mj_step2(), for example
+                raise bins.MotionError("A step went past the look for outside forces")
 
         def begin(moves):
+            seen.clear()
             result.tries.append(dict(planned(moves, data.ctrl.copy())))
 
         def look_again(attempt):
@@ -324,6 +346,7 @@ def episode(seed, place):
             stage = result.tries[-1].get(name)
             if stage is None:  # on the way back from an empty grasp
                 return
+            seen.append(name)
             stage.steps += 1
             full = (driven == servos.low) | (driven == servos.high)
             stage.limited += bool(full.any())
@@ -351,6 +374,11 @@ def episode(seed, place):
             steps = round(stage.seconds / model.opt.timestep)
             if stage.steps != steps:
                 raise bins.MotionError(f"{stage.steps} of {steps} steps seen at {name}")
+        # Two stages may be equally long. The errors of one would count for the other.
+        due = [name for name, s in result.tries[-1].items() for _ in range(s.steps)]
+        for name, right in zip(seen, due, strict=True):
+            if name != right:
+                raise bins.MotionError(f"a step of {right} was seen as {name}")
         return judged
 
     try:
@@ -416,8 +444,13 @@ def check(seeds):
     # The path is cut into targets with one of them, and the steps with the other.
     periods = sorted({pick_poc.PERIOD, bin_motion.PERIOD})
     period = " and ".join(f"{seconds:g} s" for seconds in periods)
-    print(f"A new target every {period}, a new torque every {model.opt.timestep:g} s")
-    servos = Servos.of(model)
+    torques = model.opt.timestep
+    print(f"A new target every {period}, a new torque every {torques:g} s")
+    try:
+        servos = Servos.of(model)
+    except bins.MotionError as fault:
+        print("FAIL", fault)
+        return 1
     shown = servos.table()
     print(shown, end="\n\n")
     faults, results, place = set(servos.faults()), [], fingertip()
@@ -432,6 +465,8 @@ def check(seeds):
         results.append(result)
         if result.servos is not None:
             faults |= set(result.servos.faults())
+            if result.period != torques:
+                faults.add(f"seed {seed} has a new torque every {result.period:g} s")
             if (own := result.servos.table()) != shown:
                 print(f"\nseed {seed} has other servos: {own}", end="\n\n")
                 shown = own
@@ -443,7 +478,14 @@ def check(seeds):
         print(f"seed {seed}  bin {result.bin or '-'}  {text}", flush=True)
 
     placed = [result for result in results if result.bin and not result.fault]
-    if placed:
+    # The sums below give one number of steps for every stage.
+    lengths = {
+        tuple((name, s.seconds, s.steps) for name, s in result.tries[-1].items())
+        for result in placed
+    }
+    if len(lengths) > 1:
+        faults.add("the stages do not take as many steps in every episode")
+    elif placed:
         report(placed)
     away = max(result.law_error for result in results)
     print(f"The law gives the torque of every joint, to {away:.0e} N m")
