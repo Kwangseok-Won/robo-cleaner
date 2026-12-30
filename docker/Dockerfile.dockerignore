@@ -29,6 +29,7 @@
 !tests/integration/test_bin_safety.py
 !tests/integration/test_bin_observation.py
 !scripts/check_scene.py
+!tests/integration/test_check_scene.py
 !scripts/check_reach.py
 !scripts/check_jaw_clearance.py
 !scripts/pick_poc.py

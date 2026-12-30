@@ -135,26 +135,39 @@ def check_bins(model: mujoco.MjModel) -> list[Result]:
     return results
 
 
-def contact_pairs(
-    model: mujoco.MjModel, data: mujoco.MjData, desk: int
-) -> set[tuple[str, str]]:
-    """Return a set of sorted body-name pairs currently in contact.
+def contact_pairs(data: mujoco.MjData) -> set[tuple[int, int]]:
+    """Return the IDs of the two geoms of every contact there is now."""
+    return {(contact.geom1, contact.geom2) for contact in data.contact[: data.ncon]}
 
-    Label the desk geom separately from the other geoms in the world body.
+
+def block_on_desk(
+    model: mujoco.MjModel, pair: tuple[int, int], desk: int
+) -> str | None:
+    """Name the block of the one kind of contact the scene expects: a block on the desk.
+
+    None for every other contact. The ID of the desk geom decides. A body may be called
+    desk too, and a name would take everything on that body for the desk top.
     """
-    pairs = set()
-    for contact in data.contact[: data.ncon]:
-        names = [
-            "desk" if geom == desk else model.body(model.geom_bodyid[geom]).name
-            for geom in (contact.geom1, contact.geom2)
-        ]
-        pairs.add(tuple(sorted(names)))
-    return pairs
+    if desk not in pair:
+        return None
+    other = next(geom for geom in pair if geom != desk)
+    body = model.body(model.geom_bodyid[other]).name
+    return body if body.startswith("block_") else None
 
 
-def is_block_on_desk(pair: tuple[str, str]) -> bool:
-    """True for the one kind of contact the scene expects: a block on the desk."""
-    return pair[1] == "desk" and pair[0].startswith("block_")
+def pair_names(
+    model: mujoco.MjModel, pair: tuple[int, int], desk: int
+) -> tuple[str, ...]:
+    """Name both sides by their body for the report. Only the desk top is "desk"."""
+    names = []
+    for geom in pair:
+        name = model.body(model.geom_bodyid[geom]).name
+        if geom == desk:
+            name = "desk"
+        elif name == "desk":
+            name = "body desk"
+        names.append(name)
+    return tuple(sorted(names))
 
 
 def check_state(
@@ -181,7 +194,7 @@ def check_state(
     gap_mm = float(gaps.max()) * 1000
     frame_start = data.site(GRIPPER_SITE).xpos.copy()
     drift_mm = frame_mm = 0.0
-    contacts = contact_pairs(model, data, desk)
+    contacts = contact_pairs(data)
     for _ in range(round(SETTLE_S / model.opt.timestep)):
         mujoco.mj_step(model, data)
         # Refresh derived positions and contacts for the just-completed step.
@@ -190,11 +203,15 @@ def check_state(
         drift_mm = max(drift_mm, float(moves.max()) * 1000)
         frame_move = np.linalg.norm(data.site(GRIPPER_SITE).xpos - frame_start)
         frame_mm = max(frame_mm, float(frame_move) * 1000)
-        contacts.update(contact_pairs(model, data, desk))
+        contacts.update(contact_pairs(data))
 
-    pairs = contact_pairs(model, data, desk)
-    resting = {pair[0] for pair in pairs if is_block_on_desk(pair)}
-    other = sorted(pair for pair in contacts if not is_block_on_desk(pair))
+    resting = {block_on_desk(model, pair, desk) for pair in contact_pairs(data)}
+    resting.discard(None)
+    other = {
+        pair_names(model, pair, desk)
+        for pair in contacts
+        if block_on_desk(model, pair, desk) is None
+    }
     lowest = min(float(data.body(block).xpos[2]) for block in blocks)
     frame = "({:.3f}, {:.3f}, {:.3f})".format(*frame_start)
     limit_mm = MAX_DRIFT_M * 1000
@@ -207,7 +224,10 @@ def check_state(
             frame_mm <= limit_mm,
             f"{name}: gripper frame {frame} m moved {frame_mm:.3f} mm",
         ),
-        (not other, f"{name}: contacts other than block on desk: {other or 'none'}"),
+        (
+            not other,
+            f"{name}: contacts other than block on desk: {sorted(other) or 'none'}",
+        ),
         (
             lowest > model.geom_pos[desk, 2] + model.geom_size[desk, 2],
             f"{name}: lowest block centre at z = {lowest:.3f} m",
