@@ -29,6 +29,7 @@
 !tests/integration/test_bin_safety.py
 !tests/integration/test_bin_observation.py
 !scripts/check_scene.py
+!tests/integration/test_check_scene.py
 !scripts/check_reach.py
 !scripts/check_jaw_clearance.py
 !scripts/pick_poc.py
@@ -71,6 +72,7 @@
 !scenes/pick_place.xml
 !tests/integration/test_pick_place.py
 !scripts/check_camera.py
+!tests/integration/test_check_camera.py
 !scripts/draw_photos.py
 !scripts/render_scene.py
 !scenes/desk_v0.xml
@@ -81,6 +83,7 @@
 !docker/check.sh
 !docker/judge_episode.py
 !docker/check_judge.py
+!tests/integration/test_judge_service.py
 !docker/demo/bin8.mcap
 !docker/demo/recheck.mcap
 !docker/demo/bin8.rviz

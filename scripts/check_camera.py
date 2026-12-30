@@ -354,7 +354,7 @@ class Result:
     # A block that the edge of the photo cuts off is left out.
     gaps: dict = field(default_factory=dict)
     tuned: set = field(default_factory=set)  # blocks found only with own_limits
-    wrong: int = 0  # other things that look like a block
+    wrong: int = 0  # other things taken for a block, with either limits
 
     def cell(self, name) -> str:
         gap = self.gaps.get(name)
@@ -389,21 +389,43 @@ def check_photo(photo, lens) -> Result | None:
     usual = find_outlines(picture, camera, free)
     tuned = find_outlines(picture, camera, free, own_limits(colors))
     for name, place in places.items():
-        for outlines in (usual, tuned):
-            fits = [fit_box([outline], SIZES[name]) for outline in outlines[name]]
-            boxes = [box for box, _, confidence in fits if confidence >= SURE]
-            gaps = [np.linalg.norm(box[:2] - place[:2]) for box in boxes]
-            if min(gaps, default=NEAR) < NEAR:
-                break
+        # The robot would believe its usual limits, so all that they show stays.
+        boxes = sure_boxes(usual[name], name)
+        seen = list(boxes)  # what either look takes for this block, every thing once
+        if min(distances(place, boxes), default=NEAR) > MAX_ERROR:
+            # The nearest may be another thing, while the block itself is missed.
+            more = sure_boxes(tuned[name], name)
+            seen += [box for box in more if not is_among(box, boxes, name)]
+        gaps = distances(place, seen)
         found = min(gaps, default=NEAR) < NEAR
         result.gaps[name] = 1000 * min(gaps) if found else np.nan
-        result.wrong += len(boxes) - found
-        if found and outlines is tuned:
+        result.wrong += len(seen) - found
+        if found and np.argmin(gaps) >= len(boxes):
             result.tuned.add(name)
         outline_box(result.picture, camera, place, (255, 0, 160))
-        for box in boxes:
+        for box in seen:
             outline_box(result.picture, camera, box, (0, 0, 0))
     return result
+
+
+def sure_boxes(outlines, name) -> list:
+    """The boxes that the robot would be sure of, one for each outline that fits."""
+    fits = [fit_box([outline], SIZES[name]) for outline in outlines]
+    return [box for box, _, confidence in fits if confidence >= SURE]
+
+
+def distances(box, others) -> list:
+    """How far the middle of a box is from those of the others, metres."""
+    return [np.linalg.norm(np.subtract(box[:2], other[:2])) for other in others]
+
+
+def is_among(box, others, name) -> bool:
+    """Whether the other boxes hold the same thing, seen with other colour limits.
+
+    Two blocks stand at least their shorter side apart. Other limits move one block by
+    less than 1 mm in the photos of draw_photos.py. Half of that side parts the two.
+    """
+    return min(distances(box, others), default=np.inf) < min(SIZES[name][:2]) / 2
 
 
 def in_window(lens, camera, box) -> bool:

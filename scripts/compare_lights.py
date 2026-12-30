@@ -122,7 +122,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--layouts", type=int, default=3, help="random layouts to try")
     parser.add_argument("--first", type=int, default=0, help="seed of the first layout")
-    args, arm, table = parser.parse_args(), arm_model(), defaultdict(list)
+    args = parser.parse_args()
+    if args.layouts < 1:
+        parser.error("--layouts must be at least 1")
+    arm, table = arm_model(), defaultdict(list)
     for seed in range(args.first, args.first + args.layouts):
         one_layout(seed, arm, table)
     report(table)
