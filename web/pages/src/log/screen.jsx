@@ -18,8 +18,9 @@ const roomFor = (lines) => lines.reduce((sum, { length }) => sum + 1 + Math.ceil
 
 export default function Screen({ id, lines, follow, find, onFound }) {
   const place = useRef(null), terminal = useRef(null), written = useRef(0), room = useRef(0);
-  const fit = useRef(null), running = useRef(follow);
+  const fit = useRef(null), running = useRef(follow), shown = useRef(id);
   running.current = follow;
+  shown.current = id;
   useEffect(() => {
     const term = terminal.current = new Terminal({
       disableStdin: true, minimumContrastRatio: 4.5,
@@ -93,8 +94,10 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     });
     // Behind the text that is still on its way. Otherwise it would go on in the old one, and end at the last match.
     // With the lines of an event it goes there, wherever the match before was and even if the text stands there in another way.
+    // Those lines are only on the screen where somebody asked for them. By now it may show another record.
     const early = find.current;
-    find.current = (text, back, typing, lines) => term.write("", () => {
+    find.current = (text, back, typing, lines, on) => term.write("", () => {
+      if (lines && on !== shown.current) return;
       const [first, end] = lines?.map(rowOf) ?? [];
       if (lines) term.select(0, first, 1);
       if (!text) { search.clearDecorations(); onFound(""); return; }
@@ -107,7 +110,7 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       }
       if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
     });
-    if (early && (early.only ?? id) === id) setTimeout(() => find.current(...early.what)); // the next effect writes the lines first
+    if (early) setTimeout(() => find.current(...early)); // the next effect writes the lines first
     const observer = new ResizeObserver(() => fit.current());
     observer.observe(place.current);
     return () => { observer.disconnect(); term.dispose(); };

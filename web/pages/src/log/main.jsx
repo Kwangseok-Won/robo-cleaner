@@ -156,14 +156,14 @@ function Log() {
     return () => clearTimeout(timer);
   }, [replay, events]);
   const screen = [source, state.run, one?.id, raw, narrow, count].join();
-  // What is asked before the terminal has loaded waits for it. The lines of an event are only on this screen.
-  const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = { what, only: what[3] && screen }; };
+  // What is asked before the terminal has loaded waits for it.
+  const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = what; };
   // The line of an event. A replay may not have come to it, so it ends first.
   const show = (event) => {
     const { lines, words } = spotOf(events, event, raw, narrow);
     setReplay((now) => ({ ...now, shown: Infinity }));
     setSought(words);
-    setTimeout(() => seek(words, false, true, lines));
+    setTimeout(() => seek(words, false, true, lines, screen));
   };
   return (
     <>

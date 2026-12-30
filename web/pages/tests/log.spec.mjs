@@ -936,8 +936,20 @@ test("what somebody asks before the terminal has loaded is done when it has", as
 for (const [name, device] of [["a window", { viewport: { width: 1280, height: 860 } }], ["a phone", phone]]) test(`in ${name} nobody is led to a line of another record`, async ({ browser }) => {
   const context = await browser.newContext(device), page = await context.newPage(), problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  // The record is chosen after the button was pressed, and only then the terminal comes.
-  for (const [ask, found] of [
+  // In a busy browser what is due at once comes late.
+  await page.addInitScript(() => {
+    const own = window.setTimeout, late = [];
+    window.setTimeout = (act, wait, ...more) => {
+      if (wait || !window.busy) return own(act, wait, ...more);
+      late.push(() => act(...more));
+      return 0;
+    };
+    window.goOn = () => { window.busy = false; for (const act of late.splice(0)) act(); };
+  });
+  const busy = (now) => page.evaluate((now) => { window.busy = now; }, now);
+  // The record is chosen after the button was pressed. Until then the terminal has not come, or the page has not
+  // passed the question on, or the terminal has not begun with it.
+  for (const late of ["terminal", "question", "answer"]) for (const [ask, found] of [
     [() => page.getByRole("button", { name: "그 줄 보기" }).click(), ""],
     [() => page.getByRole("searchbox").fill("촬영"), /^\d곳 가운데 1번째$/], // a word can be found in any record
   ]) {
@@ -948,15 +960,23 @@ for (const [name, device] of [["a window", { viewport: { width: 1280, height: 86
     });
     await page.goto("about:blank");
     await page.goto("/log.html#bin8/120e231c");
+    await expect.poll(() => typeof load).toBe("function");
+    await busy(late === "question");
     await ask();
+    await busy(late === "answer");
+    if (late === "answer") {
+      load();
+      await expect(page.locator(".xterm-rows")).toBeAttached();
+    }
     await record(page).selectOption("recheck");
     await expect(said(page)).toContainText("사건 6건");
-    await expect.poll(() => typeof load).toBe("function");
-    load();
+    if (late === "answer") await page.evaluate(() => window.goOn());
+    else load();
     await expect.poll(async () => (await words(page)).length).toBeGreaterThan(5);
+    await page.evaluate(() => { window.goOn(); return new Promise((done) => setTimeout(done, 100)); });
     await drawn(page);
-    await expect(page.getByRole("search").getByRole("status")).toHaveText(found);
-    if (!found) expect(await marked(page)).toBeFalsy();
+    await expect(page.getByRole("search").getByRole("status"), late).toHaveText(found);
+    if (!found) expect(await marked(page), late).toBeFalsy();
     await page.unroute("**/screen-*.js");
   }
   expect(problems).toEqual([]);
