@@ -26,8 +26,8 @@ STAGES = [
 ]
 SETTLE = ["lower", "release", "retreat", "settle"]
 LOST = "Lost grip at carry"
-# Expected client observations, results at the logger after each call, and
-# independent physical outcomes.
+# Expected client observations, results published and at the logger after each call,
+# and independent physical outcomes.
 CASES = {
     "success": (["processed"], [1], "success", ""),
     "failure": (["processed"], [1], "failure", LOST),
@@ -69,6 +69,7 @@ def verify_calls(calls, responses, received, outcome):
         expect("server acknowledgement", call["accepted"], accepted)
         expect("cached decision", call["cached"], call["response"] == "cached")
         expect("publication", call["published"], accepted)
+        expect("publications for ID", call["publications"], total)
         expect("logger deliveries", call["received"], total)
         expect("CSV rows for ID", call["rows"], int(total > 0))
         expect("subscriber outcome", call["outcome"], outcome if total else None)

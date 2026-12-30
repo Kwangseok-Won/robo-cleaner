@@ -226,12 +226,14 @@ class Trial:
 
 
 def told(receipt):
-    """What the server did with this request, and what the logger has by then."""
-    names = ("response", "accepted", "published", "cached", "received", "rows")
-    return tuple(receipt[name] for name in names)
+    """What the server did with this request. Then the results of the episode so far:
+    how many the server published, how many the logger has, and how many are rows."""
+    request = ("response", "accepted", "published", "cached")
+    episode = ("publications", "received", "rows")
+    return tuple(receipt[name] for name in request + episode)
 
 
-NOTHING = "timeout", False, False, False, 0, 0
+NOTHING = "timeout", False, False, False, 0, 0, 0
 
 
 def test_a_timeout_goes_back_before_any_callback(ros, session):
@@ -252,27 +254,48 @@ def test_a_late_answer_is_not_the_answer_to_the_resend(ros, session):
     session.executor.add_node(judge)  # both requests are in its queue now
     second, reply = session.call(request, False)
     assert reply["response"] == "cached" and reply["result"]["outcome"] == "success"
-    assert told(second) == ("cached", True, True, True, 2, 1)
+    assert told(second) == ("cached", True, True, True, 2, 2, 1)
     assert second["request_sha256"] == first["request_sha256"]
 
 
-def test_a_late_callback_does_not_belong_to_the_resend(ros, session):
-    """The server comes to the first request in the second wait, then stops again."""
+@pytest.mark.parametrize("first", ["late", "lost"])
+def test_one_callback_for_two_requests_does_not_say_whose_it_is(
+    ros, session, monkeypatch, first
+):
+    """The server decides once, in the second wait, and the resend gets no answer.
+
+    It comes to the late first request then and stops again. Or the first request never
+    arrived, and the answer to the resend is lost. Both look the same from here.
+    """
     request, judge = finish(session, "a"), session.nodes[1]
     session.executor.remove_node(judge)
-    session.call(request, False)
-    node, handle = ros.services["/judge_episode"]
+    assert told(session.call(request, False)[0]) == NOTHING
+    if first == "late":
+        node, handle = ros.services["/judge_episode"]
 
-    def once(*args):
-        session.executor.remove_node(judge)
-        return handle(*args)
+        def once(*args):
+            session.executor.remove_node(judge)
+            return handle(*args)
 
-    ros.services["/judge_episode"] = node, once
+        ros.services["/judge_episode"] = node, once
+    else:
+        ros.jobs.clear()
+        monkeypatch.setattr(session.client, "take", lambda *args: None)
     session.executor.add_node(judge)
     receipt, reply = session.call(request, False)
     assert reply == {"response": "timeout"}
-    # The decision for the first request is there. This one still has no callback.
-    assert told(receipt) == ("timeout", False, False, False, 1, 1)
+    assert told(receipt) == ("timeout", None, None, None, 1, 1, 1)
+
+
+def test_a_callback_before_the_resend_is_not_for_it(ros, session, monkeypatch):
+    """The answer to the first request is lost. Then the server stops."""
+    request = finish(session, "a")
+    monkeypatch.setattr(session.client, "take", lambda *args: None)
+    receipt, _ = session.call(request, False)
+    assert told(receipt) == ("timeout", True, True, False, 1, 1, 1)
+    session.executor.remove_node(session.nodes[1])
+    receipt, _ = session.call(request, False)
+    assert told(receipt) == ("timeout", False, False, False, 1, 1, 1)
 
 
 def test_late_answers_of_an_episode_do_not_count_for_the_next(ros, session):
@@ -283,7 +306,7 @@ def test_late_answers_of_an_episode_do_not_count_for_the_next(ros, session):
         assert session.call(old, False)[1] == {"response": "timeout"}
     session.executor.add_node(judge)
     receipt, reply = session.call(finish(session, "new"), False)
-    assert told(receipt) == ("processed", True, True, False, 1, 1)
+    assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
     assert reply["result"]["episode_id"] == receipt["episode_id"] == "new"
 
 
@@ -294,7 +317,7 @@ def test_a_resend_counts_when_the_first_request_never_arrived(ros, session):
     ros.jobs.clear()
     session.executor.add_node(session.nodes[1])
     receipt, reply = session.call(request, False)
-    assert told(receipt) == ("processed", True, True, False, 1, 1)
+    assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
     assert reply["accepted"] and reply["result"]["outcome"] == "success"
 
 
@@ -308,6 +331,17 @@ def test_a_request_that_the_server_takes_twice_is_an_error(ros, session):
     ros.services["/judge_episode"] = node, twice
     with pytest.raises(RuntimeError, match="callback"):
         session.call(request, False)
+
+
+def test_an_answer_that_this_server_did_not_give_is_an_error(ros, session):
+    node, _ = ros.services["/judge_episode"]
+
+    def other(request, reply):
+        return Message(success=False, message="refused")
+
+    ros.services["/judge_episode"] = node, other
+    with pytest.raises(RuntimeError):
+        session.call(finish(session, "a"), False)
 
 
 def test_a_decision_with_late_answers_still_reaches_the_logger(
@@ -326,8 +360,8 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
     monkeypatch.setattr(module.subprocess, "Popen", trial)
     # Both timeouts go back first, before the logger has the decision.
     assert [told(receipt) for receipt in session.run("success")] == [
-        ("timeout", True, True, False, 0, 0),
-        ("timeout", True, True, True, 0, 0),
+        ("timeout", True, True, False, 1, 0, 0),
+        ("timeout", True, True, True, 2, 0, 0),
     ]
     assert len(session.deliveries) == 2 and module.row_count("a") == 1
 
@@ -342,9 +376,9 @@ def test_i04_the_trial_resends_once_and_records_the_failure(ros):
     cases = report["cases"].items()
     assert {name: [told(r) for r in case["receipts"]] for name, case in cases} == {
         "lost": [
-            ("timeout", True, True, False, 1, 1),
-            ("cached", True, True, True, 2, 1),
+            ("timeout", True, True, False, 1, 1, 1),
+            ("cached", True, True, True, 2, 2, 1),
         ],
-        "late": [NOTHING, ("cached", True, True, True, 2, 1)],
+        "late": [NOTHING, ("cached", True, True, True, 2, 2, 1)],
         "silent": [NOTHING, NOTHING],
     }

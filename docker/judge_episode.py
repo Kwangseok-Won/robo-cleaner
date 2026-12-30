@@ -212,8 +212,10 @@ class Session:
 
         Only the injected loss of a reply needs its callback in time. Any other can come
         after the timeout, during a later call. Another episode has other bytes, but a
-        resend has the same. The service is reliable and handles the requests of its one
-        client in order, so callback n of these bytes is for send n.
+        resend has the same. The service handles the requests of its one client in the
+        order sent, so with a callback for every send the last one is for this send.
+        With fewer, the missing one is late or its request was lost. The receipt then
+        says None for what the server did with this send.
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
@@ -226,6 +228,7 @@ class Session:
         def delivered():
             return [r for r in self.deliveries if r["episode_id"] == key]
 
+        before = len(handled())
         future = self.client.call_async(request)
         if lose_reply:
             # Spin just the server callback first. Discard its pending reply
@@ -249,15 +252,21 @@ class Session:
         callbacks = Counter(entry[0] for entry in self.judge.requests)
         if not callbacks <= Counter(self.sent):
             raise RuntimeError("A ROS service callback without its own request")
-        # Without a callback the server has neither accepted nor published anything.
-        _, accepted, message, published = own[0] if own else (wire, False, "", False)
+        # A late callback for the first request has published the decision as well.
+        publications = sum(entry[3] for entry in handled())
+        if own:
+            _, accepted, message, published = own[0]
+            cached = message == "cached"
+        else:
+            # A callback during this call can be for this send or for an earlier one.
+            unknown = len(handled()) > before
+            accepted = published = cached = None if unknown else False
+            message = ""
         if response != "timeout":
             if future.result().success != accepted or response != message:
                 raise RuntimeError("Service response mismatch")
-            # A late callback for the first request has published the decision as well.
-            total = sum(entry[3] for entry in handled())
             self.wait(
-                lambda: len(delivered()) >= total,
+                lambda: len(delivered()) >= publications,
                 timeout,
                 "No result at the ROS logger",
             )
@@ -269,7 +278,9 @@ class Session:
             "response": response,
             "accepted": accepted,
             "published": published,
-            "cached": message == "cached",
+            "cached": cached,
+            # The rest is about the whole episode so far.
+            "publications": publications,
             "received": len(deliveries),
             "rows": row_count(key),
             "outcome": result["outcome"] if result else None,
