@@ -9,11 +9,11 @@ import { first, isClosed, missing, versionOf, versions } from "./versions.js";
 const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine) and (any-hover: hover)");
 const Diff = lazy(() => import("./diff.jsx"));
 
-// The address keeps the choice: #0ff44ad/now. What it asks for may not be here.
+// The address keeps the choice: #0ff44ad/now. What it asks for may not be here, or it does not name two of them.
 function fromAddress() {
-  const ids = location.hash.slice(1).split("/").filter(Boolean), [before, after] = ids.map(versionOf);
-  if (before && after) return { before, after, lost: [] };
-  return { before: first[0], after: first[1], lost: ids.filter((id) => !versionOf(id)) };
+  const asked = location.hash.slice(1), ids = asked.split("/"), [before, after] = ids.map(versionOf);
+  if (ids.length === 2 && before && after) return { before, after, lost: null };
+  return { before: first[0], after: first[1], lost: asked ? ids.filter((id) => id && !versionOf(id)) : null };
 }
 
 // Lines that only this side has. The end is 0 where it has none, and the row behind the last end of a line is no line.
@@ -26,15 +26,25 @@ function only(changes, side, text) {
 }
 // What is not in the lines that Monaco compares: a mark in front of the first one (BOM), and the characters behind each.
 const ENDS = { "\r\n": "CRLF", "\n": "LF", "\r": "CR" };
-function beside(before, after, lines) {
+// Whether equal lines have different ones. The changes tell which lines are equal, and the last line may have none.
+function endsDiffer([before, after], changes) {
+  let i = 0, j = 0; // the lines so far
+  for (const change of [...changes, null]) {
+    // Where a side has no line, the end is 0 and the start is the line in front.
+    const [start, end] = change ? [change.originalStartLineNumber, change.originalEndLineNumber] : [before.length];
+    for (const stop = end ? start - 1 : start; i < stop; i++, j++) if (before[i] && after[j] && before[i] !== after[j]) return true;
+    if (change) [i, j] = [end || start, change.modifiedEndLineNumber || change.modifiedStartLineNumber];
+  }
+  return false;
+}
+function beside(before, after, changes) {
   const marks = [before, after].map((text) => text.startsWith("\ufeff")), closed = [before, after].map(isClosed);
   const ends = [before, after].map((text) => text.match(/\r\n?|\n/g) ?? []);
   const kinds = ends.map((all) => [...new Set(all)].map((end) => ENDS[end]).sort().join("와 "));
   return [
     marks[0] !== marks[1] && `파일 맨 앞의 BOM은 ${marks[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
     kinds[0] && kinds[1] && kinds[0] !== kinds[1] && `줄바꿈 문자는 앞 설정이 ${kinds[0]}, 뒤 설정이 ${kinds[1]}입니다.`,
-    // Where the lines are equal, their ends can be compared one by one.
-    !lines && kinds[0] === kinds[1] && ends[0].some((end, i) => ends[1][i] && end !== ends[1][i]) && "줄바꿈 문자가 서로 다른 줄이 있습니다.",
+    kinds[0] === kinds[1] && endsDiffer(ends, changes) && "줄바꿈 문자가 서로 다른 줄이 있습니다.",
     before && after && closed[0] !== closed[1] && `파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
   ];
 }
@@ -44,7 +54,7 @@ function say(changes, before, after) {
   const lines = changes.length
     ? `달라진 곳은 ${changes.length}곳입니다. 앞 설정에만 있는 줄은 ${only(changes, "original", before)}개, 뒤 설정에만 있는 줄은 ${only(changes, "modified", after)}개입니다.`
     : "줄의 내용은 같습니다.";
-  return [lines, ...beside(before, after, changes.length)].filter(Boolean).join(" ");
+  return [lines, ...beside(before, after, changes)].filter(Boolean).join(" ");
 }
 
 const Choice = ({ id, name, value, onChange }) => (
@@ -58,7 +68,7 @@ const Choice = ({ id, name, value, onChange }) => (
 
 function Compare() {
   const [{ before, after, lost }, setPair] = useState(fromAddress);
-  const choose = (pair) => setPair({ before, after, lost: [], ...pair });
+  const choose = (pair) => setPair({ before, after, lost: null, ...pair });
   const [found, setFound] = useState({});
   // What the editor found in the pair before says nothing about this one.
   const changes = found.before === before.text && found.after === after.text ? found.changes : null;
@@ -66,7 +76,7 @@ function Compare() {
   const go = useRef(null);
   const signed = [...new Set([before, after].flatMap((one) => [...one.signed]))];
   // An address that cannot be followed stays, for a clone that has more.
-  useEffect(() => { if (!lost.length) history.replaceState(null, "", `#${before.id}/${after.id}`); }, [before, after, lost]);
+  useEffect(() => { if (!lost) history.replaceState(null, "", `#${before.id}/${after.id}`); }, [before, after, lost]);
   useEffect(() => {
     const follow = () => setPair(fromAddress());
     addEventListener("hashchange", follow);
@@ -79,8 +89,11 @@ function Compare() {
         <button type="button" onClick={() => choose({ before: after, after: before })}>서로 바꾸기</button>
         <Choice id="after" name="뒤 설정" value={after} onChange={(next) => choose({ after: next })} />
       </div>
-      {lost.length > 0 && (
-        <p className="note" role="alert">주소에 적힌 설정 <code>{lost.join(", ")}</code>는 여기에 없습니다. 대신 처음의 두 설정을 보여 줍니다.</p>
+      {lost && (
+        <p className="note" role="alert">
+          {lost.length ? <>주소에 적힌 설정 <code>{lost.join(", ")}</code>는 여기에 없습니다.</> : "주소에는 비교할 설정 두 개를 적어야 합니다."}{" "}
+          대신 처음의 두 설정을 보여 줍니다.
+        </p>
       )}
       <div className="tools">
         <p role="status">{say(changes, before.text, after.text)}</p>

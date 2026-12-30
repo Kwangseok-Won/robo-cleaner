@@ -198,6 +198,14 @@ test("the two can change places, and a link opens the same pair", async ({ setti
     await expect(lost).toContainText(`설정 ${wrong}는 여기에 없습니다.`);
     expect(new URL(settings.url()).hash).toBe(`#${wrong}/now`);
   }
+  // An address that does not name two of them is no choice either.
+  for (const wrong of ["now/", "/now", "now", "0ff44ad/now/75519c0", "/"]) {
+    await open(settings, wrong);
+    await expect(settings.locator("p[role=alert]")).toHaveText("주소에는 비교할 설정 두 개를 적어야 합니다. 대신 처음의 두 설정을 보여 줍니다.");
+    await expect(choice(settings, "앞 설정")).toHaveValue("0ff44ad");
+    await expect(choice(settings, "뒤 설정")).toHaveValue("75519c0");
+    expect(new URL(settings.url()).hash).toBe(`#${wrong}`);
+  }
   // When it is here as well, both have longer names, and what they share is the name of none.
   await change(settings, { ids: { "9e3e8f7": near.padEnd(40, "0") } });
   await open(settings, `${near}/${whole}`);
@@ -252,6 +260,16 @@ test("what the editor leaves out of its lines is told as well", async ({ setting
   await present("", counted({ places: 1, before: [1], after: [] }), { "75519c0": "a = 1" });
   // Beside other lines.
   await present(mark(text("now")), `${counted(difference("75519c0", "now"))} 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.`);
+  const one = (before, after) => counted({ places: 1, before: Array(before), after: Array(after) }), other = " 줄바꿈 문자가 서로 다른 줄이 있습니다.";
+  await present("a\nb\r\nc = 2\n", one(1, 1) + other, { "75519c0": "a\r\nb\nc = 1\n" });
+  await present("c = 2\na\nb\r\n", one(1, 1) + other, { "75519c0": "c = 1\na\r\nb\n" });
+  await present("a\nx = 1\r\nb\n", one(0, 1) + other, { "75519c0": "a\r\nb\n" });
+  // The lines that belong together have the same ends here, although others stand at their place.
+  await present("a\r\nx = 1\nb\nc\n", one(0, 1), { "75519c0": "a\r\nb\nc\n" });
+  await present("a\r\nb\nc\n", one(1, 0), { "75519c0": "a\r\nx = 1\nb\nc\n" });
+  await present("x = 1\na\r\nb\n", one(0, 1), { "75519c0": "a\r\nb\n" });
+  await present("a\r\nb\n", one(1, 0), { "75519c0": "x = 1\na\r\nb\n" });
+  await present("a\nb\nc\n", `${one(0, 1)} 파일 끝의 줄바꿈은 뒤 설정에만 있습니다.`, { "75519c0": "a\nb" });
 });
 
 test("equal lines are folded, and all of them can be seen", async ({ settings }) => {

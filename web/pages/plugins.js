@@ -74,14 +74,17 @@ export function readSettings(root, building) {
   for (const code of commits(root)) {
     const commit = code.replace(/\+$/, ""); // the sign tells that something was not committed
     if (!/^[0-9a-f]{7,40}$/.test(commit)) continue; // Git would take it for something else
-    const text = show(commit);
+    // With all signs, to tell it from others. A file or a folder in Git may begin alike.
+    const id = git("rev-parse", "--verify", "--quiet", `${commit}^{commit}`)?.trim();
+    if (!id) continue; // not in this clone
+    const text = show(id);
     if (text === undefined) {
-      if (git("ls-tree", "--name-only", commit, "--", FILE) === "") throw new Error(`${commit} has no ${FILE}`); // in no clone
+      if (git("ls-tree", "--name-only", id, "--", FILE) === "") throw new Error(`${commit} has no ${FILE}`); // in no clone
       continue;
     }
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
-    ids[code] = git("rev-parse", commit).trim(); // with all signs, to tell it from others
+    ids[code] = id;
   }
   // Pages for others must not have what is not committed, so without Git they have nothing.
   // The server for development shows the file itself.

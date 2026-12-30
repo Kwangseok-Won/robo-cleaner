@@ -26,7 +26,8 @@ const test = base.extend({
     write("docs/demo/day12/one.csv", `seed,code\n100,${first}\n101,${first}\n`);
     write("docs/demo/day13/two.csv", `seed,code\n100,${second}+\n`);
     write("docs/demo/day14/old.csv", "seed,code\n100,0000000\n");
-    write("docs/demo/day14/odd.csv", "seed,code\n100,HEAD:config\n"); // for Git a folder without the settings
+    write("docs/demo/day14/word.csv", "seed,code\n100,HEAD\n"); // Git knows this one
+    write("docs/demo/day14/folder.csv", "seed,code\n100,HEAD:config\n"); // and this one, which has no settings
     await use({ folder, first, second, git, root: pathToFileURL(`${folder}/`) });
     rmSync(folder, { recursive: true });
   },
@@ -44,6 +45,16 @@ test("a clone with only the newest commit says that it is not whole", ({ reposit
   execFileSync("git", ["clone", "-q", "--depth", "1", root.href, clone]);
   cpSync(join(folder, "docs"), join(clone, "docs"), { recursive: true }); // the tables name the commits
   expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, ids: { [`${second}+`]: git("rev-parse", second) }, now: "a = 2\n", history: "shallow clone" });
+});
+
+test("something else in Git that begins like a commit does not stop the build", ({ repository: { folder, git, root } }) => {
+  const put = (type, text) => execFileSync("git", ["hash-object", "-w", "-t", type, "--stdin"], { cwd: folder, input: text, encoding: "utf8" }).trim();
+  const who = "test <test@example.invalid> 0 +0000";
+  const commit = put("commit", `tree ${git("rev-parse", "HEAD~:")}\nauthor ${who}\ncommitter ${who}\n\n7845\n`), code = commit.slice(0, 7);
+  expect(put("blob", "3274\n").slice(0, 7)).toBe(code);
+  writeFileSync(join(folder, "docs/demo/day14/twin.csv"), `seed,code\n100,${code}\n`);
+  const { at, ids, texts } = readSettings(root, true);
+  expect([ids[code], texts[at[code]]]).toEqual([commit, "a = 1\n"]);
 });
 
 test("the server for development watches the settings file", () => {
