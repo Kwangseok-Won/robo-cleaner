@@ -26,8 +26,8 @@ STAGES = [
 ]
 SETTLE = ["lower", "release", "retreat", "settle"]
 LOST = "Lost grip at carry"
-# Expected client observations, results published and at the logger after each call,
-# and independent physical outcomes.
+# Expected client observations, results that the server published by the end of each
+# call, and independent physical outcomes.
 CASES = {
     "success": (["processed"], [1], "success", ""),
     "failure": (["processed"], [1], "failure", LOST),
@@ -54,7 +54,7 @@ def read_rows():
         return list(csv.DictReader(stream, strict=True))
 
 
-def verify_calls(calls, responses, received, outcome):
+def verify_calls(calls, responses, results, outcome):
     expect("responses", [c["response"] for c in calls], responses)
     first = calls[0]
     if not first["episode_id"] or not re.fullmatch(
@@ -62,7 +62,7 @@ def verify_calls(calls, responses, received, outcome):
     ):
         raise ValueError("Missing episode ID or serialized request digest")
     before = 0
-    for call, total in zip(calls, received, strict=True):
+    for call, total in zip(calls, results, strict=True):
         for key in ("episode_id", "request_sha256"):
             expect(key, call[key], first[key])
         accepted = total > before
@@ -70,9 +70,13 @@ def verify_calls(calls, responses, received, outcome):
         expect("cached decision", call["cached"], call["response"] == "cached")
         expect("publication", call["published"], accepted)
         expect("publications for ID", call["publications"], total)
-        expect("logger deliveries", call["received"], total)
-        expect("CSV rows for ID", call["rows"], int(total > 0))
-        expect("subscriber outcome", call["outcome"], outcome if total else None)
+        # A timeout goes back at once. The logger can get these results later.
+        fewest = 0 if call["response"] == "timeout" else total
+        received = call["received"]
+        if not fewest <= received <= total:
+            raise ValueError(f"logger deliveries: {received}, not {fewest} to {total}")
+        expect("CSV rows for ID", call["rows"], int(received > 0))
+        expect("subscriber outcome", call["outcome"], outcome if received else None)
         before = total
     return first["episode_id"]
 
@@ -116,10 +120,10 @@ def run_group(names):
     cases = {}
     with Session() as session:
         for name in names:
-            responses, received, outcome, reason = CASES[name]
+            responses, results, outcome, reason = CASES[name]
             prefix = EVENTS.read_bytes() if EVENTS.exists() else b""
             calls = session.run(name)
-            episode = verify_calls(calls, responses, received, outcome)
+            episode = verify_calls(calls, responses, results, outcome)
             content = EVENTS.read_bytes()
             if not content.startswith(prefix):
                 raise ValueError("Earlier events were overwritten")

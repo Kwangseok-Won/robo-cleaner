@@ -375,6 +375,29 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
     assert len(session.deliveries) == 2 and module.row_count("a") == 1
 
 
+def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):
+    """The answer is lost. The logger gets the first result in the second wait."""
+    check, sink = import_module("check_judge"), session.nodes[2]
+    responses, results, *_ = check.CASES["lost"]
+    request = finish(session, "a")
+    session.executor.remove_node(sink)
+    first, _ = session.call(request, True)
+    session.executor.add_node(sink)
+    second, _ = session.call(request, False)
+    assert told(first) == ("timeout", True, True, False, 1, 0, 0)
+    assert told(second) == ("cached", True, True, True, 2, 2, 1)
+    check.verify_calls([first, second], responses, results, "success")
+    for calls in (
+        [first | {"publications": 0}, second],
+        [first | {"received": 2, "rows": 1, "outcome": "success"}, second],
+        [first | {"rows": 1}, second],
+        [first | {"outcome": "success"}, second],
+        [first, second | {"received": 1}],
+    ):
+        with pytest.raises(ValueError):
+            check.verify_calls(calls, responses, results, "success")
+
+
 @pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
