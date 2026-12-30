@@ -39,6 +39,16 @@ def law():
     return float(kp), float(kv), float(limit)
 
 
+def number(words):
+    """The only number of the guide between these words, as it is written there.
+
+    A search for the number alone would also find it at the end of a longer one.
+    """
+    before, after = words.split("_")
+    (found,) = re.findall(rf"{re.escape(before)}([\d.,]*\d){re.escape(after)}", GUIDE)
+    return found
+
+
 def rates():
     """Seconds between two targets and between two torques, from the diagram."""
     target, servo, guard = re.findall(r"<br/>([\d.]+)초마다", GUIDE)
@@ -104,7 +114,7 @@ def test_a_waiting_arm_stays_below_its_target(bins):
     # docs/drive.md: the shoulder needs 0.3552 N m there.
     kp, _, _ = law()
     assert gaps == pytest.approx([np.rad2deg(0.3552 / kp)] * 2, abs=0.0005)
-    assert f"{gaps[1]:.3f}°" in GUIDE
+    assert number("내야 하는데, _°만 벌어지면") == f"{gaps[1]:.3f}"
 
 
 @needs_camera
@@ -145,13 +155,15 @@ def test_every_row_of_the_table_is_possible():
         assert steps == round(seconds / step), name
         assert 0 <= limited <= steps, name
         assert end <= end_max and lag <= lag_max, name
+        # The last step of a stage is one of those during it.
+        assert end <= lag and end_max <= lag_max, name
 
 
 def test_the_totals_of_the_guide_fit_its_table():
     table, (_, step) = stage_table(), rates()
     total = sum(seconds for seconds, *_ in table.values())
-    assert len(table) == 12 and f"모두 {total:.1f}초입니다" in GUIDE
-    assert f"{round(total / step):,}개인데" in GUIDE
+    assert len(table) == 12 and number("모두 _초입니다") == f"{total:.1f}"
+    assert number("스텝 _개인데") == f"{round(total / step):,}"
     ((boxes, ends),) = re.findall(r"상자를 옮긴 (\d+)회, (\d+)단계", GUIDE)
     assert int(ends) == int(boxes) * len(table)
 
@@ -189,13 +201,21 @@ def test_photographs_and_plans_of_every_try(
     bins, monkeypatch, misses, shots, paths, end
 ):
     """The first photograph chooses the bin. The next ones only look at it again."""
-    photos, plans = [], []
-    look, think = mj.Renderer.update_scene, bins.plan
+    views, photos, plans = {}, [], []
+    look, shoot = mj.Renderer.update_scene, mj.Renderer.render
+    think = bins.plan
 
     def watched_look(renderer, data, camera=-1, **options):
+        """What the next photograph will show. It is none yet."""
         arm = data.qpos[:6].copy(), abs(data.qvel[:6]).max()
-        photos.append((camera, data.ctrl.copy(), *arm))
+        views[renderer] = camera, data.ctrl.copy(), *arm
         return look(renderer, data, camera=camera, **options)
+
+    def watched_shot(renderer, **options):
+        picture = shoot(renderer, **options)
+        assert picture.dtype == np.uint8 and picture.shape[2:] == (3,)  # colours
+        photos.append(views.pop(renderer))  # every one looks anew
+        return picture
 
     def watched_plan(*seen):
         plans.append(seen)
@@ -212,6 +232,7 @@ def test_photographs_and_plans_of_every_try(
         ]
 
     monkeypatch.setattr(mj.Renderer, "update_scene", watched_look)
+    monkeypatch.setattr(mj.Renderer, "render", watched_shot)
     monkeypatch.setattr(bins, "plan", watched_plan)
     if end == "놓음":
         _, _, result = bins.run(tower=True, occupied=(6,), change_moves=miss)
@@ -219,7 +240,7 @@ def test_photographs_and_plans_of_every_try(
     else:
         with pytest.raises(bins.MotionError, match="empty_grasp"):
             bins.run(tower=True, occupied=(6,), change_moves=miss)
-    assert (len(photos), len(plans)) == (shots, paths)
+    assert (len(photos), len(plans)) == (shots, paths) and not views
     assert [wanted for _, wanted, *_ in plans] == [None, *[8] * (paths - 1)]
     standby = scene(bins).key("standby").ctrl
     for camera, target, angle, speed in photos:
@@ -260,11 +281,23 @@ def writers(tree):
 
     Only a copy, one number and a sum are safe ways to read the array. Every other name
     for it, such as a slice, may share its memory. So may what getattr() finds. MuJoCo
-    can also set a whole state. mj_resetData() and its like do not count: they begin an
-    episode and put the arm there at once, which no servo does.
+    can also set a whole state. Another name for one of these functions counts, whatever
+    is done with it. mj_resetData() and its like do not count: they begin an episode and
+    put the arm there at once, which no servo does.
+
+    A name that the code puts together while it runs is not found, nor is code inside a
+    text. test_targets_follow_the_plan_and_nothing_else() sees every target of an
+    episode, wherever it comes from.
     """
     found = set()
-    finders = ("getattr", "setattr", "attrgetter", "__getattribute__", "__setattr__")
+    finders = (
+        "getattr",
+        "setattr",
+        "attrgetter",
+        "methodcaller",
+        "__getattribute__",
+        "__setattr__",
+    )
     setters = ("mj_setState", "mj_copyState", "mj_copyData")
 
     def is_read(node, parent, above):
@@ -276,13 +309,16 @@ def writers(tree):
             or isinstance(parent, (ast.BinOp, ast.Compare))
         )
 
-    def sets_a_state(node, parent):
+    def is_renamed(node, parent):
+        """Nothing but a direct call shows what such a function is used for."""
         if isinstance(node, ast.alias):  # from mujoco import mj_setState as put
-            return node.asname is not None and node.name in setters
-        if last_name(node) not in setters:
+            return node.asname is not None and node.name in (*finders, *setters)
+        called = isinstance(parent, ast.Call) and parent.func is node
+        return last_name(node) in (*finders, *setters) and not called
+
+    def sets_a_state(node, parent):
+        if last_name(node) not in setters or not isinstance(parent, ast.Call):
             return False
-        if not isinstance(parent, ast.Call) or parent.func is not node:
-            return True  # another name for it
         if last_name(node) == "mj_copyData":
             return True
         given = [*parent.args, *(option.value for option in parent.keywords)]
@@ -296,6 +332,7 @@ def writers(tree):
         if (
             (targets and not is_read(node, parent, above))
             or (named and last_name(getattr(parent, "func", None)) in finders)
+            or is_renamed(node, parent)
             or sets_a_state(node, parent)
         ):
             found.add(".".join(names))
@@ -334,6 +371,19 @@ def writers(tree):
         ("getattr(data, 'ctrl')[:] = goal", True),
         ("setattr(data, 'ctrl', goal)", True),
         ("operator.attrgetter('ctrl')(data)[0] = 1", True),
+        ("operator.methodcaller('__setattr__', 'ctrl', goal)(data)", True),
+        ("object.__setattr__(data, 'ctrl', goal)", True),
+        ("builtins.getattr(data, 'ctrl')[:] = goal", True),
+        ("from builtins import getattr as read", True),
+        ("from builtins import setattr as put", True),
+        ("from operator import itemgetter, attrgetter as get", True),
+        ("read = getattr", True),
+        ("read = builtins.getattr", True),
+        ("move(setattr)", True),
+        ("move(put=setattr)", True),
+        ("from operator import attrgetter", False),
+        ("from operator import itemgetter as get", False),
+        ("near = getattr(error, 'episode_id', None)", False),
         ("mj.mj_setState(model, data, goal, mj.mjtState.mjSTATE_CTRL)", True),
         ("mj_setState(model, data, goal, mjtState.mjSTATE_INTEGRATION)", True),
         ("mj.mj_setState(model, data, goal, S.mjSTATE_QPOS | S.mjSTATE_CTRL)", True),
@@ -342,6 +392,7 @@ def writers(tree):
         ("mj.mj_setState(model, data, goal, sig=mask)", True),
         ("mj.mj_setState(model, data, goal, 64)", True),
         ("move = mj.mj_setState", True),
+        ("move(mj.mj_setState)", True),
         ("from mujoco import mj_setState as put", True),
         ("from mujoco import mj_step, mj_copyData as put", True),
         ("getattr(mj, 'mj_setState')(model, data, goal, 64)", True),
@@ -474,7 +525,7 @@ def test_script_prints_the_law_and_the_stages_of_the_guide(tmp_path):
     for words in joints:
         *numbers, low, high = map(float, words[1:7])
         assert numbers == [kp, kv, -limit, limit] and low == -high
-        assert f"{high:.2f}°" in GUIDE  # the error that takes all the torque
+        assert number("멈춰 있을 때는 _°만") == f"{high:.2f}"  # it takes all the torque
     assert any(
         line.startswith("Below the target at the end of 12 of 12") for line in lines
     )
@@ -522,6 +573,11 @@ def carry_the_forearm(model):
 def carry_the_camera_mount(model):
     """It has no joint of its own, and every joint but that of the jaw carries it."""
     model.body_gravcomp[model.body("camera_mount").id] = 1
+
+
+def cross_two_joints(model):
+    """Every servo keeps its own law, but the path means another joint."""
+    model.actuator_trnid[:2, 0] = model.actuator_trnid[1::-1, 0]
 
 
 def add_a_gear(model):
@@ -607,6 +663,14 @@ def slide_the_jaw(model):
                     "wrist_flex",
                     "wrist_roll",
                 )
+            ),
+        ),
+        (
+            cross_two_joints,
+            1008,
+            "; ".join(
+                f"{joint} turns another joint than the planner means"
+                for joint in ("shoulder_lift", "shoulder_pan")
             ),
         ),
         (
@@ -802,6 +866,66 @@ def test_script_looks_at_the_servos_of_every_episode(bins, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
     assert check.main() == 1
     fault = "FAIL shoulder_lift is no PD position servo"
+    assert capsys.readouterr().out.splitlines()[-1] == fault
+
+
+@needs_camera
+def test_script_shows_the_servos_of_an_episode_that_has_others(
+    bins, monkeypatch, capsys
+):
+    """A softer servo is still PD, so no fault would tell of it."""
+    import check_control as check
+
+    arrange, full = check.bin_layout.arrange, check.bin_layout.draw(1008)
+
+    def draw(seed):
+        """The arm stays in every episode, and the first one has other servos."""
+        monkeypatch.setattr(
+            check.bin_layout, "arrange", soft_arrange if seed == 1 else arrange
+        )
+        return full
+
+    def soft_arrange(model, layout):
+        arrange(model, layout)
+        soften(model)
+
+    monkeypatch.setattr(check.bin_layout, "draw", draw)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1", "3"])
+    assert check.main() == 0
+    printed, (kp, *_) = capsys.readouterr().out.splitlines(), law()
+    heads = [line for line in printed if "torque = " in line or "  bin -  " in line]
+    assert [line.split("torque")[0].split("  ")[0] for line in heads] == [
+        "",
+        "seed 1 has other servos: ",
+        "seed 1",
+        "seed 2 has other servos: ",
+        "seed 2",
+        "seed 3",
+    ]
+    rows = [line.split() for line in printed if line.endswith(" no             no")]
+    soft = [f"{kp / 55:.2f}"] * 5
+    assert [row[1] for row in rows] == [
+        *[f"{kp:.2f}"] * 6,
+        *[*soft, f"{kp:.2f}"],
+        *[f"{kp:.2f}"] * 6,
+    ]
+
+
+@needs_camera
+def test_script_fails_when_a_place_is_no_number(bins, monkeypatch, capsys):
+    """A maximum overlooks it, and the next step writes over the end of the stage."""
+    import check_control as check
+
+    tip, calls, blind = check.fingertip(), [], np.array([0, np.nan, 0])
+
+    def place(angles):
+        calls.append(angles)
+        return tip(angles) + (blind if len(calls) == 900 else 0)
+
+    monkeypatch.setattr(check, "fingertip", lambda: place)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check.main() == 1 and len(calls) == 900
+    fault = "FAIL seed 1007: The place of the fingertip is no number"
     assert capsys.readouterr().out.splitlines()[-1] == fault
 
 
