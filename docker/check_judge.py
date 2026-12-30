@@ -26,14 +26,19 @@ STAGES = [
 ]
 SETTLE = ["lower", "release", "retreat", "settle"]
 LOST = "Lost grip at carry"
-# Expected client observations and independent physical outcomes.
+# Expected client observations, results at the logger after each call, and
+# independent physical outcomes.
 CASES = {
-    "success": (["processed"], "success", ""),
-    "failure": (["processed"], "failure", LOST),
-    "refused": (["refused", "processed"], "success", ""),
-    "lost": (["timeout", "cached"], "failure", LOST),
-    "twice": (["refused", "refused"], None, "judge_unavailable"),
-    "gap": (["processed"], "indeterminate", "missing_samples"),
+    "success": (["processed"], [1], "success", ""),
+    "failure": (["processed"], [1], "failure", LOST),
+    "refused": (["refused", "processed"], [0, 1], "success", ""),
+    "lost": (["timeout", "cached"], [1, 2], "failure", LOST),
+    "twice": (["refused", "refused"], [0, 0], None, "judge_unavailable"),
+    "gap": (["processed"], [1], "indeterminate", "missing_samples"),
+    # The server handles the first request only after its timeout.
+    "late": (["timeout", "cached"], [0, 2], "success", ""),
+    # It handles neither. Keep this the last of a session: both stay in its queue.
+    "silent": (["timeout", "timeout"], [0, 0], None, "judge_unavailable"),
 }
 
 
@@ -49,25 +54,25 @@ def read_rows():
         return list(csv.DictReader(stream, strict=True))
 
 
-def verify_calls(calls, responses, outcome):
+def verify_calls(calls, responses, received, outcome):
     expect("responses", [c["response"] for c in calls], responses)
     first = calls[0]
     if not first["episode_id"] or not re.fullmatch(
         "[a-f0-9]{64}", first["request_sha256"]
     ):
         raise ValueError("Missing episode ID or serialized request digest")
-    received = 0
-    for call in calls:
+    before = 0
+    for call, total in zip(calls, received, strict=True):
         for key in ("episode_id", "request_sha256"):
             expect(key, call[key], first[key])
-        accepted = call["response"] != "refused"
-        received += int(accepted)
+        accepted = total > before
         expect("server acknowledgement", call["accepted"], accepted)
         expect("cached decision", call["cached"], call["response"] == "cached")
         expect("publication", call["published"], accepted)
-        expect("logger deliveries", call["received"], received)
-        expect("CSV rows for ID", call["rows"], int(received > 0))
-        expect("subscriber outcome", call["outcome"], outcome if received else None)
+        expect("logger deliveries", call["received"], total)
+        expect("CSV rows for ID", call["rows"], int(total > 0))
+        expect("subscriber outcome", call["outcome"], outcome if total else None)
+        before = total
     return first["episode_id"]
 
 
@@ -110,10 +115,10 @@ def run_group(names):
     cases = {}
     with Session() as session:
         for name in names:
-            responses, outcome, reason = CASES[name]
+            responses, received, outcome, reason = CASES[name]
             prefix = EVENTS.read_bytes() if EVENTS.exists() else b""
             calls = session.run(name)
-            episode = verify_calls(calls, responses, outcome)
+            episode = verify_calls(calls, responses, received, outcome)
             content = EVENTS.read_bytes()
             if not content.startswith(prefix):
                 raise ValueError("Earlier events were overwritten")
@@ -168,7 +173,7 @@ def check():
     faults.mkdir(parents=True)
     pair = run_group(("success", "failure"))
     with chdir(faults):
-        injected = run_group(("refused", "lost", "twice", "gap"))
+        injected = run_group(("refused", "lost", "twice", "gap", "late", "silent"))
     report = batch / "report.json"
     report.write_text(
         json.dumps({"T-07": pair, "I-04": injected}, indent=2) + "\n", encoding="utf-8"
@@ -176,7 +181,7 @@ def check():
     print(
         f"PASS T-07: {pair['before']} -> {pair['after']} rows, 0 duplicates, 0 missing"
     )
-    print("PASS I-04: four isolated cases, three rows, one expected R-06 failure")
+    print("PASS I-04: six isolated cases, four rows, two expected R-06 failures")
     return report
 
 

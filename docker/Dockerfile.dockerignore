@@ -83,6 +83,7 @@
 !docker/check.sh
 !docker/judge_episode.py
 !docker/check_judge.py
+!tests/integration/test_judge_service.py
 !docker/demo/bin8.mcap
 !docker/demo/recheck.mcap
 !docker/demo/bin8.rviz

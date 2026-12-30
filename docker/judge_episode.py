@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import time
+from collections import Counter
 from pathlib import Path
 
 import rclpy
@@ -166,6 +167,7 @@ class Session:
             self.executor.add_node(node)
         self.judge = Judge(judge)
         self.client = task.create_client(JudgeEpisode, SERVICE)
+        self.sent = []  # the bytes of every request so far
         self.deliveries = []
         self.subscription = sink.create_subscription(String, TOPIC, self.record, 10)
         try:
@@ -206,44 +208,59 @@ class Session:
             self.executor.spin_once(timeout_sec=remaining)
 
     def call(self, request, lose_reply):
-        before = len(self.judge.requests)
-        count = len(self.deliveries)
+        """Send a request once. A timeout goes back at once, with or without a callback.
+
+        A callback can come after the timeout, during a later call. Another episode has
+        other bytes, but a resend has the same. The service is reliable and handles the
+        requests of its one client in order, so callback n of these bytes is for send n.
+        """
+        key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
+        self.sent.append(wire)
+        number = self.sent.count(wire)
+
+        def handled():
+            return [entry for entry in self.judge.requests if entry[0] == wire]
+
+        def delivered():
+            return [r for r in self.deliveries if r["episode_id"] == key]
+
         future = self.client.call_async(request)
         if lose_reply:
             # Spin just the server callback first. Discard its pending reply
             # before this single-threaded executor can dispatch it to the client.
             self.wait(
-                lambda: len(self.judge.requests) > before,
+                lambda: len(handled()) >= number,
                 timeout,
                 "No server callback before loss injection",
             )
-            if future.done() or not self.judge.requests[-1][3]:
+            if future.done() or not handled()[-1][3]:
                 raise RuntimeError("Expected a published result and pending reply")
             self.client.remove_pending_request(future)
         try:
             self.wait(future.done, timeout, "JudgeEpisode response timeout")
         except TimeoutError:
-            response = "timeout"
+            # An answer that still comes is not for the resend. rclpy drops it now.
+            self.client.remove_pending_request(future)
+            response, own = "timeout", handled()[number - 1 :]
         else:
-            response = future.result().message
-        if len(self.judge.requests) != before + 1:
-            raise RuntimeError("Expected exactly one ROS service callback")
-        wire, accepted, message, published = self.judge.requests[-1]
-        if wire != request_bytes(request):
-            raise RuntimeError("Client and server request fields differ")
-        if response != "timeout" and (
-            future.result().success != accepted or response != message
-        ):
-            raise RuntimeError("Service response mismatch")
-        if published:
+            response, own = future.result().message, handled()[-1:]
+        callbacks = Counter(entry[0] for entry in self.judge.requests)
+        if not callbacks <= Counter(self.sent):
+            raise RuntimeError("A ROS service callback without its own request")
+        # Without a callback the server has neither accepted nor published anything.
+        _, accepted, message, published = own[0] if own else (wire, False, "", False)
+        if response != "timeout":
+            if future.result().success != accepted or response != message:
+                raise RuntimeError("Service response mismatch")
+            # A late callback for the first request has published the decision as well.
+            total = sum(entry[3] for entry in handled())
             self.wait(
-                lambda: len(self.deliveries) > count,
+                lambda: len(delivered()) >= total,
                 timeout,
                 "No result at the ROS logger",
             )
-        key = request.episode_id
-        deliveries = [r for r in self.deliveries if r["episode_id"] == key]
+        deliveries = delivered()
         result = deliveries[-1] if deliveries else None
         receipt = {
             "episode_id": key,
@@ -280,6 +297,8 @@ class Session:
         if case == "gap":
             args.append("--gap")
         self.judge.refusals = {"refused": 1, "twice": 2}.get(case, 0)
+        silent = {"late": 1, "silent": 2}.get(case, 0)  # calls without a callback
+        judge = self.nodes[1]
         calls = []
         with subprocess.Popen(
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
@@ -289,6 +308,11 @@ class Session:
                 if not calls:
                     self.judge.physics[task["episode_id"]] = task.pop("physics")
                 request = make_request(task)
+                # A server that nothing spins leaves the requests in its queue.
+                if len(calls) < silent:
+                    self.executor.remove_node(judge)
+                else:
+                    self.executor.add_node(judge)
                 receipt, reply = self.call(request, case == "lost" and not calls)
                 calls.append(receipt)
                 print(json.dumps(reply), file=worker.stdin, flush=True)
