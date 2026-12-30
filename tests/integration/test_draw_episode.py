@@ -151,6 +151,7 @@ def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
     assert "would take the place of a part of the episode" in done.stderr
     assert (small / "frames.jsonl").read_bytes() == before
     (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
+    (small / "episode.html").touch()
     assert draw(small).returncode == 0
 
 
