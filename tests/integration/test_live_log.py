@@ -13,6 +13,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 from contextlib import contextmanager
 from urllib.parse import quote
 
@@ -35,7 +37,7 @@ pytestmark = [
         reason="Requires npm ci --prefix web/pages --ignore-scripts",
     ),
 ]
-# The words of the page for the stages and events of an episode that goes well.
+# The words of the page for the stages of an episode that goes well, in their order.
 STAGES = {
     "SELECT": "수납장 선택",
     "standby": "대기",
@@ -54,25 +56,28 @@ STAGES = {
     "FINISH": "종료",
 }
 EVENTS = {"selected": "고름", "started": "시작", "judged": "판정"}
-# Runs the given program, but its robot waits for the test when it begins to carry.
-# Its guard stops a motion that hangs for some seconds. It must not count the waiting.
+# Runs the given program, but its robot waits for the test after the first physics step
+# in which it carries the box, whatever is written by then. Its guard stops a motion
+# that hangs for some seconds. It must not count the waiting.
 WAITING = """
 import runpy, sys, time
-from robo_cleaner.logging import logger
 
-write, now, waited = logger.write_event, time.monotonic, 0
+sys.path.insert(0, sys.argv.pop(1))
+from bin_record import BinRecord
+
+step, now, waited = BinRecord.observe, time.monotonic, 0
 
 
-def write_and_wait(event):
+def step_and_wait(self, stage, model, data):
     global waited
-    write(event)
-    if event["stage"] == "carry":
+    step(self, stage, model, data)
+    if stage == "carry" and not waited:
         waited = now()
         input()
         waited = now() - waited
 
 
-logger.write_event = write_and_wait
+BinRecord.observe = step_and_wait
 time.monotonic = lambda: now() - waited
 runpy.run_path(sys.argv.pop(1), run_name="__main__")
 """
@@ -110,30 +115,45 @@ def address(tmp_path):
     with subprocess.Popen(
         command, cwd=PAGES, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as server:
-        yield server.stdout.readline().strip()
-        server.stdin.close()
+        try:
+            late = threading.Timer(60, server.kill)  # then the line below ends
+            late.start()
+            address = server.stdout.readline().strip()
+            late.cancel()
+            assert address, "The server for development did not start"
+            yield address
+        finally:
+            server.kill()
 
 
 @contextmanager
 def run(folder, seed, *through):
     """One episode as a person starts it. It gives a function that waits for its end."""
     command = [sys.executable, *through, ROOT / "src/run.py", "--seed", seed]
-    with subprocess.Popen(
-        [*command, "--condition", "layout"],
-        cwd=folder,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    ) as robot:
+    # What the robot complains about goes to a file. A pipe that is full would stop it.
+    with (
+        tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as errors,
+        subprocess.Popen(
+            [*command, "--condition", "layout"],
+            cwd=folder,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            text=True,
+        ) as robot,
+    ):
 
         def finish():
             """Let the robot go on. The value is its exit code and its last line."""
-            printed, errors = robot.communicate("\n", timeout=120)
-            assert printed, (robot.returncode, errors)
+            printed, _ = robot.communicate("\n", timeout=120)
+            errors.seek(0)
+            assert printed, (robot.returncode, errors.read())
             return robot.returncode, json.loads(printed)
 
-        yield finish
+        try:
+            yield finish
+        finally:
+            robot.kill()  # one that hangs would keep this test forever
 
 
 def read(folder):
@@ -164,8 +184,8 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     # The terminal draws later than the rest of the page, so this waits for its rows.
     rows = page.locator(".xterm-rows > div").filter(has_text=re.compile(r"\S"))
 
-    with run(tmp_path, "200", "-c", WAITING) as finish:
-        # The robot has written its events up to here, and the page has them already.
+    with run(tmp_path, "200", "-c", WAITING, ROOT / "scripts") as finish:
+        # The robot carries the box, and the page has every event up to here already.
         expect(rows.last).to_contain_text("운반 시작", timeout=60_000)
         begun = read(tmp_path)
         episode = begun[0]["episode_id"]
@@ -178,7 +198,11 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     assert (code, result["outcome"], result["episode_id"]) == (0, "success", episode)
     assert first[: len(begun)] == begun and len(first) > len(begun)
     assert {event["episode_id"] for event in first} == {episode}
-    assert {event["stage"] for event in first} == set(STAGES)
+    assert {event["bin_id"] for event in first} == {result["bin_id"]}
+    assert [event["stage"] for event in first] == list(STAGES)
+    assert [event["seq"] for event in first] == list(range(1, len(first) + 1))
+    times = [event["sim_time_s"] for event in first]
+    assert times == sorted(times) and times[-1] == result["elapsed_s"] > times[0] == 0
     assert (first[-1]["outcome"], first[-1]["safety"]) == ("success", "clear")
     told = f"에피소드 1개, 사건 {len(first)}건. 성공 1."
     expect(page.get_by_text(told, exact=True)).to_be_visible()
@@ -191,13 +215,20 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     events = read(tmp_path)
     assert events[: len(first)] == first
     (stop,) = events[len(first) :]
-    assert (stop["episode_id"], stop["event"], stop["reason"]) == (
+    assert (stop["episode_id"], stop["seq"], stop["event"], stop["reason"]) == (
         result["episode_id"],
+        1,
         "stopped",
         "No empty bin",
     )
     told = f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
     expect(page.get_by_text(told, exact=True)).to_be_visible()
+    # Below everything that was there before.
+    last = [
+        f"에피소드 {stop['episode_id'][:8]}",
+        "0.000초 수납장 선택 멈춤 No empty bin",
+    ]
+    expect(rows).to_have_text([title, *map(sentence, first), *last])
     # The page tells where the program decides that. Without a push it is no link.
     page.goto(f"{address}log.html#now/{quote(result['episode_id'], safe='')}")
     place = page.get_by_role("region", name="멈춘 곳")
