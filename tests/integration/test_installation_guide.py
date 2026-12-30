@@ -148,6 +148,14 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
         look.write_bytes(data)
         with pytest.raises(ValueError, match=r"Damaged picture.*look\.png"):
             printer.pages(text)
+    clear, white = np.zeros((4, 4, 4), np.uint8), np.full((4, 4, 3), 255, np.uint8)
+    for picture in (clear, white, white[..., 0], white.astype(np.uint16) * 257):
+        look.write_bytes(cv2.imencode(".png", picture)[1])
+        with pytest.raises(ValueError, match=r"Nothing to see.*look\.png"):
+            printer.pages(text)
+    clear[0, 0] = 0, 0, 255, 255
+    look.write_bytes(cv2.imencode(".png", clear)[1])
+    assert "look.png" in printer.pages(text)[1]
     _, other = cv2.imencode(".png", np.zeros((4, 4, 3), np.uint8))
     look.write_bytes(other)
     assert printed_as(printer, text) != first
@@ -236,6 +244,7 @@ def printed(guide, *options, act="printer.main()"):
         ("", False),
         ('<defs><rect width="9" height="9"/></defs>', False),
         ('<rect width="9" height="9" fill="none"/>', False),
+        ('<rect width="9" height="9" fill="white"/>', False),
     ],
 )
 def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
@@ -417,6 +426,16 @@ def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
         printer.block(text)
 
 
+def test_the_numbers_go_on_after_an_empty_line(printer):
+    """As on GitHub. Three lists would all begin with 1."""
+    text = "# T\n\n· v0.1 ·\n\n## P\n\n1. a\n\n1. b\n\n\n2. c\n\nd\n\n4. e\n"
+    _, sheets = printer.pages(text)
+    lists = (
+        "<ol><li>a</li><li>b</li><li>c</li></ol>\n<p>d</p>\n<ol start=4><li>e</li></ol>"
+    )
+    assert lists in sheets
+
+
 @pytest.mark.parametrize(
     ("text", "page"),
     [
@@ -428,6 +447,7 @@ def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
         ("### one\n- two", "<h3>one</h3><ul><li>two</li></ul>"),
         ("> a\n> b", "<blockquote>a b</blockquote>"),
         ("1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"),
+        ("3. a\n4. b", "<ol start=3><li>a</li><li>b</li></ol>"),
         ("- a\n- b", "<ul><li>a</li><li>b</li></ul>"),
         ("- [ ] a", "<ul class=boxes><li><i></i>a</li></ul>"),
         (

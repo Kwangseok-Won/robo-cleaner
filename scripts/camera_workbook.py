@@ -171,7 +171,8 @@ def tables(result, book):
     places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
     # The rows may stand in any order, and two tasks may need the same markers. So the
     # names tell which row belongs to which task. Compare what else it says.
-    advice = [*book[ADVICE].iter_rows(min_row=FIRST, values_only=True)]
+    advice = book[ADVICE].iter_rows(min_row=FIRST, values_only=True)
+    advice = [row for row in advice if any(value is not None for value in row)]
     names = [NAMES[task["name"]] for task in result["tasks"]]
     if sorted(names) != sorted(str(row[0]) for row in advice):
         raise ValueError(f"The tasks of {ADVICE} are not those of the pictures")
@@ -185,6 +186,8 @@ def tables(result, book):
             raise ValueError(f"{name} is not the task {task['name']}")
     # The light of every column. The head tells it, and not the order.
     heads = [cell.value for cell in book[LIGHTS][FIRST - 1]][KEYS[LIGHTS] :]
+    while heads and heads[-1] is None:  # a cell behind them may only have a look
+        heads.pop()
     levels = list(map(level, heads))
     details, lights, choice = [], {}, {}
     targets = {task["name"]: task["target"] for task in result["tasks"]}

@@ -56,9 +56,10 @@ def cells_of(path):
                 value, kind = cell.findtext(f"{MAIN}v"), cell.get("t")
                 if kind == "inlineStr":
                     table[cell.get("r")] = words(cell)
-                elif value is not None:
+                elif value:  # a formula that nobody has worked out yet has an empty one
                     text = shared[int(value)] if kind == "s" else value
-                    table[cell.get("r")] = text if kind in ("s", "str") else float(text)
+                    words_too = kind in ("s", "str", "e")  # the last is an error
+                    table[cell.get("r")] = text if words_too else float(text)
     return tables
 
 
@@ -396,6 +397,40 @@ def test_two_tasks_with_the_same_markers_do_not_change_places(workbook):
             assert told == {(words[0], 0.25), (words[1], 0.5)}
     with pytest.raises(ValueError, match="are not those of the pictures"):
         workbook.tables(small_result(names), small_book(workbook))
+
+
+def test_a_cell_that_only_has_a_look_is_no_task_and_no_light(workbook):
+    """Somebody may have drawn lines below the table or behind it."""
+    book, result = small_book(workbook), small_result()
+    whole = workbook.tables(result, book)
+    advice = [*book[workbook.ADVICE].iter_rows(), (None,) * 7, (None,) * 7]
+    book[workbook.ADVICE] = SimpleNamespace(iter_rows=lambda **_: advice)
+    heads = book[workbook.LIGHTS][workbook.FIRST - 1]
+    heads.append(SimpleNamespace(value=None))
+    assert workbook.tables(result, book) == whole
+    heads.append(SimpleNamespace(value="100%"))  # but this gap would move the light
+    with pytest.raises(ValueError, match="None"):
+        workbook.tables(result, book)
+
+
+def test_a_formula_without_a_result_is_a_cell_without_a_value(tmp_path):
+    """openpyxl works out none, and Excel does it only when somebody opens the file."""
+    main, office = MAIN.strip("{}"), LINK.partition("}")[0].strip("{")
+    cells = (
+        '<c r="A1"><f>1+1</f><v></v></c><c r="A2"><f>1/0</f></c>'
+        '<c r="A3" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="A4"><v>2</v></c>'
+    )
+    parts = {
+        "xl/workbook.xml": f'<workbook xmlns="{main}" xmlns:r="{office}"><sheets>'
+        '<sheet name="one" r:id="r1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1"'
+        ' Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{main}">{cells}</worksheet>',
+    }
+    with ZipFile(tmp_path / "book.xlsx", "w") as book:
+        for name, text in parts.items():
+            book.writestr(name, text)
+    assert cells_of(tmp_path / "book.xlsx") == {"one": {"A3": "#DIV/0!", "A4": 2}}
 
 
 @pytest.mark.parametrize(

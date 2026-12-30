@@ -91,6 +91,13 @@ SHAPES |= {"circle", "ellipse", "polyline", "polygon", "marker"}
 ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
 
 
+def shows(image):
+    """Whether a picture leaves anything on white paper. It may be all transparent."""
+    image = np.atleast_3d(image)
+    ink = np.iinfo(image.dtype).max - image[..., :3]
+    return bool((ink * (image[..., 3:] > 0) if image.shape[2] == 4 else ink).any())
+
+
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
 
@@ -99,8 +106,11 @@ def inline(text):
         path = GUIDE.parent / name
         data = path.read_bytes()
         # The browser would print half a picture without a word.
-        if not data or cv2.imdecode(np.frombuffer(data, np.uint8), -1) is None:
+        image = data and cv2.imdecode(np.frombuffer(data, np.uint8), -1)
+        if image is None or not len(image):
             raise ValueError(f"Damaged picture: {path}")
+        if not shows(image):
+            raise ValueError(f"Nothing to see in the picture: {path}")
         words = words.replace('"', "&quot;")
         # The page has the picture itself, so the hash is of what was printed.
         data = base64.b64encode(data).decode()
@@ -121,7 +131,9 @@ def listed(lines):
             box = "<i></i>" if "boxes" in kind else ""
             items = [inline(re.sub(f"^{mark}", "", line)) for line in lines]
             rows = "".join(f"<li>{box}{item}</li>" for item in items)
-            return f"<{kind}>{rows}</{kind.split()[0]}>"
+            first = int(lines[0].partition(".")[0]) if kind == "ol" else 1
+            start = f" start={first}" * (first != 1)
+            return f"<{kind}{start}>{rows}</{kind.split()[0]}>"
     raise ValueError(f"Unknown list: {lines[0]}")
 
 
@@ -199,6 +211,8 @@ def pages(text):
     sheets = []
     for number, part in enumerate(parts, 1):
         name, _, rest = part.partition("\n")
+        # A list with numbers goes on after an empty line, as on GitHub.
+        rest = re.sub(r"^(\d+\. .*)\n{2,}(?=\d+\. )", r"\1\n", rest, flags=re.MULTILINE)
         inner = "\n".join(map(block, re.split(r"\n{2,}", rest.strip())))
         sheets.append(
             f"<section><header><b>robo-cleaner</b><span>{inline(title)}</span></header>"
@@ -278,7 +292,7 @@ def draw(text, css=None):
         )
         for figure in page.locator("figure").all():
             seen = np.frombuffer(figure.screenshot(omit_background=True), np.uint8)
-            if not cv2.imdecode(seen, cv2.IMREAD_UNCHANGED).any():
+            if not shows(cv2.imdecode(seen, cv2.IMREAD_UNCHANGED)):
                 absent.append(figure.get_attribute("title"))
         if absent:
             raise SystemExit(f"The browser does not show {', '.join(absent)}")
