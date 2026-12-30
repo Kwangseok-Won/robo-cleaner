@@ -344,6 +344,7 @@ uv run --locked ruff check .
 처음이라면 [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)부터 봅니다.
 - [산출물 목록](docs/register.md): 문서별 버전
 - [개발 기록](docs/dev_log.md): 설계 변경 내역 등
+- [개발 이력](docs/history.md): 색 분류를 철회한 까닭과 날짜별로 바뀐 것
 
 | 일차 | 주제 | 자료 |
 | --- | --- | --- |
