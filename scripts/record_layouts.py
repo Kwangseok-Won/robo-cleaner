@@ -39,8 +39,9 @@ def layouts():
                 raise RuntimeError(f"Seed {row['seed']} of {table} is another layout")
             found[row["seed"]] = {
                 "tower": place(*layout.tower),
-                "bins": {number: place(*at) for number, at in layout.bins.items()},
-                "stored": {number: place(*at) for number, at in layout.stored.items()},
+                # The keys of JSON are texts, and main() compares with a stored file.
+                "bins": {str(bin): place(*at) for bin, at in layout.bins.items()},
+                "stored": {str(bin): place(*at) for bin, at in layout.stored.items()},
             }
     return dict(sorted(found.items()))
 
@@ -53,6 +54,8 @@ def main():
         raise RuntimeError(
             f"The evaluations of seeds {', '.join(moved)} ran with other places"
         )
+    if lost := [seed for seed in stored if seed not in now]:
+        raise RuntimeError(f"No table has the seeds {', '.join(lost)} any more")
     # A line for every seed, so a new layout is a new line.
     lines = [
         f"{json.dumps(seed)}: {json.dumps(layout, separators=(',', ':'))}"
