@@ -800,10 +800,33 @@ def undo_checkout(old, new, root, edited):
     attributes_changed = any(
         Path(p).name.casefold() == ".gitattributes" for p in changed | dirty
     )
-    pending = (added | (dirty & changed)) - edited
-    for name in sorted(pending):
+    # Freeze the candidate set. A later save to a previously clean path is
+    # never part of this checkout, even if it matches the remote byte for byte.
+    plan = root / "checkout-paths.json"
+    if not os.path.lexists(plan):
+        present = {name for name in added if os.path.lexists(safe_path(name))}
+        candidates = sorted((present | (dirty & changed)) - edited)
+        new_file(plan, json.dumps(candidates).encode())
+    check(ordinary(plan), "Missing checkout recovery plan.")
+    candidates = json.loads(plan.read_bytes())
+    check(
+        isinstance(candidates, list) and set(candidates) <= changed - edited,
+        "Check checkout recovery plan.",
+    )
+    for name in candidates:
+        token = hashlib.sha256((old + new + name).encode()).hexdigest()
+        done = root / ("restored-" + token)
+        if os.path.lexists(done):
+            check(
+                ordinary(done) and done.read_bytes() == name.encode(),
+                "Check recovery marker.",
+            )
+            continue
         path = safe_path(name)
-        if name in added and not os.path.lexists(path):
+        if (name in added and not os.path.lexists(path)) or (
+            name not in added and name not in dirty
+        ):
+            new_file(done, name.encode())
             continue
         check(not attributes_changed, "Attributes changed during checkout.")
         # Keep the captured path in the backup even after success. A partial
@@ -828,12 +851,19 @@ def undo_checkout(old, new, root, edited):
         if previous is not None:
             new_file(slot / "base", previous)
         if expected is None:
+            # Git removes empty directories after deleting their final file.
+            # Recheck each parent before descending through a newly created one.
+            for parent in reversed(path.parents):
+                if not os.path.lexists(parent):
+                    parent.mkdir()
+                safe_path(name)
             check(not os.path.lexists(path), f"New edit in {name}.")
             move(slot / "base", path)
         elif previous is None:
             capture(path, expected, slot / "incoming")
         else:
             swap(path, expected, slot / "base", slot / "incoming")
+        new_file(done, name.encode())
 
 
 def resume_index(old, new, started):

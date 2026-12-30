@@ -1004,10 +1004,12 @@ def test_interrupted_addition_keeps_a_later_save(clones, monkeypatch, saved):
     backups = local / ".git/robo-cleaner-backups"
     (batch,) = backups.iterdir()
     phase = batch / "recovery-head"
-    files = set(backups.rglob("*")) | {phase}
+    plan = batch / "checkout-paths.json"
+    files = set(backups.rglob("*")) | {phase, plan}
     for _ in range(2):
         assert b"Partial checkout or new edit in incoming." in scheduled(local)
         assert phase.read_bytes() == old
+        assert json.loads(plan.read_bytes()) == ["incoming"]
         assert set(backups.rglob("*")) == files
         assert path.read_bytes() == saved
     assert git(local, "rev-parse", "HEAD") == old
@@ -1072,3 +1074,59 @@ def test_capture_preserves_a_save_between_check_and_rename(tmp_path, monkeypatch
         module["capture"](path, b"complete", archive)
     assert path.read_bytes() == b"late save"
     assert not archive.exists()
+
+
+def test_checkout_retry_leaves_a_restored_path_alone(clones, monkeypatch):
+    local, upstream = clones
+    (upstream / "z-last").write_bytes(b"unfinished\n")
+    git(upstream, "add", "z-last")
+    git(upstream, "commit", "-qm", "One more file")
+    note, extra, partial = (local / name for name in ("note.md", "incoming", "z-last"))
+
+    def interrupted(new):
+        note.write_bytes(b"new\n")
+        extra.write_bytes(b"incoming\n")
+        partial.write_bytes(b"un")
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    assert b"Partial checkout" in scheduled(local)
+    assert note.read_bytes() == b"old\n" and not extra.exists()
+    # The editor saves exactly the incoming content after recovery.
+    note.write_bytes(b"new\n")
+    extra.write_bytes(b"incoming\n")
+    partial.unlink()
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert note.read_bytes() == b"new\n"
+    assert extra.read_bytes() == b"incoming\n"
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+def test_checkout_recreates_a_removed_parent_directory(editable_files, monkeypatch):
+    local, upstream = editable_files
+    name = "gone/nested/only.md"
+    original = b"the only file\n"
+    (upstream / name).parent.mkdir(parents=True)
+    (upstream / name).write_bytes(original)
+    git(upstream, "add", name)
+    git(upstream, "commit", "-qm", "Add last file")
+    git(local, "pull", "-q", "--ff-only")
+    git(upstream, "rm", name)
+    git(upstream, "commit", "-qm", "Remove last file")
+
+    def interrupted(new):
+        alternate = local / ".git/test-index"
+        shutil.copyfile(local / ".git/index", alternate)
+        with monkeypatch.context() as patch:
+            patch.setenv("GIT_INDEX_FILE", str(alternate))
+            git(local, "update-index", "--refresh")
+            git(local, "read-tree", "-u", "-m", "HEAD", new)
+        assert not (local / "gone").exists()
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert (local / name).read_bytes() == original
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert b"v3 OK" in scheduled(local)
+    assert not (local / name).exists()
