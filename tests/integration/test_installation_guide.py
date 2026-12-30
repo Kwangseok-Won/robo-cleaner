@@ -96,7 +96,7 @@ def test_the_drawings_and_the_steps_have_the_places_of_the_settings():
 
 
 class Words(HTMLParser):
-    """The words between <main> and </main>, so without the head and foot of a page."""
+    """The words of a page without its head and foot, so with the small print."""
 
     def __init__(self, page):
         super().__init__()
@@ -104,11 +104,11 @@ class Words(HTMLParser):
         self.feed(page)
 
     def handle_starttag(self, tag, attrs):
-        self.inside |= tag in ("main", "svg")
+        self.inside |= tag in ("main", "aside", "svg")
         self.drawing = tag == "svg"
 
     def handle_endtag(self, tag):
-        self.inside &= tag != "main"
+        self.inside &= tag not in ("main", "aside")
 
     def handle_data(self, data):
         self.words += data.split() if self.inside else []
@@ -120,7 +120,7 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
     drawings = re.compile(r"<figure .*?</figure>", re.DOTALL)
     assert len(drawings.findall(sheets)) == 3
     printed = " ".join(Words(drawings.sub("", sheets)).words)
-    text = GUIDE[GUIDE.index("\n## ") :]
+    text = GUIDE.partition("\n")[2]  # the title is in the head of every page
     text = re.sub(r"!\[[^]]*\]\(\S+\)", "", text)  # pictures and drawings
     text = re.sub(r"\[([^] ][^]]*)\]\([^)\s]+\)", r"\1", text)
     text = re.sub(r"^\|[-:| ]+\|$", "", text, flags=re.MULTILINE)
@@ -133,7 +133,7 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
         printed = printed.replace(f"{number} {head}", head, 1)
         assert f"<i>{number}</i>{head}</h2>" in sheets
     assert "".join(printed.split()) == "".join(text.split())
-    assert "<a" not in sheets  # paper cannot follow it
+    assert "<a " not in sheets  # paper cannot follow it
     version = re.search(r"· (v\d+\.\d+) ·", GUIDE)[1]
     assert title == f"카메라 센서 설치 가이드 {version}"
 
@@ -554,19 +554,24 @@ def test_a_guide_that_cannot_be_printed_is_told(
     assert stop.value.code == 1 and "look.png" in told and told.count("\n") == 1
 
 
-def test_the_head_of_the_guide_has_nothing_that_is_not_printed(printer, own_guide):
-    """A warning there would be missing on paper, and nobody would hear of it."""
-    text = own_guide.read_text("utf-8")
-    printer.pages(text.replace("\n\n##", "\n\n[a](b.md) · [c](d.md)\n\n##"))
-    for warning in ("Mind the battery.", "[a](b.md) · mind the battery"):
-        with pytest.raises(ValueError, match=r"not printed.*the battery"):
-            printer.pages(text.replace("\n\n##", f"\n\n{warning}\n\n##"))
-    for lost in ("## Part", "v0.1"):
-        with pytest.raises(ValueError, match=r"no heading|no version|not printed"):
-            printer.pages(text.replace(lost, "Part"))
+def test_the_first_page_has_what_stands_above_the_parts(printer):
+    """A warning may stand there, in any kind of line. Nobody would hear of it if it
+    were left out."""
+    for warning in ("Mind the battery.", "# Mind", "- [a](b.md) · mind", "Mind\n==="):
+        text = HEAD.replace("\n\n##", f"\n\n{warning}\n\n##") + "a\n\n## Last\n\nb"
+        first, last = printer.pages(text)[1].split("</section>")[:2]
+        small = re.search("<aside>(.*)</aside>", first, re.DOTALL)[1]
+        assert "<p>· v0.1 ·</p>" in small and "ind" in small and "[" not in small
+        assert "aside" not in last
     # This is a heading of the 2nd level as well, so it gets a page.
-    _, sheets = printer.pages(text.replace("\n\n##", "\n\nMind it\n---\na\n\n##"))
+    _, sheets = printer.pages(HEAD.replace("\n\n##", "\n\nMind it\n---\na\n\n##"))
     assert "<h2><i>01</i>Mind it</h2><p>a</p>" in sheets and "<i>02</i>Part" in sheets
+
+
+@pytest.mark.parametrize("lost", ["# Title\n\n", "v0.1", "## Part"])
+def test_a_guide_without_its_beginning_is_an_error(printer, lost):
+    with pytest.raises(ValueError, match=r"does not begin with|no heading"):
+        printer.pages(HEAD.replace(lost, ""))
 
 
 def test_a_picture_may_have_any_name(printer, own_guide):

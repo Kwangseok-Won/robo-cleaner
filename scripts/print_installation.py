@@ -2,8 +2,9 @@
 
 Every part of the guide gets a page of its own, so the text and the numbers are written
 in one place only. markdown-it-py reads the Markdown by the rules that GitHub has, so
-the paper has the same words. Only HTML is an error: GitHub shows some of it and hides
-the rest. A link keeps its words, because a sheet of paper cannot follow it.
+the paper has the same words, and what stands above the parts is the small print of the
+first page. Only HTML is an error: GitHub shows some of it and hides the rest. A link
+keeps its words, because a sheet of paper cannot follow it.
 
 Chromium draws the pages. On a new computer it has to be fetched once:
     uv run --locked playwright install chromium
@@ -57,7 +58,10 @@ header, footer { display: flex; justify-content: space-between; align-items: cen
 header { border-bottom: 1.5pt solid #143344; padding-bottom: 3mm; font-size: 8.5pt }
 header b { font-size: 12.5pt }
 footer { border-top: .5pt solid #9db0b9; padding-top: 2.5mm; font-size: 7.8pt }
-header, footer { color: #47616f }
+header, footer, aside { color: #47616f }
+aside { order: 1; font-size: 7.8pt } /* below the steps of the first page */
+aside p { margin: 0 0 1.5mm }
+footer { order: 2 }
 header b, footer b { color: #00766a }
 h2 { margin: 6mm 0 3mm; font-size: 20.5pt; line-height: 1.2 }
 h2 i { color: #00766a; font-style: normal; margin-right: 2mm }
@@ -91,6 +95,7 @@ blockquote {
 }
 blockquote p:last-child { margin: 0 }
 code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
+aside code { font-size: .9em }
 """
 
 
@@ -179,25 +184,20 @@ def pages(text):
     heads = heads[::2]  # without their ends
     if not heads:
         raise ValueError("There is no heading of the 2nd level, so there is no page")
-    # Who works with the paper does not need what is above them: who wrote it, links and
-    # how to print it. Anything else would be missing without a word.
     above = "\n".join(text.split("\n")[: tokens[heads[0]].map[0]])
-    links = r"(\[[^]]*\]\([^)]*\)( · )?)+"
-    known = rf"# .+|.*· v\d+\.\d+\b.*|{links}|.*/print_installation\.py`.*"
-    for part in re.split(r"\n{2,}", above.strip()):
-        if not re.fullmatch(known, part):
-            raise ValueError(f"This is not printed. It has to stand below: {part}")
-    if not (version := re.search(r"· (v\d+\.\d+)\b", above)):
-        raise ValueError("The guide has no version")
+    if tokens[0].tag != "h1" or not (version := re.search(r"· (v\d+\.\d+)\b", above)):
+        raise ValueError("The guide does not begin with its title and its version")
 
     def show(first, last):
         return MARKDOWN.renderer.render(tokens[first:last], MARKDOWN.options, {})
 
     title, sheets = show(1, 2), []  # a heading has three tokens, with its words between
+    small = f"<aside>{show(3, heads[0])}</aside>"  # who wrote it, links, how to print
     for number, (head, end) in enumerate(pairwise([*heads, None]), 1):
         name, inner = show(head + 1, head + 2), show(head + 3, end)
         sheets.append(
             f"<section><header><b>robo-cleaner</b><span>{title}</span></header>"
+            f"{small if number == 1 else ''}"
             f"<main><h2><i>{number:02}</i>{name}</h2>{inner}</main>"
             f"<footer><span>AM7T-106MP · {version[1]}</span>"
             f"<b>{number} / {len(heads)}</b></footer></section>"
