@@ -1,27 +1,15 @@
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { devices, expect, test as base } from "@playwright/test";
+import { csvParse } from "d3";
+import { contrast } from "./contrast.mjs";
+import { diff, git, root } from "./git.mjs";
+import { serve } from "./served.mjs";
+import { day14, files, fixes, fresh, main } from "./tables.mjs";
 
-const root = new URL("../../../", import.meta.url);
-const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf8" });
 const layouts = JSON.parse(await readFile(new URL("web/pages/src/eval/layouts.json", root), "utf8"));
 const { boxes } = JSON.parse(await readFile(new URL("web/pages/src/intro/scene.json", root), "utf8"));
-const day14 = JSON.parse(await readFile(new URL("docs/demo/day14/figure.json", root), "utf8"));
 
-// The tables are read here again, so the page is compared with the files and not with itself.
-const main = ["day12/layout", ...[1, 2, 3, 4].map((n) => `day13/fix${n}_layout`), "day13/v10_same_layout"];
-const fresh = ["day13/v09_new_layout", "day13/v10_new_layout"];
-const fixes = ["v0.9", "D-01", "D-06", "D-02", "D-03", "v1.0"]; // docs/fixes.md has them in this order
-const lights = ["camera", "warm", "cold", "dim"];
-const files = [
-  ...main, ...fresh, ...lights.map((name) => `day12/${name}`), "day13/v09_new_camera",
-  ...["same", "new"].flatMap((seeds) => lights.map((name) => `day13/v10_${seeds}_${name}`)),
-  ...day14.rows.map(({ table }) => `day14/${table.replace(".csv", "")}`),
-];
-const tables = Object.fromEntries(await Promise.all(files.map(async (file) => {
-  const [head, ...lines] = (await readFile(new URL(`docs/demo/${file}.csv`, root), "utf8")).trim().split("\n").map((line) => line.split(","));
-  return [file, lines.map((line) => Object.fromEntries(head.map((name, i) => [name, line[i]])))];
-})));
+const tables = Object.fromEntries(await Promise.all(files.map(async (file) => [file, csvParse(await readFile(new URL(`docs/demo/${file}.csv`, root), "utf8"))])));
 const good = (rows) => rows.filter((row) => row.all === "1").length;
 function meaning({ outcome, chosen, all }) {
   if (outcome === "stop") return all === "1" ? "모두 차서 멈춤(맞음)" : "빈 곳이 있는데 멈춤";
@@ -315,8 +303,10 @@ test("each evaluation shows the settings of its commit and marks what is new in 
     expect(/커밋하지 않은 변경/.test(await lead.textContent())).toBe(code.endsWith("+"));
     const shown = await lines(evaluation);
     expect(shown.map(({ text }) => text).join("\n")).toBe(git("show", `${commit}:config/robo_cleaner.toml`));
-    const added = before ? git("diff", "-U0", before, commit, "--", "config/robo_cleaner.toml").split("\n").filter((line) => /^\+(?!\+\+)/.test(line)) : [];
+    const added = before ? diff(before, commit, "config/robo_cleaner.toml").split("\n").filter((line) => /^\+(?!\+\+)/.test(line)) : [];
     expect(shown.filter(({ changed }) => changed).map(({ text }) => `+${text}`)).toEqual(added);
+    const told = added.length ? `앞 설정에 없던 줄 ${added.length}개를 칠했습니다.` : "앞 설정에 없던 줄은 없고 빠진 줄만 있습니다.";
+    await expect(lead).toContainText(before ? told : "비교할 앞 설정이 없습니다.");
     if (added.length) await expect(evaluation.locator(".cm-line.changed").first()).toBeInViewport();
     before = commit;
   }
@@ -358,17 +348,33 @@ test("the settings can be searched but not changed", async ({ evaluation }) => {
   await expect(section).toHaveValue("");
 });
 
+test("every colour of the settings can be read", async ({ evaluation }) => {
+  await runs(evaluation).selectOption("day13/v10_same_layout"); // the first evaluation has nothing new
+  await evaluation.locator(".settings").scrollIntoViewIfNeeded(); // only the part in the window is there
+  await expect(evaluation.locator(".cm-line.changed").first()).toBeInViewport();
+  await expect(evaluation.locator(".cm-line.changed span", { hasText: /^# / }).first()).toBeAttached(); // the colours come after the words
+  const colours = await evaluation.locator(".cm-line, .cm-line span, .cm-gutterElement").evaluateAll((all) => all.map((one) => {
+    let back = one;
+    while (/^rgba\(.*, 0\)$/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    const kind = ["changed", "cm-line"].find((name) => one.closest(`.${name}`)) ?? "number";
+    return [one.textContent, kind, getComputedStyle(one).color, getComputedStyle(back).backgroundColor];
+  }));
+  const paper = (kind) => [...new Set(colours.filter(([, one]) => one === kind).map(([, , , back]) => back))];
+  expect(paper("changed")).toHaveLength(1); // the lines that are new in these settings are among them
+  expect(paper("cm-line")).toHaveLength(1);
+  expect(paper("changed")).not.toEqual(paper("cm-line"));
+  for (const [text, , front, back] of colours) expect(contrast(front, back), text).toBeGreaterThan(4.5);
+});
+
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {
-  let changed = 0;
-  await page.route("**/*.js", async (route) => {
-    const answer = await route.fetch();
-    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, () => { changed++; return "{}"; });
-    await route.fulfill({ response: answer, body });
-  });
+  const clone = (history) => serve(page, ({ now }) => ({ texts: [], at: {}, ids: {}, now, history }));
+  await clone("shallow clone");
   await open(page);
-  expect(changed).toBe(1);
   await expect(page.getByText("git fetch --unshallow")).toBeVisible();
   expect((await lines(page)).map(({ text }) => text).join("\n")).toBe(git("show", "HEAD:config/robo_cleaner.toml"));
+  await clone("no repository"); // a folder that never was a clone
+  await open(page);
+  await expect(page.getByText("이 폴더에는 Git 이력이 없습니다.")).toBeVisible();
 });
 
 test("a finger can use everything, and no keyboard opens over the settings", async ({ browser }) => {
@@ -395,6 +401,8 @@ test("nothing is wider than the screen", async ({ evaluation }) => {
       const [card] = document.querySelectorAll(".card"); // wide enough for a finger
       return [document.documentElement.scrollWidth - innerWidth, svg.clientWidth <= inside, last < svg.clientWidth, card.offsetWidth >= 44];
     })).toEqual([0, true, true, true]);
+    // No name in the menu is broken into its letters.
+    expect(await evaluation.locator("nav a").evaluateAll((all) => all.filter((one) => one.offsetHeight > 40).map((one) => one.textContent))).toEqual([]);
     // The names under the widest chart are whole, and none covers another.
     await runs(evaluation).selectOption("day12/warm");
     await expect.poll(() => evaluation.locator(".history svg").evaluate((svg) => {
