@@ -85,9 +85,6 @@ code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
 """
 
 
-SHAPES = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text"}
-
-
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
 
@@ -144,16 +141,12 @@ def tabled(lines):
 
 
 def drawn(path):
-    """A drawing as text. The browser would leave its place empty without a word."""
+    """A drawing as text. The browser would show half of one without a word."""
     text = path.read_text("utf-8")
     try:
-        parts = [
-            part.tag.rpartition("}")[2] for part in ElementTree.fromstring(text).iter()
-        ]
+        ElementTree.fromstring(text)
     except ElementTree.ParseError as broken:
         raise ValueError(f"Damaged picture: {path} ({broken})") from None
-    if parts[0] != "svg" or SHAPES.isdisjoint(parts):
-        raise ValueError(f"Nothing is drawn in {path}")
     return text
 
 
@@ -176,7 +169,8 @@ def block(text):
         return listed(lines)
     if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
         # Drawn into the page itself, so that it gets the fonts of the page.
-        return f"<figure>{drawn(GUIDE.parent / drawing[1])}</figure>"
+        name = html.escape(drawing[1])
+        return f'<figure title="{name}">{drawn(GUIDE.parent / drawing[1])}</figure>'
     for line in lines[1:]:
         if re.match(r"#+ |> |\||- |\d+\. ", line):
             raise ValueError(f"No empty line before: {line}")
@@ -211,24 +205,26 @@ def fingerprint(text):
     return digest.hexdigest()
 
 
-def only_fonts(css):
-    """Whether this style does nothing but to bring fonts. Any other rule could hide
-    words, and the PDF would still say from which words and look it was printed."""
-    rest = re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.DOTALL)
-    return not re.sub(r"@font-face\s*\{[^{}]*\}", "", rest).strip()
-
-
 def document(text, css=None):
     title, sheets = pages(text)
-    link = css and f'<link rel="stylesheet" href="{css.resolve(strict=True).as_uri()}">'
+    # The addresses in the added style begin at its own folder. All others are whole.
+    base = css and f'<base href="{css.resolve(strict=True).as_uri()}">'
     return (
         '<!doctype html><html lang="ko"><meta charset="utf-8">'
-        f"<title>{html.escape(title)}</title>{link or ''}<style>{STYLE}</style>"
+        f"<title>{html.escape(title)}</title>{base or ''}<style>{STYLE}</style>"
         f"{sheets}</html>"
     )
 
 
-def draw(text):
+ADD_FONTS = """css => {
+  const style = document.createElement("style");
+  style.textContent = css;
+  document.head.append(style);
+  return [...style.sheet.cssRules].every(rule => rule instanceof CSSFontFaceRule);
+}"""
+
+
+def draw(text, css=None):
     """The PDF: one sheet for every part, or an error. Nothing may be missing."""
     from playwright.sync_api import sync_playwright
 
@@ -241,10 +237,18 @@ def draw(text):
         page = browser.new_page()
         page.emulate_media(media="print")  # a style may be another one on paper
         page.goto(page_file.as_uri())
+        # Any other rule could hide words, and the mark in the PDF knows nothing of it.
+        # The browser itself tells what it has read.
+        if css and not page.evaluate(ADD_FONTS, css.read_text(encoding="utf-8")):
+            raise SystemExit(f"--css {css} may only have @font-face rules")
         page.evaluate("document.fonts.ready")
         absent = page.eval_on_selector_all(
             "img", "all => all.filter(p => !p.naturalWidth).map(p => p.src)"
         )
+        for figure in page.locator("figure").all():
+            seen = np.frombuffer(figure.screenshot(omit_background=True), np.uint8)
+            if not cv2.imdecode(seen, cv2.IMREAD_UNCHANGED).any():
+                absent.append(figure.get_attribute("title"))
         if absent:
             raise SystemExit(f"The browser does not show {', '.join(absent)}")
         full = page.eval_on_selector_all(
@@ -276,14 +280,16 @@ def main():
         help="@font-face rules for a font that is not installed, and nothing else",
     )
     args = parser.parse_args()
-    if args.css and not only_fonts(args.css):
-        parser.error("--css may only have @font-face rules")
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
     text = GUIDE.read_text(encoding="utf-8")
-    pdf = signed(draw(document(text, args.css)), fingerprint(text))
+    pdf = signed(draw(document(text, args.css), args.css), fingerprint(text))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_bytes(pdf)
+    # If the disk is full, the guide that was printed before stays whole.
+    with tempfile.TemporaryDirectory(dir=args.out.parent) as folder:
+        ready = Path(folder) / args.out.name
+        ready.write_bytes(pdf)
+        ready.replace(args.out)
     print(f"Wrote {args.out}")
 
 

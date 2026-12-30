@@ -52,6 +52,7 @@ from dataclasses import dataclass
 from functools import partial
 from itertools import permutations, product
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import air_turn
 import bin_views as views
@@ -411,7 +412,11 @@ def save(path, fovy, rows, pictures):
         lines = ",\n".join(json.dumps(item, allow_nan=False) for item in items)
         parts.append(f'"{name}": [\n{lines}\n]')
     text = "{\n" + ",\n".join(parts) + "\n}\n"
-    path.write_text(text, encoding="utf-8", newline="\n")
+    # If the disk is full, the result of an earlier hour stays whole.
+    with TemporaryDirectory(dir=path.parent) as folder:
+        ready = Path(folder) / path.name
+        ready.write_text(text, encoding="utf-8", newline="\n")
+        ready.replace(path)
 
 
 def main():

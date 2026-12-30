@@ -7,6 +7,7 @@ import re
 import sys
 from collections import Counter
 from itertools import product
+from pathlib import Path
 from types import SimpleNamespace
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -307,6 +308,8 @@ def test_every_diagnosis_stands_below_its_light(workbook):
     for heads, words in (
         (("5%", "100%"), ["격자", "충족"]),
         (("100%", "5%"), ["충족", "격자"]),
+        ((0.05, 1), ["격자", "충족"]),  # Excel shows a number as 5% as well
+        ((1, "5%"), ["충족", "격자"]),
     ):
         lines = workbook.tables(result, small_book(workbook, heads=heads))[title]
         assert [line[2] for line in lines] == ["TDR", "T", "TD"]
@@ -335,6 +338,71 @@ def test_two_tasks_with_the_same_markers_do_not_change_places(workbook):
         workbook.tables(small_result(names), small_book(workbook))
 
 
+@pytest.mark.parametrize(
+    ("height", "told", "same"),
+    [
+        (40, (40, "1 2 3 4 5"), True),
+        (40, (80, "1 2 3 4 5"), False),
+        (40, (40, "1 2 3 4 6"), False),
+        (None, ("해당 없음", "1 2 3 4 5번 관찰"), True),  # held in the air
+        (None, ("해당 없음", "1 2 3 4 6번 관찰"), False),
+        (None, (40, "1 2 3 4 5번 관찰"), False),
+    ],
+)
+def test_the_workbook_tells_what_a_task_looks_for(workbook, height, told, same):
+    book, result = small_book(workbook), small_result()
+    result["tasks"][0]["height_mm"] = height
+    advice = [(workbook.NAMES[ONE], "T", "", "", *told, "")]
+    book[workbook.ADVICE] = SimpleNamespace(iter_rows=lambda **_: advice)
+    if same:
+        assert workbook.tables(result, book)[workbook.DETAILS]
+    else:
+        with pytest.raises(ValueError, match=f"is not the task {ONE}"):
+            workbook.tables(result, book)
+
+
+OLD = ["수납장", 4, "8번", "8번", "8번"]
+NOTE = ["200%에서는 멈춥니다.", None, None, None, None]
+
+
+@pytest.mark.parametrize(
+    ("below", "filtered", "same"),
+    [
+        ([], 2, True),
+        ([NOTE, NOTE], 2, True),
+        ([OLD], 2, False),  # of an earlier measurement
+        ([NOTE, OLD], 2, False),
+        ([], 1, False),  # who filters the table would still see the other row
+        ([OLD], 3, False),
+    ],
+)
+def test_no_row_of_an_earlier_measurement_stays(
+    workbook, monkeypatch, capsys, below, filtered, same
+):
+    """Not even below the filter of the table, where a note may stand."""
+    title, lines = workbook.CHOICE, [["수납장", light, *"abc"] for light in (1, 2)]
+    rows = [*map(list, lines), *below]
+    sheet = SimpleNamespace(
+        title=title,
+        auto_filter=SimpleNamespace(ref=(1, 4, 5, 4 + filtered)),
+        iter_rows=lambda min_row, max_col, values_only: [r[:max_col] for r in rows],
+        cell=lambda row, column: SimpleNamespace(
+            value=rows[row - 5][column - 1] if row > 4 else "", coordinate=""
+        ),
+    )
+    monkeypatch.setattr(workbook, "range_boundaries", lambda ref: ref)
+    monkeypatch.setattr(workbook, "tables", lambda *_: {title: lines})
+    monkeypatch.setattr(workbook, "other_angles", lambda *_: [])
+    book = {title: sheet, workbook.GUIDE: {"A15:A21": []}}
+    assert workbook.check({"fovy_deg": ()}, book) == same
+    count = 2 + below.count(OLD)
+    told = f"{title}: {count} rows, {filtered} in the filter"
+    assert (told in capsys.readouterr().out) == (not same)
+    if not same:
+        with pytest.raises(ValueError, match=f"2 lines for {told}"):
+            workbook.fill({}, book)
+
+
 def test_the_workbook_calls_every_task_of_the_program(workbook, matrix, sheets):
     assert [workbook.NAMES[task.name] for task in matrix.TASKS] == [*tasks(sheets)]
 
@@ -354,23 +422,56 @@ def test_every_selection_stands_below_its_arrangement(workbook):
         workbook.tables(result, book)
 
 
+@pytest.mark.parametrize("out", ["matrix.json", "new.json", "copy.xlsx", "link.xlsx"])
 def test_the_new_workbook_never_takes_the_place_of_the_measurement(
-    workbook, monkeypatch, capsys, tmp_path
+    workbook, monkeypatch, capsys, tmp_path, out
 ):
     """The JSON has more than the workbook, and it takes an hour to make it again."""
-    result, book = tmp_path / "matrix.json", tmp_path / "book.xlsx"
+    result, out = tmp_path / "matrix.json", tmp_path / out
     result.write_text("{}", encoding="utf-8")
-    link, copy = tmp_path / "link.xlsx", tmp_path / "copy.xlsx"
-    link.symlink_to(result)
-    os.link(result, copy)
-    for out in (result, tmp_path / "new.json", link, copy):
-        words = ["camera_workbook.py", "write", str(result), str(book), str(out)]
-        monkeypatch.setattr(sys, "argv", words)
-        with pytest.raises(SystemExit) as stop:
-            workbook.main()
-        assert stop.value.code == 2, out
-        assert "has to end in .xlsx" in capsys.readouterr().err
+    if out.stem == "copy":
+        os.link(result, out)
+    if out.stem == "link":
+        try:
+            out.symlink_to(result)
+        except OSError as refused:  # Windows allows it only to a developer
+            if getattr(refused, "winerror", None) != 1314:
+                raise
+            pytest.skip("Requires the right to make symbolic links")
+    words = ["camera_workbook.py", "write", str(result), "book.xlsx", str(out)]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        workbook.main()
+    assert stop.value.code == 2
+    assert "has to end in .xlsx" in capsys.readouterr().err
     assert result.read_text(encoding="utf-8") == "{}"
+
+
+def test_a_full_disk_takes_no_file_that_is_there(
+    workbook, matrix, monkeypatch, tmp_path
+):
+    """Neither the measurement nor the workbook. It is noticed only while writing."""
+
+    def fill(path, *_, **__):
+        path.open("wb").close()  # it is empty from now on
+        raise OSError("no space left")
+
+    result, out = tmp_path / "matrix.json", tmp_path / "book.xlsx"
+    result.write_text('{"fovy_deg": []}', encoding="utf-8")
+    out.write_bytes(b"old")
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    words = ["camera_workbook.py", "write", str(result), str(out), str(out)]
+    monkeypatch.setattr(sys, "argv", words)
+    book = SimpleNamespace(save=fill)
+    monkeypatch.setattr(workbook.openpyxl, "load_workbook", lambda _: book, False)
+    for name in ("fill", "tell_angles", "keep_merged"):
+        monkeypatch.setattr(workbook, name, lambda *_: None)
+    with pytest.raises(OSError, match="no space left"):
+        workbook.main()
+    monkeypatch.setattr(Path, "write_text", fill)
+    with pytest.raises(OSError, match="no space left"):
+        matrix.save(result, (), [], [])
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
 
 
 def test_another_angle_of_view_in_a_sentence_is_found(workbook):

@@ -1,6 +1,8 @@
 """The guide for the three phones, the settings and the printed guide say the same."""
 
+import os
 import re
+import subprocess
 import sys
 from contextlib import contextmanager
 from html.parser import HTMLParser
@@ -58,9 +60,9 @@ def test_both_guides_have_the_places_of_the_settings(name, phone):
 def test_the_distances_and_angles_of_view_are_those_of_the_settings():
     top, front, side = (place(name)[3] for name in PHONES)
     assert f"상부 {top}mm, 정면 약 {front}mm, 측면 약 {side:,}mm" in GUIDE
-    wide = [SETUP[name]["fovy_deg"] for name in PHONES]
-    assert wide[0] == wide[1]  # the same lens and pixels in both phones
-    assert f"세로 화각은 상부와 정면 {wide[0]}°, 측면 {wide[2]}°로" in GUIDE
+    # Two phones of one kind may still see different angles, once they are measured.
+    top, front, side = (SETUP[name]["fovy_deg"] for name in PHONES)
+    assert f"세로 화각은 상부 {top}°, 정면 {front}°, 측면 {side}°로" in GUIDE
 
 
 class Words(HTMLParser):
@@ -85,7 +87,7 @@ class Words(HTMLParser):
 def test_the_printed_guide_has_every_word_of_the_text(printer):
     """In the same order, and nothing of the Markdown around them."""
     title, sheets = printer.pages(GUIDE)
-    drawings = re.compile(r"<figure>.*?</figure>", re.DOTALL)
+    drawings = re.compile(r"<figure .*?</figure>", re.DOTALL)
     assert len(drawings.findall(sheets)) == 3
     printed = " ".join(Words(drawings.sub("", sheets)).words)
     text = GUIDE[GUIDE.index("\n## ") :]
@@ -147,59 +149,103 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
         printer.document(text)
 
 
-DRAWING = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>"""
+def test_a_drawing_that_broke_off_is_an_error(printer, own_guide):
+    """The browser would show what there is of it."""
+    side = own_guide.with_name("side.svg")
+    for data in ("", "<svg><g></svg>", "<svg><path d="):
+        side.write_text(data, encoding="utf-8")
+        with pytest.raises(ValueError, match=r"Damaged picture.*side\.svg"):
+            printer.block("![side](side.svg)")
 
 
-def test_a_drawing_that_is_empty_or_damaged_is_an_error(printer, own_guide):
+def printed(guide, *options):
+    """Print another guide with the real browser, in a process of its own: only one part
+    of a process may use Playwright at a time, and other tests do."""
+    code = "import sys, pathlib, print_installation as printer;"
+    code += "printer.GUIDE = pathlib.Path(sys.argv.pop(1)); printer.main()"
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            guide,
+            "--out",
+            guide.with_name("a.pdf"),
+            *options,
+        ],
+        cwd=ROOT / "scripts",
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    if "playwright install" in done.stderr:  # nobody would see that in CI
+        miss = pytest.fail if os.getenv("CI") else pytest.skip
+        miss("Requires uv run --locked playwright install chromium")
+    return done
+
+
+@pytest.mark.parametrize(
+    ("inside", "seen"),
+    [
+        ('<path d="M0 0H9V9Z"/>', True),
+        ("<text y='9'>AM7T</text>", True),
+        ("", False),
+        ('<defs><rect width="9" height="9"/></defs>', False),
+        ('<rect width="9" height="9" fill="none"/>', False),
+    ],
+)
+def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
     """The page would have an empty place, and the PDF as many sheets as before."""
     text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
-    side = own_guide.with_name("side.svg")
-    for inside in ('<path d="M0 0H9"/>', "<g><text>AM7T</text></g>"):
-        side.write_text(DRAWING.format(inside), encoding="utf-8")
-        assert inside in printer.document(text)
-    for data, fault in {
-        "": "Damaged picture",
-        DRAWING.format("<g>"): "Damaged picture",
-        DRAWING.format(""): "Nothing is drawn",
-        DRAWING.format("<g/><style>g { fill: red }</style>"): "Nothing is drawn",
-        "<html><path/></html>": "Nothing is drawn",
-    }.items():
-        side.write_text(data, encoding="utf-8")
-        with pytest.raises(ValueError, match=rf"{fault}.*side\.svg"):
-            printer.document(text)
+    own_guide.write_text(text, encoding="utf-8")
+    drawing = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{inside}</svg>'
+    )
+    own_guide.with_name("side.svg").write_text(drawing, encoding="utf-8")
+    done = printed(own_guide)
+    assert (done.returncode == 0) == seen, done.stderr
+    assert own_guide.with_name("a.pdf").exists() == seen
+    assert ("does not show side.svg" in done.stderr) == (not seen)
 
 
 @pytest.mark.parametrize(
     ("css", "fine"),
     [
-        ('/* a */ @font-face { font-family: "A"; src: url(a.woff2) }', True),
-        ("@font-face{src:url(a)}\n@font-face {src: url(b)}\n", True),
+        ('/* a */ @font-face { font-family: "A"; src: url(a.woff2) }\n/* b */', True),
         ("section:last-child { display: none }", False),
-        ("@font-face { src: url(a) } td { display: none }", False),
         ("@media print { @font-face { src: url(a) } }", False),
         ('@import "other.css";', False),
+        # Who takes away what is between the signs of a comment takes the rule as well.
+        (
+            """@font-face { font-family: "/*"; src: url(a) } td { display: none }
+            @font-face { font-family: "*/"; src: url(b) }""",
+            False,
+        ),
     ],
 )
-def test_the_added_style_brings_nothing_but_fonts(
-    printer, own_guide, monkeypatch, capsys, css, fine
-):
+def test_the_added_style_brings_nothing_but_fonts(own_guide, css, fine):
     """The mark in the PDF knows nothing of it, so it must not hide a word."""
     file = own_guide.with_name("more.css")
     file.write_text(css, encoding="utf-8")
-    assert printer.only_fonts(file) == fine
-    if not fine:
-        out = str(own_guide.with_name("new.pdf"))
-        words = ["print_installation.py", "--css", str(file), "--out", out]
-        monkeypatch.setattr(sys, "argv", words)
-        with pytest.raises(SystemExit):
-            printer.main()
-        assert "may only have @font-face rules" in capsys.readouterr().err
-        assert not own_guide.with_name("new.pdf").exists()
+    done = printed(own_guide, "--css", file)
+    assert (done.returncode == 0) == fine, done.stderr
+    assert own_guide.with_name("a.pdf").exists() == fine
+    assert ("may only have @font-face rules" in done.stderr) == (not fine)
 
 
-@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width"])
+def test_the_added_style_finds_its_fonts(printer, own_guide):
+    """Their addresses begin at the style, and the page is in another folder."""
+    file = own_guide.with_name("more.css")
+    file.write_text("", encoding="utf-8")
+    page = printer.document(own_guide.read_text("utf-8"), file)
+    assert f'<base href="{file.as_uri()}">' in page
+
+
+@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width", "disk"])
 def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
-    """With a browser that is only played. Another file of that name stays as it is."""
+    """With a browser that is only played. Another file of that name stays as it is, and
+    so does the guide that was printed before, if this one does not get ready."""
     opened = []
     absent = ["file:///look.png"] if fault == "picture" else []
     much = {"length": [7, 0], "width": [0, 7]}.get(fault, [0, 0])
@@ -215,6 +261,7 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         goto=goto,
         evaluate=lambda _: None,
         eval_on_selector_all=lambda selector, _: answers[selector],
+        locator=lambda _: SimpleNamespace(all=list),
         pdf=lambda **_: b"%PDF\nstartxref\n0\n%%EOF\n",
     )
 
@@ -234,8 +281,16 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     out.write_bytes(b"old")
     other.write_text("mine", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
+
+    def fill(path, data):
+        path.open("wb").close()  # as write_bytes() begins
+        raise OSError("no space left")
+
+    if fault == "disk":
+        monkeypatch.setattr(Path, "write_bytes", fill)
     if fault:
-        with pytest.raises((SystemExit, RuntimeError), match=r"look\.png|7|no browser"):
+        faults = r"look\.png|7|no browser|no space left"
+        with pytest.raises((SystemExit, RuntimeError, OSError), match=faults):
             printer.main()
         assert out.read_bytes() == b"old"
     else:

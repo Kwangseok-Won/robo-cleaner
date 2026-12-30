@@ -26,6 +26,7 @@ import unicodedata
 from collections import Counter
 from copy import copy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import openpyxl
 from openpyxl.utils import range_boundaries
@@ -89,6 +90,7 @@ STOPS = {  # of that script. Any other stop keeps its own words.
     r"Unexpected box height": "추정 높이 5mm 초과 이탈",
 }
 CHOSEN, STOPPED = "충족", "자세"  # a selection has the colours of these words
+NO_HEIGHT, WATCHED = "해당 없음", "{}번 관찰"  # of a task that holds the box in the air
 
 
 def reasons(row, target):
@@ -154,6 +156,12 @@ def cells(row, name, target):
     ]
 
 
+def level(head):
+    """The light that a head names: 5% as words, or 0.05 that Excel shows as 5%."""
+    share = str(head).removesuffix("%")
+    return float(share) if share == str(head) else float(share) / 100
+
+
 def tables(result, book):
     """All lines of the three sheets that come from the pictures."""
     places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
@@ -165,12 +173,15 @@ def tables(result, book):
         raise ValueError(f"The tasks of {ADVICE} are not those of the pictures")
     told = {row[0]: row[4:6] for row in advice}  # height and markers
     for name, task in zip(names, result["tasks"], strict=True):
-        known = task["height_mm"], " ".join(map(str, task["needed"]))
-        if task["height_mm"] is not None and told[name] != known:
+        numbers = " ".join(map(str, task["needed"]))
+        known = task["height_mm"], numbers
+        if task["height_mm"] is None:
+            known = NO_HEIGHT, WATCHED.format(numbers)
+        if told[name] != known:
             raise ValueError(f"{name} is not the task {task['name']}")
     # The light of every column. The head tells it, and not the order.
     heads = [cell.value for cell in book[LIGHTS][FIRST - 1]][KEYS[LIGHTS] :]
-    levels = [float(str(head).removesuffix("%")) / 100 for head in heads]
+    levels = list(map(level, heads))
     details, lights, choice = [], {}, {}
     targets = {task["name"]: task["target"] for task in result["tasks"]}
     for row in result["rows"]:
@@ -210,8 +221,8 @@ def check(result, book):
         same = False
     for title, lines in tables(result, book).items():
         sheet, equal, different = book[title], Counter(), []
-        if len(lines) != rows_of(sheet):
-            print(f"{title}: {rows_of(sheet)} rows in the workbook")
+        if {rows_of(sheet), filtered(sheet)} != {len(lines)}:
+            print(f"{title}: {rows_of(sheet)} rows, {filtered(sheet)} in the filter")
             same = False
         for number, line in enumerate(lines, start=FIRST):
             for column, value in enumerate(line, start=1):
@@ -232,7 +243,13 @@ def check(result, book):
 
 
 def rows_of(sheet):
-    """How many rows the table of a sheet has below its heads."""
+    """How many rows say what they are about. A note below them has one cell only."""
+    keys = {"max_col": KEYS[sheet.title], "values_only": True}
+    return sum(None not in row for row in sheet.iter_rows(min_row=FIRST, **keys))
+
+
+def filtered(sheet):
+    """How many rows the filter of a table takes. It may be fewer than there are."""
     _, head, _, last = range_boundaries(sheet.auto_filter.ref)
     return last - head
 
@@ -248,8 +265,9 @@ def fill(result, book):
     for title, lines in tables(result, book).items():
         sheet = book[title]
         # The rest would keep the values of the template.
-        if len(lines) != rows_of(sheet):
-            raise ValueError(f"{len(lines)} lines for the {rows_of(sheet)} of {title}")
+        if {rows_of(sheet), filtered(sheet)} != {len(lines)}:
+            there = f"{rows_of(sheet)} rows, {filtered(sheet)} in the filter"
+            raise ValueError(f"{len(lines)} lines for {title}: {there}")
         for number, line in enumerate(lines, start=FIRST):
             old = [cell.value for cell in sheet[number][: KEYS[title]]]
             if old != line[: KEYS[title]]:
@@ -322,7 +340,11 @@ def main():
     fill(result, book)
     tell_angles(result["fovy_deg"], book)
     keep_merged(book)
-    book.save(args.out)
+    # If the disk is full, a workbook that is there stays whole.
+    with TemporaryDirectory(dir=args.out.parent) as folder:
+        ready = Path(folder) / args.out.name
+        book.save(ready)
+        ready.replace(args.out)
     print(f"Wrote {args.out}")
     return 0
 
