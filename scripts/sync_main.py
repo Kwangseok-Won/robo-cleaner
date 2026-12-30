@@ -356,9 +356,23 @@ def agrees(old, mine, other, merged):
     return False
 
 
+def kind(name):
+    """What a file is, because an update goes on with everything but code."""
+    leaf = name.rpartition("/")[2]
+    if leaf == IGNORED:
+        return "rules"
+    if leaf.endswith(".md"):
+        return "document"
+    return "settings" if name == SETTINGS else "code"
+
+
 def fixed(rule):
     """Whether the place of an ignore rule matters, as for exceptions and escapes."""
     return rule.startswith(b"!") or (b"\\" in rule and not rule.startswith(b"#"))
+
+
+def plain(rule):
+    return bool(rule.strip()) and not rule.startswith(b"#") and not fixed(rule)
 
 
 def same_places(old, new):
@@ -370,6 +384,32 @@ def same_places(old, new):
     )
 
 
+def behind(rule, text):
+    """The fixed rules behind the last place of a plain one. They can overrule it."""
+    lines = text.splitlines()
+    last = len(lines) - lines[::-1].index(rule)
+    return [line for line in lines[last:] if fixed(line)]
+
+
+def rules_hold(old, mine, other, merged):
+    """Whether no file comes to light that both sides ignore, as far as rules tell."""
+    sides = (mine, other)
+    had, *have = (Counter(filter(plain, x.splitlines())) for x in (old, *sides))
+    gone = [had - rules for rules in have]
+    if gone[0] - gone[1] and gone[1] - gone[0]:
+        return False  # each side may rely on the rule that the other one took away
+    calm = [same_places(old, side) for side in sides]
+    if all(calm):
+        return True
+    if not any(calm):
+        return False
+    # The other side has changed an exception. So this one may only have added rules,
+    # and the exception may not come behind them. A rule that is not there is told.
+    k = calm.index(True)
+    new = set(have[k] - had).intersection(merged.splitlines())
+    return not gone[k] and all(behind(r, sides[k]) == behind(r, merged) for r in new)
+
+
 def split_rules(text):
     """The fixed rules, and the plain ones in front of, between and behind them."""
     fixes, parts = [], [set()]
@@ -377,7 +417,7 @@ def split_rules(text):
         if fixed(rule):
             fixes.append(rule)
             parts.append(set())
-        elif rule.strip() and not rule.startswith(b"#"):
+        elif plain(rule):
             parts[-1].add(rule)
     return fixes, parts
 
@@ -385,6 +425,8 @@ def split_rules(text):
 def alike(old, new):
     """Pairs of places where a line is the same one before and after an edit."""
     near, pairs = [], []
+    if not old or not new:
+        return pairs
     # Words, because comparing the signs of a long line would take minutes.
     old, new = (
         [Counter(re.findall(r"\w+", line.decode())) for line in lines]
@@ -477,19 +519,17 @@ def merge_text(name, old, local, remote, scratch):
     files = [scratch / side for side in ("local", "base", "remote")]
     for path, text in zip(files, texts, strict=True):
         new_file(path, text)
-    leaf = name.rpartition("/")[2]
-    rules = leaf == IGNORED
-    document = rules or leaf.endswith(".md")
+    what = kind(name)
+    rules = what == "rules"
     result, conflicts = merge_file(files)
     if not conflicts:
-        fine = not document or both_have(*count_lines(*texts, result))
-        check(fine, "Overlapping edits.")
-        return result, False
-    check(document or name == SETTINGS, "Overlapping edits.")
-    if rules:
-        # One of them could take effect on the rules of the other side.
-        fine = same_places(old, local) and same_places(old, remote)
+        if what in ("rules", "document"):
+            fine = both_have(*count_lines(*texts, result))
+            check(fine, "Overlapping edits.")
+        fine = not rules or rules_hold(old, local, remote, result)
         check(fine, "Competing ignore rules.")
+        return result, False
+    check(what != "code", "Overlapping edits.")
     # Longer than all signs of that kind in the texts, so no line looks like a mark.
     size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
     # Git writes four of them for a conflict, and there may be one for every line.
@@ -499,6 +539,8 @@ def merge_text(name, old, local, remote, scratch):
     result, competes = resolve(marked, conflicts, size, rules)
     counts = count_lines(*texts, result)
     check(nothing_lost(*counts, competes), "Overlapping edits.")
+    fine = not rules or rules_hold(old, local, remote, result)
+    check(fine, "Competing ignore rules.")
     competes |= still_there(*counts)
     # The end of the last line is the only one that may be missing. Mine stays.
     return result if local.endswith(b"\n") else result.removesuffix(b"\n"), competes
@@ -541,7 +583,9 @@ def resolve(marked, conflicts, size, rules):
     """Settle every conflict in a text that Git has marked."""
     marks = [sign * size for sign in (b"<", b"|", b"=", b">")]
     result, sides, competes, found, work = [], [], False, 0, 0
-    for line in marked.splitlines(keepends=True):
+    lines = marked.splitlines(keepends=True)
+    check(len(lines) <= 500_000, "Large conflict.")
+    for line in lines:
         mark = next((mark for mark in marks if line.startswith(mark)), None)
         if mark is None:
             (sides[-1] if sides else result).append(line)
@@ -554,8 +598,8 @@ def resolve(marked, conflicts, size, rules):
             if rules:
                 place = any(map(fixed, mine + base + other))
                 check(not place, "Competing ignore rules.")
-            lines, competing = settle(mine, base, other)
-            result += lines
+            settled, competing = settle(mine, base, other)
+            result += settled
             competes |= competing
             sides, found = [], found + 1
     # Git counts up to 127.
@@ -578,26 +622,27 @@ def combine(name, base, mine, other, scratch):
         not (b"\r\n" in mine and b"\n" in mine.replace(b"\r\n", b"")),
         "Mixed local line endings.",
     )
-    # Only the start of a file may have the mark, so it takes no part in the merge.
-    was, own, their = (text.startswith(BOM) for text in texts)
-    mark = BOM if (their if own == was else own) else b""
-    old, local, remote = (
-        text.removeprefix(BOM).replace(b"\r\n", b"\n") for text in texts
-    )
-    competes = False
-    if local == remote or remote == old:
-        result = local
-    elif local == old:
-        result = remote
-    else:
-        result, competes = merge_text(name, old, local, remote, scratch)
+    crlf, mark = b"\r\n" in mine, b""
+    if kind(name) != "code":
+        # Only the start of a file may have the mark, so it takes no part in the merge.
+        # In code it belongs to the first line, which may tell the encoding.
+        was, own, their = (text.startswith(BOM) for text in texts)
+        mark = BOM if (their if own == was else own) else b""
+        texts = [text.removeprefix(BOM) for text in texts]
+    old, local, remote = (text.replace(b"\r\n", b"\n") for text in texts)
+    result, competes = local, False
+    if local != remote != old:
+        if local == old:
+            result = remote
+        else:
+            result, competes = merge_text(name, old, local, remote, scratch)
         if name == SETTINGS:
             # Even a clean text merge can introduce a duplicate key or lose a value.
             check(
                 agrees(*map(json_settings, (old, local, remote, result))),
                 "Competing VS Code setting values.",
             )
-    if b"\r\n" in mine:
+    if crlf:
         result = result.replace(b"\n", b"\r\n")
     return mark + result, competes
 

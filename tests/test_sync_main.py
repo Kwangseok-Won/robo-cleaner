@@ -328,6 +328,35 @@ def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
 
 
 @pytest.mark.parametrize(
+    "name, base, mine, other, result",
+    [
+        # In code the mark tells the encoding, and so may the first line.
+        ("tool.py", b"# a\nx\n", b"# coding: latin-1\nx\n", BOM + b"# a\nx\n", None),
+        ("tool.py", b"a\nb\nc\n", b"a\nb\nC\n", BOM + b"a\nb\nc\n", BOM + b"a\nb\nC\n"),
+        # Settings are looked at also when only the mark is mine.
+        ("settings", b'{"a": 1}\n', BOM + b'{"a": 1}\n', b'{"a": 1, "a": 2}\n', None),
+        (
+            "settings",
+            b'{"a": 1}\n',
+            BOM + b'{"a": 1}\n',
+            b'{"a": 2}\n',
+            BOM + b'{"a": 2}\n',
+        ),
+    ],
+)
+def test_the_mark_of_a_text_does_not_hide_a_problem(
+    tmp_path, name, base, mine, other, result
+):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    name = module["SETTINGS"] if name == "settings" else name
+    if result:
+        assert module["combine"](name, base, mine, other, tmp_path) == (result, False)
+    else:
+        with pytest.raises(module["PauseError"]):
+            module["combine"](name, base, mine, other, tmp_path)
+
+
+@pytest.mark.parametrize(
     "name, document",
     [
         ("docs/guide.md", True),
@@ -347,7 +376,8 @@ def test_only_documents_go_on_when_edits_compete(tmp_path, name, document):
 
 
 @pytest.mark.parametrize(
-    "case", ["a long line", "one line for many", "many words", "a long list"]
+    "case",
+    ["a long line", "one line for many", "many words", "many lines", "a long list"],
 )
 def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
     # Comparing it sign by sign, or counting every value again, would take hours.
@@ -364,15 +394,15 @@ def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
             rows = b"\\n".join(words) + b"\\n"
             sides = b" ".join(words) + b"\\n", b"One sentence.\\n", rows
             result = b"One sentence.\\n" + rows, True
-        elif sys.argv[3] == "many words":
-            sides = [
-                b"".join(
-                    b" ".join(b"%s%d" % (sign, word) for word in range(row, row + 1000))
-                    + b"\\n"
-                    for row in range(0, 400_000, 1000)
-                )
-                for sign in (b"a", b"b", b"c")
-            ]
+        elif sys.argv[3] in ("many words", "many lines"):
+            assert module["alike"]([], [None]) == []  # nothing to compare with
+            sides = [b"a\\n", b"a\\nm\\n", b"a\\n" + b"x\\n" * 1_000_000]
+            if sys.argv[3] == "many words":
+                rows = [range(start, start + 1000) for start in range(0, 400_000, 1000)]
+                sides = [
+                    b"".join(b" ".join(sign % i for i in row) + b"\\n" for row in rows)
+                    for sign in (b"a%d", b"b%d", b"c%d")
+                ]
             try:
                 module["combine"](name, *sides, scratch)
             except module["PauseError"] as exc:
@@ -527,6 +557,24 @@ def test_marks_cannot_fill_the_memory(tmp_path, length, conflicts):
         # Here the comments move, and the exception with them.
         ("#1 #2 #3 !k c", "!k c #1 #2 #3", "#1 #2 #3 o !k c", None),
         ("!k #1", "#1 !k", "!k o", None),
+        # The same without a conflict, also when one side only relies on an older rule.
+        ("a c d", "k a c d", "a c d !k", None),
+        ("a c d", "a c d !k", "k a c d", None),
+        ("*.log c k", "*.log c", "*.log !k c k", None),
+        ("k a c k", "k a c", "k a !k c k", None),
+        ("a b c", "!m a b c", "a b c !o", None),
+        # One that comes before the new rules of the other side shows nothing of them.
+        ("a c", "a c k", "a !k c", "a !k c k"),
+        ("a b c d", "a !m b c d", "a b c d o", "a !m b c d o"),
+        ("x a b", "x a b k", "!k x a B", "!k x a B k"),
+        ("a !k c", "a k !k c", "a !k C d !e", None),
+        ("k a", "k a k", "k !k a", "k !k a k"),
+        ("a _ b c", "a b c", "a _ b !k c", "a b !k c"),
+        ("#1 a b", "#2 a !k b", "o a b", "#2 a !k b"),
+        # Each side relies on a rule that the other one has taken away.
+        ("*.log run.log", "run.log", "*.log", None),
+        ("*.log a b c run.log", "a b c run.log", "*.log a b c", None),
+        ("a b c", "c", "b c o", "c o"),
         # What is there on all sides stays where it is, between the same rules.
         ("a !k c", "m a !k c", "o a !k d", "o m a !k d"),
         ("a !k c", "a !k c m", "b !k c o", "b !k c o m"),
@@ -544,7 +592,9 @@ def test_exceptions_of_the_ignore_rules_keep_their_place(
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
     sides = (".gitignore", *map(text, (base, mine, other)), tmp_path)
     if result:
-        assert module["combine"](*sides) == (text(result), False)
+        # Mine is the only line in place of the comment, and it is told.
+        told = other == "o a b"
+        assert module["combine"](*sides) == (text(result), told)
     else:
         with pytest.raises(module["PauseError"], match="Competing ignore rules"):
             module["combine"](*sides)
