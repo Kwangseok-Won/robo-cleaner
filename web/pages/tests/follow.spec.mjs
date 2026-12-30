@@ -50,7 +50,7 @@ test("a run that has just failed leads to the stage and to the line of code", as
   await expect(place.locator("p").first()).toHaveText("문제가 난 곳 4.000–4.250초 사이, 하강 단계입니다. 접근 단계까지는 마쳤습니다.");
   // "Disturbed {name}" would fit as well, but says less.
   const code = readFileSync(new URL("../../../scripts/bin_motion.py", import.meta.url), "utf8").split("\n").findIndex((row) => row.includes('"Disturbed lower box"')) + 1;
-  await expect(place.getByRole("link").filter({ hasNotText: "할 일" })).toHaveText([`scripts/bin_motion.py:${code}`]);
+  await expect(place.locator("span code")).toHaveText([`scripts/bin_motion.py:${code}`]);
   await page.evaluate(() => { location.hash = "now/bbbbbbbb"; });
   await expect(place).toContainText("something new");
   await expect(place).not.toContainText("코드"); // nobody knows where that comes from
@@ -169,6 +169,31 @@ test("an episode in which two grasps were empty leads to its end, and not to the
   })).toBe('"event":"stopped"');
 });
 
+test("an event that comes late does not hide a failure, and neither does a missing reason", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), judged = (episode, seq, more) => line(episode, 6, "FINISH", "judged", { seq, outcome: "failure", ...more });
+  writeFileSync(file, line("a", 4, "lift") + judged("a", 3, { reason: "out_of_bounds", safety: "violation", fault_stage: "carry" }) + line("b", 4, "lift") + judged("b", 2, { safety: "clear" }));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  const failed = page.locator(".troubled button"), place = page.getByRole("region").locator("p");
+  await expect(failed).toHaveText(["1번 · 운반", "2번 · 종료"]);
+  appendFileSync(file, line("a", 5, "carry", "started", { seq: 2 })); // of the first one
+  await expect(page.getByText("에피소드 2개, 사건 5건. 실패 2.")).toBeVisible();
+  await expect(failed).toHaveText(["1번 · 운반", "2번 · 종료"]);
+  // In the terminal it stays where the file has it.
+  await expect.poll(() => words(page)).toEqual(["에피소드 aaaaaaaa", "4.000초 들기 시작", "건너뛴 순번 2", "6.000초 종료 판정 실패 · out_of_bounds · 안전 위반 · 실패한 단계 운반",
+    "에피소드 bbbbbbbb", "4.000초 들기 시작", "6.000초 종료 판정 실패 · 안전 위반 없음", "에피소드 aaaaaaaa", "5.000초 운반 시작"]);
+  await failed.first().click();
+  await expect(place.first()).toHaveText("문제가 난 곳 5.000–6.000초 사이, 운반 단계입니다. 들기 단계까지는 마쳤습니다.");
+  await expect(page.getByText("사건 3건, 6초. 실패")).toBeVisible();
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: 2 });
+  await expect(place).toHaveText(["문제가 난 곳 6.000초, 종료 단계입니다. 들기 단계까지는 마쳤습니다.", "까닭은 기록에 없습니다. 할 일"]);
+  await expect(page.getByRole("button", { name: "그 줄 보기" })).toHaveCount(0);
+  // The robot told one when it stopped, and only the judge did not repeat it.
+  appendFileSync(file, line("c", 5, "carry") + line("c", 6, "carry", "stopped", { seq: 2, reason: "Lost grip at carry" }) + judged("c", 3));
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: 3 });
+  await expect(place.first()).toHaveText("문제가 난 곳 6.000초, 운반 단계를 시작하고 1.000초 뒤입니다. 마친 단계는 기록에 없습니다.");
+  await expect(place.last()).toContainText("Lost grip at carry");
+});
+
 test("another log in the same place is noticed, also when most of it is the same", async ({ page, serve, folder }) => {
   const file = join(folder, "events.jsonl"), log = (outcome) => line("a", 1, "FINISH", "judged", { outcome, safety: "clear" }) + many("b", 9);
   writeFileSync(file, log("success"));
@@ -231,6 +256,20 @@ test("a file that another program holds for a moment is no trouble, and a lastin
   });
   expect(errors()).toBe(1);
   stream.destroy();
+});
+
+test("the first line of a long run can still be found", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl");
+  writeFileSync(file, line("a", 0, "standby"));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect.poll(() => words(page)).toEqual(["에피소드 aaaaaaaa", "0.000초 대기 시작"]);
+  for (const episode of ["b", "c"]) { // xterm.js alone keeps a thousand
+    appendFileSync(file, many(episode, 700));
+    await expect.poll(async () => (await words(page)).at(-1)).toBe("699.000초 운반 시작");
+  }
+  await page.getByRole("textbox", { name: "실행 로그" }).focus();
+  await page.keyboard.press("Home");
+  await expect.poll(async () => (await words(page)).slice(0, 2)).toEqual(["에피소드 aaaaaaaa", "0.000초 대기 시작"]);
 });
 
 test("a stored record never looks like the log of a run", async ({ page, serve }) => {

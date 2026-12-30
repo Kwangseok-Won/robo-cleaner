@@ -53,7 +53,7 @@ function useEvents(source) {
   return state.source === source ? state : {};
 }
 
-const REPOSITORY = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main", RUNBOOK = `${REPOSITORY}/docs/runbook.md`;
+const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
 const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때", error: "멈추거나-실패하면" };
 function Summary({ state: { events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
@@ -71,12 +71,12 @@ function Summary({ state: { events, lost, failed, error }, episodes, one }) {
       </p>
     );
   }
-  return <p role="status">사건 {one.events.length}건, {one.events.at(-1).sim_time_s}초. <b data-state={one.state}>{one.word}</b></p>;
+  return <p role="status">사건 {one.events.length}건, {one.order.at(-1).sim_time_s}초. <b data-state={one.state}>{one.word}</b></p>;
 }
 
 // The log is there to find where something went wrong, so this tells when, at which stage and why, and where to look.
 function Trouble({ one, onShow }) {
-  const { at, stage, times, after, done, still } = troubleOf(one), places = placesOf(one.reason);
+  const { event, stage, times, after, done, still } = troubleOf(one), { reason } = event, places = placesOf(reason);
   const title = one.state === "stop" ? "멈춘 곳" : "문제가 난 곳"; // to stop before the grasp is often right
   const when = times.map((ends) => `${ends.map((time) => time.toFixed(3)).join("–")}초`).join(" 또는 ") + (times[0]?.length > 1 ? " 사이" : "");
   return (
@@ -86,15 +86,20 @@ function Trouble({ one, onShow }) {
         {done ? `${nameOf(done)} 단계까지는 마쳤습니다.` : still ? "팔은 움직이기 전입니다." : "마친 단계는 기록에 없습니다."}
       </p>
       <p>
-        <code>{one.reason}</code> <button type="button" onClick={() => onShow(at)}>그 줄 보기</button> <a href={`${RUNBOOK}#${HELP[one.state]}`}>할 일</a>
+        {reason ? <><code>{reason}</code> <button type="button" onClick={() => onShow(event)}>그 줄 보기</button></> : "까닭은 기록에 없습니다."}{" "}
+        <a href={`${RUNBOOK}#${HELP[one.state] ?? HELP.error}`}>할 일</a>
         {places.length > 0 && (
-          <span>이 까닭을 적는 코드{places.map((place) => <a key={place} href={`${REPOSITORY}/${place.replace(":", "#L")}`}><code>{place}</code></a>)}</span>
+          <span>
+            이 까닭을 적는 코드
+            {places.map(({ name, link }) => (link ? <a key={name} href={link}><code>{name}</code></a> : <span key={name}><code>{name}</code> (이 PC의 파일)</span>))}
+          </span>
         )}
       </p>
     </section>
   );
 }
 
+const wentWell = ({ state }) => state === "success" || state === ""; // or it still runs
 // How often a replay has started and when, and how many events are there by now.
 const ALL = { count: 0, from: 0, shown: Infinity };
 // When each event comes in a replay. A new episode starts at zero again, right after the one before.
@@ -114,13 +119,14 @@ function Log() {
   // An address may have only the beginning of an ID. If more than one begins like that, it opens none.
   const begin = wanted ? episodes.filter(({ id }) => id.startsWith(wanted)) : [];
   const one = begin.find(({ id }) => id === wanted) ?? (begin.length === 1 ? begin[0] : undefined);
-  const troubled = episodes.map((episode, i) => ({ ...episode, number: i + 1 })).filter(({ reason }) => reason);
+  const troubled = episodes.map((episode, i) => ({ ...episode, number: i + 1 })).filter((episode) => !wentWell(episode));
   const events = one?.events ?? state.events ?? [];
   const { count, shown } = replay, playing = shown < events.length, follow = source === "now" || count > 0;
   // A narrow screen gets other lines, but not while somebody reads: a phone that is turned keeps its lines.
   const narrow = useMemo(() => matchMedia("(max-width: 560px)").matches, [source, one?.id, raw, count]);
   const lines = useMemo(() => linesOf(events.slice(0, shown), raw, narrow), [events, shown, raw, narrow]);
-  const address = `#${source}${one ? `/${encodeURIComponent(one.short)}` : ""}`;
+  // An episode that was asked for stays in the address until the record is there without it. A run may still bring it.
+  const named = one?.short ?? (state.events && source !== "now" ? "" : wanted), address = `#${source}${named && `/${encodeURIComponent(named)}`}`;
   useEffect(() => { history.replaceState(null, "", address); }, [address]);
   const go = (next) => { setReplay(ALL); choose(next); };
   // The choice stays when another episode comes that begins like this one.
@@ -138,6 +144,12 @@ function Log() {
   }, [replay, events]);
   // What is asked before the terminal has loaded waits for it.
   const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = what; };
+  // The line of an event. A replay may not have come to it, so it ends first.
+  const show = (event) => {
+    setReplay((now) => ({ ...now, shown: Infinity }));
+    setSought(event.reason);
+    setTimeout(() => seek(event.reason, false, true, linesOf(events.slice(0, events.indexOf(event)), raw, narrow).length));
+  };
   return (
     <>
       <div className="pick">
@@ -164,12 +176,12 @@ function Log() {
         )}
         <label><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} /> 원문 보기</label>
       </div>
-      {one?.reason && <Trouble one={one} onShow={(at) => { setSought(one.reason); seek(one.reason, false, true, linesOf(events.slice(0, at), raw, narrow).length); }} />}
+      {one && !wentWell(one) && <Trouble one={one} onShow={show} />}
       {!one && troubled.length > 0 && (
         <p className="troubled">
           멈추거나 실패한 에피소드{" "}
-          {troubled.map(({ id, number, reason, ...episode }) => (
-            <button key={id} type="button" onClick={() => go([source, id])} title={reason}>{number}번 · {nameOf(troubleOf({ reason, ...episode }).stage)}</button>
+          {troubled.map((episode) => (
+            <button key={episode.id} type="button" onClick={() => go([source, episode.id])} title={episode.reason}>{episode.number}번 · {nameOf(troubleOf(episode).stage)}</button>
           ))}
         </p>
       )}

@@ -16,10 +16,10 @@ export const nameOf = (stage) => STAGES[stage] ?? stage;
 // What is shown must be of its kind. A field that is no text would break the whole page.
 const isWord = (value) => typeof value === "string", isNumber = (value) => Number.isFinite(value);
 const isList = (fits) => (value) => Array.isArray(value) && value.every(fits);
-const NEEDED = { episode_id: isWord, stage: isWord, event: isWord, sim_time_s: isNumber };
+const NEEDED = { episode_id: isWord, seq: isNumber, sim_time_s: isNumber, stage: isWord, event: isWord, reason: isWord };
 const OPTIONAL = {
-  reason: isWord, outcome: isWord, safety: isWord, next_stage: isWord, fault_stage: isWord,
-  seq: isNumber, bin_id: isNumber, attempt: isNumber, requests: isNumber, empty: isList(isNumber), fallen: isList(isWord),
+  outcome: isWord, safety: isWord, next_stage: isWord, fault_stage: isWord,
+  bin_id: isNumber, attempt: isNumber, requests: isNumber, empty: isList(isNumber), fallen: isList(isWord),
 };
 const isEvent = (event) => Object.entries(NEEDED).every(([field, fits]) => fits(event?.[field]))
   && Object.entries(OPTIONAL).every(([field, fits]) => (event[field] ?? null) === null || fits(event[field]));
@@ -36,10 +36,8 @@ export function parse(lines, before) {
 }
 
 // How an episode ended, as far as its events tell.
-function ending(events) {
-  const last = events.findLast(({ broken }) => !broken) ?? {};
-  const { event, reason, stage, next_stage } = last;
-  if (event === "judged") return { state: last.outcome, word: OUTCOMES[last.outcome] ?? last.outcome, reason };
+function ending({ event, reason, stage, next_stage, outcome }) {
+  if (event === "judged") return { state: outcome ?? "indeterminate", word: OUTCOMES[outcome ?? "indeterminate"] ?? outcome, reason };
   if (event === "error") return { state: "error", word: EVENTS.error, reason };
   if (event === "stopped" && stage !== "SELECT") return { state: "failure", word: "움직이다 멈춤", reason };
   if (event === "stopped" || next_stage === "FINISH") return { state: "stop", word: "집기 전에 멈춤", reason };
@@ -54,33 +52,39 @@ export function episodesOf(events) {
     all.get(event.episode_id).push(event);
   }
   const ids = [...all.keys()], alone = (start) => ids.filter((id) => id.startsWith(start)).length === 1;
-  return [...all].map(([id, own]) => ({ id, short: alone(shortOf(id)) ? shortOf(id) : id, events: own, ...ending(own) }));
+  return [...all].map(([id, own]) => {
+    // The robot counts its events. One that comes late stays where it is in the log, but the count tells what came last.
+    const order = own.filter(({ broken }) => !broken).sort((a, b) => a.seq - b.seq);
+    return { id, short: alone(shortOf(id)) ? shortOf(id) : id, events: own, order, ...ending(order.at(-1)) };
+  });
 }
 
-// Where an episode went wrong: the line that says so, the stage and when, and the last stage that was finished.
-export function troubleOf({ events, reason }) {
+// Where an episode went wrong: the event that says so, the stage and when, and the last stage that was finished.
+export function troubleOf({ order, reason }) {
   // The robot stops, or goes to STOP, and what comes after repeats the reason. A try before may have failed
-  // for the same one, but that was not the end.
-  const says = (event) => event.reason === reason;
-  const stop = events.findLastIndex((event) => says(event) && (event.event === "stopped" || event.next_stage === "STOP"));
-  const at = stop < 0 ? events.findLastIndex(says) : stop, before = events.slice(0, at);
-  const { stage: here, sim_time_s: time } = events[at], known = events.filter(({ broken }) => !broken);
-  const stage = known.at(-1).fault_stage || here; // the judge names the stage that failed
+  // for the same one, but that was not the end. A log may also give no reason.
+  const says = (one) => !reason || one.reason === reason;
+  const event = order.findLast((one) => says(one) && (one.event === "stopped" || one.next_stage === "STOP")) ?? order.findLast(says);
+  const before = order.slice(0, order.indexOf(event)), time = event.sim_time_s;
+  const stage = order.at(-1).fault_stage || event.stage; // the judge names the stage that failed
   // The stages before it, each until the next one began.
-  const starts = before.flatMap((event, i) => (event.event === "started" ? [{ ...event, i }] : []));
+  const starts = before.flatMap((one, i) => (one.event === "started" ? [{ ...one, i }] : []));
   const runs = starts.map(({ i, stage, sim_time_s }, k) => ({ i, stage, time: [sim_time_s, starts[k + 1]?.sim_time_s ?? time] }));
-  if (here !== stage) {
-    // Only the judge saw it, and the robot went on. So the log tells no more than when that stage ran, after
-    // the last try that failed for this reason.
-    const since = before.findLastIndex(says), may = runs.filter((run) => run.stage === stage && run.i > since);
-    return { at, stage, times: may.map((run) => run.time), done: runs[runs.indexOf(may[0]) - 1]?.stage };
+  if (event.stage !== stage) {
+    // Only the judge saw it, and the robot went on. So the log tells no more than when that stage ran. A run
+    // is out of the question if a try failed for this reason before the last one.
+    const last = runs.findLast((run) => run.stage === stage)?.i;
+    const since = reason ? before.findLastIndex((one, i) => i < last && one.reason === reason) : -1;
+    const may = runs.filter((run) => run.stage === stage && run.i > since);
+    return { event, stage, times: may.map((run) => run.time), done: runs[runs.indexOf(may[0]) - 1]?.stage };
   }
   // The robot does not finish the stage in which it stops.
-  const stopped = known.findLast(({ event }) => event === "stopped")?.stage;
+  const stopped = order.findLast((one) => one.event === "stopped")?.stage;
   const last = [stage, stopped].includes(runs.at(-1)?.stage) ? runs.pop() : undefined;
   return {
-    at, stage, times: [[time]], after: last?.stage === stage ? time - last.time[0] : undefined, done: runs.at(-1)?.stage,
-    still: !starts.length && known.at(-1).seq === known.length, // no line is missing, so the arm has not moved
+    event, stage, times: [[time]], after: last?.stage === stage ? time - last.time[0] : undefined, done: runs.at(-1)?.stage,
+    // Nothing was started, and no event is missing that could tell of it.
+    still: !starts.length && ["SCAN", "SELECT", "STOP"].includes(stage) && order.every(({ seq }, i) => seq === i + 1),
   };
 }
 
@@ -110,12 +114,12 @@ function detail({ event, reason, bin_id, empty, next_stage, attempt, requests, o
 
 // The lines of the screen, with a title above every episode. A narrow screen has the details below.
 export function linesOf(events, raw, narrow) {
-  const numbers = new Map(); // of the last event in each episode. The robot counts them, so a lost one is noticed
+  const numbers = new Map(); // of the newest event in each episode, to notice when one is left out
   return events.flatMap((one, i) => {
     const { episode_id, seq, sim_time_s, stage, event, outcome, broken, line } = one;
     const title = episode_id === (events[i - 1]?.episode_id ?? "") ? [] : [...(i ? [""] : []), paint(BOLD, `에피소드 ${shortOf(episode_id)}`)];
     const next = (numbers.get(episode_id) ?? 0) + 1;
-    if (seq > next) title.push(paint(YELLOW, `기록에 없는 사건 · 순번 ${next}${seq - 1 > next ? `–${seq - 1}` : ""}`));
+    if (seq > next) title.push(paint(YELLOW, `건너뛴 순번 ${next}${seq - 1 > next ? `–${seq - 1}` : ""}`));
     if (seq >= next) numbers.set(episode_id, seq);
     if (raw) return [...title, plain(line)];
     if (broken) return [...title, paint(YELLOW, `읽을 수 없는 줄 · ${line}`)];

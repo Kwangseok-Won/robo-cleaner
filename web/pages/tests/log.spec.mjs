@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
 import { episodesOf, linesOf, parse, troubleOf } from "../src/log/events.js";
+import { readReasons } from "../plugins.js";
 import { contrast } from "./contrast.mjs";
 
 const root = new URL("../../../", import.meta.url);
@@ -112,7 +113,7 @@ test("an episode can be chosen, and a link opens it", async ({ log, page }) => {
   await record(log).selectOption("recheck"); // and so does the first one, when somebody comes back
   await expect(said(log)).toContainText("에피소드 1개");
   await expect(episode(log)).toHaveValue("");
-  for (const wrong of ["nothing/here", "constructor", "__proto__/x", "%"]) {
+  for (const wrong of ["nothing/here", "constructor", "__proto__/x", "%", "ros2/%2"]) {
     await open(log, wrong);
     await expect(record(log)).toHaveValue("bin8");
   }
@@ -148,16 +149,17 @@ const troubles = Object.keys(records).flatMap((id) => {
 
 test("an episode that went wrong tells when, at which stage and which line of code says so", async ({ log }) => {
   expect(troubles.length).toBe(13);
+  const { commit, found } = readReasons(root); // tests/plugins.spec.mjs has more of them
   for (const { id, short, reason, words, stopped } of troubles) {
     await open(log, `${id}/${short}`);
     const place = log.getByRole("region", { name: stopped ? "멈춘 곳" : "문제가 난 곳" });
     await expect(place.locator("p").first(), short).toHaveText(`${stopped ? "멈춘 곳" : "문제가 난 곳"} ${words}`);
     await expect(place.locator("p").last()).toContainText(reason);
-    const links = await place.getByRole("link").filter({ hasNotText: "할 일" }).evaluateAll((all) => all.map((one) => [one.textContent, one.getAttribute("href")]));
-    expect(links.length, reason).toBeGreaterThan(0);
-    for (const [name, link] of links) {
-      const [file, line] = name.split(":");
-      expect(link).toBe(`https://github.com/Kwangseok-Won/robo-cleaner/blob/main/${file}#L${line}`);
+    const names = await place.locator("span code").evaluateAll((all) => all.map((one) => [one.textContent, one.closest("a")?.getAttribute("href"), one.parentElement.textContent]));
+    expect(names.length, reason).toBeGreaterThan(0);
+    for (const [name, link, words] of names) {
+      const [file, line] = name.split(":"), { shared } = Object.values(found).flat().find((place) => place.name === name);
+      expect([link, words]).toEqual(shared ? [`https://github.com/Kwangseok-Won/robo-cleaner/blob/${commit}/${file}#L${line}`, name] : [undefined, `${name} (이 PC의 파일)`]);
       // The line of code has the words of the reason, with {…} for what differs from episode to episode.
       const code = read(file).split("\n")[line - 1], first = reason.split(/[\[\d]| at /)[0].trim();
       expect(code, `${name} ${reason}`).toContain(`"${first}`);
@@ -166,7 +168,7 @@ test("an episode that went wrong tells when, at which stage and which line of co
   // Two programs write this reason, and the log does not say which of them did.
   const two = troubles.find(({ reason }) => reason === "missing_samples");
   await open(log, `${two.id}/${two.short}`);
-  await expect(log.getByRole("link", { name: /\.py:\d+$/ })).toHaveText([/^scripts\/bin_record\.py:/, /^docker\/judge_episode\.py:/]);
+  await expect(log.locator(".trouble span code")).toHaveText([/^scripts\/bin_record\.py:\d+$/, /^docker\/judge_episode\.py:\d+$/]);
   await open(log, "bin8/20b1a087"); // one that went well
   await expect(log.getByRole("region")).toHaveCount(0);
 });
@@ -228,19 +230,25 @@ test("events of a second try have words too", () => {
 });
 
 test("the end of an episode is told in one word", () => {
-  const ends = (...events) => episodesOf(parse(events.map((more) => JSON.stringify({ episode_id: "e", sim_time_s: 1, stage: "carry", event: "started", reason: "", ...more })))).map(({ word, state }) => [word, state]);
+  const ends = (...events) => episodesOf(parse(events.map((more, i) => JSON.stringify({ episode_id: "e", seq: i + 1, sim_time_s: 1, stage: "carry", event: "started", reason: "", ...more })))).map(({ word, state }) => [word, state]);
   expect(ends({})).toEqual([["진행 중", ""]]);
   expect(ends({}, { event: "stopped", reason: "Lost grip at carry" })).toEqual([["움직이다 멈춤", "failure"]]);
   expect(ends({ stage: "SELECT", event: "stopped", reason: "No empty bin" })).toEqual([["집기 전에 멈춤", "stop"]]);
   expect(ends({ stage: "STOP", event: "transition", next_stage: "FINISH" })).toEqual([["집기 전에 멈춤", "stop"]]);
   expect(ends({ stage: "FINISH", event: "error", reason: "judge_unavailable" })).toEqual([["오류", "error"]]);
   expect(ends({ stage: "FINISH", event: "judged", outcome: "indeterminate" })).toEqual([["판정 불가", "indeterminate"]]);
+  expect(ends({ stage: "FINISH", event: "judged" })).toEqual([["판정 불가", "indeterminate"]]); // of what is not told nothing is known
+  // An event that comes late does not start the episode again.
+  expect(ends({}, { seq: 3, stage: "FINISH", event: "judged", outcome: "failure", safety: "violation" }, { seq: 2 })).toEqual([["실패", "failure"]]);
 });
 
 // One episode from its rows: a stage, its time, and more when it did not only start.
 const told = (...rows) => rows.map(([stage, sim_time_s, more], i) => (typeof stage === "string"
   ? JSON.stringify({ episode_id: "e", seq: i + 1, sim_time_s, stage, event: "started", reason: "", ...more }) : stage.line));
-const placeIn = (...rows) => troubleOf(episodesOf(parse(told(...rows)))[0]);
+function placeIn(...rows) {
+  const { event: { seq }, ...place } = troubleOf(episodesOf(parse(told(...rows)))[0]);
+  return { seq, ...place };
+}
 const stop = (reason) => ({ event: "stopped", reason }), end = (reason, fault_stage) => ({ event: "judged", outcome: "failure", reason, fault_stage });
 
 test("the place is where the episode ended, not where a try before had failed", () => {
@@ -249,46 +257,61 @@ test("the place is where the episode ended, not where a try before had failed", 
   const again = [["retry", 13, { attempt: 2, reason: "empty_grasp" }], ["CHECK", 17, { event: "checked" }]];
   // Twice nothing was in the hand. The robot takes a last photograph and gives up.
   expect(placeIn(...first, ...second, ...again, ["CHECK", 17, stop("empty_grasp")], ["FINISH", 17, end("empty_grasp", "CHECK")]))
-    .toEqual({ at: 11, stage: "CHECK", times: [[17]], after: undefined, done: "retry", still: false });
-  expect(placeIn(...first, ...second, ["retry", 13, { reason: "empty_grasp" }], ["CHECK", 17, stop("empty_grasp")]).at).toBe(10); // a started retry stops nothing
+    .toEqual({ seq: 12, stage: "CHECK", times: [[17]], after: undefined, done: "retry", still: false });
+  expect(placeIn(...first, ...second, ["retry", 13, { reason: "empty_grasp" }], ["CHECK", 17, stop("empty_grasp")]).seq).toBe(11); // a started retry stops nothing
   // Only the judge says so, and names the stage. That was in the second try, because the first one led to it.
   for (const more of [[], [[{ line: "half of" }]]]) { // the last line may be broken
     expect(placeIn(...first, ...second, ["lift", 13], ["FINISH", 15, end("empty_grasp", "close")], ...more))
-      .toEqual({ at: 10, stage: "close", times: [[12, 12.5]], done: "descend" });
+      .toEqual({ seq: 11, stage: "close", times: [[12, 12.5]], done: "descend" });
   }
+  // The retry after the second try belongs to it as well.
+  expect(placeIn(...first, ...second, ...again, ["FINISH", 17, end("empty_grasp", "close")])).toEqual({ seq: 12, stage: "close", times: [[12, 12.5]], done: "descend" });
   // What the judge saw once stays, so this may have been in both tries.
-  expect(placeIn(...first, ...second, ["FINISH", 15, end("out_of_bounds", "descend")])).toEqual({ at: 9, stage: "descend", times: [[3, 4], [11, 12]], done: "approach" });
+  expect(placeIn(...first, ...second, ["FINISH", 15, end("out_of_bounds", "descend")])).toEqual({ seq: 10, stage: "descend", times: [[3, 4], [11, 12]], done: "approach" });
   expect(placeIn(...first, ...second, ["FINISH", 15, end("out_of_bounds", "hold")])).toMatchObject({ times: [[4.5, 5], [12.5, 15]] });
   // The answer came late, and a line between is broken.
   expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, { event: "requested" }], [{ line: "half of" }], ["FINISH", 6, { event: "unconfirmed", reason: "response_timeout" }], ["FINISH", 6, end("Lost grip at carry", "carry")]))
-    .toMatchObject({ at: 1, stage: "carry", times: [[6]], after: 1 });
+    .toMatchObject({ seq: 2, stage: "carry", times: [[6]], after: 1 });
+  // An event that comes late is counted where it belongs.
+  expect(placeIn(["lift", 4], ["FINISH", 6, { ...end("Lost grip at carry", "carry"), seq: 4 }], ["carry", 6, { ...stop("Lost grip at carry"), seq: 3 }], ["carry", 5, { seq: 2 }]))
+    .toMatchObject({ seq: 3, stage: "carry", times: [[6]], after: 1, done: "lift" });
+  // Without a reason the stop still tells the place, or the judge does.
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("")], ["FINISH", 6, end("", "carry")])).toMatchObject({ seq: 3, stage: "carry", times: [[6]], after: 1, done: "lift" });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, end("", "")])).toMatchObject({ seq: 3, stage: "carry", times: [[6]], after: 1, done: "lift" });
+  expect(placeIn(["lift", 4], ["carry", 5], ["lower", 6], ["FINISH", 8, end("", "carry")])).toEqual({ seq: 4, stage: "carry", times: [[5, 6]], done: "lift" });
+  expect(placeIn(...first, ...second, ["FINISH", 15, end("", "descend")])).toMatchObject({ times: [[3, 4], [11, 12]] }); // in either try
+  expect(placeIn(["lift", 4], ["carry", 5], ["FINISH", 8, end("", "")])).toMatchObject({ seq: 3, stage: "FINISH", times: [[8]], after: undefined, done: "carry" });
 });
 
 test("only a stage that was finished counts as finished", () => {
-  const lost = ["FINISH", 6, { event: "error", reason: "judge_unavailable" }];
-  expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], lost)).toMatchObject({ stage: "FINISH", done: undefined, still: false });
-  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], lost)).toMatchObject({ stage: "FINISH", after: undefined, done: "lift" });
-  expect(placeIn(["retreat", 4], ["settle", 5], lost)).toMatchObject({ stage: "FINISH", done: "settle" }); // here the arm had done its part
+  const silent = ["FINISH", 6, { event: "error", reason: "judge_unavailable" }];
+  expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], silent)).toMatchObject({ stage: "FINISH", done: undefined, still: false });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], silent)).toMatchObject({ stage: "FINISH", after: undefined, done: "lift" });
+  expect(placeIn(["retreat", 4], ["settle", 5], silent)).toMatchObject({ stage: "FINISH", done: "settle" }); // here the arm had done its part
   expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, { event: "error", reason: "x" }])).toMatchObject({ stage: "carry", after: 1, done: "lift" });
   expect(placeIn(["SELECT", 0, { event: "selected" }], ["SELECT", 0, stop("x")])).toMatchObject({ stage: "SELECT", done: undefined, still: true }); // the arm has not moved
-  // The beginning of the log is gone, so nobody knows whether the arm had moved.
-  const rest = parse(told(["lift", 4], ["carry", 6, stop("x")]).slice(1));
-  expect(troubleOf(episodesOf(rest)[0])).toMatchObject({ stage: "carry", done: undefined, still: false });
-  expect(placeIn(["lift", 4], ["FINISH", 6, end("x", "carry")])).toEqual({ at: 1, stage: "carry", times: [], done: undefined });
+  expect(placeIn(["lift", 6, stop("x")])).toMatchObject({ stage: "lift", done: undefined, still: false }); // here it must have
+  const lost = "Missing marker IDs: [8]"; // in the photograph after an empty grasp
+  expect(placeIn(["hold", 4], ["retry", 5, { reason: "empty_grasp" }], ["SELECT", 8, { event: "rejected", reason: lost }], ["SELECT", 8, stop(lost)])).toMatchObject({ seq: 4, stage: "SELECT", done: "retry", still: false });
+  // Something is missing in the log, so nobody knows whether the arm had moved.
+  for (const numbers of [[2, 3], [2, 2], [1, 3], [1, 1]]) {
+    expect(placeIn(["SELECT", 8, { event: "selected", seq: numbers[0] }], ["SELECT", 9, { ...stop("x"), seq: numbers[1] }]), `${numbers}`).toMatchObject({ stage: "SELECT", done: undefined, still: false });
+  }
+  expect(placeIn(["lift", 4], ["FINISH", 6, end("x", "carry")])).toEqual({ seq: 2, stage: "carry", times: [], done: undefined });
 });
 
 test("an event that is not in the log is told", () => {
   const event = (episode_id, seq) => JSON.stringify({ episode_id, seq, sim_time_s: seq, stage: "carry", event: "started", reason: "" });
   const all = [event("e", 1), event("e", 3), event("f", 4), event("e", 4), "half of", event("e", 8), event("e", 6), event("e", 9), event("f", 5)]; // 6 comes late
-  const wanted = (rows) => ["에피소드 e", rows(1), "기록에 없는 사건 · 순번 2", rows(3), "", "에피소드 f", "기록에 없는 사건 · 순번 1–3", rows(4), "",
-    "에피소드 e", rows(4), rows(0), "기록에 없는 사건 · 순번 5–7", rows(8), rows(6), rows(9), "", "에피소드 f", rows(5)];
+  const wanted = (rows) => ["에피소드 e", rows(1), "건너뛴 순번 2", rows(3), "", "에피소드 f", "건너뛴 순번 1–3", rows(4), "",
+    "에피소드 e", rows(4), rows(0), "건너뛴 순번 5–7", rows(8), rows(6), rows(9), "", "에피소드 f", rows(5)];
   expect(bare(linesOf(parse(all)))).toEqual(wanted((seq) => (seq ? expect.stringMatching(`^ +${seq}\\.000초 운반 +시작$`) : "읽을 수 없는 줄 · half of")));
   expect(bare(linesOf(parse(all), true))).toEqual(wanted((seq) => (seq ? expect.stringContaining(`"seq":${seq}`) : "half of")));
 });
 
 test("an ID is cut only when that still tells which episode it is", () => {
   const [one, two] = ["12345678-0000-4000-8000-000000000001", "9abcdef0-0000-4000-8000-000000000002"], twin = `${one.slice(0, -1)}3`;
-  const shorts = (...ids) => episodesOf(parse(ids.map((episode_id) => JSON.stringify({ episode_id, sim_time_s: 1, stage: "carry", event: "started" })))).map(({ short }) => short);
+  const shorts = (...ids) => episodesOf(parse(ids.map((episode_id) => JSON.stringify({ episode_id, seq: 1, sim_time_s: 1, stage: "carry", event: "started", reason: "" })))).map(({ short }) => short);
   expect(shorts(one, two)).toEqual(["12345678", "9abcdef0"]);
   expect(shorts(one, two, twin)).toEqual([one, "9abcdef0", twin]);
   const others = ["12345678a", "12345678b", "ep-1", "ep-10", "tower at noon"]; // these are no UUIDs
@@ -296,9 +319,10 @@ test("an ID is cut only when that still tells which episode it is", () => {
 });
 
 test("a strange line is shown as it is and cannot move the terminal", () => {
-  const line = (more) => JSON.stringify({ episode_id: "e", sim_time_s: 1, stage: "carry", event: "stopped", ...more });
+  const line = (more) => JSON.stringify({ episode_id: "e", seq: 1, sim_time_s: 1, stage: "carry", event: "stopped", reason: "x", ...more });
   const good = line({ reason: "\x1b[2J\x1b]0;title\x07\x9b31m" }), none = { toString: null }; // it cannot become a text
-  const strange = ["not \x1b[2J \x9b31m JSON", "5", "null", "[]", '{"episode_id":"f"}', line({ sim_time_s: "1" }), line({ sim_time_s: 1 }).replace(":1,", ":1e999,"),
+  const strange = ["not \x1b[2J \x9b31m JSON", "5", "null", "[]", '{"episode_id":"f"}', line({ sim_time_s: "1" }), line().replace('_s":1,', '_s":1e999,'),
+    ...["episode_id", "seq", "sim_time_s", "stage", "event", "reason"].map((field) => line({ [field]: undefined })), // every event has these
     ...["episode_id", "stage", "event"].map((field) => line({ [field]: 7 })),
     ...["reason", "outcome", "safety", "next_stage", "fault_stage", "seq", "bin_id", "attempt", "requests", "empty", "fallen"].map((field) => line({ [field]: none })),
     line({ bin_id: "8" }), line({ empty: "7" }), line({ empty: [7, none] }), line({ empty: [null] }), line({ fallen: "box" }), line({ fallen: ["box", none] })];
@@ -567,6 +591,20 @@ test("a replay takes as long as the robot did", async ({ log }) => {
   await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
 });
 
+test("the button to a line that a replay has not come to yet ends the replay", async ({ log }) => {
+  await open(log, "bin8/120e231c");
+  await log.clock.install({ time: 0 });
+  await log.clock.pauseAt(60_000);
+  await press(log, "실제 속도로 보기");
+  for (let i = 0; i < 20; i++) await log.clock.runFor(50);
+  await expect.poll(() => words(log)).toHaveLength(4); // the title and the three events of the first second
+  await press(log, "그 줄 보기");
+  await log.clock.runFor(200);
+  await expect.poll(() => marked(log)).toEqual(["5.350초 운반 멈춤 Lost grip at carry", true]);
+  await expect.poll(() => words(log)).toHaveLength(13);
+  await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
+});
+
 test("a replay sleeps until the next event", async ({ log }) => {
   await open(log, "day11");
   await press(log, "실제 속도로 보기");
@@ -609,6 +647,29 @@ test("a phone shows all lines and opens no keyboard", async ({ browser }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await drawn(page);
   expect(await seen()).toContain(first);
+  await page.close();
+});
+
+test("a phone goes on with the newest line of a replay, except when somebody reads an older one", async ({ browser }) => {
+  const page = await browser.newPage(phone);
+  await open(page, "day12");
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+  const run = async (seconds) => { for (let i = 0; i < seconds * 10; i++) await page.clock.runFor(100); };
+  // Whether the last row is in the window, and how far the page has gone.
+  const end = () => page.evaluate(() => [document.querySelector(".xterm-rows").lastElementChild.getBoundingClientRect().bottom <= innerHeight + 4, scrollY > 300]);
+  await press(page, "실제 속도로 보기");
+  await run(30);
+  await expect.poll(end).toEqual([true, true]);
+  const before = (await rows(page)).length;
+  await run(9);
+  await expect.poll(async () => (await rows(page)).length).toBeGreaterThan(before);
+  await expect.poll(end).toEqual([true, true]);
+  await page.evaluate(() => scrollBy(0, -400));
+  const at = await page.evaluate(() => scrollY), then = (await rows(page)).length;
+  await run(9);
+  await expect.poll(async () => (await rows(page)).length).toBeGreaterThan(then);
+  expect(await page.evaluate(() => scrollY)).toBe(at);
   await page.close();
 });
 
@@ -751,6 +812,19 @@ test("what somebody asks before the terminal has loaded is done when it has", as
   load();
   await expect.poll(async () => (await marked(page)) ?? []).toEqual([expect.stringMatching(/안착 확인 멈춤 Off centre/), true]);
   await expect(page.getByRole("search").getByRole("status")).toHaveText("2곳 가운데 1번째");
+});
+
+test("an episode that was asked for stays in the address when its record cannot be loaded", async ({ page }) => {
+  await page.route("**/events-*.js", (route) => route.abort());
+  await page.goto("/log.html#day12/0a5f8449");
+  await expect(page.getByRole("alert")).toContainText("새로 고침을 눌러 다시 시도해 주세요.");
+  expect(new URL(page.url()).hash).toBe("#day12/0a5f8449");
+  await page.unroute("**/events-*.js");
+  await page.reload();
+  await expect(said(page)).toHaveText("사건 16건, 7.805초. 실패");
+  await expect.poll(async () => (await words(page))[0]).toBe("에피소드 0a5f8449");
+  await open(page, "bin8/nothing"); // this record has no such episode
+  expect(new URL(page.url()).hash).toBe("#bin8");
 });
 
 test("a part that cannot be loaded leaves a message", async ({ page, context }) => {

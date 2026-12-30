@@ -73,9 +73,9 @@ test("only another commit that begins like a commit stops the build", ({ reposit
 });
 
 test("every reason of the runbook leads to the code that gives it", () => {
-  const found = readReasons(root);
+  const { found } = readReasons(root);
   for (const [words, places] of Object.entries(found)) {
-    for (const [file, line] of places.map((place) => place.split(":"))) expect(readFileSync(new URL(file, root), "utf8").split("\n")[line - 1]).toContain(`"${words}"`);
+    for (const [file, line] of places.map(({ name }) => name.split(":"))) expect(readFileSync(new URL(file, root), "utf8").split("\n")[line - 1]).toContain(`"${words}"`);
   }
   // The rows of the tables that begin with the reason. The other words in it name a stage.
   const tables = readFileSync(new URL("docs/runbook.md", root), "utf8").match(/^\| `reason` .*\n(?:\|.*\n)+/gm);
@@ -88,6 +88,28 @@ test("every reason of the runbook leads to the code that gives it", () => {
   // The log has more: what the recorder gives, and the judge beside its outcome.
   expect(Object.keys(found)).toEqual(expect.arrayContaining(["request_refused", "missing_samples", "judge_unavailable"]));
   for (const outcome of ["failure", "indeterminate"]) expect(Object.keys(found)).not.toContain(outcome);
+});
+
+test("a link to the code is there only when others have the same lines", ({ repository: { folder, git, root: own } }) => {
+  // The files whose lines others have, and those whose lines they do not have.
+  const filesOf = (found, wanted) => [...new Set(Object.values(found).flat().filter(({ shared }) => shared === wanted).map(({ name }) => name.split(":")[0]))].sort();
+  const reasons = () => { const { commit, found } = readReasons(own); return [commit, filesOf(found, true), filesOf(found, false)]; };
+  const files = Object.values(readReasons(root).found).flat().map(({ name }) => name.split(":")[0]).sort().filter((file, i, all) => file !== all[i - 1]);
+  for (const file of files) cpSync(new URL(file, root), join(folder, file));
+  git("add", "-A");
+  git("commit", "-q", "-m", "code");
+  const head = git("rev-parse", "HEAD");
+  expect(reasons()).toEqual([head, [], files]); // only this computer has the commit
+  git("update-ref", "refs/remotes/origin/main", "HEAD"); // as after a push
+  expect(reasons()).toEqual([head, files, []]);
+  const [{ name }] = readReasons(own).found["No empty bin"], [file, line] = name.split(":");
+  writeFileSync(join(folder, file), `# a new line\n${readFileSync(join(folder, file), "utf8")}`);
+  expect(reasons()).toEqual([head, files.filter((one) => one !== file), [file]]);
+  expect(readReasons(own).found["No empty bin"]).toEqual([{ name: `${file}:${Number(line) + 1}`, shared: false }]); // the code that is there now
+  git("commit", "-q", "-a", "-m", "more");
+  expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files]); // the numbers fit, but nobody else has them
+  rmSync(join(folder, ".git"), { recursive: true });
+  expect(reasons()).toEqual([null, [], files]); // a copy without a history
 });
 
 test("the server for development watches the settings file", () => {
@@ -138,6 +160,10 @@ test("pages that were built without Git say so", async ({ page }) => {
     await expect(page.getByText("PC에서 여는 화면입니다.")).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
   }
+  await page.goto("http://pages.test/log.html#bin8/120e231c"); // nobody knows which commit has these lines
+  const places = page.locator(".trouble span");
+  await expect(places.last()).toHaveText(/^scripts\/bin_motion\.py:\d+ \(이 PC의 파일\)$/);
+  await expect(places.getByRole("link")).toHaveCount(0);
   rmSync(folder, { recursive: true });
 });
 

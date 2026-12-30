@@ -67,16 +67,21 @@ function commits(root, tables) {
   return codes;
 }
 
-// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
-// A clone without the old commits only has the present one. What helps then depends on the history.
-export function readSettings(root, building, tables = tablesOf(root)) {
+// Git for the repository of this folder. What it cannot answer is undefined.
+function gitOf(root) {
   const ask = (...words) => {
     try {
       return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     } catch { /* no Git, no repository or no such commit */ }
   };
   // A copy without a history may lie in the repository of something else.
-  const git = ask("rev-parse", "--show-prefix")?.trim() === "" ? ask : () => undefined;
+  return ask("rev-parse", "--show-prefix")?.trim() === "" ? ask : () => undefined;
+}
+
+// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
+// A clone without the old commits only has the present one. What helps then depends on the history.
+export function readSettings(root, building, tables = tablesOf(root)) {
+  const git = gitOf(root);
   // The text in a commit. No other clone has it when there is a folder or a link in its place, or nothing.
   const show = (commit) => {
     const entry = git("ls-tree", commit, "--", FILE);
@@ -121,13 +126,16 @@ export const settings = {
 const REASONS = "virtual:reasons";
 const WRITERS = [...["bin_motion", "multi_bin", "bin_guard", "bin_record", "pick_place", "pick_poc"].map((name) => `scripts/${name}.py`), "docker/judge_episode.py"];
 const GIVEN = /(?:raise \w+\(|\breason =(?!.*",)|"(?:indeterminate|error|failure)",)\s*f?"([^"]+)"/dg;
+// Others have a line as well when its file is unchanged since the commit, and the commit has been pushed.
 export function readReasons(root) {
-  const found = {};
+  const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = {};
+  const pushed = Boolean(commit && git("branch", "--remotes", "--contains", commit)?.trim());
   for (const file of WRITERS) {
+    const shared = pushed && git("diff", "--quiet", "HEAD", "--", file) !== undefined;
     const text = readFileSync(new URL(file, root), "utf8");
-    for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push(`${file}:${text.slice(0, indices[1][0]).split("\n").length}`);
+    for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
   }
-  return found;
+  return { commit, found };
 }
 export const reasons = {
   name: "reasons",

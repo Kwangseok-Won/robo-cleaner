@@ -12,14 +12,17 @@ const FINGER = matchMedia("not (any-pointer: fine)");
 // The current match is selected as well, so it has the colour of a selection.
 const MARKS = { matchBackground: "#5c4a00", matchOverviewRuler: "#c79a00", activeMatchColorOverviewRuler: "#c79a00" };
 const MANY = 1000; // matches are enough. The search stops counting there.
+// Room for all rows of these lines, so that the first one can always be found: a letter takes up to two of the
+// twenty or more columns.
+const roomFor = (lines) => lines.reduce((sum, { length }) => sum + 1 + Math.ceil(length / 10), 0);
 
 export default function Screen({ id, lines, follow, find, onFound }) {
-  const place = useRef(null), terminal = useRef(null), written = useRef(0);
+  const place = useRef(null), terminal = useRef(null), written = useRef(0), room = useRef(0);
   const fit = useRef(null), running = useRef(follow);
   running.current = follow;
   useEffect(() => {
     const term = terminal.current = new Terminal({
-      disableStdin: true, scrollback: 50_000, minimumContrastRatio: 4.5,
+      disableStdin: true, minimumContrastRatio: 4.5,
       screenReaderMode: !FINGER.matches, // a second tree of all rows would stop a phone for seconds
       reflowCursorLine: true, // the last line as well, because nobody types there
       allowProposedApi: true, // for the marks of the search
@@ -105,16 +108,22 @@ export default function Screen({ id, lines, follow, find, onFound }) {
   }, []);
   useEffect(() => {
     terminal.current.write("\x1bc"); // behind the text that is still on its way. reset() would come before it
-    written.current = 0;
+    written.current = room.current = 0;
   }, [id]);
   useEffect(() => {
     const more = lines.slice(written.current);
     if (!more.length) return;
     const start = written.current ? "\r\n" : "\x1b[?25l"; // no cursor, because nobody types here
+    // Without a mouse the page scrolls, and not the terminal. It goes on with the newest line if that one was in sight.
+    const last = () => place.current.querySelector(".xterm-rows").lastElementChild;
+    const goesOn = FINGER.matches && follow && written.current > 0 && last().getBoundingClientRect().bottom < innerHeight + 4;
     written.current = lines.length;
+    room.current += roomFor(more);
+    terminal.current.options.scrollback = Math.max(terminal.current.options.scrollback, room.current);
     terminal.current.write(start + more.join("\r\n"), () => {
       fit.current();
       if (!follow) terminal.current.scrollToTop();
+      if (goesOn) last().scrollIntoView({ block: "nearest" });
     });
   }, [id, lines]);
   return <div className="screen" ref={place} />;
