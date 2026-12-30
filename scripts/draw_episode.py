@@ -33,7 +33,8 @@ import viser
 from mjviser import ViserMujocoScene
 
 RUNS = Path("results/runs")
-PARTS = "frames.jsonl", "model.mjb", "summary.json"  # what a page is made of
+# What a page is made of. The last one only tells which episode it was.
+PARTS = "frames.jsonl", "model.mjb", "summary.json", "episode.json"
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -42,7 +43,10 @@ LABEL = (0.05, 0.0, 0.76)  # m, above the arm
 
 
 def pictures(server, model):
-    """The markers on their boxes. mjviser leaves the pictures of boxes out."""
+    """The markers on their boxes, and how far the top of each is above its middle.
+
+    mjviser leaves the pictures of boxes out.
+    """
     found = {}
     for i in np.flatnonzero(model.geom_type == mj.mjtGeom.mjGEOM_BOX):
         geom, texture = model.geom(i), -1
@@ -54,11 +58,12 @@ def pictures(server, model):
         image = own.data.reshape(own.height[0], own.width[0], own.nchannel[0])
         width, height = 2 * geom.size[:2]
         name = f"/markers/{geom.name}"
-        found[geom.name] = server.scene.add_image(name, image, width, height)
+        handle = server.scene.add_image(name, image, width, height)
+        found[geom.name] = handle, geom.size[2]
     return found
 
 
-def lay(handle, geom):
+def lay(handle, top, geom):
     """Put a picture on top of its marker.
 
     viser shows it to somebody who looks along z, with y downwards, as in a camera.
@@ -66,7 +71,8 @@ def lay(handle, geom):
     marker, turned = np.empty(4), np.empty(4)
     mj.mju_mat2Quat(marker, geom.xmat)
     mj.mju_mulQuat(turned, marker, [0, 1, 0, 0])  # half a turn about x
-    handle.wxyz, handle.position = turned, geom.xpos + ABOVE * geom.xmat[2::3]
+    handle.wxyz = turned
+    handle.position = geom.xpos + (top + ABOVE) * geom.xmat[2::3]
 
 
 def missing(folder):
@@ -77,22 +83,39 @@ def missing(folder):
             return name
 
 
+def turns(model):
+    """Which numbers of a pose are the quaternions of bodies that can turn freely."""
+    free = model.jnt_type == mj.mjtJoint.mjJNT_FREE  # three numbers for the place first
+    ball = model.jnt_type == mj.mjtJoint.mjJNT_BALL
+    return (model.jnt_qposadr + 3 * free)[free | ball][:, None] + np.arange(4)
+
+
 def read(folder):
     """The model of an episode, its result and its poses. Nothing of them may be lost.
 
     A page that ends too early would show the reason of a failure beside another pose.
+    So would files of two episodes: many of them take equally long.
     """
     model = mj.MjModel.from_binary_path(str(folder / "model.mjb"))
-    result = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    result, record = (
+        json.loads((folder / name).read_text(encoding="utf-8")) for name in PARTS[2:]
+    )
+    if result["episode_id"] != record["episode_id"]:
+        raise ValueError(f"{PARTS[2]} belongs to {result['episode_id']}")
     lines = (folder / "frames.jsonl").read_text(encoding="utf-8").splitlines()
     frames, step = [json.loads(line) for line in lines], model.opt.timestep
+    turning = turns(model)
     for number, frame in enumerate(frames):
         pose = np.array(frame["qpos"], float)
-        if abs(frame["t"] - number * step) > step / 2:
+        # A comparison with NaN is false. So these ask for what has to be true.
+        if not abs(frame["t"] - number * step) <= step / 2:
             raise ValueError(f"the pose at {number * step:.3f} s is missing")
-        if pose.shape != (model.nq,) or not np.isfinite(pose).all():
+        fits = pose.shape == (model.nq,) and np.isfinite(pose).all()
+        if not fits or (abs(np.linalg.norm(pose[turning], axis=1) - 1) > 1e-6).any():
             raise ValueError(f"the pose at {frame['t']} s does not fit the model")
-    if abs(frames[-1]["t"] - result["elapsed_s"]) > step / 2:
+    if not np.array_equal(frames[0]["qpos"], model.key("standby").qpos):
+        raise ValueError("the poses do not begin where the model does")
+    if not abs(frames[-1]["t"] - result["elapsed_s"]) <= step / 2:
         end = f"{frames[-1]['t']} s, and not at {result['elapsed_s']} s"
         raise ValueError(f"the poses end at {end}")
     return model, result, frames
@@ -119,8 +142,8 @@ def draw(folder, contacts=False):
             data.qpos[:] = frames[i]["qpos"]
             mj.mj_forward(model, data)
             scene.update_from_mjdata(data)
-            for name, handle in markers.items():
-                lay(handle, data.geom(name))
+            for name, marker in markers.items():
+                lay(*marker, data.geom(name))
             words = [frames[i]["stage"]]
             if following is None and result["reason"]:
                 words.append(result["reason"])
@@ -166,6 +189,7 @@ def main():
         folder = max(runs, key=lambda run: (run / PARTS[0]).stat().st_mtime)
     out = args.out or folder / "episode.html"
     kept = [path for path in folder.iterdir() if path.suffix != ".html"]
+    kept = [path for path in kept if path.exists()]  # a link may lead to nothing
     if out.exists() and any(out.samefile(path) for path in kept):
         parser.error(f"--out {out} would take the place of a part of the episode")
     try:

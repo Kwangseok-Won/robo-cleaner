@@ -77,23 +77,46 @@ def test_an_episode_without_poses_is_told(draw, tmp_path):
     assert "stopped. Record a run with --record" in done.stderr
 
 
+def save_model(folder, start=0):
+    """A ball that can move freely, with another one in it that can only turn."""
+    model = mj.MjModel.from_xml_string(
+        f"""<mujoco><option timestep="0.005"/><worldbody>
+              <body><freejoint/><geom size=".02"/>
+                <body><joint type="ball"/><geom size=".01"/></body>
+              </body>
+            </worldbody><keyframe>
+              <key name="standby" qpos="{start} 0 0 1 0 0 0 1 0 0 0"/>
+            </keyframe></mujoco>"""
+    )
+    mj.mj_saveModel(model, str(folder / "model.mjb"))
+
+
 @pytest.fixture
 def small(tmp_path):
     """An episode without a robot, so it is drawn quickly: a ball rises for 40 ms."""
-    model = mj.MjModel.from_xml_string(
-        """<mujoco><option timestep="0.005"/><worldbody>
-             <body><joint type="slide" axis="0 0 1"/><geom size=".02"/></body>
-           </worldbody></mujoco>"""
-    )
     folder = tmp_path / "results/runs/small"
     folder.mkdir(parents=True)
-    mj.mj_saveModel(model, str(folder / "model.mjb"))
-    poses = [{"t": i / 200, "stage": "lift", "qpos": [i / 1000]} for i in range(9)]
+    save_model(folder)
+    turned = [1, 0, 0, 0] * 2
+    poses = [
+        {"t": i / 200, "stage": "lift", "qpos": [0, 0, i / 1000, *turned]}
+        for i in range(9)
+    ]
     write_poses(folder, map(json.dumps, poses))
-    result = {"seed": 1, "outcome": "failure", "reason": "Lost grip", "elapsed_s": 0.04}
-    (folder / "summary.json").write_text(json.dumps(result), encoding="utf-8")
+    result = {"episode_id": "a", "seed": 1, "elapsed_s": 0.04}
+    result |= {"outcome": "failure", "reason": "Lost grip"}
+    write_result(folder, result)
+    (folder / "episode.json").write_text('{"episode_id": "a"}', encoding="utf-8")
     (folder / "top.png").write_bytes(b"a photograph")
     return folder
+
+
+def write_result(folder, result):
+    (folder / "summary.json").write_text(json.dumps(result), encoding="utf-8")
+
+
+def read_result(folder):
+    return json.loads((folder / "summary.json").read_text(encoding="utf-8"))
 
 
 def write_poses(folder, lines):
@@ -111,12 +134,14 @@ def test_the_page_never_takes_the_place_of_the_episode(draw, small, tmp_path):
         assert (done.returncode, done.stdout) == (2, ""), out
         assert "would take the place of a part of the episode" in done.stderr
     assert {path: path.read_bytes() for path in small.iterdir()} == before
+    (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
     for _ in range(2):  # a page may take the place of an older one
         assert draw(small).returncode == 0
     page = (small / "episode.html").read_text(encoding="utf-8")
     assert "<title>1 failure: Lost grip</title>" in page
 
 
+THIRD = "[0, 0, 0.002, 1, 0, 0, 0, 1, 0, 0, 0]"  # the pose at 0.01 s
 DAMAGE = {  # what happened to the poses, and what the script says
     "the last one is lost": (
         lambda lines: lines[:-1],
@@ -127,15 +152,33 @@ DAMAGE = {  # what happened to the poses, and what the script says
         "the pose at 0.015 s is missing",
     ),
     "one has too few numbers": (  # NumPy would give them to every joint
-        lambda lines: [line.replace("[0.002]", "[]") for line in lines],
+        lambda lines: [line.replace(THIRD, "[0]") for line in lines],
         "the pose at 0.01 s does not fit the model",
     ),
     "one has too many": (
-        lambda lines: [line.replace("[0.002]", "[0.002, 0]") for line in lines],
+        lambda lines: [line.replace(THIRD, f"{THIRD[:-1]}, 0]") for line in lines],
         "the pose at 0.01 s does not fit the model",
     ),
     "one is no number": (
-        lambda lines: [line.replace("[0.002]", "[NaN]") for line in lines],
+        lambda lines: [line.replace("0.002", "NaN") for line in lines],
+        "the pose at 0.01 s does not fit the model",
+    ),
+    "a time is no number": (  # every comparison with it is false
+        lambda lines: [line.replace('"t": 0.01,', '"t": NaN,') for line in lines],
+        "the pose at 0.010 s is missing",
+    ),
+    "a free body has no direction": (
+        lambda lines: [
+            line.replace(THIRD, "[0, 0, 0.002, 0, 0, 0, 0, 1, 0, 0, 0]")
+            for line in lines
+        ],
+        "the pose at 0.01 s does not fit the model",
+    ),
+    "a ball joint has no direction": (
+        lambda lines: [
+            line.replace(THIRD, "[0, 0, 0.002, 1, 0, 0, 0, 0, 0, 0, 0]")
+            for line in lines
+        ],
         "the pose at 0.01 s does not fit the model",
     ),
     "a line broke off": (
@@ -150,11 +193,41 @@ def test_a_damaged_episode_is_not_drawn(draw, small, name):
     """It would show the reason of the failure beside a pose of another moment."""
     damage, why = DAMAGE[name]
     lines = (small / "frames.jsonl").read_text(encoding="utf-8").splitlines()
-    write_poses(small, damage(lines))
+    damaged = damage(list(lines))
+    assert damaged != lines
+    write_poses(small, damaged)
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
     assert "small cannot be drawn: " in done.stderr and why in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
+
+
+def of_another_result(folder):
+    write_result(folder, read_result(folder) | {"episode_id": "b", "seed": 2})
+
+
+def of_another_model(folder):
+    save_model(folder, start=0.001)
+
+
+def of_no_end(folder):
+    write_result(folder, read_result(folder) | {"elapsed_s": float("nan")})
+
+
+@pytest.mark.parametrize(
+    ("mix_up", "why"),
+    [
+        (of_another_result, "summary.json belongs to b"),
+        (of_another_model, "the poses do not begin where the model does"),
+        (of_no_end, "the poses end at 0.04 s, and not at nan s"),
+    ],
+)
+def test_files_of_two_episodes_are_not_drawn_together(draw, small, mix_up, why):
+    """Many episodes take equally long, so the number of poses does not tell it."""
+    mix_up(small)
+    done = draw(small)
+    assert (done.returncode, done.stdout) == (1, "")
+    assert why in done.stderr and "Traceback" not in done.stderr
 
 
 def test_a_model_that_broke_off_is_told(draw, small):
@@ -330,16 +403,17 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     assert wide[1] > 2 * wide[0] > 0  # "standby", and at the end the reason as well
 
     # The points where the jaws touch the box, on request. And a reason is no HTML.
-    summary = folder / "summary.json"
-    told = json.loads(summary.read_text(encoding="utf-8")) | {
-        "reason": "a</title>&amp;"
-    }
-    summary.write_text(json.dumps(told), encoding="utf-8")
+    # A thick marker would hide its picture if that were as high as its middle.
+    write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
+    model.geom("marker_1").size[2] = 0.001
+    mj.mj_saveModel(model, str(folder / "model.mjb"))
     done = draw(folder, "--contacts", "--out", "contacts.html")
     assert done.stdout.startswith("contacts.html ("), done.stderr
     dotted = Shown(page, tmp_path / "contacts.html")
     assert page.title() == "201 failure: a</title>&amp;"
-    changed = np.abs(dotted.at(seconds) - picture.astype(int))
+    now = dotted.at(seconds)
+    assert 1 in blocks.find_small_markers(now, pick.TAGS["apriltag"], range(1, 9))
+    changed = np.abs(now - picture.astype(int))
     touched = [
         contact.pos.copy()
         for contact in data.contact
