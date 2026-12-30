@@ -60,7 +60,7 @@ uv run --locked python scripts/record_intro.py
 
 ### 설명을 띄우는 방법
 
-[Floating UI](https://floating-ui.com/docs/react)는 설명 상자의 자리만 계산합니다. 공식 문서는 자리를 계산하는 `@floating-ui/react-dom`은 계속 관리하고, 여닫는 기능까지 든 `@floating-ui/react`는 관리하지 않는다고 적었습니다. 그래서 앞의 것만 넣고 여닫는 일은 [직접 썼습니다](../web/pages/src/Tip.jsx).
+[Floating UI](https://floating-ui.com/docs/react)는 설명 상자의 자리만 계산합니다. 공식 문서는 자리를 계산하는 `@floating-ui/react-dom`은 계속 관리하고, 여닫는 기능까지 든 `@floating-ui/react`는 관리하지 않는다고 적었습니다. 그래서 앞의 것만 넣고 여닫는 일은 [직접 썼습니다](../web/pages/src/tip_box.jsx).
 
 - 상자가 Scene 밖으로 나가려 하면 반대쪽으로 뒤집거나 옆으로 밉니다.
 - 점은 Scene을 돌리거나 팔이 움직이면 함께 움직입니다. Scene을 그릴 때마다 점을 옮긴 바로 뒤에 설명의 자리도 다시 구합니다. Floating UI의 `autoUpdate`에만 맡기면 몇 장 늦게 따라와, 초당 4장만 그리는 느린 화면에서 설명이 Scene 밖으로 22px까지 나갔습니다.
@@ -147,7 +147,7 @@ uv run --locked python scripts/record_layouts.py
 
 ### 넣으면서 맞춘 것
 
-- 비교, 찾기와 기호 글꼴만 [골라 넣었습니다](../web/pages/src/compare/Diff.jsx). TOML 문법은 Monaco Editor에 없어서 이 설정 파일에 필요한 만큼만 적었습니다.
+- 비교, 찾기와 기호 글꼴만 [골라 넣었습니다](../web/pages/src/compare/diff.jsx). TOML 문법은 Monaco Editor에 없어서 이 설정 파일에 필요한 만큼만 적었습니다.
 - 메뉴와 안내는 패키지에 든 한국어를 씁니다. 접은 곳에 나오는 "숨겨진 선"은 글의 줄이 아니라 그은 선으로 읽혀 **같은 줄 219개를 접음**처럼 바꿨습니다.
 - Chromium에서는 편집기가 읽기 전용이라고 화면 낭독기에 전달되지 않습니다. 그래서 편집기의 이름에 적었습니다. 편집기의 설정을 바꿀 때 이름을 빼면 지워지므로 늘 함께 넣습니다.
 - 칠한 줄의 설명 글과 줄 번호는 바탕과의 대비가 3–4로 낮아 읽기 어려웠습니다. 4.5를 넘도록 진하게 하고, 평가 화면의 편집기에도 같은 색을 씁니다.

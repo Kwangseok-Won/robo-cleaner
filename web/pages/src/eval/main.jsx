@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { at, now, texts } from "virtual:settings";
 import { idOf } from "../compare/versions.js";
 import { mount } from "../mount.js";
-import { NoSettings } from "../NoSettings.jsx";
-import { changedLines, Settings } from "../Settings.jsx";
-import { History } from "./History.jsx";
-import { FRAME, Plan } from "./Plan.jsx";
+import { NoSettings } from "../no_settings.jsx";
+import { changedLines, Settings } from "../settings_file.jsx";
+import { History } from "./history_chart.jsx";
+import { FRAME, Plan } from "./layout_plan.jsx";
 import { all, groups, history, STATES } from "./runs.js";
 
 // The address keeps the choice, so a link can lead to one episode: #day13/fix2_layout/107

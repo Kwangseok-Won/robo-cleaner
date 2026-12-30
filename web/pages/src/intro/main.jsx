@@ -1,10 +1,10 @@
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useReducer, useRef, useState } from "react";
 import licence from "../../../../models/robotstudio_so101/LICENSE?raw";
-import { Boundary } from "../Boundary.jsx";
+import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
-import { Tip } from "../Tip.jsx";
-import Scene from "./Scene.jsx";
+import { Tip } from "../tip_box.jsx";
+import Scene from "./desk_scene.jsx";
 import scene from "./scene.json";
 import { BINS, distance, isFull, nextBin, reduce, say, start } from "./state.js";
 

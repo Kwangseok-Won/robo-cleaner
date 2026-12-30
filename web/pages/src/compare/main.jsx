@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Boundary } from "../Boundary.jsx";
+import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
-import { NoSettings } from "../NoSettings.jsx";
+import { NoSettings } from "../no_settings.jsx";
 import { missing, v10, versions } from "./versions.js";
 
 // Monaco Editor does not support phones, and two texts need the width. page.css has the same condition.
 const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine)");
-const Diff = lazy(() => import("./Diff.jsx"));
+const Diff = lazy(() => import("./diff.jsx"));
 
 // The address keeps the choice: #0ff44ad/now
 function fromAddress() {

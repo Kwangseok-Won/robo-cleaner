@@ -214,7 +214,7 @@ test("a phone, a tablet and a narrow window get an explanation and load no edito
     await page.goto("/settings.html");
     await expect(page.getByText("PC에서 여는 화면입니다.")).toBeVisible();
     await page.waitForLoadState("networkidle");
-    expect(loaded.filter((path) => /Diff|worker|codicon/.test(path))).toEqual([]);
+    expect(loaded.filter((path) => /diff-|worker|codicon/.test(path))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     if (!options.isMobile) {
       await page.setViewportSize({ width: 1000, height: 800 });
@@ -285,7 +285,7 @@ test("a clone without the commits of some evaluations says how many", async ({ p
 
 test("an editor that cannot be loaded leaves a message", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.route("**/Diff-*.js", (route) => route.abort());
+  await page.route("**/diff-*.js", (route) => route.abort());
   await page.goto("/settings.html");
   await expect(page.getByRole("alert")).toContainText("비교 화면을 불러오지 못했습니다.");
 });

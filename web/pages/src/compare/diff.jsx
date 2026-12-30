@@ -23,7 +23,7 @@ monaco.languages.setMonarchTokensProvider("toml", {
     ],
   },
 });
-// The colours of src/Settings.jsx
+// The colours of src/settings_file.jsx
 monaco.editor.defineTheme("robo", {
   base: "vs", inherit: true,
   rules: [
