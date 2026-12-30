@@ -111,7 +111,8 @@ def test_targets_follow_the_plan_and_nothing_else(bins):
     plans, targets = [], []
 
     def keep(moves):
-        plans.append(moves)
+        # A copy, or a goal that somebody changes later would change here as well.
+        plans.append([(stage, seconds, goal.copy()) for stage, seconds, goal in moves])
         return moves
 
     def sample(stage, model, data):
@@ -133,6 +134,15 @@ def test_targets_follow_the_plan_and_nothing_else(bins):
         expected.extend(np.repeat(curve, round(period / step), axis=0))
         at = goal
     np.testing.assert_allclose(targets, expected, rtol=0, atol=1e-12)
+
+
+def test_every_row_of_the_table_is_possible():
+    _, step = rates()
+    for name, row in stage_table().items():
+        seconds, end, end_max, lag, lag_max, limited, steps, _ = row
+        assert steps == round(seconds / step), name
+        assert 0 <= limited <= steps, name
+        assert end <= end_max and lag <= lag_max, name
 
 
 def test_the_totals_of_the_guide_fit_its_table():
@@ -247,7 +257,9 @@ def test_script_sums_up_every_stage_of_every_episode(bins, capsys):
         }
         for stage in made.values():
             stage.end /= 1000
-        return check.Result(0, 7, centre_mm=centre, stages=made)
+        # A first try with an empty hand must not come into the sums.
+        empty = dict.fromkeys(made, check.Stage(0, 99, 99, 1, 1, 99, np.full(3, 99)))
+        return check.Result(0, 7, centre_mm=centre, tries=[empty, made])
 
     check.report(
         [
@@ -279,10 +291,7 @@ def test_script_sums_up_every_stage_of_every_episode(bins, capsys):
             "Below the target at the end of 5 of 6 stages,"
             " 0.25 mm (median), 0.60 mm at most"
         ),
-        (
-            "A servo at its limit in 200 of the 540 steps of an episode (median),"
-            " 150 to 300"
-        ),
+        ("A servo at its limit in 200 of the 540 steps of a try (median), 150 to 300"),
         "Boxes 2.00 mm from the middle of the bin (median), 6.00 mm at most",
     ]
 
@@ -348,14 +357,32 @@ def test_finer_targets_keep_every_servo_below_its_limit(tmp_path):
     )
 
 
+OTHER_TORQUE = "the law does not give the torque of MuJoCo"
+
+
 def soften(model):
     """The servos of docs/pilot.md with which v1.0 moved no box."""
     model.actuator_gainprm[:5, 0] /= 55
     model.actuator_biasprm[:5, 1] /= 55
 
 
-def carry_the_weight(model):
-    model.body_gravcomp[model.body("upper_arm").id] = 1
+def carry_the_forearm(model):
+    model.body_gravcomp[model.body("lower_arm").id] = 1
+
+
+def carry_the_camera_mount(model):
+    """It has no joint of its own, and every joint but that of the jaw carries it."""
+    model.body_gravcomp[model.body("camera_mount").id] = 1
+
+
+def add_a_gear(model):
+    model.actuator_gear[1, 0] = 2
+
+
+def limit_the_joint(model):
+    """The servo gives more than its joint gets."""
+    model.jnt_actfrclimited[0] = 1
+    model.jnt_actfrcrange[0] = -1, 1
 
 
 def shift_the_zero(model):
@@ -385,19 +412,44 @@ def clamp_a_target(model):
     ("change", "seed", "reason"),
     [
         (soften, 1007, "seed 1007: Upper box turned"),
-        (carry_the_weight, 1008, "shoulder_lift has gravity compensation"),
-        (shift_the_zero, 1008, "elbow_flex is no PD position servo"),
-        (take_the_stiffness, 1008, "shoulder_lift is no PD position servo"),
-        (take_the_damping, 1008, "shoulder_lift is no PD position servo"),
-        (spoil_a_number, 1008, "gripper is no PD position servo"),
         (
-            clamp_a_target,
-            1007,
+            carry_the_forearm,
+            1008,
             (
-                "the law does not give the torque of MuJoCo;"
-                " seed 1007: Not a vertical lift"
+                "elbow_flex has gravity compensation;"
+                " shoulder_lift has gravity compensation;"
+                " shoulder_pan has gravity compensation"
             ),
         ),
+        (
+            carry_the_camera_mount,
+            1008,
+            "; ".join(
+                f"{joint} has gravity compensation"
+                for joint in (
+                    "elbow_flex",
+                    "shoulder_lift",
+                    "shoulder_pan",
+                    "wrist_flex",
+                    "wrist_roll",
+                )
+            ),
+        ),
+        (
+            add_a_gear,
+            1008,
+            f"shoulder_lift does not turn its joint one to one; {OTHER_TORQUE}",
+        ),
+        (limit_the_joint, 1008, OTHER_TORQUE),
+        (
+            shift_the_zero,
+            1008,
+            f"elbow_flex is no PD position servo; {OTHER_TORQUE}",
+        ),
+        (take_the_stiffness, 1008, "shoulder_lift is no PD position servo"),
+        (take_the_damping, 1008, "shoulder_lift is no PD position servo"),
+        (spoil_a_number, 1008, f"gripper is no PD position servo; {OTHER_TORQUE}"),
+        (clamp_a_target, 1007, f"{OTHER_TORQUE}; seed 1007: Not a vertical lift"),
     ],
 )
 def test_script_fails_for_another_control(
@@ -416,6 +468,136 @@ def test_script_fails_for_another_control(
     monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", *[str(seed)] * 2])
     assert check_control.main() == 1
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL {reason}"
+
+
+def without_limit(model):
+    """The range may still be there. MuJoCo does not use it then."""
+    model.actuator_forcelimited[0] = 0
+
+
+def weaken_one_direction(model):
+    model.actuator_forcerange[0, 0] = -1
+
+
+def only_say_where_compensation_counts(model):
+    """This moves a compensation to the servo. There is none, so nothing changes."""
+    model.jnt_actgravcomp[:] = 1
+
+
+@needs_camera
+@pytest.mark.parametrize(
+    ("change", "first"),
+    [
+        (without_limit, ["inf", "inf"]),
+        (weaken_one_direction, ["1.00", "0.057"]),
+        (only_say_where_compensation_counts, ["2.94", "0.169"]),
+    ],
+)
+def test_script_passes_what_is_still_pd(bins, monkeypatch, capsys, change, first):
+    import check_control
+
+    build = bins.build
+
+    def changed(*fixture):
+        model = build(*fixture)
+        change(model)
+        return model
+
+    monkeypatch.setattr(bins, "build", changed)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 0
+    printed = capsys.readouterr().out.splitlines()
+    joints = [line.split() for line in printed if line.endswith(" no             no")]
+    assert [words[3:5] for words in joints] == [first, *[["2.94", "0.169"]] * 5]
+
+
+@needs_camera
+@pytest.mark.parametrize("error", [ValueError(), ValueError("No empty bin")])
+def test_script_fails_when_the_robot_stops_beside_an_empty_bin(
+    bins, monkeypatch, capsys, error
+):
+    import check_control
+
+    def blind(*photograph):
+        raise error
+
+    monkeypatch.setattr(bins, "sense", blind)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1008"])
+    assert check_control.main() == 1
+    # Seed 1008 has no empty bin, so there only the right reason is fine.
+    seeds = [1007] if str(error) else [1007, 1008]
+    reason = str(error) or "ValueError"
+    assert capsys.readouterr().out.splitlines()[-1] == "FAIL " + "; ".join(
+        f"seed {seed}: {reason}" for seed in seeds
+    )
+
+
+@needs_camera
+def test_script_fails_for_an_error_without_words_and_for_a_farther_bin(
+    bins, monkeypatch, capsys
+):
+    import check_control
+
+    def stumble(*task, **options):
+        raise bins.MotionError
+
+    argv = ["check_control.py", "--seeds", "1007", "1007"]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(check_control, "asked", lambda layout: [8])
+    assert check_control.main() == 1
+    farther = "FAIL seed 1007: not the nearest empty bin"
+    assert capsys.readouterr().out.splitlines()[-1] == farther
+    monkeypatch.setattr(bins, "trial", stumble)
+    assert check_control.main() == 1
+    assert capsys.readouterr().out.splitlines()[-1] == "FAIL seed 1007: MotionError"
+
+
+@needs_camera
+@pytest.mark.parametrize("misses", [1, 2])
+def test_script_keeps_every_try_apart(bins, monkeypatch, capsys, misses):
+    import check_control as check
+
+    think, plans, results = bins.plan, [], []
+
+    def miss(*seen):
+        """The jaws stay open in the first tries, so they hold nothing."""
+        number, moves = think(*seen)
+        plans.append(number)
+        if len(plans) > misses:
+            return number, moves
+        opened = next(goal for stage, _, goal in moves if stage == "descend")
+        return number, [
+            (stage, seconds, opened if stage in ("close", "hold") else goal)
+            for stage, seconds, goal in moves
+        ]
+
+    episode = check.episode
+
+    def kept(*args):
+        servos, result = episode(*args)
+        results.append(result)
+        return servos, result
+
+    monkeypatch.setattr(bins, "plan", miss)
+    monkeypatch.setattr(check, "episode", kept)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    code, printed = check.main(), capsys.readouterr().out.splitlines()
+    (result,) = results
+    table, (_, step) = stage_table(), rates()
+    steps = {name: round(row[0] / step) for name, row in table.items()}
+    begun = {n: steps[n] for n in ("unfold", "prepare", "approach", "descend")}
+    begun |= {name: steps[name] for name in ("close", "hold")}
+    empty = dict.fromkeys(steps, 0) | begun
+    tries = [{n: stage.steps for n, stage in stages.items()} for stages in result.tries]
+    assert tries == ([empty, steps] if misses == 1 else [empty, empty])
+    assert result.law_error < check.NOISE  # also on the way back
+    if misses == 2:
+        assert code == 1 and printed[-1] == "FAIL seed 1007: empty_grasp"
+        return
+    assert code == 0 and printed[-1].startswith("PASS")
+    (line,) = [line for line in printed if line.startswith("seed 1007")]
+    assert line.endswith("placed in the second try, after an empty grasp")
+    assert any(f"of the {sum(steps.values())} steps of a try" in p for p in printed)
 
 
 @needs_camera
@@ -469,7 +651,7 @@ def test_the_law_is_compared_with_the_torque_that_moved_the_arm(bins, monkeypatc
 
     def disturbed(model, data, *stage, **options):
         for count, step in enumerate(drive_stage(model, data, *stage, **options)):
-            data.actuator_force[0] += count == 5
+            data.qfrc_actuator[0] += count == 5
             yield step
 
     monkeypatch.setattr(check.pick_poc, "drive_stage", disturbed)

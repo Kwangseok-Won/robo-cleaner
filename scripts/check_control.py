@@ -2,13 +2,14 @@
 
 The robot stops, takes one photograph and plans the whole path once. After that every
 joint only follows its target with a PD position servo. This script reads that law from
-the compiled model, then runs episodes of the v1.0 task to see what the law leaves over.
-docs/control.md explains the numbers.
+the compiled model, then runs episodes with the runner of v1.0 to see what the law
+leaves over. docs/control.md explains the numbers.
 
 All distances lie between the fingertip that the target angles ask for and the real one,
 after a physics step. At the moment when a target jumps, the distance is larger. Lower
 is the vertical part of it. A servo without an integral part needs an error to carry the
-weight of the arm, so the tip hangs below its target.
+weight of the arm, so the tip hangs below its target. After an empty grasp the robot
+goes back and tries once more. Then the numbers are those of the second try.
 
 PASS: the servos are PD and nothing else, and every episode ended as it should.
 
@@ -21,6 +22,7 @@ Usage (from the repository root):
 import argparse
 import sys
 from dataclasses import dataclass, field
+from functools import partial
 from unittest.mock import patch
 
 import bin_layout
@@ -31,8 +33,10 @@ import numpy as np
 import pick_poc
 from eval30 import asked
 
-TAG = "apriltag"
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
+# States of probe(): how far the target is from the angle, in rad, and the speed in
+# rad/s. At 0.01 rad the law asks for three times the limit of v1.0.
+PROBES = (0.001, 0), (-0.001, 0.1), (0.01, 0), (-0.01, 0)
 LAW_HEAD = """torque = kp * (target - angle) - kv * speed, never more than the limit
 
 joint           kp      kv   limit at rest from  integral  gravity comp."""
@@ -46,32 +50,46 @@ class Servos:
     """The servos of the compiled model, one entry per joint."""
 
     names: list
+    angles: np.ndarray  # where qpos keeps the angle of the joint
+    speeds: np.ndarray  # where qvel and the torques keep it
     kp: np.ndarray  # N m for every rad between the target and the angle
     kv: np.ndarray  # N m for every rad/s of the joint
-    low: np.ndarray  # N m
+    low: np.ndarray  # N m, without end where no limit is switched on
     high: np.ndarray
     integral: np.ndarray  # True where the servo remembers past errors
     state: np.ndarray  # True where it remembers something else, such as past targets
-    gravity: np.ndarray  # True where something else carries the weight of the arm
-    other: np.ndarray  # True where the torque is not kp * error - kv * speed
+    gravity: np.ndarray  # True where something else carries a part behind the joint
+    geared: np.ndarray  # True where the joint does not get just the force of the servo
+    other: np.ndarray  # True where the force is not kp * error - kv * speed
 
     @classmethod
     def of(cls, model):
         kp = model.actuator_gainprm[:, 0]
         offset, spring, damper = model.actuator_biasprm[:, :3].T
-        joints = model.actuator_trnid[:, 0]
+        on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
+        joints = np.where(on_joint, model.actuator_trnid[:, 0], 0)
+        limited, (low, high) = model.actuator_forcelimited, model.actuator_forcerange.T
         # Remembering needs a state. A PD servo has none, and a filter has one as well.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
+        held = [part for part in range(model.nbody) if model.body_gravcomp[part]]
         return cls(
-            [model.joint(i).name for i in joints],
+            [model.actuator(i).name for i in range(model.nu)],
+            model.jnt_qposadr[joints],
+            model.jnt_dofadr[joints],
             kp,
             -damper,
-            *model.actuator_forcerange.T,
+            np.where(limited, low, -np.inf),
+            np.where(limited, high, np.inf),
             integral=integral,
             state=state & ~integral,
-            gravity=model.jnt_actgravcomp[joints]
-            | (model.body_gravcomp[model.jnt_bodyid[joints]] != 0),
+            gravity=np.array(
+                [
+                    any(root in above(model, part) for part in held)
+                    for root in model.jnt_bodyid[joints]
+                ]
+            ),
+            geared=~on_joint | (model.actuator_gear[:, 0] != 1),
             other=(model.actuator_gaintype != mj.mjtGain.mjGAIN_FIXED)
             | (model.actuator_biastype != mj.mjtBias.mjBIAS_AFFINE)
             | (spring != -kp)
@@ -85,12 +103,30 @@ class Servos:
         torque = self.kp * (target - angle) - self.kv * speed
         return np.clip(torque, self.low, self.high)
 
+    def error(self, torque, data):
+        """How far a torque is from the one that MuJoCo gave the joints, in N m."""
+        error = np.abs(torque - data.qfrc_actuator[self.speeds])
+        # max() would overlook a value that is no number.
+        return error.max() if np.isfinite(error).all() else np.inf
+
+    def probe(self, model):
+        """The same without an episode, because the arm of some layouts never moves."""
+        data, errors = mj.MjData(model), []
+        mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
+        for away, speed in PROBES:
+            angles = data.ctrl - away
+            data.qpos[self.angles], data.qvel[self.speeds] = angles, speed
+            mj.mj_forward(model, data)
+            errors.append(self.error(self.torque(data.ctrl, angles, speed), data))
+        return max(errors)
+
     def faults(self):
         """What makes a servo more than PD, or something else."""
         texts = {
             "has an integral part": self.integral,
             "has a state, such as a filter": self.state,
             "has gravity compensation": self.gravity,
+            "does not turn its joint one to one": self.geared,
             "is no PD position servo": self.other,
         }
         return [
@@ -102,18 +138,29 @@ class Servos:
 
     def report(self):
         print(LAW_HEAD)
+        limits = np.minimum(self.high, -self.low)  # what it can do in both directions
+        with np.errstate(divide="ignore"):
+            rest = np.rad2deg(limits / self.kp)
         for i, name in enumerate(self.names):
             print(
-                f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f} {self.high[i]:6.2f}"
-                f" {np.rad2deg(self.high[i] / self.kp[i]):8.3f} deg"
+                f"{name:13} {self.kp[i]:.2f} {self.kv[i]:6.3f} {limits[i]:6.2f}"
+                f" {rest[i]:8.3f} deg"
                 f" {'yes' if self.integral[i] else 'no':>8}"
                 f" {'yes' if self.gravity[i] else 'no':>14}"
             )
 
 
+def above(model, part):
+    """A body and all bodies that carry it."""
+    chain = {part}
+    while part := model.body_parentid[part]:
+        chain.add(part)
+    return chain
+
+
 @dataclass
 class Stage:
-    """What one episode showed in one stage."""
+    """What one try showed in one stage."""
 
     seconds: float
     speed: float  # of the fastest target, rad/s
@@ -131,7 +178,11 @@ class Result:
     fault: str = ""
     centre_mm: float | None = None
     law_error: float = 0.0  # N m
-    stages: dict = field(default_factory=dict)
+    tries: list = field(default_factory=list)  # the stages of every try
+
+    def failed(self, error):
+        """Keep what went wrong. An error without words is an error as well."""
+        self.fault = str(error) or type(error).__name__
 
 
 def fingertip():
@@ -157,68 +208,88 @@ def planned(moves, start):
 
 
 def episode(seed, place):
-    """One episode with the planner and the judge of v1.0, watched at every step."""
+    """One episode with the runner of v1.0, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
-    model = bins.build(TAG, bins.BIN_IDS, True, False, layout.occupied)
-    bin_layout.arrange(model, layout)
-    data, servos = bins.start(model), Servos.of(model)
     goals = asked(layout)  # by the true positions. None of them means stop
-    with mj.Renderer(model, bins.pick.HEIGHT, bins.pick.WIDTH) as camera:
-        image = bins.bin_capture.read(camera, data, str(seed), 1)
-    try:
-        seen = bins.sense(image, TAG, bins.BIN_IDS, True)
-        area = bins.Workspace.from_model(model)
-        result.bin, moves = bins.plan(seen, None, True, area)
-    except ValueError as stop:
-        if goals or str(stop) != "No empty bin":
-            result.fault = str(stop)
-        return servos, result
-    if result.bin not in goals:
-        result.fault = "not the nearest empty bin"
-        return servos, result
+    servos = None
 
-    def state():
-        return data.qpos[: model.nu].copy(), data.qvel[: model.nu].copy()
+    def arrange(model):
+        nonlocal servos
+        bin_layout.arrange(model, layout)
+        servos = Servos.of(model)
+        result.law_error = servos.probe(model)
 
-    result.stages = dict(planned(moves, data.ctrl.copy()))
-    before, driven = state(), np.zeros(model.nu)
+    def trial(judge, model, data, moves, ids, target, *task, replan, **options):
+        """The judge of v1.0. It gets everything as before."""
+        before = driven = None
 
-    def drive(*stage, **options):
-        """Keep what moved the arm, before trial() computes the next torque."""
-        for step in pick_poc.drive_stage(*stage, **options):
-            driven[:] = data.actuator_force
-            yield step
+        def state():
+            return data.qpos[servos.angles], data.qvel[servos.speeds]
 
-    def watch(name, model, data):
-        """After every physics step, while the target of this step is still set."""
-        nonlocal before
-        stage, torque = result.stages[name], servos.torque(data.ctrl, *before)
-        # max() would overlook a value that is no number.
-        error = np.abs(torque - driven)
-        error = error.max() if np.isfinite(error).all() else np.inf
-        result.law_error = max(result.law_error, error)
-        stage.steps += 1
-        stage.limited += bool(np.any((torque == servos.low) | (torque == servos.high)))
-        stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl)
-        stage.lag = max(stage.lag, np.linalg.norm(stage.end))
-        before = state()
+        def begin(moves):
+            result.tries.append(dict(planned(moves, data.ctrl.copy())))
 
-    try:
+        def look_again(attempt):
+            number, moves = replan(attempt)
+            if len(moves):
+                begin(moves)
+            return number, moves
+
+        def drive(*stage, **options):
+            """Compare the torque that moved the arm, before the judge asks for more."""
+            nonlocal before, driven
+            before = state()
+            for step in pick_poc.drive_stage(*stage, **options):
+                driven = servos.torque(data.ctrl, *before)
+                result.law_error = max(result.law_error, servos.error(driven, data))
+                yield step
+                before = state()
+
+        def watch(name, model, data):
+            """After every step, while the target of this step is still set."""
+            stage = result.tries[-1].get(name)
+            if stage is None:  # on the way back from an empty grasp
+                return
+            stage.steps += 1
+            full = (driven == servos.low) | (driven == servos.high)
+            stage.limited += bool(full.any())
+            stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl)
+            stage.lag = max(stage.lag, np.linalg.norm(stage.end))
+
+        result.bin = target
+        begin(moves)
         with patch.object(bin_motion, "drive_stage", drive):
-            judged = bins.trial(
-                model, data, moves, bins.BIN_IDS, result.bin, True, observe=watch
+            return judge(
+                model,
+                data,
+                moves,
+                ids,
+                target,
+                *task,
+                **options | {"observe": watch, "replan": look_again},
             )
-        result.centre_mm = judged["max_error_mm"]
+
+    try:
+        with patch.object(bins, "trial", partial(trial, bins.trial)):
+            *_, judged = bins.run(tower=True, occupied=layout.occupied, arrange=arrange)
+    except bins.StartError as stop:
+        if goals or str(stop) != "No empty bin":
+            result.failed(stop)
     except bins.MotionError as fault:
-        result.fault = str(fault)
+        result.failed(fault)
+    else:
+        result.centre_mm = judged["max_error_mm"]
+        if result.bin not in goals:
+            result.fault = "not the nearest empty bin"
     return servos, result
 
 
 def report(placed):
-    """One line per stage over all episodes that placed the box."""
+    """One line per stage over all tries that placed the box."""
     print(STAGE_HEAD)
-    for name in placed[0].stages:
-        stages = [result.stages[name] for result in placed]
+    tries = [result.tries[-1] for result in placed]
+    for name in tries[0]:
+        stages = [stages[name] for stages in tries]
         ends = 1000 * np.array([stage.end for stage in stages])
         away, lag = np.linalg.norm(ends, axis=1), [1000 * s.lag for s in stages]
         limited = np.median([stage.limited for stage in stages])
@@ -230,17 +301,17 @@ def report(placed):
             f" {max(s.speed for s in stages):7.2f}"
             f" {max(s.acceleration for s in stages):7.1f}"
         )
-    lower = [-1000 * s.end[2] for result in placed for s in result.stages.values()]
-    limited = [sum(s.limited for s in r.stages.values()) for r in placed]
-    steps = sum(stage.steps for stage in placed[0].stages.values())
+    lower = [-1000 * s.end[2] for stages in tries for s in stages.values()]
+    limited = [sum(s.limited for s in stages.values()) for stages in tries]
+    steps = sum(stage.steps for stage in tries[0].values())
     centre = [result.centre_mm for result in placed]
     print(
         f"\nBelow the target at the end of {sum(d > 0 for d in lower)} of {len(lower)}"
         f" stages, {np.median(lower):.2f} mm (median), {max(lower):.2f} mm at most"
     )
     print(
-        f"A servo at its limit in {np.median(limited):.0f} of the {steps} steps of an"
-        f" episode (median), {min(limited)} to {max(limited)}"
+        f"A servo at its limit in {np.median(limited):.0f} of the {steps} steps of a"
+        f" try (median), {min(limited)} to {max(limited)}"
     )
     print(
         f"Boxes {np.median(centre):.2f} mm from the middle of the bin (median),"
@@ -250,7 +321,7 @@ def report(placed):
 
 def check(seeds):
     """The law, one episode for every seed and the sums. The value is the exit code."""
-    model = bins.build(TAG, bins.BIN_IDS, True, False)
+    model = bins.build("apriltag", bins.BIN_IDS, True, False)
     print(
         f"A new target every {pick_poc.PERIOD:g} s,"
         f" a new torque every {model.opt.timestep:g} s"
@@ -269,6 +340,8 @@ def check(seeds):
         faults |= set(servos.faults())
         results.append(result)
         text = "placed" if result.bin else "every bin is full, so the arm stays"
+        if len(result.tries) > 1:
+            text += " in the second try, after an empty grasp"
         if result.fault:
             text = f"FAILED: {result.fault}"
         print(f"seed {seed}  bin {result.bin or '-'}  {text}", flush=True)
@@ -276,10 +349,10 @@ def check(seeds):
     placed = [result for result in results if result.bin and not result.fault]
     if placed:
         report(placed)
-    if moved := [result.law_error for result in results if result.stages]:
-        print(f"The law gives the torque of every step, to {max(moved):.0e} N m")
-        if max(moved) > NOISE:
-            faults.add("the law does not give the torque of MuJoCo")
+    away = max(result.law_error for result in results)
+    print(f"The law gives the torque of every joint, to {away:.0e} N m")
+    if away > NOISE:
+        faults.add("the law does not give the torque of MuJoCo")
     failed = [f"seed {r.seed}: {r.fault}" for r in results if r.fault]
     if faults or failed:
         print("FAIL", "; ".join([*sorted(faults), *failed]))
@@ -315,7 +388,7 @@ def main():
 
     period = pick_poc.PERIOD
     if args.every_step:
-        period = bins.build(TAG, bins.BIN_IDS, True, False).opt.timestep
+        period = bins.build("apriltag", bins.BIN_IDS, True, False).opt.timestep
     # Both modules keep the period. The next user of them gets the one of v1.0 again.
     with (
         patch.object(pick_poc, "PERIOD", period),
