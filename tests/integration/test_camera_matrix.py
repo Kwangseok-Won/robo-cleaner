@@ -62,6 +62,9 @@ def cells_of(path):
     return tables
 
 
+LIMITS = {"error_px": 2.0, "height_mm": 5.0}  # of the stored workbook
+
+
 @pytest.fixture(scope="module")
 def sheets():
     return cells_of(ROOT / "static/camera_matrix.xlsx")
@@ -152,6 +155,33 @@ def test_the_workbook_has_every_task_arrangement_and_light(sheets, matrix):
     assert Counter(row[3] for row in rows).keys() == {*WORDS.values(), "가림"}
 
 
+def test_the_three_sheets_say_the_same(sheets, workbook):
+    """The sheet with everything has a row for each cell of the two others."""
+    guide, table = sheets["시작 안내"], sheets["조합 상세"]
+    places = {guide[f"A{number}"]: guide[f"B{number}"] for number in range(8, 12)}
+    lights, choice = {}, {}
+    for number in range(5, 5 + 3744):
+        name, count, code, light, word, chosen = (
+            table.get(f"{column}{number}") for column in "ABCDEL"
+        )
+        stands = [places[letter] for letter in code] + ["·"] * (3 - len(code))
+        lights.setdefault((name, count, code, *stands), {})[light] = word
+        if chosen:
+            choice.setdefault((name, light), {})[code] = chosen
+    heads = {c: workbook.level(sheets["광량 비교"][f"{c}4"]) for c in "GHIJKLMN"}
+    arranged = {"C": "T", "D": "TD", "E": "TDR"}
+    for title, found, keys, columns in (
+        ("광량 비교", lights, "ABCDEF", heads),
+        ("수납장 선택", choice, "AB", arranged),
+    ):
+        table, told = sheets[title], {}
+        for number in range(5, 5 + len(found)):
+            key = tuple(table[f"{column}{number}"] for column in keys)
+            told[key] = {head: table[f"{c}{number}"] for c, head in columns.items()}
+        assert told == found, title
+        assert f"C{5 + len(found)}" not in table  # below it are notes, or nothing
+
+
 @render
 @pytest.mark.parametrize(
     ("task", "name"),
@@ -204,7 +234,7 @@ def test_rays_that_do_not_meet_give_no_height(matrix, workbook):
     row = matrix.judge(task, "TD", looks)
     assert (row["diagnosis"], row["heights_mm"]) == ("height", {"D1": None})
     json.dumps(row, allow_nan=False)
-    assert workbook.reasons(row, 5) == "D1 대상 모서리의 시선 교점 미확인"
+    assert workbook.reasons(row, 5, LIMITS) == "D1 대상 모서리의 시선 교점 미확인"
 
 
 def test_what_is_behind_a_lens_is_in_no_picture(matrix):
@@ -223,7 +253,7 @@ def test_the_verdict_on_the_pose_comes_before_rounding(matrix, workbook):
     ):
         row = matrix.judge(task, "T", [looking(matrix, error=error)])
         assert (row["diagnosis"], row["error_px"]) == (diagnosis, 2)
-        assert workbook.reasons(row, 5) == reason
+        assert workbook.reasons(row, 5, LIMITS) == reason
 
 
 @pytest.mark.parametrize(
@@ -241,7 +271,7 @@ def test_the_verdict_on_the_pose_comes_before_rounding(matrix, workbook):
     ],
 )
 def test_every_stop_of_a_selection_is_shown_as_a_stop(workbook, stop, words):
-    assert workbook.selection(stop) == words
+    assert workbook.selection(stop, LIMITS) == words
 
 
 def test_a_pose_that_failed_is_not_told_as_missing_markers(matrix, workbook):
@@ -251,7 +281,7 @@ def test_a_pose_that_failed_is_not_told_as_missing_markers(matrix, workbook):
         ({1, 2, 4, 5}, "주 시점에서 3번 누락 · 상판 기준점 부족"),
     ):
         look = matrix.Look(dict.fromkeys(found), None, None, {})
-        assert workbook.reasons(matrix.judge(task, "T", [look]), 5) == reason
+        assert workbook.reasons(matrix.judge(task, "T", [look]), 5, LIMITS) == reason
 
 
 ONE, OTHER = "bridge_0", "bridge_90"  # two tasks that need the same markers
@@ -299,7 +329,7 @@ def small_result(names=(ONE,), diagnoses=("ok", "ok")):
         )
         for places, bin_id in zip(("TDR", "T", "TD"), bins, strict=True)
     ]
-    return {"tasks": tasks, "rows": rows}
+    return {"tasks": tasks, "rows": rows, "limits": LIMITS}
 
 
 def test_every_diagnosis_stands_below_its_light(workbook):
@@ -322,6 +352,25 @@ def test_every_diagnosis_stands_below_its_light(workbook):
     result["rows"].append(result["rows"][0])
     with pytest.raises(ValueError, match=r"TDR: 0\.05 has two diagnoses"):
         workbook.tables(result, small_book(workbook))
+
+
+def test_the_words_have_the_limits_of_the_measurement(workbook):
+    """The settings may have others by now, or the measurement may have had them."""
+    result = small_result() | {"limits": {"error_px": 1.5, "height_mm": 3.0}}
+    result["rows"][0] |= {
+        "error_px": 1.6,
+        "placed": False,
+        "trouble": {"D1": ["corners", "height"]},
+        "selected": "s7: Unexpected box height",
+    }
+    lines = workbook.tables(result, small_book(workbook))[workbook.DETAILS]
+    *_, reasons, selected = lines[0]
+    assert reasons.split(" · ") == [
+        "주 시점 재투영 오차 1.5px 초과",
+        "D1 대상 모서리 재투영 오차 1.5px 초과",
+        "D1 추정 높이 3mm 초과 이탈",
+    ]
+    assert selected == "중단 · 정면 추정 높이 3mm 초과 이탈"
 
 
 def test_two_tasks_with_the_same_markers_do_not_change_places(workbook):
@@ -422,6 +471,33 @@ def test_every_selection_stands_below_its_arrangement(workbook):
         workbook.tables(result, book)
 
 
+def test_every_row_is_seen_after_new_values(workbook, monkeypatch):
+    """Excel has hidden the rows that did not fit its filter. It does not look again."""
+    title, line = workbook.CHOICE, ["수납장", 1, "7번", "7번", "7번"]
+    cells = {(5, i): SimpleNamespace(value=v, _style=0) for i, v in enumerate(line, 1)}
+    hidden = {5: SimpleNamespace(hidden=True)}
+    table = SimpleNamespace(ref=(1, 4, 5, 5), filterColumn=["only the ones that fit"])
+
+    class Sheet(SimpleNamespace):
+        def __getitem__(self, number):
+            return [cells[number, column] for column in range(1, 6)]
+
+    sheet = Sheet(
+        title=title,
+        auto_filter=table,
+        row_dimensions=hidden,
+        iter_rows=lambda min_row, max_col, values_only: [line[:max_col]],
+        cell=lambda row, column: cells[row, column],
+    )
+    look = [(SimpleNamespace(value=word, _style=1),) for word in ("충족", "자세")]
+    monkeypatch.setattr(workbook, "range_boundaries", lambda ref: ref)
+    new = [*line[:2], "8번", "8번", "중단"]
+    monkeypatch.setattr(workbook, "tables", lambda *_: {title: [new]})
+    workbook.fill({}, {title: sheet, workbook.GUIDE: {"A15:A21": look}})
+    assert [cells[5, column].value for column in range(1, 6)] == new
+    assert not hidden[5].hidden and not table.filterColumn
+
+
 @pytest.mark.parametrize("out", ["matrix.json", "new.json", "copy.xlsx", "link.xlsx"])
 def test_the_new_workbook_never_takes_the_place_of_the_measurement(
     workbook, monkeypatch, capsys, tmp_path, out
@@ -445,6 +521,18 @@ def test_the_new_workbook_never_takes_the_place_of_the_measurement(
     assert stop.value.code == 2
     assert "has to end in .xlsx" in capsys.readouterr().err
     assert result.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize("options", [["here.json", "--jobs", "0"], ["."]])
+def test_what_cannot_work_is_told_before_the_first_picture(
+    matrix, monkeypatch, tmp_path, options
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(matrix, "study", None)
+    monkeypatch.setattr(sys, "argv", ["camera_matrix.py", *options])
+    with pytest.raises(SystemExit) as stop:
+        matrix.main()
+    assert stop.value.code == 2
 
 
 def test_a_full_disk_takes_no_file_that_is_there(

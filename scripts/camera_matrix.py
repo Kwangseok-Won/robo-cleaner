@@ -407,7 +407,13 @@ def save(path, fovy, rows, pictures):
         height = task.tiers and round(1000 * task.tiers * pick.TASK["box_size_m"][2])
         about = {"needed": task.needed, "target": task.target, "height_mm": height}
         tasks.append({"name": task.name, **about, "empty": task.empty})
+    # What the words of the workbook need. The settings may change later.
+    limits = {
+        "error_px": MAX_PX,
+        "height_mm": 1000 * views.SETUP["height_tolerance_m"],
+    }
     parts = [f'"tag": "{TAG}"', f'"fovy_deg": {json.dumps(fovy)}']
+    parts.append(f'"limits": {json.dumps(limits)}')
     for name, items in (("tasks", tasks), ("rows", rows), ("pictures", pictures)):
         lines = ",\n".join(json.dumps(item, allow_nan=False) for item in items)
         parts.append(f'"{name}": [\n{lines}\n]')
@@ -434,6 +440,8 @@ def main():
     args = parser.parse_args()
     if not all(0 < angle < 180 for angle in args.fovy):
         parser.error("--fovy needs angles between 0 and 180 degrees")
+    if args.jobs < 1 or args.out.is_dir():  # or it would be noticed after an hour
+        parser.error("--jobs has to be 1 or more, and the JSON file no folder")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     jobs = [(number, tuple(args.fovy)) for number in range(len(TASKS))]
     rows, pictures = [], []

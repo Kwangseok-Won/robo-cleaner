@@ -1,5 +1,6 @@
 """The guide for the three phones, the settings and the printed guide say the same."""
 
+import base64
 import os
 import re
 import subprocess
@@ -106,6 +107,12 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
     assert title == f"카메라 센서 설치 가이드 {version}"
 
 
+def printed_as(printer, text):
+    """The mark in the PDF of this text."""
+    _, sheets = printer.pages(text)
+    return printer.fingerprint(sheets)
+
+
 def test_the_stored_guide_was_printed_from_this_text(printer):
     """And with this look and these pictures. A comment in the PDF has their hash."""
     title, _ = printer.pages(GUIDE)
@@ -114,11 +121,11 @@ def test_the_stored_guide_was_printed_from_this_text(printer):
     assert bytes.fromhex(written.decode()).decode("utf-16") == title
     assert len(re.findall(rb"/Type /Page\b", stored)) == GUIDE.count("\n## ")
     marks = re.findall(rb"^% Printed from ([0-9a-f]{64})$", stored, re.MULTILINE)
-    assert marks == [printer.fingerprint(GUIDE).encode()]
+    assert marks == [printed_as(printer, GUIDE).encode()]
     for words in ("안전 끈", "전원"):
         assert words in GUIDE
         changed = GUIDE.replace(words, "", 1)
-        assert printer.fingerprint(changed) != printer.fingerprint(GUIDE)
+        assert printed_as(printer, changed) != printed_as(printer, GUIDE)
 
 
 @pytest.fixture
@@ -135,27 +142,53 @@ def own_guide(printer, monkeypatch, tmp_path):
 
 def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
     text, look = own_guide.read_text("utf-8"), own_guide.with_name("look.png")
-    whole, first = look.read_bytes(), printer.fingerprint(text)
-    assert look.as_uri() in printer.document(text)
+    whole, first = look.read_bytes(), printed_as(printer, text)
+    assert base64.b64encode(whole).decode() in printer.document(*printer.pages(text))
     for data in (whole[:-20], whole[: len(whole) // 2], b"no picture", b""):
         look.write_bytes(data)
         with pytest.raises(ValueError, match=r"Damaged picture.*look\.png"):
-            printer.document(text)
+            printer.pages(text)
     _, other = cv2.imencode(".png", np.zeros((4, 4, 3), np.uint8))
     look.write_bytes(other)
-    assert printer.fingerprint(text) != first
+    assert printed_as(printer, text) != first
     look.unlink()
     with pytest.raises(FileNotFoundError, match=r"look\.png"):
-        printer.document(text)
+        printer.pages(text)
 
 
-def test_a_drawing_that_broke_off_is_an_error(printer, own_guide):
-    """The browser would show what there is of it."""
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>'
+
+
+@pytest.mark.parametrize(
+    ("data", "fault"),
+    [
+        ("", "Damaged picture"),
+        ("<svg><g></svg>", "Damaged picture"),
+        ("<svg><path d=", "Damaged picture"),
+        # This would count for the whole page, and take the list away.
+        (SVG.replace("{}", "<style>li { display: none }</style>"), "has style"),
+        (SVG.format("<foreignObject/>"), "has foreignObject"),
+        (SVG.format("<script>document.body.remove()</script>"), "has script"),
+    ],
+)
+def test_a_drawing_is_whole_and_brings_nothing_but_shapes(
+    printer, own_guide, data, fault
+):
     side = own_guide.with_name("side.svg")
-    for data in ("", "<svg><g></svg>", "<svg><path d="):
-        side.write_text(data, encoding="utf-8")
-        with pytest.raises(ValueError, match=r"Damaged picture.*side\.svg"):
-            printer.block("![side](side.svg)")
+    side.write_text(data, encoding="utf-8")
+    with pytest.raises(ValueError, match=fault) as told:
+        printer.block("![side](side.svg)")
+    assert "side.svg" in str(told.value)
+
+
+def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
+    """Git may give a drawing other ones on Windows, and the same is printed."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    side, marks = own_guide.with_name("side.svg"), set()
+    for end in ("\n", "\r\n"):
+        side.write_bytes(SVG.format(f'<path{end} d="M0 0H9"/>').encode())
+        marks.add(printed_as(printer, text))
+    assert len(marks) == 1
 
 
 def printed(guide, *options):
@@ -199,10 +232,8 @@ def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
     """The page would have an empty place, and the PDF as many sheets as before."""
     text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
     own_guide.write_text(text, encoding="utf-8")
-    drawing = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{inside}</svg>'
-    )
-    own_guide.with_name("side.svg").write_text(drawing, encoding="utf-8")
+    side = own_guide.with_name("side.svg")
+    side.write_text(SVG.format(inside), encoding="utf-8")
     done = printed(own_guide)
     assert (done.returncode == 0) == seen, done.stderr
     assert own_guide.with_name("a.pdf").exists() == seen
@@ -234,11 +265,22 @@ def test_the_added_style_brings_nothing_but_fonts(own_guide, css, fine):
     assert ("may only have @font-face rules" in done.stderr) == (not fine)
 
 
+def test_a_font_that_is_not_there_is_an_error(own_guide):
+    """The browser would take another one, which may have no Korean letters."""
+    file = own_guide.with_name("more.css")
+    css = '@font-face { font-family: "Noto Sans CJK KR"; src: url(gone.woff2) }'
+    file.write_text(css, encoding="utf-8")
+    done = printed(own_guide, "--css", file)
+    assert done.returncode and "does not find the font" in done.stderr
+    assert "Noto Sans CJK KR" in done.stderr
+    assert not own_guide.with_name("a.pdf").exists()
+
+
 def test_the_added_style_finds_its_fonts(printer, own_guide):
     """Their addresses begin at the style, and the page is in another folder."""
     file = own_guide.with_name("more.css")
     file.write_text("", encoding="utf-8")
-    page = printer.document(own_guide.read_text("utf-8"), file)
+    page = printer.document("", "", file)
     assert f'<base href="{file.as_uri()}">' in page
 
 
@@ -247,19 +289,23 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     """With a browser that is only played. Another file of that name stays as it is, and
     so does the guide that was printed before, if this one does not get ready."""
     opened = []
-    absent = ["file:///look.png"] if fault == "picture" else []
+    absent = ["look.png"] if fault == "picture" else []
+    mark = printed_as(printer, own_guide.read_text("utf-8"))
     much = {"length": [7, 0], "width": [0, 7]}.get(fault, [0, 0])
     answers, paper = {"img": absent, "main": [[0, 0], much]}, []
 
     def goto(address):
         assert paper == ["print"]  # the look on a screen may be another one
         opened.append(Path(url2pathname(address.removeprefix("file:"))))
-        assert "look.png" in opened[0].read_text("utf-8")
+        html = opened[0].read_text("utf-8")
+        assert 'title="look.png"' in html and "· v0.1</span>" in html
+        # Somebody changes the guide while the browser prints.
+        own_guide.write_text("# Other\n\n· v0.2 ·\n\n## Part\n\na\n", encoding="utf-8")
 
     page = SimpleNamespace(
         emulate_media=lambda media: paper.append(media),
         goto=goto,
-        evaluate=lambda _: None,
+        evaluate=lambda _: [],
         eval_on_selector_all=lambda selector, _: answers[selector],
         locator=lambda _: SimpleNamespace(all=list),
         pdf=lambda **_: b"%PDF\nstartxref\n0\n%%EOF\n",
@@ -268,7 +314,7 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     def launch(**_):
         if fault == "start":
             raise RuntimeError("no browser")
-        return SimpleNamespace(new_page=lambda: page, close=lambda: None)
+        return SimpleNamespace(new_page=lambda **_: page, close=lambda: None)
 
     @contextmanager
     def played():
@@ -295,7 +341,6 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         assert out.read_bytes() == b"old"
     else:
         printer.main()
-        mark = printer.fingerprint(own_guide.read_text("utf-8"))
         assert out.read_text("utf-8").splitlines()[1] == f"% Printed from {mark}"
     assert other.read_text("utf-8") == "mine"
     assert sorted(folder.iterdir()) == [other, out]

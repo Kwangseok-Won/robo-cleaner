@@ -7,8 +7,13 @@ on:
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py
-      # Chromium prints the installation guide as well.
+      # Chromium prints the installation guide as well. All that its test compares:
       - docs/sensor_installation.md
+      - docs/bin_views.md
+      - docs/img/sensor_*.svg
+      - docs/img/bin_view_*.png
+      - static/sensor_installation.pdf
+      - config/robo_cleaner.toml
       - scripts/print_installation.py
       - tests/integration/test_installation_guide.py
       - .github/workflows/web-pages.yml

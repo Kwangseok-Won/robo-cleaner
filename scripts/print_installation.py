@@ -19,6 +19,7 @@ Usage (from the repository root):
 """
 
 import argparse
+import base64
 import hashlib
 import html
 import os
@@ -85,6 +86,10 @@ code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
 """
 
 
+SHAPES = {"svg", "g", "defs", "title", "desc", "text", "tspan", "path", "rect", "line"}
+SHAPES |= {"circle", "ellipse", "polyline", "polygon", "marker"}
+
+
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
 
@@ -96,7 +101,9 @@ def inline(text):
         if not data or cv2.imdecode(np.frombuffer(data, np.uint8), -1) is None:
             raise ValueError(f"Damaged picture: {path}")
         words = words.replace('"', "&quot;")
-        return f'<img src="{html.escape(path.as_uri())}" alt="{words}">'
+        # The page has the picture itself, so the hash is of what was printed.
+        data = base64.b64encode(data).decode()
+        return f'<img src="data:image/png;base64,{data}" alt="{words}" title="{name}">'
 
     text = html.escape(text.strip(), quote=False)
     text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)", picture, text)
@@ -141,12 +148,19 @@ def tabled(lines):
 
 
 def drawn(path):
-    """A drawing as text. The browser would show half of one without a word."""
+    """A drawing as text. The browser would show half of one without a word.
+
+    It becomes a part of the page. A style in it could hide the words around it.
+    """
     text = path.read_text("utf-8")
     try:
-        ElementTree.fromstring(text)
+        parts = {
+            part.tag.split("}")[-1] for part in ElementTree.fromstring(text).iter()
+        }
     except ElementTree.ParseError as broken:
         raise ValueError(f"Damaged picture: {path} ({broken})") from None
+    if more := parts - SHAPES:
+        raise ValueError(f"More than a drawing: {path} has {', '.join(sorted(more))}")
     return text
 
 
@@ -195,19 +209,13 @@ def pages(text):
     return f"{title} {version}", "".join(sheets)
 
 
-def fingerprint(text):
+def fingerprint(sheets):
     """A hash of what the guide prints: the words, their look and the pictures."""
-    _, sheets = pages(text)
-    here = html.escape(ROOT.as_uri())  # another place on another computer
-    digest = hashlib.sha256((STYLE + sheets.replace(here, "")).encode())
-    for name in re.findall(r"!\[[^]]*\]\(([^)]+)\)", text):
-        digest.update((GUIDE.parent / name).read_bytes())
-    return digest.hexdigest()
+    return hashlib.sha256((STYLE + sheets).encode()).hexdigest()
 
 
-def document(text, css=None):
-    title, sheets = pages(text)
-    # The addresses in the added style begin at its own folder. All others are whole.
+def document(title, sheets, css=None):
+    # The addresses in the added style begin at its own folder. There are no others.
     base = css and f'<base href="{css.resolve(strict=True).as_uri()}">'
     return (
         '<!doctype html><html lang="ko"><meta charset="utf-8">'
@@ -216,6 +224,8 @@ def document(text, css=None):
     )
 
 
+LOST_FONTS = """document.fonts.ready.then(all =>
+  [...all].filter(font => font.status === "error").map(font => font.family))"""
 ADD_FONTS = """css => {
   const style = document.createElement("style");
   style.textContent = css;
@@ -234,16 +244,17 @@ def draw(text, css=None):
         browser = playwright.chromium.launch(
             executable_path=os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
         )
-        page = browser.new_page()
+        page = browser.new_page(java_script_enabled=False)  # but not for evaluate()
         page.emulate_media(media="print")  # a style may be another one on paper
         page.goto(page_file.as_uri())
         # Any other rule could hide words, and the mark in the PDF knows nothing of it.
         # The browser itself tells what it has read.
         if css and not page.evaluate(ADD_FONTS, css.read_text(encoding="utf-8")):
             raise SystemExit(f"--css {css} may only have @font-face rules")
-        page.evaluate("document.fonts.ready")
+        if lost := page.evaluate(LOST_FONTS):  # another one may have no Korean letters
+            raise SystemExit(f"The browser does not find the font {', '.join(lost)}")
         absent = page.eval_on_selector_all(
-            "img", "all => all.filter(p => !p.naturalWidth).map(p => p.src)"
+            "img", "all => all.filter(p => !p.naturalWidth).map(p => p.title)"
         )
         for figure in page.locator("figure").all():
             seen = np.frombuffer(figure.screenshot(omit_background=True), np.uint8)
@@ -282,8 +293,10 @@ def main():
     args = parser.parse_args()
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
-    text = GUIDE.read_text(encoding="utf-8")
-    pdf = signed(draw(document(text, args.css), args.css), fingerprint(text))
+    # Read once. Somebody may change the guide or a drawing while the browser prints.
+    title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
+    pdf = draw(document(title, sheets, args.css), args.css)
+    pdf = signed(pdf, fingerprint(sheets))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # If the disk is full, the guide that was printed before stays whole.
     with tempfile.TemporaryDirectory(dir=args.out.parent) as folder:

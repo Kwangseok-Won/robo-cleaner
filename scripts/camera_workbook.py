@@ -68,12 +68,15 @@ DIAGNOSES = {
     "seen": "보임",
     "hidden": "가림",
 }
+# The numbers in braces are the limits with which the pictures were judged.
+OFF = "재투영 오차 {error_px:g}px 초과"
+TOO_HIGH = "추정 높이 {height_mm:g}mm 초과 이탈"
 TROUBLE = {  # of a view other than the main one. Only the first two came up so far.
     "pose": "자세 기준 미달",
     "target": "대상 번호 누락",
     "rays": "대상 모서리의 시선 교점 미확인",
-    "corners": "대상 모서리 재투영 오차 2px 초과",
-    "height": "추정 높이 5mm 초과 이탈",
+    "corners": f"대상 모서리 {OFF}",
+    "height": TOO_HIGH,
 }
 VIEWS = {"s8": "상부", "s7": "정면", "grand": "측면"}  # of scripts/bin_views.py
 STOPS = {  # of that script. Any other stop keeps its own words.
@@ -83,17 +86,17 @@ STOPS = {  # of that script. Any other stop keeps its own words.
     r"missing markers \[(.+)\]": r"\1번 누락",
     r"Invalid camera pose|camera pose unavailable": "카메라 자세 미확인",
     r"Point behind the camera": "카메라 자세 미확인",
-    r"Inconsistent (desk markers|corner projections)": "재투영 오차 2px 초과",
+    r"Inconsistent (desk markers|corner projections)": OFF,
     r"Inconsistent marker (\d+)": rf"{VIEWS['s8']} \1번 크기 불일치",
     r"Ambiguous box height|Invalid box marker scale": "상자 높이 미확인",
     r"Unresolved viewing rays": "대상 모서리의 시선 교점 미확인",
-    r"Unexpected box height": "추정 높이 5mm 초과 이탈",
+    r"Unexpected box height": TOO_HIGH,
 }
 CHOSEN, STOPPED = "충족", "자세"  # a selection has the colours of these words
 NO_HEIGHT, WATCHED = "해당 없음", "{}번 관찰"  # of a task that holds the box in the air
 
 
-def reasons(row, target):
+def reasons(row, target, limits):
     """Everything that speaks against an arrangement, the main view first."""
     if row["diagnosis"] == "hidden":
         return f"모든 카메라에서 {target}번 미검출"
@@ -106,14 +109,14 @@ def reasons(row, target):
         few = not {1, 2, 3, 4}.isdisjoint(row["missing"])
         found.append("상판 기준점 부족" if few else "상판 자세 계산 실패")
     elif not row["placed"]:
-        found.append("주 시점 재투영 오차 2px 초과")
+        found.append(f"주 시점 {OFF.format(**limits)}")
     for number, (_, hidden, wrong) in row["floors"].items():
         if hidden:
             found.append(f"{number}번 바닥 {hidden}칸 가림")
         if wrong:
             found.append(f"{number}번 보이는 {wrong}칸 밝기 이탈")
     for view, problems in row["trouble"].items():
-        found += [f"{view} {TROUBLE[problem]}" for problem in problems]
+        found += [f"{view} {TROUBLE[name].format(**limits)}" for name in problems]
     if found:
         return " · ".join(found)
     if row["trouble"]:
@@ -121,7 +124,7 @@ def reasons(row, target):
     return "주 시점 관측 기준 충족"
 
 
-def selection(value):
+def selection(value, limits):
     """The bin that scripts/bin_views.py proposed, or why it stopped."""
     if isinstance(value, int):
         return f"{value}번"
@@ -129,11 +132,11 @@ def selection(value):
     view, stop = (f"{VIEWS[name]} ", rest) if name in VIEWS else ("", value)
     for words, korean in STOPS.items():
         if match := re.fullmatch(words, stop):
-            return f"중단 · {view}{match.expand(korean)}"
+            return f"중단 · {view}{match.expand(korean).format(**limits)}"
     return f"중단 · {value}"
 
 
-def cells(row, name, target):
+def cells(row, name, target, limits):
     """One line of the sheet with all details."""
     floors = [f"{n}번 {c[0]}/{sum(c)}" for n, c in row.get("floors", {}).items()]
     heights = [
@@ -151,8 +154,8 @@ def cells(row, name, target):
         None if row["error_px"] is None else round(row["error_px"], 3),
         "\n".join(floors) or None,
         "\n".join(heights) or None,
-        reasons(row, target),
-        selection(row["selected"]) if "selected" in row else None,
+        reasons(row, target, limits),
+        selection(row["selected"], limits) if "selected" in row else None,
     ]
 
 
@@ -186,7 +189,7 @@ def tables(result, book):
     targets = {task["name"]: task["target"] for task in result["tasks"]}
     for row in result["rows"]:
         name = NAMES[row["task"]]
-        line = cells(row, name, targets[row["task"]])
+        line = cells(row, name, targets[row["task"]], result["limits"])
         details.append(line)
         code, light, word, chosen = line[2], line[3], line[4], line[-1]
         stands = [places[letter] for letter in code] + ["·"] * (3 - len(code))
@@ -283,6 +286,9 @@ def fill(result, book):
             if title == DETAILS:  # room for the reasons, 43 half-width letters a line
                 room = 6 + 17 * math.ceil(wide(line[10]) / 43)
                 sheet.row_dimensions[number].height = max(39, room)
+            # Excel hid it for the old value. It does not look again by itself.
+            sheet.row_dimensions[number].hidden = False
+        sheet.auto_filter.filterColumn = []
 
 
 def with_angles(text, fovy):
