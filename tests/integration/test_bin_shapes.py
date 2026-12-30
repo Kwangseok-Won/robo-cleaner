@@ -73,8 +73,8 @@ class Drawing:
     def bin(self, place, things=(), floor=FLOOR, slab=None):
         """things: spots on the floor, as (x, y, half a side, colour) in the bin.
 
-        slab: half a side and the height of a thing in the middle that is exactly as
-        bright as the floor on all its sides, so only what it hides tells of it.
+        slab: the middle in the bin, half its sides and the height of a thing that is
+        exactly as bright as the floor on all its sides, so only what it hides tells.
         """
         bins, outer, inner = self.shapes.bins, self.shapes.OUTER, self.shapes.INNER
         self.walls(self.image, place, outer, 0, bins.RIM, SIDES, 1)
@@ -86,9 +86,11 @@ class Drawing:
             self.fill(inside, self.square((*spot, place[2]), half, bins.FLOOR), color)
         self.walls(inside, place, inner, bins.FLOOR, bins.RIM, SIDES, -1)
         if slab:
-            half, top = slab[0], bins.FLOOR + slab[1]
-            self.walls(inside, place, half, bins.FLOOR, top, [floor] * 4, 1)
-            self.fill(inside, self.square(place, half, top), floor)
+            middle, half, top = slab[0], np.array(slab[1]), bins.FLOOR + slab[2]
+            spot = bins.turned(np.array([middle]), place[2])[0] + place[:2]
+            spot = *spot, place[2]
+            self.walls(inside, spot, half, bins.FLOOR, top, [floor] * 4, 1)
+            self.fill(inside, self.square(spot, half, top), floor)
         self.fill(opening, self.square(place, inner, bins.RIM), 1)
         self.image[opening > 0] = inside[opening > 0]
         return self
@@ -156,6 +158,12 @@ def test_no_bin_is_looked_for_beside_the_table(shapes, poses):
     assert shapes.find_bins(views_of(shapes, poses[:1], [beside])) == []
     places = np.array([beside, *BINS, (-0.04, 0, 0), (-0.05, 0, 0)])
     assert shapes.on_table(places).tolist() == [False, True, True, True, True, False]
+    # Between two of the places that are looked at a bin may stand at the very edge.
+    edge = shapes.default_workspace().lower[0] + shapes.OUTER
+    steps = np.array(
+        [(edge - part * shapes.SETUP["search_m"], 0, 0) for part in (0.9, 1.1)]
+    )
+    assert shapes.on_table(steps).tolist() == [True, False]
 
 
 def test_only_a_second_picture_unmasks_a_drawing_of_a_bin(shapes, poses):
@@ -270,7 +278,7 @@ def test_the_floor_has_to_be_seen_by_one_of_the_cameras(shapes, poses):
 @pytest.mark.parametrize("place", BINS)
 def test_a_slab_as_white_as_the_floor_hides_an_edge_from_the_side(shapes, poses, place):
     """Its top is as plain as a floor. From above, the edges are there beside it."""
-    views = views_of(shapes, poses[:2], [place], slab=(0.050, 0.012))
+    views = views_of(shapes, poses[:2], [place], slab=((0, 0), 0.050, 0.012))
     (one,) = shapes.find_bins(views)
     assert np.linalg.norm(one.place[:2] - place[:2]) < 0.001
     above, front = views
@@ -278,6 +286,21 @@ def test_a_slab_as_white_as_the_floor_hides_an_edge_from_the_side(shapes, poses,
     assert shapes.floor_edges([front], one.place) < 0.1
     why = shapes.why_full(views, one)
     assert why.endswith(" % of an edge of its floor is there")
+
+
+@pytest.mark.parametrize(
+    ("way", "half"), [((-1, 0), (0.004, 0.050)), ((0, 1), (0.050, 0.004))]
+)
+def test_one_wall_does_not_outvote_the_other_one_behind_a_rod(shapes, poses, way, half):
+    """From the front, two walls of a turned bin can be seen. A white rod lies along one
+    of them and hides its edge."""
+    place, middle = (
+        np.array([0.10, 0, np.pi / 4]),
+        np.multiply(way, shapes.INNER - 0.005),
+    )
+    for slab, seen in ((None, 1), ((middle, half, 0.012), 0)):
+        front = views_of(shapes, poses[1:2], [place], slab=slab)
+        assert shapes.floor_edges(front, place) == pytest.approx(seen, abs=0.2)
 
 
 def test_a_wall_that_looks_low_tells_nothing_about_its_edges(shapes, poses):

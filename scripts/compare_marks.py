@@ -55,7 +55,7 @@ import subprocess
 import zlib
 from contextlib import ExitStack, chdir, contextmanager, suppress
 from dataclasses import dataclass, replace
-from functools import cache
+from functools import cache, partial
 from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -105,6 +105,7 @@ class Marks:
     floors: bool = True  # the checkerboards in the bins
     stays: bool = True  # False: it is taken away after the first picture
     fine: bool = True  # False: its corners are only as exact as the detector gives them
+    plates: bool = True  # beside the bins, on which the rim marks 6 to 8 are
 
 
 SETS = {
@@ -116,6 +117,7 @@ SETS = {
     "small": Marks("small"),
     "diagonal": Marks("diagonal"),
     "sheet_only": Marks("sheet", floors=False),  # nothing else is printed at all
+    "bare": Marks("sheet", floors=False, plates=False),  # and nothing is made for it
     "once": Marks("sheet", stays=False),
 }
 
@@ -142,6 +144,7 @@ FAULTS = {  # what can be wrong with the reference, and what the size means
     "shrunk": "share by which the printer made it too small, from 0 to below 1",
     "turned": "how far it lies turned, in degrees",
     "moved": "how far it lies beside its measured place, in metres",
+    "nearer": "how far it lies nearer to the arm than that, in metres",
 }
 
 
@@ -323,7 +326,7 @@ def add_thing(spec, number, kind, bright):
 
     It lies beside a wall. In the bins 6 and 7 that is the one next to the first camera,
     which hides a little of what lies behind it, and in 8 the farthest one. bright: of
-    its grey, 1 is as white as paper.
+    its grey, 1 is the brightest. The bin itself has 0.82, and the paper of a mark 1.
     """
     shape = SETUP["thing"][kind]
     half, wall = np.array(shape["size_m"]) / 2, shapes.INNER
@@ -387,6 +390,9 @@ class Study:
             check_fault(*fault)
             if not self.own:
                 raise ValueError("A fault needs a reference that lies there alone")
+        widest = max((one["fovy_deg"] for one in self.phones.values()), default=0)
+        if widest > self.camera["fovy_deg"]:
+            raise ValueError("A phone sees more than the first camera does")
         if self.border() < SETUP["border_min_px"]:
             raise ValueError(f"The reference does not fit into the picture of {camera}")
         self.released, self.model, self.look, self.spoil = {}, None, None, None
@@ -550,6 +556,10 @@ class Study:
             hidden += [f"grid_{n}_{i}" for n in bins.BIN_IDS for i in cells]
         for name in hidden:
             model.geom(name).rgba[3] = 0
+        if not self.marks.plates:  # these would touch something
+            for number in bins.BIN_IDS:
+                plate = model.geom(f"tab_{number}")
+                plate.rgba[3] = plate.contype[0] = plate.conaffinity[0] = 0
 
     def damage(self, model, name, size):
         """Give the reference one of the FAULTS."""
@@ -571,8 +581,10 @@ class Study:
         elif name == "turned":
             half = np.deg2rad(size) / 2
             body.quat[:] = [np.cos(half), 0, 0, np.sin(half)]
-        else:  # moved
+        elif name == "moved":
             body.pos[1] += size
+        else:  # nearer
+            body.pos[0] -= size
 
     def calibrate(self, model):
         """One picture before anybody touches the camera. Then the reference goes.
@@ -774,7 +786,11 @@ def table_off(view):
     long edges only, and a move along them stays unnoticed. None if no edge is clear.
     """
     area, reach = default_workspace(), SETUP["table_reach_m"]
-    across, worst = np.linspace(-reach, reach, 81), None
+    half, near = (
+        round(length / SETUP["table_sample_m"])
+        for length in (reach, SETUP["table_clear_m"])
+    )
+    across, worst = np.linspace(-reach, reach, 2 * half + 1), None
     size = np.array([blocks.WIDTH, blocks.HEIGHT])
     for axis, out in product((0, 1), (-1, 1)):
         limit = area.lower if out < 0 else area.upper
@@ -785,14 +801,23 @@ def table_off(view):
         points[..., 1 - axis] = along[:, None]
         pixels = blocks.in_picture(view.pose, points.reshape(-1, 3))
         pixels = pixels.reshape(*points.shape[:2], 2)
-        shown = ((pixels >= 1) & (pixels <= size - 2)).all(axis=(1, 2))
+        known = ((pixels >= 1) & (pixels <= size - 2)).all(axis=2)
         u, v = np.clip(np.rint(pixels).astype(int), 0, size - 1).transpose(2, 0, 1)
-        shown &= ~view.hidden[v, u].any(axis=1)
+        known &= ~view.hidden[v, u]
+        # To both sides, as far as the picture goes and nothing is in between
+        inside, outside = (
+            np.logical_and.accumulate(side, axis=1)
+            for side in (known[:, half::-1], known[:, half:])
+        )
+        known = np.hstack((inside[:, :0:-1], outside))
+        shown = known[:, half - near : half + near + 1].all(axis=1)
         if shown.sum() < SETUP["table_places_min"]:
             continue
-        pixels, at = pixels[shown], along[shown]
+        pixels, at, known = pixels[shown], along[shown], known[shown]
         way = np.gradient(pixels, axis=1)
-        way /= np.linalg.norm(way, axis=2, keepdims=True)
+        step = np.linalg.norm(way, axis=2, keepdims=True)
+        way /= step
+        pixel = SETUP["table_sample_m"] / np.median(step)  # its size on the table
         spots = pixels.astype(np.float32)
         right, down = (
             cv2.remap(slope, spots[..., 0], spots[..., 1], cv2.INTER_LINEAR)
@@ -803,16 +828,22 @@ def table_off(view):
         # that, which is the steeper one above a bright floor
         padded = np.pad(steep, ((0, 0), (1, 1)))
         peak = (steep >= padded[:, :-2]) & (steep > padded[:, 2:])
+        peak &= known[:, :-2] & known[:, 2:]
         peak &= steep >= SETUP["table_slope_min"]
         clear = peak.any(axis=1)
         off, at = across[1:-1][peak.argmax(axis=1)][clear], at[clear]
         if len(at) < SETUP["table_places_min"]:
             continue
-        used = np.ones(len(at), bool)
+        # At some places another thing is seen first, such as a mark of the sheet. It
+        # would tilt the line, so what is far from most of the others does not count.
+        one, other = np.triu_indices(len(at), 1)
+        slope = np.median((off[other] - off[one]) / (at[other] - at[one]))
+        level = off - slope * at
+        used = abs(level - np.median(level)) <= SETUP["table_other_px"] * pixel
         for _ in range(5):  # a thing near the edge touches some places
             line = np.polyfit(at[used], off[used], 1)
             rest = abs(np.polyval(line, at) - off)
-            used = rest <= max(2.5 * np.median(rest), SETUP["table_line_off_m"])
+            used = rest <= max(2.5 * np.median(rest), SETUP["table_line_px"] * pixel)
         # Where the floor behind it is as bright as the table, no edge is there to see
         ragged = np.median(rest) > SETUP["table_ragged_max_m"]
         if ragged or used.sum() < SETUP["table_places_min"]:
@@ -1068,6 +1099,7 @@ def compare(study, seed, condition, error=None, save=None, told=None):
     """One picture and no motion: how far off everything is that it tells.
 
     With study.trust the errors are there even when the reason says why to stop.
+    save: gives the path for the picture, when there is one.
     told: how many boxes stand on each other as the robot hears it. None: as many as do.
     """
     told = told or study.level.boxes
@@ -1099,7 +1131,7 @@ def compare(study, seed, condition, error=None, save=None, told=None):
             views = study.look.views[1:] if study.look else []
             shots = [(photo, pose), *((view.image, view.pose) for view in views)]
             shots = [findings(*shot, seen, told) for shot in shots]
-            bins.save(save, np.hstack(shots))
+            bins.save(save(), np.hstack(shots))
         off = apart(pose, blocks.camera_pose(data)) if pose is not None else ("", "")
         box = data.geom("box")
         yaw = np.arctan2(*box.xmat.reshape(3, 3)[[1, 0], 0])
@@ -1156,7 +1188,7 @@ def look_inside(study, seed, condition, save=None):
             reason = study.look.doubt or reason
         if save:
             pictures = [view.image for view in study.look.views] if study.look else []
-            bins.save(save, np.hstack(pictures or [study.shown(image)]))
+            bins.save(save(), np.hstack(pictures or [study.shown(image)]))
         with_thing = [number for number in ids if number not in layout.occupied]
         chosen = {study.bin_at(place) for place in places}
         found = study.look.bins if study.by_shape and study.look else []
@@ -1401,6 +1433,7 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
     except (OSError, ValueError) as wrong:
         parser.error(str(wrong))
+    versions()  # of the files that run, before anybody changes one of them
     seeds = range(first, last + 1)
     setting, sharp = [args.condition, *(args.error or [])], ["sharp"] * args.sharp
     if args.told:
@@ -1409,7 +1442,7 @@ def main():
 
     def picture(study, *words):
         words = [*study.words(), *setting, *study.fault_words(), *words]
-        return args.save and new_picture(args.save, words)
+        return args.save and partial(new_picture, args.save, words)
 
     if args.what == "hidden":
         words = [args.what, str(first), str(last)]
@@ -1443,7 +1476,7 @@ def main():
             words = [*study.words(), *setting, *study.fault_words(), *ways]
             print(f"\n{' '.join(words)}")
             rows = (episode(study, seed, args.condition, error) for seed in seeds)
-            with eval30.create(path(args.out, words), numbered=True) as stream:
+            with new_table(args.out, words) as stream:
                 eval30.report(eval30.fill(stream, rows))
                 print(f"Wrote {stream.name}")
 
@@ -1462,8 +1495,18 @@ def choose(names, faults, how):
     return studies
 
 
-def path(folder, words):
-    return folder / f"{'_'.join(words)}.csv"
+@contextmanager
+def new_table(folder, words):
+    """A table that was not there before. It goes again if a run breaks off before the
+    first row, because an empty file would look like a result."""
+    stream = eval30.create(folder / f"{'_'.join(words)}.csv", numbered=True)
+    try:
+        with stream:
+            yield stream
+    finally:
+        new = Path(stream.name)
+        if not new.stat().st_size:
+            new.unlink()
 
 
 def new_picture(folder, words):
@@ -1475,7 +1518,7 @@ def new_picture(folder, words):
 def table(folder, words, rows, tell):
     """Write a line after every row, because a long study may be interrupted."""
     done = []
-    with eval30.create(path(folder, words), numbered=True) as stream:
+    with new_table(folder, words) as stream:
         for row in rows:
             if not done:
                 writer = csv.DictWriter(stream, row, lineterminator="\n")

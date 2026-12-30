@@ -78,7 +78,12 @@ class View:
 
 
 def same_lens(image, matrix):
-    """The picture as the camera of find_blocks.K would have taken it from there."""
+    """The picture as the camera of find_blocks.K would have taken it from there.
+
+    That one may see more, see beyond(). If it saw less, the edges would be lost.
+    """
+    if matrix[0, 0] < blocks.K[0, 0]:
+        raise ValueError("This camera sees more than the first one does")
     return cv2.warpPerspective(
         image,
         blocks.K @ np.linalg.inv(matrix),

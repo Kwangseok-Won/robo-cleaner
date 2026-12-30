@@ -324,12 +324,17 @@ camera_off_max_m = 0.030  # the camera seems that far from where it was hung
 camera_turn_max_deg = 3.0  # or turned that much. C-02 knocks it by 10 mm and 1 degree per axis
 table_off_max_m = 0.002  # an edge of the table seems that far from its place
 table_off_phone_max_m = 0.003  # the same for the second and the third camera, farther away
-# The edges of the table are measured every table_step_m, this far to both sides
-table_reach_m = 0.020
+# The edges of the table are measured every table_step_m, this far to both sides. A knock
+# of the camera may hide 20 mm of camera_off_max_m
+table_reach_m = 0.050
+table_clear_m = 0.020  # so far nothing may be in the way, and the picture may not end
+table_sample_m = 0.0005  # between two places across the edge
 table_step_m = 0.005
 table_slope_min = 4.0  # an edge changes the brightness by at least this much per pixel
 table_places_min = 20
-table_line_off_m = 0.0005  # a place this near the line through the others always counts
+# An edge is seen in whole pixels, and one of them is up to 2 mm on the table
+table_other_px = 3.0  # a place farther from most of the others shows another thing
+table_line_px = 1.0  # one this near the line through the others always counts
 table_ragged_max_m = 0.002  # half of the places are nearer to it, or it is no edge
 ring_px = [2, 6]  # of 640. So far outside its outline there has to be the table, not a bin
 # In a bin the ring has a share of this black and this white, 0 to 255, from the floor
@@ -349,7 +354,7 @@ cell_beside_m = 0.0019  # a cell counts as hidden when its middle or a point thi
 even_light = { sky = 1.4, power = 0.2 }  # --condition even: the light comes from all sides
 litter_thick_m = 0.001  # the dark thing of --fault corner, which lies half of that above the table
 cross_m = 0.012  # from the middle to the ends of the cross that --save draws into an empty bin
-thing_bright = [0.9, 0.5]  # of what lies in a bin: as white as the bin, and grey
+thing_bright = [0.9, 0.5]  # of what lies in a bin: a little brighter than the bin, and grey
 
 [compare_marks.phone]  # the second and the third camera. Their places are in [bin_views]
 # The front one looks at a point farther out than there. Otherwise a knock moves the sheet,

@@ -129,15 +129,17 @@ def draw_places(figure, folder, x, top):
 
 
 def worst_of(rows):
-    """The largest error in every picture that shows the box and an empty bin."""
-    seen = [row for row in rows if row["box_mm"]]
-    return [max(map(float, (r["box_mm"], *r["bins_mm"].split()))) for r in seen]
+    """The largest error in every picture that the robot uses."""
+    used = [row for row in rows if row["box_mm"] and not row["reason"]]
+    return [max(map(float, (r["box_mm"], *r["bins_mm"].split()))) for r in used]
 
 
 def lost(rows, figure):
-    """How many pictures showed no box, those with an unread mark before the others. Or
-    else in how many of all empty bins the floor was seen, if some are missing."""
-    unread = [bool(row["unread"]) for row in rows if not row["box_mm"]]
+    """With how many pictures the robot stops, those with an unread mark before the
+    others. Or else in how many of all empty bins the floor was seen, if some are
+    missing."""
+    stops = [row for row in rows if row["reason"] or not row["box_mm"]]
+    unread = [bool(row["unread"]) for row in stops]
     counts = {"unread": unread.count(True), "stopped": unread.count(False)}
     told = [figure[name].format(n, len(rows)) for name, n in counts.items() if n]
     found, empty = (sum(int(r[name]) for r in rows) for name in ("found", "empty_bins"))

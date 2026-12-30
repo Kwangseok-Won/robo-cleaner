@@ -3,7 +3,6 @@
 import csv
 import os
 import sys
-from itertools import groupby
 
 import cv2
 import numpy as np
@@ -240,6 +239,15 @@ def test_a_sheet_that_does_not_fit_into_the_picture_is_refused(marks, camera):
         marks.Study("sheet", camera)
 
 
+@pytest.mark.parametrize("camera", ["now", "s8_here"])
+def test_the_edge_of_the_picture_is_that_of_this_camera(marks, camera):
+    """It looks straight down on a point 120 mm ahead. The sheet ends at 490 mm."""
+    study = marks.Study("sheet_only", camera, table="white")
+    (width, height), half = study.camera["size_px"], study.camera["fovy_deg"] / 2
+    meter = height / 2 / (0.650 * np.tan(np.deg2rad(half)))  # in pixels
+    assert study.border() == pytest.approx(width / 2 - 0.370 * meter, abs=1)
+
+
 def test_the_folded_arm_hides_floors_from_above_the_shoulder_only(marks, monkeypatch):
     """No picture, only lines of sight. A low camera far in front meets the walls."""
     monkeypatch.setitem(marks.SETUP, "hidden_ahead_m", [0.0388, 0.12, 0.6])
@@ -253,6 +261,15 @@ def test_the_folded_arm_hides_floors_from_above_the_shoulder_only(marks, monkeyp
     assert arm > 0 and wall == 0
     assert hidden[0.12, 0.65] == (0, 0)  # the present place
     assert hidden[0.6, 0.3][1] == 4
+
+
+def test_a_cell_is_hidden_when_a_part_of_it_is(marks, monkeypatch):
+    """The arm covers the middle of no cell in this layout, but the side of one."""
+    monkeypatch.setitem(marks.SETUP, "hidden_ahead_m", [0.0388])
+    monkeypatch.setitem(marks.SETUP, "hidden_above_m", [0.65])
+    assert marks.hidden_cells([1017])[-1]["by_arm"] == 1
+    monkeypatch.setitem(marks.SETUP, "cell_beside_m", 0)
+    assert marks.hidden_cells([1017])[-1]["by_arm"] == 0
 
 
 def test_the_floors_are_counted_from_where_a_knock_moves_the_camera(marks, monkeypatch):
@@ -363,6 +380,24 @@ def test_the_first_picture_comes_through_the_same_lens(marks):
 
 
 @render
+@pytest.mark.parametrize("name", ["sheet", "once"])
+def test_every_later_picture_is_a_photo_as_well(marks, name, monkeypatch):
+    """Also when the sheet is gone by then."""
+    seen, read = [], marks.Look.read
+
+    def watched(look, image, tiers):
+        seen.append(image)
+        read(look, image, tiers)
+
+    monkeypatch.setattr(marks.Look, "read", watched)
+    for photo in (False, True):
+        study = marks.Study(name, trust=True, photo=photo)
+        marks.compare(study, SEED, "layout")
+    clean, soft = seen
+    np.testing.assert_array_equal(soft, marks.as_photo(clean))
+
+
+@render
 @pytest.mark.parametrize(
     ("condition", "found", "reason"),
     [
@@ -400,6 +435,36 @@ def test_the_lamps_of_the_study_are_those_of_the_rooms(marks):
         for part in ("pos", "dir"):
             told, wanted = (getattr(m.light(0), part) for m in (model, world.model))
             np.testing.assert_allclose(told, wanted, atol=1e-7)
+
+
+def test_even_light_comes_from_all_sides(marks):
+    """The lamp hardly shines, and everything around the table does all the more."""
+    model = marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
+    lamp, head, own = model.light(0), model.vis.headlight, marks.SETUP["even_light"]
+    before = [np.array(v) for v in (lamp.diffuse, head.diffuse, head.ambient, lamp.pos)]
+    marks.move_light(model, marks.ROOMS["even"])
+    after = lamp.diffuse, head.diffuse, head.ambient, lamp.pos
+    assert own["power"] < 0.5 and own["sky"] > 1
+    shares = own["power"], own["sky"], own["sky"], 1
+    for told, was, share in zip(after, before, shares, strict=True):
+        assert was.any()
+        np.testing.assert_allclose(told, share * was, atol=1e-6)
+
+
+@render
+def test_the_released_program_gets_photos_as_well(marks, monkeypatch):
+    """Otherwise the present marks would have an advantage in the comparison."""
+    seen = []
+
+    def sense(image, *_):
+        seen.append(image)
+        raise ValueError("enough")
+
+    monkeypatch.setattr(marks.bins, "sense", sense)
+    for photo in (False, True):
+        marks.compare(marks.Study("now", photo=photo), SEED, "camera")
+    sharp, photo = seen
+    np.testing.assert_array_equal(photo, marks.as_photo(sharp))
 
 
 @render
@@ -613,9 +678,16 @@ def test_a_box_without_a_colour_fills_a_bin_without_a_pattern(marks, brightness,
 def test_the_colour_of_the_table_does_not_matter(marks, table):
     """The real table is as white as the bins."""
     for name in (("now", "now"), ("sheet", "now"), ("sheet_only", "s8_here")):
-        row = marks.compare(marks.Study(*name, table=table), SEED, "camera")
+        study = marks.Study(*name, table=table)
+        row = marks.compare(study, SEED, "camera")
         assert (row["reason"], row["found"]) == ("", 3), name
         assert max(errors(row)) < 1.5, name
+    # The picture has that table: nothing lies there, and the light is a little warm.
+    view, bare = study.look.views[0], [[0.10, -0.24, marks.pick.DESK]]
+    ((u, v),) = np.rint(marks.blocks.in_picture(view.pose, bare)).astype(int)
+    seen = view.image[v, u].astype(float)
+    wanted = np.array(marks.TABLES[table])
+    np.testing.assert_allclose(seen / seen.max(), wanted / wanted.max(), atol=0.1)
 
 
 @render
@@ -774,6 +846,30 @@ def test_only_a_second_camera_notices_a_sheet_beside_its_place(marks):
 
 
 @render
+@pytest.mark.parametrize("beside", [0.024, 0.030, 0.038])
+@pytest.mark.parametrize(
+    ("way", "phones", "level"),
+    [
+        ("moved", 3, 5),
+        ("nearer", 1, 1),  # with three bins, one of them would stand on the sheet
+    ],
+)
+def test_a_sheet_far_from_its_place_is_noticed_as_well(
+    marks, monkeypatch, beside, way, phones, level
+):
+    """The camera may seem to be 30 mm from where it was hung, and a knock can hide 10
+    mm more. The edges of the table have to be found that far away. Here nobody asks
+    where the camera seems to be."""
+    monkeypatch.setitem(marks.SETUP, "camera_off_max_m", 1.0)
+    fault, more = (way, beside), {"phones": phones, "level": level, "table": "white"}
+    study = marks.Study("sheet_only", "s8_here", fault, **more)
+    row = marks.compare(study, SEED, "camera")
+    assert row["reason"].startswith("Reference in a wrong place or size: table edge ")
+    told = float(row["reason"].partition("table edge ")[2].partition(" mm off")[0])
+    assert told == pytest.approx(1000 * beside, abs=2)
+
+
+@render
 @pytest.mark.parametrize("thing", ["box", "flat", "pen", "thin", "slab"])
 def test_three_phones_overlook_nothing_that_lies_in_a_bin(marks, thing):
     """A white pen along the wall is hard to see from one side, and a white slab is
@@ -891,8 +987,7 @@ def test_no_picture_takes_the_place_of_another(marks, monkeypatch, tmp_path):
     counts = dict.fromkeys(("empty_bins", "found", "wrong"), 0)
 
     def compare(study, seed, condition, error, save, told):
-        saved.append(save.name)
-        assert save.exists()
+        saved.append(save().name)
         fault = " ".join(study.fault_words())
         return {**study.names, "fault": fault, "seed": seed, **empty, **counts}
 
@@ -932,7 +1027,7 @@ def test_no_picture_takes_the_place_of_another(marks, monkeypatch, tmp_path):
 
 def test_the_name_of_a_table_tells_what_was_changed(marks, monkeypatch, tmp_path):
     """Every set of episodes has a file of its own, and none takes that of another."""
-    monkeypatch.setattr(marks.eval30, "fill", lambda stream, rows: [])
+    monkeypatch.setattr(marks.eval30, "fill", lambda stream, rows: stream.write("8"))
     monkeypatch.setattr(marks.eval30, "report", lambda rows: None)
     words = ["compare_marks.py", "episodes", "--seeds", "8", "9", "--out", tmp_path]
     for more in (
@@ -1027,6 +1122,76 @@ def test_one_sheet_is_enough_for_an_episode(marks, monkeypatch):
         assert 0 < min(np.linalg.norm(np.subtract(true, place), axis=1)) < 0.001
 
 
+@pytest.mark.parametrize("what", ["pictures", "things", "episodes"])
+@pytest.mark.parametrize("before", [0, 2])
+def test_a_run_that_breaks_off_at_once_leaves_no_empty_file(
+    marks, monkeypatch, tmp_path, what, before
+):
+    """It would look like a result. The rows before a later break stay."""
+    words = "marks camera table level thing seed bin outcome elapsed_s reason box_mm"
+    row = dict.fromkeys(words.split(), "") | {"bins_mm": "", "phones": 1, "bright": 1}
+    row |= {"as_empty": 0, "bins": 0, "not_found": 0}
+    rows = [row] * before
+
+    def fail(*_):
+        if rows:
+            return rows.pop()
+        raise RuntimeError("no renderer")
+
+    for name in ("compare", "look_inside", "episode"):
+        monkeypatch.setattr(marks, name, fail)
+    words = ["compare_marks.py", what, "--marks", "sheet_only", "--camera", "s8_here"]
+    words += ["--out", str(tmp_path)]
+    words += ["--save", str(tmp_path)] if what != "episodes" else []
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(RuntimeError, match="no renderer"):
+        marks.main()
+    tables = [path.read_text(encoding="utf-8") for path in tmp_path.iterdir()]
+    assert [len(text.splitlines()) for text in tables] == [1 + before] * (before > 0)
+
+
+def test_a_line_names_the_files_that_began_the_run(marks, monkeypatch, tmp_path):
+    """Somebody may change one of them while it goes on for an hour."""
+    asked = []
+    monkeypatch.setattr(marks, "versions", lambda: asked.append("asked") or {})
+    monkeypatch.setattr(marks, "hidden_cells", lambda seeds: asked.append("rows") or [])
+    words = ["compare_marks.py", "hidden", "--out", str(tmp_path)]
+    monkeypatch.setattr(sys, "argv", words)
+    marks.main()
+    assert asked == ["asked", "rows"]
+
+
+def test_a_phone_that_sees_more_than_the_first_camera_is_refused(marks, monkeypatch):
+    """Its picture gets the lens of that one, so its edges would be lost."""
+    first = marks.CAMERAS["s8_here"]["fovy_deg"]
+    front = marks.PHONES["front"] | {"fovy_deg": first + 1}
+    with marks.lens(marks.CAMERAS["s8_here"]):
+        image = np.zeros((marks.blocks.HEIGHT, marks.blocks.WIDTH, 3), np.uint8)
+        with pytest.raises(ValueError, match="sees more than the first"):
+            marks.shapes.same_lens(image, marks.matrix(front))
+    marks.Study("sheet_only", "s8_here", phones=2)  # the present one has the same lens
+    monkeypatch.setitem(marks.PHONES, "front", front)
+    marks.Study("sheet_only", "s8_here")  # nobody uses it here
+    with pytest.raises(ValueError, match="A phone sees more than the first camera"):
+        marks.Study("sheet_only", "s8_here", phones=3)
+
+
+@render
+def test_nothing_has_to_be_made_for_the_bins(marks):
+    """The plates beside them only held the rim marks. Without them the box may slide
+    along there, and everything is found as before."""
+    study = marks.Study("bare", "s8_here", table="white", phones=3, photo=True)
+    row = marks.compare(study, SEED, "camera")
+    assert (row["reason"], row["found"], row["wrong"]) == ("", 3, 0)
+    assert max(errors(row)) < 2
+    other = marks.Study("sheet_only", "s8_here", table="white", phones=3, photo=True)
+    marks.compare(other, SEED, "camera")
+    for number in marks.bins.BIN_IDS:
+        gone, there = (one.model.geom(f"tab_{number}") for one in (study, other))
+        assert gone.rgba[3] == gone.contype[0] == gone.conaffinity[0] == 0
+        assert there.rgba[3] == there.contype[0] == 1
+
+
 @render
 @pytest.mark.parametrize("level", [1, 5])
 def test_one_sheet_and_three_phones_are_enough_from_the_first_to_the_last_level(
@@ -1112,8 +1277,10 @@ def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
     ((code, _),) = {(row["code"], row["files"]) for row in (*hidden, *rows)}
     assert "+" not in code  # nothing was changed after that commit
     for name, table in tables.items():
-        for _, own in groupby(table, lambda row: [row.get(key) for key in keys]):
-            lines = list(own)
+        groups = {}
+        for row in table:
+            groups.setdefault(tuple(row.get(key) for key in keys), []).append(row)
+        for lines in groups.values():
             seeds = [int(line["seed"]) for line in lines]
             rooms = "side_window", "back_window", "even"
             few = lines[0].get("fault") or "thing" in lines[0]
@@ -1130,10 +1297,12 @@ def test_the_stored_tables_say_what_the_document_promises():
     pictures = [*tables["pictures"], *tables["told"], *tables["faults"]]
     three = [row for row in pictures if row["phones"] == "3"]
     assert {row["level"] for row in three} == set("12345") and len(three) > 400
-    assert not any(int(row["wrong"]) for row in three)
-    assert not any(int(row["wrong"]) for row in pictures if not row["fault"])
-    for row in three:
-        if row["fault"] and not row["reason"]:
+    for row in pictures:
+        if row["reason"]:
+            continue  # the robot stops, so nothing follows from what else it tells
+        if row["phones"] == "3" or not row["fault"]:
+            assert row["wrong"] == "0"
+        if row["phones"] == "3" and row["fault"]:
             assert max(map(float, (row["box_mm"], *row["bins_mm"].split()))) < 2.5
     things = [row for row in tables["things"] if row["phones"] == "3"]
     assert len(things) == 100 and not any(int(row["as_empty"]) for row in things)

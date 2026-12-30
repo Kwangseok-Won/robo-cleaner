@@ -60,6 +60,20 @@ def test_an_unread_mark_and_a_lost_box_are_counted_apart(tmp_path):
         assert after.count(line) == before.count(line) + 1
 
 
+def test_a_picture_that_stops_the_robot_has_no_error_to_show():
+    """Its places are in the table all the same, but the robot goes to none of them."""
+    marks = import_module("draw_marks")
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    row = {"box_mm": "1.5", "bins_mm": "2 0.5", "found": "2", "empty_bins": "2"}
+    row |= {"reason": "", "unread": ""}
+    far = row | {"box_mm": "40", "reason": "Reference in a wrong place"}
+    torn = far | {"reason": "Reference not read: [1]", "unread": "1"}
+    rows = [row, far, torn, row | {"box_mm": "", "bins_mm": ""}]
+    assert marks.worst_of(rows) == [2]
+    told = marks.lost(rows, words["cameras"])
+    assert told == ["1/4장 못 읽음", "2/4장 읽고도 멈춤"]
+
+
 def test_the_cameras_tell_of_bins_that_nobody_saw_and_of_large_errors():
     marks, name = import_module("draw_marks"), "pictures.csv"
     words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
