@@ -59,8 +59,29 @@ def remove(frame, event, detail):
 
 sys.addaudithook(watch)
 """
+# The same, for another program that writes to the place of the page just before the
+# script opens a file.
+LATE = """import os
+import sys
+from pathlib import Path
+
+
+def watch(event, details):
+    if event == "open" and str(details[0]).endswith(os.environ["WHEN"]):
+        if place := os.environ.pop("LATE", ""):
+            Path(place).write_text("notes of the user")
+
+
+sys.addaudithook(watch)
+"""
+# And for a disk that is nearly full.
+FULL = """import resource
+
+resource.setrlimit(resource.RLIMIT_FSIZE, (100_000, resource.RLIM_INFINITY))
+"""
+# In GitHub Actions, CI is set. There a missing backend makes the test fail.
 needs_camera = pytest.mark.skipif(
-    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    sys.platform == "linux" and not any(map(os.getenv, ("MUJOCO_GL", "DISPLAY", "CI"))),
     reason="Requires a MuJoCo rendering backend",
 )
 
@@ -102,16 +123,25 @@ def draw(tmp_path, needs):
     return partial(start, "run", "--offline", "--quiet", SCRIPT)
 
 
-def test_an_episode_without_poses_is_told(draw, tmp_path):
-    """A robot that finds every bin full does not move, so it leaves no poses."""
-    done = draw()
+@needs_camera
+def test_an_episode_without_poses_is_told(draw, tmp_path, monkeypatch):
+    """A robot that finds every bin full does not move, so it leaves no poses. That is
+    no error of the runner."""
+    monkeypatch.chdir(tmp_path)
+    told = [draw()]
+    result = run.main(212, record=True, condition="layout")
+    assert (result["outcome"], result["reason"]) == ("stop", "No empty bin")
+    folder = tmp_path / run.RUNS / result["episode_id"]
+    left = {path.name for path in folder.iterdir()}
+    assert "summary.json" in left and not {"frames.jsonl", "recording.json"} & left
+    told += [draw(), draw(folder)]
+    for done in told:
+        assert (done.returncode, done.stdout) == (2, "")
+        assert "no poses in " in done.stderr
+        assert "Record a run with --record\n" in done.stderr
+    done = draw(folder.with_name(folder.name[:8]))  # as the log page calls it
     assert (done.returncode, done.stdout) == (2, "")
-    assert "no poses in results" in done.stderr and "--record" in done.stderr
-    stopped = tmp_path / "results/runs/stopped"
-    stopped.mkdir(parents=True)
-    done = draw(stopped)
-    assert (done.returncode, done.stdout) == (2, "")
-    assert "stopped. Record a run with --record" in done.stderr
+    assert f"there is no folder {folder}"[:-28] in done.stderr
 
 
 @pytest.fixture
@@ -159,10 +189,20 @@ def read_result(folder):
 def test_the_page_takes_the_place_of_no_other_file(draw, small, record, tmp_path):
     """Nobody can make the poses and photographs again, neither those of this episode
     nor those of another one. Another name for them is just as dangerous."""
-    (tmp_path / "mine.html").write_text("<!doctype html><title>Viser</title>")
+    page = "<!doctype html><title>Viser</title>"
+    (mark,) = re.findall(r"^MADE = '(.*)'$", CODE, re.MULTILINE)
+    mine = {  # some of them tell of a page that this script has made
+        "mine.html": page,
+        "body.html": f"{page}<p></title>{mark}",
+        "notes.txt": f"A page starts with <!doctype html> and has </title>{mark}",
+        "script.py": CODE,
+        "empty.html": "",
+    }
+    for name, text in mine.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
     os.link(small / "model.mjb", tmp_path / "other.html")
     names = [*small.iterdir(), *record("another").iterdir()]
-    names += [tmp_path / "mine.html", tmp_path / "other.html"]
+    names += [tmp_path / name for name in (*mine, "other.html")]
     before = {path: path.read_bytes() for path in names}
     for out in (*names, tmp_path):
         done = draw(small, "--out", out)
@@ -174,6 +214,52 @@ def test_the_page_takes_the_place_of_no_other_file(draw, small, record, tmp_path
     page = (tmp_path / "new/a.html").read_text(encoding="utf-8")
     assert "<title>1 failure: Lost grip</title>" in page
     assert sorted(tmp_path.glob("new/*")) == [tmp_path / "new/a.html"]
+
+
+@pytest.mark.parametrize(
+    ("older", "when"), [(False, "model.mjb"), (True, "model.mjb"), (False, "page.html")]
+)
+def test_a_file_that_comes_while_the_page_is_drawn_stays(
+    draw, small, tmp_path, monkeypatch, older, when
+):
+    """Also where an older page was, and in the last moment. Drawing takes seconds."""
+    place = tmp_path / "new/page.html"
+    if older:
+        assert draw(small, "--out", place).returncode == 0
+    place.parent.mkdir(exist_ok=True)
+    (tmp_path / "sitecustomize.py").write_text(LATE, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("LATE", str(place))
+    monkeypatch.setenv("WHEN", when)
+    done = draw(small, "--out", place)
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "page.html cannot be written: " in done.stderr
+    assert "Traceback" not in done.stderr
+    assert place.read_text(encoding="utf-8") == "notes of the user"
+    assert list(place.parent.iterdir()) == [place]
+
+
+def test_a_page_that_cannot_be_written_is_told(draw, small, tmp_path, monkeypatch):
+    """The page before it stays whole, and nothing is left of the new one."""
+    (tmp_path / "plain").write_text("a file", encoding="utf-8")
+    done = draw(small, "--out", "plain/page.html")
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "page.html cannot be written: " in done.stderr
+    assert "Traceback" not in done.stderr
+    if sys.platform == "win32":
+        return  # nothing limits the size of a file there
+    assert draw(small, "--out", "page.html").returncode == 0
+    before = {path: path.read_bytes() for path in tmp_path.glob("*") if path.is_file()}
+    (tmp_path / "sitecustomize.py").write_text(FULL, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    for name in ("page.html", "another.html"):
+        done = draw(small, "--out", name)
+        assert (done.returncode, done.stdout) == (1, "")
+        assert f"{name} cannot be written: " in done.stderr
+        assert "Traceback" not in done.stderr
+    (tmp_path / "sitecustomize.py").unlink()
+    after = {path: path.read_bytes() for path in tmp_path.glob("*") if path.is_file()}
+    assert after == before
 
 
 def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
@@ -283,6 +369,19 @@ def test_a_recording_that_broke_off_is_told(draw, small):
     assert "small cannot be drawn: " in done.stderr and "Traceback" not in done.stderr
 
 
+def test_a_part_that_goes_away_is_told(draw, small, tmp_path, monkeypatch):
+    """Somebody tidies up while the script begins to read."""
+    hook = GONE.replace("if NAMES == opened.keys():", "if len(opened) == 1:")
+    part = 'opened["frames.jsonl"].with_name("recording.json")'
+    hook = hook.replace("opened.values()", f"[{part}]")
+    (tmp_path / "sitecustomize.py").write_text(hook, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    done = draw(small)
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "small cannot be drawn: " in done.stderr and "Traceback" not in done.stderr
+    assert (small / "frames.jsonl").exists() and not (small / "episode.html").exists()
+
+
 def test_a_part_is_read_once(draw, small, tmp_path, monkeypatch):
     """What was checked is drawn, even when another program takes it away just then."""
     (tmp_path / "sitecustomize.py").write_text(GONE, encoding="utf-8")
@@ -294,23 +393,38 @@ def test_a_part_is_read_once(draw, small, tmp_path, monkeypatch):
 
 
 def test_the_newest_whole_episode_is_drawn(draw, small, record):
-    """One that still runs has not left everything yet. Who asks for it is told so."""
-    lost = {"older": None, "empty": "frames.jsonl"}
+    """One that still runs has not left everything yet. Who asks for it is told so, and
+    nobody takes an older episode for the newest run."""
+
+    def came(folder, seconds):
+        for path in folder.iterdir():
+            os.utime(path, (seconds, seconds))
+
+    lost = {"older": None, "small": None, "empty": "frames.jsonl"}
     lost |= {"unfinished": "summary.json", "from before": "recording.json"}
-    for age, (name, part) in enumerate(reversed(lost.items())):
-        folder = record(name)
-        os.utime(folder / "frames.jsonl", (1000 - age, 1000 - age))
+    for age, (name, part) in enumerate(lost.items()):
+        folder = small if name == "small" else record(name)
         if part == "frames.jsonl":
             os.truncate(folder / part, 0)
         elif part:
             (folder / part).unlink()
-    os.utime(small / "frames.jsonl", (1000 - age + 0.5, 1000 - age + 0.5))
-    done = draw()
-    assert done.stdout.startswith("results/runs/small/episode.html ("), done.stderr
-    for name, part in list(lost.items())[1:]:
+        came(folder, 1000 + age)
+    for _ in range(2):  # the page is younger than every run, but its episode is not
+        done = draw()
+        assert done.stdout.startswith("results/runs/small/episode.html ("), done.stderr
+        assert done.stderr.endswith(" is newer, but it has no recording.json\n")
+        assert "from before" in done.stderr
+    for name, part in list(lost.items())[2:]:
         done = draw(small.with_name(name))
         why = "no poses in" if part == "frames.jsonl" else f"has no {part}"
         assert (done.returncode, why in done.stderr) == (2, True), done.stderr
+    came(small, 2000)
+    assert draw().stderr == ""  # now it is the newest run
+    for name in ("older", "small"):
+        shutil.rmtree(small.with_name(name))
+    done = draw()
+    assert (done.returncode, done.stdout) == (2, "")
+    assert "from before has no recording.json, so it cannot be drawn" in done.stderr
 
 
 def places(name):
@@ -468,7 +582,12 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     # A thick marker would hide its picture if that were as high as its middle.
     line = write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
     model.geom("marker_1").size[2] = 0.001
-    (folder / "frames.jsonl").unlink()
+    for name in ("recording.json", "model.mjb"):
+        (folder / name).unlink()
+        with pytest.raises(FileExistsError):  # it writes over nothing
+            save_frames(folder, model, frames, line)
+    for name in ("model.mjb", "frames.jsonl"):
+        (folder / name).unlink()
     save_frames(folder, model, frames, line)
     done = draw(folder, "--contacts", "--out", "contacts.html")
     assert done.stdout.startswith("contacts.html ("), done.stderr

@@ -104,7 +104,7 @@ uv run scripts/draw_episode.py
 ```
 
 1. 첫 줄은 에피소드를 실행하면서 [모델과 자세를 저장합니다](integration.md#시드로-한-에피소드-실행하기). `--record`를 빼거나 집기 전에 멈추면 자세가 남지 않습니다.
-2. 둘째 줄은 자세를 저장한 에피소드 가운데 가장 최근의 것을 `results/runs/<ID>/episode.html`로 만듭니다. 다른 에피소드는 뒤에 그 폴더를 적습니다. 처음 한 번은 필요한 패키지를 받습니다.
+2. 둘째 줄은 자세를 저장한 에피소드 가운데 가장 최근의 것을 `results/runs/<ID>/episode.html`로 만듭니다. 더 나중에 돌린 에피소드에 자세가 없으면 그렇다고 알립니다. 다른 에피소드는 뒤에 그 폴더를 적습니다. 처음 한 번은 필요한 패키지를 받습니다.
 3. 파일을 열고 시간 막대를 끌거나 왼쪽 칸에 시각을 적습니다. 끌면 돌아가고 휠로 확대합니다. 팔 위에 단계가 나오고, 실패한 에피소드의 마지막 자세에는 까닭이 함께 나옵니다.
 
 위의 그림은 팔 관절의 영점이 표준편차 1.5°로 틀린 시드 201입니다(`--error zero 1.5`). 내려오던 턱 하나가 상자의 윗면에 걸려 상자를 옆으로 6mm, 아래로 4mm 밀었습니다. 집기를 시작할 때 상자가 처음 자리에서 5mm 넘게 밀려 있어 멈췄습니다. 실행 로그에는 까닭과 시각만 있고, 턱이 어디에 걸렸는지는 여기서 보입니다.
@@ -121,8 +121,8 @@ uv run scripts/draw_episode.py
 - 3D 화면은 [viser](https://viser.studio/main/) 1.1.1과 [mjviser](https://pypi.org/project/mjviser/) 0.0.17이 그립니다. mjviser는 상자의 면에 붙은 그림을 그리지 않아 마커를 따로 얹었습니다.
 - 이 스크립트만 `--locked` 없이 돌립니다. viser에는 `websockets` 17 미만이 필요해서 [잠금 파일](../uv.lock)의 17.4와 함께 설치되지 않습니다. uv가 스크립트의 첫머리에 적힌 버전으로 환경을 따로 만듭니다. mjviser는 Python 3.14까지만 지원한다고 적혀 있지만 3.15에서도 돌아가는 것을 테스트로 확인합니다.
 - 저장한 그대로가 아니면 파일을 만들지 않고 까닭을 알립니다. 자세가 하나라도 빠지면 실패한 까닭이 다른 순간의 자세에 붙기 때문입니다. `--record`는 모델, 자세와 결과 요약의 SHA-256을 에피소드 ID와 함께 `recording.json`에 남깁니다. 파일이 바뀌었거나 다른 에피소드의 것이 섞이면 여기서 걸립니다. 폴더의 이름과 요약의 ID도 그 ID와 같아야 합니다. 이 파일이 없는 12월 30일까지의 기록은 같은 시드로 다시 저장합니다.
-- 만들 자리에 파일이 이미 있으면 이 스크립트가 만든 페이지일 때만 바꿉니다. `--out`에 사진이나 자세를 적어도, 다른 에피소드의 것이어도 그대로 둡니다.
-- [테스트 20건](../tests/integration/test_draw_episode.py)이 실패한 에피소드를 실제로 돌려 만든 파일을 브라우저로 엽니다. 처음과 마지막 자세에서 마커 여섯 개와 집게 턱이 기록에서 계산한 자리에 있는지, 단계와 까닭이 나오는지, 밖의 주소나 서버에 붙으려 하지 않는지 봅니다.
+- 만들 자리에 파일이 이미 있으면 이 스크립트가 만든 페이지일 때만 바꿉니다. `--out`에 사진이나 자세를 적어도, 다른 에피소드의 것이어도, 그리는 동안 다른 프로그램이 그 자리에 저장한 것이어도 그대로 둡니다.
+- [테스트 25건](../tests/integration/test_draw_episode.py)이 실패한 에피소드를 실제로 돌려 만든 파일을 브라우저로 엽니다. 처음과 마지막 자세에서 마커 여섯 개와 집게 턱이 기록에서 계산한 자리에 있는지, 단계와 까닭이 나오는지, 밖의 주소나 서버에 붙으려 하지 않는지 봅니다.
 - 그래픽 카드가 없는 컴퓨터에서는 `Software WebGL rendering detected`라고 알리고 천천히 그립니다. 그래픽 카드가 있는 컴퓨터와 실제 휴대폰에서는 열어 보지 않았습니다.
 
 ## 브라우저에서 자세 대조하기
@@ -391,7 +391,7 @@ claude --mcp-config web/compare/mcp.json
 | [Zenoh](https://github.com/eclipse-zenoh/zenoh#language-support) 1.10 | 여러 컴퓨터의 프로그램끼리 자료를 주고받기. ROS 2의 통신(DDS)을 대신할 수도 있습니다 | 넣지 않았습니다. [2-2단계](roadmap.md#2-2단계-웹에서-제어하기)의 첫 화면은 브라우저와 MuJoCo가 한 PC에 있고, 브라우저는 Zenoh에 바로 붙지 못합니다. [까닭을 아래에 적었습니다](#zenoh를-지금-쓰지-않는-까닭). | ROS 2 작업 노드를 두 컴퓨터로 나누고 그 사이가 Wi-Fi일 때입니다. [ROS 색인](https://index.ros.org/p/rmw_zenoh_cpp/)에 Lyrical용 `rmw_zenoh_cpp` 0.10이 있습니다. 같은 Wi-Fi에서 DDS와 함께 재고 고릅니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 아래를 확인했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh는 12월 31일에 봤습니다.
 
 #### Zenoh를 지금 쓰지 않는 까닭
 

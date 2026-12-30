@@ -24,10 +24,12 @@ import argparse
 import hashlib
 import html
 import json
+import os
+import re
+import sys
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import mujoco as mj
 import numpy as np
@@ -37,8 +39,10 @@ from mjviser import ViserMujocoScene
 RUNS = Path("results/runs")
 # What a page is made of. The last one tells whether the others belong together.
 PARTS = "frames.jsonl", "model.mjb", "summary.json", "recording.json"
-# By this a page of this script is known. Only such a one may be replaced.
+# By this a page of this script is known. Only such a one may be replaced. It stands
+# behind the title. A file that has it anywhere else only tells of a page.
 MADE = '<meta name="generator" content="draw_episode.py">'
+OWN = re.compile(rf"<!doctype html>((?!</title>).)*</title>{MADE}".encode(), re.DOTALL)
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -85,6 +89,30 @@ def missing(folder):
         part = folder / name
         if not part.is_file() or not part.stat().st_size:
             return name
+
+
+def begun(run):
+    """When its first file came. The page of an old episode may be a new one."""
+    return min((path.stat().st_mtime for path in run.iterdir()), default=0.0)
+
+
+def newest():
+    """The newest episode that can be drawn, and why it is not the newest run.
+
+    A run that still goes on, or that broke off, has not left everything. One that
+    stops before the grasp leaves no poses.
+    """
+    runs = [path for path in RUNS.glob("*") if path.is_dir()]
+    runs.sort(key=begun, reverse=True)
+    lost = [missing(run) for run in runs]
+    if None in lost:
+        whole = lost.index(None)
+        words = f"{runs[0]} is newer, but it has no {lost[0]}" if whole else ""
+        return runs[whole], words
+    for run, part in zip(runs, lost, strict=True):
+        if part != PARTS[0]:
+            return None, f"{run} has no {part}, so it cannot be drawn. Record it again"
+    return None, f"no poses in {RUNS}. Record a run with --record"
 
 
 def read(folder):
@@ -151,21 +179,59 @@ def draw(folder, contacts=False):
     return page.replace("<title>Viser</title>", title + MADE)
 
 
+def in_the_way(out):
+    """Why the page must not go there, or nothing.
+
+    Nobody can make the photographs and poses of an episode again, of this or of another
+    one. A link to them or another name does not help.
+    """
+    if not out.exists():
+        return ""
+    if out.is_file():
+        with out.open("rb") as stream:
+            if OWN.match(stream.read(100_000)):
+                return ""
+    return f"{out} is there, and it is no page of this script. It stays"
+
+
+def save(page, out):
+    """Write the page, unless another file has come there while it was drawn.
+
+    If the disk is full, a page that is there stays whole. So does the end of a link.
+    """
+    out.parent.mkdir(parents=True, exist_ok=True)
+    new = not os.path.lexists(out)
+    ready = out if new else out.with_name(f"{out.name}.{os.getpid()}.part")
+    stream = ready.open("x", encoding="utf-8", newline="\n")
+    try:
+        with stream:
+            stream.write(page)
+        if not new:
+            if words := in_the_way(out):
+                raise FileExistsError(words)
+            ready.replace(out)
+    except BaseException:
+        ready.unlink()
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "folder",
         type=Path,
         nargs="?",
-        help="results/runs/ID of an episode. Without it, the newest one with --record",
+        help="results/runs/ID of an episode. Without it, the newest one that has poses",
     )
     parser.add_argument(
         "--contacts", action="store_true", help="show where things touch each other"
     )
     parser.add_argument("--out", type=Path, help="the page, episode.html in the folder")
     args = parser.parse_args()
-    if args.folder:
-        folder, lost = args.folder, missing(args.folder)
+    if folder := args.folder:
+        if not folder.is_dir():
+            parser.error(f"there is no folder {folder}")
+        lost = missing(folder)
         if lost == PARTS[0]:
             # A robot that stops before it moves leaves no poses.
             parser.error(f"no poses in {folder}. Record a run with --record")
@@ -174,28 +240,23 @@ def main():
                 f"{folder} has no {lost}, so it cannot be drawn. Record it again"
             )
     else:
-        # A run that still goes on, or that broke off, has not left everything.
-        runs = [path.parent for path in RUNS.glob(f"*/{PARTS[0]}")]
-        runs = [run for run in runs if not missing(run)]
-        if not runs:
-            parser.error(f"no poses in {RUNS}. Record a run with --record")
-        folder = max(runs, key=lambda run: (run / PARTS[0]).stat().st_mtime)
+        folder, words = newest()
+        if not folder:
+            parser.error(words)
+        if words:
+            print(words, file=sys.stderr)
     out = args.out or folder / "episode.html"
-    # Nobody can make the photographs and poses of an episode again, of this or of
-    # another one. A link to them or another name does not help.
-    if out.exists() and not (out.is_file() and MADE.encode() in out.read_bytes()):
-        parser.error(f"{out} is there, and it is no page of this script. It stays")
     try:
+        if words := in_the_way(out):
+            parser.error(words)
         with redirect_stdout(StringIO()):  # viser tells the address of its server
             page = draw(folder, args.contacts)
-    except (KeyError, TypeError, ValueError, mj.FatalError) as broken:
+    except (KeyError, OSError, TypeError, ValueError, mj.FatalError) as broken:
         parser.exit(1, f"{folder} cannot be drawn: {broken}\n")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    # If the disk is full, a page that is there stays whole. So does the end of a link.
-    with TemporaryDirectory(dir=out.parent) as place:
-        ready = Path(place) / out.name
-        ready.write_text(page, encoding="utf-8")
-        ready.replace(out)
+    try:
+        save(page, out)
+    except OSError as fault:
+        parser.exit(1, f"{out} cannot be written: {fault}\n")
     print(f"{out.as_posix()} ({len(page) / 1e6:.1f} MB)")
 
 
