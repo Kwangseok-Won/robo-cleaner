@@ -21,6 +21,7 @@ Usage (from the repository root):
 """
 
 import argparse
+import hashlib
 import html
 import json
 from contextlib import redirect_stdout
@@ -33,8 +34,8 @@ import viser
 from mjviser import ViserMujocoScene
 
 RUNS = Path("results/runs")
-# What a page is made of. The last one only tells which episode it was.
-PARTS = "frames.jsonl", "model.mjb", "summary.json", "episode.json"
+# What a page is made of. The last one tells whether the others belong together.
+PARTS = "frames.jsonl", "model.mjb", "summary.json", "recording.json"
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -83,42 +84,25 @@ def missing(folder):
             return name
 
 
-def turns(model):
-    """Which numbers of a pose are the quaternions of bodies that can turn freely."""
-    free = model.jnt_type == mj.mjtJoint.mjJNT_FREE  # three numbers for the place first
-    ball = model.jnt_type == mj.mjtJoint.mjJNT_BALL
-    return (model.jnt_qposadr + 3 * free)[free | ball][:, None] + np.arange(4)
-
-
 def read(folder):
-    """The model of an episode, its result and its poses. Nothing of them may be lost.
+    """The model of an episode, its result and its poses, just as they were recorded.
 
-    A page that ends too early would show the reason of a failure beside another pose.
-    So would files of two episodes: many of them take equally long.
+    A lost pose would put the reason of a failure beside another moment, and so would
+    the files of another episode. Many of them take equally long, so they look alike.
     """
-    model = mj.MjModel.from_binary_path(str(folder / "model.mjb"))
     result, record = (
         json.loads((folder / name).read_text(encoding="utf-8")) for name in PARTS[2:]
     )
     if result["episode_id"] != record["episode_id"]:
-        raise ValueError(f"{PARTS[2]} belongs to {result['episode_id']}")
-    lines = (folder / "frames.jsonl").read_text(encoding="utf-8").splitlines()
-    frames, step = [json.loads(line) for line in lines], model.opt.timestep
-    turning = turns(model)
-    for number, frame in enumerate(frames):
-        pose = np.array(frame["qpos"], float)
-        # A comparison with NaN is false. So these ask for what has to be true.
-        if not abs(frame["t"] - number * step) <= step / 2:
-            raise ValueError(f"the pose at {number * step:.3f} s is missing")
-        fits = pose.shape == (model.nq,) and np.isfinite(pose).all()
-        if not fits or (abs(np.linalg.norm(pose[turning], axis=1) - 1) > 1e-6).any():
-            raise ValueError(f"the pose at {frame['t']} s does not fit the model")
-    if not np.array_equal(frames[0]["qpos"], model.key("standby").qpos):
-        raise ValueError("the poses do not begin where the model does")
-    if not abs(frames[-1]["t"] - result["elapsed_s"]) <= step / 2:
-        end = f"{frames[-1]['t']} s, and not at {result['elapsed_s']} s"
-        raise ValueError(f"the poses end at {end}")
-    return model, result, frames
+        raise ValueError(f"{PARTS[2]} is of episode {result['episode_id']}")
+    for name in PARTS[:2]:
+        with (folder / name).open("rb") as part:
+            now = hashlib.file_digest(part, "sha256").hexdigest()
+        if now != record["sha256"][name]:
+            raise ValueError(f"{name} is not what was recorded")
+    lines = (folder / PARTS[0]).read_text(encoding="utf-8").splitlines()
+    model = mj.MjModel.from_binary_path(str(folder / PARTS[1]))
+    return model, result, list(map(json.loads, lines))
 
 
 def draw(folder, contacts=False):
@@ -179,7 +163,9 @@ def main():
             # A robot that stops before it moves leaves no poses.
             parser.error(f"no poses in {folder}. Record a run with --record")
         if lost:
-            parser.error(f"{folder} has no {lost}, so it cannot be drawn")
+            parser.error(
+                f"{folder} has no {lost}, so it cannot be drawn. Record it again"
+            )
     else:
         # A run that still goes on, or that broke off, has not left everything.
         runs = [path.parent for path in RUNS.glob(f"*/{PARTS[0]}")]

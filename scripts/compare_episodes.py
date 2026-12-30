@@ -39,12 +39,29 @@ def snapshot(stage, model, data):
     }
 
 
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def save_frames(directory, model, frames):
-    """Save the very model used to step these poses, including its marker textures."""
-    mj.mj_saveModel(model, str(directory / "model.mjb"))
-    with (directory / "frames.jsonl").open("x", encoding="utf-8", newline="\n") as f:
+    """Save the very model used to step these poses, including its marker textures.
+
+    Many episodes take equally long, so their files look alike. recording.json comes
+    last and tells what belongs to this episode.
+    """
+    parts = directory / "model.mjb", directory / "frames.jsonl"
+    mj.mj_saveModel(model, str(parts[0]))
+    with parts[1].open("x", encoding="utf-8", newline="\n") as f:
         for frame in frames:
             f.write(json.dumps(frame, allow_nan=False, separators=(",", ":")) + "\n")
+    record = {
+        "episode_id": directory.name,
+        "sha256": {part.name: checksum(part) for part in parts},
+    }
+    (directory / "recording.json").write_text(
+        json.dumps(record) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def results():
@@ -135,15 +152,13 @@ def generate(root=OUTPUT):
     with TemporaryDirectory(dir=root) as tmp:
         binary = Path(tmp) / "model.mjb"
         mj.mj_saveModel(model, str(binary))
-        with binary.open("rb") as stream:
-            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
         manifest = Path(tmp) / "compare.json"
         manifest.write_text(
             json.dumps(
                 {
                     "version": mj.__version__,
                     "nq": model.nq,
-                    "model_sha256": checksum,
+                    "model_sha256": checksum(binary),
                     "episodes": pair,
                 },
                 allow_nan=False,

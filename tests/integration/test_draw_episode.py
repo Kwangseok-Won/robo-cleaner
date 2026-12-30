@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 from compression import zstd
+from functools import partial
 
 import cv2
 import mujoco as mj
@@ -48,11 +49,12 @@ def test_the_script_has_the_mujoco_that_records():
 @pytest.fixture
 def draw(tmp_path, needs):
     """Run the script in tmp_path. It loads nothing from the internet here."""
-    uv = shutil.which("uv")
+    if not (uv := shutil.which("uv")):
+        needs("uv")
 
-    def start(*options):
+    def start(*command):
         return subprocess.run(
-            [uv, "run", "--offline", "--quiet", SCRIPT, *options],
+            [uv, *command],
             cwd=tmp_path,
             check=False,
             capture_output=True,
@@ -60,9 +62,13 @@ def draw(tmp_path, needs):
             timeout=120,
         )
 
-    if not uv or start("--help").returncode:
-        needs("uv run scripts/draw_episode.py --help, once with the internet")
-    return start
+    # This reads only the versions at the top of the script. What is wrong below them
+    # must make a test fail, and must not look like a package that is not there.
+    ready = start("sync", "--offline", "--quiet", "--script", SCRIPT)
+    if re.search(r"(?i)offline mode|network (was|\S+ is) disabled", ready.stderr):
+        needs("uv sync --script scripts/draw_episode.py, once with the internet")
+    assert ready.returncode == 0, ready.stderr
+    return partial(start, "run", "--offline", "--quiet", SCRIPT)
 
 
 def test_an_episode_without_poses_is_told(draw, tmp_path):
@@ -77,38 +83,36 @@ def test_an_episode_without_poses_is_told(draw, tmp_path):
     assert "stopped. Record a run with --record" in done.stderr
 
 
-def save_model(folder, start=0):
-    """A ball that can move freely, with another one in it that can only turn."""
-    model = mj.MjModel.from_xml_string(
-        f"""<mujoco><option timestep="0.005"/><worldbody>
-              <body><freejoint/><geom size=".02"/>
-                <body><joint type="ball"/><geom size=".01"/></body>
-              </body>
-            </worldbody><keyframe>
-              <key name="standby" qpos="{start} 0 0 1 0 0 0 1 0 0 0"/>
-            </keyframe></mujoco>"""
-    )
-    mj.mj_saveModel(model, str(folder / "model.mjb"))
+@pytest.fixture
+def record(tmp_path, monkeypatch):
+    """Record an episode without a robot, so it is drawn quickly: a ball rises."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    from compare_episodes import save_frames
+
+    def save(name, seed=1):
+        folder = tmp_path / "results/runs" / name
+        folder.mkdir(parents=True)
+        model = mj.MjModel.from_xml_string(
+            f"<mujoco><worldbody><body><freejoint/><geom size='.0{seed}'/></body>"
+            "</worldbody></mujoco>"
+        )
+        heights = [i / 1000 for i in range(9)]
+        poses = [
+            {"t": i / 200, "stage": "lift", "qpos": [0, seed, z, 1, 0, 0, 0]}
+            for i, z in enumerate(heights)
+        ]
+        save_frames(folder, model, poses)
+        result = {"episode_id": name, "seed": seed, "elapsed_s": poses[-1]["t"]}
+        write_result(folder, result | {"outcome": "failure", "reason": "Lost grip"})
+        (folder / "top.png").write_bytes(b"a photograph")
+        return folder
+
+    return save
 
 
 @pytest.fixture
-def small(tmp_path):
-    """An episode without a robot, so it is drawn quickly: a ball rises for 40 ms."""
-    folder = tmp_path / "results/runs/small"
-    folder.mkdir(parents=True)
-    save_model(folder)
-    turned = [1, 0, 0, 0] * 2
-    poses = [
-        {"t": i / 200, "stage": "lift", "qpos": [0, 0, i / 1000, *turned]}
-        for i in range(9)
-    ]
-    write_poses(folder, map(json.dumps, poses))
-    result = {"episode_id": "a", "seed": 1, "elapsed_s": 0.04}
-    result |= {"outcome": "failure", "reason": "Lost grip"}
-    write_result(folder, result)
-    (folder / "episode.json").write_text('{"episode_id": "a"}', encoding="utf-8")
-    (folder / "top.png").write_bytes(b"a photograph")
-    return folder
+def small(record):
+    return record("small")
 
 
 def write_result(folder, result):
@@ -119,120 +123,81 @@ def read_result(folder):
     return json.loads((folder / "summary.json").read_text(encoding="utf-8"))
 
 
-def write_poses(folder, lines):
-    text = "".join(f"{line}\n" for line in lines)
-    (folder / "frames.jsonl").write_text(text, encoding="utf-8")
-
-
 def test_the_page_never_takes_the_place_of_the_episode(draw, small, tmp_path):
-    """Nobody can make the poses again. A link to them is just as dangerous."""
+    """Nobody can make the poses again. Another name for them is just as dangerous."""
     before = {path: path.read_bytes() for path in small.iterdir()}
-    (tmp_path / "link.html").symlink_to(small / "frames.jsonl")
     os.link(small / "model.mjb", tmp_path / "other.html")
-    for out in (*before, "link.html", "other.html"):
+    for out in (*before, "other.html"):
         done = draw(small, "--out", out)
         assert (done.returncode, done.stdout) == (2, ""), out
         assert "would take the place of a part of the episode" in done.stderr
     assert {path: path.read_bytes() for path in small.iterdir()} == before
-    (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
     for _ in range(2):  # a page may take the place of an older one
         assert draw(small).returncode == 0
     page = (small / "episode.html").read_text(encoding="utf-8")
     assert "<title>1 failure: Lost grip</title>" in page
 
 
-THIRD = "[0, 0, 0.002, 1, 0, 0, 0, 1, 0, 0, 0]"  # the pose at 0.01 s
-DAMAGE = {  # what happened to the poses, and what the script says
-    "the last one is lost": (
-        lambda lines: lines[:-1],
-        "the poses end at 0.035 s, and not at 0.04 s",
-    ),
-    "one in the middle is lost": (
-        lambda lines: lines[:3] + lines[4:],
-        "the pose at 0.015 s is missing",
-    ),
-    "one has too few numbers": (  # NumPy would give them to every joint
-        lambda lines: [line.replace(THIRD, "[0]") for line in lines],
-        "the pose at 0.01 s does not fit the model",
-    ),
-    "one has too many": (
-        lambda lines: [line.replace(THIRD, f"{THIRD[:-1]}, 0]") for line in lines],
-        "the pose at 0.01 s does not fit the model",
-    ),
-    "one is no number": (
-        lambda lines: [line.replace("0.002", "NaN") for line in lines],
-        "the pose at 0.01 s does not fit the model",
-    ),
-    "a time is no number": (  # every comparison with it is false
-        lambda lines: [line.replace('"t": 0.01,', '"t": NaN,') for line in lines],
-        "the pose at 0.010 s is missing",
-    ),
-    "a free body has no direction": (
-        lambda lines: [
-            line.replace(THIRD, "[0, 0, 0.002, 0, 0, 0, 0, 1, 0, 0, 0]")
-            for line in lines
-        ],
-        "the pose at 0.01 s does not fit the model",
-    ),
-    "a ball joint has no direction": (
-        lambda lines: [
-            line.replace(THIRD, "[0, 0, 0.002, 1, 0, 0, 0, 0, 0, 0, 0]")
-            for line in lines
-        ],
-        "the pose at 0.01 s does not fit the model",
-    ),
-    "a line broke off": (
-        lambda lines: [*lines[:-1], lines[-1][:20]],
-        "cannot be drawn",
-    ),
-}
+def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
+    try:
+        (tmp_path / "link.html").symlink_to(small / "frames.jsonl")
+    except OSError as refused:  # Windows allows it only to a developer
+        if getattr(refused, "winerror", None) != 1314:
+            raise
+        pytest.skip("Requires the right to make symbolic links")
+    before = (small / "frames.jsonl").read_bytes()
+    done = draw(small, "--out", "link.html")
+    assert (done.returncode, done.stdout) == (2, "")
+    assert "would take the place of a part of the episode" in done.stderr
+    assert (small / "frames.jsonl").read_bytes() == before
+    (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
+    assert draw(small).returncode == 0
 
 
-@pytest.mark.parametrize("name", DAMAGE)
-def test_a_damaged_episode_is_not_drawn(draw, small, name):
-    """It would show the reason of the failure beside a pose of another moment."""
-    damage, why = DAMAGE[name]
-    lines = (small / "frames.jsonl").read_text(encoding="utf-8").splitlines()
-    damaged = damage(list(lines))
-    assert damaged != lines
-    write_poses(small, damaged)
+@pytest.mark.parametrize(
+    ("names", "why"),
+    [
+        (["summary.json"], "summary.json is of episode other"),
+        (["model.mjb"], "model.mjb is not what was recorded"),
+        (["frames.jsonl"], "frames.jsonl is not what was recorded"),
+        (["frames.jsonl", "model.mjb"], "frames.jsonl is not what was recorded"),
+        (["frames.jsonl", "model.mjb", "recording.json"], "is of episode small"),
+    ],
+)
+def test_files_of_two_episodes_are_not_drawn_together(draw, small, record, names, why):
+    """The other one takes equally long, and its model has as many joints."""
+    other = record("other", seed=2)
+    for name in names:
+        shutil.copy(other / name, small / name)
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
     assert "small cannot be drawn: " in done.stderr and why in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
-def of_another_result(folder):
-    write_result(folder, read_result(folder) | {"episode_id": "b", "seed": 2})
-
-
-def of_another_model(folder):
-    save_model(folder, start=0.001)
-
-
-def of_no_end(folder):
-    write_result(folder, read_result(folder) | {"elapsed_s": float("nan")})
-
-
 @pytest.mark.parametrize(
-    ("mix_up", "why"),
+    "damage",
     [
-        (of_another_result, "summary.json belongs to b"),
-        (of_another_model, "the poses do not begin where the model does"),
-        (of_no_end, "the poses end at 0.04 s, and not at nan s"),
+        lambda text: text[: text[:-1].rindex("\n") + 1],  # the last pose is lost
+        lambda text: text.replace("0.002", "true"),  # it would count as 1 m
+        lambda text: text[:-20],  # the last line broke off
     ],
 )
-def test_files_of_two_episodes_are_not_drawn_together(draw, small, mix_up, why):
-    """Many episodes take equally long, so the number of poses does not tell it."""
-    mix_up(small)
+def test_a_damaged_episode_is_not_drawn(draw, small, damage):
+    """It would show the reason of the failure beside a pose of another moment."""
+    path = small / "frames.jsonl"
+    whole = path.read_text(encoding="utf-8")
+    path.write_text(damage(whole), encoding="utf-8", newline="\n")
+    assert path.read_text(encoding="utf-8") != whole
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
-    assert why in done.stderr and "Traceback" not in done.stderr
+    assert "frames.jsonl is not what was recorded" in done.stderr
+    assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
-def test_a_model_that_broke_off_is_told(draw, small):
-    whole = (small / "model.mjb").read_bytes()
-    (small / "model.mjb").write_bytes(whole[: len(whole) // 2])
+def test_a_result_that_broke_off_is_told(draw, small):
+    path = small / "summary.json"
+    path.write_text(path.read_text(encoding="utf-8")[:-9], encoding="utf-8")
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
     assert "small cannot be drawn: " in done.stderr and "Traceback" not in done.stderr
@@ -240,20 +205,23 @@ def test_a_model_that_broke_off_is_told(draw, small):
 
 def test_the_newest_whole_episode_is_drawn(draw, small):
     """One that still runs has not left everything yet. Who asks for it is told so."""
-    names = ("older", "empty", "unfinished")
-    older, empty, unfinished = folders = [small.with_name(name) for name in names]
-    for folder in folders:
+    lost = {"older": None, "empty": "frames.jsonl"}
+    lost |= {"unfinished": "summary.json", "from before": "recording.json"}
+    for age, (name, part) in enumerate(reversed(lost.items())):
+        folder = small.with_name(name)
         shutil.copytree(small, folder)
-    write_poses(empty, [])
-    (unfinished / "summary.json").unlink()
-    for age, folder in enumerate((unfinished, empty, small, older)):
         os.utime(folder / "frames.jsonl", (1000 - age, 1000 - age))
+        if part == "frames.jsonl":
+            os.truncate(folder / part, 0)
+        elif part:
+            (folder / part).unlink()
+    os.utime(small / "frames.jsonl", (1000 - age + 0.5, 1000 - age + 0.5))
     done = draw()
     assert done.stdout.startswith("results/runs/small/episode.html ("), done.stderr
-    done = draw(empty)
-    assert done.returncode == 2 and "no poses in" in done.stderr
-    done = draw(unfinished)
-    assert done.returncode == 2 and "has no summary.json" in done.stderr
+    for name, part in list(lost.items())[1:]:
+        done = draw(small.with_name(name))
+        why = "no poses in" if part == "frames.jsonl" else f"has no {part}"
+        assert (done.returncode, why in done.stderr) == (2, True), done.stderr
 
 
 def places(name):
@@ -340,6 +308,7 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import find_blocks as blocks
     import pick_place as pick
+    from compare_episodes import save_frames
     from pick_poc import JAWS
 
     monkeypatch.chdir(tmp_path)
@@ -406,21 +375,26 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     # A thick marker would hide its picture if that were as high as its middle.
     write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
     model.geom("marker_1").size[2] = 0.001
-    mj.mj_saveModel(model, str(folder / "model.mjb"))
+    (folder / "frames.jsonl").unlink()
+    save_frames(folder, model, frames)
     done = draw(folder, "--contacts", "--out", "contacts.html")
     assert done.stdout.startswith("contacts.html ("), done.stderr
     dotted = Shown(page, tmp_path / "contacts.html")
     assert page.title() == "201 failure: a</title>&amp;"
-    now = dotted.at(seconds)
-    assert 1 in blocks.find_small_markers(now, pick.TAGS["apriltag"], range(1, 9))
-    changed = np.abs(now - picture.astype(int))
     touched = [
         contact.pos.copy()
         for contact in data.contact
         if {model.body(model.geom_bodyid[geom]).name for geom in contact.geom} & JAWS
     ]
     assert touched
-    for x, y in project(np.array(touched), *shown.size).round().astype(int):
-        assert changed[y - 3 : y + 4, x - 3 : x + 4].max() > 40
+    dots = project(np.array(touched), *shown.size).round().astype(int)
+    for _ in range(30):  # a slow computer draws them some pictures later
+        now = dotted.at(seconds)
+        changed = np.abs(now - picture.astype(int))
+        seen = [changed[y - 3 : y + 4, x - 3 : x + 4].max() > 40 for x, y in dots]
+        if all(seen):
+            break
+    assert all(seen)
+    assert 1 in blocks.find_small_markers(now, pick.TAGS["apriltag"], range(1, 9))
     asked = shown.asked + dotted.asked
     assert all(re.match(r"(file|data|blob):", address) for address in asked)
