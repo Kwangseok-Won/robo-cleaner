@@ -6,6 +6,7 @@ import json
 import subprocess
 import time
 from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 
 import rclpy
@@ -222,11 +223,12 @@ class Session:
     def call(self, request, lose_reply):
         """Send a request once. A timeout goes back at once, with or without a callback.
 
-        The callback can come after the timeout, during a later call. Another episode
-        has other bytes, but a resend has the same. The service handles the requests of
-        its one client in the order sent, so with a callback for every send the last one
-        is for this send. With fewer, the missing one is late or its request was lost.
-        The receipt then says None for what the server did with this send.
+        The callback can come after the timeout, during a later call. The content of the
+        request tells the episodes apart, but a resend has the same content. The service
+        handles the requests of its one client in the order sent, so with a callback for
+        every send the last one is for this send. With fewer, the missing one is late or
+        its request was lost. The receipt then says None for what the server did with
+        this send.
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
@@ -269,9 +271,9 @@ class Session:
             # A callback during this call can be for this send or for an earlier one.
             unknown = len(handled()) > before
             accepted = published = cached = None if unknown else False
-            message = ""
         if response != "timeout":
-            if future.result().success != accepted or response != message:
+            answer = future.result().success, response
+            if not own or answer != (accepted, message):
                 raise RuntimeError("Service response mismatch")
             self.wait(
                 lambda: self.received()[key] >= publications,
@@ -300,6 +302,20 @@ class Session:
             "accepted": future.result().success,
             "result": result,
         }
+
+    def save_published(self):
+        """Wait until the logger has every result that the server published so far.
+
+        A timeout goes back without this. The server takes nothing more from its queue
+        until the next episode. A request that is still there could use up the time, and
+        publish one more result.
+        """
+        self.executor.remove_node(self.nodes[1])
+        self.wait(
+            lambda: self.published() <= self.received(),
+            DECISION["finish_response_timeout_s"],
+            "No result at the ROS logger",
+        )
 
     def run(self, case):
         """The worker waits on the pipe while the task retries a frozen request."""
@@ -341,12 +357,10 @@ class Session:
                     print(json.dumps(reply), file=worker.stdin, flush=True)
                 if worker.wait() or not calls:
                     raise RuntimeError(f"MuJoCo trial did not complete: {case}")
-        finally:
-            # A timeout goes back before the logger has what the server published by
-            # then. Its row must stay when the trial ends with an error, too.
-            self.wait(
-                lambda: self.published() <= self.received(),
-                DECISION["finish_response_timeout_s"],
-                "No result at the ROS logger",
-            )
+        except Exception:
+            # A published result must stay here, too. But this error is the one to show.
+            with suppress(Exception):
+                self.save_published()
+            raise
+        self.save_published()
         return calls

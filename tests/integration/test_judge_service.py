@@ -50,21 +50,23 @@ class Ros:
 
 
 class Executor:
-    """The task node comes first, so an answer is there before the logger has a row."""
+    """The task goes before the judge, and the judge before the logger.
+
+    rclpy keeps no order. This one leaves the least time to the logger.
+    """
 
     def __init__(self, ros):
-        self.ros, self.nodes = ros, []
+        self.ros, self.nodes = ros, {}  # every node, and whether to spin it
 
     def add_node(self, node):
-        if node not in self.nodes:
-            self.nodes.append(node)
+        self.nodes[node] = True
 
     def remove_node(self, node):
-        self.nodes = [other for other in self.nodes if other is not node]
+        self.nodes[node] = False
 
     def spin_once(self, timeout_sec):
-        jobs = self.ros.jobs
-        ready = [job for node in self.nodes for job in jobs if job[0] is node]
+        jobs, spun = self.ros.jobs, [node for node, on in self.nodes.items() if on]
+        ready = [job for node in spun for job in jobs if job[0] is node]
         if not ready:
             self.ros.now += timeout_sec
             return
@@ -72,7 +74,7 @@ class Executor:
         ready[0][1]()
 
     def shutdown(self):
-        self.nodes = []
+        self.nodes.clear()
 
 
 class Client:
@@ -226,6 +228,16 @@ class Trial:
         pass
 
 
+def let_run(monkeypatch, episodes, status=0):
+    """Every run of the session gets one of these trials for the real process."""
+    trials = iter(episodes)
+
+    def popen(*args, **pipes):
+        return Trial(end_of_trial(next(trials)), status, *args, **pipes)
+
+    monkeypatch.setattr(import_module("judge_episode").subprocess, "Popen", popen)
+
+
 def told(receipt):
     """What the server did with this request. Then the results of the episode so far:
     how many the server published, how many the logger has, and how many are rows."""
@@ -247,6 +259,17 @@ def handle_one(ros, session):
 
     ros.services["/judge_episode"] = node, once
     session.executor.add_node(node)
+
+
+def slow_down(ros):
+    """The server needs longer for a request than the task waits."""
+    node, handle = ros.services["/judge_episode"]
+
+    def slow(*args):
+        ros.now += 1.1 * WAIT
+        return handle(*args)
+
+    ros.services["/judge_episode"] = node, slow
 
 
 @pytest.mark.parametrize("lose_reply", [False, True])
@@ -348,17 +371,35 @@ def test_a_request_that_the_server_takes_twice_is_an_error(ros, session):
         session.call(request, False)
 
 
-@pytest.mark.parametrize("before", [0, 1])
-def test_an_answer_that_this_server_did_not_give_is_an_error(ros, session, before):
-    """Also when it is the same as the answer of this server to the request before."""
-    request, (node, _) = finish(session, "a"), ros.services["/judge_episode"]
+def test_only_the_answer_to_a_published_result_can_be_lost(session):
+    request = finish(session, "a")
+    session.judge.physics.clear()
+    with pytest.raises(RuntimeError, match="Expected a published result"):
+        session.call(request, True)
+
+
+@pytest.mark.parametrize(
+    ("before", "too", "answer"),
+    [
+        (0, False, (False, "unknown_episode")),
+        (1, False, (False, "unknown_episode")),  # its answer to the request before
+        (0, False, (False, "")),  # an answer that nobody filled in
+        (0, True, (True, "unknown_episode")),  # its own answer is another
+    ],
+)
+def test_an_answer_that_this_server_did_not_give_is_an_error(
+    ros, session, before, too, answer
+):
+    request, (node, handle) = finish(session, "a"), ros.services["/judge_episode"]
     session.judge.physics.clear()
     for _ in range(before):
         receipt, _ = session.call(request, False)
         assert told(receipt) == ("unknown_episode", *NOTHING[1:])
 
     def other(request, reply):
-        return Message(success=False, message="unknown_episode")
+        if too:
+            handle(request, reply)
+        return Message(success=answer[0], message=answer[1])
 
     ros.services["/judge_episode"] = node, other
     with pytest.raises(RuntimeError):
@@ -374,21 +415,16 @@ def test_a_conflict_publishes_nothing_more(ros, session):
     assert told(receipt) == ("conflict", False, False, False, 1, 1, 1)
 
 
-def test_requests_left_in_the_queue_do_not_use_up_the_refusals(
-    ros, session, monkeypatch
-):
+def test_requests_left_in_the_queue_do_not_use_up_the_refusals(session, monkeypatch):
     """The server comes to both requests of the first episode only in the second."""
-    module, trials = import_module("judge_episode"), iter("ab")
-
-    def popen(*args, **pipes):
-        return Trial(end_of_trial(next(trials)), 0, *args, **pipes)
-
-    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    let_run(monkeypatch, "abc")
+    refused = "refused", False, False, False, 0, 0, 0
     assert [told(receipt) for receipt in session.run("silent")] == [NOTHING] * 2
     assert [told(receipt) for receipt in session.run("refused")] == [
-        ("refused", False, False, False, 0, 0, 0),
+        refused,
         ("processed", True, True, False, 1, 1, 1),
     ]
+    assert [told(receipt) for receipt in session.run("twice")] == [refused] * 2
 
 
 @pytest.mark.parametrize(("status", "others"), [(0, 0), (1, 0), (0, 2)])
@@ -406,15 +442,8 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
     for _ in range(others):
         somebody.publish(Message(data=json.dumps(other)))
     session.wait(lambda: len(session.deliveries) == others, WAIT, "Not delivered")
-    node, handle = ros.services["/judge_episode"]
-
-    def slow(*args):
-        ros.now += 1.1 * WAIT
-        return handle(*args)
-
-    ros.services["/judge_episode"] = node, slow
-    trial = partial(Trial, end_of_trial("a"), status)
-    monkeypatch.setattr(module.subprocess, "Popen", trial)
+    slow_down(ros)
+    let_run(monkeypatch, "a", status)
     if status:
         with pytest.raises(RuntimeError, match="did not complete"):
             session.run("success")
@@ -426,6 +455,33 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
         ]
     assert [r["episode_id"] for r in session.deliveries] == ["b"] * others + ["a"] * 2
     assert module.row_count("a") == 1
+
+
+def test_a_request_left_in_the_queue_does_not_delay_the_logger(
+    ros, session, monkeypatch
+):
+    """The slow server comes to the first request in the second wait.
+
+    When the trial ends, the resend is still in its queue. It would take all the time
+    that the logger has for the result of the first.
+    """
+    slow_down(ros)
+    let_run(monkeypatch, "a")
+    assert [told(receipt) for receipt in session.run("late")] == [
+        NOTHING,
+        ("timeout", None, None, None, 1, 0, 0),
+    ]
+    assert [r["episode_id"] for r in session.deliveries] == ["a"]
+    assert import_module("judge_episode").row_count("a") == 1
+
+
+def test_the_error_of_the_logger_is_the_one_that_shows(session, monkeypatch, tmp_path):
+    """The results file has another header. No wait for its row may hide that."""
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs/results.csv").write_text("episode_id,outcome\n")
+    let_run(monkeypatch, "a")
+    with pytest.raises(ValueError, match="header"):
+        session.run("success")
 
 
 def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):
