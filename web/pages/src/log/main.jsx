@@ -47,8 +47,8 @@ function useEvents(source) {
     let wanted = true;
     const show = (next) => { if (wanted) setState({ source, ...next }); };
     const load = async () => STORED[`../../../../docs/demo/${SOURCES[source][1]}.jsonl`](); // it may not be there
-    load().then(
-      (text) => show({ events: parse(text.trimEnd().split("\n")) }), () => show({ failed: true }));
+    // Every line ends with its own sign. Any other empty line does not belong there, so it is shown.
+    load().then((text) => show({ events: parse(text ? text.replace(/\n$/, "").split("\n") : []) }), () => show({ failed: true }));
     return () => { wanted = false; };
   }, [source]);
   return state.source === source ? state : {};
@@ -56,35 +56,39 @@ function useEvents(source) {
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
 // The first table of "멈추거나 실패하면" is about safety. What it says counts whatever else is told.
-const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때" }, FIRST = "멈추거나-실패하면";
-function Summary({ state: { events, lost, failed, error }, episodes, one }) {
+const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때", cut: "실행이-안-될-때" }, FIRST = "멈추거나-실패하면";
+// A line that cannot be read is shown, but it is no event. Nor is one that stands there a second time.
+function countOf(lines, events) {
+  const broken = lines.filter((line) => line.broken).length, again = lines.length - broken - events.length;
+  return `사건 ${events.length}건${broken ? `, 읽을 수 없는 줄 ${broken}개` : ""}${again ? `, 겹친 줄 ${again}개` : ""}`;
+}
+function Summary({ state: { source, events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
   if (lost) return <p role="status">개발 서버와 끊겼습니다. 다시 켜지면 이어집니다.</p>;
   if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({error}). 읽을 수 있게 되면 이어집니다.</p>;
   if (!events) return <p role="status">기록을 불러오는 중입니다.</p>;
+  if (!events.length && source !== "now") return <p role="status">기록이 비어 있습니다.</p>;
   if (!events.length) return <p role="status">아직 기록이 없습니다. 다른 터미널에서 <code>uv run --locked robo-cleaner</code>를 실행하면 여기에 나옵니다.</p>;
   if (!one) {
     const number = (one) => episodes.filter(({ state, word }) => state === one || (!state && word === one)).length, unsafe = episodes.filter((episode) => episode.unsafe).length;
-    return (
-      <p role="status">
-        에피소드 {episodes.length}개, 사건 {events.length}건.{" "}
-        {[["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["halt", "멈춤"], ["끝남", "끝남"], ["진행 중", "진행 중"]]
-          .filter(([state]) => number(state)).map(([state, name]) => `${name} ${number(state)}`).join(", ")}.{unsafe > 0 && ` 안전 위반 ${unsafe}.`}
-      </p>
-    );
+    const states = [["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["halt", "멈춤"], ["cut", "기록이 끊김"], ["끝남", "끝남"], ["진행 중", "진행 중"]]
+      .filter(([state]) => number(state)).map(([state, name]) => `${name} ${number(state)}`).join(", ");
+    return <p role="status">에피소드 {episodes.length}개, {countOf(events, episodes.flatMap(({ order }) => order))}.{states && ` ${states}.`}{unsafe > 0 && ` 안전 위반 ${unsafe}.`}</p>;
   }
-  return <p role="status">사건 {one.events.length}건, {one.order.at(-1).sim_time_s}초. <b data-state={one.unsafe ? "failure" : one.state}>{one.word}{one.unsafe && " · 안전 위반"}</b></p>;
+  return <p role="status">{countOf(one.events, one.order)}, {one.order.at(-1).sim_time_s}초. <b data-state={one.unsafe ? "failure" : one.state}>{one.word}{one.unsafe && " · 안전 위반"}</b></p>;
 }
 
 // The log is there to find where something went wrong, so this tells when, at which stage and why, and where to look.
 function Trouble({ one, onShow }) {
   const { event, stage, first, times, after, done, still } = troubleOf(one), { reason } = event, places = placesOf(reason);
-  const title = ["stop", "halt"].includes(one.state) ? "멈춘 곳" : "문제가 난 곳"; // to stop before the grasp is often right
+  const title = { stop: "멈춘 곳", halt: "멈춘 곳", cut: "기록이 끊긴 곳" }[one.state] ?? "문제가 난 곳"; // to stop before the grasp is often right
+  // The runbook and the code call a stage as the robot does.
+  const own = nameOf(stage) !== stage && <>(<code>{stage}</code>)</>;
   const when = times.map((ends) => `${ends.map((time) => time.toFixed(3)).join("–")}초`).join(" 또는 ") + (times[0]?.length > 1 ? " 사이" : "");
   return (
     <section className="trouble" aria-label={title}>
       <p>
-        <strong>{title}</strong> {when && `${when}, `}<b>{nameOf(stage)}</b> 단계{after === undefined ? "" : `를 시작하고 ${after.toFixed(3)}초 뒤`}입니다.{" "}
+        <strong>{title}</strong> {when && `${when}, `}<b>{nameOf(stage)}</b>{own} 단계{after === undefined ? "" : `를 시작하고 ${after.toFixed(3)}초 뒤`}입니다.{" "}
         {done ? `${nameOf(done)} 단계까지는 마쳤습니다.` : still ? "팔은 움직이기 전입니다." : "마친 단계는 기록에 없습니다."}
         {one.unsafe && " 안전 위반이 있었습니다."}
       </p>
@@ -112,8 +116,9 @@ function timesOf(events) {
   const clocks = new Map();
   let sum = 0;
   return events.map(({ episode_id, sim_time_s }) => {
-    sum += Math.max(0, sim_time_s - (clocks.get(episode_id) ?? 0)) * 1000;
-    clocks.set(episode_id, sim_time_s);
+    const before = clocks.get(episode_id) ?? 0;
+    sum += Math.max(0, sim_time_s - before) * 1000;
+    clocks.set(episode_id, Math.max(sim_time_s, before)); // an event may come late, and the clock does not go back
     return sum;
   });
 }
@@ -125,7 +130,7 @@ function Log() {
   const [sought, setSought] = useState(""), [found, setFound] = useState("");
   const find = useRef(null);
   const state = useEvents(source);
-  const episodes = useMemo(() => episodesOf(state.events ?? []), [state.events]);
+  const episodes = useMemo(() => episodesOf(state.events ?? [], source === "now"), [state.events]);
   // An address may have only the beginning of an ID. If more than one begins like that, it opens none.
   const begin = wanted ? episodes.filter(({ id }) => id.startsWith(wanted)) : [];
   const one = begin.find(({ id }) => id === wanted) ?? (begin.length === 1 ? begin[0] : undefined);
@@ -134,10 +139,11 @@ function Log() {
   const { count, shown } = replay, playing = shown < events.length, follow = source === "now" || count > 0;
   // A narrow screen gets other lines, but not while somebody reads: a phone that is turned keeps its lines.
   const narrow = useMemo(() => matchMedia("(max-width: 560px)").matches, [source, one?.id, raw, count]);
-  const lines = useMemo(() => linesOf(events.slice(0, shown), raw, narrow), [events, shown, raw, narrow]);
+  const names = useMemo(() => new Map(episodes.map(({ id, short }) => [id, short])), [episodes]);
+  const lines = useMemo(() => linesOf(events.slice(0, shown), raw, narrow, names), [events, shown, raw, narrow, names]);
   // An episode that was asked for stays in the address until the record is there without it. A run may still bring it.
   const named = one?.short ?? (state.events && source !== "now" ? "" : wanted), address = `#${source}${named && `/${encodeURIComponent(named)}`}`;
-  useEffect(() => { history.replaceState(null, "", address); }, [address]);
+  useEffect(() => { if (location.hash !== address) history.replaceState(null, "", address); }); // somebody may have typed another one
   const go = (next) => { setReplay(ALL); choose(next); };
   // The choice stays when another episode comes that begins like this one.
   useEffect(() => { if (one && one.id !== wanted) choose([source, one.id]); }, [one?.id, wanted]);
@@ -152,6 +158,8 @@ function Log() {
     const timer = setTimeout(() => setReplay({ ...replay, shown: times.findLastIndex((time) => time <= passed()) + 1 }), Math.min(times[shown] - passed(), LONGEST));
     return () => clearTimeout(timer);
   }, [replay, events]);
+  // Titles that are there already change when another ID comes that begins like theirs. Then all is written again.
+  const screen = [source, state.run, one?.id, one?.short ?? episodes.filter(({ twin }) => twin).length, raw, narrow, count].join();
   // What is asked before the terminal has loaded waits for it.
   const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = what; };
   // The line of an event. A replay may not have come to it, so it ends first.
@@ -159,7 +167,7 @@ function Log() {
     const { lines, words } = spotOf(events, event, raw, narrow);
     setReplay((now) => ({ ...now, shown: Infinity }));
     setSought(words);
-    setTimeout(() => seek(words, false, true, lines));
+    setTimeout(() => seek(words, false, true, lines, screen));
   };
   return (
     <>
@@ -197,9 +205,9 @@ function Log() {
         </p>
       )}
       <Suspense fallback={<p className="wait">터미널을 불러오는 중입니다.</p>}>
-        <Screen id={[source, state.run, one?.id, raw, narrow, count].join()} lines={lines} follow={follow} find={find} onFound={setFound} />
+        <Screen id={screen} lines={lines} follow={follow} find={find} onFound={setFound} />
       </Suspense>
-      <p className="spoken" role="status">{follow && lines.at(-1)?.replace(/\x1b\[\d+m/g, "")}</p>
+      <p className="spoken" role="status">{follow && linesOf(events.slice(0, shown).slice(-1), raw).at(-1)?.replace(/\x1b\[\d+m/g, "")}</p>
       <form className="tools" role="search" onSubmit={(event) => { event.preventDefault(); seek(sought); }}>
         <label htmlFor="sought">찾기</label>
         <input id="sought" type="search" value={sought} onChange={(event) => { setSought(event.target.value); seek(event.target.value, false, true); }} />

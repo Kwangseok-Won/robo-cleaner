@@ -50,7 +50,8 @@ stage       s   median   max lower   median   max  the limit   rad/s  rad/s2"""
 class Servos:
     """The servos of the compiled model, one entry per joint."""
 
-    names: list
+    names: list  # of the joints, in the order of the path
+    called: list  # the actuators whose names the planner does not know
     angles: np.ndarray  # where qpos keeps the angle of the joint
     speeds: np.ndarray  # where qvel and the torques keep it
     kp: np.ndarray  # N m for every rad between the target and the angle
@@ -79,14 +80,19 @@ class Servos:
         first, last = model.actuator_ctrlrange.T
         arm = bins.pick.arm_model()
         planned_first, planned_last = arm.actuator_ctrlrange.T
-        pairs = zip(turned(model), turned(arm), strict=True)
+        joint_names, planned_names = turned(model), turned(arm)
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
         # Remembering needs a state or a delay. A PD servo has none of them.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
         held = [part for part in range(model.nbody) if model.body_gravcomp[part]]
         return cls(
-            [model.actuator(i).name for i in range(model.nu)],
+            planned_names,
+            [
+                (name, own)
+                for i, name in enumerate(planned_names)
+                if (own := model.actuator(i).name) != arm.actuator(i).name
+            ],
             model.jnt_qposadr[joints],
             model.jnt_dofadr[joints],
             kp,
@@ -101,7 +107,12 @@ class Servos:
                     for root in model.jnt_bodyid[joints]
                 ]
             ),
-            crossed=np.array([own != meant for own, meant in pairs]),
+            crossed=np.array(
+                [
+                    own != meant
+                    for own, meant in zip(joint_names, planned_names, strict=True)
+                ]
+            ),
             geared=~turns | (model.actuator_gear[:, 0] != 1),
             cut=(model.jnt_actfrclimited[joints] != 0)
             & ((least > low) | (most < high)),
@@ -178,14 +189,18 @@ class Servos:
             f" {'yes' if self.gravity[i] else 'no':>14}"
             for i, name in enumerate(self.names)
         ]
-        return "\n".join([LAW_HEAD, *rows])
+        notes = [
+            f"The actuator of {name} has another name, {own}. Targets go by the order"
+            for name, own in self.called
+        ]
+        return "\n".join([LAW_HEAD, *rows, *notes])
 
 
 def turned(model):
-    """Every actuator with the joint it turns. The path has its angles in this order."""
+    """The joint of every actuator. The path has its angles in this order."""
     on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
     return [
-        (model.actuator(i).name, model.joint(joint).name if on_joint[i] else None)
+        model.joint(joint).name if on_joint[i] else None
         for i, joint in enumerate(model.actuator_trnid[:, 0])
     ]
 
@@ -252,7 +267,13 @@ def episode(seed, place):
     """One episode with the runner of v1.0, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
     goals = asked(layout)  # by the true positions. None of them means stop
-    servos = None
+    servos, step, judging = None, mj.mj_step, False
+
+    def watched_step(*args, **options):
+        """No step of the runner may escape the watching below."""
+        if not judging:
+            raise bins.MotionError("The arm moved while the judge did not watch")
+        step(*args, **options)
 
     def arrange(model):
         nonlocal servos
@@ -262,11 +283,21 @@ def episode(seed, place):
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
         """The judge of v1.0. It gets everything as before."""
+        nonlocal judging
         before = driven = None
-        drive_stage = bin_motion.drive_stage
+        drive_stage, clock = bin_motion.drive_stage, data.time
 
         def state():
             return data.qpos[servos.angles], data.qvel[servos.speeds]
+
+        def compared(torques):
+            """The clock knows every step of the physics, whoever makes it."""
+            nonlocal clock
+            steps = round((data.time - clock) / model.opt.timestep)
+            clock = data.time
+            if steps != torques:
+                text = f"physics steps: {steps}, compared torques: {torques}"
+                raise bins.MotionError(text)
 
         def begin(moves):
             result.tries.append(dict(planned(moves, data.ctrl.copy())))
@@ -282,6 +313,7 @@ def episode(seed, place):
             nonlocal before, driven
             before = state()
             for step in drive_stage(*stage, **options):
+                compared(1)
                 driven = servos.torque(data.ctrl.copy(), *before)
                 result.law_error = max(result.law_error, servos.error(driven, data))
                 yield step
@@ -302,8 +334,9 @@ def episode(seed, place):
 
         result.bin = target
         begin(moves)
+        judging = True
         with patch.object(bin_motion, "drive_stage", drive):
-            return judge(
+            judged = judge(
                 model,
                 data,
                 moves,
@@ -312,9 +345,19 @@ def episode(seed, place):
                 *task,
                 **options | {"observe": watch, "replan": look_again},
             )
+        judging = False
+        compared(0)
+        for name, stage in result.tries[-1].items():
+            steps = round(stage.seconds / model.opt.timestep)
+            if stage.steps != steps:
+                raise bins.MotionError(f"{stage.steps} of {steps} steps seen at {name}")
+        return judged
 
     try:
-        with patch.object(bins, "trial", partial(trial, bins.trial)):
+        with (
+            patch.object(mj, "mj_step", watched_step),
+            patch.object(bins, "trial", partial(trial, bins.trial)),
+        ):
             *_, judged = bins.run(tower=True, occupied=layout.occupied, arrange=arrange)
     except bins.StartError as stop:
         if goals or str(stop) != "No empty bin":
@@ -370,14 +413,16 @@ def report(placed):
 def check(seeds):
     """The law, one episode for every seed and the sums. The value is the exit code."""
     model = bins.build("apriltag", bins.BIN_IDS, True, False)
-    print(
-        f"A new target every {pick_poc.PERIOD:g} s,"
-        f" a new torque every {model.opt.timestep:g} s"
-    )
+    # The path is cut into targets with one of them, and the steps with the other.
+    periods = sorted({pick_poc.PERIOD, bin_motion.PERIOD})
+    period = " and ".join(f"{seconds:g} s" for seconds in periods)
+    print(f"A new target every {period}, a new torque every {model.opt.timestep:g} s")
     servos = Servos.of(model)
     shown = servos.table()
     print(shown, end="\n\n")
     faults, results, place = set(servos.faults()), [], fingertip()
+    if len(periods) > 1:
+        faults.add(f"the runner has two periods, {period}")
     for seed in seeds:
         try:
             result = episode(seed, place)
@@ -437,15 +482,16 @@ def main():
     if not 0 <= first <= last:
         parser.error("--seeds needs two numbers, the smaller one first")
 
-    period = pick_poc.PERIOD
-    if args.every_step:
-        period = bins.build("apriltag", bins.BIN_IDS, True, False).opt.timestep
+    seeds = range(first, last + 1)
+    if not args.every_step:
+        return check(seeds)
+    period = bins.build("apriltag", bins.BIN_IDS, True, False).opt.timestep
     # Both modules keep the period. The next user of them gets the one of v1.0 again.
     with (
         patch.object(pick_poc, "PERIOD", period),
         patch.object(bin_motion, "PERIOD", period),
     ):
-        return check(range(first, last + 1))
+        return check(seeds)
 
 
 if __name__ == "__main__":
