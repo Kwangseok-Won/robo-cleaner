@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.29 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.32 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -43,7 +43,7 @@
 | [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [브라우저 테스트](../web/compare/tests/), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생하고, 웹에서는 상자 높이와 턱 접촉 수를 [시간 그래프](../web/compare/chart.js)로도 표시 |
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
 | [평가 화면](web_pages.md#평가-화면) | [화면](../web/pages/src/eval/), [배치 기록](../scripts/record_layouts.py), [브라우저 테스트](../web/pages/tests/eval.spec.mjs) | 있음. 저장한 30회 평가 40개를 배치마다 보고 그때의 설정 파일을 읽음. 새로 실행하거나 판정하지 않음 |
-| [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
+| [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py), [ROS 2 없이 하는 테스트](../tests/integration/test_judge_service.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 한 상자와 한 수납장을 마커로 찾아 운반 |
 | 4일차 [Scene v0](scene.md) | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml) | 있음. 로봇은 없음 |
@@ -58,7 +58,7 @@
 | 단위 테스트 U | `tests/unit/` | [일부 있음](tests.md#단위-테스트). [공통 로거 테스트](../tests/unit/test_logger.py)는 코드보다 먼저 에이전트가 작성 |
 | 이전 판정 테스트 호환 | [tests/legacy/judge.py](../tests/legacy/judge.py) | [기존 단위 테스트](../tests/unit/test_judge.py) 전용. 실행 패키지와 현재 판정 흐름에서 제외 |
 | 전이 테스트 S | `tests/fsm/` | 비어 있음. QA가 코드보다 먼저 씀 |
-| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인 |
+| 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인.<br />[Scene 검사](../tests/integration/test_check_scene.py), [조명 비교](../tests/integration/test_compare_lights.py), [카메라 확인](../tests/integration/test_check_camera.py) 도구가 잘못된 결과를 통과시키지 않는지도 봄 |
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | [7일 운영과 고장 찾기](ops_report.md) | [watch_pictures.py](../scripts/watch_pictures.py), [draw_ops.py](../scripts/draw_ops.py), [16일차 결과](demo/day16/) | 있음. 에피소드마다 남은 사진에서 흐려진 칸을 찾고, 결과와 함께 그림으로 그림. 제어와 판정에는 쓰지 않음 |
 | 파일 검사 | [검사 설정](../.pre-commit-config.yaml), [check_files.py](../scripts/check_files.py), [테스트](../tests/test_check_files.py) | 있음. 모든 PR에서 파일의 이름, JSON, 충돌 표시, 줄 끝의 공백과 개인 키를 봄 |
@@ -94,7 +94,7 @@
 
 ## 처음 볼 때 읽는 순서
 
-코드부터 읽지 않고 바깥에서 안으로 들어갑니다(10일차 교안 29쪽).
+코드부터 읽지 않고 바깥에서 안으로 들어갑니다(10일차 교안 29쪽). 목표가 어떻게 바뀌어 왔는지는 [개발 이력](history.md)에 있습니다.
 
 1. [README](../README.md)에서 [수납장에 넣기](pick_place.md), [빈 수납장 선택](multi_bin.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md), [맨 위 상자만 옮기기](top_box.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
 2. 이 문서에서 인식, 이동, 판정 같은 모듈이 어느 층과 폴더에 있는지 봅니다.
