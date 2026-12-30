@@ -237,7 +237,7 @@ uv run --locked --with mutmut==3.10.0 mutmut show <이름>
 | [소개 Scene](../web/pages/src/intro/) | 57 | 43 | 57 | 없음 |
 | [평가 화면](../web/pages/src/eval/) | 75 | 72곳 가운데 46 | 75 | 없음 |
 | [설정 비교](../web/pages/src/compare/) | 162 | 57곳 가운데 41 | 162 | 없음 |
-| [실행 로그](../web/pages/src/log/) | 258 | 71곳 가운데 51 | 258 | 없음 |
+| [실행 로그](../web/pages/src/log/) | 286 | 71곳 가운데 51 | 286 | 없음 |
 
 로거의 14곳 가운데 3곳은 JSON의 띄어쓰기나 CSV의 줄 끝이 달라집니다. 명세는 값만 정하므로 테스트로 고정하지 않았습니다.
 

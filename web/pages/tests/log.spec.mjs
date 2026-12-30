@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
-import { episodesOf, linesOf, parse, troubleOf } from "../src/log/events.js";
+import { episodesOf, linesOf, parse, spotOf, troubleOf } from "../src/log/events.js";
 import { readReasons } from "../plugins.js";
 import { contrast } from "./contrast.mjs";
+import { git, root } from "./git.mjs";
 
-const root = new URL("../../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const records = {
   bin8: "docs/demo/bin8_events.jsonl", day11: "docs/demo/day11/logs/events.jsonl", recheck: "docs/demo/recheck.jsonl",
@@ -149,7 +149,7 @@ const troubles = Object.keys(records).flatMap((id) => {
 
 test("an episode that went wrong tells when, at which stage and which line of code says so", async ({ log }) => {
   expect(troubles.length).toBe(13);
-  const { commit, found } = readReasons(root); // tests/plugins.spec.mjs has more of them
+  const { commit, found } = readReasons(root, true); // the built page has the code of the commit
   for (const { id, short, reason, words, stopped } of troubles) {
     await open(log, `${id}/${short}`);
     const place = log.getByRole("region", { name: stopped ? "멈춘 곳" : "문제가 난 곳" });
@@ -161,7 +161,7 @@ test("an episode that went wrong tells when, at which stage and which line of co
       const [file, line] = name.split(":"), { shared } = Object.values(found).flat().find((place) => place.name === name);
       expect([link, words]).toEqual(shared ? [`https://github.com/Kwangseok-Won/robo-cleaner/blob/${commit}/${file}#L${line}`, name] : [undefined, `${name} (이 PC의 파일)`]);
       // The line of code has the words of the reason, with {…} for what differs from episode to episode.
-      const code = read(file).split("\n")[line - 1], first = reason.split(/[\[\d]| at /)[0].trim();
+      const code = git("show", `HEAD:${file}`).split("\n")[line - 1], first = reason.split(/[\[\d]| at /)[0].trim();
       expect(code, `${name} ${reason}`).toContain(`"${first}`);
     }
   }
@@ -238,8 +238,30 @@ test("the end of an episode is told in one word", () => {
   expect(ends({ stage: "FINISH", event: "error", reason: "judge_unavailable" })).toEqual([["오류", "error"]]);
   expect(ends({ stage: "FINISH", event: "judged", outcome: "indeterminate" })).toEqual([["판정 불가", "indeterminate"]]);
   expect(ends({ stage: "FINISH", event: "judged" })).toEqual([["판정 불가", "indeterminate"]]); // of what is not told nothing is known
+  expect(ends({ stage: "FINISH", event: "judged", outcome: "partial" })).toEqual([["partial", "indeterminate"]]);
   // An event that comes late does not start the episode again.
   expect(ends({}, { seq: 3, stage: "FINISH", event: "judged", outcome: "failure", safety: "violation" }, { seq: 2 })).toEqual([["실패", "failure"]]);
+  // A robot that has stopped has failed, also while the judge does not answer.
+  const asked = { stage: "FINISH", event: "requested" }, silent = { stage: "FINISH", event: "unconfirmed", reason: "response_timeout" }, stop = { event: "stopped", reason: "Lost grip at carry" };
+  expect(ends({}, stop, asked)).toEqual([["움직이다 멈춤", "failure"]]);
+  expect(ends({}, stop, asked, silent, asked)).toEqual([["움직이다 멈춤", "failure"]]);
+  expect(ends({}, asked, silent)).toEqual([["진행 중", ""]]);
+  expect(ends({ broken: true })).toEqual([["진행 중", ""]]); // a field of the file is no word of this page
+});
+
+test("the lines of every event are known in every view", () => {
+  for (const id of Object.keys(records)) for (const raw of [false, true]) for (const narrow of [false, true]) {
+    const events = parse(linesIn(id)), lines = bare(linesOf(events, raw, narrow));
+    let behind = 0;
+    for (const one of events) {
+      const { lines: [first, end], words } = spotOf(events, one, raw, narrow), own = lines.slice(first, end).join("\n");
+      expect(lines.slice(behind, first).every((line) => /^(에피소드 .*|)$/.test(line))).toBe(true); // between them are only titles
+      expect(own.startsWith(raw ? one.line : `${one.sim_time_s.toFixed(3)}초`.padStart(9))).toBe(true);
+      expect(own).toContain(words);
+      behind = end;
+    }
+    expect(behind).toBe(lines.length);
+  }
 });
 
 // One episode from its rows: a stage, its time, and more when it did not only start.
@@ -281,12 +303,16 @@ test("the place is where the episode ended, not where a try before had failed", 
   expect(placeIn(["lift", 4], ["carry", 5], ["lower", 6], ["FINISH", 8, end("", "carry")])).toEqual({ seq: 4, stage: "carry", times: [[5, 6]], done: "lift" });
   expect(placeIn(...first, ...second, ["FINISH", 15, end("", "descend")])).toMatchObject({ times: [[3, 4], [11, 12]] }); // in either try
   expect(placeIn(["lift", 4], ["carry", 5], ["FINISH", 8, end("", "")])).toMatchObject({ seq: 3, stage: "FINISH", times: [[8]], after: undefined, done: "carry" });
+  // The judge names another stage than the one in which the robot stopped. Its reason is not the one of the judge.
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, end("", "lift")])).toMatchObject({ seq: 4, stage: "lift", times: [[4, 5]], first: { seq: 3 } });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, end("out_of_bounds", "lift")])).toMatchObject({ seq: 4, stage: "lift", times: [[4, 5]], first: { seq: 3 } });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, end("", "carry")])).toMatchObject({ seq: 3, stage: "carry", times: [[6]], first: undefined });
 });
 
 test("only a stage that was finished counts as finished", () => {
   const silent = ["FINISH", 6, { event: "error", reason: "judge_unavailable" }];
   expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], silent)).toMatchObject({ stage: "FINISH", done: undefined, still: false });
-  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], silent)).toMatchObject({ stage: "FINISH", after: undefined, done: "lift" });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], silent)).toMatchObject({ stage: "FINISH", after: undefined, done: "lift", first: { seq: 3 } });
   expect(placeIn(["retreat", 4], ["settle", 5], silent)).toMatchObject({ stage: "FINISH", done: "settle" }); // here the arm had done its part
   expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, { event: "error", reason: "x" }])).toMatchObject({ stage: "carry", after: 1, done: "lift" });
   expect(placeIn(["SELECT", 0, { event: "selected" }], ["SELECT", 0, stop("x")])).toMatchObject({ stage: "SELECT", done: undefined, still: true }); // the arm has not moved
@@ -323,7 +349,8 @@ test("a strange line is shown as it is and cannot move the terminal", () => {
   const good = line({ reason: "\x1b[2J\x1b]0;title\x07\x9b31m" }), none = { toString: null }; // it cannot become a text
   const strange = ["not \x1b[2J \x9b31m JSON", "5", "null", "[]", '{"episode_id":"f"}', line({ sim_time_s: "1" }), line().replace('_s":1,', '_s":1e999,'),
     ...["episode_id", "seq", "sim_time_s", "stage", "event", "reason"].map((field) => line({ [field]: undefined })), // every event has these
-    ...["episode_id", "stage", "event"].map((field) => line({ [field]: 7 })),
+    ...["episode_id", "stage", "event"].flatMap((field) => [line({ [field]: 7 }), line({ [field]: " " })]),
+    line({ seq: 0 }), line({ seq: 1.5 }), line({ sim_time_s: -1 }),
     ...["reason", "outcome", "safety", "next_stage", "fault_stage", "seq", "bin_id", "attempt", "requests", "empty", "fallen"].map((field) => line({ [field]: none })),
     line({ bin_id: "8" }), line({ empty: "7" }), line({ empty: [7, none] }), line({ empty: [null] }), line({ fallen: "box" }), line({ fallen: ["box", none] })];
   const lines = linesOf(parse([strange[0], good, ...strange]));

@@ -92,13 +92,19 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       onFound(!resultCount ? "없음" : resultIndex < 0 ? count : `${count} 가운데 ${resultIndex + 1}번째`);
     });
     // Behind the text that is still on its way. Otherwise it would go on in the old one, and end at the last match.
-    // With the number of a line it begins there, wherever the match before was.
+    // With the lines of an event it goes there, wherever the match before was and even if the text stands there in another way.
     const early = find.current;
-    find.current = (text, back, typing, line) => term.write("", () => {
-      if (line !== undefined) term.select(0, rowOf(line), 1);
+    find.current = (text, back, typing, lines) => term.write("", () => {
+      const [first, end] = lines?.map(rowOf) ?? [];
+      if (lines) term.select(0, first, 1);
       if (!text) { search.clearDecorations(); onFound(""); return; }
       search[back ? "findPrevious" : "findNext"](text, { decorations: MARKS, incremental: typing });
-      const row = term.getSelectionPosition()?.start.y;
+      let row = term.getSelectionPosition()?.start.y;
+      if (lines && !(row >= first && row < end)) {
+        row = first;
+        term.selectLines(first, end - 1);
+        term.scrollToLine(first);
+      }
       if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
     });
     if (early) setTimeout(() => find.current(...early)); // the next effect writes the lines first

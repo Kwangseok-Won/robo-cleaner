@@ -127,12 +127,13 @@ const REASONS = "virtual:reasons";
 const WRITERS = [...["bin_motion", "multi_bin", "bin_guard", "bin_record", "pick_place", "pick_poc"].map((name) => `scripts/${name}.py`), "docker/judge_episode.py"];
 const GIVEN = /(?:raise \w+\(|\breason =(?!.*",)|"(?:indeterminate|error|failure)",)\s*f?"([^"]+)"/dg;
 // Others have a line as well when its file is unchanged since the commit, and the commit has been pushed.
-export function readReasons(root) {
-  const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = {};
+// Pages for others must not have what is not committed, so they are made from the commit.
+export function readReasons(root, building) {
+  const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = { __proto__: null }; // a reason may be any word
   const pushed = Boolean(commit && git("branch", "--remotes", "--contains", commit)?.trim());
   for (const file of WRITERS) {
-    const shared = pushed && git("diff", "--quiet", "HEAD", "--", file) !== undefined;
-    const text = readFileSync(new URL(file, root), "utf8");
+    const shared = pushed && (building || git("diff", "--quiet", "HEAD", "--", file) !== undefined);
+    const text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8");
     for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
   }
   return { commit, found };
@@ -143,7 +144,7 @@ export const reasons = {
   load(id) {
     if (id !== `\0${REASONS}`) return;
     for (const file of WRITERS) this.addWatchFile(fileURLToPath(new URL(file, ROOT))); // the numbers of the lines change
-    return `export default ${JSON.stringify(readReasons(ROOT))};`;
+    return `export default ${JSON.stringify(readReasons(ROOT, building))};`;
   },
 };
 

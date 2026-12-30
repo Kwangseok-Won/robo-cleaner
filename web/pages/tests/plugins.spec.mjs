@@ -106,10 +106,18 @@ test("a link to the code is there only when others have the same lines", ({ repo
   writeFileSync(join(folder, file), `# a new line\n${readFileSync(join(folder, file), "utf8")}`);
   expect(reasons()).toEqual([head, files.filter((one) => one !== file), [file]]);
   expect(readReasons(own).found["No empty bin"]).toEqual([{ name: `${file}:${Number(line) + 1}`, shared: false }]); // the code that is there now
+  // Pages for others are made from the commit. What is not in it stays here, whatever word it is.
+  appendFileSync(join(folder, file), 'raise ValueError("constructor")\nraise ValueError("a secret")\n');
+  expect(readReasons(own).found).toMatchObject({ constructor: [{ shared: false }], "a secret": [{ shared: false }] });
+  const built = readReasons(own, true).found;
+  expect(built["No empty bin"]).toEqual([{ name, shared: true }]);
+  for (const reason of ["constructor", "a secret"]) expect(built[reason]).toBeUndefined();
   git("commit", "-q", "-a", "-m", "more");
   expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files]); // the numbers fit, but nobody else has them
+  expect(readReasons(own, true).found["a secret"]).toEqual([{ name: expect.stringContaining(file), shared: false }]);
   rmSync(join(folder, ".git"), { recursive: true });
   expect(reasons()).toEqual([null, [], files]); // a copy without a history
+  expect(readReasons(own, true)).toEqual({ commit: null, found: {} }); // nobody knows what is committed
 });
 
 test("the server for development watches the settings file", () => {
@@ -160,10 +168,8 @@ test("pages that were built without Git say so", async ({ page }) => {
     await expect(page.getByText("PC에서 여는 화면입니다.")).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
   }
-  await page.goto("http://pages.test/log.html#bin8/120e231c"); // nobody knows which commit has these lines
-  const places = page.locator(".trouble span");
-  await expect(places.last()).toHaveText(/^scripts\/bin_motion\.py:\d+ \(이 PC의 파일\)$/);
-  await expect(places.getByRole("link")).toHaveCount(0);
+  await page.goto("http://pages.test/log.html#bin8/120e231c"); // nobody knows which commit has the code
+  await expect(page.locator(".trouble p").last()).toHaveText("Lost grip at carry 그 줄 보기 할 일");
   rmSync(folder, { recursive: true });
 });
 
