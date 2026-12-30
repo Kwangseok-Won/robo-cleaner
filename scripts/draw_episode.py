@@ -33,6 +33,7 @@ import viser
 from mjviser import ViserMujocoScene
 
 RUNS = Path("results/runs")
+PARTS = "frames.jsonl", "model.mjb", "summary.json"  # what a page is made of
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -68,13 +69,39 @@ def lay(handle, geom):
     handle.wxyz, handle.position = turned, geom.xpos + ABOVE * geom.xmat[2::3]
 
 
-def draw(folder, contacts=False):
-    """The whole episode as the text of a page."""
+def missing(folder):
+    """The first part of an episode that is not there or empty, or nothing."""
+    for name in PARTS:
+        part = folder / name
+        if not part.is_file() or not part.stat().st_size:
+            return name
+
+
+def read(folder):
+    """The model of an episode, its result and its poses. Nothing of them may be lost.
+
+    A page that ends too early would show the reason of a failure beside another pose.
+    """
     model = mj.MjModel.from_binary_path(str(folder / "model.mjb"))
-    data = mj.MjData(model)
     result = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
     lines = (folder / "frames.jsonl").read_text(encoding="utf-8").splitlines()
-    frames = [json.loads(line) for line in lines]
+    frames, step = [json.loads(line) for line in lines], model.opt.timestep
+    for number, frame in enumerate(frames):
+        pose = np.array(frame["qpos"], float)
+        if abs(frame["t"] - number * step) > step / 2:
+            raise ValueError(f"the pose at {number * step:.3f} s is missing")
+        if pose.shape != (model.nq,) or not np.isfinite(pose).all():
+            raise ValueError(f"the pose at {frame['t']} s does not fit the model")
+    if abs(frames[-1]["t"] - result["elapsed_s"]) > step / 2:
+        end = f"{frames[-1]['t']} s, and not at {result['elapsed_s']} s"
+        raise ValueError(f"the poses end at {end}")
+    return model, result, frames
+
+
+def draw(folder, contacts=False):
+    """The whole episode as the text of a page."""
+    model, result, frames = read(folder)
+    data = mj.MjData(model)
     # Nobody has to open this server. viser only collects what it would send.
     server = viser.ViserServer(host="127.0.0.1", port=0)
     try:
@@ -123,17 +150,29 @@ def main():
     )
     parser.add_argument("--out", type=Path, help="the page, episode.html in the folder")
     args = parser.parse_args()
-    poses = (
-        [args.folder / "frames.jsonl"] if args.folder else RUNS.glob("*/frames.jsonl")
-    )
-    poses = [path for path in poses if path.exists()]
-    if not poses:
-        # A robot that stops before it moves leaves no poses.
-        parser.error(f"no poses in {args.folder or RUNS}. Record a run with --record")
-    folder = max(poses, key=lambda path: path.stat().st_mtime).parent
+    if args.folder:
+        folder, lost = args.folder, missing(args.folder)
+        if lost == PARTS[0]:
+            # A robot that stops before it moves leaves no poses.
+            parser.error(f"no poses in {folder}. Record a run with --record")
+        if lost:
+            parser.error(f"{folder} has no {lost}, so it cannot be drawn")
+    else:
+        # A run that still goes on, or that broke off, has not left everything.
+        runs = [path.parent for path in RUNS.glob(f"*/{PARTS[0]}")]
+        runs = [run for run in runs if not missing(run)]
+        if not runs:
+            parser.error(f"no poses in {RUNS}. Record a run with --record")
+        folder = max(runs, key=lambda run: (run / PARTS[0]).stat().st_mtime)
     out = args.out or folder / "episode.html"
-    with redirect_stdout(StringIO()):  # viser tells the address of its server
-        page = draw(folder, args.contacts)
+    kept = [path for path in folder.iterdir() if path.suffix != ".html"]
+    if out.exists() and any(out.samefile(path) for path in kept):
+        parser.error(f"--out {out} would take the place of a part of the episode")
+    try:
+        with redirect_stdout(StringIO()):  # viser tells the address of its server
+            page = draw(folder, args.contacts)
+    except (KeyError, TypeError, ValueError, mj.FatalError) as broken:
+        parser.exit(1, f"{folder} cannot be drawn: {broken}\n")
     out.write_text(page, encoding="utf-8")
     print(f"{out.as_posix()} ({len(page) / 1e6:.1f} MB)")
 
