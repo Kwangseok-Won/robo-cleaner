@@ -44,13 +44,27 @@ DIAGNOSES = {
     "seen": "보임",
     "hidden": "가림",
 }
-TROUBLE = {  # of a view other than the main one. The last two never came up so far.
+TROUBLE = {  # of a view other than the main one. Only the first two came up so far.
     "pose": "자세 기준 미달",
     "target": "대상 번호 누락",
+    "rays": "대상 모서리의 시선 교점 미확인",
     "corners": "대상 모서리 재투영 오차 2px 초과",
     "height": "추정 높이 5mm 초과 이탈",
 }
-VIEWS = ("상부", "정면", "측면")  # of scripts/bin_views.py
+VIEWS = {"s8": "상부", "s7": "정면", "grand": "측면"}  # of scripts/bin_views.py
+STOPS = {  # of that script. Any other stop keeps its own words.
+    r"No empty bin": "빈자리 미확인",
+    r"No reachable empty bin": "닿는 빈자리 없음",
+    r"Missing marker IDs: \[(.+)\]": rf"{VIEWS['s8']} \1번 누락",
+    r"missing markers \[(.+)\]": r"\1번 누락",
+    r"Invalid camera pose|camera pose unavailable": "카메라 자세 미확인",
+    r"Point behind the camera": "카메라 자세 미확인",
+    r"Inconsistent (desk markers|corner projections)": "재투영 오차 2px 초과",
+    r"Inconsistent marker (\d+)": rf"{VIEWS['s8']} \1번 크기 불일치",
+    r"Ambiguous box height|Invalid box marker scale": "상자 높이 미확인",
+    r"Unresolved viewing rays": "대상 모서리의 시선 교점 미확인",
+    r"Unexpected box height": "추정 높이 5mm 초과 이탈",
+}
 CHOSEN, STOPPED = "충족", "자세"  # a selection has the colours of these words
 
 
@@ -65,7 +79,7 @@ def reasons(row, target):
         found.append(f"주 시점에서 {', '.join(map(str, row['missing']))}번 누락")
     if row["error_px"] is None:
         found.append("상판 기준점 부족")
-    elif row["error_px"] > 2:
+    elif not row["placed"]:
         found.append("주 시점 재투영 오차 2px 초과")
     for number, (_, hidden, wrong) in row["floors"].items():
         if hidden:
@@ -85,14 +99,12 @@ def selection(value):
     """The bin that scripts/bin_views.py proposed, or why it stopped."""
     if isinstance(value, int):
         return f"{value}번"
-    if value == "No empty bin":
-        return "중단 · 빈자리 미확인"
-    if match := re.fullmatch(r"Missing marker IDs: \[(.+)\]", value):
-        return f"중단 · {VIEWS[0]} {match[1]}번 누락"
-    if match := re.fullmatch(r"(\w+): missing markers \[(.+)\]", value):
-        view = {"s8": 0, "grand": 2}.get(match[1], 1)
-        return f"중단 · {VIEWS[view]} {match[2]}번 누락"
-    raise ValueError(f"No Korean words for this stop yet: {value}")
+    name, _, rest = value.partition(": ")
+    view, stop = (f"{VIEWS[name]} ", rest) if name in VIEWS else ("", value)
+    for words, korean in STOPS.items():
+        if match := re.fullmatch(words, stop):
+            return f"중단 · {view}{match.expand(korean)}"
+    return f"중단 · {value}"
 
 
 def cells(row, name, target):

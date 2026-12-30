@@ -8,6 +8,10 @@ paper cannot follow it.
 Chromium draws the pages. On a new computer it has to be fetched once:
     uv run --locked playwright install chromium
 
+The PDF has a comment with a hash of everything that was printed. With it,
+tests/integration/test_installation_guide.py notices a guide that was changed and not
+printed again.
+
 Usage (from the repository root):
     uv run --locked python scripts/print_installation.py
     uv run --locked python scripts/print_installation.py --out results/guide.pdf \
@@ -15,10 +19,15 @@ Usage (from the repository root):
 """
 
 import argparse
+import hashlib
 import html
 import os
 import re
+import tempfile
 from pathlib import Path
+
+import cv2
+import numpy as np
 
 from robo_cleaner.config import ROOT
 
@@ -80,8 +89,12 @@ def inline(text):
 
     def picture(match):
         words, name = match.groups()
-        source = html.escape((GUIDE.parent / name).as_uri())
-        return f'<img src="{source}" alt="{words}">'
+        path = GUIDE.parent / name
+        data = path.read_bytes()
+        # The browser would print half a picture without a word.
+        if not data or cv2.imdecode(np.frombuffer(data, np.uint8), -1) is None:
+            raise ValueError(f"Damaged picture: {path}")
+        return f'<img src="{html.escape(path.as_uri())}" alt="{words}">'
 
     text = html.escape(text.strip(), quote=False)
     text = re.sub(r"!\[([^]]*)\]\(([^)]+)\)", picture, text)
@@ -163,38 +176,58 @@ def pages(text):
     return f"{title} {version}", "".join(sheets)
 
 
-def document(css=""):
-    title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
+def fingerprint(text):
+    """A hash of what the guide prints: the words, their look and the pictures."""
+    _, sheets = pages(text)
+    here = html.escape(ROOT.as_uri())  # another place on another computer
+    digest = hashlib.sha256((STYLE + sheets.replace(here, "")).encode())
+    for name in re.findall(r"!\[[^]]*\]\(([^)]+)\)", text):
+        digest.update((GUIDE.parent / name).read_bytes())
+    return digest.hexdigest()
+
+
+def document(text, css=None):
+    title, sheets = pages(text)
+    link = css and f'<link rel="stylesheet" href="{css.resolve(strict=True).as_uri()}">'
     return (
         '<!doctype html><html lang="ko"><meta charset="utf-8">'
-        f"<title>{html.escape(title)}</title><style>{css}{STYLE}</style>{sheets}</html>"
+        f"<title>{html.escape(title)}</title>{link or ''}<style>{STYLE}</style>"
+        f"{sheets}</html>"
     )
 
 
-def draw(path, text):
-    """One sheet for every part, or an error. Nothing may be cut off."""
+def draw(text):
+    """The PDF: one sheet for every part, or an error. Nothing may be missing."""
     from playwright.sync_api import sync_playwright
 
-    page_file = path.with_suffix(".html")
-    page_file.write_text(text, encoding="utf-8")
-    try:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(
-                executable_path=os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
-            )
-            page = browser.new_page()
-            page.goto(page_file.resolve().as_uri())
-            page.evaluate("document.fonts.ready")
-            full = page.eval_on_selector_all(
-                "main",
-                "parts => parts.map(p => p.scrollHeight - p.clientHeight)",
-            )
-            if max(full) > 0:
-                raise SystemExit(f"Too long for a page, in px: {full}")
-            page.pdf(path=path, prefer_css_page_size=True, print_background=True)
-            browser.close()
-    finally:
-        page_file.unlink()
+    with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+        page_file = Path(folder).resolve() / "guide.html"
+        page_file.write_text(text, encoding="utf-8")
+        browser = playwright.chromium.launch(
+            executable_path=os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
+        )
+        page = browser.new_page()
+        page.goto(page_file.as_uri())
+        page.evaluate("document.fonts.ready")
+        absent = page.eval_on_selector_all(
+            "img", "all => all.filter(p => !p.naturalWidth).map(p => p.src)"
+        )
+        if absent:
+            raise SystemExit(f"The browser does not show {', '.join(absent)}")
+        full = page.eval_on_selector_all(
+            "main", "parts => parts.map(p => p.scrollHeight - p.clientHeight)"
+        )
+        if max(full) > 0:
+            raise SystemExit(f"Too long for a page, in px: {full}")
+        pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+        browser.close()
+    return pdf
+
+
+def signed(pdf, mark):
+    """The PDF with a comment in front of its last lines, where it moves nothing."""
+    head, end = pdf.rsplit(b"startxref", 1)
+    return head + f"% Printed from {mark}\n".encode() + b"startxref" + end
 
 
 def main():
@@ -208,8 +241,12 @@ def main():
         help="more style, for example @font-face for a font that is not installed",
     )
     args = parser.parse_args()
+    if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
+        parser.error("--out has to end in .pdf")
+    text = GUIDE.read_text(encoding="utf-8")
+    pdf = signed(draw(document(text, args.css)), fingerprint(text))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    draw(args.out, document(args.css.read_text(encoding="utf-8") if args.css else ""))
+    args.out.write_bytes(pdf)
     print(f"Wrote {args.out}")
 
 

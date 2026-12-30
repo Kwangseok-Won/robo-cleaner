@@ -22,8 +22,8 @@ of these problems, and the JSON file keeps the others as well:
   floor   an empty bin does not show all 36 cells. A ray from the lens has to reach the
           middle of the cell, and 3 x 3 pixels there have to be dark or bright enough.
   height  another view has no such pose or no target marker, or its corners and those of
-          the main view do not give the known height (max_reprojection_px and
-          height_tolerance_m, as in scripts/bin_views.py)
+          the main view do not meet in space or do not give the known height
+          (max_reprojection_px and height_tolerance_m, as in scripts/bin_views.py)
   ok      none of them
 
 At the end of an in-air turn only marker 5 counts: seen in any view, or hidden in all.
@@ -191,6 +191,8 @@ def intrinsic(fovy):
 def off_by(projection, points, pixels):
     """The largest distance in pixels between projected points and what was found."""
     seen = points @ projection[:, :3].T + projection[:, 3]
+    if not (seen[:, 2] > 0).all():
+        return np.inf  # what is behind the lens is in no picture
     return np.linalg.norm(seen[:, :2] / seen[:, 2:] - pixels, axis=1).max()
 
 
@@ -217,7 +219,8 @@ def camera_from(found, matrix):
     if not ok:
         return None, None
     projection = matrix @ np.column_stack((cv2.Rodrigues(turn)[0], shift))
-    return projection, float(off_by(projection, DESK_POINTS, pixels))
+    error = float(off_by(projection, DESK_POINTS, pixels))
+    return (projection, error) if np.isfinite(error) else (None, None)
 
 
 def visible_cells(model, data, lens, number):
@@ -237,11 +240,12 @@ def count_cells(gray, uv, seen):
     """How many cells fit, are hidden, and are visible with the wrong brightness."""
     _, bright = bins.grid()
     r = bins.TASK["sample_radius_px"]
+    height, width = gray.shape
     fits = np.zeros(len(uv), bool)
     for index, (x, y) in enumerate(np.rint(uv).astype(int)):
-        patch = gray[max(y - r, 0) : y + r + 1, max(x - r, 0) : x + r + 1]
-        if patch.size < (2 * r + 1) ** 2:
+        if not (r <= x < width - r and r <= y < height - r):
             continue  # over the edge of the picture
+        patch = gray[y - r : y + r + 1, x - r : x + r + 1]
         fits[index] = (
             patch.min() >= bins.TASK["bright_min"]
             if bright[index]
@@ -263,6 +267,8 @@ def compare_height(task, main, other):
         (look.projection, look.found[task.target]) for look in (main, other)
     )
     xyzw = cv2.triangulatePoints(a, b, p.T, q.T).T
+    if not np.isfinite(xyzw).all() or (np.abs(xyzw[:, 3]) < 1e-10).any():
+        return None, ["rays"]  # they do not meet, as in scripts/bin_views.py
     points = xyzw[:, :3] / xyzw[:, 3:]
     if max(off_by(a, points, p), off_by(b, points, q)) > MAX_PX:
         problems.append("corners")
@@ -277,7 +283,11 @@ def judge(task, places, looks):
     """Diagnose one arrangement in one light. Looks has one picture for each phone."""
     first, *others = sorted(range(len(places)), key=lambda i: PLACES.index(places[i]))
     main = looks[first]
-    view = {"main": f"{places[first]}{first}", "error_px": rounded(main.error_px)}
+    view = {
+        "main": f"{places[first]}{first}",
+        "error_px": rounded(main.error_px),
+        "placed": main.placed,  # before the error was rounded
+    }
     if task.tiers is None:
         seen = any(task.target in look.found for look in looks)
         return {"diagnosis": "seen" if seen else "hidden", **view}
@@ -356,6 +366,7 @@ def study(job):
                 for n, (points, seen) in floors.items():
                     # The axes of a picture point right, down and ahead.
                     ahead = (points - eye) @ axes * (1, -1, -1) @ matrix.T
+                    seen = seen & (ahead[:, 2] > 0)  # not what is behind the lens
                     counts[n] = count_cells(gray, ahead[:, :2] / ahead[:, 2:], seen)
                 found = find_markers(image, TAGS[TAG], unique=True)
                 look = Look(found, *camera_from(found, matrix), counts)

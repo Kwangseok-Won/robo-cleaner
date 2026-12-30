@@ -1,8 +1,14 @@
 """The guide for the three phones, the settings and the printed guide say the same."""
 
 import re
+import sys
+from contextlib import contextmanager
 from html.parser import HTMLParser
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.request import url2pathname
 
+import cv2
 import numpy as np
 import pytest
 
@@ -98,13 +104,102 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
     assert title == f"카메라 센서 설치 가이드 {version}"
 
 
-def test_the_stored_guide_was_printed_from_this_version(printer):
-    """Its title has the version, and the version changes with the text."""
+def test_the_stored_guide_was_printed_from_this_text(printer):
+    """And with this look and these pictures. A comment in the PDF has their hash."""
     title, _ = printer.pages(GUIDE)
     stored = (ROOT / "static/sensor_installation.pdf").read_bytes()
     (written,) = re.findall(rb"/Title <([0-9A-F]+)>", stored)
     assert bytes.fromhex(written.decode()).decode("utf-16") == title
     assert len(re.findall(rb"/Type /Page\b", stored)) == GUIDE.count("\n## ")
+    marks = re.findall(rb"^% Printed from ([0-9a-f]{64})$", stored, re.MULTILINE)
+    assert marks == [printer.fingerprint(GUIDE).encode()]
+    for words in ("안전 끈", "전원"):
+        assert words in GUIDE
+        changed = GUIDE.replace(words, "", 1)
+        assert printer.fingerprint(changed) != printer.fingerprint(GUIDE)
+
+
+@pytest.fixture
+def own_guide(printer, monkeypatch, tmp_path):
+    """A short guide with one picture, in a folder of its own."""
+    _, png = cv2.imencode(".png", np.arange(48, dtype=np.uint8).reshape(4, 4, 3))
+    (tmp_path / "look.png").write_bytes(png)
+    guide = tmp_path / "guide.md"
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n| a |\n| --- |\n| ![b](look.png) |\n"
+    guide.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(printer, "GUIDE", guide)
+    return guide
+
+
+def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
+    text, look = own_guide.read_text("utf-8"), own_guide.with_name("look.png")
+    whole, first = look.read_bytes(), printer.fingerprint(text)
+    assert look.as_uri() in printer.document(text)
+    for data in (whole[:-20], whole[: len(whole) // 2], b"no picture", b""):
+        look.write_bytes(data)
+        with pytest.raises(ValueError, match=r"Damaged picture.*look\.png"):
+            printer.document(text)
+    _, other = cv2.imencode(".png", np.zeros((4, 4, 3), np.uint8))
+    look.write_bytes(other)
+    assert printer.fingerprint(text) != first
+    look.unlink()
+    with pytest.raises(FileNotFoundError, match=r"look\.png"):
+        printer.document(text)
+
+
+@pytest.mark.parametrize("fault", [None, "start", "picture", "length"])
+def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
+    """With a browser that is only played. Another file of that name stays as it is."""
+    opened = []
+
+    def goto(address):
+        opened.append(Path(url2pathname(address.removeprefix("file:"))))
+        assert "look.png" in opened[0].read_text("utf-8")
+
+    absent = ["file:///look.png"] if fault == "picture" else []
+    answers = {"img": absent, "main": [7 if fault == "length" else 0]}
+    page = SimpleNamespace(
+        goto=goto,
+        evaluate=lambda _: None,
+        eval_on_selector_all=lambda selector, _: answers[selector],
+        pdf=lambda **_: b"%PDF\nstartxref\n0\n%%EOF\n",
+    )
+
+    def launch(**_):
+        if fault == "start":
+            raise RuntimeError("no browser")
+        return SimpleNamespace(new_page=lambda: page, close=lambda: None)
+
+    @contextmanager
+    def played():
+        yield SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+
+    monkeypatch.setattr("playwright.sync_api.sync_playwright", played)
+    folder = own_guide.parent / "out"
+    folder.mkdir()
+    out, other = folder / "guide.pdf", folder / "guide.html"
+    out.write_bytes(b"old")
+    other.write_text("mine", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
+    if fault:
+        with pytest.raises((SystemExit, RuntimeError), match=r"look\.png|7|no browser"):
+            printer.main()
+        assert out.read_bytes() == b"old"
+    else:
+        printer.main()
+        mark = printer.fingerprint(own_guide.read_text("utf-8"))
+        assert out.read_text("utf-8").splitlines()[1] == f"% Printed from {mark}"
+    assert other.read_text("utf-8") == "mine"
+    assert sorted(folder.iterdir()) == [other, out]
+    assert not any(path.exists() for path in opened)
+
+
+def test_the_printed_guide_has_the_name_of_a_pdf(printer, own_guide, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(own_guide)])
+    before = own_guide.read_bytes()
+    with pytest.raises(SystemExit):
+        printer.main()
+    assert own_guide.read_bytes() == before
 
 
 @pytest.mark.parametrize(
