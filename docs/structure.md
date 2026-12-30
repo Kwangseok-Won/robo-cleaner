@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.36 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.37 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
