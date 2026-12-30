@@ -24,12 +24,12 @@ export const versions = [
 // Whether the last line has an end. Some editors take it away. A file without a line misses none.
 export const isClosed = (text) => /(?:^|[\r\n])$/.test(text);
 // Any commit with the same text will do. A clone without the first of them has another one in its links.
-// It is null when two commits begin alike, also when one of them is not in this clone.
+// It is null when two commits begin alike, also when they have the same text or one is not in this clone.
 const ID = /^(?:now|[0-9a-f]{7,40}\+?)$/;
 export function versionOf(id) {
   if (!ID.test(id)) return undefined;
   const wanted = id.replace(/\+$/, ""), fits = (commit) => commit.startsWith(wanted);
-  const all = [...versions.filter(({ commits }) => [...commits].some(fits)), ...[...missing].filter(fits)];
+  const all = [...versions.flatMap((one) => [...one.commits].filter(fits).map(() => one)), ...[...missing].filter(fits)];
   return all.length > 1 ? null : versions.find((one) => one === all[0]);
 }
 // Two evaluations with the same text have one entry.

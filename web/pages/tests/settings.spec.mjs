@@ -206,7 +206,8 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await expect(lost).toHaveCount(0);
   expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
   // So is what looks like one of them.
-  const whole = git("rev-parse", "0ff44ad").trim(), near = whole.slice(0, 7) + (whole[7] === "a" ? "b" : "a"); // another commit that begins alike
+  const wholeOf = (id) => git("rev-parse", id).trim(), beside = (id) => id.slice(0, 7) + (id[7] === "a" ? "b" : "a");
+  const whole = wholeOf("0ff44ad"), near = beside(whole); // another commit that begins alike
   for (const wrong of ["n+ow", "0ff44a", "now+", "constructor", near]) {
     await open(settings, `${wrong}/now`);
     await expect(lost).toContainText(`설정 ${wrong}는 여기에 없습니다.`);
@@ -228,7 +229,11 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await open(settings, "0ff44ad/now");
   const shared = settings.locator("p[role=alert]");
   await expect(shared).toHaveText("주소에 적힌 0ff44ad로 시작하는 커밋이 둘 이상이라 더 긴 번호가 필요합니다. 대신 처음의 두 설정을 보여 줍니다.");
-  // So it is when the tables name another one that is not here.
+  // So it is when both have the same text.
+  await change(settings, { ids: { b600e58: beside(wholeOf("75519c0")).padEnd(40, "0") } });
+  await open(settings, "75519c0/now");
+  await expect(shared).toHaveText("주소에 적힌 75519c0로 시작하는 커밋이 둘 이상이라 더 긴 번호가 필요합니다. 대신 처음의 두 설정을 보여 줍니다.");
+  // And when the tables name another one that is not here.
   await change(settings, { keep: (code) => code !== "9e3e8f7" });
   await settings.route(/\/assets\/(?!settings_data).*\.js$/, async (route) => {
     const answer = await route.fetch();
