@@ -165,6 +165,7 @@ uv run --locked python scripts/check_reach.py
 uv run --locked python scripts/check_jaw_clearance.py
 uv run --locked python scripts/pick_poc.py
 uv run --locked python scripts/check_drive.py
+uv run --locked python scripts/check_control.py
 uv run --locked python scripts/check_sensors.py
 uv run --locked python scripts/find_blocks.py
 uv run --locked python scripts/pick_by_camera.py --tolerance

@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.33 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.34 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -39,6 +39,7 @@
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
 | [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
+| [제어 방식](control.md) | [check_control.py](../scripts/check_control.py), [테스트](../tests/integration/test_control.py) | 있음. 관절마다의 PD 식을 모델에서 읽고, 손끝이 목표에서 뒤처진 거리를 단계마다 잼. 제어와 판정은 바꾸지 않음 |
 | [수납장 판정과 기록](tests.md#i-04와-t-07-판정-및-기록-검증) | [bin_record.py](../scripts/bin_record.py), [compare_episodes.py](../scripts/compare_episodes.py) | 있음. 동작 단계와 정지 사유를 기록하고 종료 요청 재전송, 판정 결과의 누락·중복을 확인 |
 | [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [브라우저 테스트](../web/compare/tests/), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생하고, 웹에서는 상자 높이와 턱 접촉 수를 [시간 그래프](../web/compare/chart.js)로도 표시 |
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
@@ -84,7 +85,7 @@
 - `src/`에서 `mujoco`는 `io/`에서만 가져옵니다. 사진도 `io/sim.py`의 `capture()`가 찍어 감지에 넘깁니다.
   - `git grep -nw mujoco -- src`에 `io/`의 파일만 나와야 합니다.
 - 블록과 수납장의 실제 좌표(⑧)는 기록 층의 판정기에만 보냅니다. 감지·판단·행동은 이 좌표도, Scene 파일에 적힌 블록·수납장·카메라의 위치도 읽지 않습니다.
-- 실물 로봇으로 옮길 때는 `io/`만 바꿉니다. 그래서 `io/`는 판정용 ⑧을 빼면 영상, 관절 상태, 시각, 정지 알림처럼 실물에서도 얻을 수 있는 값만 넘깁니다.
+- 실물 로봇으로 옮길 때는 `io/`만 바꾸는 것이 설계의 목표입니다. 그래서 `io/`는 판정용 ⑧을 빼면 영상, 관절 상태, 시각, 정지 알림처럼 실물에서도 얻을 수 있는 값만 넘깁니다.
 - `config.py`는 층이 아닙니다. 모든 층이 여기서 숫자를 읽습니다.
 
 층 이름 `logging`과 `io`는 파이썬 표준 모듈과 같습니다.
@@ -114,13 +115,14 @@
 | 집기 전에 멈춥니다 | 감지, 판단 | 재촬영은 `results/recheck/latest.json`의 `observations`에서 촬영별 번호와 정지 사유를 봅니다. 작업용 노드의 정지는 [전이표](behavior.md#상태-전이-테이블) 14–21행에서 확인합니다. |
 | 상자나 빈자리를 잘못 찾습니다 | 감지 | [multi_bin.py](../scripts/multi_bin.py)의 `sense` → 설정의 `[pick_place]`, `[multi_bin]` → [카메라 실험](vision.md) |
 | 상태의 순서가 이상합니다 | 판단, 기록 | `logs/events.jsonl`에서 같은 `episode_id`의 사건 순번 `seq`를 확인합니다. [재촬영 기록](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)의 `observations[].seq`는 촬영 순번 `capture_seq`와, `observations[].target`은 목적지 `bin_id`와 대조합니다. |
-| 엉뚱하게 움직입니다 | 행동 | `control/arm.py` → 설정의 `posture_rad`, `[control]` |
+| 엉뚱하게 움직입니다 | 행동 | [제어 방식의 표](control.md#무엇이-얼마나-자주-도나)에서 경로 계산, 목표, 서보 가운데 어디인지 고르고 그 줄의 코드를 봅니다. 단계마다 손끝이 목표에서 벗어난 거리는 [check_control.py](../scripts/check_control.py)로 잽니다. 대기 자세와 준비 자세는 설정의 `posture_rad`에서 읽습니다. `control/arm.py`는 예정이고, 설정의 `[control]`은 아직 아무 코드도 읽지 않습니다. |
+| 어떤 방식으로 제어하는지 알고 싶습니다 | 행동 | [제어 방식](control.md). PID, MPC, VLM 가운데 무엇을 쓰고 무엇을 쓰지 않는지와 그 까닭 |
 | 수납 결과가 예상과 다릅니다 | 기록 | [수납 기준](requirements.md#빈-수납장-선택)과 [동작 판정](../scripts/bin_motion.py)을 봅니다. 같은 ID의 `logs/events.jsonl` 마지막 사건과 `logs/results.csv`의 행이 다르면 [종료 요청 처리](../scripts/bin_record.py)를 확인합니다. |
 | 속도, 거리, 시간을 바꾸고 싶습니다 | | [`config/robo_cleaner.toml`](../config/robo_cleaner.toml)과 그 줄에 적힌 문서.<br />코드는 고치지 않습니다 |
 | 로봇의 치수나 관절이 다릅니다 | | [`models/robotstudio_so101/so101.xml`](../models/robotstudio_so101/so101.xml) |
 | 탁자 크기를 바꾸고 싶습니다 | | [table.xml](../scenes/table.xml)의 중심과 반크기를 [계산식](scene.md#공통-탁자)에 맞춥니다. |
 | Scene v0의 블록, 카메라를 바꾸고 싶습니다 | | [`scenes/desk_v0.xml`](../scenes/desk_v0.xml)과 [Scene 구성표](scene.md).<br />블록이나 수납장의 크기를 바꾸면 설정 파일도 함께 고칩니다 |
-| 실물 로봇으로 옮깁니다 | 연결 | `io/`만 바꿉니다 |
+| 실물 로봇으로 옮깁니다 | 연결, 행동 | 설계로는 `io/`만 바꿉니다. 지금의 실험 코드는 [실물 팔에서 달라지는 것](control.md#실물-팔에서는-무엇이-달라지나)부터 봅니다. |
 | 어디서 시작되는지 찾습니다 | | [`pyproject.toml`](../pyproject.toml)의 `[project.scripts]` → `run.py`의 `cli()` → `main(seed)` |
 | 함수가 할 일과 맞는 기준을 찾습니다 | | `docs/spec/<모듈>.md`와 `tests/` |
 

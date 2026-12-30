@@ -1,8 +1,8 @@
 # 구동과 전원 검토 · 책상 정리 로봇팔
 
-03 Design ④ · 7일차 작성 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.10 · 관련 R-03, R-05
+03 Design ④ · 7일차 작성 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.11 · 관련 R-03, R-05
 
-[요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene 구성표 D07](scene.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
+[요구사항 D03](requirements.md) · [시스템 구조 D06](architecture.md) · [Scene 구성표 D07](scene.md) · [제어 방식](control.md) · [확인 코드](../scripts/check_drive.py) · [부품표](bom.md)
 
 **SO-101은 책상에 고정하고, 모델의 구동 설정을 유지합니다.**
 
@@ -19,7 +19,7 @@ uv run --locked python scripts/check_drive.py
 uv run --locked python scripts/pick_poc.py
 ```
 
-[Scene](scene.md)에 붙인 [SO-101 모델](../models/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다.
+[Scene](scene.md)에 붙인 [SO-101 모델](../models/robotstudio_so101/so101.xml#L31-L39)의 관절 다섯 개와 그리퍼는 위치 서보(position servo)로 움직입니다. PID에서 적분을 뺀 PD이고, 중력 보상은 없습니다. 식과 손끝이 뒤처지는 정도는 [제어 방식](control.md)에 있습니다.
 
 - 기어비가 1인 어깨 관절 `shoulder_lift`의 구동기 토크 범위는 ±2.94N·m입니다.
 - [D06의 ⑤와 ⑦](architecture.md#인터페이스-표)에서 명령은 관절각(rad), 구동기 토크는 관측값(N·m)입니다.
@@ -138,7 +138,7 @@ Scene의 받침은 월드에 고정되어 있어 기울어지지 않습니다. �
 - 실패한 6개는 모두 블록을 옮기다가 옆 블록을 밀었습니다.
 - 무른 받침을 그대로 두면 기다리거나, 천천히 움직이거나, 명령을 다듬어도 51–56개만 성공했습니다.
 
-**처짐은 흔들림보다 먼저 봅니다.** Scene의 서보는 실물보다 훨씬 단단합니다. 실물에서 흔히 쓰는 P 값 16([LeRobot의 기본값](https://github.com/huggingface/lerobot/blob/main/src/lerobot/robots/so_follower/config_so_follower.py))과 견주면 12V판의 약 55배, 7.4V판의 약 106배입니다.
+**처짐은 흔들림보다 먼저 봅니다.** Scene의 서보는 실물보다 훨씬 단단합니다. 실물에서 흔히 쓰는 P 값 16([LeRobot의 기본값](https://github.com/huggingface/lerobot/blob/main/src/lerobot/robots/so_follower/config_so_follower.py))과 견주면 12V판의 약 55배, 7.4V판의 약 106배입니다. 모델 파일의 주석에도 P 16이 나오지만 뜻이 다릅니다. 그 [계산](https://github.com/Gregory119/RBE501-RL-arm-project/blob/main/gymnasium_env/calc_actuator_model.py)은 P를 오차 1°마다 나오는 전압(V)으로 읽고, 1V에 1.09N·m가 난다고 봅니다. 링크의 코드에는 지금 12가 들어 있고, 16을 넣으면 모델의 998.22가 나옵니다. 아래의 측정에서는 P 16이 1°마다 약 0.58V이고 1V에 약 0.55N·m입니다. 전압이 28배, 1V의 힘이 2배라서 약 55배입니다.
 
 - [공개된 측정](https://github.com/Rhoban/bam)에서 구한 12V판의 값을 넣고 무작위 배치 20개를 계산하니, 집게를 닫기 직전의 손끝이 목표에서 중앙값 4.6mm, 최대 7.4mm 벗어났습니다.
 - 팔의 무게만큼 명령을 올려 주면 중앙값 3.2mm, 최대 5.9mm로 줄었습니다. 그래도 위치 오차의 목표 5mm와 비슷한 크기입니다.
