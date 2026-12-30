@@ -384,6 +384,7 @@ def test_only_the_answer_to_a_published_result_can_be_lost(session):
         (0, False, (False, "unknown_episode")),
         (1, False, (False, "unknown_episode")),  # its answer to the request before
         (0, False, (False, "")),  # an answer that nobody filled in
+        (0, False, (False, "timeout")),  # not the word for no answer
         (0, True, (True, "unknown_episode")),  # its own answer is another
     ],
 )
@@ -445,8 +446,9 @@ def test_a_decision_with_late_answers_still_reaches_the_logger(
     slow_down(ros)
     let_run(monkeypatch, "a", status)
     if status:
-        with pytest.raises(RuntimeError, match="did not complete"):
+        with pytest.raises(RuntimeError, match="did not complete") as raised:
             session.run("success")
+        assert not hasattr(raised.value, "__notes__")
     else:
         # Both timeouts go back first, before the logger has the decision.
         assert [told(receipt) for receipt in session.run("success")] == [
@@ -476,12 +478,13 @@ def test_a_request_left_in_the_queue_does_not_delay_the_logger(
 
 
 def test_the_error_of_the_logger_is_the_one_that_shows(session, monkeypatch, tmp_path):
-    """The results file has another header. No wait for its row may hide that."""
+    """The results file has another header. The missing row is a note to that error."""
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs/results.csv").write_text("episode_id,outcome\n")
     let_run(monkeypatch, "a")
-    with pytest.raises(ValueError, match="header"):
+    with pytest.raises(ValueError, match="header") as raised:
         session.run("success")
+    assert raised.value.__notes__ == ["The logger did not save every published result."]
 
 
 def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):

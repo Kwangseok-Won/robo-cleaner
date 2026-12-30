@@ -238,7 +238,7 @@ class Session:
         def handled():
             return [entry for entry in self.judge.requests if entry[0] == wire]
 
-        before = len(handled())
+        before, answer = len(handled()), None
         future = self.client.call_async(request)
         try:
             if lose_reply:
@@ -258,7 +258,8 @@ class Session:
             self.client.remove_pending_request(future)
             response, own = "timeout", handled()[number - 1 :]
         else:
-            response, own = future.result().message, handled()[before:][-1:]
+            answer = future.result()
+            response, own = answer.message, handled()[before:][-1:]
         callbacks = Counter(entry[0] for entry in self.judge.requests)
         if not callbacks <= Counter(self.sent):
             raise RuntimeError("A ROS service callback without its own request")
@@ -271,9 +272,8 @@ class Session:
             # A callback during this call can be for this send or for an earlier one.
             unknown = len(handled()) > before
             accepted = published = cached = None if unknown else False
-        if response != "timeout":
-            answer = future.result().success, response
-            if not own or answer != (accepted, message):
+        if answer is not None:
+            if not own or (answer.success, answer.message) != (accepted, message):
                 raise RuntimeError("Service response mismatch")
             self.wait(
                 lambda: self.received()[key] >= publications,
@@ -357,10 +357,12 @@ class Session:
                     print(json.dumps(reply), file=worker.stdin, flush=True)
                 if worker.wait() or not calls:
                     raise RuntimeError(f"MuJoCo trial did not complete: {case}")
-        except Exception:
+        except Exception as error:
             # A published result must stay here, too. But this error is the one to show.
             with suppress(Exception):
                 self.save_published()
+            if not self.published() <= self.received():
+                error.add_note("The logger did not save every published result.")
             raise
         self.save_published()
         return calls
