@@ -6,6 +6,7 @@ import "monaco-editor/features/codicon/register";
 import "monaco-editor/features/diffEditor/register";
 import "monaco-editor/features/find/register";
 import { useEffect, useRef } from "react";
+import { isClosed } from "./versions.js";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() }; // compares the texts
 
@@ -38,8 +39,8 @@ monaco.editor.defineTheme("robo", {
 // Every update without the names would take them away.
 const NAMES = { originalAriaLabel: "앞 설정, 읽기 전용", modifiedAriaLabel: "뒤 설정, 읽기 전용" };
 
-export default function Diff({ before, after, fold, onChanges, go }) {
-  const place = useRef(null), diff = useRef(null);
+export default function Diff({ before, after, fold, onFound, go }) {
+  const place = useRef(null), diff = useRef(null), texts = useRef({});
   useEffect(() => {
     const box = place.current; // the last events come when React has already emptied the reference
     const editor = diff.current = monaco.editor.createDiffEditor(box, {
@@ -49,7 +50,7 @@ export default function Diff({ before, after, fold, onChanges, go }) {
       scrollbar: { alwaysConsumeMouseWheel: false }, // at its ends the page scrolls on
       fontFamily: "ui-monospace, Consolas, monospace", fontSize: 13,
     });
-    editor.onDidUpdateDiff(() => onChanges(editor.getLineChanges()));
+    editor.onDidUpdateDiff(() => onFound({ ...texts.current, changes: editor.getLineChanges() }));
     // As high as the text. The other side has the same height, and compare.css has the limit.
     const side = editor.getModifiedEditor();
     side.onDidContentSizeChange(() => { box.style.height = `${side.getContentHeight() + 2}px`; });
@@ -60,7 +61,9 @@ export default function Diff({ before, after, fold, onChanges, go }) {
     return () => { editor.dispose(); diff.current = null; };
   }, []);
   useEffect(() => {
-    const [original, modified] = [before, after].map((text) => monaco.editor.createModel(text, "toml"));
+    // Monaco would call the empty row behind the last end of a line a line that the other side does not have.
+    const [original, modified] = [before, after].map((text) => monaco.editor.createModel(isClosed(text) ? text : `${text}\n`, "toml"));
+    texts.current = { before, after };
     diff.current.setModel({ original, modified });
     return () => {
       diff.current?.setModel(null);

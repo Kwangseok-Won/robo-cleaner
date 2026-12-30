@@ -378,16 +378,20 @@ test("every colour of the settings can be read", async ({ evaluation }) => {
 });
 
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {
-  let changed = 0;
+  let changed = 0, history = "shallow clone";
   await page.route("**/*.js", async (route) => {
     const answer = await route.fetch();
-    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, () => { changed++; return "{}"; });
+    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, () => { changed++; return "{}"; })
+      .replace(/=`(?:no repository|shallow clone|whole clone)`/, () => { changed++; return `=\`${history}\``; });
     await route.fulfill({ response: answer, body });
   });
   await open(page);
-  expect(changed).toBe(1);
+  expect(changed).toBe(2);
   await expect(page.getByText("git fetch --unshallow")).toBeVisible();
   expect((await lines(page)).map(({ text }) => text).join("\n")).toBe(git("show", "HEAD:config/robo_cleaner.toml"));
+  history = "no repository"; // a folder that never was a clone
+  await open(page);
+  await expect(page.getByText("이 폴더에는 Git 이력이 없습니다.")).toBeVisible();
 });
 
 test("a finger can use everything, and no keyboard opens over the settings", async ({ browser }) => {

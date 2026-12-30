@@ -170,6 +170,20 @@ async function present(page, words, pair) {
 }
 const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
 
+test("nothing is said about the pair before", async ({ settings }) => {
+  await open(settings, "0ff44ad/0ff44ad");
+  // What the page says at the very moment of another choice, before the editor has compared the texts.
+  const choose = (name, id) => choice(settings, name).evaluate((list, id) => {
+    list.value = id;
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+    return document.querySelector("[role=status]").textContent;
+  }, id);
+  for (const [name, id, ...pair] of [["뒤 설정", "75519c0", "0ff44ad", "75519c0"], ["앞 설정", "2d62c28", "2d62c28", "75519c0"], ["뒤 설정", "now", "2d62c28", "now"]]) {
+    expect(await choose(name, id), pair.join(" ")).toBe("비교하는 중입니다.");
+    await expect(said(settings)).toHaveText(counted(difference(...pair)));
+  }
+});
+
 test("a line with other spaces is another line, like for Git", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await present(page, text("now").replace("control_period_s", "  control_period_s"), "2d62c28/now");
@@ -189,6 +203,10 @@ test("what the editor leaves out of its lines is told as well", async ({ page })
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF입니다.");
   await present(page, mark(same.replace("\n", "\\r\n")), "75519c0/now"); // only one line of them
   await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 맨 앞의 BOM은 뒤 설정에만 있습니다. 줄바꿈 문자는 앞 설정이 LF, 뒤 설정이 CRLF와 LF입니다.");
+  await present(page, same.replace(/\n$/, ""), "75519c0/now"); // Git would call the last line another one
+  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 앞 설정에만 있습니다.");
+  await press(page, "서로 바꾸기");
+  await expect(said(page)).toHaveText("줄의 내용은 같습니다. 파일 끝의 줄바꿈은 뒤 설정에만 있습니다.");
   await present(page, mark(text("now")), "75519c0/now"); // beside other lines
   await expect(said(page)).toHaveText(`${counted(difference("75519c0", "now"))} 파일 맨 앞의 BOM은 뒤 설정에만 있습니다.`);
 });
@@ -324,14 +342,15 @@ test("the evaluation page leads to the pair of its settings", async ({ page, bro
 
 test("a clone without the commits of some evaluations says how many", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  let keep;
+  let keep, history = "shallow clone";
   await page.route("**/*.js", async (route) => {
     const answer = await route.fetch();
     const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) =>
-      at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
+      at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")))
+      .replace(/=`(?:no repository|shallow clone|whole clone)`/, `=\`${history}\``);
     await route.fulfill({ response: answer, body });
   });
-  const note = page.locator(".note", { hasText: "git fetch --unshallow" });
+  const note = page.locator(".note", { hasText: "평가 때의 커밋" });
   const offered = () => choice(page, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
   keep = () => true;
   await open(page);
@@ -355,8 +374,14 @@ test("a clone without the commits of some evaluations says how many", async ({ p
   keep = () => false;
   await open(page);
   expect(await offered()).toEqual(["now"]);
-  await expect(note).toContainText(`평가 때의 커밋 ${codes.length}개가 없어`);
   await expect(said(page)).toHaveText("두 설정이 같습니다.");
+  // What helps depends on what is here.
+  for (const [found, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch origin", "no repository": "git clone" })) {
+    history = found;
+    await open(page);
+    await expect(note).toContainText(`평가 때의 커밋 ${codes.length}개가 없어`);
+    expect(await note.locator("code").allTextContents()).toEqual([way]);
+  }
 });
 
 test("an editor that cannot be loaded leaves a message", async ({ page }) => {

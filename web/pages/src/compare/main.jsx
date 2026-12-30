@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
-import { NoSettings } from "../no_settings.jsx";
-import { first, missing, versionOf, versions } from "./versions.js";
+import { HowToGetThem, NoSettings } from "../no_settings.jsx";
+import { first, isClosed, missing, versionOf, versions } from "./versions.js";
 
 // Monaco Editor does not support phones, and two texts need the width. page.css has the same condition.
 const DESKTOP = matchMedia("(min-width: 900px) and (any-pointer: fine)");
@@ -20,14 +20,16 @@ const only = (changes, side) => changes.reduce((sum, change) => {
   const [start, end] = ["Start", "End"].map((edge) => change[`${side}${edge}LineNumber`]);
   return end ? sum + end - start + 1 : sum;
 }, 0);
-// Monaco leaves the mark in front of the first line (BOM) and the ends of the lines out of its comparison.
+// What is not in the lines that Monaco compares: a mark in front of the first one (BOM), and the characters behind each.
 const ENDS = { "\r\n": "CRLF", "\n": "LF", "\r": "CR" };
 function beside(before, after) {
   const marks = [before, after].map((text) => text.startsWith("\ufeff"));
   const ends = [before, after].map((text) => [...new Set(text.match(/\r\n?|\n/g))].map((end) => ENDS[end]).sort().join("와 "));
+  const closed = [before, after].map(isClosed);
   return [
     marks[0] !== marks[1] && ` 파일 맨 앞의 BOM은 ${marks[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
     ends[0] !== ends[1] && ` 줄바꿈 문자는 앞 설정이 ${ends[0]}, 뒤 설정이 ${ends[1]}입니다.`,
+    closed[0] !== closed[1] && ` 파일 끝의 줄바꿈은 ${closed[0] ? "앞" : "뒤"} 설정에만 있습니다.`,
   ];
 }
 function say(changes, before, after) {
@@ -51,7 +53,9 @@ const Choice = ({ id, name, value, onChange }) => (
 function Compare() {
   const [{ before, after, lost }, setPair] = useState(fromAddress);
   const choose = (pair) => setPair({ before, after, lost: [], ...pair });
-  const [changes, setChanges] = useState(null);
+  const [found, setFound] = useState({});
+  // What the editor found in the pair before says nothing about this one.
+  const changes = found.before === before.text && found.after === after.text ? found.changes : null;
   const [fold, setFold] = useState(true);
   const go = useRef(null);
   const signed = [...new Set([before, after].flatMap((one) => [...one.signed]))];
@@ -79,13 +83,13 @@ function Compare() {
         <label><input type="checkbox" checked={fold} onChange={(event) => setFold(event.target.checked)} /> 같은 부분 접기</label>
       </div>
       <Suspense fallback={<p className="wait">비교 화면을 불러오는 중입니다.</p>}>
-        <Diff before={before.text} after={after.text} fold={fold} onChanges={setChanges} go={go} />
+        <Diff before={before.text} after={after.text} fold={fold} onFound={setFound} go={go} />
       </Suspense>
       {signed.length > 0 && (
         <p className="note">고른 설정으로 돌린 평가 가운데 <code>{signed.join(", ")}</code>에는 커밋하지 않은 변경도 있었습니다. 여기에는 커밋에 든 설정이 나오므로 그때 쓴 값과 다를 수 있습니다.</p>
       )}
       {missing.size > 0 && (
-        <p className="note">이 복제본에는 평가 때의 커밋 {missing.size}개가 없어 그때의 설정은 고를 수 없습니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 나옵니다.</p>
+        <p className="note">평가 때의 커밋 {missing.size}개가 없어 그때의 설정은 고를 수 없습니다. <HowToGetThem /></p>
       )}
     </>
   );
@@ -98,11 +102,12 @@ function Page() {
     DESKTOP.addEventListener("change", follow);
     return () => DESKTOP.removeEventListener("change", follow);
   }, []);
-  if (desktop) return versions.length ? <Compare /> : <NoSettings />;
+  if (!versions.length) return <NoSettings />; // the other page has none either
+  if (desktop) return <Compare />;
   return (
     <p className="only">
       <strong>PC에서 여는 화면입니다.</strong> 두 설정을 나란히 놓을 너비와 마우스가 필요합니다. 여기에 쓴 편집기도 휴대폰을 지원하지 않습니다.
-      평가마다 쓴 설정 파일은 <a href="./eval.html">평가 화면</a>에서 볼 수 있습니다.
+      설정 파일을 하나씩 읽는 일은 <a href="./eval.html">평가 화면</a>에서 할 수 있습니다.
     </p>
   );
 }

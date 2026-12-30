@@ -1,6 +1,6 @@
 // What goes into the built pages.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -32,8 +32,15 @@ const test = base.extend({
 
 test("a build has the settings of the commits and nothing that is not committed", ({ repository: { root, first, second } }) => {
   const built = readSettings(root, true);
-  expect(built).toEqual({ texts: ["a = 1\n", "a = 2\n"], at: { [first]: 0, [`${second}+`]: 1 }, now: "a = 2\n" });
+  expect(built).toEqual({ texts: ["a = 1\n", "a = 2\n"], at: { [first]: 0, [`${second}+`]: 1 }, now: "a = 2\n", history: "whole clone" });
   expect(readSettings(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
+});
+
+test("a clone with only the newest commit says that it is not whole", ({ repository: { folder, root, second } }) => {
+  const clone = join(folder, "clone");
+  execFileSync("git", ["clone", "-q", "--depth", "1", root.href, clone]);
+  cpSync(join(folder, "docs"), join(clone, "docs"), { recursive: true }); // the tables name the commits
+  expect(readSettings(pathToFileURL(`${clone}/`), true)).toEqual({ texts: ["a = 2\n"], at: { [`${second}+`]: 0 }, now: "a = 2\n", history: "shallow clone" });
 });
 
 test("the server for development watches the settings file", () => {
@@ -45,8 +52,8 @@ test("the server for development watches the settings file", () => {
 
 test("a build without Git has no settings, because nobody knows what is committed", ({ repository: { folder, root } }) => {
   rmSync(join(folder, ".git"), { recursive: true });
-  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null });
-  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n" });
+  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null, history: "no repository" });
+  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n", history: "no repository" });
 });
 
 test("pages that were built without Git say so", async ({ page }) => {
@@ -61,9 +68,13 @@ test("pages that were built without Git say so", async ({ page }) => {
   await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
   await expect(page.locator(".cm-editor")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("30회 가운데 23회");
-  await page.goto("http://pages.test/settings.html");
-  await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  for (const width of [1280, 880]) { // the page of the evaluations could not help a narrow window either
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("http://pages.test/settings.html");
+    await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
+    await expect(page.getByText("PC에서 여는 화면입니다.")).toHaveCount(0);
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+  }
   rmSync(folder, { recursive: true });
 });
 

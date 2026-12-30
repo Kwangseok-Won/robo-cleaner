@@ -23,6 +23,8 @@ export const versions = [
   ...[...found.values()].map((one) => ({ ...one, name: `${[...one.names].join(", ")} · ${one.first}` })),
   ...(now === null ? [] : [{ id: "now", ids: new Set(["now"]), signed: new Set(), name: "지금의 설정", text: now }]),
 ];
+// Whether the last line has an end. Some editors take it away.
+export const isClosed = (text) => /[\r\n]$/.test(text);
 // Any commit with the same text will do. A clone without the first of them has another one in its links.
 export const versionOf = (id) => versions.find(({ ids }) => ids.has(id));
 // Two evaluations with the same text have one entry.

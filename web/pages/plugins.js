@@ -52,13 +52,15 @@ function commits(root) {
 }
 
 // config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
-// A clone without the old commits only has the present one.
+// A clone without the old commits only has the present one. What helps then depends on the history.
 export function readSettings(root, building) {
-  const show = (commit) => {
+  const git = (...words) => {
     try {
-      return execFileSync("git", ["show", `${commit}:${FILE}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    } catch { /* not in this clone */ }
+      return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch { /* no Git, no repository or no such commit */ }
   };
+  const show = (commit) => git("show", `${commit}:${FILE}`);
+  const history = { true: "shallow clone", false: "whole clone" }[git("rev-parse", "--is-shallow-repository")?.trim()] ?? "no repository";
   const texts = [], at = {};
   for (const code of commits(root)) {
     const commit = code.replace("+", ""); // the sign tells that something was not committed
@@ -69,7 +71,7 @@ export function readSettings(root, building) {
   }
   // Pages for others must not have what is not committed, so without Git they have nothing.
   // The server for development shows the file itself.
-  return { texts, at, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8") };
+  return { texts, at, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8"), history };
 }
 
 let building = false;
