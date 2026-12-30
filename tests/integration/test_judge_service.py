@@ -249,11 +249,13 @@ def handle_one(ros, session):
     session.executor.add_node(node)
 
 
-def test_a_timeout_goes_back_before_any_callback(ros, session):
+@pytest.mark.parametrize("lose_reply", [False, True])
+def test_a_timeout_goes_back_before_any_callback(ros, session, lose_reply):
+    """Also when the check would throw the answer to the first request away."""
     request = finish(session, "a")
     session.executor.remove_node(session.nodes[1])  # the server does not come to it
     for number in (1, 2):
-        receipt, reply = session.call(request, False)
+        receipt, reply = session.call(request, lose_reply and number == 1)
         assert reply == {"response": "timeout"} and told(receipt) == NOTHING
         assert ros.now == pytest.approx(number * WAIT)
         assert not session.client.pending  # an answer that still comes is dropped

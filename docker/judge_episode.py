@@ -222,12 +222,11 @@ class Session:
     def call(self, request, lose_reply):
         """Send a request once. A timeout goes back at once, with or without a callback.
 
-        Only the injected loss of a reply needs its callback in time. Any other can come
-        after the timeout, during a later call. Another episode has other bytes, but a
-        resend has the same. The service handles the requests of its one client in the
-        order sent, so with a callback for every send the last one is for this send.
-        With fewer, the missing one is late or its request was lost. The receipt then
-        says None for what the server did with this send.
+        The callback can come after the timeout, during a later call. Another episode
+        has other bytes, but a resend has the same. The service handles the requests of
+        its one client in the order sent, so with a callback for every send the last one
+        is for this send. With fewer, the missing one is late or its request was lost.
+        The receipt then says None for what the server did with this send.
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
@@ -239,18 +238,18 @@ class Session:
 
         before = len(handled())
         future = self.client.call_async(request)
-        if lose_reply:
-            # Spin just the server callback first. Discard its pending reply
-            # before this single-threaded executor can dispatch it to the client.
-            self.wait(
-                lambda: len(handled()) >= number,
-                timeout,
-                "No server callback before loss injection",
-            )
-            if future.done() or not handled()[-1][3]:
-                raise RuntimeError("Expected a published result and pending reply")
-            self.client.remove_pending_request(future)
         try:
+            if lose_reply:
+                # Spin just the server callback first. Discard its pending reply
+                # before this single-threaded executor can dispatch it to the client.
+                self.wait(
+                    lambda: len(handled()) >= number,
+                    timeout,
+                    "No server callback before loss injection",
+                )
+                if future.done() or not handled()[-1][3]:
+                    raise RuntimeError("Expected a published result and pending reply")
+                self.client.remove_pending_request(future)
             self.wait(future.done, timeout, "JudgeEpisode response timeout")
         except TimeoutError:
             # An answer that still comes is not for the resend. rclpy drops it now.
