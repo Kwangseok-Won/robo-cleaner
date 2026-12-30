@@ -12,7 +12,7 @@ from find_blocks import LIGHTS, TAGS, K, find_markers
 from pick_poc import default_workspace
 
 SETUP = pick.CONFIG["bin_views"]
-VIEWS = ("s8", "s6", "grand")
+VIEWS = ("s8", "s7", "grand")
 DEFAULT_VIEWS = 1
 PRESETS = ("lamp", "warm", "cold", "dim")
 WIDTH, HEIGHT = SETUP["size_px"]

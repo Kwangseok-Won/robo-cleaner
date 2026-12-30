@@ -37,7 +37,8 @@
 | [손목 회전](wrist_place.md) | [scripts/wrist_place.py](../scripts/wrist_place.py)와 기존 수납장·쌓기 Scene | 있음. 집기와 운반 사이에 손목을 돌림 |
 | [굴려 쌓기](roll_stack.md) | [scripts/roll_stack.py](../scripts/roll_stack.py)와 [scenes/roll_stack.xml](../scenes/roll_stack.xml) | 있음. 옆면과 밑면에 마커를 더 붙임 |
 | [상자 두 개 쌓기](stack_boxes.md) | [scripts/stack_boxes.py](../scripts/stack_boxes.py)와 [scenes/stack_boxes.xml](../scenes/stack_boxes.xml) | 있음. 아래 상자도 움직일 수 있음 |
-| [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
+| [조명과 카메라 수](bin_views.md) | [bin_views.py](../scripts/bin_views.py), [조명](../tests/integration/test_bin_lighting.py), [시점](../tests/integration/test_bin_views.py), [조합표 계산](../scripts/camera_matrix.py)과 [쓰기](../scripts/camera_workbook.py), [조합표 테스트](../tests/integration/test_camera_matrix.py) | 있음. 상부 사진으로 빈 수납장을 찾고 보조 시점으로 높이를 확인함 |
+| [카메라 센서 설치 가이드](sensor_installation.md) | [print_installation.py](../scripts/print_installation.py), [테스트](../tests/integration/test_installation_guide.py) | 있음. 가이드를 A4 다섯 쪽의 [현장용 PDF](../static/sensor_installation.pdf)로 인쇄함 |
 | [마커 줄이기와 카메라 자리](fewer_marks.md) | [compare_marks.py](../scripts/compare_marks.py), [draw_marks.py](../scripts/draw_marks.py), [결과](demo/marks/), [테스트](../tests/integration/test_compare_marks.py) | 실험. 릴리스한 실행기에서 Scene을 조립하는 함수와 사진을 읽는 함수만 실행 중에 바꿔, 마커 구성, 카메라 자리와 책상 색을 비교함. 로봇은 쓰지 않음 |
 | [빈 수납장 선택](multi_bin.md) | [multi_bin.py](../scripts/multi_bin.py), [bin_motion.py](../scripts/bin_motion.py), [수납장·탑 Scene](scene.md#실험별-배치) | 있음. 테두리 번호와 바닥 격자를 읽어 목적지를 정함 |
 | [제어 방식](control.md) | [check_control.py](../scripts/check_control.py), [테스트](../tests/integration/test_control.py) | 있음. 관절마다의 PD 식을 모델에서 읽고, 손끝이 목표에서 뒤처진 거리를 단계마다 잼. 제어와 판정은 바꾸지 않음 |

@@ -1,0 +1,451 @@
+"""The guide for the three phones, the settings and the printed guide say the same."""
+
+import base64
+import os
+import re
+import subprocess
+import sys
+from contextlib import contextmanager
+from html.parser import HTMLParser
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.request import url2pathname
+
+import cv2
+import numpy as np
+import pytest
+
+from robo_cleaner.config import ROOT, load_config
+
+DOCS = ROOT / "docs"
+GUIDE = (DOCS / "sensor_installation.md").read_text(encoding="utf-8")
+VIEWS = (DOCS / "bin_views.md").read_text(encoding="utf-8")
+SETUP = load_config()["bin_views"]
+PHONES = {"s8": "Galaxy S8+", "s7": "Galaxy S7 edge", "grand": "Galaxy Grand Max"}
+TABLE_MM = 720  # height of the table, docs/setup.md
+
+
+@pytest.fixture
+def printer(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import print_installation
+
+    return print_installation
+
+
+def place(name):
+    """U, V and H of a lens in mm, its distance from P and how far down it looks."""
+    x, y, z = SETUP[name]["position_m"]
+    away = np.subtract(SETUP[name]["position_m"], SETUP["aim_m"])
+    down = np.rad2deg(np.arctan2(away[2], np.hypot(*away[:2])))
+    lens = round(500 - 1000 * y), round(100 + 1000 * x), round(1000 * z)
+    return *lens, round(1000 * np.linalg.norm(away)), f"{down:.1f}".removesuffix(".0")
+
+
+@pytest.mark.parametrize(("name", "phone"), PHONES.items())
+def test_both_guides_have_the_places_of_the_settings(name, phone):
+    u, v, h, _, down = place(name)
+    (row,) = re.findall(rf"^\| .. · {re.escape(phone)} \|(.+)\|$", GUIDE, re.MULTILINE)
+    assert [cell.strip() for cell in row.split("|")] == [
+        f"{u:,}, {v}",
+        f"{h}",
+        f"{h + TABLE_MM:,}",
+        f"{down}°",
+    ]
+    (row,) = re.findall(rf"^\| \d대 · .*{re.escape(phone)}.*$", VIEWS, re.MULTILINE)
+    lens, angles = row.split("|")[2:4]
+    assert lens.strip() == f"({u}, {v}, {h})mm"
+    assert angles.strip() == f"{down}° / {SETUP[name]['fovy_deg']}°"
+
+
+def test_the_distances_and_angles_of_view_are_those_of_the_settings():
+    top, front, side = (place(name)[3] for name in PHONES)
+    assert f"상부 {top}mm, 정면 약 {front}mm, 측면 약 {side:,}mm" in GUIDE
+    # Two phones of one kind may still see different angles, once they are measured.
+    top, front, side = (SETUP[name]["fovy_deg"] for name in PHONES)
+    assert f"세로 화각은 상부 {top}°, 정면 {front}°, 측면 {side}°로" in GUIDE
+
+
+class Words(HTMLParser):
+    """The words between <main> and </main>, so without the head and foot of a page."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.inside, self.words = False, []
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        self.inside |= tag in ("main", "svg")
+        self.drawing = tag == "svg"
+
+    def handle_endtag(self, tag):
+        self.inside &= tag != "main"
+
+    def handle_data(self, data):
+        self.words += data.split() if self.inside else []
+
+
+def test_the_printed_guide_has_every_word_of_the_text(printer):
+    """In the same order, and nothing of the Markdown around them."""
+    title, sheets = printer.pages(GUIDE)
+    drawings = re.compile(r"<figure .*?</figure>", re.DOTALL)
+    assert len(drawings.findall(sheets)) == 3
+    printed = " ".join(Words(drawings.sub("", sheets)).words)
+    text = GUIDE[GUIDE.index("\n## ") :]
+    text = re.sub(r"!\[[^]]*\]\([^)]+\)", "", text)  # pictures and drawings
+    text = re.sub(r"\[([^] ][^]]*)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"^\|[-:| ]+\|$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^(#+|>|- \[ \]|-|\d+\.) ", "", text, flags=re.MULTILINE)
+    text = re.sub(r"\*\*|`|\|", " ", text)
+    numbers = [f"0{number}" for number in range(1, 6)]
+    heads = [line[3:] for line in GUIDE.splitlines() if line.startswith("## ")]
+    for number, head in zip(numbers, heads, strict=True):
+        printed = printed.replace(f"{number} {head}", head, 1)
+        assert f"<i>{number}</i>{head}</h2>" in sheets
+    assert "".join(printed.split()) == "".join(text.split())
+    version = re.search(r"· (v\d+\.\d+) ·", GUIDE)[1]
+    assert title == f"카메라 센서 설치 가이드 {version}"
+
+
+def printed_as(printer, text):
+    """The mark in the PDF of this text."""
+    _, sheets = printer.pages(text)
+    return printer.fingerprint(sheets)
+
+
+def test_the_stored_guide_was_printed_from_this_text(printer):
+    """And with this look and these pictures. A comment in the PDF has their hash."""
+    title, _ = printer.pages(GUIDE)
+    stored = (ROOT / "static/sensor_installation.pdf").read_bytes()
+    (written,) = re.findall(rb"/Title <([0-9A-F]+)>", stored)
+    assert bytes.fromhex(written.decode()).decode("utf-16") == title
+    assert len(re.findall(rb"/Type /Page\b", stored)) == GUIDE.count("\n## ")
+    marks = re.findall(rb"^% Printed from ([0-9a-f]{64})$", stored, re.MULTILINE)
+    assert marks == [printed_as(printer, GUIDE).encode()]
+    for words in ("안전 끈", "전원"):
+        assert words in GUIDE
+        changed = GUIDE.replace(words, "", 1)
+        assert printed_as(printer, changed) != printed_as(printer, GUIDE)
+
+
+@pytest.fixture
+def own_guide(printer, monkeypatch, tmp_path):
+    """A short guide with one picture, in a folder of its own."""
+    _, png = cv2.imencode(".png", np.arange(48, dtype=np.uint8).reshape(4, 4, 3))
+    (tmp_path / "look.png").write_bytes(png)
+    guide = tmp_path / "guide.md"
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n| a |\n| --- |\n| ![b](look.png) |\n"
+    guide.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(printer, "GUIDE", guide)
+    return guide
+
+
+def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
+    text, look = own_guide.read_text("utf-8"), own_guide.with_name("look.png")
+    whole, first = look.read_bytes(), printed_as(printer, text)
+    assert base64.b64encode(whole).decode() in printer.document(*printer.pages(text))
+    for data in (whole[:-20], whole[: len(whole) // 2], b"no picture", b""):
+        look.write_bytes(data)
+        with pytest.raises(ValueError, match=r"Damaged picture.*look\.png"):
+            printer.pages(text)
+    _, other = cv2.imencode(".png", np.zeros((4, 4, 3), np.uint8))
+    look.write_bytes(other)
+    assert printed_as(printer, text) != first
+    look.unlink()
+    with pytest.raises(FileNotFoundError, match=r"look\.png"):
+        printer.pages(text)
+
+
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>'
+
+
+@pytest.mark.parametrize(
+    ("data", "fault"),
+    [
+        ("", "Damaged picture"),
+        ("<svg><g></svg>", "Damaged picture"),
+        ("<svg><path d=", "Damaged picture"),
+        # This would count for the whole page, and take the list away.
+        (SVG.replace("{}", "<style>li { display: none }</style>"), "has style"),
+        (SVG.format("<foreignObject/>"), "has foreignObject"),
+        (SVG.format("<script>document.body.remove()</script>"), "has script"),
+    ],
+)
+def test_a_drawing_is_whole_and_brings_nothing_but_shapes(
+    printer, own_guide, data, fault
+):
+    side = own_guide.with_name("side.svg")
+    side.write_text(data, encoding="utf-8")
+    with pytest.raises(ValueError, match=fault) as told:
+        printer.block("![side](side.svg)")
+    assert "side.svg" in str(told.value)
+
+
+@pytest.mark.parametrize("sign", ["<?a {} ?>", "<!--{} -->"])
+def test_the_page_gets_only_what_was_looked_at(printer, own_guide, sign):
+    """For a browser both end at the first >, and what follows is no comment."""
+    hidden = sign.format("><style>li { display: none }</style>")
+    side = own_guide.with_name("side.svg")
+    side.write_text(hidden + SVG.format(hidden + '<path d="M0 0H9"/>'), "utf-8")
+    page = printer.block("![side](side.svg)")
+    assert "style" not in page and '<path d="M0 0H9"' in page
+
+
+def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
+    """Git may give a drawing other ones on Windows, and the same is printed."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    side, marks = own_guide.with_name("side.svg"), set()
+    for end in ("\n", "\r\n"):
+        side.write_bytes(SVG.format(f'<path{end} d="M0 0H9"/>').encode())
+        marks.add(printed_as(printer, text))
+    assert len(marks) == 1
+
+
+def printed(guide, *options, act="printer.main()"):
+    """Print another guide with the real browser, in a process of its own: only one part
+    of a process may use Playwright at a time, and other tests do."""
+    code = "import os, sys, pathlib, print_installation as printer\n"
+    code += f"printer.GUIDE = pathlib.Path(sys.argv.pop(1))\n{act}"
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            guide,
+            "--out",
+            guide.with_name("a.pdf"),
+            *options,
+        ],
+        cwd=ROOT / "scripts",
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    if "playwright install" in done.stderr:  # nobody would see that in CI
+        miss = pytest.fail if os.getenv("CI") else pytest.skip
+        miss("Requires uv run --locked playwright install chromium")
+    return done
+
+
+@pytest.mark.parametrize(
+    ("inside", "seen"),
+    [
+        ('<path d="M0 0H9V9Z"/>', True),
+        ("<text y='9'>AM7T</text>", True),
+        ("", False),
+        ('<defs><rect width="9" height="9"/></defs>', False),
+        ('<rect width="9" height="9" fill="none"/>', False),
+    ],
+)
+def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
+    """The page would have an empty place, and the PDF as many sheets as before."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    own_guide.write_text(text, encoding="utf-8")
+    side = own_guide.with_name("side.svg")
+    side.write_text(SVG.format(inside), encoding="utf-8")
+    done = printed(own_guide)
+    assert (done.returncode == 0) == seen, done.stderr
+    assert own_guide.with_name("a.pdf").exists() == seen
+    assert ("does not show side.svg" in done.stderr) == (not seen)
+
+
+LOOK = """
+from playwright.sync_api import sync_playwright
+with sync_playwright() as playwright:
+    here = os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
+    page = playwright.chromium.launch(executable_path=here).new_page()
+    page.set_content(printer.document(*printer.pages(printer.GUIDE.read_text("utf-8"))))
+    page.locator("h2").screenshot(path=printer.GUIDE.with_name("head.png"))
+"""
+
+
+def test_a_drawing_covers_nothing_around_it(own_guide):
+    """Its shapes may reach out of it. They end where its own place does."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    own_guide.write_text(text, encoding="utf-8")
+    wide = SVG.replace(">{}", ' overflow="visible">{}')
+    side = '<rect x="-999" y="-999" width="1999" height="1999"/>'
+    own_guide.with_name("side.svg").write_text(wide.format(side), encoding="utf-8")
+    done = printed(own_guide, act=LOOK)
+    assert done.returncode == 0, done.stderr
+    head = cv2.imread(str(own_guide.with_name("head.png")))
+    assert np.median(head) == 255 and head.min() < 100  # paper and its words
+
+
+@pytest.mark.parametrize(
+    ("css", "fine"),
+    [
+        ('/* a */ @font-face { font-family: "A"; src: url(a.woff2) }\n/* b */', True),
+        ("section:last-child { display: none }", False),
+        ("@media print { @font-face { src: url(a) } }", False),
+        ('@import "other.css";', False),
+        # Who takes away what is between the signs of a comment takes the rule as well.
+        (
+            """@font-face { font-family: "/*"; src: url(a) } td { display: none }
+            @font-face { font-family: "*/"; src: url(b) }""",
+            False,
+        ),
+    ],
+)
+def test_the_added_style_brings_nothing_but_fonts(own_guide, css, fine):
+    """The mark in the PDF knows nothing of it, so it must not hide a word."""
+    file = own_guide.with_name("more.css")
+    file.write_text(css, encoding="utf-8")
+    done = printed(own_guide, "--css", file)
+    assert (done.returncode == 0) == fine, done.stderr
+    assert own_guide.with_name("a.pdf").exists() == fine
+    assert ("may only have @font-face rules" in done.stderr) == (not fine)
+
+
+def test_a_font_that_is_not_there_is_an_error(own_guide):
+    """The browser would take another one, which may have no Korean letters."""
+    file = own_guide.with_name("more.css")
+    css = '@font-face { font-family: "Noto Sans CJK KR"; src: url(gone.woff2) }'
+    file.write_text(css, encoding="utf-8")
+    done = printed(own_guide, "--css", file)
+    assert done.returncode and "does not find the font" in done.stderr
+    assert "Noto Sans CJK KR" in done.stderr
+    assert not own_guide.with_name("a.pdf").exists()
+
+
+def test_a_sign_that_no_font_has_is_an_error(own_guide):
+    """Without a Korean font the whole guide would be printed as empty boxes."""
+    text = own_guide.read_text("utf-8")
+    unknown = "\U0003fffc"  # nobody has given this number a sign
+    for more, fine in (("가°", True), (f"가{unknown}", False)):
+        own_guide.write_text(f"{text}\n{more}\n", encoding="utf-8")
+        done = printed(own_guide)
+        assert (done.returncode == 0) == fine, done.stderr
+        assert (f"No font here has {unknown}. Install" in done.stderr) == (not fine)
+
+
+def test_the_added_style_finds_its_fonts(printer, own_guide):
+    """Their addresses begin at the style, and the page is in another folder."""
+    file = own_guide.with_name("more.css")
+    file.write_text("", encoding="utf-8")
+    page = printer.document("", "", file)
+    assert f'<base href="{file.as_uri()}">' in page
+
+
+@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width", "disk"])
+def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
+    """With a browser that is only played. Another file of that name stays as it is, and
+    so does the guide that was printed before, if this one does not get ready."""
+    opened = []
+    absent = ["look.png"] if fault == "picture" else []
+    mark = printed_as(printer, own_guide.read_text("utf-8"))
+    much = {"length": [7, 0], "width": [0, 7]}.get(fault, [0, 0])
+    answers, paper = {"img": absent, "main": [[0, 0], much]}, []
+
+    def goto(address):
+        assert paper == ["print"]  # the look on a screen may be another one
+        opened.append(Path(url2pathname(address.removeprefix("file:"))))
+        html = opened[0].read_text("utf-8")
+        assert 'title="look.png"' in html and "· v0.1</span>" in html
+        # Somebody changes the guide while the browser prints.
+        own_guide.write_text("# Other\n\n· v0.2 ·\n\n## Part\n\na\n", encoding="utf-8")
+
+    page = SimpleNamespace(
+        emulate_media=lambda media: paper.append(media),
+        goto=goto,
+        evaluate=lambda _: [],
+        eval_on_selector_all=lambda selector, _: answers[selector],
+        locator=lambda _: SimpleNamespace(all=list),
+        pdf=lambda **_: b"%PDF\nstartxref\n0\n%%EOF\n",
+    )
+
+    def launch(**_):
+        if fault == "start":
+            raise RuntimeError("no browser")
+        return SimpleNamespace(new_page=lambda **_: page, close=lambda: None)
+
+    @contextmanager
+    def played():
+        yield SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+
+    monkeypatch.setattr("playwright.sync_api.sync_playwright", played)
+    folder = own_guide.parent / "out"
+    folder.mkdir()
+    out, other = folder / "guide.pdf", folder / "guide.html"
+    out.write_bytes(b"old")
+    other.write_text("mine", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
+
+    def fill(path, data):
+        path.open("wb").close()  # as write_bytes() begins
+        raise OSError("no space left")
+
+    if fault == "disk":
+        monkeypatch.setattr(Path, "write_bytes", fill)
+    if fault:
+        faults = r"look\.png|7|no browser|no space left"
+        with pytest.raises((SystemExit, RuntimeError, OSError), match=faults):
+            printer.main()
+        assert out.read_bytes() == b"old"
+    else:
+        printer.main()
+        assert out.read_text("utf-8").splitlines()[1] == f"% Printed from {mark}"
+    assert other.read_text("utf-8") == "mine"
+    assert sorted(folder.iterdir()) == [other, out]
+    assert not any(path.exists() for path in opened)
+
+
+def test_the_printed_guide_has_the_name_of_a_pdf(printer, own_guide, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(own_guide)])
+    before = own_guide.read_bytes()
+    with pytest.raises(SystemExit):
+        printer.main()
+    assert own_guide.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("text", "fault"),
+    [
+        ("| a | b |\n| --- | --- |\n| 1 |", "another number of cells"),
+        ("| a | b |\n| 1 | 2 |", "No table"),
+        ("- a\n1. b", "Unknown list"),
+        ("> a\nb", "goes on without its mark"),
+        ("a\n- b", "No empty line before: - b"),
+        ("a\n| b |", "No empty line before"),
+        ("a\n### b", "No empty line before"),
+        ("### a\nb\n1. c", "No empty line before"),
+    ],
+)
+def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
+    with pytest.raises(ValueError, match=fault):
+        printer.block(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "page"),
+    [
+        ("[a](b.md)와 **c** `d`", "<p>a와 <b>c</b> <code>d</code></p>"),
+        ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
+        ("one\ntwo", "<p>one two</p>"),
+        ("### one", "<h3>one</h3>"),
+        ("### one\ntwo\nthree", "<h3>one</h3><p>two three</p>"),
+        ("### one\n- two", "<h3>one</h3><ul><li>two</li></ul>"),
+        ("> a\n> b", "<blockquote>a b</blockquote>"),
+        ("1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"),
+        ("- a\n- b", "<ul><li>a</li><li>b</li></ul>"),
+        ("- [ ] a", "<ul class=boxes><li><i></i>a</li></ul>"),
+        (
+            "| a | b |\n| --- | --- |\n| 1 | |\n| 2 | |",
+            (
+                '<table class=""><thead><tr><th>a</th><th class="write">b</th></tr>'
+                '</thead><tr><td>1</td><td class="write"></td></tr>'
+                '<tr><td>2</td><td class="write"></td></tr></table>'
+            ),
+        ),
+        (
+            "| a |\n| --- |\n| |",
+            (
+                '<table class="blank"><thead><tr><th>a</th></tr></thead>'
+                "<tr><td></td></tr></table>"
+            ),
+        ),
+    ],
+)
+def test_every_kind_of_text_gets_its_own_form(printer, text, page):
+    assert printer.block(text) == page
