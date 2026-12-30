@@ -136,7 +136,8 @@ export function readReasons(root, building) {
   const pushed = names.some((name) => commit && git("for-each-ref", "--count=1", "--contains", commit, `refs/remotes/${name}/`)?.trim());
   for (const file of WRITERS) {
     const shared = pushed && (building || git("diff", "--quiet", "HEAD", "--", file) !== undefined);
-    const text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8");
+    let text = "";
+    try { text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8"); } catch { /* the log is there without it */ }
     for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
   }
   return { commit, found };

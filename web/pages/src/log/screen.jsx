@@ -107,7 +107,7 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       }
       if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
     });
-    if (early) setTimeout(() => find.current(...early)); // the next effect writes the lines first
+    if (early && (early.only ?? id) === id) setTimeout(() => find.current(...early.what)); // the next effect writes the lines first
     const observer = new ResizeObserver(() => fit.current());
     observer.observe(place.current);
     return () => { observer.disconnect(); term.dispose(); };

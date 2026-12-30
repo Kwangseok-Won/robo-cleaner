@@ -47,8 +47,8 @@ function useEvents(source) {
     let wanted = true;
     const show = (next) => { if (wanted) setState({ source, ...next }); };
     const load = async () => STORED[`../../../../docs/demo/${SOURCES[source][1]}.jsonl`](); // it may not be there
-    load().then(
-      (text) => show({ events: parse(text.trimEnd().split("\n")) }), () => show({ failed: true }));
+    // Every line ends with its own sign. Any other empty line does not belong there, so it is shown.
+    load().then((text) => show({ events: parse(text ? text.replace(/\n$/, "").split("\n") : []) }), () => show({ failed: true }));
     return () => { wanted = false; };
   }, [source]);
   return state.source === source ? state : {};
@@ -57,23 +57,25 @@ function useEvents(source) {
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
 // The first table of "멈추거나 실패하면" is about safety. What it says counts whatever else is told.
 const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때" }, FIRST = "멈추거나-실패하면";
-function Summary({ state: { events, lost, failed, error }, episodes, one }) {
+// A line that cannot be read is shown, but it is no event.
+function countOf(events) {
+  const broken = events.filter((event) => event.broken).length;
+  return `사건 ${events.length - broken}건${broken ? `, 읽을 수 없는 줄 ${broken}개` : ""}`;
+}
+function Summary({ state: { source, events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
   if (lost) return <p role="status">개발 서버와 끊겼습니다. 다시 켜지면 이어집니다.</p>;
   if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({error}). 읽을 수 있게 되면 이어집니다.</p>;
   if (!events) return <p role="status">기록을 불러오는 중입니다.</p>;
+  if (!events.length && source !== "now") return <p role="status">기록이 비어 있습니다.</p>;
   if (!events.length) return <p role="status">아직 기록이 없습니다. 다른 터미널에서 <code>uv run --locked robo-cleaner</code>를 실행하면 여기에 나옵니다.</p>;
   if (!one) {
     const number = (one) => episodes.filter(({ state, word }) => state === one || (!state && word === one)).length, unsafe = episodes.filter((episode) => episode.unsafe).length;
-    return (
-      <p role="status">
-        에피소드 {episodes.length}개, 사건 {events.length}건.{" "}
-        {[["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["halt", "멈춤"], ["끝남", "끝남"], ["진행 중", "진행 중"]]
-          .filter(([state]) => number(state)).map(([state, name]) => `${name} ${number(state)}`).join(", ")}.{unsafe > 0 && ` 안전 위반 ${unsafe}.`}
-      </p>
-    );
+    const states = [["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["halt", "멈춤"], ["끝남", "끝남"], ["진행 중", "진행 중"]]
+      .filter(([state]) => number(state)).map(([state, name]) => `${name} ${number(state)}`).join(", ");
+    return <p role="status">에피소드 {episodes.length}개, {countOf(events)}.{states && ` ${states}.`}{unsafe > 0 && ` 안전 위반 ${unsafe}.`}</p>;
   }
-  return <p role="status">사건 {one.events.length}건, {one.order.at(-1).sim_time_s}초. <b data-state={one.unsafe ? "failure" : one.state}>{one.word}{one.unsafe && " · 안전 위반"}</b></p>;
+  return <p role="status">{countOf(one.events)}, {one.order.at(-1).sim_time_s}초. <b data-state={one.unsafe ? "failure" : one.state}>{one.word}{one.unsafe && " · 안전 위반"}</b></p>;
 }
 
 // The log is there to find where something went wrong, so this tells when, at which stage and why, and where to look.
@@ -112,8 +114,9 @@ function timesOf(events) {
   const clocks = new Map();
   let sum = 0;
   return events.map(({ episode_id, sim_time_s }) => {
-    sum += Math.max(0, sim_time_s - (clocks.get(episode_id) ?? 0)) * 1000;
-    clocks.set(episode_id, sim_time_s);
+    const before = clocks.get(episode_id) ?? 0;
+    sum += Math.max(0, sim_time_s - before) * 1000;
+    clocks.set(episode_id, Math.max(sim_time_s, before)); // an event may come late, and the clock does not go back
     return sum;
   });
 }
@@ -152,8 +155,9 @@ function Log() {
     const timer = setTimeout(() => setReplay({ ...replay, shown: times.findLastIndex((time) => time <= passed()) + 1 }), Math.min(times[shown] - passed(), LONGEST));
     return () => clearTimeout(timer);
   }, [replay, events]);
-  // What is asked before the terminal has loaded waits for it.
-  const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = what; };
+  const screen = [source, state.run, one?.id, raw, narrow, count].join();
+  // What is asked before the terminal has loaded waits for it. The lines of an event are only on this screen.
+  const seek = (...what) => { if (typeof find.current === "function") find.current(...what); else find.current = { what, only: what[3] && screen }; };
   // The line of an event. A replay may not have come to it, so it ends first.
   const show = (event) => {
     const { lines, words } = spotOf(events, event, raw, narrow);
@@ -197,7 +201,7 @@ function Log() {
         </p>
       )}
       <Suspense fallback={<p className="wait">터미널을 불러오는 중입니다.</p>}>
-        <Screen id={[source, state.run, one?.id, raw, narrow, count].join()} lines={lines} follow={follow} find={find} onFound={setFound} />
+        <Screen id={screen} lines={lines} follow={follow} find={find} onFound={setFound} />
       </Suspense>
       <p className="spoken" role="status">{follow && lines.at(-1)?.replace(/\x1b\[\d+m/g, "")}</p>
       <form className="tools" role="search" onSubmit={(event) => { event.preventDefault(); seek(sought); }}>

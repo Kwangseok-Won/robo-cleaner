@@ -124,6 +124,10 @@ test("a link to the code is there only when others have the same lines", ({ repo
   git("commit", "-q", "-a", "-m", "more");
   expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files]); // the numbers fit, but nobody else has them
   expect(readReasons(own, true).found["a secret"]).toEqual([{ name: expect.stringContaining(file), shared: false }]);
+  // Somebody has taken one of the programs away. The page still knows the reasons of the others.
+  rmSync(join(folder, "scripts/multi_bin.py"));
+  expect(reasons()).toEqual([git("rev-parse", "HEAD"), [], files.filter((one) => one !== "scripts/multi_bin.py")]);
+  git("checkout", "-q", "--", ".");
   rmSync(join(folder, ".git"), { recursive: true });
   expect(reasons()).toEqual([null, [], files]); // a copy without a history
   expect(readReasons(own, true)).toEqual({ commit: null, found: {} }); // nobody knows what is committed

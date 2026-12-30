@@ -117,7 +117,7 @@ function detail({ event, reason, bin_id, empty, next_stage, attempt, requests, o
     chosen && bin_id && `${bin_id}번`,
     chosen && empty && (empty.length ? `빈 곳 ${empty.join(", ")}번` : "빈 곳 없음"),
     event === "started" && attempt > 1 && `${attempt}번째 시도`,
-    event === "requested" && `${requests}번째`,
+    event === "requested" && requests > 0 && `${requests}번째`,
     outcome && (OUTCOMES[outcome] ?? outcome), reason,
     safety && (SAFETY[safety] ?? safety),
     fault_stage && `실패한 단계 ${nameOf(fault_stage)}`,

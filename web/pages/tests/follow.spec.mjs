@@ -72,7 +72,9 @@ test("only code that others have gets a link", async ({ page, serve, folder }) =
     await expect(code).toHaveText(shared ? /^이 까닭을 적는 코드scripts\/bin_motion\.py:\d+$/ : /^이 까닭을 적는 코드scripts\/bin_motion\.py:\d+ \(이 PC의 파일\)$/);
     const links = code.getByRole("link");
     await expect(links).toHaveCount(shared ? 1 : 0);
-    if (shared) await expect(links).toHaveAttribute("href", new RegExp(`/blob/${commit}/scripts/bin_motion\\.py#L\\d+$`));
+    if (!shared) continue;
+    const [file, line] = (await links.innerText()).split(":"); // the words and the link name the same line
+    await expect(links).toHaveAttribute("href", new RegExp(`/blob/${commit}/${file}#L${line}$`));
   }
 });
 
