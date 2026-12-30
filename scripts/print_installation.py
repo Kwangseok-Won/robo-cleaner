@@ -25,6 +25,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import cv2
 import numpy as np
@@ -84,6 +85,9 @@ code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
 """
 
 
+SHAPES = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text"}
+
+
 def inline(text):
     """Bold words, code and pictures. Of a link only the words stay."""
 
@@ -139,6 +143,20 @@ def tabled(lines):
     return f'<table class="{kind}">{head}{rows}</table>'
 
 
+def drawn(path):
+    """A drawing as text. The browser would leave its place empty without a word."""
+    text = path.read_text("utf-8")
+    try:
+        parts = [
+            part.tag.rpartition("}")[2] for part in ElementTree.fromstring(text).iter()
+        ]
+    except ElementTree.ParseError as broken:
+        raise ValueError(f"Damaged picture: {path} ({broken})") from None
+    if parts[0] != "svg" or SHAPES.isdisjoint(parts):
+        raise ValueError(f"Nothing is drawn in {path}")
+    return text
+
+
 def block(text):
     """One paragraph, or what stands in the place of one. No word may get lost."""
     lines = text.splitlines()
@@ -158,7 +176,7 @@ def block(text):
         return listed(lines)
     if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
         # Drawn into the page itself, so that it gets the fonts of the page.
-        return f"<figure>{(GUIDE.parent / drawing[1]).read_text('utf-8')}</figure>"
+        return f"<figure>{drawn(GUIDE.parent / drawing[1])}</figure>"
     for line in lines[1:]:
         if re.match(r"#+ |> |\||- |\d+\. ", line):
             raise ValueError(f"No empty line before: {line}")
@@ -191,6 +209,13 @@ def fingerprint(text):
     for name in re.findall(r"!\[[^]]*\]\(([^)]+)\)", text):
         digest.update((GUIDE.parent / name).read_bytes())
     return digest.hexdigest()
+
+
+def only_fonts(css):
+    """Whether this style does nothing but to bring fonts. Any other rule could hide
+    words, and the PDF would still say from which words and look it was printed."""
+    rest = re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.DOTALL)
+    return not re.sub(r"@font-face\s*\{[^{}]*\}", "", rest).strip()
 
 
 def document(text, css=None):
@@ -248,9 +273,11 @@ def main():
     parser.add_argument(
         "--css",
         type=Path,
-        help="more style, for example @font-face for a font that is not installed",
+        help="@font-face rules for a font that is not installed, and nothing else",
     )
     args = parser.parse_args()
+    if args.css and not only_fonts(args.css):
+        parser.error("--css may only have @font-face rules")
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
     text = GUIDE.read_text(encoding="utf-8")

@@ -147,6 +147,56 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
         printer.document(text)
 
 
+DRAWING = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>"""
+
+
+def test_a_drawing_that_is_empty_or_damaged_is_an_error(printer, own_guide):
+    """The page would have an empty place, and the PDF as many sheets as before."""
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    side = own_guide.with_name("side.svg")
+    for inside in ('<path d="M0 0H9"/>', "<g><text>AM7T</text></g>"):
+        side.write_text(DRAWING.format(inside), encoding="utf-8")
+        assert inside in printer.document(text)
+    for data, fault in {
+        "": "Damaged picture",
+        DRAWING.format("<g>"): "Damaged picture",
+        DRAWING.format(""): "Nothing is drawn",
+        DRAWING.format("<g/><style>g { fill: red }</style>"): "Nothing is drawn",
+        "<html><path/></html>": "Nothing is drawn",
+    }.items():
+        side.write_text(data, encoding="utf-8")
+        with pytest.raises(ValueError, match=rf"{fault}.*side\.svg"):
+            printer.document(text)
+
+
+@pytest.mark.parametrize(
+    ("css", "fine"),
+    [
+        ('/* a */ @font-face { font-family: "A"; src: url(a.woff2) }', True),
+        ("@font-face{src:url(a)}\n@font-face {src: url(b)}\n", True),
+        ("section:last-child { display: none }", False),
+        ("@font-face { src: url(a) } td { display: none }", False),
+        ("@media print { @font-face { src: url(a) } }", False),
+        ('@import "other.css";', False),
+    ],
+)
+def test_the_added_style_brings_nothing_but_fonts(
+    printer, own_guide, monkeypatch, capsys, css, fine
+):
+    """The mark in the PDF knows nothing of it, so it must not hide a word."""
+    file = own_guide.with_name("more.css")
+    file.write_text(css, encoding="utf-8")
+    assert printer.only_fonts(file) == fine
+    if not fine:
+        out = str(own_guide.with_name("new.pdf"))
+        words = ["print_installation.py", "--css", str(file), "--out", out]
+        monkeypatch.setattr(sys, "argv", words)
+        with pytest.raises(SystemExit):
+            printer.main()
+        assert "may only have @font-face rules" in capsys.readouterr().err
+        assert not own_guide.with_name("new.pdf").exists()
+
+
 @pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width"])
 def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     """With a browser that is only played. Another file of that name stays as it is."""

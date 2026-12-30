@@ -184,7 +184,9 @@ def test_a_cell_over_the_edge_of_the_picture_does_not_fit(matrix, x, y):
     dark, all_seen = int((~bright).sum()), np.ones(len(bright), bool)
     assert matrix.count_cells(gray, inside, all_seen)[0] == dark
     outside = np.tile((float(x), y), (len(bright), 1))
-    assert matrix.count_cells(gray, outside, all_seen)[0] == 0
+    # Nobody sees it, so its brightness is not wrong.
+    assert matrix.count_cells(gray, outside, all_seen) == [0, len(bright), 0]
+    assert all_seen.all()  # the next picture asks for the same cells
 
 
 def looking(matrix, shift=(0, 0, 0), error=0.5):
@@ -251,29 +253,37 @@ def test_a_pose_that_failed_is_not_told_as_missing_markers(matrix, workbook):
         assert workbook.reasons(matrix.judge(task, "T", [look]), 5) == reason
 
 
-def small_book(workbook):
-    """As much of a workbook as tables() reads: the places, and one task."""
+ONE, OTHER = "bridge_0", "bridge_90"  # two tasks that need the same markers
+
+
+def small_book(workbook, names=(ONE,), heads=("5%", "100%")):
+    """As much of a workbook as tables() reads: the places, the tasks and the lights."""
 
     def cell(value):
         return SimpleNamespace(value=value)
 
     places = [(cell(letter), cell(f"place {letter}")) for letter in "TFDR"]
-    advice = [("One bin", "T", "", "", 40, "1 2 3 4 5", "")]
+    advice = [(workbook.NAMES[n], "T", "", "", 40, "1 2 3 4 5", "") for n in names]
+    keys = [None] * workbook.KEYS[workbook.LIGHTS]
     return {
         workbook.GUIDE: {"A8:B11": places},
         workbook.ADVICE: SimpleNamespace(iter_rows=lambda **_: advice),
+        workbook.LIGHTS: {workbook.FIRST - 1: list(map(cell, (*keys, *heads)))},
     }
 
 
-def test_every_selection_stands_below_its_arrangement(workbook):
-    """And one that is missing or there twice is an error, not another column."""
-    task = {"name": "one", "height_mm": 40, "needed": [1, 2, 3, 4, 5], "target": 5}
+def small_result(names=(ONE,), diagnoses=("ok", "ok")):
+    """The rows of these tasks: three arrangements in two lights."""
+    tasks = [
+        {"name": n, "height_mm": 40, "needed": [1, 2, 3, 4, 5], "target": 5}
+        for n in names
+    ]
     rows = [
         {
-            "task": "one",
+            "task": name,
             "places": places,
             "light": light,
-            "diagnosis": "ok",
+            "diagnosis": diagnosis,
             "main": "T0",
             "error_px": 0.1,
             "placed": True,
@@ -282,21 +292,85 @@ def test_every_selection_stands_below_its_arrangement(workbook):
             "trouble": {},
             "selected": bin_id,
         }
-        for light, bins in ((0.05, (6, 7, 8)), (1, (7, 7, 6)))
+        for name in names
+        for light, bins, diagnosis in zip(
+            (0.05, 1), ((6, 7, 8), (7, 7, 6)), diagnoses, strict=True
+        )
         for places, bin_id in zip(("TDR", "T", "TD"), bins, strict=True)
     ]
-    book, result = small_book(workbook), {"tasks": [task], "rows": rows}
+    return {"tasks": tasks, "rows": rows}
+
+
+def test_every_diagnosis_stands_below_its_light(workbook):
+    """The head of a column tells the light. The order of the pictures does not."""
+    result, title = small_result(diagnoses=("floor", "ok")), workbook.LIGHTS
+    for heads, words in (
+        (("5%", "100%"), ["격자", "충족"]),
+        (("100%", "5%"), ["충족", "격자"]),
+    ):
+        lines = workbook.tables(result, small_book(workbook, heads=heads))[title]
+        assert [line[2] for line in lines] == ["TDR", "T", "TD"]
+        assert all(line[workbook.KEYS[title] :] == words for line in lines)
+    for heads in (("5%",), ("5%", "50%"), ("5%", "100%", "400%")):
+        with pytest.raises(
+            ValueError, match=r"TDR: diagnoses for 0\.05, 1, and not for"
+        ):
+            workbook.tables(result, small_book(workbook, heads=heads))
+    result["rows"].append(result["rows"][0])
+    with pytest.raises(ValueError, match=r"TDR: 0\.05 has two diagnoses"):
+        workbook.tables(result, small_book(workbook))
+
+
+def test_two_tasks_with_the_same_markers_do_not_change_places(workbook):
+    names, words = (ONE, OTHER), [workbook.NAMES[name] for name in (ONE, OTHER)]
+    for rows in (names, names[::-1]):  # of the workbook
+        for order in (names, names[::-1]):  # of the pictures
+            result = small_result(order)
+            for row in result["rows"]:
+                row["error_px"] = 0.25 if row["task"] == ONE else 0.5
+            lines = workbook.tables(result, small_book(workbook, rows))
+            told = {(line[0], line[7]) for line in lines[workbook.DETAILS]}
+            assert told == {(words[0], 0.25), (words[1], 0.5)}
+    with pytest.raises(ValueError, match="are not those of the pictures"):
+        workbook.tables(small_result(names), small_book(workbook))
+
+
+def test_the_workbook_calls_every_task_of_the_program(workbook, matrix, sheets):
+    assert [workbook.NAMES[task.name] for task in matrix.TASKS] == [*tasks(sheets)]
+
+
+def test_every_selection_stands_below_its_arrangement(workbook):
+    """And one that is missing or there twice is an error, not another column."""
+    book, result = small_book(workbook), small_result()
+    rows, name = result["rows"], workbook.NAMES[ONE]
     assert workbook.tables(result, book)[workbook.CHOICE] == [
-        ["One bin", 0.05, "7번", "8번", "6번"],
-        ["One bin", 1, "7번", "6번", "7번"],
+        [name, 0.05, "7번", "8번", "6번"],
+        [name, 1, "7번", "6번", "7번"],
     ]
-    with pytest.raises(ValueError, match=r"0\.05: T has two selections"):
-        workbook.tables(result | {"rows": [*rows, rows[1]]}, book)
     del rows[1]["selected"]
     with pytest.raises(
         ValueError, match=r"0\.05: selections for TDR, TD, and not for T,"
     ):
         workbook.tables(result, book)
+
+
+def test_the_new_workbook_never_takes_the_place_of_the_measurement(
+    workbook, monkeypatch, capsys, tmp_path
+):
+    """The JSON has more than the workbook, and it takes an hour to make it again."""
+    result, book = tmp_path / "matrix.json", tmp_path / "book.xlsx"
+    result.write_text("{}", encoding="utf-8")
+    link, copy = tmp_path / "link.xlsx", tmp_path / "copy.xlsx"
+    link.symlink_to(result)
+    os.link(result, copy)
+    for out in (result, tmp_path / "new.json", link, copy):
+        words = ["camera_workbook.py", "write", str(result), str(book), str(out)]
+        monkeypatch.setattr(sys, "argv", words)
+        with pytest.raises(SystemExit) as stop:
+            workbook.main()
+        assert stop.value.code == 2, out
+        assert "has to end in .xlsx" in capsys.readouterr().err
+    assert result.read_text(encoding="utf-8") == "{}"
 
 
 def test_another_angle_of_view_in_a_sentence_is_found(workbook):

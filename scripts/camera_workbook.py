@@ -38,6 +38,26 @@ GUIDE, ADVICE = "시작 안내", "과제별 배치"
 LIGHTS, DETAILS, CHOICE = "광량 비교", "조합 상세", "수납장 선택"
 KEYS = {LIGHTS: 6, DETAILS: 4, CHOICE: 2}  # columns that say what a row is about
 SELECTED = ("T", "TD", "TDR")  # the arrangements of the other columns of CHOICE
+NAMES = {  # of the tasks in scripts/camera_matrix.py
+    "bins_3_tower": "수납장 3개 · 탑에서 집기",
+    "bins_3_desk": "수납장 3개 · 상판에서 집기",
+    "bins_2_desk": "수납장 2개 · 한 곳만 비움",
+    "bin_1": "수납장 1개 · 기본 집기",
+    "wrist_home": "손목 회전 · 원위치 또는 수납",
+    "stack": "두 상자 · 그대로 쌓기",
+    "wrist_stack": "손목 회전 · 돌려 쌓기",
+    "roll_start": "탁자 굴리기 · 시작",
+    "roll_90": "탁자 굴리기 · 90° 직후",
+    "roll_180": "탁자 굴리기 · 180° 직후",
+    "top_desk": "맨 위 상자 · 원위치와 옆 이동",
+    "top_bin": "맨 위 상자 · 수납장에 넣기",
+    "fourth_parallel": "4층 쌓기 · 평행 배치",
+    "fourth_crossed": "4층 쌓기 · 교차 배치",
+    "bridge_0": "쌍둥이 탑 · 다리 0°",
+    "bridge_90": "쌍둥이 탑 · 다리 90°",
+    "air_90": "공중 기울이기 · 90° 유지",
+    "air_180": "공중 뒤집기 · 180° 유지",
+}
 DIAGNOSES = {
     "ok": "충족",
     "number": "번호",
@@ -137,37 +157,45 @@ def cells(row, name, target):
 def tables(result, book):
     """All lines of the three sheets that come from the pictures."""
     places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
-    tasks = {}
-    # The workbook has the same tasks in the same order. Compare what it says of them.
-    for task, row in zip(
-        result["tasks"],
-        book[ADVICE].iter_rows(min_row=FIRST, values_only=True),
-        strict=True,
-    ):
-        name, _, _, _, height, needed, _ = row
+    # The rows may stand in any order, and two tasks may need the same markers. So the
+    # names tell which row belongs to which task. Compare what else it says.
+    advice = [*book[ADVICE].iter_rows(min_row=FIRST, values_only=True)]
+    names = [NAMES[task["name"]] for task in result["tasks"]]
+    if sorted(names) != sorted(str(row[0]) for row in advice):
+        raise ValueError(f"The tasks of {ADVICE} are not those of the pictures")
+    told = {row[0]: row[4:6] for row in advice}  # height and markers
+    for name, task in zip(names, result["tasks"], strict=True):
         known = task["height_mm"], " ".join(map(str, task["needed"]))
-        if task["height_mm"] is not None and (height, needed) != known:
+        if task["height_mm"] is not None and told[name] != known:
             raise ValueError(f"{name} is not the task {task['name']}")
-        tasks[task["name"]] = name, task["target"]
+    # The light of every column. The head tells it, and not the order.
+    heads = [cell.value for cell in book[LIGHTS][FIRST - 1]][KEYS[LIGHTS] :]
+    levels = [float(str(head).removesuffix("%")) / 100 for head in heads]
     details, lights, choice = [], {}, {}
+    targets = {task["name"]: task["target"] for task in result["tasks"]}
     for row in result["rows"]:
-        name, target = tasks[row["task"]]
-        line = cells(row, name, target)
+        name = NAMES[row["task"]]
+        line = cells(row, name, targets[row["task"]])
         details.append(line)
         code, light, word, chosen = line[2], line[3], line[4], line[-1]
         stands = [places[letter] for letter in code] + ["·"] * (3 - len(code))
-        lights.setdefault((name, code), [name, len(code), code, *stands]).append(word)
+        key = name, len(code), code, *stands
+        found = lights.setdefault(key, {})
+        if light in found:
+            raise ValueError(f"{name}, {code}: {light:g} has two diagnoses")
+        found[light] = word
         if chosen:
-            found = choice.setdefault((name, light), {})
-            if code in found:
-                raise ValueError(f"{name}, {light}: {code} has two selections")
-            found[code] = chosen
+            choice.setdefault((name, light), {})[code] = chosen
+    for key, found in lights.items():
+        if sorted(found) != sorted(levels):
+            text = f"{key[0]}, {key[2]}: diagnoses for {', '.join(map(str, found))}"
+            raise ValueError(f"{text}, and not for {', '.join(map(str, heads))}")
     for (name, light), found in choice.items():
         if found.keys() != set(SELECTED):
             text = f"{name}, {light}: selections for {', '.join(found)}"
             raise ValueError(f"{text}, and not for {', '.join(SELECTED)}")
     return {
-        LIGHTS: list(lights.values()),
+        LIGHTS: [[*key, *map(found.get, levels)] for key, found in lights.items()],
         DETAILS: details,
         CHOICE: [[*key, *map(found.get, SELECTED)] for key, found in choice.items()],
     }
@@ -282,6 +310,11 @@ def main():
     args = parser.parse_args()
     if (args.action == "write") != (args.out is not None):
         parser.error("write needs a path for the new workbook, check does not")
+    if args.out and (
+        args.out.suffix.lower() != ".xlsx"
+        or (args.out.exists() and args.out.samefile(args.result))  # through a link
+    ):
+        parser.error("The new workbook has to end in .xlsx, and to be another file")
     result = json.loads(args.result.read_text(encoding="utf-8"))
     book = openpyxl.load_workbook(args.book)
     if args.action == "check":

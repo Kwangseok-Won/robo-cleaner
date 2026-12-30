@@ -237,14 +237,18 @@ def visible_cells(model, data, lens, number):
 
 
 def count_cells(gray, uv, seen):
-    """How many cells fit, are hidden, and are visible with the wrong brightness."""
+    """How many cells fit, are hidden, and are visible with the wrong brightness.
+
+    A cell over the edge of the picture is hidden as well, because nobody sees it.
+    """
     _, bright = bins.grid()
     r = bins.TASK["sample_radius_px"]
     height, width = gray.shape
-    fits = np.zeros(len(uv), bool)
+    fits, seen = np.zeros(len(uv), bool), seen.copy()
     for index, (x, y) in enumerate(np.rint(uv).astype(int)):
         if not (r <= x < width - r and r <= y < height - r):
-            continue  # over the edge of the picture
+            seen[index] = False
+            continue
         patch = gray[y - r : y + r + 1, x - r : x + r + 1]
         fits[index] = (
             patch.min() >= bins.TASK["bright_min"]
