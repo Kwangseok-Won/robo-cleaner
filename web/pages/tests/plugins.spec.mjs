@@ -137,7 +137,7 @@ test("a commit without the settings file stops the build, because fetching would
 });
 
 test("a table that names no commit stops the build, because fetching would not help", ({ repository: { folder, root, first } }) => {
-  for (const code of ["unknown", "abcXYZ9", "HEAD", first.slice(1), `${first}++`, ` ${first}`, ""]) { // Git knows some of them
+  for (const code of ["unknown", "abcXYZ9", "HEAD", first.slice(1), `${first}++`, ` ${first}`, `${first} `, ""]) { // Git knows some of them
     writeFileSync(join(folder, "docs/demo/day14/old.csv"), `seed,code\n100,${code}\n`);
     expect(() => readSettings(root, true), code).toThrow(`docs/demo/day14/old.csv: the code "${code}" is no commit`);
   }
