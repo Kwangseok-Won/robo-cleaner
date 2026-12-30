@@ -18,6 +18,9 @@ Usage (from the repository root):
     uv run --locked robo-cleaner --seed 200 --condition layout --record
     uv run scripts/draw_episode.py                 # the newest episode with --record
     uv run scripts/draw_episode.py results/runs/ID --contacts --out page.html
+
+A file that is there is never replaced, not even a page of this script. Nobody can make
+the photographs and poses of an episode again.
 """
 
 import argparse
@@ -25,11 +28,11 @@ import hashlib
 import html
 import json
 import os
-import re
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import mujoco as mj
 import numpy as np
@@ -39,10 +42,6 @@ from mjviser import ViserMujocoScene
 RUNS = Path("results/runs")
 # What a page is made of. The last one tells whether the others belong together.
 PARTS = "frames.jsonl", "model.mjb", "summary.json", "recording.json"
-# By this a page of this script is known. Only such a one may be replaced. It stands
-# behind the title. A file that has it anywhere else only tells of a page.
-MADE = '<meta name="generator" content="draw_episode.py">'
-OWN = re.compile(rf"<!doctype html>((?!</title>).)*</title>{MADE}".encode(), re.DOTALL)
 EVERY = 4  # Two poses are 5 ms apart. The page gets one of four, and the last one.
 HOLD = 2.0  # s for the last pose. An episode that failed ends there.
 ABOVE = 0.0005  # m from a marker to its picture, or one would flicker in the other
@@ -83,17 +82,30 @@ def lay(handle, top, geom):
     handle.position = geom.xpos + (top + ABOVE) * geom.xmat[2::3]
 
 
+def look(path):
+    """The size of a file and when it was written.
+
+    Both are 0 without it. Somebody may tidy up between two looks, so there is only one.
+    """
+    try:
+        found = path.stat()
+    except OSError:
+        return 0, 0
+    return found.st_size, found.st_mtime
+
+
 def missing(folder):
     """The first part of an episode that is not there or empty, or nothing."""
-    for name in PARTS:
-        part = folder / name
-        if not part.is_file() or not part.stat().st_size:
-            return name
+    return next((name for name in PARTS if not look(folder / name)[0]), None)
 
 
 def begun(run):
-    """When its first file came. The page of an old episode may be a new one."""
-    return min((path.stat().st_mtime for path in run.iterdir()), default=0.0)
+    """When the runner wrote its first file here. The first of all is a photograph.
+
+    Its page may be new, and a picture that somebody has laid beside it may be old.
+    """
+    found = map(look, (run / name for name in ("top.png", *PARTS)))
+    return min((time for size, time in found if size), default=look(run)[1])
 
 
 def newest():
@@ -103,16 +115,15 @@ def newest():
     stops before the grasp leaves no poses.
     """
     runs = [path for path in RUNS.glob("*") if path.is_dir()]
-    runs.sort(key=begun, reverse=True)
-    lost = [missing(run) for run in runs]
-    if None in lost:
-        whole = lost.index(None)
-        words = f"{runs[0]} is newer, but it has no {lost[0]}" if whole else ""
-        return runs[whole], words
-    for run, part in zip(runs, lost, strict=True):
-        if part != PARTS[0]:
-            return None, f"{run} has no {part}, so it cannot be drawn. Record it again"
-    return None, f"no poses in {RUNS}. Record a run with --record"
+    words = why = ""
+    for run in sorted(runs, key=begun, reverse=True):
+        lost = missing(run)
+        if not lost:
+            return run, words
+        words = words or f"{run} is newer, but it has no {lost}"
+        if lost != PARTS[0]:
+            why = why or f"{run} has no {lost}, so it cannot be drawn. Record it again"
+    return None, why or f"no poses in {RUNS}. Record a run with --record"
 
 
 def read(folder):
@@ -130,7 +141,7 @@ def read(folder):
     poses, model, result = parts
     result = json.loads(result)
     for name, one in (("recording.json", record), ("summary.json", result)):
-        if one["episode_id"] != folder.resolve().name:
+        if one["episode_id"] != folder.name:
             raise ValueError(f"{name} is of episode {one['episode_id']}")
     return (
         mj.MjModel.from_binary_path("model.mjb", {"model.mjb": model}),
@@ -176,43 +187,25 @@ def draw(folder, contacts=False):
     if result["reason"]:
         title += f": {result['reason']}"
     title = f"<title>{html.escape(title)}</title>"
-    return page.replace("<title>Viser</title>", title + MADE)
-
-
-def in_the_way(out):
-    """Why the page must not go there, or nothing.
-
-    Nobody can make the photographs and poses of an episode again, of this or of another
-    one. A link to them or another name does not help.
-    """
-    if not out.exists():
-        return ""
-    if out.is_file():
-        with out.open("rb") as stream:
-            if OWN.match(stream.read(100_000)):
-                return ""
-    return f"{out} is there, and it is no page of this script. It stays"
+    return page.replace("<title>Viser</title>", title)
 
 
 def save(page, out):
     """Write the page, unless another file has come there while it was drawn.
 
-    If the disk is full, a page that is there stays whole. So does the end of a link.
+    It is whole before it gets its name. So nothing is left of it if the disk is full.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
-    new = not os.path.lexists(out)
-    ready = out if new else out.with_name(f"{out.name}.{os.getpid()}.part")
-    stream = ready.open("x", encoding="utf-8", newline="\n")
-    try:
-        with stream:
-            stream.write(page)
-        if not new:
-            if words := in_the_way(out):
-                raise FileExistsError(words)
-            ready.replace(out)
-    except BaseException:
-        ready.unlink()
-        raise
+    with TemporaryDirectory(dir=out.parent) as own:
+        ready = Path(own) / "page.html"
+        ready.write_text(page, encoding="utf-8", newline="\n")
+        # Neither of them takes the place of a file that is there, as replace() does.
+        give = os.rename if os.name == "nt" else os.link
+        try:
+            give(ready, out)
+        except OSError:  # on some memory sticks and servers a file has one name only
+            with out.open("xb") as stream:  # but not over another file
+                stream.write(ready.read_bytes())
 
 
 def main():
@@ -226,7 +219,9 @@ def main():
     parser.add_argument(
         "--contacts", action="store_true", help="show where things touch each other"
     )
-    parser.add_argument("--out", type=Path, help="the page, episode.html in the folder")
+    parser.add_argument(
+        "--out", type=Path, help="a new file. Without it, episode.html in the folder"
+    )
     args = parser.parse_args()
     if folder := args.folder:
         if not folder.is_dir():
@@ -245,10 +240,12 @@ def main():
             parser.error(words)
         if words:
             print(words, file=sys.stderr)
+    # A link may lead to another episode before this one is drawn.
+    folder = folder.resolve()
     out = args.out or folder / "episode.html"
+    if os.path.lexists(out):
+        parser.error(f"{out} is there, and it stays. Give a new name with --out")
     try:
-        if words := in_the_way(out):
-            parser.error(words)
         with redirect_stdout(StringIO()):  # viser tells the address of its server
             page = draw(folder, args.contacts)
     except (KeyError, OSError, TypeError, ValueError, mj.FatalError) as broken:

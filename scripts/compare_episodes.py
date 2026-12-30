@@ -58,15 +58,13 @@ def save_frames(directory, model, frames, summary):
     lines = (json.dumps(f, allow_nan=False, separators=(",", ":")) for f in frames)
     poses = "".join(f"{line}\n" for line in lines)
     parts = {"model.mjb": binary.tobytes(), "frames.jsonl": poses.encode()}
+    whole = {**parts, "summary.json": summary.encode()}
+    hashes = {name: hashlib.sha256(part).hexdigest() for name, part in whole.items()}
+    record = {"episode_id": directory.name, "sha256": hashes}
+    parts["recording.json"] = f"{json.dumps(record)}\n".encode()
     for name, part in parts.items():
         with (directory / name).open("xb") as stream:  # those of another stay
             stream.write(part)
-    parts["summary.json"] = summary.encode()
-    hashes = {name: hashlib.sha256(part).hexdigest() for name, part in parts.items()}
-    record = {"episode_id": directory.name, "sha256": hashes}
-    (directory / "recording.json").write_text(
-        json.dumps(record) + "\n", encoding="utf-8", newline="\n"
-    )
 
 
 def results():

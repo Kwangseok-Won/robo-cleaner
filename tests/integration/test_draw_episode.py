@@ -59,20 +59,35 @@ def remove(frame, event, detail):
 
 sys.addaudithook(watch)
 """
-# The same, for another program that writes to the place of the page just before the
-# script opens a file.
-LATE = """import os
+# The same, for what another program does just before the script opens a file or gives
+# the page its name.
+MEANWHILE = """import os
 import sys
 from pathlib import Path
 
 
 def watch(event, details):
-    if event == "open" and str(details[0]).endswith(os.environ["WHEN"]):
-        if place := os.environ.pop("LATE", ""):
-            Path(place).write_text("notes of the user")
+    if event in {when} and str(details[0]).endswith("{name}"):
+        if place := os.environ.pop("PLACE", ""):
+            {what}
 
 
 sys.addaudithook(watch)
+"""
+# Somebody tidies up while the script looks for the newest episode.
+TIDY = """from pathlib import Path
+
+look = Path.stat
+
+
+def stat(path, **options):
+    found = look(path, **options)
+    if path.parent.name == "older" and path.name == "frames.jsonl":
+        path.unlink()
+    return found
+
+
+Path.stat = stat
 """
 # And for a disk that is nearly full.
 FULL = """import resource
@@ -188,49 +203,43 @@ def read_result(folder):
 
 def test_the_page_takes_the_place_of_no_other_file(draw, small, record, tmp_path):
     """Nobody can make the poses and photographs again, neither those of this episode
-    nor those of another one. Another name for them is just as dangerous."""
-    page = "<!doctype html><title>Viser</title>"
-    (mark,) = re.findall(r"^MADE = '(.*)'$", CODE, re.MULTILINE)
-    mine = {  # some of them tell of a page that this script has made
-        "mine.html": page,
-        "body.html": f"{page}<p></title>{mark}",
-        "notes.txt": f"A page starts with <!doctype html> and has </title>{mark}",
-        "script.py": CODE,
-        "empty.html": "",
-    }
-    for name, text in mine.items():
-        (tmp_path / name).write_text(text, encoding="utf-8")
+    nor those of another one. Another name for them is just as dangerous. An older page
+    stays as well, because somebody may have changed it."""
+    assert draw(small, "--out", "new/a.html").returncode == 0
+    page = (tmp_path / "new/a.html").read_text(encoding="utf-8")
+    assert "<title>1 failure: Lost grip</title>" in page
     os.link(small / "model.mjb", tmp_path / "other.html")
     names = [*small.iterdir(), *record("another").iterdir()]
-    names += [tmp_path / name for name in (*mine, "other.html")]
+    names += [tmp_path / "other.html", tmp_path / "new/a.html"]
     before = {path: path.read_bytes() for path in names}
     for out in (*names, tmp_path):
         done = draw(small, "--out", out)
         assert (done.returncode, done.stdout) == (2, ""), out
-        assert "it is no page of this script. It stays" in done.stderr
+        assert f"{out} is there, and it stays. Give a new name" in done.stderr
     assert {path: path.read_bytes() for path in names} == before
-    for out in ("new/a.html", "new/a.html"):  # one page may replace an older one
-        assert draw(small, "--out", out).returncode == 0
-    page = (tmp_path / "new/a.html").read_text(encoding="utf-8")
-    assert "<title>1 failure: Lost grip</title>" in page
     assert sorted(tmp_path.glob("new/*")) == [tmp_path / "new/a.html"]
 
 
+def meanwhile(tmp_path, monkeypatch, place, name, what, when=("open",)):
+    """Let another program do this at that moment, or see above."""
+    hook = MEANWHILE.format(when=when, name=name, what=what)
+    (tmp_path / "sitecustomize.py").write_text(hook, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("PLACE", str(place))
+
+
 @pytest.mark.parametrize(
-    ("older", "when"), [(False, "model.mjb"), (True, "model.mjb"), (False, "page.html")]
+    "moment", [("model.mjb",), ("page.html", ("os.link", "os.rename"))]
 )
 def test_a_file_that_comes_while_the_page_is_drawn_stays(
-    draw, small, tmp_path, monkeypatch, older, when
+    draw, small, tmp_path, monkeypatch, moment
 ):
-    """Also where an older page was, and in the last moment. Drawing takes seconds."""
+    """Also in the last moment. Drawing takes seconds."""
     place = tmp_path / "new/page.html"
-    if older:
-        assert draw(small, "--out", place).returncode == 0
-    place.parent.mkdir(exist_ok=True)
-    (tmp_path / "sitecustomize.py").write_text(LATE, encoding="utf-8")
-    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
-    monkeypatch.setenv("LATE", str(place))
-    monkeypatch.setenv("WHEN", when)
+    place.parent.mkdir()
+    name, *when = moment
+    what = 'Path(place).write_text("notes of the user")'
+    meanwhile(tmp_path, monkeypatch, place, name, what, *when)
     done = draw(small, "--out", place)
     assert (done.returncode, done.stdout) == (1, "")
     assert "page.html cannot be written: " in done.stderr
@@ -240,7 +249,7 @@ def test_a_file_that_comes_while_the_page_is_drawn_stays(
 
 
 def test_a_page_that_cannot_be_written_is_told(draw, small, tmp_path, monkeypatch):
-    """The page before it stays whole, and nothing is left of the new one."""
+    """Nothing is left of it, or it would look like a page."""
     (tmp_path / "plain").write_text("a file", encoding="utf-8")
     done = draw(small, "--out", "plain/page.html")
     assert (done.returncode, done.stdout) == (1, "")
@@ -248,41 +257,68 @@ def test_a_page_that_cannot_be_written_is_told(draw, small, tmp_path, monkeypatc
     assert "Traceback" not in done.stderr
     if sys.platform == "win32":
         return  # nothing limits the size of a file there
-    assert draw(small, "--out", "page.html").returncode == 0
-    before = {path: path.read_bytes() for path in tmp_path.glob("*") if path.is_file()}
     (tmp_path / "sitecustomize.py").write_text(FULL, encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(tmp_path))
-    for name in ("page.html", "another.html"):
-        done = draw(small, "--out", name)
-        assert (done.returncode, done.stdout) == (1, "")
-        assert f"{name} cannot be written: " in done.stderr
-        assert "Traceback" not in done.stderr
-    (tmp_path / "sitecustomize.py").unlink()
-    after = {path: path.read_bytes() for path in tmp_path.glob("*") if path.is_file()}
-    assert after == before
+    before = set(tmp_path.iterdir())
+    done = draw(small, "--out", "page.html")
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "page.html cannot be written: " in done.stderr
+    assert "Traceback" not in done.stderr
+    assert set(tmp_path.iterdir()) - {tmp_path / "__pycache__"} == before
 
 
-def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
-    link = tmp_path / "link.html"
-    try:
-        link.symlink_to(small / "frames.jsonl")
-    except OSError as refused:  # Windows allows it only to a developer
-        if getattr(refused, "winerror", None) != 1314:
-            raise
-        pytest.skip("Requires the right to make symbolic links")
-    before = (small / "frames.jsonl").read_bytes()
-    done = draw(small, "--out", link)
-    assert (done.returncode, done.stdout) == (2, "")
-    assert "it is no page of this script. It stays" in done.stderr
-    assert (small / "frames.jsonl").read_bytes() == before
-    (tmp_path / "last").symlink_to(small, target_is_directory=True)
-    assert draw("last").returncode == 0  # another name for the folder of the episode
-    # A link to a page becomes a page of its own, and the other one stays.
-    link.unlink()
-    link.symlink_to(small / "episode.html")
-    first = (small / "episode.html").read_bytes()
-    assert draw(small, "--contacts", "--out", link).returncode == 0
-    assert not link.is_symlink() and (small / "episode.html").read_bytes() == first
+def test_a_memory_stick_gets_a_page_as_well(draw, small, tmp_path, monkeypatch):
+    """On some of them a file cannot have a second name."""
+    place = tmp_path / "stick/page.html"
+    what = 'raise PermissionError("Operation not permitted")'
+    meanwhile(tmp_path, monkeypatch, place, "page.html", what, ("os.link", "os.rename"))
+    done = draw(small, "--out", place)
+    assert done.stdout.startswith(f"{place.as_posix()} ("), done.stderr
+    assert "<title>1 failure: Lost grip</title>" in place.read_text(encoding="utf-8")
+    assert list(place.parent.iterdir()) == [place]
+
+
+@pytest.fixture
+def link(tmp_path):
+    """Make a symbolic link in tmp_path."""
+
+    def make(name, target):
+        try:
+            (tmp_path / name).symlink_to(target, target_is_directory=target.is_dir())
+        except OSError as refused:  # Windows allows it only to a developer
+            if getattr(refused, "winerror", None) != 1314:
+                raise
+            pytest.skip("Requires the right to make symbolic links")
+        return tmp_path / name
+
+    return make
+
+
+def test_a_link_stays_as_well(draw, small, link, tmp_path):
+    """To the poses, or to a page that is not there any more."""
+    poses = (small / "frames.jsonl").read_bytes()
+    for target in (small / "frames.jsonl", tmp_path / "gone.html"):
+        out = link(f"{target.stem}.link", target)
+        done = draw(small, "--out", out)
+        assert (done.returncode, done.stdout) == (2, "")
+        assert f"{out} is there, and it stays. Give a new name" in done.stderr
+        assert out.is_symlink() and out.readlink() == target
+    assert (small / "frames.jsonl").read_bytes() == poses
+    assert not (tmp_path / "gone.html").exists()
+
+
+def test_another_name_for_the_folder_may_change(
+    draw, small, link, record, tmp_path, monkeypatch
+):
+    """The page goes to the episode that it shows, not to the one that came after it."""
+    other, last = record("other", seed=2), link("last", small)
+    what = f"Path(place).unlink(); Path(place).symlink_to({str(other)!r}, True)"
+    meanwhile(tmp_path, monkeypatch, last, "frames.jsonl", what)
+    done = draw("last")
+    assert done.stdout.startswith(f"{(small / 'episode.html').as_posix()} ("), done
+    assert last.resolve() == other and not (other / "episode.html").exists()
+    page = (small / "episode.html").read_text(encoding="utf-8")
+    assert "<title>1 failure: Lost grip</title>" in page
 
 
 @pytest.mark.parametrize(
@@ -340,6 +376,25 @@ def test_a_damaged_episode_is_not_drawn(draw, small, name, damage):
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
+@pytest.mark.parametrize("name", ["model.mjb", "frames.jsonl", "recording.json"])
+def test_what_is_recorded_writes_over_nothing(record, tmp_path, monkeypatch, name):
+    """Not even by another name of a photograph of another episode."""
+    photo, make = record("first") / "top.png", Path.mkdir
+
+    def busy(path, *rest, **more):
+        make(path, *rest, **more)
+        if path.name == "again":
+            os.link(photo, path / name)
+
+    monkeypatch.setattr(Path, "mkdir", busy)
+    with pytest.raises(FileExistsError):
+        record("again")
+    assert photo.read_bytes() == b"a photograph"
+    with pytest.raises(FileExistsError):
+        run._summarize(photo.parent, {"outcome": "success"})
+    assert read_result(photo.parent)["outcome"] == "failure"
+
+
 def test_the_record_is_of_what_was_written(record, monkeypatch):
     """Another program may change a file as soon as it is there. Then it is no part of
     the episode any more, and the page must not be made of it."""
@@ -392,7 +447,7 @@ def test_a_part_is_read_once(draw, small, tmp_path, monkeypatch):
     assert len(parts) == 4 and not any(path.exists() for path in parts)
 
 
-def test_the_newest_whole_episode_is_drawn(draw, small, record):
+def test_the_newest_whole_episode_is_drawn(draw, small, record, tmp_path, monkeypatch):
     """One that still runs has not left everything yet. Who asks for it is told so, and
     nobody takes an older episode for the newest run."""
 
@@ -409,17 +464,35 @@ def test_the_newest_whole_episode_is_drawn(draw, small, record):
         elif part:
             (folder / part).unlink()
         came(folder, 1000 + age)
-    for _ in range(2):  # the page is younger than every run, but its episode is not
-        done = draw()
-        assert done.stdout.startswith("results/runs/small/episode.html ("), done.stderr
+    # Somebody laid an old picture there. A page is younger than every run, but its
+    # episode is not. And an old episode goes away just now.
+    (folder / "before.png").write_bytes(b"a photograph")
+    os.utime(folder / "before.png", (500, 500))
+    (tmp_path / "sitecustomize.py").write_text(TIDY, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    place = f"{(small / 'episode.html').as_posix()} ("
+    for more in ([], ["--out", "again.html"]):
+        done = draw(*more)
+        assert done.stdout.startswith(more[-1] if more else place), done.stderr
         assert done.stderr.endswith(" is newer, but it has no recording.json\n")
         assert "from before" in done.stderr
+    assert not (small.with_name("older") / "frames.jsonl").exists()
+    page = (tmp_path / "again.html").read_text(encoding="utf-8")
+    assert page == (small / "episode.html").read_text(encoding="utf-8")
     for name, part in list(lost.items())[2:]:
         done = draw(small.with_name(name))
         why = "no poses in" if part == "frames.jsonl" else f"has no {part}"
         assert (done.returncode, why in done.stderr) == (2, True), done.stderr
     came(small, 2000)
-    assert draw().stderr == ""  # now it is the newest run
+    assert draw("--out", "third.html").stderr == ""  # now it is the newest run
+    begins = small.with_name("begins")  # and now another one is
+    begins.mkdir()
+    words = "begins is newer, but it has no frames.jsonl\n"
+    assert draw("--out", "fourth.html").stderr.endswith(words)
+    # Its first photograph tells the time as well. The folder may be touched later.
+    (begins / "top.png").write_bytes(b"a photograph")
+    came(begins, 1500)
+    assert draw("--out", "fifth.html").stderr == ""
     for name in ("older", "small"):
         shutil.rmtree(small.with_name(name))
     done = draw()
@@ -525,7 +598,7 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     poses = (folder / "frames.jsonl").read_text(encoding="utf-8").splitlines()
     done = draw()
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(f"results/runs/{folder.name}/episode.html (")
+    assert done.stdout.startswith(f"{(folder / 'episode.html').as_posix()} (")
 
     # One pose for every 20 ms and the last one. Each has the name of its stage.
     frames = list(map(json.loads, poses))
@@ -582,11 +655,7 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     # A thick marker would hide its picture if that were as high as its middle.
     line = write_result(folder, read_result(folder) | {"reason": "a</title>&amp;"})
     model.geom("marker_1").size[2] = 0.001
-    for name in ("recording.json", "model.mjb"):
-        (folder / name).unlink()
-        with pytest.raises(FileExistsError):  # it writes over nothing
-            save_frames(folder, model, frames, line)
-    for name in ("model.mjb", "frames.jsonl"):
+    for name in ("recording.json", "model.mjb", "frames.jsonl"):
         (folder / name).unlink()
     save_frames(folder, model, frames, line)
     done = draw(folder, "--contacts", "--out", "contacts.html")
