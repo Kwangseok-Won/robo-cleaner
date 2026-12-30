@@ -90,19 +90,20 @@ def read(folder):
     A lost pose would put the reason of a failure beside another moment, and so would
     the files of another episode. Many of them take equally long, so they look alike.
     """
-    result, record = (
-        json.loads((folder / name).read_text(encoding="utf-8")) for name in PARTS[2:]
-    )
-    if result["episode_id"] != record["episode_id"]:
-        raise ValueError(f"{PARTS[2]} is of episode {result['episode_id']}")
-    for name in PARTS[:2]:
-        with (folder / name).open("rb") as part:
+    *parts, record = (folder / name for name in PARTS)
+    recorded = json.loads(record.read_text(encoding="utf-8"))["sha256"]
+    for path in parts:
+        with path.open("rb") as part:
             now = hashlib.file_digest(part, "sha256").hexdigest()
-        if now != record["sha256"][name]:
-            raise ValueError(f"{name} is not what was recorded")
-    lines = (folder / PARTS[0]).read_text(encoding="utf-8").splitlines()
-    model = mj.MjModel.from_binary_path(str(folder / PARTS[1]))
-    return model, result, list(map(json.loads, lines))
+        if now != recorded[path.name]:
+            raise ValueError(f"{path.name} is not what was recorded")
+    poses, model, result = parts
+    frames = poses.read_text(encoding="utf-8").splitlines()
+    return (
+        mj.MjModel.from_binary_path(str(model)),
+        json.loads(result.read_text(encoding="utf-8")),
+        list(map(json.loads, frames)),
+    )
 
 
 def draw(folder, contacts=False):

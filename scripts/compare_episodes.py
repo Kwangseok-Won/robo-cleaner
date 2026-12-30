@@ -48,9 +48,9 @@ def save_frames(directory, model, frames):
     """Save the very model used to step these poses, including its marker textures.
 
     Many episodes take equally long, so their files look alike. recording.json comes
-    last and tells what belongs to this episode.
+    last and tells what belongs to this episode, with the summary that is there already.
     """
-    parts = directory / "model.mjb", directory / "frames.jsonl"
+    parts = [directory / name for name in ("model.mjb", "frames.jsonl", "summary.json")]
     mj.mj_saveModel(model, str(parts[0]))
     with parts[1].open("x", encoding="utf-8", newline="\n") as f:
         for frame in frames:

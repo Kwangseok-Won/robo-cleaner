@@ -132,10 +132,10 @@ def main(
                 "reason": trace.stop,
             }
         else:
-            if record:
-                replay.save_frames(directory, model, frames)
             result = {**case, "bin_id": trace.bin_id, **trace.result}
         _summarize(directory, result)
+        if record and trace.result is not None:
+            replay.save_frames(directory, model, frames)
         _publish(seed, trace)
         summary = result
 

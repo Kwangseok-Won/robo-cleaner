@@ -101,9 +101,9 @@ def record(tmp_path, monkeypatch):
             {"t": i / 200, "stage": "lift", "qpos": [0, seed, z, 1, 0, 0, 0]}
             for i, z in enumerate(heights)
         ]
-        save_frames(folder, model, poses)
         result = {"episode_id": name, "seed": seed, "elapsed_s": poses[-1]["t"]}
         write_result(folder, result | {"outcome": "failure", "reason": "Lost grip"})
+        save_frames(folder, model, poses)
         (folder / "top.png").write_bytes(b"a photograph")
         return folder
 
@@ -156,48 +156,53 @@ def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("names", "why"),
+    ("names", "wrong"),
     [
-        (["summary.json"], "summary.json is of episode other"),
-        (["model.mjb"], "model.mjb is not what was recorded"),
-        (["frames.jsonl"], "frames.jsonl is not what was recorded"),
-        (["frames.jsonl", "model.mjb"], "frames.jsonl is not what was recorded"),
-        (["frames.jsonl", "model.mjb", "recording.json"], "is of episode small"),
+        (["summary.json"], "summary.json"),
+        (["model.mjb"], "model.mjb"),
+        (["frames.jsonl"], "frames.jsonl"),
+        (["frames.jsonl", "model.mjb"], "frames.jsonl"),
+        (["frames.jsonl", "model.mjb", "recording.json"], "summary.json"),
     ],
 )
-def test_files_of_two_episodes_are_not_drawn_together(draw, small, record, names, why):
+def test_files_of_two_episodes_are_not_drawn_together(
+    draw, small, record, names, wrong
+):
     """The other one takes equally long, and its model has as many joints."""
     other = record("other", seed=2)
     for name in names:
         shutil.copy(other / name, small / name)
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
-    assert "small cannot be drawn: " in done.stderr and why in done.stderr
+    assert f"small cannot be drawn: {wrong} is not what was recorded" in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
 @pytest.mark.parametrize(
-    "damage",
+    ("name", "damage"),
     [
-        lambda text: text[: text[:-1].rindex("\n") + 1],  # the last pose is lost
-        lambda text: text.replace("0.002", "true"),  # it would count as 1 m
-        lambda text: text[:-20],  # the last line broke off
+        # The last pose is lost, one would count as 1 m, or the last line broke off.
+        ("frames.jsonl", lambda text: text[: text[:-1].rindex("\n") + 1]),
+        ("frames.jsonl", lambda text: text.replace("0.002", "true")),
+        ("frames.jsonl", lambda text: text[:-20]),
+        # A failure would look like a success.
+        ("summary.json", lambda text: text.replace("failure", "success")),
     ],
 )
-def test_a_damaged_episode_is_not_drawn(draw, small, damage):
+def test_a_damaged_episode_is_not_drawn(draw, small, name, damage):
     """It would show the reason of the failure beside a pose of another moment."""
-    path = small / "frames.jsonl"
+    path = small / name
     whole = path.read_text(encoding="utf-8")
     path.write_text(damage(whole), encoding="utf-8", newline="\n")
     assert path.read_text(encoding="utf-8") != whole
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
-    assert "frames.jsonl is not what was recorded" in done.stderr
+    assert f"{name} is not what was recorded" in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
-def test_a_result_that_broke_off_is_told(draw, small):
-    path = small / "summary.json"
+def test_a_recording_that_broke_off_is_told(draw, small):
+    path = small / "recording.json"
     path.write_text(path.read_text(encoding="utf-8")[:-9], encoding="utf-8")
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
@@ -271,7 +276,9 @@ class Shown:
 
     def __init__(self, page, path):
         self.page, self.asked = page, []
-        page.on("request", lambda request: self.asked.append(request.url))
+        # A connection to a server of viser would be no request.
+        for kind in ("request", "websocket"):
+            page.on(kind, lambda what: self.asked.append(what.url))
         page.set_viewport_size({"width": 1280, "height": 840})
         # viser draws a coarser picture on a slow computer, except with this setting.
         page.goto(f"{path.as_uri()}?fixedDpr=1")
@@ -316,6 +323,8 @@ def test_the_page_shows_the_episode_as_it_was(draw, tmp_path, monkeypatch, page)
     result = run.main(201, record=True, condition="layout", error=("zero", 1.5))
     assert result["outcome"] == "failure"
     folder = tmp_path / run.RUNS / result["episode_id"]
+    recorded = json.loads((folder / "recording.json").read_text(encoding="utf-8"))
+    assert recorded["episode_id"] == result["episode_id"]
     poses = (folder / "frames.jsonl").read_text(encoding="utf-8").splitlines()
     done = draw()
     assert done.returncode == 0, done.stderr

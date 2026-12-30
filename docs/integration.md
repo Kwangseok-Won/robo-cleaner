@@ -25,7 +25,7 @@ uv run --locked python src/run.py --seed 0 --record
 
 - **터미널**에서 `episode_id`, `bin_id`, `outcome`을 확인합니다. 같은 ID로 `logs/events.jsonl`의 사건과 `logs/results.csv`의 한 행을 찾습니다.
 - **단계**는 `logs/run_0.csv`에 기록합니다. 시드가 같으면 완성된 파일로 교체합니다. `results/runs/<episode_id>/`에는 그때의 단계 CSV, 사진, `episode.json`과 `summary.json`이 남습니다.
-- **재생용 기록**은 `--record`를 붙인 경우에만 같은 폴더에 남습니다. `model.mjb`는 해당 실행에 사용한 모델입니다. `frames.jsonl`에는 초기 자세부터 5ms마다 시각·단계·관절과 물체의 자세·손끝 위치가 있습니다. 기본 수납 한 건은 1,661개 표본입니다. `recording.json`에는 두 파일의 SHA-256과 에피소드 ID가 있어 다른 에피소드의 파일과 구별됩니다. [HTML 파일 하나로 만들면](monitoring.md#한-에피소드를-파일-하나로-만들기) 브라우저에서 시간 막대를 움직이며 봅니다.
+- **재생용 기록**은 `--record`를 붙인 경우에만 같은 폴더에 남습니다. `model.mjb`는 해당 실행에 사용한 모델입니다. `frames.jsonl`에는 초기 자세부터 5ms마다 시각·단계·관절과 물체의 자세·손끝 위치가 있습니다. 기본 수납 한 건은 1,661개 표본입니다. `recording.json`에는 두 파일과 `summary.json`의 SHA-256, 에피소드 ID가 있어 다른 에피소드의 파일과 구별됩니다. [HTML 파일 하나로 만들면](monitoring.md#한-에피소드를-파일-하나로-만들기) 브라우저에서 시간 막대를 움직이며 봅니다.
 - 공통 로그는 한 번에 한 프로세스가 씁니다. 잘못된 시드는 실행 전에 거절합니다.
 - **집기 전 정지**는 오류가 아닙니다. `outcome`이 `stop`이고 `reason`에 까닭이 나옵니다. 종료 코드는 1입니다. 판정할 동작이 없어 `logs/results.csv`에는 행을 더하지 않습니다.
 - **기록 오류**로 종료 코드 2가 나오면 직전 CSV를 이번 결과로 읽지 않습니다. `logs/results.csv`에는 동작 판정이 남을 수 있습니다. 재생 파일 저장이나 단계 CSV 교체에 실패하면 `results/runs/latest.json`에 `ERROR`를 기록합니다. 이 파일도 쓸 수 없으면 이전 ID가 남을 수 있습니다.
