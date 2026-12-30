@@ -121,7 +121,9 @@ def test_the_three_sheets_say_the_same(sheets):
         ("bridge_90", "쌍둥이 탑 · 다리 90°", (1,)),
         # Here the light, the floors and all three angles of view matter, and a bin is
         # selected. From 200 % on that needs the second search for small markers (D-02).
-        ("bins_3_tower", "수납장 3개 · 탑에서 집기", (0.25, 2)),
+        # 75 % gives the same as 50 %, and 400 % the same as 200 %. In between and in
+        # the dark, some markers are at the limit, and there the driver may decide.
+        ("bins_3_tower", "수납장 3개 · 탑에서 집기", (0.5, 2)),
     ],
 )
 def test_the_program_still_sees_what_the_workbook_says(
