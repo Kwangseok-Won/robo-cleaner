@@ -27,9 +27,15 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 def law():
     """kp, kv and the limit from the only text block of the guide."""
-    (block,) = re.findall(r"```text\n(.*?)```", GUIDE, re.DOTALL)
-    kp, kv, limit = map(float, re.findall(r"\d+\.\d+", block))
-    return kp, kv, limit
+    ((kp, kv, limit),) = re.findall(
+        r"```text\n"
+        r"토크 = ([\d.]+) \u00d7 \(목표 각도 \u2212 지금 각도\)"
+        r" \u2212 ([\d.]+) \u00d7 지금 속도\n"
+        r"한계 = ±([\d.]+)\n"
+        r"```",
+        GUIDE,
+    )
+    return float(kp), float(kv), float(limit)
 
 
 def rates():
@@ -356,6 +362,19 @@ def shift_the_zero(model):
     model.actuator_biasprm[2, 0] = 1
 
 
+def take_the_stiffness(model):
+    model.actuator_gainprm[1, 0] = model.actuator_biasprm[1, 1] = 0
+
+
+def take_the_damping(model):
+    model.actuator_biasprm[1, 2] = 0
+
+
+def spoil_a_number(model):
+    """The law gives no number for this joint any more. The others stay as they are."""
+    model.actuator_biasprm[5, 2] = np.nan
+
+
 def clamp_a_target(model):
     """MuJoCo cuts the target, and the law of the guide does not know that."""
     model.actuator_ctrlrange[0] = -0.3, 0.3
@@ -368,6 +387,9 @@ def clamp_a_target(model):
         (soften, 1007, "seed 1007: Upper box turned"),
         (carry_the_weight, 1008, "shoulder_lift has gravity compensation"),
         (shift_the_zero, 1008, "elbow_flex is no PD position servo"),
+        (take_the_stiffness, 1008, "shoulder_lift is no PD position servo"),
+        (take_the_damping, 1008, "shoulder_lift is no PD position servo"),
+        (spoil_a_number, 1008, "gripper is no PD position servo"),
         (
             clamp_a_target,
             1007,
@@ -397,19 +419,96 @@ def test_script_fails_for_another_control(
 
 
 @needs_camera
-def test_script_fails_for_an_integral_part(bins, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("change", "fault", "integral"),
+    [
+        (
+            lambda servo, kp, kv, limit: servo.set_to_pid(
+                kp=kp, kv=kv, ki=kp, imax=limit / kp, ctrlspec=1
+            ),
+            "has an integral part",
+            "yes",
+        ),
+        (
+            lambda servo, kp, kv, limit: servo.set_to_position(
+                kp=kp, kv=kv, timeconst=0.05
+            ),
+            "has a state, such as a filter",
+            "no",
+        ),
+    ],
+    ids=["integral", "filter"],
+)
+def test_script_fails_for_a_servo_with_a_memory(
+    bins, monkeypatch, capsys, change, fault, integral
+):
     import check_control
 
-    compiled, (kp, kv, limit) = mj.MjSpec.compile, law()
+    compiled, numbers = mj.MjSpec.compile, law()
 
-    def with_integral(spec):
+    def with_memory(spec):
         for servo in spec.actuators:
-            servo.set_to_pid(kp=kp, kv=kv, ki=kp, imax=limit / kp, ctrlspec=1)
+            change(servo, *numbers)
         return compiled(spec)
 
-    monkeypatch.setattr(mj.MjSpec, "compile", with_integral)
+    monkeypatch.setattr(mj.MjSpec, "compile", with_memory)
     monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
     assert check_control.main() == 1
     printed = capsys.readouterr().out.splitlines()
-    assert printed[-1].startswith("FAIL elbow_flex has an integral part; ")
-    assert sum(line.endswith(" yes             no") for line in printed) == 6
+    assert printed[-1].startswith(f"FAIL elbow_flex {fault}; ")
+    joints = [line.split() for line in printed if line.endswith(" no")]
+    assert [words[-2:] for words in joints] == [[integral, "no"]] * 6
+
+
+@needs_camera
+def test_the_law_is_compared_with_the_torque_that_moved_the_arm(bins, monkeypatch):
+    """After a step trial() computes the torque of the new state, which is another."""
+    import check_control as check
+
+    drive_stage = check.pick_poc.drive_stage
+
+    def disturbed(model, data, *stage, **options):
+        for count, step in enumerate(drive_stage(model, data, *stage, **options)):
+            data.actuator_force[0] += count == 5
+            yield step
+
+    monkeypatch.setattr(check.pick_poc, "drive_stage", disturbed)
+    _, result = check.episode(1007, check.fingertip())
+    assert not result.fault and result.law_error == pytest.approx(1)
+
+
+@needs_camera
+def test_a_torque_that_is_no_number_hides_no_error(bins, monkeypatch):
+    import check_control as check
+
+    torque = check.Servos.torque
+
+    def spoiled(*moment):
+        values = torque(*moment)
+        values[0] = np.nan
+        return values
+
+    monkeypatch.setattr(check.Servos, "torque", spoiled)
+    _, result = check.episode(1007, check.fingertip())
+    assert result.law_error == np.inf
+
+
+def test_the_targets_of_v1_0_come_back_after_a_run(bins, monkeypatch):
+    import bin_motion
+    import check_control as check
+    import pick_poc
+
+    seen = []
+
+    def stop(seeds):
+        seen.append((list(seeds), pick_poc.PERIOD, bin_motion.PERIOD))
+        raise RuntimeError
+
+    monkeypatch.setattr(check, "check", stop)
+    options = ["--seeds", "3", "4", "--every-step"]
+    monkeypatch.setattr(sys, "argv", ["check_control.py", *options])
+    with pytest.raises(RuntimeError):
+        check.main()
+    target, servo = rates()
+    assert seen == [([3, 4], servo, servo)]
+    assert pick_poc.PERIOD == bin_motion.PERIOD == target

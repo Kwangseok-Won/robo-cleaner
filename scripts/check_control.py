@@ -5,9 +5,10 @@ joint only follows its target with a PD position servo. This script reads that l
 the compiled model, then runs episodes of the v1.0 task to see what the law leaves over.
 docs/control.md explains the numbers.
 
-All distances lie between the fingertip that the target angles ask for and the real one.
-Lower is the vertical part of it. A servo without an integral part needs an error to
-carry the weight of the arm, so the tip hangs below its target.
+All distances lie between the fingertip that the target angles ask for and the real one,
+after a physics step. At the moment when a target jumps, the distance is larger. Lower
+is the vertical part of it. A servo without an integral part needs an error to carry the
+weight of the arm, so the tip hangs below its target.
 
 PASS: the servos are PD and nothing else, and every episode ended as it should.
 
@@ -18,7 +19,9 @@ Usage (from the repository root):
 """
 
 import argparse
+import sys
 from dataclasses import dataclass, field
+from unittest.mock import patch
 
 import bin_layout
 import bin_motion
@@ -32,7 +35,7 @@ TAG = "apriltag"
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
 LAW_HEAD = """torque = kp * (target - angle) - kv * speed, never more than the limit
 
-joint           kp      kv   limit   reached at  integral  gravity comp."""
+joint           kp      kv   limit at rest from  integral  gravity comp."""
 STAGE_HEAD = """
               end of the stage, mm  during it, mm   steps at   fastest target
 stage       s   median   max lower   median   max  the limit   rad/s  rad/s2"""
@@ -48,6 +51,7 @@ class Servos:
     low: np.ndarray  # N m
     high: np.ndarray
     integral: np.ndarray  # True where the servo remembers past errors
+    state: np.ndarray  # True where it remembers something else, such as past targets
     gravity: np.ndarray  # True where something else carries the weight of the arm
     other: np.ndarray  # True where the torque is not kp * error - kv * speed
 
@@ -56,19 +60,24 @@ class Servos:
         kp = model.actuator_gainprm[:, 0]
         offset, spring, damper = model.actuator_biasprm[:, :3].T
         joints = model.actuator_trnid[:, 0]
+        # Remembering needs a state. A PD servo has none, and a filter has one as well.
+        state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
+        integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
         return cls(
             [model.joint(i).name for i in joints],
             kp,
             -damper,
             *model.actuator_forcerange.T,
-            # Remembering needs a state. A PD servo has none.
-            integral=model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE,
+            integral=integral,
+            state=state & ~integral,
             gravity=model.jnt_actgravcomp[joints]
             | (model.body_gravcomp[model.jnt_bodyid[joints]] != 0),
             other=(model.actuator_gaintype != mj.mjtGain.mjGAIN_FIXED)
             | (model.actuator_biastype != mj.mjtBias.mjBIAS_AFFINE)
             | (spring != -kp)
-            | (offset != 0),
+            | (offset != 0)
+            | ~(np.isfinite(kp) & (kp > 0))
+            | ~(np.isfinite(damper) & (damper < 0)),
         )
 
     def torque(self, target, angle, speed):
@@ -80,6 +89,7 @@ class Servos:
         """What makes a servo more than PD, or something else."""
         texts = {
             "has an integral part": self.integral,
+            "has a state, such as a filter": self.state,
             "has gravity compensation": self.gravity,
             "is no PD position servo": self.other,
         }
@@ -171,26 +181,33 @@ def episode(seed, place):
         return data.qpos[: model.nu].copy(), data.qvel[: model.nu].copy()
 
     result.stages = dict(planned(moves, data.ctrl.copy()))
-    before = state()
+    before, driven = state(), np.zeros(model.nu)
+
+    def drive(*stage, **options):
+        """Keep what moved the arm, before trial() computes the next torque."""
+        for step in pick_poc.drive_stage(*stage, **options):
+            driven[:] = data.actuator_force
+            yield step
 
     def watch(name, model, data):
         """After every physics step, while the target of this step is still set."""
         nonlocal before
-        stage, now = result.stages[name], state()
-        torque = servos.torque(data.ctrl, *before)  # what moved the arm in this step
+        stage, torque = result.stages[name], servos.torque(data.ctrl, *before)
+        # max() would overlook a value that is no number.
+        error = np.abs(torque - driven)
+        error = error.max() if np.isfinite(error).all() else np.inf
+        result.law_error = max(result.law_error, error)
         stage.steps += 1
         stage.limited += bool(np.any((torque == servos.low) | (torque == servos.high)))
         stage.end = data.site(pick_poc.TIP).xpos - place(data.ctrl)
         stage.lag = max(stage.lag, np.linalg.norm(stage.end))
-        # MuJoCo has just computed the torque for the new state on its own.
-        error = np.abs(servos.torque(data.ctrl, *now) - data.actuator_force).max()
-        result.law_error = max(result.law_error, error)
-        before = now
+        before = state()
 
     try:
-        judged = bins.trial(
-            model, data, moves, bins.BIN_IDS, result.bin, True, observe=watch
-        )
+        with patch.object(bin_motion, "drive_stage", drive):
+            judged = bins.trial(
+                model, data, moves, bins.BIN_IDS, result.bin, True, observe=watch
+            )
         result.centre_mm = judged["max_error_mm"]
     except bins.MotionError as fault:
         result.fault = str(fault)
@@ -231,42 +248,24 @@ def report(placed):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--seeds",
-        type=int,
-        nargs=2,
-        default=(1000, 1019),
-        metavar=("FIRST", "LAST"),
-        help="layouts of scripts/bin_layout.py. No evaluation uses those from 1000 on",
-    )
-    parser.add_argument(
-        "--every-step",
-        action="store_true",
-        help="move the target before every physics step, not in the larger steps of"
-        " v1.0. This shows what those steps cause",
-    )
-    args = parser.parse_args()
-    first, last = args.seeds
-    if not 0 <= first <= last:
-        parser.error("--seeds needs two numbers, the smaller one first")
-
+def check(seeds):
+    """The law, one episode for every seed and the sums. The value is the exit code."""
     model = bins.build(TAG, bins.BIN_IDS, True, False)
-    step = model.opt.timestep
-    if args.every_step:  # both modules keep the period
-        pick_poc.PERIOD = bin_motion.PERIOD = step
-    print(f"A new target every {pick_poc.PERIOD:g} s, a new torque every {step:g} s")
+    print(
+        f"A new target every {pick_poc.PERIOD:g} s,"
+        f" a new torque every {model.opt.timestep:g} s"
+    )
     servos = Servos.of(model)
     servos.report()
 
     print()
     faults, results, place = set(servos.faults()), [], fingertip()
-    for seed in range(first, last + 1):
+    for seed in seeds:
         try:
             servos, result = episode(seed, place)
         except mj.FatalError as fault:  # no graphics
-            parser.exit(2, f"ERROR: {fault}\n")
+            print(f"ERROR: {fault}", file=sys.stderr)
+            return 2
         faults |= set(servos.faults())
         results.append(result)
         text = "placed" if result.bin else "every bin is full, so the arm stays"
@@ -291,6 +290,38 @@ def main():
         f" Boxes placed: {len(placed)}. Stopped because every bin was full: {stopped}"
     )
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--seeds",
+        type=int,
+        nargs=2,
+        default=(1000, 1019),
+        metavar=("FIRST", "LAST"),
+        help="layouts of scripts/bin_layout.py. No evaluation uses those from 1000 on",
+    )
+    parser.add_argument(
+        "--every-step",
+        action="store_true",
+        help="move the target before every physics step, not in the larger steps of"
+        " v1.0. This shows what those steps cause",
+    )
+    args = parser.parse_args()
+    first, last = args.seeds
+    if not 0 <= first <= last:
+        parser.error("--seeds needs two numbers, the smaller one first")
+
+    period = pick_poc.PERIOD
+    if args.every_step:
+        period = bins.build(TAG, bins.BIN_IDS, True, False).opt.timestep
+    # Both modules keep the period. The next user of them gets the one of v1.0 again.
+    with (
+        patch.object(pick_poc, "PERIOD", period),
+        patch.object(bin_motion, "PERIOD", period),
+    ):
+        return check(range(first, last + 1))
 
 
 if __name__ == "__main__":
