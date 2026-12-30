@@ -58,27 +58,29 @@ STAGES = {
 EVENTS = {"selected": "고름", "started": "시작", "judged": "판정"}
 # Runs the given program, but its robot waits for the test after the first physics step
 # in which it carries the box, whatever is written by then. Its guard stops a motion
-# that hangs for some seconds. It must not count the waiting.
+# that hangs for some seconds. It must not count the waiting, so it gets another clock,
+# and that before it is imported.
 WAITING = """
 import runpy, sys, time
 
 sys.path.insert(0, sys.argv.pop(1))
+now, waited = time.monotonic, 0
+time.monotonic = lambda: now() - waited
 from bin_record import BinRecord
 
-step, now, waited = BinRecord.observe, time.monotonic, 0
+step = BinRecord.observe
 
 
 def step_and_wait(self, stage, model, data):
     global waited
     step(self, stage, model, data)
     if stage == "carry" and not waited:
-        waited = now()
+        begun = now()
         input()
-        waited = now() - waited
+        waited = now() - begun
 
 
 BinRecord.observe = step_and_wait
-time.monotonic = lambda: now() - waited
 runpy.run_path(sys.argv.pop(1), run_name="__main__")
 """
 
