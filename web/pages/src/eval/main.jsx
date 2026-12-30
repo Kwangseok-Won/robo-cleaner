@@ -112,13 +112,19 @@ function Evaluation() {
 
       <section>
         <h2>이 평가에 쓴 설정 파일</h2>
-        <p className="lead">
-          {known
-            ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{oldest ? "비교할 앞 설정이 없습니다." : `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.`}</>
-            : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 그때의 설정이 나옵니다.</>}
-          {" "}읽기만 할 수 있습니다.
-        </p>
-        <Settings text={text} changed={changed} />
+        {text === null ? (
+          <p className="lead">이 화면을 만들 때 Git 기록을 읽지 못해 설정을 넣지 않았습니다. Git으로 받은 저장소에서 다시 빌드하면 나옵니다.</p>
+        ) : (
+          <>
+            <p className="lead">
+              {known
+                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{oldest ? "비교할 앞 설정이 없습니다." : `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.`}</>
+                : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 그때의 설정이 나옵니다.</>}
+              {" "}읽기만 할 수 있습니다.
+            </p>
+            <Settings text={text} changed={changed} />
+          </>
+        )}
       </section>
     </>
   );

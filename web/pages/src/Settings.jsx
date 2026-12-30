@@ -5,7 +5,7 @@ import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const colours = HighlightStyle.define([
   { tag: tags.comment, color: "#5b7183" },
@@ -63,6 +63,7 @@ export function changedLines(older, text) {
 
 export function Settings({ text, changed }) {
   const place = useRef(null), view = useRef(null);
+  const [section, setSection] = useState("");
   const sections = useMemo(() => text.split("\n").flatMap((line, i) => {
     const name = line.match(/^\[([\w.]+)\]/)?.[1];
     return name ? [[name, i + 1]] : [];
@@ -81,13 +82,14 @@ export function Settings({ text, changed }) {
     const marks = Decoration.set(changed.map((line) => mark.range(doc.line(line).from)));
     view.current.setState(EditorState.create({ doc, extensions: [...fixed, EditorView.decorations.of(marks)] }));
     if (changed.length) go(changed[0], "center");
+    setSection("");
   }, [text, changed]);
 
   return (
     <>
       <div className="tools">
         <label>
-          절 <select value="" onChange={(event) => go(Number(event.target.value))}>
+          절 <select value={section} onChange={(event) => { setSection(event.target.value); go(Number(event.target.value)); }}>
             <option value="" disabled>골라서 이동</option>
             {sections.map(([name, line]) => <option key={name} value={line}>{name}</option>)}
           </select>

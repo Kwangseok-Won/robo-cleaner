@@ -51,7 +51,7 @@ function commits(root) {
 }
 
 // config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
-// A clone without the old commits only has the present file.
+// A clone without the old commits only has the present one.
 export function readSettings(root, building) {
   const show = (commit) => {
     try {
@@ -66,9 +66,9 @@ export function readSettings(root, building) {
     if (!texts.includes(text)) texts.push(text);
     at[code] = texts.indexOf(text);
   }
-  // Pages for others must not have what is not committed. The server for development shows it.
-  const committed = building ? show("HEAD") : undefined;
-  return { texts, at, now: committed ?? readFileSync(new URL(FILE, root), "utf8") };
+  // Pages for others must not have what is not committed, so without Git they have nothing.
+  // The server for development shows the file itself.
+  return { texts, at, now: building ? show("HEAD") ?? null : readFileSync(new URL(FILE, root), "utf8") };
 }
 
 let building = false;

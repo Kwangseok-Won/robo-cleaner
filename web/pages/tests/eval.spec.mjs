@@ -238,6 +238,18 @@ test("a press chooses the dot that the chart told", async ({ evaluation }) => {
       return Math.hypot(ring.x + ring.width / 2 - chosen.x - chosen.width / 2, ring.y + ring.height / 2 - chosen.y - chosen.height / 2);
     })).toBeLessThan(0.5);
   }
+  // A press that is dragged away chooses nothing.
+  await evaluation.mouse.move(5, 5);
+  await evaluation.evaluate(() => { location.hash = "day12/layout/104"; });
+  await expect(told).toContainText("시드 104");
+  await picture.scrollIntoViewIfNeeded();
+  const { x, y } = (await chart(evaluation)).columns[2].dots[7], box = await picture.boundingBox();
+  await evaluation.mouse.move(box.x + x, box.y + y);
+  await evaluation.mouse.down();
+  await evaluation.mouse.move(box.x + x + 60, box.y + y - 40, { steps: 5 });
+  await evaluation.mouse.up();
+  await expect(runs(evaluation)).toHaveValue(main[0]);
+  await expect(seed(evaluation, 104)).toBeChecked();
   // Another evaluation from the list, while the mouse stays on the chart.
   await runs(evaluation).selectOption("day13/v09_new_layout");
   await expect(told).toHaveText(/^고치기 전\(v0\.9\) · 시드 2\d\d · /);
@@ -330,11 +342,20 @@ test("the settings can be searched but not changed", async ({ evaluation }) => {
   await expect(evaluation.locator(".cm-searchMatch-selected")).toBeInViewport();
   await evaluation.keyboard.press("Escape");
   await expect(search).toHaveCount(0);
-  await evaluation.getByLabel("절").selectOption({ label: "evaluation" });
-  await expect.poll(() => evaluation.locator(".settings").evaluate((place) => {
+  const first = () => evaluation.locator(".settings").evaluate((place) => {
     const { top } = place.querySelector(".cm-scroller").getBoundingClientRect();
     return [...place.querySelectorAll(".cm-line")].find((line) => line.getBoundingClientRect().bottom > top + 6).textContent;
-  })).toMatch(/^\[evaluation\]/);
+  });
+  const section = evaluation.getByLabel("절");
+  await section.selectOption({ label: "io" });
+  await expect.poll(first).toMatch(/^\[io\]/);
+  await section.focus();
+  for (const next of ["io.random_layout", "perception", "decision"]) { // from one to the next with the keyboard
+    await evaluation.keyboard.press("ArrowDown");
+    await expect.poll(first).toMatch(new RegExp(`^\\[${next}\\]`));
+  }
+  await runs(evaluation).selectOption("day12/layout"); // other settings begin again without a section
+  await expect(section).toHaveValue("");
 });
 
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {

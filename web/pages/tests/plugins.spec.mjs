@@ -1,9 +1,9 @@
-// What goes into the built pages. These tests need no browser.
+// What goes into the built pages.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
 import { readSettings } from "../plugins.js";
 
@@ -36,9 +36,25 @@ test("a build has the settings of the commits and nothing that is not committed"
   expect(readSettings(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
 });
 
-test("a copy without Git has the present file only", ({ repository: { folder, root } }) => {
+test("a build without Git has no settings, because nobody knows what is committed", ({ repository: { folder, root } }) => {
   rmSync(join(folder, ".git"), { recursive: true });
-  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n" });
+  expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null });
+  expect(readSettings(root, false)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n" });
+});
+
+test("pages that were built without Git say so", async ({ page }) => {
+  const pages = fileURLToPath(new URL("..", import.meta.url)), folder = mkdtempSync(join(tmpdir(), "pages-"));
+  execFileSync(process.execPath, [join(pages, "node_modules/vite/bin/vite.js"), "build", "--outDir", folder, "--emptyOutDir", "--logLevel", "error"], {
+    cwd: pages, env: { ...process.env, GIT_DIR: join(folder, "nothing") },
+  });
+  const files = readdirSync(join(folder, "assets"));
+  expect(files.filter((name) => name.endsWith(".js") && readFileSync(join(folder, "assets", name), "utf8").includes("carry_offset_m"))).toEqual([]);
+  await page.route("http://pages.test/**", (route) => route.fulfill({ path: join(folder, new URL(route.request().url()).pathname) }));
+  await page.goto("http://pages.test/eval.html");
+  await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
+  await expect(page.locator(".cm-editor")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("30회 가운데 23회");
+  rmSync(folder, { recursive: true });
 });
 
 test("a table with two versions of the code stops the build", ({ repository: { folder, root, first, second } }) => {

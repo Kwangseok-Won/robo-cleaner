@@ -49,8 +49,11 @@ export function History({ runs, run, seed, onChoose }) {
           onPointerMove={(event) => { if (event.pointerType === "mouse") setNear(point(event)); }}
           onPointerLeave={() => setNear(null)}
           // A click has whole pixels only. Between two near dots that would be the other one.
-          onPointerDown={(event) => { pressed.current = point(event); }}
-          onClick={() => { if (pressed.current) onChoose(pressed.current.run, pressed.current.row.seed); }}
+          onPointerDown={(event) => { pressed.current = [point(event), event.clientX, event.clientY]; }}
+          onClick={(event) => {
+            const [dot, x, y] = pressed.current;
+            if (dot && Math.hypot(event.clientX - x, event.clientY - y) < 5) onChoose(dot.run, dot.row.seed);
+          }}
         >
           {runs.map((one) => (
             <rect key={one.file} className="column" data-here={one.file === run.file || undefined} x={columns(one.file)} y="0" width={columns.bandwidth()} height={HIGH - BOTTOM + 6} rx="6" />
