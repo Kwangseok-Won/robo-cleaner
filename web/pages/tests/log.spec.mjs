@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test as base } from "@playwright/test";
-import { episodesOf, linesOf, parse } from "../src/log/events.js";
+import { episodesOf, linesOf, parse, troubleOf } from "../src/log/events.js";
 import { contrast } from "./contrast.mjs";
 
 const root = new URL("../../../", import.meta.url);
@@ -130,14 +130,16 @@ test("an episode can be chosen, and a link opens it", async ({ log, page }) => {
   await expect(page.getByRole("region", { name: "고른 배치" }).getByText("실행 로그")).toHaveCount(0);
 });
 
-// What went wrong, as the file tells it: the first event with the last reason of an episode.
+// What went wrong, as the file tells it. The robot stops, and the judge repeats its reason. Before the grasp
+// two transitions have it: to STOP, and from there to the end.
 const troubles = Object.keys(records).flatMap((id) => {
   const events = linesIn(id).map((line) => JSON.parse(line)), all = [...new Set(events.map(({ episode_id }) => episode_id))];
   return all.flatMap((episode_id, i) => {
     const own = events.filter((event) => event.episode_id === episode_id), { reason, outcome } = own.at(-1);
     if (!reason) return [];
-    const at = own.findIndex((event) => event.reason === reason), { sim_time_s: time, stage } = own[at];
-    const begun = own.slice(0, at).filter(({ event }) => event === "started").map((event) => [event.stage, event.sim_time_s]);
+    const at = own.findLastIndex((event) => event.reason === reason && (event.event === "stopped" || event.next_stage === "STOP"));
+    const { sim_time_s: time, stage } = own.at(at); // otherwise the last one
+    const begun = own.filter(({ event }) => event === "started").map((event) => [event.stage, event.sim_time_s]);
     const own_start = begun.at(-1)?.[0] === stage ? begun.pop()[1] : null, done = begun.at(-1)?.[0];
     return [{ id, number: i + 1, short: episode_id.slice(0, 8), reason, stopped: !done && !outcome, stage: STAGES[stage], words: `${time.toFixed(3)}초, ${STAGES[stage]} 단계`
       + `${own_start === null ? "" : `를 시작하고 ${(time - own_start).toFixed(3)}초 뒤`}입니다. ${done ? `${STAGES[done]} 단계까지는 마쳤습니다.` : "팔은 움직이기 전입니다."}` }];
@@ -169,7 +171,7 @@ test("an episode that went wrong tells when, at which stage and which line of co
   await expect(log.getByRole("region")).toHaveCount(0);
 });
 
-test("the button goes to the first line with the reason, wherever the search has been", async ({ log }) => {
+test("the button goes to the line with the reason, wherever the search has been", async ({ log }) => {
   await log.setViewportSize({ width: 1000, height: 560 }); // too low for all lines
   await open(log, "ros2/5728bb99".replace("5728bb99", troubles.find(({ id, reason }) => id === "ros2" && reason.startsWith("Lost")).short));
   const marked = () => log.evaluate(() => {
@@ -186,6 +188,7 @@ test("the button goes to the first line with the reason, wherever the search has
     await press(log, "그 줄 보기");
     await expect.poll(marked, `${before}`).toEqual(first);
     await expect(log.getByLabel("찾기")).toHaveValue("Lost grip at carry");
+    await expect(log.getByRole("search").getByRole("status")).toHaveText("2곳 가운데 1번째"); // the judge repeats it
   }
 });
 
@@ -234,17 +237,81 @@ test("the end of an episode is told in one word", () => {
   expect(ends({ stage: "FINISH", event: "judged", outcome: "indeterminate" })).toEqual([["판정 불가", "indeterminate"]]);
 });
 
+// One episode from its rows: a stage, its time, and more when it did not only start.
+const told = (...rows) => rows.map(([stage, sim_time_s, more], i) => (typeof stage === "string"
+  ? JSON.stringify({ episode_id: "e", seq: i + 1, sim_time_s, stage, event: "started", reason: "", ...more }) : stage.line));
+const placeIn = (...rows) => troubleOf(episodesOf(parse(told(...rows)))[0]);
+const stop = (reason) => ({ event: "stopped", reason }), end = (reason, fault_stage) => ({ event: "judged", outcome: "failure", reason, fault_stage });
+
+test("the place is where the episode ended, not where a try before had failed", () => {
+  const first = [["approach", 2], ["descend", 3], ["close", 4, { attempt: 1 }], ["hold", 4.5], ["retry", 5, { attempt: 1, reason: "empty_grasp" }]];
+  const second = [["prepare", 10], ["descend", 11], ["close", 12, { attempt: 2 }], ["hold", 12.5]];
+  const again = [["retry", 13, { attempt: 2, reason: "empty_grasp" }], ["CHECK", 17, { event: "checked" }]];
+  // Twice nothing was in the hand. The robot takes a last photograph and gives up.
+  expect(placeIn(...first, ...second, ...again, ["CHECK", 17, stop("empty_grasp")], ["FINISH", 17, end("empty_grasp", "CHECK")]))
+    .toEqual({ at: 11, stage: "CHECK", times: [[17]], after: undefined, done: "retry", still: false });
+  expect(placeIn(...first, ...second, ["retry", 13, { reason: "empty_grasp" }], ["CHECK", 17, stop("empty_grasp")]).at).toBe(10); // a started retry stops nothing
+  // Only the judge says so, and names the stage. That was in the second try, because the first one led to it.
+  for (const more of [[], [[{ line: "half of" }]]]) { // the last line may be broken
+    expect(placeIn(...first, ...second, ["lift", 13], ["FINISH", 15, end("empty_grasp", "close")], ...more))
+      .toEqual({ at: 10, stage: "close", times: [[12, 12.5]], done: "descend" });
+  }
+  // What the judge saw once stays, so this may have been in both tries.
+  expect(placeIn(...first, ...second, ["FINISH", 15, end("out_of_bounds", "descend")])).toEqual({ at: 9, stage: "descend", times: [[3, 4], [11, 12]], done: "approach" });
+  expect(placeIn(...first, ...second, ["FINISH", 15, end("out_of_bounds", "hold")])).toMatchObject({ times: [[4.5, 5], [12.5, 15]] });
+  // The answer came late, and a line between is broken.
+  expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], ["FINISH", 6, { event: "requested" }], [{ line: "half of" }], ["FINISH", 6, { event: "unconfirmed", reason: "response_timeout" }], ["FINISH", 6, end("Lost grip at carry", "carry")]))
+    .toMatchObject({ at: 1, stage: "carry", times: [[6]], after: 1 });
+});
+
+test("only a stage that was finished counts as finished", () => {
+  const lost = ["FINISH", 6, { event: "error", reason: "judge_unavailable" }];
+  expect(placeIn(["carry", 5], ["carry", 6, stop("Lost grip at carry")], lost)).toMatchObject({ stage: "FINISH", done: undefined, still: false });
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, stop("Lost grip at carry")], lost)).toMatchObject({ stage: "FINISH", after: undefined, done: "lift" });
+  expect(placeIn(["retreat", 4], ["settle", 5], lost)).toMatchObject({ stage: "FINISH", done: "settle" }); // here the arm had done its part
+  expect(placeIn(["lift", 4], ["carry", 5], ["carry", 6, { event: "error", reason: "x" }])).toMatchObject({ stage: "carry", after: 1, done: "lift" });
+  expect(placeIn(["SELECT", 0, { event: "selected" }], ["SELECT", 0, stop("x")])).toMatchObject({ stage: "SELECT", done: undefined, still: true }); // the arm has not moved
+  // The beginning of the log is gone, so nobody knows whether the arm had moved.
+  const rest = parse(told(["lift", 4], ["carry", 6, stop("x")]).slice(1));
+  expect(troubleOf(episodesOf(rest)[0])).toMatchObject({ stage: "carry", done: undefined, still: false });
+  expect(placeIn(["lift", 4], ["FINISH", 6, end("x", "carry")])).toEqual({ at: 1, stage: "carry", times: [], done: undefined });
+});
+
+test("an event that is not in the log is told", () => {
+  const event = (episode_id, seq) => JSON.stringify({ episode_id, seq, sim_time_s: seq, stage: "carry", event: "started", reason: "" });
+  const all = [event("e", 1), event("e", 3), event("f", 4), event("e", 4), "half of", event("e", 8), event("e", 6), event("e", 9), event("f", 5)]; // 6 comes late
+  const wanted = (rows) => ["에피소드 e", rows(1), "기록에 없는 사건 · 순번 2", rows(3), "", "에피소드 f", "기록에 없는 사건 · 순번 1–3", rows(4), "",
+    "에피소드 e", rows(4), rows(0), "기록에 없는 사건 · 순번 5–7", rows(8), rows(6), rows(9), "", "에피소드 f", rows(5)];
+  expect(bare(linesOf(parse(all)))).toEqual(wanted((seq) => (seq ? expect.stringMatching(`^ +${seq}\\.000초 운반 +시작$`) : "읽을 수 없는 줄 · half of")));
+  expect(bare(linesOf(parse(all), true))).toEqual(wanted((seq) => (seq ? expect.stringContaining(`"seq":${seq}`) : "half of")));
+});
+
+test("an ID is cut only when that still tells which episode it is", () => {
+  const [one, two] = ["12345678-0000-4000-8000-000000000001", "9abcdef0-0000-4000-8000-000000000002"], twin = `${one.slice(0, -1)}3`;
+  const shorts = (...ids) => episodesOf(parse(ids.map((episode_id) => JSON.stringify({ episode_id, sim_time_s: 1, stage: "carry", event: "started" })))).map(({ short }) => short);
+  expect(shorts(one, two)).toEqual(["12345678", "9abcdef0"]);
+  expect(shorts(one, two, twin)).toEqual([one, "9abcdef0", twin]);
+  const others = ["12345678a", "12345678b", "ep-1", "ep-10", "tower at noon"]; // these are no UUIDs
+  expect(shorts(...others, one)).toEqual([...others, one]);
+});
+
 test("a strange line is shown as it is and cannot move the terminal", () => {
-  const good = '{"episode_id":"e","sim_time_s":1,"stage":"carry","event":"stopped","reason":"\\u001b[2J\\u001b]0;title\\u0007\\u009b31m"}';
-  const strange = ["not \x1b[2J JSON", "5", "null", "[]", '{"episode_id":"f"}', good.replace('"carry"', "7"), good.replace('"reason"', '"empty":"7","reason"'),
-    ...["reason", "outcome", "safety", "next_stage", "fault_stage"].map((field) => `{"episode_id":"e","sim_time_s":1,"stage":"carry","event":"judged","${field}":{"a":1}}`)];
+  const line = (more) => JSON.stringify({ episode_id: "e", sim_time_s: 1, stage: "carry", event: "stopped", ...more });
+  const good = line({ reason: "\x1b[2J\x1b]0;title\x07\x9b31m" }), none = { toString: null }; // it cannot become a text
+  const strange = ["not \x1b[2J \x9b31m JSON", "5", "null", "[]", '{"episode_id":"f"}', line({ sim_time_s: "1" }), line({ sim_time_s: 1 }).replace(":1,", ":1e999,"),
+    ...["episode_id", "stage", "event"].map((field) => line({ [field]: 7 })),
+    ...["reason", "outcome", "safety", "next_stage", "fault_stage", "seq", "bin_id", "attempt", "requests", "empty", "fallen"].map((field) => line({ [field]: none })),
+    line({ bin_id: "8" }), line({ empty: "7" }), line({ empty: [7, none] }), line({ empty: [null] }), line({ fallen: "box" }), line({ fallen: ["box", none] })];
   const lines = linesOf(parse([strange[0], good, ...strange]));
   expect(bare(lines).join("")).not.toMatch(/[\0-\x1f\x7f-\x9f]/);
+  const written = (text) => text.replaceAll("\x1b", "\\x1b").replaceAll("\x9b", "\\x9b");
   expect(bare(lines)).toEqual([
-    "읽을 수 없는 줄 · not \\x1b[2J JSON", "", "에피소드 e", expect.stringMatching(/멈춤 +\\x1b\[2J\\x1b\]0;title\\x07\\x9b31m$/),
-    ...strange.map((line) => `읽을 수 없는 줄 · ${line.replace("\x1b", "\\x1b")}`),
+    `읽을 수 없는 줄 · ${written(strange[0])}`, "", "에피소드 e", expect.stringMatching(/멈춤 +\\x1b\[2J\\x1b\]0;title\\x07\\x9b31m$/),
+    ...strange.map((one) => `읽을 수 없는 줄 · ${written(one)}`),
   ]);
-  expect(bare(linesOf(parse([strange[0]]), true))).toEqual(["not \\x1b[2J JSON"]);
+  expect(bare(linesOf(parse([strange[0]]), true))).toEqual([written(strange[0])]);
+  const empty = { bin_id: null, empty: null, fallen: null, attempt: null, outcome: null, fault_stage: null }; // nothing is known of these
+  expect(bare(linesOf(parse([line({ reason: "x", ...empty })])))).toEqual(["에피소드 e", expect.stringMatching(/운반 +멈춤 +x$/)]);
 });
 
 test("nobody can type anything, and the keyboard gets out again", async ({ log }) => {
@@ -669,6 +736,21 @@ for (const address of ["bin8", "bin8/20b1a087", "bin8/120e231c"]) test(`everythi
       return [document.documentElement.scrollWidth - innerWidth, xterm.bottom <= screen.bottom, text <= screen.right, innerWidth < 1000 || search.bottom <= innerHeight];
     }), `${width}`).toEqual([0, true, true, true]);
   }
+});
+
+test("what somebody asks before the terminal has loaded is done when it has", async ({ page }) => {
+  let load;
+  await page.route("**/screen-*.js", async (route) => {
+    await new Promise((done) => { load = done; });
+    await route.continue();
+  });
+  await page.goto("/log.html#day12/0a5f8449");
+  await page.getByRole("button", { name: "그 줄 보기" }).click();
+  await expect(page.getByText("터미널을 불러오는 중입니다.")).toBeVisible();
+  await expect.poll(() => typeof load).toBe("function");
+  load();
+  await expect.poll(async () => (await marked(page)) ?? []).toEqual([expect.stringMatching(/안착 확인 멈춤 Off centre/), true]);
+  await expect(page.getByRole("search").getByRole("status")).toHaveText("2곳 가운데 1번째");
 });
 
 test("a part that cannot be loaded leaves a message", async ({ page, context }) => {

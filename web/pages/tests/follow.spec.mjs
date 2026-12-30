@@ -1,5 +1,5 @@
 // The log page while a robot runs. Only the server for development can do that.
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,6 +36,7 @@ const test = base.extend({
 
 const event = (episode, sim_time_s, stage, name = "started", more = {}) => ({ episode_id: episode.repeat(8), seq: 1, sim_time_s, stage, event: name, bin_id: 8, attempt: 1, reason: "", ...more });
 const line = (...all) => `${JSON.stringify(event(...all))}\n`;
+const many = (episode, count) => Array.from({ length: count }, (_, i) => line(episode, i, "carry")).join("");
 const words = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => one.textContent.replace(/[\s\u00a0]+/g, " ").trim()).filter(Boolean));
 
 test("a run that has just failed leads to the stage and to the line of code", async ({ page, serve, folder }) => {
@@ -46,7 +47,7 @@ test("a run that has just failed leads to the stage and to the line of code", as
   writeFileSync(join(folder, "events.jsonl"), failed("a", "Disturbed lower box") + failed("b", "something new"));
   await page.goto(`http://127.0.0.1:${port}/log.html#now/aaaaaaaa`);
   const place = page.getByRole("region", { name: "문제가 난 곳" });
-  await expect(place.locator("p").first()).toHaveText("문제가 난 곳 4.250초, 하강 단계를 시작하고 0.250초 뒤입니다. 접근 단계까지는 마쳤습니다.");
+  await expect(place.locator("p").first()).toHaveText("문제가 난 곳 4.000–4.250초 사이, 하강 단계입니다. 접근 단계까지는 마쳤습니다.");
   // "Disturbed {name}" would fit as well, but says less.
   const code = readFileSync(new URL("../../../scripts/bin_motion.py", import.meta.url), "utf8").split("\n").findIndex((row) => row.includes('"Disturbed lower box"')) + 1;
   await expect(place.getByRole("link").filter({ hasNotText: "할 일" })).toHaveText([`scripts/bin_motion.py:${code}`]);
@@ -98,7 +99,6 @@ test("the page follows a run while the robot writes", async ({ page, serve, fold
   await expect.poll(async () => (await words(page)).slice(5)).toEqual(["에피소드 bbbbbbbb", "1.000초 들기 멈춤 상자를 놓침"]);
 
   // The newest line stays in sight, except when somebody reads an older one.
-  const many = (episode, count) => Array.from({ length: count }, (_, i) => line(episode, i, "carry")).join("");
   appendFileSync(file, many("c", 60));
   await expect.poll(async () => (await words(page)).at(-1)).toBe("59.000초 운반 시작");
   await page.getByRole("textbox", { name: "실행 로그" }).focus();
@@ -137,6 +137,143 @@ test("the page follows a run while the robot writes", async ({ page, serve, fold
   await serve(port);
   await expect(page.getByText("에피소드 1개, 사건 2건.")).toBeVisible();
   await expect.poll(() => words(page)).toEqual(["에피소드 eeeeeeee", "2.000초 들기 시작", "3.000초 운반 시작"]);
+});
+
+test("an episode in which two grasps were empty leads to its end, and not to the first try", async ({ page, serve, folder }) => {
+  // What a robot wrote that twice closed its jaws beside the box.
+  const go = (attempt, start, stages) => stages.map(([stage, time]) => line("a", start + time, stage, "started", { attempt, reason: stage === "retry" ? "empty_grasp" : "" })).join("");
+  const arm = [["unfold", 0], ["prepare", 1.5], ["approach", 2.5], ["descend", 3.5]], hand = [["close", 4.1], ["hold", 4.5], ["retry", 4.6]];
+  writeFileSync(join(folder, "events.jsonl"), line("a", 0, "SELECT", "selected", { empty: [7, 8] }) + go(0, 0.005, arm) + go(1, 0.005, hand)
+    + line("a", 8.7, "SELECT", "selected", { empty: [7, 8] }) + go(1, 8.705, arm) + go(2, 8.705, hand) + line("a", 17.4, "CHECK", "checked", { empty: [7, 8] })
+    + line("a", 17.4, "CHECK", "stopped", { reason: "empty_grasp" }) + line("a", 17.4, "FINISH", "judged", { outcome: "failure", fault_stage: "CHECK", reason: "empty_grasp", safety: "clear" }));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(page.getByRole("region").locator("p").first()).toHaveText("문제가 난 곳 17.400초, 다시 확인 단계입니다. 다시 집기 단계까지는 마쳤습니다.");
+  const marked = () => page.evaluate(() => {
+    const top = document.querySelector(".xterm-selection > div")?.getBoundingClientRect().top;
+    return [...document.querySelectorAll(".xterm-rows > div")].find((one) => Math.abs(one.getBoundingClientRect().top - top) < 2)?.textContent.replace(/[\s\u00a0]+/g, " ").trim();
+  });
+  const press = () => page.getByRole("button", { name: "그 줄 보기" }).click();
+  await press();
+  await expect.poll(marked).toBe("17.400초 다시 확인 멈춤 empty_grasp");
+  await press(); // and not to the next line with this reason
+  await expect.poll(marked).toBe("17.400초 다시 확인 멈춤 empty_grasp");
+  await page.setViewportSize({ width: 700, height: 700 }); // too narrow for a line of the file
+  await page.getByLabel("원문 보기").check();
+  await expect.poll(async () => (await words(page)).join("")).toContain('"fault_stage":"CHECK"');
+  await press();
+  // The marked row belongs to the line that begins above it.
+  await expect.poll(() => page.evaluate(() => {
+    const top = document.querySelector(".xterm-selection > div")?.getBoundingClientRect().top, rows = [...document.querySelectorAll(".xterm-rows > div")];
+    const at = rows.findIndex((one) => Math.abs(one.getBoundingClientRect().top - top) < 2), first = rows.findLastIndex((one, i) => i <= at && one.textContent.startsWith("{"));
+    return rows.slice(first, at + 1).map((one) => one.textContent).join("").match(/"event":"\w+"/)?.[0];
+  })).toBe('"event":"stopped"');
+});
+
+test("another log in the same place is noticed, also when most of it is the same", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), log = (outcome) => line("a", 1, "FINISH", "judged", { outcome, safety: "clear" }) + many("b", 9);
+  writeFileSync(file, log("success"));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(page.getByText("에피소드 2개, 사건 10건. 성공 1, 진행 중 1.")).toBeVisible();
+  writeFileSync(file, log("failure")); // as long as before, with the same end
+  await expect(page.getByText("에피소드 2개, 사건 10건. 실패 1, 진행 중 1.")).toBeVisible();
+  await expect.poll(async () => (await words(page))[1]).toContain("판정 실패");
+  writeFileSync(file, log("success") + line("b", 9, "carry")); // and longer
+  await expect(page.getByText("에피소드 2개, 사건 11건. 성공 1, 진행 중 1.")).toBeVisible();
+  await expect.poll(async () => (await words(page))[1]).toContain("판정 성공");
+});
+
+test("a log that cannot be read is told, and what comes later is shown", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), told = page.getByRole("status").filter({ hasText: /^logs\/events\.jsonl을 읽지 못했습니다\(E[A-Z]+\)\. 읽을 수 있게 되면 이어집니다\.$/ });
+  writeFileSync(file, many("a", 3));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(page.getByText("에피소드 1개, 사건 3건.")).toBeVisible();
+  rmSync(file);
+  mkdirSync(file); // nobody can read a folder like a file
+  await expect(told).toBeVisible();
+  rmSync(file, { recursive: true });
+  writeFileSync(file, many("b", 3)); // as long as the first one
+  await expect(told).toHaveCount(0);
+  appendFileSync(file, line("b", 3, "carry"));
+  await expect(page.getByText("에피소드 1개, 사건 4건.")).toBeVisible();
+  await expect.poll(() => words(page)).toEqual(["에피소드 bbbbbbbb", ...[0, 1, 2, 3].map((time) => `${time}.000초 운반 시작`)]);
+  // It is told and taken back also when nothing in the log has changed.
+  await page.reload();
+  await expect(page.getByText("에피소드 1개, 사건 4건.")).toBeVisible();
+  const text = readFileSync(file);
+  rmSync(file);
+  mkdirSync(file);
+  await expect(told).toBeVisible();
+  rmSync(file, { recursive: true });
+  writeFileSync(file, text);
+  await expect(page.getByText("에피소드 1개, 사건 4건.")).toBeVisible();
+});
+
+test("a file that another program holds for a moment is no trouble, and a lasting one is told once", async ({ serve, folder }) => {
+  const file = join(folder, "events.jsonl"), port = await serve(0), said = [];
+  writeFileSync(file, many("a", 3));
+  const stream = request({ host: "127.0.0.1", port, path: "/events" }, (answer) => answer.on("data", (text) => said.push(String(text)))).on("error", () => {});
+  stream.end();
+  await expect.poll(() => said.join("")).toContain("aaaaaaaa");
+  const wait = (time) => new Promise((done) => setTimeout(done, time)), errors = () => said.join("").split('{"error"').length - 1;
+  const hold = async (until) => {
+    rmSync(file);
+    mkdirSync(file);
+    await until();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, many("b", 3));
+  };
+  await hold(() => wait(400));
+  await expect.poll(() => said.join("")).toContain("bbbbbbbb");
+  expect(errors()).toBe(0);
+  await hold(async () => {
+    await expect.poll(errors).toBe(1);
+    await wait(1500);
+  });
+  expect(errors()).toBe(1);
+  stream.destroy();
+});
+
+test("a stored record never looks like the log of a run", async ({ page, serve }) => {
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#bin8`);
+  await expect(page.locator(".troubled button")).toHaveCount(1);
+  await page.route("**/events", (route) => route.abort()); // the server is gone before its first word
+  await page.getByRole("combobox", { name: "기록" }).selectOption({ label: "지금 실행하는 기록 · logs/events.jsonl" });
+  await expect(page.getByText("개발 서버와 끊겼습니다.")).toBeVisible();
+  await expect(page.locator(".troubled button")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "에피소드" }).locator("option")).toHaveText(["모두"]);
+  await expect.poll(() => words(page)).toEqual([]);
+});
+
+test("two episodes whose IDs begin alike are not mixed up", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), end = (episode_id, outcome, reason = "") => line("", 1, "FINISH", "judged", { episode_id, outcome, reason, safety: "clear" });
+  writeFileSync(file, end("12345678a", "success") + end("12345678b", "failure", "out_of_bounds"));
+  const port = await serve(0), choice = page.getByRole("combobox", { name: "에피소드" }), hash = () => page.evaluate(() => location.hash);
+  const open = async (address) => { await page.goto("about:blank"); await page.goto(`http://127.0.0.1:${port}/log.html#now/${address}`); };
+  await open("12345678"); // it fits both
+  await expect(page.getByText("에피소드 2개, 사건 2건. 성공 1, 실패 1.")).toBeVisible();
+  await expect(choice).toHaveValue("");
+  await choice.selectOption({ index: 2 });
+  await expect(page.getByText("사건 1건, 1초. 실패")).toBeVisible();
+  await expect.poll(() => words(page)).toEqual(["에피소드 12345678b", expect.stringContaining("판정 실패 · out_of_bounds")]);
+  expect(await hash()).toBe("#now/12345678b");
+  await page.reload();
+  await expect(choice).toHaveValue("12345678b");
+  await choice.selectOption("");
+  await page.locator(".troubled button").click();
+  await expect(choice).toHaveValue("12345678b");
+
+  await open("12345678a");
+  await expect(choice).toHaveValue("12345678a");
+  // A beginning that fits only one opens it, and it stays when another one like it comes.
+  appendFileSync(file, end("ep 1/a", "success"));
+  await open("ep");
+  await expect(choice).toHaveValue("ep 1/a");
+  await expect.poll(hash).toBe("#now/ep%201%2Fa");
+  appendFileSync(file, end("ep 1/b", "success"));
+  await expect(choice.locator("option")).toHaveCount(5);
+  await expect(choice).toHaveValue("ep 1/a");
+  await page.reload();
+  await expect(choice).toHaveValue("ep 1/a");
 });
 
 test("another site cannot read the log of this computer", async ({ serve, folder }) => {

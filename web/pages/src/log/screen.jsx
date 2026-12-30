@@ -77,19 +77,28 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       },
     };
     if (!FINGER.matches) for (const [name, act] of Object.entries(touch)) place.current.addEventListener(name, act, { passive: false });
+    // A long line goes on in the rows below its first one.
+    const rowOf = (line) => {
+      let row = 0;
+      for (let left = line; left > 0; left--) do row++; while (term.buffer.active.getLine(row)?.isWrapped);
+      return row;
+    };
     // The index is -1 behind the last one that it counts.
     search.onDidChangeResults(({ resultIndex, resultCount }) => {
       const count = `${resultCount}곳${resultCount === MANY ? " 이상" : ""}`;
       onFound(!resultCount ? "없음" : resultIndex < 0 ? count : `${count} 가운데 ${resultIndex + 1}번째`);
     });
     // Behind the text that is still on its way. Otherwise it would go on in the old one, and end at the last match.
-    find.current = (text, back, typing, fresh) => term.write("", () => {
-      if (fresh) term.clearSelection(); // from the first line, and not behind the match before
+    // With the number of a line it begins there, wherever the match before was.
+    const early = find.current;
+    find.current = (text, back, typing, line) => term.write("", () => {
+      if (line !== undefined) term.select(0, rowOf(line), 1);
       if (!text) { search.clearDecorations(); onFound(""); return; }
       search[back ? "findPrevious" : "findNext"](text, { decorations: MARKS, incremental: typing });
       const row = term.getSelectionPosition()?.start.y;
       if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
     });
+    if (early) setTimeout(() => find.current(...early)); // the next effect writes the lines first
     const observer = new ResizeObserver(() => fit.current());
     observer.observe(place.current);
     return () => { observer.disconnect(); term.dispose(); };

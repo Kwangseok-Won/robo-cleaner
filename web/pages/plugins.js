@@ -1,6 +1,6 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
@@ -139,47 +139,47 @@ export const reasons = {
   },
 };
 
-// What came to a file since the last call: its new lines, and whether it is another file than before.
+// What came to a file since the last call: its new lines, and whether it is another log than before.
+// All that it has read stays here, because another log may begin or end with the same words.
 function tail(file) {
-  const nothing = Buffer.alloc(0);
-  let time, id, at = 0, last = nothing, rest = nothing;
+  let key, old, told;
   return () => {
-    const { ino, size, mtimeMs } = statSync(file, { throwIfNoEntry: false }) ?? { ino: 0, size: 0, mtimeMs: 0 };
-    if (mtimeMs === time && ino === id && size === at) return { start: false, lines: [] };
-    time = mtimeMs;
-    // Another file may be in the same place and longer. Then what was read last is not there any more.
-    let from = at - last.length, bytes = size > from && ino === id ? read(from, size) : nothing;
-    const start = ino !== id || size < at || !bytes.subarray(0, last.length).equals(last);
-    if (start) {
-      [id, from, last, rest] = [ino, 0, nothing, nothing];
-      bytes = size ? read(0, size) : nothing;
-    }
-    const news = bytes.subarray(last.length);
-    at = from + bytes.length;
-    last = bytes.subarray(-200);
+    const { ino, size, mtimeMs, ctimeMs } = statSync(file, { throwIfNoEntry: false }) ?? {};
+    const now = [ino, size, mtimeMs, ctimeMs].join();
+    if (now === key) return { start: false, lines: [] };
+    const bytes = ino === undefined ? Buffer.alloc(0) : readFileSync(file);
+    const start = !old || !bytes.subarray(0, old.length).equals(old);
+    [key, old] = [now, bytes]; // not before it could be read
+    if (start) told = 0;
     // A line that is still being written waits for its end.
-    const whole = Buffer.concat([rest, news]), end = whole.lastIndexOf("\n") + 1;
-    rest = whole.subarray(end);
-    return { start, lines: whole.toString("utf8", 0, end).split("\n").slice(0, -1) };
+    const end = bytes.lastIndexOf("\n") + 1, lines = bytes.toString("utf8", told, end).split("\n").slice(0, -1);
+    told = end;
+    return { start, lines };
   };
-  function read(from, to) {
-    const open = openSync(file), bytes = Buffer.alloc(to - from);
-    try { return bytes.subarray(0, readSync(open, bytes, 0, bytes.length, from)); } finally { closeSync(open); }
-  }
 }
 
 // While developing, the log page follows the log of a run. It goes one way: nothing that a page sends
 // is read. The built pages have no such address, so a log never leaves this computer.
+const TRIES = 5; // another program may hold the file for a moment, but not for a second
 export const follow = (file = new URL("logs/events.jsonl", ROOT)) => ({
   name: "follow",
   configureServer({ middlewares }) {
     middlewares.use("/events", (request, response) => {
       response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       const news = tail(file);
+      let failed = 0;
       const send = () => {
         let what;
-        try { what = news(); } catch { return; } // the program has just taken the file away
-        if (what.start || what.lines.length) response.write(`data: ${JSON.stringify(what)}\n\n`);
+        try {
+          what = news();
+          const again = failed >= TRIES; // the page still says that the file cannot be read
+          failed = 0;
+          if (!again && !what.start && !what.lines.length) return;
+        } catch ({ code, message }) {
+          if (++failed !== TRIES) return;
+          what = { error: code ?? message };
+        }
+        response.write(`data: ${JSON.stringify(what)}\n\n`);
       };
       send();
       const timer = setInterval(send, 200);
