@@ -1002,9 +1002,14 @@ def test_interrupted_addition_keeps_a_later_save(clones, monkeypatch, saved):
     path = local / "incoming"
     path.write_bytes(saved)
     backups = local / ".git/robo-cleaner-backups"
-    files = set(backups.rglob("*"))
-    assert b"v3 PAUSED" in scheduled(local)
-    assert set(backups.rglob("*")) == files
+    (batch,) = backups.iterdir()
+    phase = batch / "recovery-head"
+    files = set(backups.rglob("*")) | {phase}
+    for _ in range(2):
+        assert b"Partial checkout or new edit in incoming." in scheduled(local)
+        assert phase.read_bytes() == old
+        assert set(backups.rglob("*")) == files
+        assert path.read_bytes() == saved
     assert git(local, "rev-parse", "HEAD") == old
     assert not git(local, "diff", "--cached", "--name-only")
     assert path.read_bytes() == saved
