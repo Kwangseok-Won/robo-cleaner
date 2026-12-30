@@ -118,26 +118,31 @@ test("it opens with what the fixes changed, and offers every version", async ({ 
 });
 
 test("the parts of a line have their colours, and all of them can be read", async ({ settings }) => {
-  const right = settings.locator(".diff .editor.modified");
-  const colour = (words) => right.locator(".view-line span span", { hasText: words }).first().evaluate((one) => getComputedStyle(one).color);
-  const seen = {
-    name: await colour(/^carry_offset_m$/), number: await colour(/^-0\.002$/), comment: await colour(/^#\sAim/),
-    line: await right.locator(".line-numbers").first().evaluate((one) => getComputedStyle(one).color),
-  };
-  expect(seen).toMatchObject({ name: "rgb(21, 92, 179)", number: "rgb(138, 59, 18)", comment: "rgb(74, 96, 114)" });
-  // Monaco paints the background of a changed line behind the text, so its colour comes from a picture.
-  const picture = await settings.locator(".diff").screenshot();
-  const paper = await settings.evaluate(async (bytes) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
-    const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true });
-    canvas.drawImage(image, 0, 0);
-    const box = document.querySelector(".diff").getBoundingClientRect();
-    const at = (one) => { const { right, top, height } = one.getBoundingClientRect(); return `rgb(${[...canvas.getImageData(right - box.left - 40, top - box.top + height / 2, 1, 1).data].slice(0, 3)})`; };
-    return { plain: at(document.querySelector(".editor.modified .view-line")), marked: at(document.querySelector(".editor.modified .line-insert")) };
-  }, picture.toString("base64"));
-  for (const [where, back] of Object.entries(paper)) {
-    for (const [what, front] of Object.entries(seen)) {
-      expect(contrast(front, back), `${what} on a ${where} line`).toBeGreaterThan(4.5);
+  // The same lines are new on the right, and gone on the left when the two change places.
+  for (const [pair, which, mark] of [["0ff44ad/75519c0", "modified", "line-insert"], ["75519c0/0ff44ad", "original", "line-delete"]]) {
+    await open(settings, pair);
+    const editor = settings.locator(`.diff .editor.${which}`);
+    const colour = (words) => editor.locator(".view-line span span", { hasText: words }).first().evaluate((one) => getComputedStyle(one).color);
+    const seen = {
+      name: await colour(/^carry_offset_m$/), number: await colour(/^-0\.002$/), comment: await colour(/^#\sAim/),
+      line: await editor.locator(".line-numbers").first().evaluate((one) => getComputedStyle(one).color),
+    };
+    expect(seen).toMatchObject({ name: "rgb(21, 92, 179)", number: "rgb(138, 59, 18)", comment: "rgb(74, 96, 114)" });
+    // Monaco paints the background of a changed line behind the text, so its colour comes from a picture.
+    const picture = await settings.locator(".diff").screenshot();
+    const paper = await settings.evaluate(async ([bytes, which, mark]) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true });
+      canvas.drawImage(image, 0, 0);
+      const box = document.querySelector(".diff").getBoundingClientRect();
+      const at = (one) => { const { right, top, height } = one.getBoundingClientRect(); return `rgb(${[...canvas.getImageData(right - box.left - 40, top - box.top + height / 2, 1, 1).data].slice(0, 3)})`; };
+      return { plain: at(document.querySelector(`.editor.${which} .view-line`)), marked: at(document.querySelector(`.editor.${which} .${mark}`)) };
+    }, [picture.toString("base64"), which, mark]);
+    expect(paper.marked).not.toBe(paper.plain);
+    for (const [where, back] of Object.entries(paper)) {
+      for (const [what, front] of Object.entries(seen)) {
+        expect(contrast(front, back), `${what} on a ${where} line of the ${which} text`).toBeGreaterThan(4.5);
+      }
     }
   }
 });
@@ -186,6 +191,12 @@ test("the two can change places, and a link opens the same pair", async ({ setti
   await choice(settings, "뒤 설정").selectOption("now");
   await expect(lost).toHaveCount(0);
   expect(new URL(settings.url()).hash).toBe("#0ff44ad/now");
+  // So is what looks like one of them.
+  for (const wrong of ["n+ow", "0ff44a", "now+", "constructor"]) {
+    await open(settings, `${wrong}/now`);
+    await expect(lost).toContainText(`설정 ${wrong}는 여기에 없습니다.`);
+    expect(new URL(settings.url()).hash).toBe(`#${wrong}/now`);
+  }
 });
 
 test("nothing is said about the pair before", async ({ settings }) => {
@@ -444,6 +455,16 @@ test("a clone without the commits of some evaluations says how many", async ({ s
   expect(await offered()).toEqual(["c8b57ef", ...ids.slice(1)]);
   await expect(choice(settings, "앞 설정")).toHaveValue("c8b57ef");
   await expect(choice(settings, "뒤 설정")).toHaveValue("75519c0");
+
+  // A code in a table that is no commit is missing as well, also one that every object knows.
+  await settings.route(/\/assets\/(?!settings_data).*\.js$/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("0ff44ad", "constructor") });
+  });
+  await open(settings);
+  expect(await offered()).toEqual(["c8b57ef", ...ids.slice(1)]);
+  await settings.goto("/eval.html#day13/fix1_layout/107");
+  await expect(settings.getByText(`앞 설정에 없던 줄 ${difference("c8b57ef", "9e3e8f7").after.length}개를 칠했습니다.`)).toBeVisible();
 
   // What helps depends on what is here.
   for (const [history, ways] of Object.entries({ "shallow clone": ["git fetch --unshallow"], "whole clone": ["git fetch 원격이름 main", "git remote"], "no repository": ["git clone"] })) {

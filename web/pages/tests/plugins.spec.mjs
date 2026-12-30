@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import { readSettings, settings } from "../plugins.js";
+import { PAGES, readSettings, settings } from "../plugins.js";
 
 // A small repository with three versions of the settings. The last one is not committed.
 const test = base.extend({
@@ -55,6 +55,16 @@ test("a build without Git has no settings, because nobody knows what is committe
   rmSync(join(folder, ".git"), { recursive: true });
   expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null, history: "no repository" });
   expect(readSettings(root, false)).toEqual({ texts: [], at: {}, now: "a = 3  # my note\n", history: "no repository" });
+});
+
+test("a page that misses one of its scripts says so", async ({ page }) => {
+  for (const name of Object.keys(PAGES)) {
+    await page.unrouteAll();
+    // All of them but the first one. The page never starts then.
+    await page.route("**/assets/*.js", (route) => (route.request().url().includes(`/${name.split(".")[0]}-`) ? route.continue() : route.abort()));
+    await page.goto(`/${name}`);
+    await expect(page.getByRole("alert"), name).toHaveText("화면을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.");
+  }
 });
 
 test("pages that were built without Git say so", async ({ page }) => {

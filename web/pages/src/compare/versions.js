@@ -8,10 +8,10 @@ const { at, now, texts } = settings;
 const found = new Map();
 export const missing = new Set(); // commits that are not in this clone
 for (const { code, version } of order.flatMap(({ runs }) => runs)) {
-  const index = at[code], id = nameOf(code), sign = code.endsWith("+") ? "+" : "";
-  if (index === undefined) { missing.add(id); continue; }
-  if (!found.has(index)) found.set(index, { id, first: id + sign, ids: new Set(), signed: new Set(), names: new Set(), text: texts[index] });
-  const one = found.get(index);
+  const text = texts[at[code]], id = nameOf(code), sign = code.endsWith("+") ? "+" : "";
+  if (text === undefined) { missing.add(id); continue; }
+  if (!found.has(text)) found.set(text, { id, first: id + sign, ids: new Set(), signed: new Set(), names: new Set(), text });
+  const one = found.get(text);
   one.ids.add(id);
   one.names.add(version);
   if (sign) one.signed.add(id + sign); // something was not committed, perhaps in the settings
@@ -24,7 +24,8 @@ export const versions = [
 // Whether the last line has an end. Some editors take it away. A file without a line misses none.
 export const isClosed = (text) => /(?:^|[\r\n])$/.test(text);
 // Any commit with the same text will do. A clone without the first of them has another one in its links.
-export const versionOf = (id) => versions.find(({ ids }) => ids.has(nameOf(id)));
+const ID = /^(?:now|[0-9a-f]{7,40}\+?)$/;
+export const versionOf = (id) => (ID.test(id) ? versions.find(({ ids }) => ids.has(nameOf(id))) : undefined);
 // Two evaluations with the same text have one entry.
 export const idOf = (text) => versions.find((one) => one.text === text).id;
 // The page opens with what the fixes changed, from the first evaluation to v1.0. A clone without one of them has another pair.

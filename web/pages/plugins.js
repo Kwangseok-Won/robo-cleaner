@@ -27,7 +27,16 @@ export const header = {
       <strong>Robo Cleaner</strong>
       <nav aria-label="화면">${links.join("")}</nav>
     </div>
-  </header>`);
+  </header>
+  <script>
+    // A page that misses one of its scripts never starts, so it cannot say so itself.
+    addEventListener("error", ({ target }) => {
+      const wait = target.localName === "script" && document.querySelector("main .wait");
+      if (!wait) return;
+      wait.setAttribute("role", "alert");
+      wait.textContent = "화면을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.";
+    }, true);
+  </script>`);
     },
   },
 };

@@ -21,7 +21,7 @@ const { at, now, texts } = settings;
 // The settings of every version, oldest first. One that is not in this clone keeps its place,
 // so nobody takes older settings for those just before.
 const stored = versions.map(({ name, runs }) => {
-  const { code } = runs.find((run) => at[run.code] !== undefined) ?? runs[0];
+  const { code } = runs.find((run) => texts[at[run.code]] !== undefined) ?? runs[0];
   return { name, commit: nameOf(code), text: texts[at[code]] };
 });
 // The settings of a run, and the lines that the settings before it did not have.

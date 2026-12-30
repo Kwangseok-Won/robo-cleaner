@@ -32,7 +32,11 @@ monaco.editor.defineTheme("robo", {
     { token: "variable", foreground: "155cb3" }, { token: "string", foreground: "006a50" },
     { token: "keyword", foreground: "8a3b12" }, { token: "number", foreground: "8a3b12" },
   ],
-  colors: { "editorLineNumber.foreground": "#4a6072", "focusBorder": "#4c93d8" },
+  colors: {
+    "editorLineNumber.foreground": "#4a6072", "focusBorder": "#4c93d8",
+    // Both lie behind the text of a line that is gone. As dark as in VS Code they would hide it.
+    "diffEditor.removedLineBackground": "#ff00001a", "diffEditor.removedTextBackground": "#ff00001a",
+  },
 });
 
 // For a screen reader, which Monaco does not tell that nothing can be typed.
