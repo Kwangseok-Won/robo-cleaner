@@ -48,7 +48,7 @@
 | 없음 | 최종 정리 | Project Closeout | 08 | 팀 전원 | 팀 전원 | 작성 | v0.1 | [final.md](final.md) | R-02–R-06 |
 | 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.15 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [시간 그래프](img/compare_chart.png), [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
 | 없음 | 웹 화면 열어 보기 | Web Pages | 미정 | 개발 | QA | 작성 | v0.2 | [web_pages.md](web_pages.md), [화면 코드](../web/pages/), [소개 Scene](img/intro_scene.png)과 [평가 화면](img/eval_page.png) 사진 | R-02–R-06 |
-| 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.8 | [review.md](review.md) | R-02, R-03, R-05, R-06 |
+| 없음 | 외부 검토 가이드 | Reviewer Quick Start | 미정 | 개발 | QA | 작성 | v0.9 | [review.md](review.md) | R-02, R-03, R-05, R-06 |
 | 없음 | 수납장 2개와 3개에서 빈 곳 고르기 | Empty Bin Selection | 04 | 시뮬레이션·개발 | QA | 작성 | v0.8 | [multi_bin.md](multi_bin.md), [기본 실험](../scripts/multi_bin.py), [집기 전 재촬영](../scripts/bin_recheck.py), [비교 실험](../scripts/compare_episodes.py), [RViz 2 재생](../docker/README.md#wsl에서-한-에피소드-재생하기) | R-02, R-03, R-05, R-06 |
 | 없음 | 조명과 카메라 수에 따른 수납장 선택 | Bin Lighting and Camera Views | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [bin_views.md](bin_views.md), [실험](../scripts/bin_views.py), [조합표](../static/camera_matrix.xlsx) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 한 개 옮기기 | Pick and Place | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [pick_place.md](pick_place.md), [실험](../scripts/pick_place.py) | R-02, R-03, R-05 |

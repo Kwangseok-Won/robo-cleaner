@@ -90,6 +90,13 @@ def test_mistakes_of_both_looks_count_once(check, look, green, others, wrong):
     assert line["result"] == ("FAIL" if wrong else "PASS")
 
 
+def test_no_second_look_when_the_robot_finds_the_block(check, look):
+    """Only the second look would take the other thing for it. The robot never does."""
+    result = look(47, [(40, 0, 72)])
+    assert result.gaps["green"] < 1000 * check.MAX_ERROR and not result.tuned
+    assert result.wrong == 0 and check.sum_up([result])["result"] == "PASS"
+
+
 @pytest.mark.parametrize(
     ("green", "others", "wrong"),
     [
