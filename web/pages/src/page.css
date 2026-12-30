@@ -11,18 +11,21 @@
 body, h1, p, ol { margin: 0 }
 p, h1, li { word-break: keep-all; overflow-wrap: break-word }
 a { color: var(--brand) }
-button {
+button, select {
   font: inherit; font-size: .9rem; font-weight: 600; color: inherit; cursor: pointer;
   background: white; border: 1px solid var(--edge); border-radius: 9px; min-height: 40px; padding: 0 14px;
 }
-button:hover { background: #f2f7fa }
+button:hover, select:hover { background: #f2f7fa }
 button:disabled { color: #8496a4; background: #f7f9fa; cursor: default }
-button:focus-visible, a:focus-visible { outline: 3px solid #4c93d8; outline-offset: 1px }
+:is(button, select, a, input):focus-visible { outline: 3px solid #4c93d8; outline-offset: 1px }
 .wrap { width: min(93%, 1180px); margin: auto }
 header { background: white; border-bottom: 1px solid var(--edge) }
 header .wrap { display: flex; align-items: center; gap: 10px; height: 64px; font-size: 1.16rem; letter-spacing: -.025em }
 .logo { width: 34px; height: 34px; fill: none; stroke-linecap: round; stroke-linejoin: round }
-.crumb { border-left: 1px solid var(--edge); margin-left: 6px; padding-left: 16px; font-size: .95rem }
+nav { display: flex; gap: 2px; border-left: 1px solid var(--edge); margin-left: 6px; padding-left: 10px; font-size: .95rem }
+nav a { color: inherit; text-decoration: none; padding: 5px 9px; border-radius: 7px }
+nav a:hover { background: #f2f7fa }
+nav a[aria-current] { font-weight: 700; color: var(--brand) }
 .heading { margin: 24px 0 16px }
 .heading p { margin-top: 6px; color: var(--muted) }
 .eyebrow { color: var(--muted); font-size: .79rem; font-weight: 750; letter-spacing: .11em }

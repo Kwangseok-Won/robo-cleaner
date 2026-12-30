@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>배치마다 보는 30회 평가 · Robo Cleaner</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%2314324a'/%3E%3Cpath d='M8 26h12m-6 0-3-11 11-6 5 9' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/page.css">
+  <link rel="stylesheet" href="/src/eval/eval.css">
+</head>
+<body>
+  <!-- header -->
+  <main class="wrap">
+    <div class="heading">
+      <div class="eyebrow">MuJoCo &nbsp; / &nbsp; C-01 · C-02</div>
+      <h1>배치마다 보는 30회 평가</h1>
+      <p>배치 하나를 누르면 로봇이 어디를 골랐는지, 왜 실패했는지와 그때 쓴 설정 파일을 봅니다.</p>
+    </div>
+    <div id="eval"><p class="wait" role="status">평가 기록을 불러오는 중입니다.</p></div>
+  </main>
+  <script type="module" src="/src/eval/main.jsx"></script>
+</body>
+</html>
