@@ -261,12 +261,12 @@ def handle_one(ros, session):
     session.executor.add_node(node)
 
 
-def slow_down(ros):
-    """The server needs longer for a request than the task waits."""
+def slow_down(ros, needs=1.1):
+    """The server needs this much of the time to wait for every request."""
     node, handle = ros.services["/judge_episode"]
 
     def slow(*args):
-        ros.now += 1.1 * WAIT
+        ros.now += needs * WAIT
         return handle(*args)
 
     ros.services["/judge_episode"] = node, slow
@@ -282,6 +282,18 @@ def test_a_timeout_goes_back_before_any_callback(ros, session, lose_reply):
         assert reply == {"response": "timeout"} and told(receipt) == NOTHING
         assert ros.now == pytest.approx(number * WAIT)
         assert not session.client.pending  # an answer that still comes is dropped
+
+
+@pytest.mark.parametrize(
+    ("needs", "lose_reply", "end"),
+    [(0.75, True, 1), (1.1, True, 1.1), (1.1, False, 1.1)],
+)
+def test_a_request_has_one_time_to_wait(ros, session, needs, lose_reply, end):
+    """The time goes on while the check waits for an answer to throw away."""
+    slow_down(ros, needs)
+    receipt, reply = session.call(finish(session, "a"), lose_reply)
+    assert reply == {"response": "timeout"} and ros.now == pytest.approx(end * WAIT)
+    assert told(receipt)[:5] == ("timeout", True, True, False, 1)
 
 
 def test_a_late_answer_is_not_the_answer_to_the_resend(ros, session):
@@ -359,16 +371,31 @@ def test_a_resend_counts_when_the_first_request_never_arrived(ros, session):
     assert reply["accepted"] and reply["result"]["outcome"] == "success"
 
 
-def test_a_request_that_the_server_takes_twice_is_an_error(ros, session):
-    request, (node, handle) = finish(session, "a"), ros.services["/judge_episode"]
+@pytest.mark.parametrize(
+    ("later", "answered"), [(False, True), (True, True), (False, False)]
+)
+def test_a_request_that_the_server_takes_twice_is_an_error(
+    ros, session, monkeypatch, later, answered
+):
+    """Also later, when only the logger is still to come, and without an answer.
+
+    The logger still gets both results.
+    """
+    node, handle = ros.services["/judge_episode"]
+    if not answered:
+        monkeypatch.setattr(session.client, "take", lambda *args: None)
 
     def twice(request, reply):
-        handle(request, deepcopy(reply))
+        again = partial(handle, request, deepcopy(reply))
+        ros.jobs.append((node, again)) if later else again()
         return handle(request, reply)
 
     ros.services["/judge_episode"] = node, twice
-    with pytest.raises(RuntimeError, match="callback"):
-        session.call(request, False)
+    let_run(monkeypatch, "a")
+    with pytest.raises(RuntimeError, match="callback") as raised:
+        session.run("success")
+    assert [r["episode_id"] for r in session.deliveries] == ["a"] * 2
+    assert not hasattr(raised.value, "__notes__")
 
 
 def test_only_the_answer_to_a_published_result_can_be_lost(session):
@@ -477,14 +504,30 @@ def test_a_request_left_in_the_queue_does_not_delay_the_logger(
     assert import_module("judge_episode").row_count("a") == 1
 
 
+@pytest.mark.parametrize("case", ["success", "silent"])
+def test_the_server_goes_on_after_a_trial(session, monkeypatch, case):
+    """It rests while the logger saves. The next request is for it again."""
+    let_run(monkeypatch, "a")
+    session.run(case)
+    receipt, _ = session.call(finish(session, "b"), False)
+    assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
+
+
 def test_the_error_of_the_logger_is_the_one_that_shows(session, monkeypatch, tmp_path):
-    """The results file has another header. The missing row is a note to that error."""
+    """The results file has another header. The missing row is a note to that error.
+
+    With the right file, the server and the logger go on.
+    """
     (tmp_path / "logs").mkdir()
-    (tmp_path / "logs/results.csv").write_text("episode_id,outcome\n")
+    results = tmp_path / "logs/results.csv"
+    results.write_text("episode_id,outcome\n")
     let_run(monkeypatch, "a")
     with pytest.raises(ValueError, match="header") as raised:
         session.run("success")
     assert raised.value.__notes__ == ["The logger did not save every published result."]
+    results.unlink()
+    receipt, _ = session.call(finish(session, "b"), False)
+    assert told(receipt) == ("processed", True, True, False, 1, 1, 1)
 
 
 def test_i04_the_logger_may_be_late_only_after_a_timeout(ros, session):

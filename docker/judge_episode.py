@@ -208,6 +208,12 @@ class Session:
                 raise TimeoutError(error)
             self.executor.spin_once(timeout_sec=remaining)
 
+    def check_callbacks(self):
+        """The server may handle a request once for every time that it was sent."""
+        callbacks = Counter(entry[0] for entry in self.judge.requests)
+        if not callbacks <= Counter(self.sent):
+            raise RuntimeError("A ROS service callback without its own request")
+
     def published(self):
         """How many results the server published so far, by episode."""
         return Counter(
@@ -227,8 +233,8 @@ class Session:
         request tells the episodes apart, but a resend has the same content. The service
         handles the requests of its one client in the order sent, so with a callback for
         every send the last one is for this send. With fewer, the missing one is late or
-        its request was lost. The receipt then says None for what the server did with
-        this send.
+        its request was lost. A callback in this call without an answer can then be for
+        either send, and the receipt says None for what the server did with this send.
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
@@ -239,6 +245,7 @@ class Session:
             return [entry for entry in self.judge.requests if entry[0] == wire]
 
         before, answer = len(handled()), None
+        end = time.monotonic() + timeout  # for both waits of this send
         future = self.client.call_async(request)
         try:
             if lose_reply:
@@ -246,13 +253,15 @@ class Session:
                 # before this single-threaded executor can dispatch it to the client.
                 self.wait(
                     lambda: len(handled()) >= number,
-                    timeout,
+                    end - time.monotonic(),
                     "No server callback before loss injection",
                 )
                 if future.done() or not handled()[-1][3]:
                     raise RuntimeError("Expected a published result and pending reply")
                 self.client.remove_pending_request(future)
-            self.wait(future.done, timeout, "JudgeEpisode response timeout")
+            self.wait(
+                future.done, end - time.monotonic(), "JudgeEpisode response timeout"
+            )
         except TimeoutError:
             # An answer that still comes is not for the resend. rclpy drops it now.
             self.client.remove_pending_request(future)
@@ -260,11 +269,7 @@ class Session:
         else:
             answer = future.result()
             response, own = answer.message, handled()[before:][-1:]
-        callbacks = Counter(entry[0] for entry in self.judge.requests)
-        if not callbacks <= Counter(self.sent):
-            raise RuntimeError("A ROS service callback without its own request")
-        # A late callback for the first request has published the decision as well.
-        publications = self.published()[key]
+        self.check_callbacks()
         if own:
             _, accepted, message, published = own[0]
             cached = message == "cached"
@@ -275,11 +280,13 @@ class Session:
         if answer is not None:
             if not own or (answer.success, answer.message) != (accepted, message):
                 raise RuntimeError("Service response mismatch")
+            # A late callback for the first request has published the decision as well.
             self.wait(
-                lambda: self.received()[key] >= publications,
+                lambda: self.received()[key] >= self.published()[key],
                 timeout,
                 "No result at the ROS logger",
             )
+            self.check_callbacks()  # the server goes on during this wait
         deliveries = [r for r in self.deliveries if r["episode_id"] == key]
         result = deliveries[-1] if deliveries else None
         receipt = {
@@ -290,7 +297,7 @@ class Session:
             "published": published,
             "cached": cached,
             # The rest is about the whole episode so far.
-            "publications": publications,
+            "publications": self.published()[key],
             "received": len(deliveries),
             "rows": row_count(key),
             "outcome": result["outcome"] if result else None,
@@ -306,16 +313,20 @@ class Session:
     def save_published(self):
         """Wait until the logger has every result that the server published so far.
 
-        A timeout goes back without this. The server takes nothing more from its queue
-        until the next episode. A request that is still there could use up the time, and
-        publish one more result.
+        A timeout goes back without this. The server takes nothing from its queue in the
+        meantime. A request that is still there could use up the time, and publish one
+        more result.
         """
-        self.executor.remove_node(self.nodes[1])
-        self.wait(
-            lambda: self.published() <= self.received(),
-            DECISION["finish_response_timeout_s"],
-            "No result at the ROS logger",
-        )
+        judge = self.nodes[1]
+        self.executor.remove_node(judge)
+        try:
+            self.wait(
+                lambda: self.published() <= self.received(),
+                DECISION["finish_response_timeout_s"],
+                "No result at the ROS logger",
+            )
+        finally:
+            self.executor.add_node(judge)
 
     def run(self, case):
         """The worker waits on the pipe while the task retries a frozen request."""
