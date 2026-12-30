@@ -88,6 +88,11 @@ test("every reason of the runbook leads to the code that gives it", () => {
   // The log has more: what the recorder gives, and the judge beside its outcome.
   expect(Object.keys(found)).toEqual(expect.arrayContaining(["request_refused", "missing_samples", "judge_unavailable"]));
   for (const outcome of ["failure", "indeterminate"]) expect(Object.keys(found)).not.toContain(outcome);
+  // They take one function from the stacking experiment. Its other reasons would lead to code that never ran.
+  const filesOf = (words) => found[words]?.map(({ name }) => name.split(":")[0]);
+  expect([filesOf("{name} is still moving"), filesOf("Invalid support or gripper contact on {name}"), filesOf("Invalid capture data")]).toEqual([["scripts/stack_boxes.py"], ["scripts/stack_boxes.py"], ["scripts/bin_capture.py"]]);
+  expect(filesOf("Box fell off the desk")).not.toContain("scripts/stack_boxes.py");
+  expect(readFileSync(new URL("scripts/stack_boxes.py", root), "utf8")).toContain('"Box fell off the desk"'); // it is there
 });
 
 test("a link to the code is there only when others have the same lines", ({ repository: { folder, git, root: own } }) => {
@@ -107,10 +112,23 @@ test("a link to the code is there only when others have the same lines", ({ repo
   expect(reasons()).toEqual([head, [], files]);
   git("update-ref", "refs/remotes/origin/main", "HEAD"); // as after a push
   expect(reasons()).toEqual([head, [], files]); // to a place of the same name
-  for (const url of ["git@github.com:Kwangseok-Won/robo-cleaner.git", "ssh://git@ssh.github.com:443/kwangseok-won/robo-cleaner", "https://github.com/Kwangseok-Won/robo-cleaner/"]) {
+  // A fork that was copied to a folder, and other hosts
+  const ours = "Kwangseok-Won/robo-cleaner", others = [`${folder}/github.com`, "../github.com", "github.com", "C:/work/github.com", "file:///work/github.com", "https://example.invalid/github.com", "https://example.invalid/@github.com", "https://github.com.example.invalid", "https://github.com:443@example.invalid", "https://notgithub.com"];
+  for (const url of [...others.map((place) => `${place}/${ours}`), `git@example.invalid:github.com/${ours}`, `/work/git@github.com:${ours}`, `https://github.com/somebody/${ours}`, `https://github.com/${ours}-2`]) {
+    git("remote", "set-url", "origin", url);
+    expect(reasons(), url).toEqual([head, [], files]);
+  }
+  for (const url of [`git@github.com:${ours}.git`, `github.com:/${ours}`, `ssh://git@ssh.github.com:443/${ours.toLowerCase()}`, `https://somebody:token@github.com/${ours}.git`, `https://www.github.com/${ours}`, `https://github.com/${ours}/`]) {
     git("remote", "set-url", "origin", url);
     expect(reasons(), url).toEqual([head, files, []]);
   }
+  // The name of a fork may begin like that of the repository.
+  git("config", "remote.origin/fork.url", "https://github.com/somebody/robo-cleaner.git");
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  git("update-ref", "refs/remotes/origin/fork/main", "HEAD");
+  expect(reasons()).toEqual([head, [], files]);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect(reasons()).toEqual([head, files, []]);
   const [{ name }] = readReasons(own).found["No empty bin"], [file, line] = name.split(":");
   writeFileSync(join(folder, file), `# a new line\n${readFileSync(join(folder, file), "utf8")}`);
   expect(reasons()).toEqual([head, files.filter((one) => one !== file), [file]]);

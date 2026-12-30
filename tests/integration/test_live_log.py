@@ -115,22 +115,31 @@ class Robot:
 
     def __init__(self, program, errors):
         self.program, self.errors = program, errors
+        self.late = threading.Event()
 
     @contextmanager
-    def minute(self):
+    def minute(self, seconds=60):
         """It has no more time than that, also when it has closed its output before."""
-        late = threading.Timer(60, self.program.kill)
-        late.start()
+
+        def stop():
+            self.late.set()
+            self.program.kill()
+
+        timer = threading.Timer(seconds, stop)
+        timer.start()
         try:
             yield
         finally:
-            late.cancel()
+            timer.cancel()
 
     def carries(self):
         """When it begins to carry the box, in seconds of the simulation."""
         with self.minute():
             line = self.program.stdout.readline()
-            if not re.fullmatch(r"[\d.]+\n", line):  # it has ended before that
+            if not re.fullmatch(r"[\d.]+\n", line):
+                # It has ended before that. Or it says something else, and would wait
+                # for an answer as soon as it carries the box.
+                self.program.kill()
                 self.fails(line + self.program.stdout.read())
         return float(line)
 
@@ -143,8 +152,9 @@ class Robot:
         with self.minute():
             printed = self.program.stdout.read()
             code = self.program.wait()
-        # Python ends with 1 after an error, as the robot does when it stops.
-        broken = code < 0 or "Traceback" in self.complaints()
+        # The robot ends with 1 when it stops. So does Python after an error, and on
+        # Windows a program that was killed because it took too long.
+        broken = code < 0 or self.late.is_set() or "Traceback" in self.complaints()
         if broken or printed.count("\n") != 1:
             self.fails(printed)
         return code, json.loads(printed)
@@ -156,6 +166,7 @@ class Robot:
     def fails(self, printed):
         code = self.program.wait()
         why = f"The robot ended with {code} and printed {printed!r}."
+        why += " It had taken too long." * self.late.is_set()
         pytest.fail(f"{why}\n{self.complaints()}")
 
 
@@ -182,9 +193,20 @@ def run(folder, seed, *through):
 
 
 def read(folder):
-    """All events so far."""
-    lines = (folder / "logs/events.jsonl").read_text(encoding="utf-8").splitlines()
+    """All events so far. The next one would stand in the last line if it had no end."""
+    *lines, rest = (folder / "logs/events.jsonl").read_bytes().split(b"\n")
+    assert not rest, "The last line of the log has no end"
     return [json.loads(line) for line in lines]
+
+
+def titles(*episodes):
+    """What the page calls these episodes. Eight signs are enough, unless two of them
+    begin alike."""
+    short = [episode[:8] for episode in episodes]
+    return [
+        f"에피소드 {episode if short.count(name) > 1 else name}"
+        for episode, name in zip(episodes, short, strict=True)
+    ]
 
 
 def sentence(event):
@@ -237,8 +259,7 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
         episode = begun[0]["episode_id"]
         told = f"에피소드 1개, 사건 {len(begun)}건. 진행 중 1."
         expect(page.get_by_text(told, exact=True)).to_be_visible()
-        title = f"에피소드 {episode[:8]}"
-        expect(rows).to_have_text([title, *map(sentence, begun)])
+        expect(rows).to_have_text([*titles(episode), *map(sentence, begun)])
         robot.goes_on()
         code, result = robot.ends()
     first = read(tmp_path)
@@ -261,7 +282,7 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     assert (first[-1]["outcome"], first[-1]["safety"]) == ("success", "clear")
     told = f"에피소드 1개, 사건 {len(first)}건. 성공 1."
     expect(page.get_by_text(told, exact=True)).to_be_visible()
-    expect(rows).to_have_text([title, *map(sentence, first)])
+    expect(rows).to_have_text([*titles(episode), *map(sentence, first)])
 
     # The next one finds no empty bin, and is added to the same log.
     with run(tmp_path, "212") as robot:
@@ -280,11 +301,9 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     told = f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
     expect(page.get_by_text(told, exact=True)).to_be_visible()
     # Below everything that was there before.
-    last = [
-        f"에피소드 {stop['episode_id'][:8]}",
-        "0.000초 수납장 선택 멈춤 No empty bin",
-    ]
-    expect(rows).to_have_text([title, *map(sentence, first), *last])
+    title, last = titles(episode, stop["episode_id"])
+    said = "0.000초 수납장 선택 멈춤 No empty bin"
+    expect(rows).to_have_text([title, *map(sentence, first), last, said])
     # The page tells where the program decides that. Only code that others have gets a
     # link. This computer may not have shared its commit, so the page hears that it has.
     page.route("**/*virtual:reasons*", as_shared)
@@ -295,5 +314,9 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     (decided,) = raised(ROOT / "scripts/bin_motion.py", "No empty bin")
     code = place.locator("a:has(code)")
     expect(code).to_have_text(f"scripts/bin_motion.py:{decided}")
-    line = rf"/blob/[0-9a-f]{{40}}/scripts/bin_motion\.py#L{decided}$"
-    expect(code).to_have_attribute("href", re.compile(line))
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    ours = f"https://github.com/Kwangseok-Won/robo-cleaner/blob/{commit}"
+    link = f"{ours}/scripts/bin_motion.py#L{decided}"
+    expect(code).to_have_attribute("href", link)
