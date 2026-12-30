@@ -1,0 +1,684 @@
+import { readFileSync } from "node:fs";
+import { devices, expect, test as base } from "@playwright/test";
+import { episodesOf, linesOf, parse } from "../src/log/events.js";
+import { contrast } from "./contrast.mjs";
+
+const root = new URL("../../../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const records = {
+  bin8: "docs/demo/bin8_events.jsonl", day11: "docs/demo/day11/logs/events.jsonl", recheck: "docs/demo/recheck.jsonl",
+  ros2: "docs/demo/ros2_events.jsonl", day12: "docs/demo/day12/events.jsonl",
+};
+const linesIn = (id) => read(records[id]).trimEnd().split("\n");
+
+const terminal = (page) => page.getByRole("textbox", { name: "실행 로그, 읽기 전용" });
+const record = (page) => page.getByRole("combobox", { name: "기록" });
+const episode = (page) => page.getByRole("combobox", { name: "에피소드" });
+const said = (page) => page.getByRole("status").first();
+const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
+// The rows of the terminal that a person sees now.
+const rows = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => one.textContent.replaceAll("\u00a0", " ").trimEnd()));
+const tidy = (row) => row.replace(/\s+/g, " ").trim();
+const words = async (page) => (await rows(page)).filter(Boolean).map(tidy);
+// The terminal draws in the next frame.
+const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+const phone = { ...devices["iPhone 13"], defaultBrowserType: undefined };
+// Wide, but without a mouse: the terminal shows all lines at once.
+const tablet = { ...devices["iPad Pro 11 landscape"], defaultBrowserType: undefined };
+
+async function open(page, address = "") {
+  await page.goto("about:blank");
+  await page.goto(`/log.html${address && `#${address}`}`);
+  await expect(said(page)).toContainText("사건");
+  await expect.poll(() => words(page)).not.toEqual([]);
+}
+const test = base.extend({
+  log: async ({ page }, use) => {
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => { if (["error", "warning"].includes(message.type())) problems.push(message.text()); });
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await open(page);
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+// The comparison page tells the same stages. Its script has the names.
+const STAGES = Object.fromEntries([...read("web/compare/compare.js").split("const label = {")[1].split("}")[0].matchAll(/(\w+): "([^"]+)"/g)].map(([, id, name]) => [id, name]));
+Object.assign(STAGES, { SCAN: "촬영", STOP: "정지" });
+const EVENTS = { selected: "고름", started: "시작", stopped: "멈춤", judged: "판정", requested: "판정 요청", unconfirmed: "답 없음", error: "오류", transition: "넘어감" };
+const OUTCOMES = { success: "성공", failure: "실패", indeterminate: "판정 불가" };
+const SAFETY = { clear: "안전 위반 없음", violation: "안전 위반", unknown: "안전 확인 못 함" };
+function sentence(event) {
+  const empty = event.empty && `빈 곳 ${event.empty.join(", ")}번`;
+  const more = {
+    selected: [`${event.bin_id}번`, empty],
+    transition: [`→ ${STAGES[event.next_stage]}`, event.bin_id && `${event.bin_id}번`, empty, event.reason],
+    requested: [`${event.requests}번째`],
+    judged: [OUTCOMES[event.outcome], event.reason, SAFETY[event.safety]],
+  }[event.event] ?? [event.reason];
+  return [`${event.sim_time_s.toFixed(3)}초`, STAGES[event.stage], EVENTS[event.event], more.filter(Boolean).join(" · ")].filter(Boolean).join(" ");
+}
+// Every row of a record: a title above each episode, and an empty row above each title but the first.
+function rowsOf(id) {
+  const events = linesIn(id).map((line) => JSON.parse(line));
+  return events.flatMap((event, i) => {
+    const before = events[i - 1]?.episode_id;
+    return [...(event.episode_id === before ? [] : [...(before ? [""] : []), `에피소드 ${event.episode_id.slice(0, 8)}`]), sentence(event)];
+  });
+}
+
+test("every record shows each of its events, in the order of the file", async ({ browser }) => {
+  const page = await browser.newPage(tablet);
+  for (const id of Object.keys(records)) {
+    await open(page, id);
+    await expect.poll(async () => (await rows(page)).map(tidy), id).toEqual(rowsOf(id));
+    await page.getByLabel("원문 보기").check();
+    // A long line goes on in the next row.
+    await expect.poll(async () => (await rows(page)).filter((row) => !row.startsWith("에피소드")).join("")).toBe(linesIn(id).join(""));
+  }
+  await page.close();
+});
+
+test("an episode can be chosen, and a link opens it", async ({ log, page }) => {
+  await expect(said(log)).toHaveText("에피소드 2개, 사건 27건. 성공 1, 실패 1.");
+  expect(await episode(log).locator("option").allTextContents()).toEqual(["모두", "1. 20b1a087 · 성공", "2. 120e231c · 실패 · Lost grip at carry"]);
+  await episode(log).selectOption({ index: 2 });
+  await expect(said(log)).toHaveText("사건 12건, 5.35초. 실패");
+  const own = linesIn("bin8").map((line) => JSON.parse(line)).filter(({ episode_id }) => episode_id.startsWith("120e231c"));
+  await expect.poll(() => words(log)).toEqual(["에피소드 120e231c", ...own.map(sentence)]);
+  await expect(log.getByRole("link", { name: "할 일" })).toHaveAttribute("href", /runbook\.md#움직이다가-실패했을-때$/);
+  expect(new URL(log.url()).hash).toBe("#bin8/120e231c");
+
+  await open(log, "ros2");
+  await expect(said(log)).toHaveText("에피소드 6개, 사건 97건. 성공 2, 실패 2, 판정 불가 1, 오류 1.");
+  const headings = read("docs/runbook.md").match(/(?<=^#+ ).*$/gm).map((words) => words.replaceAll(" ", "-"));
+  for (const [reason, heading] of [["missing_samples", "실행이-안-될-때"], ["judge_unavailable", "멈추거나-실패하면"], ["Lost grip at carry", "움직이다가-실패했을-때"]]) {
+    await episode(log).selectOption(await episode(log).locator("option", { hasText: reason }).first().getAttribute("value"));
+    await expect(log.getByRole("link", { name: "할 일" })).toHaveAttribute("href", new RegExp(`/runbook\\.md#${heading}$`));
+    expect(headings).toContain(heading);
+  }
+  await open(log, "ros2/5728bb99");
+  await expect(said(log)).toHaveText("사건 18건, 8.3초. 성공");
+  await log.evaluate(() => { location.hash = "recheck"; });
+  await expect(record(log)).toHaveValue("recheck");
+  await expect(said(log)).toHaveText("에피소드 1개, 사건 6건. 집기 전에 멈춤 1.");
+  await episode(log).selectOption({ index: 1 });
+  await expect(log.getByRole("link", { name: "할 일" })).toHaveAttribute("href", /#집기-전에-멈췄을-때$/);
+  await record(log).selectOption("day12"); // another record starts with all of its episodes
+  await expect(said(log)).toHaveText("에피소드 30개, 사건 382건. 성공 23, 실패 2, 집기 전에 멈춤 5.");
+  await record(log).selectOption("recheck"); // and so does the first one, when somebody comes back
+  await expect(said(log)).toContainText("에피소드 1개");
+  await expect(episode(log)).toHaveValue("");
+  for (const wrong of ["nothing/here", "constructor", "__proto__/x", "%"]) {
+    await open(log, wrong);
+    await expect(record(log)).toHaveValue("bin8");
+  }
+  await open(log, "bin8/nothing");
+  await expect(said(log)).toContainText("에피소드 2개");
+
+  await page.goto("/eval.html#day12/layout/107");
+  await page.getByRole("region", { name: "고른 배치" }).getByRole("link", { name: "실행 로그" }).click();
+  const { episode_id } = Object.fromEntries(read("docs/demo/day12/layout.csv").split("\n").filter((row, i) => !i || row.startsWith("107,")).map((row) => row.split(",")).reduce((names, values) => names.map((name, i) => [name, values[i]])));
+  await expect(page).toHaveURL(new RegExp(`/log\\.html#day12/${episode_id.slice(0, 8)}$`));
+  await expect(said(page)).toContainText("사건");
+  await expect.poll(async () => (await words(page))[0]).toBe(`에피소드 ${episode_id.slice(0, 8)}`);
+  await page.goto("/eval.html#day13/v10_same_layout/107"); // no log of it is stored
+  await expect(page.getByRole("heading", { name: "시드 107" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "고른 배치" }).getByText("실행 로그")).toHaveCount(0);
+});
+
+// What went wrong, as the file tells it: the first event with the last reason of an episode.
+const troubles = Object.keys(records).flatMap((id) => {
+  const events = linesIn(id).map((line) => JSON.parse(line)), all = [...new Set(events.map(({ episode_id }) => episode_id))];
+  return all.flatMap((episode_id, i) => {
+    const own = events.filter((event) => event.episode_id === episode_id), { reason, outcome } = own.at(-1);
+    if (!reason) return [];
+    const at = own.findIndex((event) => event.reason === reason), { sim_time_s: time, stage } = own[at];
+    const begun = own.slice(0, at).filter(({ event }) => event === "started").map((event) => [event.stage, event.sim_time_s]);
+    const own_start = begun.at(-1)?.[0] === stage ? begun.pop()[1] : null, done = begun.at(-1)?.[0];
+    return [{ id, number: i + 1, short: episode_id.slice(0, 8), reason, stopped: !done && !outcome, stage: STAGES[stage], words: `${time.toFixed(3)}초, ${STAGES[stage]} 단계`
+      + `${own_start === null ? "" : `를 시작하고 ${(time - own_start).toFixed(3)}초 뒤`}입니다. ${done ? `${STAGES[done]} 단계까지는 마쳤습니다.` : "팔은 움직이기 전입니다."}` }];
+  });
+});
+
+test("an episode that went wrong tells when, at which stage and which line of code says so", async ({ log }) => {
+  expect(troubles.length).toBe(13);
+  for (const { id, short, reason, words, stopped } of troubles) {
+    await open(log, `${id}/${short}`);
+    const place = log.getByRole("region", { name: stopped ? "멈춘 곳" : "문제가 난 곳" });
+    await expect(place.locator("p").first(), short).toHaveText(`${stopped ? "멈춘 곳" : "문제가 난 곳"} ${words}`);
+    await expect(place.locator("p").last()).toContainText(reason);
+    const links = await place.getByRole("link").filter({ hasNotText: "할 일" }).evaluateAll((all) => all.map((one) => [one.textContent, one.getAttribute("href")]));
+    expect(links.length, reason).toBeGreaterThan(0);
+    for (const [name, link] of links) {
+      const [file, line] = name.split(":");
+      expect(link).toBe(`https://github.com/Kwangseok-Won/robo-cleaner/blob/main/${file}#L${line}`);
+      // The line of code has the words of the reason, with {…} for what differs from episode to episode.
+      const code = read(file).split("\n")[line - 1], first = reason.split(/[\[\d]| at /)[0].trim();
+      expect(code, `${name} ${reason}`).toContain(`"${first}`);
+    }
+  }
+  // Two programs write this reason, and the log does not say which of them did.
+  const two = troubles.find(({ reason }) => reason === "missing_samples");
+  await open(log, `${two.id}/${two.short}`);
+  await expect(log.getByRole("link", { name: /\.py:\d+$/ })).toHaveText([/^scripts\/bin_record\.py:/, /^docker\/judge_episode\.py:/]);
+  await open(log, "bin8/20b1a087"); // one that went well
+  await expect(log.getByRole("region")).toHaveCount(0);
+});
+
+test("the button goes to the first line with the reason, wherever the search has been", async ({ log }) => {
+  await log.setViewportSize({ width: 1000, height: 560 }); // too low for all lines
+  await open(log, "ros2/5728bb99".replace("5728bb99", troubles.find(({ id, reason }) => id === "ros2" && reason.startsWith("Lost")).short));
+  const marked = () => log.evaluate(() => {
+    const mark = document.querySelector(".xterm-selection > div")?.getBoundingClientRect();
+    const row = mark && [...document.querySelectorAll(".xterm-rows > div")].find((one) => Math.abs(one.getBoundingClientRect().top - mark.top) < 4);
+    return row?.textContent.replaceAll("\u00a0", " ").replace(/\s+/g, " ").trim();
+  });
+  const first = expect.stringMatching(/운반 멈춤 Lost grip at carry$/);
+  for (const before of [null, "종료", "Lost grip at carry"]) {
+    if (before) {
+      await log.getByLabel("찾기").fill(before);
+      await press(log, "다음");
+    }
+    await press(log, "그 줄 보기");
+    await expect.poll(marked, `${before}`).toEqual(first);
+    await expect(log.getByLabel("찾기")).toHaveValue("Lost grip at carry");
+  }
+});
+
+test("a record lists the episodes that stopped or failed", async ({ log }) => {
+  for (const id of Object.keys(records)) {
+    await open(log, id);
+    const own = troubles.filter((one) => one.id === id), buttons = log.locator(".troubled button");
+    expect(await buttons.allTextContents(), id).toEqual(own.map(({ number, stage }) => `${number}번 · ${stage}`));
+    if (!own.length) continue;
+    await buttons.last().click();
+    await expect(log).toHaveURL(new RegExp(`#${id}/${own.at(-1).short}$`));
+    await expect(log.locator(".trouble code").first()).toHaveText(own.at(-1).reason);
+    await expect(log.locator(".troubled")).toHaveCount(0);
+  }
+});
+
+const bare = (lines) => lines.map((line) => line.replace(/\x1b\[\d+m/g, ""));
+
+test("events of a second try have words too", () => {
+  const event = (more) => JSON.stringify({ episode_id: "e", seq: 1, sim_time_s: 1, bin_id: 7, attempt: 1, reason: "", ...more });
+  const lines = bare(linesOf(parse([
+    event({ stage: "retry", event: "started", reason: "empty_grasp" }),
+    event({ stage: "SELECT", event: "rejected", reason: "Missing marker IDs: [8]", empty: null }),
+    event({ stage: "SELECT", event: "selected", empty: [7] }),
+    event({ stage: "close", event: "started", attempt: 2 }),
+    event({ stage: "CHECK", event: "checked", empty: [] }),
+    event({ stage: "check", event: "started" }),
+    event({ stage: "FINISH", event: "judged", outcome: "failure", safety: "violation", reason: "out_of_bounds", fault_stage: "carry", fallen: ["box", "stored_6"] }),
+    event({ stage: "dance", event: "sung" }), // not known yet
+    event({ stage: "toString", event: "constructor" }), // every object has these
+  ])));
+  expect(lines.map((line) => line.replace(/\s+/g, " ").trim())).toEqual([
+    "에피소드 e", "1.000초 다시 집기 시작 empty_grasp", "1.000초 수납장 선택 쓰지 않음 Missing marker IDs: [8]", "1.000초 수납장 선택 고름 7번 · 빈 곳 7번",
+    "1.000초 집기 시작 2번째 시도", "1.000초 다시 확인 확인 7번 · 빈 곳 없음", "1.000초 다시 확인 시작",
+    "1.000초 종료 판정 실패 · out_of_bounds · 안전 위반 · 실패한 단계 운반 · 떨어진 상자 box, stored_6", "1.000초 dance sung", "1.000초 toString constructor",
+  ]);
+});
+
+test("the end of an episode is told in one word", () => {
+  const ends = (...events) => episodesOf(parse(events.map((more) => JSON.stringify({ episode_id: "e", sim_time_s: 1, stage: "carry", event: "started", reason: "", ...more })))).map(({ word, state }) => [word, state]);
+  expect(ends({})).toEqual([["진행 중", ""]]);
+  expect(ends({}, { event: "stopped", reason: "Lost grip at carry" })).toEqual([["움직이다 멈춤", "failure"]]);
+  expect(ends({ stage: "SELECT", event: "stopped", reason: "No empty bin" })).toEqual([["집기 전에 멈춤", "stop"]]);
+  expect(ends({ stage: "STOP", event: "transition", next_stage: "FINISH" })).toEqual([["집기 전에 멈춤", "stop"]]);
+  expect(ends({ stage: "FINISH", event: "error", reason: "judge_unavailable" })).toEqual([["오류", "error"]]);
+  expect(ends({ stage: "FINISH", event: "judged", outcome: "indeterminate" })).toEqual([["판정 불가", "indeterminate"]]);
+});
+
+test("a strange line is shown as it is and cannot move the terminal", () => {
+  const good = '{"episode_id":"e","sim_time_s":1,"stage":"carry","event":"stopped","reason":"\\u001b[2J\\u001b]0;title\\u0007\\u009b31m"}';
+  const strange = ["not \x1b[2J JSON", "5", "null", "[]", '{"episode_id":"f"}', good.replace('"carry"', "7"), good.replace('"reason"', '"empty":"7","reason"'),
+    ...["reason", "outcome", "safety", "next_stage", "fault_stage"].map((field) => `{"episode_id":"e","sim_time_s":1,"stage":"carry","event":"judged","${field}":{"a":1}}`)];
+  const lines = linesOf(parse([strange[0], good, ...strange]));
+  expect(bare(lines).join("")).not.toMatch(/[\0-\x1f\x7f-\x9f]/);
+  expect(bare(lines)).toEqual([
+    "읽을 수 없는 줄 · not \\x1b[2J JSON", "", "에피소드 e", expect.stringMatching(/멈춤 +\\x1b\[2J\\x1b\]0;title\\x07\\x9b31m$/),
+    ...strange.map((line) => `읽을 수 없는 줄 · ${line.replace("\x1b", "\\x1b")}`),
+  ]);
+  expect(bare(linesOf(parse([strange[0]]), true))).toEqual(["not \\x1b[2J JSON"]);
+});
+
+test("nobody can type anything, and the keyboard gets out again", async ({ log }) => {
+  const sent = [];
+  log.on("request", (request) => sent.push(request.url()));
+  const before = await rows(log);
+  await log.getByLabel("원문 보기").focus();
+  const troubled = await log.locator(".troubled button").all();
+  expect(troubled.length).toBeGreaterThan(0);
+  for (const place of [...troubled, terminal(log)]) {
+    await log.keyboard.press("Tab");
+    await expect(place).toBeFocused();
+  }
+  await expect(terminal(log)).toHaveAttribute("readonly");
+  await log.keyboard.press("End");
+  await expect.poll(async () => (await words(log)).at(-1)).toContain("판정 실패");
+  await expect(log.locator(".xterm-cursor")).toHaveCount(0); // nobody types here
+  await log.keyboard.press("Home");
+  await expect.poll(() => rows(log)).toEqual(before);
+  await log.keyboard.type("rm -rf\n");
+  await log.keyboard.press("Control+d");
+  await log.waitForTimeout(200);
+  expect(await rows(log)).toEqual(before);
+  await expect(log.locator(".screen")).toHaveCSS("outline-style", "solid");
+  await log.keyboard.press("Tab");
+  await expect(log.getByLabel("찾기")).toBeFocused();
+  await log.keyboard.press("Shift+Tab");
+  await log.keyboard.press("Shift+Tab");
+  await expect(troubled.at(-1)).toBeFocused();
+  expect(sent).toEqual([]);
+});
+
+test("a marked text can be copied", async ({ log, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const wanted = (await rows(log)).slice(1, 4);
+  expect(wanted.map((row) => row.includes("번"))).toEqual([true, false, false]); // rows with and without details
+  const row = (i) => log.locator(".xterm-rows > div").nth(i).boundingBox();
+  const { x, y, width } = await row(1), last = await row(3);
+  await log.mouse.move(x + 1, y + 6);
+  await log.mouse.down();
+  await log.mouse.move(x + width - 1, last.y + 8, { steps: 5 });
+  await log.mouse.up();
+  await log.keyboard.press("ControlOrMeta+c");
+  expect(await log.evaluate(() => navigator.clipboard.readText())).toBe(wanted.join("\n"));
+});
+
+test("a record opens at its beginning, also when the terminal learns its size late", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(callback) { super((...sizes) => setTimeout(callback, 200, ...sizes)); }
+    };
+  });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await open(page, "day12");
+  await drawn(page);
+  expect((await rows(page)).map(tidy)).toEqual(rowsOf("day12").slice(0, (await rows(page)).length));
+});
+
+test("the first line stays when the window changes", async ({ log }) => {
+  const top = async () => (await rows(log))[0];
+  const change = async (width, height) => {
+    const before = (await rows(log)).length;
+    await log.setViewportSize({ width, height });
+    await expect.poll(async () => (await rows(log)).length).not.toBe(before);
+    await drawn(log);
+    return tidy(await top());
+  };
+  for (const id of ["day11", "day12"]) { // all of it fits, or only a part
+    await log.setViewportSize({ width: 1280, height: 860 });
+    await open(log, id);
+    for (const [width, height] of [[1280, 640], [1280, 1000], [1100, 700]]) expect(await change(width, height), `${id} ${height}`).toBe(rowsOf(id)[0]);
+  }
+  await terminal(log).focus();
+  for (let i = 0; i < 30; i++) await log.keyboard.press("ArrowDown");
+  const read = rowsOf("day12")[30];
+  await expect.poll(async () => tidy(await top())).toBe(read);
+  for (const [width, height] of [[1280, 900], [1280, 660]]) expect(await change(width, height), `${height}`).toBe(read);
+
+  // A long line needs more rows in a narrow window, also above the first one in sight.
+  await log.getByLabel("원문 보기").check();
+  await expect.poll(top).toBe(rowsOf("day12")[0]);
+  await terminal(log).focus();
+  for (const keys of [["PageDown", "PageDown", "PageDown"], ["End", ...Array(6).fill("ArrowUp")]]) {
+    for (const key of keys) await log.keyboard.press(key);
+    await drawn(log);
+    while (!(await top()).startsWith("{")) {
+      await log.keyboard.press("ArrowUp");
+      await drawn(log);
+    }
+    const line = (await top()).slice(0, 60);
+    for (const [width, height] of [[760, 700], [1280, 860]]) expect((await change(width, height)).slice(0, 60), `${width}`).toBe(line);
+    await change(760, 700);
+    await log.keyboard.press("ArrowDown"); // the second row of the same line
+    await expect.poll(top).not.toContain(line);
+    expect((await change(1280, 860)).slice(0, 60)).toBe(line);
+  }
+});
+
+test("no line is cut in a narrow window, also not the last one", async ({ log, browser }) => {
+  const own = linesIn("day12").filter((line) => line.includes("0a5f8449")), whole = (texts) => texts.join("").replace(/\s/g, "");
+  const words = { false: whole(["에피소드 0a5f8449", ...own.map((line) => sentence(JSON.parse(line)))]), true: whole(["에피소드 0a5f8449", ...own]) };
+  const wide = await browser.newPage(tablet); // all rows are there, also those of the long lines of the file
+  for (const page of [log, wide]) {
+    for (const width of [1000, 640, 570, 900]) {
+      await page.setViewportSize({ width, height: 960 });
+      if (width === 640) await open(page, "day12/0a5f8449"); // opened in a narrow window, and made narrower or wider
+      else if (width === 1000) await open(page, "day12/0a5f8449");
+      await expect.poll(async () => whole(await rows(page)), `${width}`).toBe(words.false);
+    }
+  }
+  for (const width of [900, 640, 1000]) {
+    await wide.setViewportSize({ width, height: 960 });
+    await wide.getByLabel("원문 보기").check();
+    await expect.poll(async () => whole(await rows(wide)), `${width}`).toBe(words.true);
+  }
+  await wide.close();
+});
+
+test("two quick choices leave nothing of the first one", async ({ log }) => {
+  await open(log, "day12");
+  const before = await rows(log);
+  await log.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector("[type=checkbox]").click(); });
+  await drawn(log);
+  await terminal(log).focus();
+  await log.keyboard.press("End");
+  await expect.poll(async () => (await words(log)).at(-1)).toBe(sentence(JSON.parse(linesIn("day12").at(-1))));
+  await log.keyboard.press("Home");
+  await expect.poll(() => rows(log)).toEqual(before);
+});
+
+test("the keyboard and the wheel go through a long log", async ({ log }) => {
+  await open(log, "day12");
+  const top = async () => (await rows(log))[0];
+  const first = await rows(log);
+  expect(first[0]).toBe("에피소드 316a9ec0"); // it opens at its beginning
+  await terminal(log).focus();
+  await log.keyboard.press("ArrowDown");
+  await expect.poll(top).toBe(first[1]);
+  const second = await rows(log);
+  await log.keyboard.press("PageDown");
+  await expect.poll(top).toBe(second.at(-1)); // nothing is skipped
+  await log.keyboard.press("PageUp");
+  await log.keyboard.press("ArrowUp");
+  await expect.poll(top).toBe(first[0]);
+  await log.keyboard.press("End");
+  const last = sentence(JSON.parse(linesIn("day12").at(-1)));
+  await expect.poll(async () => (await words(log)).at(-1)).toBe(last);
+  await log.keyboard.press("Home");
+  await expect.poll(top).toBe(first[0]);
+  await log.locator(".screen").hover();
+  await log.mouse.wheel(0, 400);
+  await expect.poll(top).not.toBe(first[0]);
+  expect(await log.evaluate(() => scrollY)).toBe(0);
+  await log.setViewportSize({ width: 1280, height: 500 }); // the page is higher
+  // At its end the page scrolls on, so nobody is caught in the terminal.
+  await expect.poll(async () => {
+    await log.mouse.wheel(0, 20_000);
+    return log.evaluate(() => scrollY);
+  }).toBeGreaterThan(20);
+});
+
+// The row with the marked text, and whether it is in the window.
+const marked = (page) => page.evaluate(() => {
+  const top = document.querySelector(".xterm-selection > div")?.getBoundingClientRect().top;
+  const row = [...document.querySelectorAll(".xterm-rows > div")].find((one) => Math.abs(one.getBoundingClientRect().top - top) < 2);
+  return row && [row.textContent.replace(/[\s\u00a0]+/g, " ").trim(), top > 0 && top < innerHeight - 20];
+});
+
+test("a word can be found in both directions", async ({ log }) => {
+  await open(log, "day12");
+  const found = log.getByRole("search").getByRole("status");
+  const failures = linesIn("day12").map((line) => JSON.parse(line)).filter(({ outcome }) => outcome === "failure").map(sentence);
+  const at = async (i) => {
+    await expect(found).toHaveText(`${failures.length}곳 가운데 ${i + 1}번째`);
+    await expect.poll(() => marked(log)).toEqual([failures[i], true]);
+  };
+  await log.getByLabel("찾기").fill("실패");
+  await at(0);
+  await log.keyboard.press("Enter");
+  await at(1);
+  await press(log, "이전");
+  await at(0);
+  await press(log, "다음");
+  await at(1);
+  await press(log, "다음"); // from the last to the first
+  await at(0);
+  await record(log).selectOption("ros2"); // the same word in another record
+  await expect(found).toHaveText(/^2곳 가운데/);
+  await press(log, "다음");
+  await expect(log.locator(".xterm-find-result-decoration").first()).toBeAttached();
+  await log.getByLabel("찾기").fill("");
+  await expect(log.locator(".xterm-find-result-decoration")).toHaveCount(0);
+  await record(log).selectOption("day12");
+  // It stops counting. The word is there before the terminal has the other text.
+  await log.getByLabel("찾기").evaluate((input) => {
+    document.querySelector("[type=checkbox]").click();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "e");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(found).toHaveText("1000곳 이상 가운데 1번째");
+  await log.getByLabel("찾기").fill("코끼리");
+  await expect(found).toHaveText("없음");
+  await log.getByLabel("찾기").fill("");
+  await expect(found).toHaveText("");
+  await expect(log.getByRole("button", { name: "다음" })).toBeDisabled();
+});
+
+test("on a phone the page goes to what was found", async ({ browser }) => {
+  const page = await browser.newPage(phone);
+  await open(page, "day12");
+  await page.getByLabel("찾기").fill("Off centre");
+  await expect.poll(async () => (await marked(page)) ?? []).toEqual([expect.stringContaining("Off centre"), true]);
+  await page.close();
+});
+
+test("a replay takes as long as the robot did", async ({ log }) => {
+  await open(log, "day11");
+  const events = linesIn("day11").map((line) => JSON.parse(line));
+  const until = (time) => ["에피소드 b0bc36b2", ...events.filter(({ sim_time_s }) => sim_time_s <= time).map(sentence)];
+  // The clock stands still, except when the test moves it.
+  await log.clock.install({ time: 0 });
+  await log.clock.pauseAt(60_000);
+  const run = async (seconds) => { for (let i = 0; i < seconds * 20; i++) await log.clock.runFor(50); };
+  await press(log, "실제 속도로 보기");
+  let now = 0;
+  for (const time of [0.2, 1.7, 2.4, 3.7, 5.3]) {
+    await run(time - now);
+    now = time;
+    await expect.poll(() => words(log), `${time}`).toEqual(until(time));
+  }
+  await press(log, "한꺼번에 보기");
+  await run(0.2);
+  await expect.poll(() => words(log)).toEqual(until(100));
+  await press(log, "실제 속도로 보기");
+  await run(0.2);
+  await expect.poll(() => words(log)).toEqual(until(0.2)); // from the beginning again
+  await run(9);
+  await expect.poll(() => words(log)).toEqual(until(100));
+  await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
+  await press(log, "실제 속도로 보기");
+  await episode(log).selectOption({ index: 1 }); // another choice ends the replay
+  await run(0.2);
+  await expect.poll(() => words(log)).toEqual(until(100));
+  await press(log, "실제 속도로 보기");
+  await run(1.7);
+  const spoken = log.getByRole("status").filter({ hasText: sentence(events.findLast(({ sim_time_s }) => sim_time_s <= 1.7)) }); // for a screen reader
+  await expect(spoken).toHaveCount(1);
+  expect(await spoken.textContent()).not.toContain("\x1b");
+  expect(await spoken.boundingBox()).toMatchObject({ width: 1, height: 1 });
+  await log.evaluate(() => { location.hash = "bin8/120e231c"; }); // and so does a link
+  await run(0.2);
+  await expect.poll(async () => (await words(log)).length).toBe(13);
+  await expect(log.getByRole("button", { name: "실제 속도로 보기" })).toBeEnabled();
+});
+
+test("a replay sleeps until the next event", async ({ log }) => {
+  await open(log, "day11");
+  await press(log, "실제 속도로 보기");
+  await log.waitForTimeout(200); // the first events come at once, and the next one after 1.5 seconds
+  const waits = await log.evaluate(() => new Promise((done) => {
+    const own = window.setTimeout;
+    let count = 0;
+    window.setTimeout = (...args) => { count++; return own(...args); };
+    own(() => { window.setTimeout = own; done(count); }, 400);
+  }));
+  expect(waits).toBeLessThan(5);
+});
+
+test("a phone shows all lines and opens no keyboard", async ({ browser }) => {
+  const page = await browser.newPage(phone);
+  await open(page, "bin8/120e231c");
+  const own = linesIn("bin8").map((line) => JSON.parse(line)).filter(({ episode_id }) => episode_id.startsWith("120e231c"));
+  const joined = (texts) => texts.join(" ").replace(/ · /g, " ");
+  await expect.poll(async () => joined(await words(page))).toBe(joined(["에피소드 120e231c", ...own.map(sentence)]));
+  // The details have rows of their own, and no word is broken.
+  expect((await rows(page)).filter((row) => /^ {2}\S/.test(row)).map((row) => row.trim())).toEqual(["8번 · 빈 곳 7, 8번", "Lost grip at carry", "실패", "Lost grip at carry", "안전 위반 없음"]);
+  await page.locator(".screen").tap();
+  expect(await page.evaluate(() => { const { readOnly, isContentEditable } = document.activeElement; return readOnly !== false && !isContentEditable; })).toBe(true);
+  // A finger on the terminal moves the page.
+  await record(page).selectOption("day12");
+  await expect(said(page)).toContainText("382");
+  await expect.poll(async () => (await rows(page)).length).toBeGreaterThan(400);
+  const { x, y } = await page.locator(".screen").boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, to) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: to === undefined ? [] : [{ x: x + 100, y: to }] });
+  await send("touchStart", y + 200);
+  for (let step = 1; step <= 10; step++) await send("touchMove", y + 200 - 20 * step);
+  await send("touchEnd");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  // When somebody turns the phone, the same episode stays in sight.
+  await open(page, "day12"); // again, because the page may still move from the finger
+  const seen = () => page.locator(".xterm-rows > div", { hasText: "에피소드" }).evaluateAll((all) => all.filter((one) => { const { top, bottom } = one.getBoundingClientRect(); return top > 0 && bottom < innerHeight; }).map((one) => one.textContent.trim()));
+  await page.locator(".xterm-rows > div", { hasText: "에피소드" }).nth(12).evaluate((one) => scrollBy(0, one.getBoundingClientRect().top - 150));
+  const [first] = await seen();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await drawn(page);
+  expect(await seen()).toContain(first);
+  await page.close();
+});
+
+test("without a mouse the keys move the page, and a finger can read a small terminal", async ({ browser }) => {
+  const page = await browser.newPage(tablet); // with a keyboard
+  await open(page, "day12");
+  await terminal(page).focus();
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  // A screen reader gets the rows themselves. A second tree of them would stop a phone for seconds.
+  await expect(page.locator(".xterm-accessibility")).toHaveCount(0);
+  await expect(page.locator(".xterm-rows")).not.toHaveAttribute("aria-hidden", "true");
+  await page.close();
+
+  const laptop = await browser.newPage({ viewport: { width: 1280, height: 860 }, hasTouch: true });
+  await laptop.route(/\.(?:js|css)$/, async (route) => { // and a mouse, which the browser leaves out when it plays a touch screen
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(/\(any-pointer: ?fine\)/g, "(min-width: 0px)") });
+  });
+  await open(laptop, "day12");
+  const before = await rows(laptop), { x, y } = await laptop.locator(".screen").boundingBox();
+  const touch = await laptop.context().newCDPSession(laptop);
+  const swipe = async (...stops) => {
+    const send = (type, at) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: at === undefined ? [] : [{ x: x + 200, y: y + at }] });
+    await send("touchStart", stops[0]);
+    for (const [i, to] of stops.slice(1).entries()) {
+      // A slow finger. The browser keeps the first 15 pixels for itself, so the page hears of 16, which is less than a line.
+      const way = to - stops[i], steps = Math.ceil(Math.abs(way) / 8);
+      for (let step = 1; step <= steps; step++) {
+        await send("touchMove", stops[i] + way * step / steps);
+        await drawn(laptop); // or the browser would make one long move of them
+      }
+    }
+    await send("touchEnd");
+    await drawn(laptop);
+  };
+  const scrolled = () => laptop.evaluate(() => scrollY);
+  await swipe(400, 100);
+  expect(before.indexOf((await rows(laptop))[0])).toBeGreaterThan(12);
+  expect(await scrolled()).toBe(0);
+  await swipe(100, 450);
+  expect(await rows(laptop)).toEqual(before);
+  // Behind the last line and before the first one the page moves.
+  await laptop.setViewportSize({ width: 1280, height: 600 });
+  await drawn(laptop); // the terminal gets its new size, and a reader keeps the first line then
+  await terminal(laptop).press("End");
+  await drawn(laptop);
+  const last = await rows(laptop);
+  await laptop.evaluate(() => scrollTo(0, 0)); // the key has moved it as well
+  await swipe(180, 20);
+  await expect.poll(scrolled).toBeGreaterThan(20);
+  expect(await rows(laptop)).toEqual(last);
+  await terminal(laptop).press("Home");
+  await laptop.evaluate(() => scrollTo(0, 1000));
+  await swipe(20, 180);
+  await expect.poll(scrolled).toBe(0);
+  // But not in the middle of a swipe. A finger that turns round far behind the end moves the lines at once.
+  await terminal(laptop).press("End");
+  await laptop.evaluate(() => scrollTo(0, 0));
+  await swipe(20, 90, -150, -100);
+  const { height } = await laptop.locator(".xterm-rows > div").first().boundingBox();
+  expect(last.indexOf((await rows(laptop)).at(-1))).toBe(last.length - 1 - Math.trunc(50 / height));
+  expect(await scrolled()).toBe(0);
+  await laptop.close();
+});
+
+test("every colour can be read", async ({ log }) => {
+  const seen = new Set();
+  for (const address of ["ros2/7437350b", "ros2/5728bb99", "bin8/120e231c", "ros2/b"]) {
+    await open(log, address);
+    const back = await log.locator(".screen").evaluate((one) => getComputedStyle(one).backgroundColor);
+    for (const [text, front] of await log.locator(".xterm-rows span").evaluateAll((all) => all.filter((one) => one.textContent.trim()).map((one) => [one.textContent, getComputedStyle(one).color]))) {
+      seen.add(front);
+      expect(contrast(front, back), text).toBeGreaterThan(4.5);
+    }
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(6); // time, stage, plain, success, failure and warning
+  // The terminal and the space around its text have one colour.
+  const colours = await log.locator(".screen, .screen *").evaluateAll((all) => all.filter((one) => one.clientWidth > 300).map((one) => getComputedStyle(one).backgroundColor));
+  expect(new Set(colours.filter((colour) => !/^rgba\(.*, 0\)$/.test(colour))).size).toBe(1);
+  // What went well, what went wrong and what somebody has to look at differ. A row has many parts, so take its last word.
+  const colourOf = async (address, words) => {
+    await open(log, address);
+    const [colour] = await log.locator(".xterm-rows > div").evaluateAll((all, words) => all.filter((row) => row.textContent.replaceAll("\u00a0", " ").includes(words))
+      .map((row) => getComputedStyle([...row.children].findLast((one) => one.textContent.trim())).color), words);
+    expect(colour).toMatch(/^rgb/);
+    return colour;
+  };
+  const kinds = [await colourOf("recheck", "빈 곳 7번"), await colourOf("recheck", "Missing marker"), await colourOf("ros2/e39e23b0", "안전 위반 없음"), await colourOf("ros2/3fb32223", "안전 위반 없음")];
+  expect(new Set(kinds).size).toBe(4);
+  // Words that were found lie on another colour. The first of them is marked, and its colour is behind the row.
+  await open(log, "bin8/120e231c");
+  await log.getByLabel("찾기").fill("Lost grip");
+  await expect(log.locator(".xterm-selection > div").first()).toBeVisible();
+  await drawn(log);
+  const found = await log.evaluate(() => {
+    const mark = document.querySelector(".xterm-selection > div"), place = mark.getBoundingClientRect();
+    return [...document.querySelectorAll(".xterm-rows span")].filter((one) => one.textContent.trim()).map((one) => {
+      const { left, right, top } = one.getBoundingClientRect();
+      const inside = Math.abs(top - place.top) < 4 && left > place.left - 2 && right < place.right + 2;
+      return [one.textContent, getComputedStyle(one).color, getComputedStyle(inside ? mark : one).backgroundColor];
+    }).filter(([, , back]) => !/^rgba\(.*, 0\)$/.test(back));
+  });
+  expect(found.map(([text]) => text).join("")).toBe("LostgripLostgrip"); // in two rows, without the blanks
+  expect(new Set(found.map(([, , back]) => back)).size).toBe(2);
+  for (const [text, front, back] of found) expect(contrast(front, back), text).toBeGreaterThan(4.5);
+});
+
+test("a contrast theme of Windows shows every line once", async ({ log }) => {
+  await log.emulateMedia({ forcedColors: "active" });
+  await open(log, "bin8");
+  const colours = (what) => log.locator(what).evaluateAll((all) => [...new Set(all.filter((one) => one.textContent.trim()).map((one) => getComputedStyle(one).color))]);
+  await expect.poll(() => colours(".xterm-accessibility-tree > div")).toEqual(["rgba(0, 0, 0, 0)"]); // the text for a screen reader lies on the other one
+  const back = await log.locator(".screen").evaluate((one) => getComputedStyle(one).backgroundColor);
+  for (const front of await colours(".xterm-rows span")) expect(contrast(front, back)).toBeGreaterThan(4.5);
+});
+
+for (const address of ["bin8", "bin8/20b1a087", "bin8/120e231c"]) test(`everything fits, and the search stays in the window: ${address}`, async ({ log }) => {
+  await open(log, address);
+  for (const [width, height] of [[320, 600], [390, 800], [768, 1024], [1000, 700], [1280, 720], [1920, 1080]]) {
+    await log.setViewportSize({ width, height });
+    await expect.poll(() => log.evaluate(() => {
+      const [screen, xterm, search] = [".screen", ".xterm-screen", "[role=search]"].map((one) => document.querySelector(one).getBoundingClientRect());
+      const text = Math.max(...[...document.querySelectorAll(".xterm-rows > div")].map((row) => row.lastElementChild?.getBoundingClientRect().right ?? 0));
+      return [document.documentElement.scrollWidth - innerWidth, xterm.bottom <= screen.bottom, text <= screen.right, innerWidth < 1000 || search.bottom <= innerHeight];
+    }), `${width}`).toEqual([0, true, true, true]);
+  }
+});
+
+test("a part that cannot be loaded leaves a message", async ({ page, context }) => {
+  await page.route("**/screen-*.js", (route) => route.abort());
+  await page.goto("/log.html");
+  await expect(page.getByRole("alert")).toContainText("터미널을 불러오지 못했습니다.");
+  const other = await context.newPage();
+  await other.route("**/bin8_events-*.js", (route) => route.abort());
+  await other.goto("/log.html");
+  await expect(other.getByRole("alert")).toContainText("기록을 불러오지 못했습니다.");
+  await record(other).selectOption("day11");
+  await expect(said(other)).toContainText("사건 15건");
+});

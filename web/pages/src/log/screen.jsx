@@ -1,0 +1,112 @@
+// A terminal that only shows: xterm.js without its input.
+import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import { useEffect, useRef } from "react";
+
+Terminal.strings.promptLabel = "실행 로그, 읽기 전용";
+
+// xterm.js does not scroll with a finger. Without a mouse it gets as high as the log, and the page scrolls.
+const FINGER = matchMedia("not (any-pointer: fine)");
+// The current match is selected as well, so it has the colour of a selection.
+const MARKS = { matchBackground: "#5c4a00", matchOverviewRuler: "#c79a00", activeMatchColorOverviewRuler: "#c79a00" };
+const MANY = 1000; // matches are enough. The search stops counting there.
+
+export default function Screen({ id, lines, follow, find, onFound }) {
+  const place = useRef(null), terminal = useRef(null), written = useRef(0);
+  const fit = useRef(null), running = useRef(follow);
+  running.current = follow;
+  useEffect(() => {
+    const term = terminal.current = new Terminal({
+      disableStdin: true, scrollback: 50_000, minimumContrastRatio: 4.5,
+      screenReaderMode: !FINGER.matches, // a second tree of all rows would stop a phone for seconds
+      reflowCursorLine: true, // the last line as well, because nobody types there
+      allowProposedApi: true, // for the marks of the search
+      fontFamily: "ui-monospace, Consolas, monospace", fontSize: matchMedia("(max-width: 560px)").matches ? 12 : 13, lineHeight: 1.25,
+      theme: { background: "#10263a", foreground: "#dfe9f1", selectionBackground: "#3f6d95" },
+    });
+    const size = new FitAddon(), search = new SearchAddon({ highlightLimit: MANY });
+    term.loadAddon(size);
+    term.loadAddon(search);
+    term.open(place.current);
+    if (FINGER.matches) place.current.querySelector(".xterm-rows").removeAttribute("aria-hidden"); // a reader gets the rows themselves
+    else place.current.querySelector(".live-region").setAttribute("aria-live", "off"); // it stops after 21 lines. The page tells the newest one
+    // In a lower window xterm.js would keep the last line. A reader keeps the first one, except at the end of a run.
+    fit.current = () => {
+      const { cols, rows } = size.proposeDimensions() ?? {};
+      if (!cols || (!FINGER.matches && cols === term.cols && rows === term.rows)) return;
+      const now = term.buffer.active, atEnd = running.current && now.viewportY === now.baseY;
+      let top = now.viewportY;
+      while (now.getLine(top)?.isWrapped) top--;
+      const first = term.registerMarker(top - now.baseY - now.cursorY);
+      term.resize(cols, term.rows);
+      term.resize(cols, FINGER.matches ? now.baseY + now.cursorY + 1 : rows);
+      // xterm.js 6 scrolls from where it was in the old size. Far above the top it finds its place again.
+      term.scrollLines(-1e6);
+      term.scrollLines(atEnd ? now.baseY : first.line);
+      first.dispose();
+    };
+    const keys = {
+      ArrowUp: () => term.scrollLines(-1), ArrowDown: () => term.scrollLines(1),
+      PageUp: () => term.scrollPages(-1), PageDown: () => term.scrollPages(1),
+      Home: () => term.scrollToTop(), End: () => term.scrollToBottom(),
+    };
+    // Every other key stays with the browser, so Tab leaves the terminal and Ctrl+C copies.
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type === "keydown" && keys[event.key] && !FINGER.matches) {
+        keys[event.key]();
+        event.preventDefault();
+      }
+      return false;
+    });
+    // A finger beside a mouse, as on many laptops. As in every box that scrolls, its first move decides
+    // between the lines and the page. That move is shorter than a line.
+    let from = 0, own;
+    const touch = {
+      touchstart({ touches: [{ clientY }] }) { from = clientY; own = undefined; },
+      touchmove(event) {
+        const up = from - event.touches[0].clientY, { active } = term.buffer;
+        own ??= active.viewportY !== (up > 0 ? active.baseY : 0);
+        if (!own) return;
+        event.preventDefault();
+        const { height } = place.current.querySelector(".xterm-rows").firstElementChild.getBoundingClientRect();
+        const count = Math.trunc(up / height);
+        term.scrollLines(count);
+        from -= count * height;
+      },
+    };
+    if (!FINGER.matches) for (const [name, act] of Object.entries(touch)) place.current.addEventListener(name, act, { passive: false });
+    // The index is -1 behind the last one that it counts.
+    search.onDidChangeResults(({ resultIndex, resultCount }) => {
+      const count = `${resultCount}곳${resultCount === MANY ? " 이상" : ""}`;
+      onFound(!resultCount ? "없음" : resultIndex < 0 ? count : `${count} 가운데 ${resultIndex + 1}번째`);
+    });
+    // Behind the text that is still on its way. Otherwise it would go on in the old one, and end at the last match.
+    find.current = (text, back, typing, fresh) => term.write("", () => {
+      if (fresh) term.clearSelection(); // from the first line, and not behind the match before
+      if (!text) { search.clearDecorations(); onFound(""); return; }
+      search[back ? "findPrevious" : "findNext"](text, { decorations: MARKS, incremental: typing });
+      const row = term.getSelectionPosition()?.start.y;
+      if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
+    });
+    const observer = new ResizeObserver(() => fit.current());
+    observer.observe(place.current);
+    return () => { observer.disconnect(); term.dispose(); };
+  }, []);
+  useEffect(() => {
+    terminal.current.write("\x1bc"); // behind the text that is still on its way. reset() would come before it
+    written.current = 0;
+  }, [id]);
+  useEffect(() => {
+    const more = lines.slice(written.current);
+    if (!more.length) return;
+    const start = written.current ? "\r\n" : "\x1b[?25l"; // no cursor, because nobody types here
+    written.current = lines.length;
+    terminal.current.write(start + more.join("\r\n"), () => {
+      fit.current();
+      if (!follow) terminal.current.scrollToTop();
+    });
+  }, [id, lines]);
+  return <div className="screen" ref={place} />;
+}

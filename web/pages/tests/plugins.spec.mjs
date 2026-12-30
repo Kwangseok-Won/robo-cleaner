@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import { PAGES, readSettings, settings, tablesOf } from "../plugins.js";
+import { PAGES, readReasons, readSettings, settings, tablesOf } from "../plugins.js";
 import { root } from "./git.mjs";
 import { files } from "./tables.mjs";
 
@@ -70,6 +70,24 @@ test("only another commit that begins like a commit stops the build", ({ reposit
   const twins = ["5140", "13135"].map(commit).sort(), both = twins[0].slice(0, 7);
   writeFileSync(join(folder, "twin.csv"), `seed,code\n100,${both}+\n`);
   expect(() => read(root, true, ["twin.csv"])).toThrow(`${both}+ may be ${twins.join(" or ")}`);
+});
+
+test("every reason of the runbook leads to the code that gives it", () => {
+  const found = readReasons(root);
+  for (const [words, places] of Object.entries(found)) {
+    for (const [file, line] of places.map((place) => place.split(":"))) expect(readFileSync(new URL(file, root), "utf8").split("\n")[line - 1]).toContain(`"${words}"`);
+  }
+  // The rows of the tables that begin with the reason. The other words in it name a stage.
+  const tables = readFileSync(new URL("docs/runbook.md", root), "utf8").match(/^\| `reason` .*\n(?:\|.*\n)+/gm);
+  const reasons = tables.flatMap((table) => table.split("\n").slice(2, -1)).flatMap((row) => row.split("|")[1].split(" · ")[0].match(/(?<=`)[^`,]+(?=`)/g));
+  expect(reasons.length).toBeGreaterThan(12);
+  for (const reason of reasons) {
+    const start = reason.split(/ \[| …| \d/)[0];
+    expect(Object.keys(found).some((words) => words.startsWith(start)), reason).toBe(true);
+  }
+  // The log has more: what the recorder gives, and the judge beside its outcome.
+  expect(Object.keys(found)).toEqual(expect.arrayContaining(["request_refused", "missing_samples", "judge_unavailable"]));
+  for (const outcome of ["failure", "indeterminate"]) expect(Object.keys(found)).not.toContain(outcome);
 });
 
 test("the server for development watches the settings file", () => {
