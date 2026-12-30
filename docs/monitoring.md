@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.16 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.17 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -321,11 +321,11 @@ claude --mcp-config web/compare/mcp.json
 
 ### 화면 도구 다섯 가지를 검토한 결과
 
-12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 Scene](web_pages.md#소개-scene)을, D3와 CodeMirror로 [평가 화면](web_pages.md#평가-화면)을 따로 만들었습니다. 나머지는 아래 계기가 생기면 적힌 것부터 확인합니다.
+12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 Scene](web_pages.md#소개-scene)을, D3와 CodeMirror로 [평가 화면](web_pages.md#평가-화면)을, 12월 30일에는 xterm.js로 [실행 로그](web_pages.md#실행-로그)를 따로 만들었습니다. 남은 Babylon.js는 아래 계기가 생기면 적힌 것부터 확인합니다.
 
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
-| [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | 저장한 사건은 [표와 글](#두-에피소드의-운반-비교하기)로 봅니다. 셸이 들어 있지 않아 서버를 따로 만들어야 합니다. | 실행 로그를 웹에서 실시간으로 볼 때입니다. `disableStdin`으로 읽기만 하게 둡니다. 입력까지 받으면 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
+| [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | **[실행 로그](web_pages.md#실행-로그)에 넣었습니다.** `disableStdin`으로 읽기만 하고, 개발 서버가 새로 적힌 줄을 한 방향으로 보냅니다. 셸은 연결하지 않았습니다. | 명령의 입력까지 받을 때입니다. 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
 | [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 Scene에 물리를 더하기 | **[소개 Scene](web_pages.md#소개-scene)에 넣었습니다.** 방문자가 떨어뜨린 상자를 여기서 계산합니다. 같은 순간에서 떨어뜨린 상자도 [엔진에 따라 다른 곳에 멈추므로](#물리-엔진을-바꾸면-결과가-달라지는지) 비교 화면은 MuJoCo가 기록한 자세만 재생합니다. | 기록을 보여 주는 화면에는 쓰지 않습니다. 브라우저에서 다시 계산할 일이 생기면 이미 쓰는 MuJoCo WebAssembly의 `mj_step`부터 봅니다. |
 | [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), Scene 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
 | [CodeMirror](https://codemirror.net/) 6 | 브라우저에서 설정이나 기록을 읽고 고치는 편집기 | **[평가 화면](web_pages.md#평가-화면)에 넣었습니다.** 30회 평가마다 그때의 [설정 파일](../config/robo_cleaner.toml)을 읽기만 합니다. TOML 문법은 예전 방식의 묶음(`@codemirror/legacy-modes`)에 있습니다. 설정은 저장소의 파일로 고치고 PR로 검토합니다. | 화면에서 설정을 고치게 할 때입니다. 저장하기 전에 서버에서 판정 기준을 다시 검사합니다. |
