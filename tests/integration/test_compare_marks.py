@@ -1103,8 +1103,8 @@ def stored_tables():
 
 def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
     """One committed version of the study, and no layout twice or left out."""
-    keys = "marks", "camera", "table", "fault", "condition", "error", "photo"
-    keys += "tiers", "told", "trusted"
+    keys = "marks", "camera", "phones", "table", "level", "condition", "fault", "error"
+    keys += "photo", "told", "trusted", "thing", "bright"
     tables = stored_tables()
     hidden = tables.pop("hidden_1000_1099")
     assert {row["layouts"] for row in hidden} == {"100"}
@@ -1115,31 +1115,68 @@ def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
         for _, own in groupby(table, lambda row: [row.get(key) for key in keys]):
             lines = list(own)
             seeds = [int(line["seed"]) for line in lines]
-            first, last = seeds[0], seeds[-1]
-            assert first in (400, 430) and seeds == list(range(first, last + 1)), name
-            assert len(seeds) == (10 if lines[0]["fault"] else 30), name
+            rooms = "side_window", "back_window", "even"
+            few = lines[0].get("fault") or "thing" in lines[0]
+            few = few or lines[0]["condition"] in rooms
+            assert seeds == list(range(460, 470 if few else 490)), name
             if "outcome" in lines[0]:  # and the name of the file says so
-                assert name.endswith(f"_{first}_{last}")
-    pictures = [row for row in rows if "wrong" in row]
-    assert len(pictures) > 2000 and not any(int(row["wrong"]) for row in pictures)
+                assert name.endswith("_460_489")
+
+
+def test_the_stored_tables_say_what_the_document_promises():
+    """Never a full bin or another place as an empty one, with one sheet and three
+    phones. A sheet that lies wrong stops the robot or does no harm."""
+    tables = stored_tables()
+    pictures = [*tables["pictures"], *tables["told"], *tables["faults"]]
+    three = [row for row in pictures if row["phones"] == "3"]
+    assert {row["level"] for row in three} == set("12345") and len(three) > 400
+    assert not any(int(row["wrong"]) for row in three)
+    assert not any(int(row["wrong"]) for row in pictures if not row["fault"])
+    for row in three:
+        if row["fault"] and not row["reason"]:
+            assert max(map(float, (row["box_mm"], *row["bins_mm"].split()))) < 2.5
+    things = [row for row in tables["things"] if row["phones"] == "3"]
+    assert len(things) == 100 and not any(int(row["as_empty"]) for row in things)
+    for name in tables:
+        if name.startswith("sheet_only_s8_here_phones3"):
+            assert all(row["all"] == "1" for row in tables[name]), name
+
+
+def almost(new, old, least):
+    """The same line of a table. Another graphics driver draws the edges a little
+    differently, hence the tolerance."""
+    new = {key: str(value) for key, value in new.items()}
+    assert new.keys() == old.keys()
+    near = {"camera_mm", "camera_deg", "box_mm", "box_deg", "bins_mm"}
+    for key in old.keys() - near - {"code", "files"}:
+        assert new[key] == old[key], key
+    for key in near:
+        told, before = ([*map(float, line[key].split())] for line in (new, old))
+        assert told == pytest.approx(before, abs=0.5), key
+    return min(float(old[key]) for key in ("box_mm", "camera_mm")) > least
 
 
 @render
 def test_a_stored_line_comes_out_again(marks):
-    """A sheet that lies 1 degree turned, so that its errors are far from zero.
-
-    Another graphics driver draws the edges a little differently, hence the tolerance.
-    """
-    wanted = {"marks": "sheet", "camera": "now", "fault": "turned 1", "seed": "400"}
-    (old,) = (row for row in stored_tables()["faults"] if wanted.items() <= row.items())
-    study = marks.Study("sheet", "now", ("turned", 1), trust=True, photo=True)
-    row = marks.compare(study, 400, "camera")
-    new = {key: str(value) for key, value in row.items()}
-    assert new.keys() == old.keys()
-    near = {"camera_mm", "camera_deg", "box_mm", "box_deg", "bins_mm"}
-    for key in old.keys() - near - {"code", "files", "reason"}:
-        assert new[key] == old[key], key
-    assert new["reason"].split(":")[0] == old["reason"].split(":")[0]
-    for key in near:
-        told, before = ([*map(float, line[key].split())] for line in (new, old))
-        assert told == pytest.approx(before, abs=0.5) and min(told) > 0.5, key
+    """Sheets that lie wrong, so that the errors are far from zero."""
+    for wanted, study in (
+        (
+            {"marks": "joined", "fault": "fault turned 1"},
+            marks.Study("joined", "now", ("turned", 1), table="white", photo=True),
+        ),
+        (
+            {"marks": "sheet_only", "phones": "3", "fault": "fault moved 0.002"},
+            marks.Study(
+                "sheet_only",
+                "s8_here",
+                ("moved", 0.002),
+                table="white",
+                phones=3,
+                photo=True,
+            ),
+        ),
+    ):
+        wanted |= {"seed": "460"}
+        rows = stored_tables()["faults"]
+        (old,) = (row for row in rows if wanted.items() <= row.items())
+        assert almost(marks.compare(study, 460, "camera"), old, least=1.5)

@@ -43,7 +43,7 @@ def test_an_unread_mark_and_a_lost_box_are_counted_apart(tmp_path):
     marks, name = import_module("draw_marks"), "pictures.csv"
     words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
     rows = marks.read(DEMO / "marks" / name)
-    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet", "near")]
+    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet_only", "near")]
     for row, unread in zip(own, ("", "1 2", ""), strict=False):
         row |= {"box_mm": "", "bins_mm": "", "unread": unread}
     with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
@@ -58,6 +58,27 @@ def test_an_unread_mark_and_a_lost_box_are_counted_apart(tmp_path):
     before, after = told(DEMO / "marks"), told(tmp_path)
     for line in (("1", "못 읽음"), ("2", "읽고도 멈춤")):
         assert after.count(line) == before.count(line) + 1
+
+
+def test_the_cameras_tell_of_bins_that_nobody_saw_and_of_large_errors():
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    figure = words["cameras"]
+    rows = [
+        row
+        for row in marks.read(DEMO / "marks" / name)
+        if (row["marks"], row["camera"]) == ("sheet_only", "wide70")
+    ]
+    found, empty = (sum(int(r[k]) for r in rows) for k in ("found", "empty_bins"))
+    assert marks.lost(rows, figure) == [f"빈 곳 {found}/{empty}"] and found < empty
+    assert not marks.lost([row | {"found": row["empty_bins"]} for row in rows], figure)
+    parts, _ = marks.draw_cameras(figure, DEMO / "marks", 500, 0)
+    arrows = [part for part in parts if "l6 4l-6 4z" in part]
+    beyond = figure["ticks_mm"][-1]
+    assert [f"/ {max(marks.worst_of(rows)):.2f} mm" in arrow for arrow in arrows] == [1]
+    assert max(marks.worst_of(rows)) > beyond
+    with pytest.raises(ValueError, match="wide70"):  # half of all is beyond the scale
+        marks.draw_cameras(figure | {"ticks_mm": [0, 0.7]}, DEMO / "marks", 500, 0)
 
 
 def test_own_tables_give_another_picture(tmp_path):

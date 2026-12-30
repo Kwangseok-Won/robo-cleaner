@@ -1,0 +1,31 @@
+marks,camera,phones,table,level,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+sheet_only,s8_here,3,white,5,,1,dim,,0,460,02af6c2,e4608148-53c2-4518-9df6-bd819456ab9e,7,8,8,success,,,8.3,1,0.648,28.874,0.321,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,461,02af6c2,88718cbc-8165-4a40-91cf-8839e688cc1f,7 8,6,6,success,,,8.3,1,0.563,31.975,0.335,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,462,02af6c2,5d6e58bf-7700-45b5-bee3-8796c0d42610,7 8,6,6,success,,,8.3,1,3.804,28.812,0.319,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,463,02af6c2,654ef9e0-0bb2-4029-a4c3-e79e931186ca,6 7,8,8,success,,,8.3,1,1.473,30.152,0.307,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,464,02af6c2,ee13b9d3-2920-47bf-b113-f7324fef11b6,,6,6,success,,,8.3,1,2.31,29.456,0.31,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,465,02af6c2,2f489bd5-8c1f-4b54-804e-073615803f4a,7 8,6,6,success,,,8.3,1,2.087,29.057,0.33,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,466,02af6c2,f19eebf2-4836-4d2d-9df9-4aa5d61c202f,6 8,7,7,success,,,8.3,1,1.585,29.867,0.361,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,467,02af6c2,463a4f9c-1d1e-4fdd-aae1-1815d97a05e9,7,6,6,success,,,8.3,1,0.762,31.783,0.32,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,468,02af6c2,b61c8ec0-36c6-478b-b917-893c27dcb655,7 8,6,6,success,,,8.3,1,2.656,28.848,0.317,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,469,02af6c2,48a8ebef-a546-4d89-8e5d-96fd4db97745,6,8,8,success,,,8.3,1,0.711,32.139,0.306,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,470,02af6c2,9dca353c-d9a4-404f-8b4d-bf6d0808eaf3,7,6,6,success,,,8.3,1,0.662,31.786,0.341,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,471,02af6c2,5ca21c35-b851-47d1-8e8c-9c5b9e7d5b9c,,6,6,success,,,8.3,1,0.689,31.9,0.306,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,472,02af6c2,7dfa6864-871f-43ee-94fe-b37b526fb5d2,6 8,7,7,success,,,8.3,1,2.619,31.994,0.326,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,473,02af6c2,f4c155d9-7716-4d7c-a7dd-8eea7fbbb8b7,,6,6,success,,,8.3,1,3.027,30.185,0.328,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,474,02af6c2,282479a6-802c-424a-b73f-96025f94edf0,7,6,6,success,,,8.3,1,0.627,31.86,0.328,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,475,02af6c2,d9aff4d1-5777-4f94-8f66-522292f92dba,6 7,8,8,success,,,8.3,1,2.38,29.567,0.343,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,476,02af6c2,5496541a-9001-4859-9b2d-b1032525982a,7 8,6,6,success,,,8.3,1,0.922,31.814,0.349,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,477,02af6c2,5714fcc3-0b4f-4579-b90b-567db5873a34,8,6,6,success,,,8.3,1,0.232,31.97,0.309,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,478,02af6c2,fda3ca62-086f-4271-a1c2-229f4f91178b,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,479,02af6c2,781fe7a1-3140-434c-a49e-0f3774c04307,7,6,6,success,,,8.3,1,0.522,31.918,0.338,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,480,02af6c2,f0cb1e8c-fe16-430f-b141-91d9e8e94175,6 7,8,8,success,,,8.3,1,0.487,31.619,0.33,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,481,02af6c2,e2a9eeac-91a8-47d3-8701-c70fdd7ce961,6 8,7,7,success,,,8.3,1,1.762,31.994,0.338,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,482,02af6c2,c19c52ae-adb6-48a9-9b52-10d56108aee3,6 8,7,7,success,,,8.3,1,1.638,31.861,0.327,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,483,02af6c2,3278f959-aa50-4553-a498-6f6448448ec6,6,8,8,success,,,8.3,1,0.68,32.034,0.31,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,484,02af6c2,2f672864-0abd-49b4-b51d-0b37c582c885,,6,6,success,,,8.3,1,0.552,31.249,0.327,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,485,02af6c2,e1169f29-3c7b-464c-83f0-ecc70b0f2a58,,6,6,success,,,8.3,1,1.873,29.734,0.328,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,486,02af6c2,d128c70d-3b3f-4187-869b-650ace681d74,6,8,8,success,,,8.3,1,1.34,29.312,0.312,1,1,1,1,1,1,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,487,02af6c2,0be6708c-0f2f-4cf3-970a-bac4d09d4898,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,488,02af6c2,48e14749-6017-4d12-9a46-c1df0d03e1b8,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,899815e e3fd0f6 b24a032
+sheet_only,s8_here,3,white,5,,1,dim,,0,489,02af6c2,20ef1adc-9b72-4ff9-b95d-6bfc902bd966,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,899815e e3fd0f6 b24a032

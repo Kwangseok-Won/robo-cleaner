@@ -1095,8 +1095,11 @@ def compare(study, seed, condition, error=None, save=None, told=None):
             reason = study.look.doubt or reason
             pictures += study.look.others.values()
         lost = sorted({n for picture in pictures for n in unread(picture, needed)})
-        if save:
-            draw_findings(save, photo, pose, seen, told)
+        if save:  # the phones beside each other
+            views = study.look.views[1:] if study.look else []
+            shots = [(photo, pose), *((view.image, view.pose) for view in views)]
+            shots = [findings(*shot, seen, told) for shot in shots]
+            bins.save(save, np.hstack(shots))
         off = apart(pose, blocks.camera_pose(data)) if pose is not None else ("", "")
         box = data.geom("box")
         yaw = np.arctan2(*box.xmat.reshape(3, 3)[[1, 0], 0])
@@ -1166,7 +1169,7 @@ def look_inside(study, seed, condition, save=None):
     return row | counts | {"reason": reason} | versions()
 
 
-def draw_findings(path, image, pose, seen, tiers):
+def findings(image, pose, seen, tiers):
     """The picture with a line around the box and a cross in every empty bin found."""
     image = image.copy()
     if seen is not None:
@@ -1182,7 +1185,7 @@ def draw_findings(path, image, pose, seen, tiers):
                 pixels = np.rint(blocks.in_picture(pose, ends)).astype(np.int32)
                 lines.append(pixels[:, None])
         cv2.polylines(image, lines, True, (255, 0, 160), 2, cv2.LINE_AA)
-    bins.save(path, image)
+    return image
 
 
 def report(rows):

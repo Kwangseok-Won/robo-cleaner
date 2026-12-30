@@ -1,6 +1,7 @@
 """Draw the tables of scripts/compare_marks.py as one SVG file for two questions.
 
-Above are strips of episodes with fewer and fewer marks, a cell each as in draw_eval.py.
+Above are strips of episodes, a cell each as in draw_eval.py: at every level those with
+the present marks and those with fewer.
 Below on the left are places of the camera from which something hides a floor pattern.
 Below on the right is how far off the worst thing in a picture is for every camera.
 
@@ -41,6 +42,7 @@ from draw_eval import (
 
 FIRST, COUNT = 326, 284  # first cell of a strip, column with the number of prints
 STEP, HIGH = 42, 24  # of a field in the map of places
+LINE = 30  # from one camera to the next
 # More layouts with a hidden cell are darker. One hue, white for none.
 SHADES = (
     (1, "#cce3fd"),
@@ -133,10 +135,13 @@ def worst_of(rows):
 
 
 def lost(rows, figure):
-    """How many pictures showed no box, those with an unread mark before the others."""
+    """How many pictures showed no box, those with an unread mark before the others. Or
+    else in how many of all empty bins the floor was seen, if some are missing."""
     unread = [bool(row["unread"]) for row in rows if not row["box_mm"]]
     counts = {"unread": unread.count(True), "stopped": unread.count(False)}
-    return [figure[name].format(n, len(rows)) for name, n in counts.items() if n]
+    told = [figure[name].format(n, len(rows)) for name, n in counts.items() if n]
+    found, empty = (sum(int(r[name]) for r in rows) for name in ("found", "empty_bins"))
+    return told or [figure["found"].format(found, empty)] * (found < empty)
 
 
 def draw_cameras(figure, folder, x, top):
@@ -146,7 +151,7 @@ def draw_cameras(figure, folder, x, top):
         row
         for row in read(folder / figure["table"])
         if first <= int(row["seed"]) <= last
-        and (row["condition"], row["table"]) == ("camera", "wood")
+        and (row["condition"], row["phones"]) == ("camera", "1")
     ]
     left, right = x + figure["name_px"], WIDTH - MARGIN - figure["unread_px"]
     scale = (right - left) / ticks[-1]
@@ -155,18 +160,19 @@ def draw_cameras(figure, folder, x, top):
         parts.append(dot(at + 5, top + 6, 5, SERIES[number]))
         parts.append(text(at + 15, top + 10, series["name"], size=13, color=MUTED))
         at += 34 + 13 * len(series["name"])
-    bottom = y + len(figure["rows"]) * HIGH
+    bottom = y + len(figure["rows"]) * LINE
     for value in ticks:
         spot = left + value * scale
         parts.append(field(spot, y - 4, 1, bottom - y + 4, GRID))
         parts.append(text(spot, y - 10, f"{value:g}", anchor="middle", **SMALL))
     for line, camera in enumerate(figure["rows"]):
-        middle = y + (line + 0.5) * HIGH
+        middle = y + (line + 0.5) * LINE
         parts.append(text(x, middle + 4, camera["name"], size=13))
         notes = []
         for number, series in enumerate(figure["series"]):
-            pair = series["marks"], camera["camera"]
-            own = [row for row in rows if (row["marks"], row["camera"]) == pair]
+            pair = series["marks"], camera["camera"], series["table"]
+            names = "marks", "camera", "table"
+            own = [row for row in rows if tuple(map(row.get, names)) == pair]
             if len(own) not in (0, last - first + 1):
                 raise ValueError(f"{pair} has {len(own)} pictures")
             color, errors = SERIES[number], worst_of(own)
@@ -175,17 +181,20 @@ def draw_cameras(figure, folder, x, top):
             if not errors:
                 continue
             low, high = (left + scale * f(errors) for f in (median, max))
-            if high > right:
-                raise ValueError(f"{camera['camera']} is off by {max(errors):.2f} mm")
+            if low > right:
+                raise ValueError(f"{camera['camera']}: {median(errors):.2f} mm")
             title = f"{median(errors):.2f} / {max(errors):.2f} mm"
+            end = dot(high, level, 4, color)
+            if high > right:  # farther than the scale goes
+                high, end = right, f'<path d="M{right} {level - 4}l6 4l-6 4z"/>'
+                end = end.replace("/>", f' fill="{color}"/>')
             parts.append(
                 f"<g><title>{title}</title>"
                 f'<path d="M{low:.1f} {level}H{high:.1f}" stroke="{color}"'
-                f' stroke-width="2" stroke-linecap="round"/>'
-                f"{dot(high, level, 4, color)}</g>"
+                f' stroke-width="2" stroke-linecap="round"/>{end}</g>'
             )
         for place, (color, words) in enumerate(notes):  # there is room for two
-            level = middle + 12 * (place - (len(notes) - 1) / 2)
+            level = middle + 14 * (place - (len(notes) - 1) / 2)
             parts.append(dot(right + 12, level, 3, color))
             parts.append(text(right + 19, level + 4, words, **SMALL))
     for line, words in enumerate(figure["axis"], 1):
