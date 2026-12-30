@@ -86,11 +86,11 @@
 - **관측 3,744건**은 시작 배치 14개와 굴리기·공중 회전 중 4개 시점에 배치 26개와 광량 8단계를 조합한 결과입니다. 같은 사진을 여러 조합에서 씁니다. 팔을 움직여 안착까지 확인한 횟수는 [기존 동작 테스트](multi_bin.md#mujoco-결과)에 있습니다.
 - **원본 진단**은 상부, 맞은편, 오른쪽 순으로 주 시점을 정합니다. 필수 번호와 상판 자세를 확인합니다. 여러 수납장은 비워 둔 모든 바닥의 격자 중심에 광선을 쏴 가림과 밝기를 대조합니다. 보조 시점이 있으면 주 시점과 각각 짝지어 대상 높이를 확인합니다. 공중 회전 중에는 5번이 한 시점이라도 보이는지만 확인합니다.
 - **수납장 선택**은 출발 높이 2개 × 카메라 구성 3개 × 광량 8단계로 48건입니다. 그 외 조합에서는 목적지를 정하지 않았습니다. 위의 색온도 비교와 일부 조건이 겹치므로 건수를 더하지 않습니다.
-- **다시 만들기** · 카메라의 화각을 재면 [설정 파일](../config/robo_cleaner.toml)의 `fovy_deg`를 고치고 아래 명령을 실행합니다. 두 프로세스로 10–20분 걸립니다. 추천과 설명 글은 사람이 쓴 것이라 그대로 남으므로 새 결과와 맞는지 읽어 봅니다. 이미 있는 파일은 덮어쓰지 않으므로, 다시 만들 때는 새 이름을 적습니다. ‘현장 기록’을 적은 조합표가 있으면 `static/camera_matrix.xlsx` 대신 그 파일을 적습니다. 적은 기록이 새 조합표에 그대로 옮겨집니다. 사진을 넣은 조합표는 사진이 빠지므로 거절합니다. 카메라의 자리나 허용 오차를 바꿨으면 ‘시작 안내’의 숫자부터 고칩니다.
+- **다시 만들기** · 카메라의 화각을 재면 [설정 파일](../config/robo_cleaner.toml)의 `fovy_deg`를 고치고 아래 명령을 실행합니다. 두 프로세스로 10–20분 걸립니다. 추천과 그 설명, 표 아래의 글은 사람이 쓴 것이라 그대로 남으므로 새 결과와 맞는지 읽어 봅니다. 이미 있는 파일은 덮어쓰지 않으므로, 다시 만들 때는 새 이름을 적습니다. ‘현장 기록’을 적은 조합표가 있으면 `static/camera_matrix.xlsx` 대신 그 파일을 적습니다. 적은 기록이 새 조합표에 그대로 옮겨집니다. 사진을 넣은 조합표는 사진이 빠지므로 거절합니다. 표와 머리글, 숫자가 든 설명은 스크립트가 새로 적습니다. 그 문장을 바꾸려면 [낱말 파일](../static/camera_matrix.toml)을 고칩니다.
 
 ```bash
 uv run --locked python scripts/camera_matrix.py results/matrix.json --jobs 2
-uv run --no-project --with openpyxl==3.1.5 python scripts/camera_workbook.py write results/matrix.json static/camera_matrix.xlsx results/camera_matrix.xlsx
+uv run --locked python scripts/camera_workbook.py write results/matrix.json static/camera_matrix.xlsx results/camera_matrix.xlsx
 ```
 
 ## 실행

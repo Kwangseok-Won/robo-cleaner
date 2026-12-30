@@ -1,9 +1,9 @@
 """Print docs/sensor_installation.md as static/sensor_installation.pdf, A4.
 
 Every part of the guide gets a page of its own, so the text and the numbers are written
-in one place only. This reads just the Markdown that the guide has: headings, lists,
-tables, notes, pictures, bold words and code. A link keeps its words, because a sheet of
-paper cannot follow it.
+in one place only. markdown-it-py reads the Markdown by the rules that GitHub has, so
+the paper has the same words. Only HTML is an error: GitHub shows some of it and hides
+the rest. A link keeps its words, because a sheet of paper cannot follow it.
 
 Chromium draws the pages. On a new computer it has to be fetched once:
     uv run --locked playwright install chromium
@@ -12,7 +12,8 @@ The PDF has a comment with a hash of everything that was printed, and one of its
 With them, tests/integration/test_installation_guide.py notices a guide that was changed
 and not printed again, and a PDF that was damaged.
 
-Usage (from the repository root):
+Usage (from the repository root). A file that is there is never replaced, because
+somebody may have written on it. Delete the stored PDF before you print it again:
     uv run --locked python scripts/print_installation.py
     uv run --locked python scripts/print_installation.py --out results/guide.pdf \
         --css fonts.css
@@ -25,11 +26,16 @@ import html
 import os
 import re
 import tempfile
+from itertools import pairwise
 from pathlib import Path
+from urllib.parse import unquote
 from xml.etree import ElementTree
 
 import cv2
+import new_file
 import numpy as np
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
 from robo_cleaner.config import ROOT
 
@@ -60,8 +66,8 @@ p, ul, ol { margin: 0 0 2.6mm }
 ul, ol { padding-left: 6mm }
 li { margin-bottom: 1.3mm; padding-left: 1mm }
 li::marker { color: #00766a; font-weight: 700 }
-ul.boxes { list-style: none; padding-left: 0 }
-ul.boxes i {
+li:has(i) { list-style: none; margin-left: -6mm }
+li i {
   display: inline-block; width: 3.6mm; height: 3.6mm; margin-right: 3mm;
   border: .8pt solid #143344; border-radius: .6mm; vertical-align: -.5mm;
 }
@@ -71,17 +77,19 @@ td img { display: block; width: 100% }
 table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 9.4pt }
 th { background: #143344; color: #fff; text-align: left; padding: 1.6mm 2.2mm }
 td { border-bottom: .5pt solid #cfdbe0; padding: 1.7mm 2.2mm }
-.write { width: 38mm }
-td.write { border-left: .5pt solid #cfdbe0 }
-td:first-child { font-weight: 700 }
+td:empty { width: 38mm; border-left: .5pt solid #cfdbe0 }
+:where(td:first-child) { font-weight: 700 }
 tr:nth-child(even) td { background: #f3f7f9 }
-table.pictures td, table.pictures th { text-align: center; font-weight: 400 }
-table.pictures td:has(img) { padding: 0 1px }
-table.blank td { height: 8mm; border: .5pt solid #cfdbe0; background: none }
+table:has(img) :is(td, th) { text-align: center; font-weight: 400 }
+td:has(img) { padding: 0 1px }
+table:not(:has(td:not(:empty))) td {
+  width: auto; height: 8mm; border: .5pt solid #cfdbe0; background: none;
+}
 blockquote {
   margin: 3mm 0 0; padding: 2.4mm 4mm; border-left: 1.2mm solid #00766a;
   background: #e9f5f1; font-size: 9.6pt;
 }
+blockquote p:last-child { margin: 0 }
 code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.6pt }
 """
 
@@ -98,88 +106,21 @@ def shows(image):
     return bool((ink * (image[..., 3:] > 0) if image.shape[2] == 4 else ink).any())
 
 
-# Signs with which Markdown does more than the guide needs. On GitHub they would look
-# otherwise than on paper, so they are an error. Below are those of whole lines: also
-# the line below a heading or below the head of a table, and one that has to end there.
-UNKNOWN = re.compile(r"[\\*`~\[\]]|<(?=[A-Za-z/!?])|&#?\w+;|(?<!\w)_|_(?!\w)")
-BLOCKS = r"#+ |> |\||- |\d+\. "
-OTHERS = r"\s|#{4}|## |# |[+*] |\d+\) |```|~~~|>(?! )|(?!\|)[-:| ]*-[-:| ]*$|=+$"
-OTHERS += r"|.*  $|#+ .* #+$"
-ADDRESS = r"\(((?:[^()]|\([^()]*\))+)\)"  # of a link. It may have one pair of brackets
+MARKDOWN = MarkdownIt("commonmark").enable(["table", "strikethrough"])
+BOX = "[ ] "  # to tick, at the beginning of an item
 
 
-def inline(text):
-    """Bold words, code and pictures. Of a link only the words stay."""
-    ready = []
-
-    def keep(match):
-        """What looks like Markdown in here is none, so it waits for the rest."""
-        words, name, code = match.groups()
-        code = code and f"<code>{html.escape(code, quote=False)}</code>"
-        ready.append(code or picture(words, name))
-        return "\0"
-
-    def picture(words, name):
-        path = GUIDE.parent / name
-        data = path.read_bytes()
-        # The browser would print half a picture without a word.
-        image = data and cv2.imdecode(np.frombuffer(data, np.uint8), -1)
-        if image is None or not len(image):
-            raise ValueError(f"Damaged picture: {path}")
-        if not shows(image):
-            raise ValueError(f"Nothing to see in the picture: {path}")
-        words, name = html.escape(words), html.escape(name)
-        # The page has the picture itself, so the hash is of what was printed.
-        data = base64.b64encode(data).decode()
-        return f'<img src="data:image/png;base64,{data}" alt="{words}" title="{name}">'
-
-    text, bold = text.strip(), re.compile(r"\*\*(.+?)\*\*")
-    left = re.sub(rf"!\[([^]]*)\]{ADDRESS}|`([^`]+)`", keep, text)
-    left = re.sub(rf"\[([^]]*)\]{ADDRESS}", r"\1", left)
-    if sign := UNKNOWN.search(bold.sub(r"\1", left)):
-        raise ValueError(f"The printer does not know what {sign[0]} means here: {text}")
-    left = bold.sub(r"<b>\1</b>", html.escape(left, quote=False))
-    return re.sub("\0", lambda _: ready.pop(0), left)
-
-
-def listed(lines):
-    """A list with numbers, points or boxes to tick."""
-    kinds = {"ol": r"\d+\. ", "ul class=boxes": r"- \[ \] ", "ul": "- "}
-    for kind, mark in kinds.items():
-        if all(re.match(mark, line) for line in lines):
-            box = "<i></i>" if "boxes" in kind else ""
-            items = [re.sub(f"^{mark}", "", line) for line in lines]
-            if more := [one for one in items if re.match(f"{BLOCKS}|{OTHERS}", one)]:
-                raise ValueError(f"An item has more than words: {more[0]}")
-            rows = "".join(f"<li>{box}{inline(item)}</li>" for item in items)
-            first = int(lines[0].partition(".")[0]) if kind == "ol" else 1
-            start = f" start={first}" * (first != 1)
-            return f"<{kind}{start}>{rows}</{kind.split()[0]}>"
-    raise ValueError(f"Unknown list: {lines[0]}")
-
-
-def tabled(lines):
-    bare = [line.strip().removeprefix("|").removesuffix("|") for line in lines]
-    rows = [[cell.strip() for cell in line.split("|")] for line in bare]
-    head, rule, *body = rows
-    if not all(re.fullmatch(r":?-+:?", cell) for cell in rule):
-        raise ValueError(f"No table: {lines[0]}")
-    if any(len(row) != len(head) for row in body):
-        raise ValueError(f"A row has another number of cells: {lines[0]}")
-    kind = "blank" if not any(map("".join, body)) else ""
-    kind = "pictures" if "![" in lines[2] else kind
-    # A column without words is there to write in.
-    use = [
-        "" if any(column) else ' class="write"' for column in zip(*body, strict=True)
-    ]
-
-    def cells(row, tag):
-        pairs = zip(row, [""] * len(row) if kind else use, strict=True)
-        return "".join(f"<{tag}{own}>{inline(cell)}</{tag}>" for cell, own in pairs)
-
-    rows = "".join(f"<tr>{cells(row, 'td')}</tr>" for row in body)
-    head = f"<thead><tr>{cells(head, 'th')}</tr></thead>"
-    return f'<table class="{kind}">{head}{rows}</table>'
+def photograph(path):
+    """An address that has all of its bytes."""
+    data = path.read_bytes()
+    # The browser would print half a picture without a word.
+    image = data and cv2.imdecode(np.frombuffer(data, np.uint8), -1)
+    if image is None or not len(image):
+        raise ValueError(f"Damaged picture: {path}")
+    if not shows(image):
+        raise ValueError(f"Nothing to see in the picture: {path}")
+    # The page has the picture itself, so the hash is of what was printed.
+    return f"data:image/png;base64,{base64.b64encode(data).decode()}"
 
 
 def drawn(path):
@@ -193,61 +134,75 @@ def drawn(path):
     return ElementTree.tostring(drawing, encoding="unicode")
 
 
-def block(text):
-    """One paragraph, or what stands in the place of one. No word may get lost."""
-    lines = text.splitlines()
-    first = lines[0]
-    if other := [line for line in lines if re.match(OTHERS, line)]:
-        raise ValueError(f"The printer does not know such a line: {other[0]}")
-    if first.startswith("### "):
-        rest = block("\n".join(lines[1:])) if lines[1:] else ""
-        return f"<h3>{inline(first[4:])}</h3>{rest}"
-    if first.startswith("> "):
-        if not all(line.startswith("> ") for line in lines):
-            raise ValueError(f"A note goes on without its mark: {first}")
-        words = [line[2:] for line in lines]
-        if any(re.match(f"{BLOCKS}|{OTHERS}", line) for line in words):
-            raise ValueError(f"A note has more than words: {first}")
-        return f"<blockquote>{inline(' '.join(words))}</blockquote>"
-    if first.startswith("|"):
-        return tabled(lines)
-    if re.match(r"- |\d+\. ", first):
-        return listed(lines)
-    drawing = re.fullmatch(rf"!\[[^]]*\]{ADDRESS}", text)
-    if drawing and drawing[1].endswith(".svg"):
-        name, data = map(html.escape, (drawing[1], drawn(GUIDE.parent / drawing[1])))
-        return f'<figure title="{name}"><div data-svg="{data}"></div></figure>'
-    for line in lines[1:]:
-        if re.match(BLOCKS, line):
-            raise ValueError(f"No empty line before: {line}")
-    return f"<p>{inline(' '.join(lines))}</p>"
+def prepare(tokens):
+    """Put the pictures and the boxes to tick into the text, and take the links away."""
+    for token in tokens:
+        for part in (token, *(token.children or ())):
+            if part.type.startswith("html"):
+                raise ValueError(f"GitHub may hide this: {part.content}")
+    for number, words in enumerate(tokens):
+        if words.type != "inline":
+            continue
+        parts = [part for part in words.children if not part.type.startswith("link_")]
+        words.children = parts
+        for part in parts:
+            if part.type != "image":
+                continue
+            name = unquote(part.attrs["src"])
+            if name.endswith(".svg"):
+                before, after = tokens[number - 1], tokens[number + 1]
+                if len(parts) > 1 or before.type != "paragraph_open":
+                    raise ValueError(f"A drawing has to stand alone: {name}")
+                for side in before, after:
+                    side.tag, side.hidden = "figure", False
+                before.attrSet("title", name)
+                data = html.escape(drawn(GUIDE.parent / name))
+                parts[:] = [made(f'<div data-svg="{data}"></div>')]
+            else:
+                part.attrs |= {"src": photograph(GUIDE.parent / name), "title": name}
+        begins_item = tokens[number - 2].type == "list_item_open"
+        if begins_item and parts and parts[0].content.startswith(BOX):
+            parts[0].content = parts[0].content.removeprefix(BOX)
+            parts.insert(0, made("<i></i>"))
+
+
+def made(content):
+    """HTML of this script."""
+    return Token("html_inline", "", 0, content=content)
 
 
 def pages(text):
     """Title and version of the guide, and a page for every heading of the 2nd level."""
-    head, *parts = re.split(r"^## ", text, flags=re.MULTILINE)
-    title = re.search(r"^# (.+)$", head, re.MULTILINE)[1]
-    version = re.search(r"· (v\d+\.\d+)\b", head)[1]
-    # Who works with the paper does not need the rest of the head: who wrote it, links
-    # and how to print it. Anything else would be missing without a word.
-    links = rf"(\[[^]]*\]{ADDRESS}( · )?)+"
+    tokens = MARKDOWN.parse(text)
+    prepare(tokens)
+    heads = [i for i, one in enumerate(tokens) if (one.tag, one.level) == ("h2", 0)]
+    heads = heads[::2]  # without their ends
+    if not heads:
+        raise ValueError("There is no heading of the 2nd level, so there is no page")
+    # Who works with the paper does not need what is above them: who wrote it, links and
+    # how to print it. Anything else would be missing without a word.
+    above = "\n".join(text.split("\n")[: tokens[heads[0]].map[0]])
+    links = r"(\[[^]]*\]\([^)]*\)( · )?)+"
     known = rf"# .+|.*· v\d+\.\d+\b.*|{links}|.*/print_installation\.py`.*"
-    for part in re.split(r"\n{2,}", head.strip()):
+    for part in re.split(r"\n{2,}", above.strip()):
         if not re.fullmatch(known, part):
             raise ValueError(f"This is not printed. It has to stand below: {part}")
-    sheets = []
-    for number, part in enumerate(parts, 1):
-        name, _, rest = part.partition("\n")
-        # A list with numbers goes on after an empty line, as on GitHub.
-        rest = re.sub(r"^(\d+\. .*)\n{2,}(?=\d+\. )", r"\1\n", rest, flags=re.MULTILINE)
-        inner = "\n".join(map(block, re.split(r"\n{2,}", rest.strip())))
+    if not (version := re.search(r"· (v\d+\.\d+)\b", above)):
+        raise ValueError("The guide has no version")
+
+    def show(first, last):
+        return MARKDOWN.renderer.render(tokens[first:last], MARKDOWN.options, {})
+
+    title, sheets = show(1, 2), []  # a heading has three tokens, with its words between
+    for number, (head, end) in enumerate(pairwise([*heads, None]), 1):
+        name, inner = show(head + 1, head + 2), show(head + 3, end)
         sheets.append(
-            f"<section><header><b>robo-cleaner</b><span>{inline(title)}</span></header>"
-            f"<main><h2><i>{number:02}</i>{inline(name)}</h2>{inner}</main>"
-            f"<footer><span>AM7T-106MP · {version}</span>"
-            f"<b>{number} / {len(parts)}</b></footer></section>"
+            f"<section><header><b>robo-cleaner</b><span>{title}</span></header>"
+            f"<main><h2><i>{number:02}</i>{name}</h2>{inner}</main>"
+            f"<footer><span>AM7T-106MP · {version[1]}</span>"
+            f"<b>{number} / {len(heads)}</b></footer></section>"
         )
-    return f"{title} {version}", "".join(sheets)
+    return f"{html.unescape(title)} {version[1]}", "".join(sheets)
 
 
 def fingerprint(sheets):
@@ -373,40 +328,6 @@ def signed(pdf, mark):
     return head + f"% Printed from {mark} as {whole}\n".encode() + b"startxref" + end
 
 
-MARK = re.compile(rb"^% Printed from \w{64} as (\w{64})\n", re.MULTILINE)
-
-
-def untouched(path):
-    """Whether this script printed the file and nobody has written on it since. A reader
-    of PDFs keeps the comment when it adds notes, but then the hash does not fit."""
-    before, *rest = MARK.split(path.read_bytes())
-    if len(rest) != 2:
-        return False
-    whole, after = rest
-    return hashlib.sha256(before + after).hexdigest().encode() == whole
-
-
-def save(pdf, out):
-    """Write the guide in the place of an older one, but of no other file.
-
-    If the disk is full, the older one stays whole.
-    """
-    out.parent.mkdir(parents=True, exist_ok=True)
-    new = not os.path.lexists(out)
-    ready = out if new else out.with_name(f"{out.name}.{os.getpid()}.part")
-    stream = ready.open("xb")
-    try:
-        with stream:
-            stream.write(pdf)
-        if not new:
-            if out.exists() and not untouched(out):
-                raise FileExistsError(f"{out} was changed meanwhile. It stays")
-            ready.replace(out)
-    except BaseException:
-        ready.unlink()
-        raise
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -420,13 +341,16 @@ def main():
     args = parser.parse_args()
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
-    if args.out.exists() and not untouched(args.out):
-        words = "and this script did not print it, or somebody has written on it"
-        parser.error(f"{args.out} is there, {words}. It stays")
+    if new_file.is_taken(args.out):
+        words = "Delete it first, or give a new name with --out"
+        parser.error(f"{args.out} is there, and it stays. {words}")
     # Read once. Somebody may change the guide or a drawing while the browser prints.
-    title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
+    try:
+        title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as fault:
+        parser.exit(1, f"{fault}\n")
     pdf = draw(document(title, sheets, args.css), args.css)
-    save(signed(pdf, fingerprint(sheets)), args.out)
+    new_file.save(args.out, signed(pdf, fingerprint(sheets)))
     print(f"Wrote {args.out}")
 
 

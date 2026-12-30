@@ -46,7 +46,6 @@ import copy
 import io
 import json
 import multiprocessing
-import os
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -59,6 +58,7 @@ import bin_views as views
 import cv2
 import mujoco as mj
 import multi_bin as bins
+import new_file
 import numpy as np
 import pick_place as pick
 import roll_stack
@@ -415,6 +415,33 @@ def on_the_table():
     return places
 
 
+def conditions(fovy):
+    """What was the same for all pictures. The sentences of the workbook tell it, and
+    the settings may be other ones by then."""
+    scene = pick.make_model(TAG)  # the table is the same in all of them
+    depth, width, _ = 2 * scene.geom("desk").size
+    table = width, depth, pick.DESK - scene.geom("floor").pos[2]
+    x, y, z = 1000 * AIM
+    aim = BASE_MM[0] - y, BASE_MM[1] + x, z
+    return {
+        "tag": TAG,
+        "fovy_deg": fovy,
+        "table_mm": [round(1000 * float(side), 1) for side in table],
+        "aim_mm": [round(float(value), 1) for value in aim],
+        "places": on_the_table(),
+        "picture_px": [views.WIDTH, views.HEIGHT],
+        "selection_px": [pick.WIDTH, pick.HEIGHT],
+        "limits": {
+            "error_px": MAX_PX,
+            "height_mm": 1000 * views.SETUP["height_tolerance_m"],
+            "cells": bins.TASK["grid_cells"] ** 2,
+            "patch": 2 * bins.TASK["sample_radius_px"] + 1,
+            "dark": bins.TASK["dark_max"],
+            "bright": bins.TASK["bright_min"],
+        },
+    }
+
+
 def save(path, fovy, rows, pictures):
     """One item per line, so that two results can be compared line by line."""
     tasks = []
@@ -423,26 +450,13 @@ def save(path, fovy, rows, pictures):
         height = height and round(height, 3)
         about = {"needed": task.needed, "target": task.target, "height_mm": height}
         tasks.append({"name": task.name, **about, "empty": task.empty})
-    # What the words of the workbook need. The settings may change later.
-    limits = {
-        "error_px": MAX_PX,
-        "height_mm": 1000 * views.SETUP["height_tolerance_m"],
-    }
-    parts = [f'"tag": "{TAG}"', f'"fovy_deg": {json.dumps(fovy)}']
-    parts.append(f'"places": {json.dumps(on_the_table())}')
-    parts.append(f'"limits": {json.dumps(limits)}')
+    parts = [
+        f'"{name}": {json.dumps(value)}' for name, value in conditions(fovy).items()
+    ]
     for name, items in (("tasks", tasks), ("rows", rows), ("pictures", pictures)):
         lines = ",\n".join(json.dumps(item, allow_nan=False) for item in items)
         parts.append(f'"{name}": [\n{lines}\n]')
-    text = "{\n" + ",\n".join(parts) + "\n}\n"
-    # Whatever is there stays, also when it came while the pictures were drawn.
-    stream = path.open("x", encoding="utf-8", newline="\n")
-    try:
-        with stream:
-            stream.write(text)
-    except BaseException:  # the disk is full, for example
-        path.unlink()
-        raise
+    new_file.save(path, ("{\n" + ",\n".join(parts) + "\n}\n").encode())
 
 
 def main():
@@ -463,9 +477,8 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs has to be 1 or more")
     # Here, or it would be noticed after many minutes.
-    if args.out.suffix.lower() != ".json" or os.path.lexists(args.out):
+    if args.out.suffix.lower() != ".json" or new_file.is_taken(args.out):
         parser.error("The result needs a new file that ends in .json")
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     jobs = [(number, tuple(args.fovy)) for number in range(len(TASKS))]
     rows, pictures = [], []
     # A new interpreter for each process: a graphics context does not survive a fork.

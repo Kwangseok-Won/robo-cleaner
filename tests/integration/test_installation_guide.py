@@ -121,8 +121,8 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
     assert len(drawings.findall(sheets)) == 3
     printed = " ".join(Words(drawings.sub("", sheets)).words)
     text = GUIDE[GUIDE.index("\n## ") :]
-    text = re.sub(r"!\[[^]]*\]\([^)]+\)", "", text)  # pictures and drawings
-    text = re.sub(r"\[([^] ][^]]*)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"!\[[^]]*\]\(\S+\)", "", text)  # pictures and drawings
+    text = re.sub(r"\[([^] ][^]]*)\]\([^)\s]+\)", r"\1", text)
     text = re.sub(r"^\|[-:| ]+\|$", "", text, flags=re.MULTILINE)
     text = re.sub(r"^(#+|>|- \[ \]|-|\d+\.) ", "", text, flags=re.MULTILINE)
     # The signs in code stay. They are no Markdown.
@@ -133,6 +133,7 @@ def test_the_printed_guide_has_every_word_of_the_text(printer):
         printed = printed.replace(f"{number} {head}", head, 1)
         assert f"<i>{number}</i>{head}</h2>" in sheets
     assert "".join(printed.split()) == "".join(text.split())
+    assert "<a" not in sheets  # paper cannot follow it
     version = re.search(r"· (v\d+\.\d+) ·", GUIDE)[1]
     assert title == f"카메라 센서 설치 가이드 {version}"
 
@@ -198,6 +199,13 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
 
 
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}</svg>'
+HEAD = "# Title\n\n· v0.1 ·\n\n## Part\n\n"
+
+
+def body(printer, text):
+    """What stands below the heading of a page."""
+    _, sheets = printer.pages(HEAD + text)
+    return sheets.partition("</h2>")[2].partition("</main>")[0]
 
 
 @pytest.mark.parametrize(
@@ -217,13 +225,29 @@ def test_a_drawing_is_whole_and_brings_nothing_but_shapes(
     side = own_guide.with_name("side.svg")
     side.write_text(data, encoding="utf-8")
     with pytest.raises(ValueError, match=fault) as told:
-        printer.block("![side](side.svg)")
+        body(printer, "![side](side.svg)")
     assert "side.svg" in str(told.value)
+
+
+def test_a_drawing_stands_alone(printer, own_guide):
+    """Otherwise there is no place of its own for it, and nobody would see it."""
+    own_guide.with_name("side.svg").write_text(SVG.format("<g/>"), encoding="utf-8")
+    drawing = "![side](side.svg)"
+    figure = '<figure title="side.svg"><div data-svg="&lt;svg '
+    for text in (drawing, f"- {drawing}", f"> {drawing}", f"1. a\n\n   {drawing}"):
+        assert body(printer, text).count(figure) == 1, text
+    for text in (
+        f"a {drawing}",
+        f"{drawing} {drawing}",
+        f"| a |\n| - |\n| {drawing} |",
+    ):
+        with pytest.raises(ValueError, match=r"has to stand alone: side\.svg"):
+            body(printer, text)
 
 
 def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
     """Git may give a drawing other ones on Windows, and the same is printed."""
-    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    text = f"{HEAD}![side](side.svg)\n"
     side, marks = own_guide.with_name("side.svg"), set()
     for end in ("\n", "\r\n"):
         side.write_bytes(SVG.format(f'<path{end} d="M0 0H9"/>').encode())
@@ -234,6 +258,7 @@ def test_the_ends_of_the_lines_change_nothing(printer, own_guide):
 def printed(guide, *options, act="printer.main()"):
     """Print another guide with the real browser, in a process of its own: only one part
     of a process may use Playwright at a time, and other tests do."""
+    guide.with_name("a.pdf").unlink(missing_ok=True)
     code = "import os, sys, pathlib, print_installation as printer\n"
     code += f"printer.GUIDE = pathlib.Path(sys.argv.pop(1))\n{act}"
     done = subprocess.run(
@@ -271,7 +296,7 @@ def printed(guide, *options, act="printer.main()"):
 )
 def test_a_drawing_that_shows_nothing_is_not_printed(own_guide, inside, seen):
     """The page would have an empty place, and the PDF as many sheets as before."""
-    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n![side](side.svg)\n"
+    text = f"{HEAD}![side](side.svg)\n"
     own_guide.write_text(text, encoding="utf-8")
     side = own_guide.with_name("side.svg")
     side.write_text(SVG.format(inside), encoding="utf-8")
@@ -299,7 +324,7 @@ printer.main()
 def looked(guide, *drawings):
     """Pictures of the heading, the drawings and the list of a page, at the moment when
     it would be printed."""
-    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n"
+    text = HEAD
     for number, drawing in enumerate(drawings):
         guide.with_name(f"{number}.svg").write_text(drawing, encoding="utf-8")
         text += f"![side]({number}.svg)\n\n"
@@ -425,7 +450,7 @@ def test_every_sign_is_tried_in_the_font_of_its_own_place(own_guide):
         '<title>마</title><text y="9" font-family="Arial" font-weight="700">라</text>'
     )
     own_guide.with_name("side.svg").write_text(SVG.format(drawing), encoding="utf-8")
-    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n가 **나** `다`\n\n![side](side.svg)\n"
+    text = f"{HEAD}가 **나** `다`\n\n![side](side.svg)\n"
     own_guide.write_text(text, encoding="utf-8")
     done = printed(own_guide, act=TRIED)
     assert done.returncode == 0, done.stderr
@@ -450,10 +475,9 @@ def test_the_added_style_finds_its_fonts(printer, own_guide):
     assert f'<base href="{file.as_uri()}">' in page
 
 
-@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width", "disk"])
+@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width"])
 def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
-    """With a browser that is only played. Another file of that name stays as it is, and
-    so does the guide that was printed before, if this one does not get ready."""
+    """With a browser that is only played. If a guide does not get ready, nothing is."""
     opened = []
     absent = ["look.png"] if fault == "picture" else []
     mark = printed_as(printer, own_guide.read_text("utf-8"))
@@ -488,72 +512,46 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
         yield SimpleNamespace(chromium=SimpleNamespace(launch=launch))
 
     monkeypatch.setattr("playwright.sync_api.sync_playwright", played)
-    folder = own_guide.parent / "out"
-    folder.mkdir()
-    out, other = folder / "guide.pdf", folder / "guide.html"
-    old = printer.signed(empty.replace(b"0", b"9"), "0" * 64)
-    out.write_bytes(old)
-    other.write_text("mine", encoding="utf-8")
+    out = own_guide.parent / "out/guide.pdf"
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
-
-    look = Path.open
-
-    def fill(path, mode="r", *more, **rest):
-        stream = look(path, mode, *more, **rest)
-        if "x" in mode:
-            stream.write(b"%PDF")  # and then there is no more room
-            stream.close()
-        return stream
-
-    if fault == "disk":
-        monkeypatch.setattr(Path, "open", fill)
     if fault:
-        faults = r"look\.png|7|no browser|closed file"
-        with pytest.raises((SystemExit, RuntimeError, ValueError), match=faults):
+        faults = r"look\.png|7|no browser"
+        with pytest.raises((SystemExit, RuntimeError), match=faults):
             printer.main()
-        assert out.read_bytes() == old
+        assert not out.parent.exists()
     else:
         printer.main()
         first, line, *rest = out.read_text("utf-8").splitlines(keepends=True)
         assert "".join((first, *rest)).encode() == empty
         whole = hashlib.sha256(empty).hexdigest()
         assert line == f"% Printed from {mark} as {whole}\n"
-    assert other.read_text("utf-8") == "mine"
-    assert sorted(folder.iterdir()) == [other, out]
+        assert list(out.parent.iterdir()) == [out]
     assert not any(path.exists() for path in opened)
 
 
-OLDER = b"%PDF\nstartxref\n9\n%%EOF\n"
-
-
-@pytest.mark.parametrize("name", ["guide.md", "markers.pdf", "notes.pdf"])
-def test_only_an_older_guide_is_replaced(printer, own_guide, monkeypatch, name):
-    """Neither the text that it is made from nor any other PDF. Its last page is a list
-    to fill in, and a reader of PDFs writes the notes behind what is there."""
+@pytest.mark.parametrize("name", ["guide.md", "notes.pdf"])
+def test_no_file_is_replaced(printer, own_guide, monkeypatch, capsys, name):
+    """Neither the text nor an older guide: its last page is a list to fill in."""
     path = own_guide.with_name(name)
-    notes = (
-        printer.signed(OLDER, "0" * 64) + b"5 0 obj\n(L01 ok)\nstartxref\n30\n%%EOF\n"
-    )
-    if name != own_guide.name:
-        path.write_bytes(notes if name == "notes.pdf" else b"%PDF\nsomething else")
+    path.write_bytes(own_guide.read_bytes())
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(path)])
-    before = path.read_bytes()
     with pytest.raises(SystemExit) as stop:
         printer.main()
-    assert stop.value.code == 2 and path.read_bytes() == before
+    assert stop.value.code == 2 and path.read_bytes() == own_guide.read_bytes()
+    words = "Delete it first, or give a new name" if name == "notes.pdf" else "in .pdf"
+    assert words in capsys.readouterr().err
 
 
-def test_what_somebody_writes_while_the_guide_is_printed_stays(printer, tmp_path):
-    """On the older guide, or in its place."""
-    out, own = tmp_path / "new/guide.pdf", printer.signed(OLDER, "0" * 64)
-    printer.save(own, out)
-    assert printer.untouched(out)
-    printer.save(own.replace(b"9", b"8"), out)
-    out.write_bytes(own + b"notes")
-    with pytest.raises(FileExistsError, match="It stays"):
-        printer.save(own, out)
-    assert out.read_bytes() == own + b"notes"
-    assert list(out.parent.iterdir()) == [out]
+def test_a_guide_that_cannot_be_printed_is_told(
+    printer, own_guide, monkeypatch, capsys
+):
+    own_guide.with_name("look.png").unlink()
+    out = own_guide.with_name("a.pdf")
+    monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
+    with pytest.raises(SystemExit) as stop:
+        printer.main()
+    told = capsys.readouterr().err
+    assert stop.value.code == 1 and "look.png" in told and told.count("\n") == 1
 
 
 def test_the_head_of_the_guide_has_nothing_that_is_not_printed(printer, own_guide):
@@ -563,119 +561,65 @@ def test_the_head_of_the_guide_has_nothing_that_is_not_printed(printer, own_guid
     for warning in ("Mind the battery.", "[a](b.md) · mind the battery"):
         with pytest.raises(ValueError, match=r"not printed.*the battery"):
             printer.pages(text.replace("\n\n##", f"\n\n{warning}\n\n##"))
+    for lost in ("## Part", "v0.1"):
+        with pytest.raises(ValueError, match=r"no heading|no version|not printed"):
+            printer.pages(text.replace(lost, "Part"))
+    # This is a heading of the 2nd level as well, so it gets a page.
+    _, sheets = printer.pages(text.replace("\n\n##", "\n\nMind it\n---\na\n\n##"))
+    assert "<h2><i>01</i>Mind it</h2><p>a</p>" in sheets and "<i>02</i>Part" in sheets
 
 
 def test_a_picture_may_have_any_name(printer, own_guide):
-    """Some signs in it have a meaning in HTML."""
-    look = own_guide.with_name("look.png")
-    look.rename(look.with_name('s7&"front".png'))
-    page = printer.block('![a & "b"](s7&"front".png)')
-    assert page.endswith(
-        ' alt="a &amp; &quot;b&quot;" title="s7&amp;&quot;front&quot;.png"></p>'
-    )
+    """Some signs in it have a meaning in HTML or in an address."""
+    own_guide.with_name("look.png").rename(own_guide.with_name("s7&'앞 1'.png"))
+    page = body(printer, "![a & \"b\"](<s7&'앞 1'.png>)")
+    assert page.startswith('<p><img src="data:image/png;base64,')
+    ends = 'alt="a &amp; &quot;b&quot;" title="s7&amp;\'앞 1\'.png" /></p>\n'
+    assert page.endswith(ends)
 
 
 @pytest.mark.parametrize(
-    ("text", "fault"),
+    ("text", "seen"),
     [
-        ("| a | b |\n| --- | --- |\n| 1 |", "another number of cells"),
-        ("| a | b |\n| 1 | 2 |", "No table"),
-        ("- a\n1. b", "Unknown list"),
-        ("> a\nb", "goes on without its mark"),
-        ("a\n- b", "No empty line before: - b"),
-        ("a\n| b |", "No empty line before"),
-        ("a\n### b", "No empty line before"),
-        ("### a\nb\n1. c", "No empty line before"),
-        # GitHub would show all of these in another way than the PDF.
-        ("> - a", "A note has more than words"),
-        ("- a\n  - b", "such a line:   - b"),
-        ("#### a", "such a line"),
-        ("a\n---", "such a line: ---"),
-        ("a\n===", "such a line"),
-        ("- - -", "such a line"),
-        ("* a", "such a line"),
-        ("+ a", "such a line"),
-        ("1) a", "such a line"),
-        ("```\na\n```", "such a line"),
-        ("a *b* c", r"what \* means"),
-        ("**a", r"what \* means"),
-        ("a _b_ c", "what _ means"),
-        ("~~a~~", "what ~ means"),
-        ("~a~", "what ~ means"),  # struck out as well, and so are two ranges
-        ("a 1~4, b 5~8", "what ~ means"),
-        ("a | b\n--- | ---\n1 | 2", "such a line: --- |"),  # a table
-        ("a\n:-: | -", "such a line: :-:"),
-        ("a\n--", "such a line: --"),  # a heading
-        ("a\n-", "such a line: -"),
-        ("### a ###", "such a line: ### a ###"),
-        (">a", "such a line: >a"),
-        ("- > a", "An item has more than words: > a"),
-        ("1. - a", "An item has more than words: - a"),
-        ("- >a", "An item has more than words: >a"),
-        ("a  \nb", "such a line: a  "),  # a new line begins there
-        ("[a](b(c(d)))", r"what \[ means"),
-        ("a\\* b", r"what \\ means"),
-        ("- [x] a", r"what \[ means"),
-        ("[a][b]", r"what \[ means"),
-        ("a<br>b", "what < means"),
-        ("a <!-- b -->", "what < means"),
-        ("a&nbsp;b", "what &nbsp; means"),
-        ("`a", "what ` means"),
-    ],
-)
-def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
-    with pytest.raises(ValueError, match=fault):
-        printer.block(text)
-
-
-def test_the_numbers_go_on_after_an_empty_line(printer):
-    """As on GitHub. Three lists would all begin with 1."""
-    text = "# T\n\n· v0.1 ·\n\n## P\n\n1. a\n\n1. b\n\n\n2. c\n\nd\n\n4. e\n"
-    _, sheets = printer.pages(text)
-    lists = (
-        "<ol><li>a</li><li>b</li><li>c</li></ol>\n<p>d</p>\n<ol start=4><li>e</li></ol>"
-    )
-    assert lists in sheets
-
-
-@pytest.mark.parametrize(
-    ("text", "page"),
-    [
-        ("[a](b.md)와 **c** `d`", "<p>a와 <b>c</b> <code>d</code></p>"),
-        ("`x**2 + y**2` **c**", "<p><code>x**2 + y**2</code> <b>c</b></p>"),
-        ("`[a](b)` `![c](d)`", "<p><code>[a](b)</code> <code>![c](d)</code></p>"),
-        ("**`a`** [`b`](c)", "<p><b><code>a</code></b> <code>b</code></p>"),
-        ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
-        ("[a](b(c)(d))e(f)", "<p>ae(f)</p>"),  # an address may have brackets
-        ("a_b `<c>` `&d;`", "<p>a_b <code>&lt;c&gt;</code> <code>&amp;d;</code></p>"),
-        ("one\ntwo", "<p>one two</p>"),
-        ("### one", "<h3>one</h3>"),
-        ("### one\ntwo\nthree", "<h3>one</h3><p>two three</p>"),
-        ("### one\n- two", "<h3>one</h3><ul><li>two</li></ul>"),
-        ("> a\n> b", "<blockquote>a b</blockquote>"),
-        ("1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"),
-        ("3. a\n4. b", "<ol start=3><li>a</li><li>b</li></ol>"),
-        ("- a\n- b", "<ul><li>a</li><li>b</li></ul>"),
-        ("- [ ] a", "<ul class=boxes><li><i></i>a</li></ul>"),
+        ("[a](b.md)와 **c** `d`", "a와 c d"),
+        ("[a](b(c)(d))e(f)", "ae(f)"),  # an address may have brackets
         (
-            "| a | b |\n| --- | --- |\n| 1 | |\n| 2 | |",
-            (
-                '<table class=""><thead><tr><th>a</th><th class="write">b</th></tr>'
-                '</thead><tr><td>1</td><td class="write"></td></tr>'
-                '<tr><td>2</td><td class="write"></td></tr></table>'
-            ),
-        ),
-        *(
-            (
-                f"| a | b |\n| --- | --- |\n{row}",
-                (
-                    '<table class="blank"><thead><tr><th>a</th><th>b</th></tr></thead>'
-                    "<tr><td></td><td></td></tr></table>"
-                ),
-            )
-            for row in ("| | |", "|||")
-        ),
+            "[주의](팔 전원을 먼저 끄세요)",
+            "[주의](팔 전원을 먼저 끄세요)",
+        ),  # no address
+        ("[a][b]\n\n[b]: c.md", "a"),
+        ("[a][b]", "[a][b]"),
+        ("`x**2 + y**2` `[a](b)` `<c>` `&d;`", "x**2 + y**2 [a](b) <c> &d;"),
+        ("1 < 2 & 3, a_b \\* 4~6, 7~9", "1 < 2 & 3, a_b * 4~6, 7~9"),
+        ("a *b* _c_ ~~d~~ &amp;", "a b c d &"),
+        ("one\ntwo  \nthree", "one two three"),
+        ("### one\ntwo\n- three\n  - four\n\n* five", "one two three four five"),
+        ("> a\nb\n> - c\n> > d", "a b c d"),
+        ("> ## a\n\nb", "a b"),  # this heading begins no page
+        ("| a | b |\n| --- | ---: |\n| 1 | |\n| 2 |", "a b 1 2"),
+        ("a | b\n--- | ---\n1 | 2", "a b 1 2"),
+        ("```\n**a**\n```\n\n    b", "**a** b"),
+        ("a\n---\n#### b ####\n***\nc\n===", "02 a b c"),
+        ("- [ ] a\n- [x] b\n\n[ ] c", "a [x] b [ ] c"),
+        ("1. a\n\n1. b\n\n\n2. c\n\nd\n\n4. e", "a b c d e"),
     ],
 )
-def test_every_kind_of_text_gets_its_own_form(printer, text, page):
-    assert printer.block(text) == page
+def test_the_paper_has_the_words_that_github_shows(printer, text, seen):
+    """And no sign of the Markdown around them."""
+    page = f"<main>{printer.pages(HEAD + text)[1].partition('</h2>')[2]}"
+    assert " ".join(Words(page).words) == seen
+
+
+def test_a_list_keeps_its_numbers_and_its_boxes(printer):
+    page = body(printer, "- [ ] a\n- b\n\nc\n\n4. **[ ] d**\n5. e")
+    assert page == (
+        "<ul>\n<li><i></i>a</li>\n<li>b</li>\n</ul>\n<p>c</p>\n"
+        '<ol start="4">\n<li><strong>[ ] d</strong></li>\n<li>e</li>\n</ol>\n'
+    )
+
+
+@pytest.mark.parametrize("text", ["a<br>b", "a <!-- b -->", "<p>\na\n</p>", "- <b>a"])
+def test_html_in_the_text_is_an_error(printer, text):
+    """GitHub shows some of it, and hides a comment for example."""
+    with pytest.raises(ValueError, match="GitHub may hide this: <"):
+        body(printer, text)
