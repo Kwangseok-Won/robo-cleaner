@@ -164,15 +164,20 @@ class Robot:
         with self.minute():
             printed = self.program.stdout.read()
             code = self.program.wait()
-        if code < 0 or printed.count("\n") != 1:
+        # Python ends with 1 after an error, as the robot does when it stops.
+        broken = code < 0 or "Traceback" in self.complaints()
+        if broken or printed.count("\n") != 1:
             self.fails(printed)
         return code, json.loads(printed)
 
+    def complaints(self):
+        self.errors.seek(0)
+        return self.errors.read()
+
     def fails(self, printed):
         code = self.program.wait()
-        self.errors.seek(0)
         why = f"The robot ended with {code} and printed {printed!r}."
-        pytest.fail(f"{why}\n{self.errors.read()}")
+        pytest.fail(f"{why}\n{self.complaints()}")
 
 
 @contextmanager
@@ -230,6 +235,13 @@ def raised(program, reason):
     ]
 
 
+def as_shared(route):
+    """The answer of the server, as if the commit were on GitHub."""
+    answer = route.fetch()
+    body = answer.text().replace('"shared":false', '"shared":true')
+    route.fulfill(response=answer, body=body)
+
+
 def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     page.set_viewport_size({"width": 1280, "height": 1000})  # room for all lines
     page.goto(f"{address}log.html#now")
@@ -285,6 +297,7 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
         "stopped",
         "No empty bin",
     )
+    assert stop["bin_id"] is None and result["bin_id"] is None
     told = f"에피소드 2개, 사건 {len(events)}건. 성공 1, 집기 전에 멈춤 1."
     expect(page.get_by_text(told, exact=True)).to_be_visible()
     # Below everything that was there before.
@@ -293,9 +306,15 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
         "0.000초 수납장 선택 멈춤 No empty bin",
     ]
     expect(rows).to_have_text([title, *map(sentence, first), *last])
-    # The page tells where the program decides that. Without a push it is no link.
+    # The page tells where the program decides that. Only code that others have gets a
+    # link. This computer may not have shared its commit, so the page hears that it has.
+    page.route("**/*virtual:reasons*", as_shared)
+    page.goto("about:blank")
     page.goto(f"{address}log.html#now/{quote(result['episode_id'], safe='')}")
     place = page.get_by_role("region", name="멈춘 곳")
     expect(place).to_contain_text("No empty bin")
     (decided,) = raised(ROOT / "scripts/bin_motion.py", "No empty bin")
-    expect(place.locator("span code")).to_have_text(f"scripts/bin_motion.py:{decided}")
+    code = place.locator("a:has(code)")
+    expect(code).to_have_text(f"scripts/bin_motion.py:{decided}")
+    line = rf"/blob/[0-9a-f]{{40}}/scripts/bin_motion\.py#L{decided}$"
+    expect(code).to_have_attribute("href", re.compile(line))
