@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.16 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.19 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -58,7 +58,7 @@ flowchart TD
 
 오른쪽의 **SVG 내려받기**를 누른 뒤 GitHub 파일 화면에서 **Download raw file**을 선택하면 원본 SVG를 저장할 수 있습니다.
 
-표·그래프·사진은 같은 에피소드를 보여 주는 React 화면의 구성 요소입니다. 조회 서버가 끊겨도 로봇은 제어와 기록을 계속할 수 있게 분리합니다. 원격 조작과 알림은 후속 과제입니다.
+표·그래프·사진은 같은 에피소드를 보여 주는 React 화면의 구성 요소입니다. 조회 서버가 끊겨도 로봇은 제어와 기록을 계속할 수 있게 분리합니다. 웹에서 제어하기는 [로드맵의 2-2단계](roadmap.md#2-2단계-웹에서-제어하기)에서 하고, 휴대폰 알림은 [나중으로 미뤘습니다](roadmap.md#2-3단계-휴대폰으로-알리기).
 
 ## 두 에피소드의 운반 비교하기
 
@@ -321,11 +321,11 @@ claude --mcp-config web/compare/mcp.json
 
 ### 화면 도구 다섯 가지를 검토한 결과
 
-12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 Scene](web_pages.md#소개-scene)을, D3와 CodeMirror로 [평가 화면](web_pages.md#평가-화면)을 따로 만들었습니다. 나머지는 아래 계기가 생기면 적힌 것부터 확인합니다.
+12월 29일에 공식 문서와 npm의 최신 버전으로 확인했습니다. 비교 화면은 Three.js와 MuJoCo WebAssembly로 그리고 있어 거기에 더할 것은 없었습니다. 같은 날 react-three-rapier로 [소개 Scene](web_pages.md#소개-scene)을, D3와 CodeMirror로 [평가 화면](web_pages.md#평가-화면)을, 12월 30일에는 xterm.js로 [실행 로그](web_pages.md#실행-로그)를 따로 만들었습니다. 남은 Babylon.js는 아래 계기가 생기면 적힌 것부터 확인합니다.
 
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
-| [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | 저장한 사건은 [표와 글](#두-에피소드의-운반-비교하기)로 봅니다. 셸이 들어 있지 않아 서버를 따로 만들어야 합니다. | 실행 로그를 웹에서 실시간으로 볼 때입니다. `disableStdin`으로 읽기만 하게 둡니다. 입력까지 받으면 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
+| [xterm.js](https://xtermjs.org/) 6.0 | 실행 중인 명령의 출력을 색까지 그대로 보여 주는 터미널 화면 | **[실행 로그](web_pages.md#실행-로그)에 넣었습니다.** `disableStdin`으로 읽기만 하고, 개발 서버가 새로 적힌 줄을 한 방향으로 보냅니다. 셸은 연결하지 않았습니다. | 명령의 입력까지 받을 때입니다. 그 PC에서 명령을 실행하게 하는 셈이므로 로그인과 `wss`, 허용할 명령부터 정합니다. |
 | [react-three-rapier](https://github.com/pmndrs/react-three-rapier) 2.2 | React Three Fiber로 만든 Scene에 물리를 더하기 | **[소개 Scene](web_pages.md#소개-scene)에 넣었습니다.** 방문자가 떨어뜨린 상자를 여기서 계산합니다. 같은 순간에서 떨어뜨린 상자도 [엔진에 따라 다른 곳에 멈추므로](#물리-엔진을-바꾸면-결과가-달라지는지) 비교 화면은 MuJoCo가 기록한 자세만 재생합니다. | 기록을 보여 주는 화면에는 쓰지 않습니다. 브라우저에서 다시 계산할 일이 생기면 이미 쓰는 MuJoCo WebAssembly의 `mj_step`부터 봅니다. |
 | [Babylon.js](https://www.babylonjs.com/) 9 | 3D 화면, 헤드셋(WebXR), Scene 검사 도구 | 같은 일을 하는 Three.js를 이미 씁니다. 3D 엔진은 하나만 둡니다. | 헤드셋으로 볼 때입니다. 기본 좌표계가 왼손이므로 `useRightHandedSystem`을 먼저 켜고, 비교 화면의 표본으로 손끝과 상자의 위치를 대조합니다. |
 | [CodeMirror](https://codemirror.net/) 6 | 브라우저에서 설정이나 기록을 읽고 고치는 편집기 | **[평가 화면](web_pages.md#평가-화면)에 넣었습니다.** 30회 평가마다 그때의 [설정 파일](../config/robo_cleaner.toml)을 읽기만 합니다. TOML 문법은 예전 방식의 묶음(`@codemirror/legacy-modes`)에 있습니다. 설정은 저장소의 파일로 고치고 PR로 검토합니다. | 화면에서 설정을 고치게 할 때입니다. 저장하기 전에 서버에서 판정 기준을 다시 검사합니다. |
@@ -340,15 +340,17 @@ claude --mcp-config web/compare/mcp.json
 | 도구 | 맡길 수 있는 일 | 지금의 판단 | 다시 볼 계기와 먼저 확인할 것 |
 | --- | --- | --- | --- |
 | [Observable Plot](https://observablehq.github.io/plot/getting-started) 0.6 | 표본을 몇 줄로 시간축 그래프에 그리기 | **[비교 화면](#두-에피소드의-운반-비교하기)에 넣었습니다.** React 없이 Plot과 D3 파일 두 개로 그려지고, 인터넷이 없어도 됩니다. | React로 관제 화면을 만들 때 [TanStack Charts](#웹-관제를-시작할-때)와 같은 기록으로 비교해 하나만 남깁니다. Plot의 설명 상자(`Plot.tip`)는 휴대폰에서 앞서 누른 시각이 남아 직접 그렸으므로, 이 점도 비교합니다. |
-| [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#2단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
+| [CVAT](https://docs.cvat.ai/) 2.87 | 사진에 상자, 점과 영역의 정답을 표시하기 | 시뮬레이션은 정답을 이미 알고, 마커는 번호를 스스로 알려 줍니다. | 실물 사진으로 [마커 없는 검출기](roadmap.md#4단계-육면체가-아닌-물건)를 평가하거나 학습할 때입니다. 집이나 작업실이 찍힌 사진은 밖에 올리지 않도록 Docker로 직접 띄웁니다. 브라우저는 Chrome만 지원합니다. |
 | [CloudCompare](https://www.cloudcompare.org/) 2.14 | 스캔한 Point Cloud와 CAD 모델의 차이를 재기 | 카메라 한 대로는 Point Cloud가 생기지 않습니다. 물건의 자리는 [마커로 구합니다](vision.md). | 출력한 집게나 수납장을 스캔해 [모델](../models/README.md)과 맞출 때입니다. 사진에서 Point Cloud를 만들지는 않으므로 그 일을 할 도구부터 정합니다. 문서에 거리의 단위가 없으므로 저장소의 STL(m)과 스캔의 단위를 먼저 맞춥니다. |
 | [perception_open3d](https://github.com/ros-perception/perception_open3d) 0.1 | ROS 2의 Point Cloud, 영상과 카메라 정보를 Open3D의 형식으로 바꾸고 되돌리기(C++) | 고정한 카메라 한 대에는 깊이가 없어서 바꿀 Point Cloud도 없습니다. | 깊이를 재는 센서를 로봇에 달 때입니다([5단계](roadmap.md#5단계-바퀴와-충전)). [ROS 색인](https://index.ros.org/r/perception_open3d/#lyrical)에는 Lyrical용이 있다고 나오지만 apt 저장소에는 Open3D 라이브러리(`ros-lyrical-open3d-vendor`, 설치하면 약 850MB)만 있습니다. 변환 패키지는 소스로 빌드해야 합니다. [Open3D의 Python 패키지](https://pypi.org/project/open3d/)는 3.14까지여서 이 저장소의 3.15에는 설치되지 않습니다. PCL로 충분하면 `ros-lyrical-pcl-ros`를 apt로 받습니다. |
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) 0.58 | VS Code의 편집기로 고치고 두 판을 나란히 비교하기 | **[설정 비교](web_pages.md#설정-비교)에 넣었습니다.** 30회 평가를 돌린 [설정 파일](../config/robo_cleaner.toml) 두 개를 나란히 놓고 읽기만 합니다. 휴대폰 브라우저를 지원하지 않아 PC에서만 엽니다. TOML 문법은 없어서 필요한 만큼 적었습니다. | JSON을 스키마로 검사하며 고칠 때입니다. 한 파일을 읽는 일은 휴대폰에서도 되는 [CodeMirror](#화면-도구-다섯-가지를-검토한-결과)가 맡습니다. 관제 화면은 좁은 화면에서도 봐야 하므로 Monaco Editor를 쓰지 않습니다. |
 | [MoveIt Visual Tools](https://github.com/moveit/moveit_visual_tools/tree/ros2) 4.2 | RViz에 글자와 계획한 경로를 띄우고, **Next** 단추를 누를 때까지 프로그램을 멈추기 | 필요한 표시는 [지금의 재생에 이미 있습니다](#moveit-안내와-지금의-재생-비교). 안내와 README는 C++만 다루고, MoveIt의 로봇 모델(URDF와 SRDF)과 계획 그룹이 있어야 합니다. 이 저장소의 SO-101은 MJCF이고 경로를 직접 계산합니다. | 실물 팔의 경로를 MoveIt 2로 계획할 때입니다. README에는 소스 빌드만 있지만 Lyrical의 apt 저장소에 `ros-lyrical-moveit-visual-tools`가 있습니다. **Next** 단추만 필요하면 MoveIt 없이 `ros-lyrical-rviz-visual-tools`로 됩니다. |
 | [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
+| [MSW](https://mswjs.io/guides/integrations/vitest) 3.0과 Vitest 5.1 | 브라우저가 보낸 요청을 가로채 꾸민 응답을 주기. SSE와 WebSocket도 됩니다 | 화면이 받는 것은 저장한 파일과 개발 서버가 보내는 사건뿐입니다. 파일은 Playwright의 `page.route()`로 바꾸고, 사건은 개발 서버를 실제로 띄워 [끊겼다 이어지는 것까지](web_pages.md#실행하는-동안-보기) 확인합니다. | 화면의 부품 하나만 Vitest로 검사하거나, 관제 서버의 사건이 늦고 뒤섞이는 순서를 꾸며야 할 때입니다. 안내한 방법은 Vitest Browser Mode 전용입니다. |
+| [Playwright Python](https://playwright.dev/python/docs/intro) 1.66 | pytest에서 브라우저를 열기 | **[실제 실행과 실행 로그의 대조](web_pages.md#실행-로그에서-확인한-것)에 씁니다.** 로봇을 돌리고 남은 사건을 읽는 일이 Python이라서 테스트 하나로 끝까지 볼 수 있습니다. 화면만 보는 테스트는 JavaScript로 계속 씁니다. | 화면과 로봇을 함께 돌려야 볼 수 있는 것이 더 생길 때입니다. 두 언어의 Playwright를 같은 버전으로 두어야 같은 브라우저를 씁니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools와 CesiumJS는 설치해 보지 않았습니다. perception_open3d와 MoveIt Visual Tools는 12월 30일에 확인했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS와 MSW는 설치해 보지 않았습니다. perception_open3d, MoveIt Visual Tools와 MSW는 12월 30일에 확인했습니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 

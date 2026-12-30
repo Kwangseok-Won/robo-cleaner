@@ -1,12 +1,12 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
 
 const ROOT = new URL("../../", import.meta.url);
-export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교" };
+export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교", "log.html": "실행 로그" };
 
 // The same icon, name and links above every page. A page says <!-- header --> where they go.
 export const header = {
@@ -67,16 +67,21 @@ function commits(root, tables) {
   return codes;
 }
 
-// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
-// A clone without the old commits only has the present one. What helps then depends on the history.
-export function readSettings(root, building, tables = tablesOf(root)) {
+// Git for the repository of this folder. What it cannot answer is undefined.
+function gitOf(root) {
   const ask = (...words) => {
     try {
       return execFileSync("git", words, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     } catch { /* no Git, no repository or no such commit */ }
   };
   // A copy without a history may lie in the repository of something else.
-  const git = ask("rev-parse", "--show-prefix")?.trim() === "" ? ask : () => undefined;
+  return ask("rev-parse", "--show-prefix")?.trim() === "" ? ask : () => undefined;
+}
+
+// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
+// A clone without the old commits only has the present one. What helps then depends on the history.
+export function readSettings(root, building, tables = tablesOf(root)) {
+  const git = gitOf(root);
   // The text in a commit. No other clone has it when there is a folder or a link in its place, or nothing.
   const show = (commit) => {
     const entry = git("ls-tree", commit, "--", FILE);
@@ -115,3 +120,83 @@ export const settings = {
     return `export default ${JSON.stringify(readSettings(ROOT, building))};`;
   },
 };
+
+const OURS = /(?:^|[/@.])github\.com(?::\d+)?[/:]kwangseok-won\/robo-cleaner(?:\.git)?\/?$/i;
+// Where the code writes a reason, so that a line of the log leads to a line of code. The programs that
+// write logs/events.jsonl, and the ways in which they give a reason.
+const REASONS = "virtual:reasons";
+const WRITERS = [...["bin_motion", "multi_bin", "bin_guard", "bin_record", "pick_place", "pick_poc"].map((name) => `scripts/${name}.py`), "docker/judge_episode.py"];
+const GIVEN = /(?:raise \w+\(|\breason =(?!.*",)|"(?:indeterminate|error|failure)",)\s*f?"([^"]+)"/dg;
+// Others have a line as well when its file is unchanged since the commit, and the repository to which the links
+// lead has the commit. A fork may have others.
+// Pages for others must not have what is not committed, so they are made from the commit.
+export function readReasons(root, building) {
+  const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = { __proto__: null }; // a reason may be any word
+  const names = (git("remote") ?? "").split("\n").filter((name) => name && OURS.test(git("remote", "get-url", name)?.trim()));
+  const pushed = names.some((name) => commit && git("for-each-ref", "--count=1", "--contains", commit, `refs/remotes/${name}/`)?.trim());
+  for (const file of WRITERS) {
+    const shared = pushed && (building || git("diff", "--quiet", "HEAD", "--", file) !== undefined);
+    const text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8");
+    for (const { 1: words, indices } of text.matchAll(GIVEN)) (found[words] ??= []).push({ name: `${file}:${text.slice(0, indices[1][0]).split("\n").length}`, shared });
+  }
+  return { commit, found };
+}
+export const reasons = {
+  name: "reasons",
+  resolveId: (id) => (id === REASONS ? `\0${REASONS}` : undefined),
+  load(id) {
+    if (id !== `\0${REASONS}`) return;
+    for (const file of WRITERS) this.addWatchFile(fileURLToPath(new URL(file, ROOT))); // the numbers of the lines change
+    return `export default ${JSON.stringify(readReasons(ROOT, building))};`;
+  },
+};
+
+// What came to a file since the last call: its new lines, and whether it is another log than before.
+// All that it has read stays here, because another log may begin or end with the same words.
+function tail(file) {
+  let key, old, told;
+  return () => {
+    const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
+    if (what && !what.isFile()) throw new Error("파일이 아님"); // to read a pipe could stop the server
+    const now = [ino, size, mtimeMs, ctimeMs].join();
+    if (now === key) return { start: false, lines: [] };
+    const bytes = ino === undefined ? Buffer.alloc(0) : readFileSync(file);
+    const start = !old || !bytes.subarray(0, old.length).equals(old);
+    [key, old] = [now, bytes]; // not before it could be read
+    if (start) told = 0;
+    // A line that is still being written waits for its end.
+    const end = bytes.lastIndexOf("\n") + 1, lines = bytes.toString("utf8", told, end).split("\n").slice(0, -1);
+    told = end;
+    return { start, lines };
+  };
+}
+
+// While developing, the log page follows the log of a run. It goes one way: nothing that a page sends
+// is read. The built pages have no such address, so a log never leaves this computer.
+const TRIES = 5; // another program may hold the file for a moment, but not for a second
+export const follow = (file = new URL("logs/events.jsonl", ROOT)) => ({
+  name: "follow",
+  configureServer({ middlewares }) {
+    middlewares.use("/events", (request, response) => {
+      response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      const news = tail(file);
+      let failed = 0;
+      const send = () => {
+        let what;
+        try {
+          what = news();
+          const again = failed >= TRIES; // the page still says that the file cannot be read
+          failed = 0;
+          if (!again && !what.start && !what.lines.length) return;
+        } catch ({ code, message }) {
+          if (++failed !== TRIES) return;
+          what = { error: code ?? message };
+        }
+        response.write(`data: ${JSON.stringify(what)}\n\n`);
+      };
+      send();
+      const timer = setInterval(send, 200);
+      request.on("close", () => clearInterval(timer));
+    });
+  },
+});

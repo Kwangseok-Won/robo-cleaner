@@ -23,6 +23,17 @@ MuJoCo 시뮬레이션 [v1.0](docs/release.md). 실물 로봇에서는 실행하
 MuJoCo에서 자동 선택 52건을 모두 통과했고,
 모든 수납장에 이미 상자가 놓여있어서 남은 자리가 없는 12건은 집기 전에 멈췄습니다.
 
+## 어떤 방식으로 제어하나
+
+**v1.0에서 SO-101은 멈춰서 사진을 한 장 찍고, 경로를 한 번에 계산한 뒤, 관절마다 PD 위치 제어(PID에서 적분을 뺀 방식)로 따라갑니다.** 모델 예측 제어(MPC), 강화학습, VLM은 쓰지 않습니다. [쓰지 않는 까닭과 실물 팔에서 달라지는 것](docs/control.md)
+
+| 무엇을 정하나 | 지금 쓰는 방식 | 얼마나 자주 |
+| --- | --- | --- |
+| 어디로 옮길지 | 위에서 찍은 사진 한 장. 마커와 바닥 격자를 읽음 | 움직이기 전에 한 번 |
+| 어떤 경로로 갈지 | 손끝이 갈 자리마다 관절 각도를 구하는 역기구학 | 움직이기 전에 한 번 |
+| 관절을 몇 도로 둘지 | 단계마다 3차 곡선으로 이은 목표 각도 | 0.02초마다 |
+| 모터를 얼마나 세게 밀지 | PD 위치 서보 | 0.005초마다 |
+
 <a id="처음-한-번"></a>
 
 ## Getting Started
@@ -82,7 +93,7 @@ uv run --locked python src/run.py --seed 200 --condition layout
 - uv 0.11이 Python 3.15.0b4를 받아 uv를 먼저 올리도록 했습니다.
 - 그림을 그리지 못할 때 나오던 긴 오류를 한 줄로 줄이고 [대응 표](docs/runbook.md#실행이-안-될-때)에 넣었습니다.
 
-**read more** · [브라우저에서 눌러 보는 소개 Scene](docs/web_pages.md#소개-scene) · [배치마다 보는 30회 평가](docs/web_pages.md#평가-화면) · [8번 안착과 운반 실패 시간 그래프](docs/img/compare_chart.png) · [PC에서 두 설정 비교하기](docs/web_pages.md#설정-비교) · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
+**read more** · [브라우저에서 눌러 보는 소개 Scene](docs/web_pages.md#소개-scene) · [배치마다 보는 30회 평가](docs/web_pages.md#평가-화면) · [8번 안착과 운반 실패 시간 그래프](docs/img/compare_chart.png) · [PC에서 두 설정 비교하기](docs/web_pages.md#설정-비교) · [실행하는 동안 로그 보기](docs/web_pages.md#실행하는-동안-보기) · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
 
 ## 빈 수납장 고르기
 
@@ -411,7 +422,7 @@ uv run --locked ruff check .
 - 7일차에는 4일차의 XML과 배치를 유지하고 Scene 구성표에 구동과 촬영 조건을 추가했습니다.
 - 9일차 모듈과 일정은 개발 계획입니다.
 - [로드맵](docs/roadmap.md)은 교안이 요구하지 않는 문서입니다.
-  - 단계 번호는 [팀 차터](docs/charter.md#범위)의 묶음 번호와 같지만, 2번과 4번은 서로 바뀌어 있습니다.
+  - 단계 번호는 [팀 차터](docs/charter.md#범위)의 묶음 번호와 같습니다. 1단계 다음은 [웹 관제](docs/roadmap.md#2단계-웹-관제-모바일-원격제어와-알림)입니다.
 
 </details>
 
