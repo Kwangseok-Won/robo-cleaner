@@ -386,6 +386,52 @@ def test_refuse_unsafe_update(clones, case):
         assert (local / "note.md").read_bytes() == b"editing\n"
 
 
+def test_an_ended_rebase_does_not_stop_the_updates(clones):
+    local, upstream = clones
+    # Git leaves this behind when the last commit of a rebase had a conflict.
+    (local / ".git/REBASE_HEAD").write_bytes(git(local, "rev-parse", "HEAD") + b"\n")
+    assert b"v3 OK" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"),
+    [
+        (32, b"Another program has photo.png open."),
+        (5, b"No permission to replace photo.png."),
+    ],
+)
+def test_a_file_that_git_cannot_replace_is_told_before_anything_changes(
+    editable_files, monkeypatch, code, reason
+):
+    local, upstream = editable_files
+    for name in ("photo.png", "guide.md"):
+        (upstream / name).write_bytes(b"# From upstream\n")
+    git(upstream, "commit", "-qam", "Two files")
+    (local / ".gitignore").write_bytes(b"cache/\nmine/\n")
+    head, rename = git(local, "rev-parse", "HEAD"), Path.rename
+
+    def refuse(path, target):
+        if path.name != "photo.png":
+            return rename(path, target)
+        error = PermissionError()
+        error.winerror = code
+        raise error
+
+    with monkeypatch.context() as patch, (local / "photo.png").open("rb"):
+        patch.chdir(local)
+        if os.name != "nt" or code == 5:  # Windows itself refuses an open file
+            patch.setattr(Path, "rename", refuse)
+        module = runpy.run_path(HELPER)
+        module["run"](module["argparse"].Namespace(scheduled="git", install=False))
+    log = (local / ".git/robo-cleaner-sync.log").read_bytes()
+    assert b"v3 PAUSED" in log and reason in log
+    assert git(local, "rev-parse", "HEAD") == head
+    assert git(local, "status", "--porcelain") == b"M .gitignore"
+    assert b"v3 OK" in scheduled(local)
+    assert (local / ".gitignore").read_bytes() == b"cache/\nmine/\n"
+
+
 def test_reject_alternate_index(clones, monkeypatch):
     local, _ = clones
     alternate = local / ".git/other-index"
@@ -483,7 +529,7 @@ def test_refuse_rewritten_origin(clones):
     assert git(local, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.parametrize("version", ["v1", "v2", "v2.1"])
+@pytest.mark.parametrize("version", ["V1", "V2", "V21", "V22"])
 def test_explicit_upgrade_and_restore_preserve_private_workers(
     clones, monkeypatch, version
 ):
@@ -494,15 +540,16 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(
     change = module["replace_worker"]
     worker, backup = module["WORKER"], module["BACKUP"]
     old = b"# old installer\n"
-    previous = Path(".git/robo-cleaner-scheduled.v1.bak")
-    previous.write_bytes(b"unrelated older backup")
+    older = [
+        Path(f".git/robo-cleaner-scheduled.{name}.bak")
+        for name in ("v1", "before-v2.1", "before-v2.2")
+    ]
+    for previous in older:
+        previous.write_bytes(b"unrelated older backup")
     digest = hashlib.sha256(old).hexdigest()
-    if version == "v1":
-        monkeypatch.setitem(change.__globals__, "V1", digest)
-    elif version == "v2":
-        monkeypatch.setitem(change.__globals__, "V2", {digest})
-    else:
-        monkeypatch.setitem(change.__globals__, "V21", {digest})
+    monkeypatch.setitem(
+        change.__globals__, version, digest if version == "V1" else {digest}
+    )
     worker.write_bytes(old)
     change(False)
     change(False)
@@ -518,7 +565,8 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(
     with pytest.raises(module["PauseError"]):
         change(False)
     assert worker.read_bytes() == b"separate installation"
-    assert previous.read_bytes() == b"unrelated older backup"
+    for previous in older:
+        assert previous.read_bytes() == b"unrelated older backup"
 
 
 def test_verify_scheduled_copy_has_the_right_clone(clones, monkeypatch):
@@ -784,14 +832,6 @@ def test_large_rule_and_document_conflicts_are_bounded(helper, tmp_path):
         helper["combine"](
             "report.md", b"x\n", b"local\n", b"other\n" * 200_000, tmp_path
         )
-
-
-def test_an_ended_rebase_does_not_stop_the_updates(clones):
-    local, upstream = clones
-    # Git leaves this behind when the last commit of a rebase had a conflict.
-    (local / ".git/REBASE_HEAD").write_bytes(git(local, "rev-parse", "HEAD") + b"\n")
-    assert b"v3 OK" in scheduled(local)
-    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
 
 
 def test_the_log_keeps_what_happened_before(clones):
