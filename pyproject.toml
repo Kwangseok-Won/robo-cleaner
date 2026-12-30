@@ -10,6 +10,8 @@ dependencies = [
   "mujoco==4.1.0",
   "numpy==2.5.5",
   "opencv-python-headless==5.1.0.95",
+  "playwright>=1.66.1",
+  "pytest-playwright>=0.10.0",
 ]
 
 [project.scripts]
