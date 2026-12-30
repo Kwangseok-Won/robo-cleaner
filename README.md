@@ -52,7 +52,7 @@ uv run --locked python src/run.py --seed 200 --condition layout
 - uv 0.11이 Python 3.15.0b4를 받아 uv를 먼저 올리도록 했습니다.
 - 그림을 그리지 못할 때 나오던 긴 오류를 한 줄로 줄이고 [대응 표](docs/runbook.md#실행이-안-될-때)에 넣었습니다.
 
-**더 읽을 것** · [브라우저에서 눌러 보는 소개 Scene](docs/web_pages.md#소개-scene) · [배치마다 보는 30회 평가](docs/web_pages.md#평가-화면) · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
+**더 읽을 것** · [브라우저에서 눌러 보는 소개 Scene](docs/web_pages.md#소개-scene) · [배치마다 보는 30회 평가](docs/web_pages.md#평가-화면) · [PC에서 두 설정 비교하기](docs/web_pages.md#설정-비교) · [매일 돌리는 순서와 문제 대응](docs/runbook.md) · [알려진 문제](docs/release.md#알려진-문제) · [읽는 순서](docs/structure.md#처음-볼-때-읽는-순서)
 
 ## 빈 수납장 고르기
 
