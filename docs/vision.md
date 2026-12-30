@@ -1,6 +1,6 @@
 # 카메라로 위치 구하기 · 고정 카메라 한 대로 어디까지 되나
 
-04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 D03 위치 오차
+04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 D03 위치 오차
 
 [센서 설계](sensors.md) · [기구 설계](mechanism.md) · [시스템 구조 D06](architecture.md) · [테스트 목록 D04](tests.md) · [로드맵](roadmap.md)
 
