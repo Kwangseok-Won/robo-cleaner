@@ -97,7 +97,7 @@ def details(sheets):
     table = sheets["조합 상세"]
     numbers = [int(key[1:]) for key in table if re.fullmatch(r"A\d+", key)]
     return [
-        [table.get(f"{column}{number}") for column in "ACDEFG"]
+        [table.get(f"{column}{number}") for column in "ACDEFGL"]
         for number in sorted(numbers)
         if number > 4  # below the heads
     ]
@@ -185,27 +185,69 @@ def test_the_three_sheets_say_the_same(sheets, workbook):
 
 @render
 @pytest.mark.parametrize(
-    ("task", "name"),
-    [("bin_1", "수납장 1개 · 기본 집기"), ("bridge_90", "쌍둥이 탑 · 다리 90°")],
+    ("task", "name", "lights"),
+    [
+        ("bin_1", "수납장 1개 · 기본 집기", (1,)),
+        ("bridge_90", "쌍둥이 탑 · 다리 90°", (1,)),
+        # Here the light, the floors and all three angles of view matter, and a bin is
+        # selected. From 200 % on that needs the second search for small markers (D-02).
+        ("bins_3_tower", "수납장 3개 · 탑에서 집기", (0.25, 2)),
+    ],
 )
-def test_the_program_still_sees_what_the_workbook_says(sheets, matrix, task, name):
-    """One light, but every arrangement. Another graphics driver may move an edge, so
-    only the diagnosis and the missing numbers have to be the same."""
+def test_the_program_still_sees_what_the_workbook_says(
+    sheets, matrix, workbook, task, name, lights
+):
+    """Every arrangement. Another graphics driver may move an edge, so only the
+    diagnosis, the missing numbers and the selection have to be the same."""
     number = [one.name for one in matrix.TASKS].index(task)
     fovy = tuple(matrix.views.SETUP[view]["fovy_deg"] for view in matrix.views.VIEWS)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(matrix, "LEVELS", (1,))
+        patch.setattr(matrix, "LEVELS", lights)
         rows, _ = matrix.study((number, fovy))
     told = {
-        row[1]: (row[3], str(row[5] or ""))
+        (row[1], row[2]): (row[3], str(row[5] or ""), row[-1])
         for row in details(sheets)
-        if row[0] == name and row[2] == 1
+        if row[0] == name and row[2] in lights
     }
     seen = {
-        row["places"]: (WORDS[row["diagnosis"]], " ".join(map(str, row["missing"])))
+        (row["places"], row["light"]): (
+            WORDS[row["diagnosis"]],
+            " ".join(map(str, row["missing"])),
+            workbook.selection(row["selected"], LIMITS) if "selected" in row else None,
+        )
         for row in rows
     }
-    assert seen == told
+    assert seen == told and len(told) == 26 * len(lights)
+    assert task != "bins_3_tower" or len({one[-1] for one in told.values()}) > 2
+
+
+def test_the_field_sheet_has_the_recommended_arrangements(sheets):
+    """From row 77 on every task is there once more, to be photographed as advised."""
+    advice, field = sheets["과제별 배치"], sheets["현장 기록"]
+    told = {advice[f"A{n}"]: advice[f"B{n}"] for n in range(5, 23)}
+    rows = {field[f"A{n}"]: field[f"B{n}"] for n in range(77, 90)}
+    assert len(told) == 18 and len(rows) == 13
+    assert rows == {name: told[name] for name in rows}
+
+
+def test_the_height_has_to_be_near_enough(matrix):
+    """Two views of a box that is a little too high or too low."""
+    task = SimpleNamespace(target=5, tiers=1, needed=(5,))
+    tall = matrix.views.PAPER_TOP + matrix.pick.TASK["box_size_m"][2]
+    limit = matrix.views.SETUP["height_tolerance_m"]
+    square = [(0.1, 0.1), (0.13, 0.1), (0.13, 0.13), (0.1, 0.13)]
+    for off in (0, 0.9, -0.9, 1.1, -1.1):
+        points = np.array([[x, y, tall + off * limit, 1] for x, y in square])
+        looks = []
+        for shift in ((0, 0, 1), (30, 0, 1)):
+            lens = np.column_stack((np.diag((100.0, 100, 1)), shift))
+            seen = points @ lens.T
+            found = {5: seen[:, :2] / seen[:, 2:]}
+            looks.append(matrix.Look(found, lens, 0.5, {}))
+        row = matrix.judge(task, "TD", looks)
+        assert row["heights_mm"] == {"D1": pytest.approx(40 + 1000 * off * limit)}
+        assert row["trouble"] == {"D1": [] if abs(off) < 1 else ["height"]}
+        assert row["diagnosis"] == ("ok" if abs(off) < 1 else "height")
 
 
 @render
@@ -334,6 +376,8 @@ def test_a_pose_that_failed_is_not_told_as_missing_markers(matrix, workbook):
 
 
 ONE, OTHER = "bridge_0", "bridge_90"  # two tasks that need the same markers
+PLACES = {"T": [500, 220, 650, 90], "F": [500, 750, 530, 45]}
+PLACES |= {"D": [500, 750, 620, 49.5], "R": [1000, 220, 880, 60.4]}
 
 
 def small_book(workbook, names=(ONE,), heads=("5%", "100%")):
@@ -342,11 +386,14 @@ def small_book(workbook, names=(ONE,), heads=("5%", "100%")):
     def cell(value):
         return SimpleNamespace(value=value)
 
-    places = [(cell(letter), cell(f"place {letter}")) for letter in "TFDR"]
+    places = [
+        [*map(cell, (code, f"place {code}", u, v, h, h + 720, f"{down:g}°"))]
+        for code, (u, v, h, down) in PLACES.items()
+    ]
     advice = [(workbook.NAMES[n], "T", "", "", 40, "1 2 3 4 5", "") for n in names]
     keys = [None] * workbook.KEYS[workbook.LIGHTS]
     return {
-        workbook.GUIDE: {"A8:B11": places},
+        workbook.GUIDE: {"A8:G11": places, "A23": cell("2픽셀 이내, ±5mm 안")},
         workbook.ADVICE: SimpleNamespace(iter_rows=lambda **_: advice),
         workbook.LIGHTS: {workbook.FIRST - 1: list(map(cell, (*keys, *heads)))},
     }
@@ -378,7 +425,7 @@ def small_result(names=(ONE,), diagnoses=("ok", "ok")):
         )
         for places, bin_id in zip(("TDR", "T", "TD"), bins, strict=True)
     ]
-    return {"tasks": tasks, "rows": rows, "limits": LIMITS}
+    return {"tasks": tasks, "rows": rows, "limits": LIMITS, "places": PLACES}
 
 
 def test_every_diagnosis_stands_below_its_light(workbook):
@@ -403,6 +450,23 @@ def test_every_diagnosis_stands_below_its_light(workbook):
         workbook.tables(result, small_book(workbook))
 
 
+def test_the_first_sheet_tells_where_the_lenses_were(workbook, matrix, sheets):
+    """Somebody may lift one and calculate again. The sentences of the workbook stay."""
+    guide = sheets["시작 안내"]
+    told = {guide[f"A{n}"]: [guide[f"{c}{n}"] for c in "CDEG"] for n in range(8, 12)}
+    assert matrix.on_the_table() == {
+        code: [*place, float(down.removesuffix("°"))]
+        for code, (*place, down) in told.items()
+    }
+    result = small_result()
+    workbook.tables(result, small_book(workbook))
+    for number in range(4):  # U, V, H or the angle
+        moved = [value + (i == number) for i, value in enumerate(PLACES["D"])]
+        result["places"] = PLACES | {"D": moved}
+        with pytest.raises(ValueError, match=r"시작 안내: D is at .*, not at "):
+            workbook.tables(result, small_book(workbook))
+
+
 def test_the_words_have_the_limits_of_the_measurement(workbook):
     """The settings may have others by now, or the measurement may have had them."""
     result = small_result() | {"limits": {"error_px": 1.5, "height_mm": 3.0}}
@@ -412,7 +476,11 @@ def test_the_words_have_the_limits_of_the_measurement(workbook):
         "trouble": {"D1": ["corners", "height"]},
         "selected": "s7: Unexpected box height",
     }
-    lines = workbook.tables(result, small_book(workbook))[workbook.DETAILS]
+    book = small_book(workbook)
+    with pytest.raises(ValueError, match=r"A23 does not tell the limit 1\.5픽셀"):
+        workbook.tables(result, book)  # the sentence of a person tells 2 pixels
+    book[workbook.GUIDE]["A23"].value = "1.5픽셀 이내, ±3mm 안"
+    lines = workbook.tables(result, book)[workbook.DETAILS]
     *_, reasons, selected = lines[0]
     assert reasons.split(" · ") == [
         "주 시점 재투영 오차 1.5px 초과",
@@ -589,68 +657,140 @@ def test_every_row_is_seen_after_new_values(workbook, monkeypatch):
     assert not hidden[5].hidden and not table.filterColumn
 
 
-@pytest.mark.parametrize("out", ["matrix.json", "new.json", "copy.xlsx", "link.xlsx"])
-def test_the_new_workbook_never_takes_the_place_of_the_measurement(
-    workbook, monkeypatch, capsys, tmp_path, out
-):
-    """The JSON has more than the workbook, and it takes an hour to make it again."""
-    result, out = tmp_path / "matrix.json", tmp_path / out
-    result.write_text("{}", encoding="utf-8")
-    if out.stem == "copy":
-        os.link(result, out)
-    if out.stem == "link":
+@pytest.fixture
+def writing(workbook, monkeypatch, tmp_path):
+    """Run "write" in an empty folder, with a workbook that is only played. more: parts
+    of its file beside the usual ones."""
+    result, book = tmp_path / "matrix.json", tmp_path / "template.xlsx"
+    result.write_text('{"fovy_deg": []}', encoding="utf-8")
+    played = SimpleNamespace(save=lambda stream: stream.write(b"new"))
+    monkeypatch.setattr(workbook.openpyxl, "load_workbook", lambda _: played, False)
+    for name in ("fill", "tell_angles", "keep_merged"):
+        monkeypatch.setattr(workbook, name, lambda *_: None)
+
+    def write(out, more=()):
+        with ZipFile(book, "w") as parts:
+            for name in ("xl/workbook.xml", "xl/drawings/vmlDrawing1.vml", *more):
+                parts.writestr(name, "")
+        words = ["camera_workbook.py", "write", str(result), str(book), str(out)]
+        monkeypatch.setattr(sys, "argv", words)
+        return workbook.main()
+
+    write.book, write.folder = played, tmp_path
+    return write
+
+
+@pytest.mark.parametrize("name", ["matrix.json", "template.xlsx", "mine.xlsx", "link"])
+def test_no_file_is_written_over_by_the_new_workbook(writing, capsys, name):
+    """It may have field records that nobody can make again. A link leads to one."""
+    own = writing.folder / "mine.xlsx"
+    own.write_bytes(b"field records")
+    out = writing.folder / name
+    if name == "link":
+        out = out.with_suffix(".xlsx")
         try:
-            out.symlink_to(result)
+            out.symlink_to("not there yet.xlsx")
         except OSError as refused:  # Windows allows it only to a developer
             if getattr(refused, "winerror", None) != 1314:
                 raise
             pytest.skip("Requires the right to make symbolic links")
-    words = ["camera_workbook.py", "write", str(result), "book.xlsx", str(out)]
-    monkeypatch.setattr(sys, "argv", words)
+    before = {path.name for path in writing.folder.iterdir()} | {"template.xlsx"}
     with pytest.raises(SystemExit) as stop:
-        workbook.main()
-    assert stop.value.code == 2
-    assert "has to end in .xlsx" in capsys.readouterr().err
-    assert result.read_text(encoding="utf-8") == "{}"
+        writing(out)
+    words = "has to end in .xlsx" if name == "matrix.json" else "another name"
+    assert stop.value.code == 2 and words in capsys.readouterr().err
+    assert {path.name for path in writing.folder.iterdir()} == before
+    assert own.read_bytes() == b"field records"
 
 
-@pytest.mark.parametrize("options", [["here.json", "--jobs", "0"], ["."]])
+@pytest.mark.parametrize(
+    "part", ["media/image1.png", "charts/chart1.xml", "drawings/drawing1.xml"]
+)
+def test_a_template_with_a_picture_is_refused(writing, capsys, part):
+    """openpyxl would leave a photograph beside a record out, without a word."""
+    with pytest.raises(SystemExit) as stop:
+        writing("new.xlsx", [f"xl/{part}"])
+    assert stop.value.code == 2 and f"has xl/{part}" in capsys.readouterr().err
+
+
+def test_a_new_workbook_is_written_whole_or_not_at_all(writing, workbook, monkeypatch):
+    out = writing.folder / "results/new.xlsx"
+    assert writing(out) == 0 and out.read_bytes() == b"new"  # with its folder
+
+    def fill(stream):
+        stream.write(b"half")
+        raise OSError("no space left")
+
+    writing.book.save = fill
+    with pytest.raises(OSError, match="no space left"):
+        writing(out.with_name("another.xlsx"))
+    writing.book.save = lambda stream: stream.write(b"new")
+    monkeypatch.setattr(os.path, "lexists", lambda path: False)
+    with pytest.raises(FileExistsError):  # it came a moment ago
+        writing(out)
+    assert [path.name for path in out.parent.iterdir()] == ["new.xlsx"]
+    assert out.read_bytes() == b"new"
+
+
+def test_a_template_that_tells_something_else_is_named(
+    writing, workbook, monkeypatch, capsys
+):
+    """A person has to correct its sentences. That needs no traceback."""
+
+    def fill(*_):
+        raise ValueError("A23 does not tell the limit")
+
+    monkeypatch.setattr(workbook, "fill", fill)
+    with pytest.raises(SystemExit) as stop:
+        writing("new.xlsx")
+    assert stop.value.code == 1
+    assert capsys.readouterr().err == "A23 does not tell the limit\n"
+
+
+@pytest.mark.parametrize(
+    "options", [["new.json", "--jobs", "0"], ["."], ["new.xlsx"], ["old.json"]]
+)
 def test_what_cannot_work_is_told_before_the_first_picture(
     matrix, monkeypatch, tmp_path, options
 ):
+    """The pictures take many minutes, and no other file may be lost behind them."""
     monkeypatch.chdir(tmp_path)
+    (tmp_path / "old.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(matrix, "study", None)
     monkeypatch.setattr(sys, "argv", ["camera_matrix.py", *options])
     with pytest.raises(SystemExit) as stop:
         matrix.main()
     assert stop.value.code == 2
+    assert [path.name for path in tmp_path.iterdir()] == ["old.json"]
 
 
-def test_a_full_disk_takes_no_file_that_is_there(
-    workbook, matrix, monkeypatch, tmp_path
-):
-    """Neither the measurement nor the workbook. It is noticed only while writing."""
+def test_the_result_is_written_whole_or_not_at_all(matrix, monkeypatch, tmp_path):
+    old = tmp_path / "old.json"
+    old.write_text("{}", encoding="utf-8")
+    with pytest.raises(FileExistsError):  # it came while the pictures were drawn
+        matrix.save(old, (53, 53, 50), [], [])
+    assert old.read_text(encoding="utf-8") == "{}"
+    new = tmp_path / "new.json"
+    look = Path.open
 
-    def fill(path, *_, **__):
-        path.open("wb").close()  # it is empty from now on
-        raise OSError("no space left")
+    class Full:
+        def __init__(self, stream):
+            self.stream = stream
 
-    result, out = tmp_path / "matrix.json", tmp_path / "book.xlsx"
-    result.write_text('{"fovy_deg": []}', encoding="utf-8")
-    out.write_bytes(b"old")
-    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
-    words = ["camera_workbook.py", "write", str(result), str(out), str(out)]
-    monkeypatch.setattr(sys, "argv", words)
-    book = SimpleNamespace(save=fill)
-    monkeypatch.setattr(workbook.openpyxl, "load_workbook", lambda _: book, False)
-    for name in ("fill", "tell_angles", "keep_merged"):
-        monkeypatch.setattr(workbook, name, lambda *_: None)
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.stream.close()
+
+        def write(self, text):
+            self.stream.write(text[:9])
+            raise OSError("no space left")
+
+    monkeypatch.setattr(Path, "open", lambda *a, **k: Full(look(*a, **k)))
     with pytest.raises(OSError, match="no space left"):
-        workbook.main()
-    monkeypatch.setattr(Path, "write_text", fill)
-    with pytest.raises(OSError, match="no space left"):
-        matrix.save(result, (), [], [])
-    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+        matrix.save(new, (53, 53, 50), [], [])
+    assert list(tmp_path.iterdir()) == [old]
 
 
 def test_the_height_of_a_box_keeps_its_decimals(
@@ -671,23 +811,31 @@ def test_the_height_of_a_box_keeps_its_decimals(
         workbook.tables(result, small_book(workbook))
 
 
-def book_with(*values):
-    """A workbook with these cells in a row."""
-    cells = [SimpleNamespace(value=value, coordinate="A1") for value in values]
-    return [SimpleNamespace(title="One", iter_rows=lambda: [cells])]
+def book_with(workbook, *values):
+    """A workbook with these cells in a row of its first sheet. Another sheet has a
+    field record, with an angle that somebody has measured."""
+
+    def sheet(values):
+        cells = [SimpleNamespace(value=value, coordinate="A1") for value in values]
+        return SimpleNamespace(iter_rows=lambda: [cells], cells=cells)
+
+    measured = "S8+ 51.8°, S7 edge 45°로 낮춤"
+    return {workbook.GUIDE: sheet(values), "현장 기록": sheet([measured])}
 
 
 @pytest.mark.parametrize("gap", [" ", "\n", "  \n "])
-def test_another_angle_of_view_in_a_sentence_is_found(workbook, gap):
+def test_another_angle_of_view_in_a_sentence_is_found(workbook, gap, capsys):
     """Also when a line ends before it."""
     told = f"S8+ 53°, S7 edge{gap}43°, Grand Max{gap}50° · 960 x 720"
     right = f"S8+ 53°, S7 edge{gap}53°, Grand Max{gap}47.5° · 960 x 720"
     assert workbook.with_angles(told, (53, 53, 47.5)) == right
-    book = book_with(told, right, 43, None)
-    ((_, cell, text),) = workbook.other_angles((53, 53, 47.5), book)
+    book = book_with(workbook, told, right, 43, None)
+    ((cell, text),) = workbook.other_angles((53, 53, 47.5), book)
     assert (cell.value, text) == (told, right)
     workbook.tell_angles((53, 53, 47.5), book)
     assert cell.value == right
+    assert book["현장 기록"].cells[0].value == "S8+ 51.8°, S7 edge 45°로 낮춤"
+    assert capsys.readouterr().out == f"{workbook.GUIDE}!A1: {told!r} -> {right!r}\n"
 
 
 def test_an_angle_of_view_that_nobody_can_compare_is_told(
@@ -697,9 +845,10 @@ def test_an_angle_of_view_that_nobody_can_compare_is_told(
     monkeypatch.setattr(workbook, "tables", lambda *_: {})
     told = {phone: f"{phone} 53°" for phone in workbook.PHONES}
     angles = {"fovy_deg": (53, 53, 53)}
-    assert workbook.check(angles, book_with(*told.values()))
+    assert workbook.check(angles, book_with(workbook, *told.values()))
     told |= {"S7 edge": "S7 edge(43°)", "Grand Max": "Grand Max 약 50°"}
-    book = book_with(*told.values(), "S7 edge", "53°")  # those are two cells
+    # Those are two cells. The angle in the field record is another one.
+    book = book_with(workbook, *told.values(), "S7 edge", "53°")
     assert not workbook.check(angles, book)
     lines = capsys.readouterr().out.splitlines()
     assert lines == [f"No angle of view behind the name {phone}" for phone in told][1:]

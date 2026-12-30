@@ -1,15 +1,18 @@
 """Put the rows of scripts/camera_matrix.py into the workbook, or compare the two.
 
-"write" takes an existing workbook as the template. It replaces every value that comes
-from the pictures, and the angles of view of the phones. The look stays:
-fonts, colours, widths, filters, frozen panes, links, input rules and print settings. A
-diagnosis gets the colours of the same word on the first sheet. The recommendations and
-all other sentences stay as well, because people wrote them. Compare them with the new
-rows afterwards.
+"write" makes a new workbook from another one, the template. It replaces every value
+that comes from the pictures, and the angles of view of the phones on the first sheet.
+The look stays: fonts, colours, widths, filters, frozen panes, links, input rules and
+print settings. A diagnosis gets the colours of the same word on the first sheet. The
+recommendations, the field records and all other sentences stay as well, because people
+wrote them. Compare them with the new rows afterwards. No file is written over.
 
 "check" says for every column how many cells are equal, and lists the differences. It
-also lists the sentences that have another angle of view than the pictures. It ends with
-1 when something differs.
+also lists the sentences of the first sheet that have another angle of view than the
+pictures. It ends with 1 when something differs.
+
+Both stop when the first sheet tells other places of the lenses or other limits than
+those of the pictures. Then somebody has to correct its sentences first.
 
 Usage (from the repository root). Needs openpyxl, which the project does not install:
     uv run --no-project --with openpyxl==3.1.5 python scripts/camera_workbook.py \
@@ -21,12 +24,13 @@ Usage (from the repository root). Needs openpyxl, which the project does not ins
 import argparse
 import json
 import math
+import os
 import re
 import unicodedata
 from collections import Counter
 from copy import copy
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 import openpyxl
 from openpyxl.utils import range_boundaries
@@ -167,9 +171,25 @@ def level(head):
     return float(share) if share == str(head) else float(share) / 100
 
 
+def told_places(result, guide):
+    """What the first sheet calls every place, if the lenses were there."""
+    names, told = {}, {}
+    for row in guide["A8:G11"]:
+        code, name, u, v, h, _, down = (cell.value for cell in row)
+        names[code], told[code] = name, [u, v, h, float(str(down).removesuffix("°"))]
+    for code, place in result["places"].items():
+        if told.get(code) != place:
+            raise ValueError(f"{GUIDE}: {code} is at {told.get(code)}, not at {place}")
+    limits, sentence = result["limits"], str(guide["A23"].value)
+    for words in (f"{limits['error_px']:g}픽셀", f"±{limits['height_mm']:g}mm"):
+        if words not in sentence:
+            raise ValueError(f"{GUIDE}!A23 does not tell the limit {words}")
+    return names
+
+
 def tables(result, book):
     """All lines of the three sheets that come from the pictures."""
-    places = {row[0].value: row[1].value for row in book[GUIDE]["A8:B11"]}
+    places = told_places(result, book[GUIDE])
     # The rows may stand in any order, and two tasks may need the same markers. So the
     # names tell which row belongs to which task. Compare what else it says.
     advice = book[ADVICE].iter_rows(min_row=FIRST, values_only=True)
@@ -224,8 +244,8 @@ def check(result, book):
     """Compare cell by cell, and the angles of view in the sentences. The value is
     whether all of them are equal."""
     same = True
-    for sheet, cell, text in other_angles(result["fovy_deg"], book):
-        print(f"{sheet.title}!{cell.coordinate}: {cell.value!r} -> {text!r}")
+    for cell, text in other_angles(result["fovy_deg"], book):
+        print(f"{GUIDE}!{cell.coordinate}: {cell.value!r} -> {text!r}")
         same = False
     for phone in untold(book):
         print(f"No angle of view behind the name {phone}")
@@ -316,7 +336,7 @@ def with_angles(text, fovy):
 
 def untold(book):
     """The phones without an angle of view behind their name. It cannot be compared."""
-    cells = (cell for sheet in book for row in sheet.iter_rows() for cell in row)
+    cells = (cell for row in book[GUIDE].iter_rows() for cell in row)
     text = "|".join(str(cell.value) for cell in cells)
     return [
         phone for phone in PHONES if not re.search(ANGLE.format(re.escape(phone)), text)
@@ -324,22 +344,22 @@ def untold(book):
 
 
 def other_angles(fovy, book):
-    """Every sentence with another angle of view, and how it should be."""
-    for sheet in book:
-        for cell in (cell for row in sheet.iter_rows() for cell in row):
-            if isinstance(cell.value, str):
-                text = with_angles(cell.value, fovy)
-                if text != cell.value:
-                    yield sheet, cell, text
+    """Every sentence with another angle of view, and how it should be. Only the first
+    sheet tells the assumed ones. A field record may have a measured one."""
+    for cell in (cell for row in book[GUIDE].iter_rows() for cell in row):
+        if isinstance(cell.value, str):
+            text = with_angles(cell.value, fovy)
+            if text != cell.value:
+                yield cell, text
 
 
 def tell_angles(fovy, book):
     """Change the angles of view in the sentences about the phones. Print them."""
     if lost := untold(book):
         raise ValueError(f"No angle of view behind the name {', '.join(lost)}")
-    for sheet, cell, text in list(other_angles(fovy, book)):
+    for cell, text in list(other_angles(fovy, book)):
+        print(f"{GUIDE}!{cell.coordinate}: {cell.value!r} -> {text!r}")
         cell.value = text
-        print(f"{sheet.title}!{cell.coordinate}: {text}")
 
 
 def keep_merged(book):
@@ -351,6 +371,24 @@ def keep_merged(book):
                 cell._style = copy(first._style)
 
 
+def drawings(path):
+    """The parts of a workbook that openpyxl would drop: pictures, charts and shapes."""
+    kinds = "xl/media/", "xl/charts/", "xl/drawings/drawing"
+    with ZipFile(path) as parts:
+        return [name for name in parts.namelist() if name.startswith(kinds)]
+
+
+def save(book, out):
+    """Write a new file. Whatever is there stays, also when it came a moment ago."""
+    stream = out.open("xb")
+    try:
+        with stream:
+            book.save(stream)
+    except BaseException:  # the disk is full, for example
+        out.unlink()
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("action", choices=("check", "write"))
@@ -360,23 +398,24 @@ def main():
     args = parser.parse_args()
     if (args.action == "write") != (args.out is not None):
         parser.error("write needs a path for the new workbook, check does not")
-    if args.out and (
-        args.out.suffix.lower() != ".xlsx"
-        or (args.out.exists() and args.out.samefile(args.result))  # through a link
-    ):
-        parser.error("The new workbook has to end in .xlsx, and to be another file")
+    if args.out and args.out.suffix.lower() != ".xlsx":
+        parser.error("The new workbook has to end in .xlsx")
+    if args.out and os.path.lexists(args.out):  # it may have field records by now
+        parser.error(f"{args.out} is there. Give the new workbook another name")
+    if args.out and (lost := drawings(args.book)):
+        parser.error(f"{args.book} has {', '.join(lost)}, which would be lost")
     result = json.loads(args.result.read_text(encoding="utf-8"))
     book = openpyxl.load_workbook(args.book)
-    if args.action == "check":
-        return 0 if check(result, book) else 1
-    fill(result, book)
-    tell_angles(result["fovy_deg"], book)
+    try:
+        if args.action == "check":
+            return 0 if check(result, book) else 1
+        fill(result, book)
+        tell_angles(result["fovy_deg"], book)
+    except ValueError as fault:  # one of the two has to be corrected by somebody
+        parser.exit(1, f"{fault}\n")
     keep_merged(book)
-    # If the disk is full, a workbook that is there stays whole.
-    with TemporaryDirectory(dir=args.out.parent) as folder:
-        ready = Path(folder) / args.out.name
-        book.save(ready)
-        ready.replace(args.out)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    save(book, args.out)
     print(f"Wrote {args.out}")
     return 0
 

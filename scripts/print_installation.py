@@ -99,10 +99,13 @@ def shows(image):
 
 
 # Signs with which Markdown does more than the guide needs. On GitHub they would look
-# otherwise than on paper, so they are an error. Below are those of whole lines.
-UNKNOWN = re.compile(r"[\\*`\[\]]|~~|<(?=[A-Za-z/!?])|&#?\w+;|(?<!\w)_|_(?!\w)")
+# otherwise than on paper, so they are an error. Below are those of whole lines: also
+# the line below a heading or below the head of a table, and one that has to end there.
+UNKNOWN = re.compile(r"[\\*`~\[\]]|<(?=[A-Za-z/!?])|&#?\w+;|(?<!\w)_|_(?!\w)")
 BLOCKS = r"#+ |> |\||- |\d+\. "
-OTHERS = r"\s|#{4}|## |# |[+*] |\d+\) |```|~~~|(- ?){3,}$|=+$"
+OTHERS = r"\s|#{4}|## |# |[+*] |\d+\) |```|~~~|>(?! )|(?!\|)[-:| ]*-[-:| ]*$|=+$"
+OTHERS += r"|.*  $|#+ .* #+$"
+ADDRESS = r"\(((?:[^()]|\([^()]*\))+)\)"  # of a link. It may have one pair of brackets
 
 
 def inline(text):
@@ -131,8 +134,8 @@ def inline(text):
         return f'<img src="data:image/png;base64,{data}" alt="{words}" title="{name}">'
 
     text, bold = text.strip(), re.compile(r"\*\*(.+?)\*\*")
-    left = re.sub(r"!\[([^]]*)\]\(([^)]+)\)|`([^`]+)`", keep, text)
-    left = re.sub(r"\[([^]]*)\]\([^)]+\)", r"\1", left)
+    left = re.sub(rf"!\[([^]]*)\]{ADDRESS}|`([^`]+)`", keep, text)
+    left = re.sub(rf"\[([^]]*)\]{ADDRESS}", r"\1", left)
     if sign := UNKNOWN.search(bold.sub(r"\1", left)):
         raise ValueError(f"The printer does not know what {sign[0]} means here: {text}")
     left = bold.sub(r"<b>\1</b>", html.escape(left, quote=False))
@@ -145,8 +148,10 @@ def listed(lines):
     for kind, mark in kinds.items():
         if all(re.match(mark, line) for line in lines):
             box = "<i></i>" if "boxes" in kind else ""
-            items = [inline(re.sub(f"^{mark}", "", line)) for line in lines]
-            rows = "".join(f"<li>{box}{item}</li>" for item in items)
+            items = [re.sub(f"^{mark}", "", line) for line in lines]
+            if more := [one for one in items if re.match(f"{BLOCKS}|{OTHERS}", one)]:
+                raise ValueError(f"An item has more than words: {more[0]}")
+            rows = "".join(f"<li>{box}{inline(item)}</li>" for item in items)
             first = int(lines[0].partition(".")[0]) if kind == "ol" else 1
             start = f" start={first}" * (first != 1)
             return f"<{kind}{start}>{rows}</{kind.split()[0]}>"
@@ -208,7 +213,8 @@ def block(text):
         return tabled(lines)
     if re.match(r"- |\d+\. ", first):
         return listed(lines)
-    if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
+    drawing = re.fullmatch(rf"!\[[^]]*\]{ADDRESS}", text)
+    if drawing and drawing[1].endswith(".svg"):
         name, data = map(html.escape, (drawing[1], drawn(GUIDE.parent / drawing[1])))
         return f'<figure title="{name}"><div data-svg="{data}"></div></figure>'
     for line in lines[1:]:
@@ -224,7 +230,7 @@ def pages(text):
     version = re.search(r"· (v\d+\.\d+)\b", head)[1]
     # Who works with the paper does not need the rest of the head: who wrote it, links
     # and how to print it. Anything else would be missing without a word.
-    links = r"(\[[^]]*\]\([^)]+\)( · )?)+"
+    links = rf"(\[[^]]*\]{ADDRESS}( · )?)+"
     known = rf"# .+|.*· v\d+\.\d+\b.*|{links}|.*/print_installation\.py`.*"
     for part in re.split(r"\n{2,}", head.strip()):
         if not re.fullmatch(known, part):
@@ -270,24 +276,39 @@ ADD_DRAWINGS = """(places, style) => places.forEach(place => {
 })"""
 LOST_FONTS = """document.fonts.ready.then(all =>
   [...all].filter(font => font.status === "error").map(font => font.family))"""
-# The signs of the page that no font has. The browser draws them all alike, as it does
-# with a number that no sign has. A weight that the page does not use is fetched first.
+# The signs of the page that no font has, each with the fonts and the weight of its own
+# place: a drawing, code and bold words have others. The browser draws them all alike,
+# as it does with a number that no sign has.
 NO_FONT = r"""(async () => {
   const rooms = [...document.querySelectorAll("figure > div")];
   const parts = [document.body, ...rooms.map(room => room.shadowRoot)];
-  const text = parts.map(part => part.textContent).join("");
-  const signs = [...new Set(text.match(/[^\s\p{Cc}\p{Cf}]/gu))];
-  const size = 50;
+  const fonts = new Map();
+  for (const part of parts) {
+    const words = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      const { data, parentElement: place } = words.currentNode;
+      if (!place || place.closest("style, title, desc")) continue;
+      const { fontWeight, fontFamily } = getComputedStyle(place);
+      const font = `${fontWeight} 32px ${fontFamily}`;
+      if (!fonts.has(font)) fonts.set(font, new Set());
+      const signs = data.match(/[^\s\p{Cc}\p{Cf}]/gu) ?? [];
+      signs.forEach(sign => fonts.get(font).add(sign));
+    }
+  }
+  const size = 50, lost = new Set();
   const pen = new OffscreenCanvas(size, size).getContext("2d");
-  pen.font = `32px ${getComputedStyle(document.body).fontFamily}`;
-  await document.fonts.load(pen.font, signs.join("")).catch(() => {});
   const look = sign => {
     pen.clearRect(0, 0, size, size);
     pen.fillText(sign, 5, 38);
     return pen.getImageData(0, 0, size, size).data.join();
   };
-  const none = look("\u{3FFFD}");
-  return signs.filter(sign => look(sign) === none);
+  for (const [font, signs] of fonts) {
+    pen.font = font;
+    await document.fonts.load(font, [...signs].join("")).catch(() => {});
+    const none = look("\u{3FFFD}");
+    for (const sign of signs) if (look(sign) === none) lost.add(sign);
+  }
+  return [...lost];
 })()"""
 ADD_FONTS = """css => {
   const style = document.createElement("style");
@@ -352,6 +373,40 @@ def signed(pdf, mark):
     return head + f"% Printed from {mark} as {whole}\n".encode() + b"startxref" + end
 
 
+MARK = re.compile(rb"^% Printed from \w{64} as (\w{64})\n", re.MULTILINE)
+
+
+def untouched(path):
+    """Whether this script printed the file and nobody has written on it since. A reader
+    of PDFs keeps the comment when it adds notes, but then the hash does not fit."""
+    before, *rest = MARK.split(path.read_bytes())
+    if len(rest) != 2:
+        return False
+    whole, after = rest
+    return hashlib.sha256(before + after).hexdigest().encode() == whole
+
+
+def save(pdf, out):
+    """Write the guide in the place of an older one, but of no other file.
+
+    If the disk is full, the older one stays whole.
+    """
+    out.parent.mkdir(parents=True, exist_ok=True)
+    new = not os.path.lexists(out)
+    ready = out if new else out.with_name(f"{out.name}.{os.getpid()}.part")
+    stream = ready.open("xb")
+    try:
+        with stream:
+            stream.write(pdf)
+        if not new:
+            if out.exists() and not untouched(out):
+                raise FileExistsError(f"{out} was changed meanwhile. It stays")
+            ready.replace(out)
+    except BaseException:
+        ready.unlink()
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -365,18 +420,13 @@ def main():
     args = parser.parse_args()
     if args.out.suffix.lower() != ".pdf":  # so it is none of the files it is made from
         parser.error("--out has to end in .pdf")
-    if args.out.exists() and b"\n% Printed from " not in args.out.read_bytes():
-        parser.error(f"{args.out} is there, and this script did not print it. It stays")
+    if args.out.exists() and not untouched(args.out):
+        words = "and this script did not print it, or somebody has written on it"
+        parser.error(f"{args.out} is there, {words}. It stays")
     # Read once. Somebody may change the guide or a drawing while the browser prints.
     title, sheets = pages(GUIDE.read_text(encoding="utf-8"))
     pdf = draw(document(title, sheets, args.css), args.css)
-    pdf = signed(pdf, fingerprint(sheets))
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    # If the disk is full, the guide that was printed before stays whole.
-    with tempfile.TemporaryDirectory(dir=args.out.parent) as folder:
-        ready = Path(folder) / args.out.name
-        ready.write_bytes(pdf)
-        ready.replace(args.out)
+    save(signed(pdf, fingerprint(sheets)), args.out)
     print(f"Wrote {args.out}")
 
 

@@ -46,13 +46,13 @@ import copy
 import io
 import json
 import multiprocessing
+import os
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from itertools import permutations, product
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import air_turn
 import bin_views as views
@@ -81,6 +81,7 @@ ARRANGEMENTS = [
 SELECTED = ("T", "TD", "TDR")  # what scripts/bin_views.py uses, one more view each
 AIM = np.array(views.SETUP["aim_m"])
 MAX_PX = pick.TASK["max_reprojection_px"]
+BASE_MM = 500, 100  # U and V of the base on the table, docs/setup.md
 DESK_POINTS = np.array(  # the corners of markers 1 to 4
     [
         [*(xy + corner * pick.TASK["marker_m"]), views.PAPER_TOP]
@@ -401,6 +402,19 @@ def look_at(task, fovy):
     return rows, facts
 
 
+def on_the_table():
+    """Where the lenses are, as the workbook tells it: U, V and H in mm, and how many
+    degrees they look down."""
+    places = {}
+    for code, lens in lenses().items():
+        x, y, z = 1000 * lens
+        away = lens - np.array(views.SETUP["aim_m"])
+        down = np.rad2deg(np.arctan2(away[2], np.hypot(*away[:2])))
+        lens = BASE_MM[0] - y, BASE_MM[1] + x, z, down
+        places[code] = [round(float(value), 1) for value in lens]
+    return places
+
+
 def save(path, fovy, rows, pictures):
     """One item per line, so that two results can be compared line by line."""
     tasks = []
@@ -415,21 +429,25 @@ def save(path, fovy, rows, pictures):
         "height_mm": 1000 * views.SETUP["height_tolerance_m"],
     }
     parts = [f'"tag": "{TAG}"', f'"fovy_deg": {json.dumps(fovy)}']
+    parts.append(f'"places": {json.dumps(on_the_table())}')
     parts.append(f'"limits": {json.dumps(limits)}')
     for name, items in (("tasks", tasks), ("rows", rows), ("pictures", pictures)):
         lines = ",\n".join(json.dumps(item, allow_nan=False) for item in items)
         parts.append(f'"{name}": [\n{lines}\n]')
     text = "{\n" + ",\n".join(parts) + "\n}\n"
-    # If the disk is full, the result of an earlier hour stays whole.
-    with TemporaryDirectory(dir=path.parent) as folder:
-        ready = Path(folder) / path.name
-        ready.write_text(text, encoding="utf-8", newline="\n")
-        ready.replace(path)
+    # Whatever is there stays, also when it came while the pictures were drawn.
+    stream = path.open("x", encoding="utf-8", newline="\n")
+    try:
+        with stream:
+            stream.write(text)
+    except BaseException:  # the disk is full, for example
+        path.unlink()
+        raise
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("out", type=Path, help="JSON file for the rows and pictures")
+    parser.add_argument("out", type=Path, help="new JSON file for rows and pictures")
     parser.add_argument(
         "--fovy",
         type=float,
@@ -442,8 +460,11 @@ def main():
     args = parser.parse_args()
     if not all(0 < angle < 180 for angle in args.fovy):
         parser.error("--fovy needs angles between 0 and 180 degrees")
-    if args.jobs < 1 or args.out.is_dir():  # or it would be noticed after an hour
-        parser.error("--jobs has to be 1 or more, and the JSON file no folder")
+    if args.jobs < 1:
+        parser.error("--jobs has to be 1 or more")
+    # Here, or it would be noticed after many minutes.
+    if args.out.suffix.lower() != ".json" or os.path.lexists(args.out):
+        parser.error("The result needs a new file that ends in .json")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     jobs = [(number, tuple(args.fovy)) for number in range(len(TASKS))]
     rows, pictures = [], []

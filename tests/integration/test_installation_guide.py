@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -11,6 +12,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.request import url2pathname
+from xml.etree import ElementTree
 
 import cv2
 import numpy as np
@@ -65,6 +67,32 @@ def test_the_distances_and_angles_of_view_are_those_of_the_settings():
     # Two phones of one kind may still see different angles, once they are measured.
     top, front, side = (SETUP[name]["fovy_deg"] for name in PHONES)
     assert f"세로 화각은 상부 {top}°, 정면 {front}°, 측면 {side}°로" in GUIDE
+
+
+def words_of(drawing):
+    """Every text of a drawing."""
+    parts = ElementTree.parse(DOCS / f"img/{drawing}.svg").iter()
+    texts = (part for part in parts if part.tag.endswith("}text"))
+    return [" ".join("".join(text.itertext()).split()) for text in texts]
+
+
+def test_the_drawings_and_the_steps_have_the_places_of_the_settings():
+    """They are printed as well. The drawings once had the name of another phone."""
+    plan, side = words_of("sensor_plan"), words_of("sensor_side")
+    p = place("s8")[:2]  # the lens above hangs over the point where all of them look
+    for name, where in {"s8": "상부", "s7": "정면", "grand": "오른쪽"}.items():
+        u, v, h, _, down = place(name)
+        assert f"{where} {PHONES[name].removeprefix('Galaxy ')}" in plan
+        assert {f"{h}", f"{down}°"} <= {*side}
+        if name != "s8":
+            assert f"({u:,}, {v})" in plan
+            across = f"{round(np.hypot(u - p[0], v - p[1]))}"  # on the table
+            assert across in side
+            assert f"수평거리 {across}mm에 높이 {h}mm" in GUIDE
+            assert f"{90 - float(down):.1f}° 기울입니다" in GUIDE
+    assert {f"P ({p[0]}, {p[1]})", "B (500, 100)"} <= {*plan}
+    phones = {phone.removeprefix("Galaxy ") for phone in PHONES.values()}
+    assert {word for word in side if re.match(r"S\d|Grand|Galaxy", word)} == phones
 
 
 class Words(HTMLParser):
@@ -361,6 +389,59 @@ def test_a_sign_that_no_font_has_is_an_error(own_guide):
         assert (f"No font here has {unknown}. Install" in done.stderr) == (not fine)
 
 
+TRIED = """
+import json
+from playwright.sync_api import Page
+
+real = Page.evaluate
+
+
+def evaluate(page, script, *more):
+    if script != printer.NO_FONT:
+        return real(page, script, *more)
+    real(page, '''() => {
+      window.tried = [];
+      window.OffscreenCanvas = class {
+        getContext() { return this; }
+        clearRect() {}
+        fillText(sign) { this.sign = sign; tried.push([this.font, sign]); }
+        getImageData() { return {data: [this.sign]}; }
+      };
+    }''')
+    real(page, script)
+    print(json.dumps(real(page, "tried")))
+    return []
+
+
+Page.evaluate = evaluate
+printer.main()
+"""
+
+
+def test_every_sign_is_tried_in_the_font_of_its_own_place(own_guide):
+    """A drawing and code have other fonts, and bold words have another file. One of
+    them may miss a sign that the text around it has."""
+    drawing = (
+        '<title>마</title><text y="9" font-family="Arial" font-weight="700">라</text>'
+    )
+    own_guide.with_name("side.svg").write_text(SVG.format(drawing), encoding="utf-8")
+    text = "# Title\n\n· v0.1 ·\n\n## Part\n\n가 **나** `다`\n\n![side](side.svg)\n"
+    own_guide.write_text(text, encoding="utf-8")
+    done = printed(own_guide, act=TRIED)
+    assert done.returncode == 0, done.stderr
+    tried = {sign: font for font, sign in json.loads(done.stdout.splitlines()[0])}
+    assert "마" not in tried  # nobody sees the title of a drawing
+    fonts = {sign: tried[sign].replace('"', "").split(" 32px ") for sign in "가나다라"}
+    page = "Noto Sans CJK KR, Noto Sans KR"
+    for sign, weight, family in (
+        ("가", "400", page),
+        ("나", "700", page),
+        ("다", "400", "DejaVu Sans Mono"),
+        ("라", "700", "Arial"),
+    ):
+        assert fonts[sign][0] == weight and fonts[sign][1].startswith(family), sign
+
+
 def test_the_added_style_finds_its_fonts(printer, own_guide):
     """Their addresses begin at the style, and the page is in another folder."""
     file = own_guide.with_name("more.css")
@@ -410,20 +491,25 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     folder = own_guide.parent / "out"
     folder.mkdir()
     out, other = folder / "guide.pdf", folder / "guide.html"
-    old = b"%PDF\n% Printed from this\n"
+    old = printer.signed(empty.replace(b"0", b"9"), "0" * 64)
     out.write_bytes(old)
     other.write_text("mine", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(out)])
 
-    def fill(path, data):
-        path.open("wb").close()  # as write_bytes() begins
-        raise OSError("no space left")
+    look = Path.open
+
+    def fill(path, mode="r", *more, **rest):
+        stream = look(path, mode, *more, **rest)
+        if "x" in mode:
+            stream.write(b"%PDF")  # and then there is no more room
+            stream.close()
+        return stream
 
     if fault == "disk":
-        monkeypatch.setattr(Path, "write_bytes", fill)
+        monkeypatch.setattr(Path, "open", fill)
     if fault:
-        faults = r"look\.png|7|no browser|no space left"
-        with pytest.raises((SystemExit, RuntimeError, OSError), match=faults):
+        faults = r"look\.png|7|no browser|closed file"
+        with pytest.raises((SystemExit, RuntimeError, ValueError), match=faults):
             printer.main()
         assert out.read_bytes() == old
     else:
@@ -437,17 +523,37 @@ def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     assert not any(path.exists() for path in opened)
 
 
-@pytest.mark.parametrize("name", ["guide.md", "markers.pdf"])
+OLDER = b"%PDF\nstartxref\n9\n%%EOF\n"
+
+
+@pytest.mark.parametrize("name", ["guide.md", "markers.pdf", "notes.pdf"])
 def test_only_an_older_guide_is_replaced(printer, own_guide, monkeypatch, name):
-    """Neither the text that it is made from nor any other PDF."""
+    """Neither the text that it is made from nor any other PDF. Its last page is a list
+    to fill in, and a reader of PDFs writes the notes behind what is there."""
     path = own_guide.with_name(name)
+    notes = (
+        printer.signed(OLDER, "0" * 64) + b"5 0 obj\n(L01 ok)\nstartxref\n30\n%%EOF\n"
+    )
     if name != own_guide.name:
-        path.write_bytes(b"%PDF\nsomething else")
+        path.write_bytes(notes if name == "notes.pdf" else b"%PDF\nsomething else")
     monkeypatch.setattr(sys, "argv", ["print_installation.py", "--out", str(path)])
     before = path.read_bytes()
     with pytest.raises(SystemExit) as stop:
         printer.main()
     assert stop.value.code == 2 and path.read_bytes() == before
+
+
+def test_what_somebody_writes_while_the_guide_is_printed_stays(printer, tmp_path):
+    """On the older guide, or in its place."""
+    out, own = tmp_path / "new/guide.pdf", printer.signed(OLDER, "0" * 64)
+    printer.save(own, out)
+    assert printer.untouched(out)
+    printer.save(own.replace(b"9", b"8"), out)
+    out.write_bytes(own + b"notes")
+    with pytest.raises(FileExistsError, match="It stays"):
+        printer.save(own, out)
+    assert out.read_bytes() == own + b"notes"
+    assert list(out.parent.iterdir()) == [out]
 
 
 def test_the_head_of_the_guide_has_nothing_that_is_not_printed(printer, own_guide):
@@ -494,7 +600,20 @@ def test_a_picture_may_have_any_name(printer, own_guide):
         ("a *b* c", r"what \* means"),
         ("**a", r"what \* means"),
         ("a _b_ c", "what _ means"),
-        ("~~a~~", "what ~~ means"),
+        ("~~a~~", "what ~ means"),
+        ("~a~", "what ~ means"),  # struck out as well, and so are two ranges
+        ("a 1~4, b 5~8", "what ~ means"),
+        ("a | b\n--- | ---\n1 | 2", "such a line: --- |"),  # a table
+        ("a\n:-: | -", "such a line: :-:"),
+        ("a\n--", "such a line: --"),  # a heading
+        ("a\n-", "such a line: -"),
+        ("### a ###", "such a line: ### a ###"),
+        (">a", "such a line: >a"),
+        ("- > a", "An item has more than words: > a"),
+        ("1. - a", "An item has more than words: - a"),
+        ("- >a", "An item has more than words: >a"),
+        ("a  \nb", "such a line: a  "),  # a new line begins there
+        ("[a](b(c(d)))", r"what \[ means"),
         ("a\\* b", r"what \\ means"),
         ("- [x] a", r"what \[ means"),
         ("[a][b]", r"what \[ means"),
@@ -527,6 +646,7 @@ def test_the_numbers_go_on_after_an_empty_line(printer):
         ("`[a](b)` `![c](d)`", "<p><code>[a](b)</code> <code>![c](d)</code></p>"),
         ("**`a`** [`b`](c)", "<p><b><code>a</code></b> <code>b</code></p>"),
         ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
+        ("[a](b(c)(d))e(f)", "<p>ae(f)</p>"),  # an address may have brackets
         ("a_b `<c>` `&d;`", "<p>a_b <code>&lt;c&gt;</code> <code>&amp;d;</code></p>"),
         ("one\ntwo", "<p>one two</p>"),
         ("### one", "<h3>one</h3>"),

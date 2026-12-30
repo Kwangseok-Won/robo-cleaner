@@ -26,7 +26,6 @@ def test_default_overhead_s8(views):
     """Use only the rear lens, vertically above the documented tabletop point."""
     np.testing.assert_allclose(views.SETUP["aim_m"], [0.120, 0, 0])
     np.testing.assert_allclose(views.SETUP["s8"]["position_m"], [0.120, 0, 0.650])
-    assert views.SETUP["s8"]["fovy_deg"] == 53
     frames = views.capture("apriltag", True, (6,))
     assert list(frames) == ["s8"]
     assert frames["s8"].shape == (720, 960, 3)
