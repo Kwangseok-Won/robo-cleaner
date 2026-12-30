@@ -1,4 +1,5 @@
 // The log page while a robot runs. Only the server for development can do that.
+import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -224,8 +225,12 @@ test("a violation and a robot that has stopped are told, whatever the judge says
   await of("a");
   await expect(page.getByText("사건 1건, 6초. 판정 불가 · 안전 위반")).toBeVisible();
   await expect(place.first()).toHaveText("문제가 난 곳 6.000초, 종료 단계입니다. 마친 단계는 기록에 없습니다. 안전 위반이 있었습니다.");
+  // The runbook begins with safety, whatever else is told.
+  const help = page.getByRole("link", { name: "할 일" }), first = /runbook\.md#멈추거나-실패하면$/;
+  await expect(help).toHaveAttribute("href", first);
   await of("b");
   await expect(page.getByText("사건 1건, 6초. 성공 · 안전 위반")).toBeVisible();
+  await expect(help).toHaveAttribute("href", first);
 
   // The robot has stopped, and the judge is asked twice in vain.
   appendFileSync(file, line("d", 4, "lift") + line("d", 5, "carry", "started", { seq: 2 }) + line("d", 6, "carry", "stopped", stop) + line("d", 6, "FINISH", "requested", { seq: 4 }));
@@ -235,6 +240,22 @@ test("a violation and a robot that has stopped are told, whatever the judge says
   appendFileSync(file, line("d", 6, "FINISH", "unconfirmed", { seq: 5, reason: "response_timeout" }) + line("d", 6, "FINISH", "error", { seq: 6, reason: "judge_unavailable" }));
   await expect(page.getByText("사건 6건, 6초. 오류")).toBeVisible();
   await expect(place).toHaveText(["문제가 난 곳 6.000초, 종료 단계입니다. 들기 단계까지는 마쳤습니다.", "로봇은 6.000초, 운반 단계에서 멈췄습니다(Lost grip at carry).", /^judge_unavailable 그 줄 보기 할 일/]);
+});
+
+test("a stop is before the grasp only if the log can tell that", async ({ page, serve, folder }) => {
+  const go = (episode, seq, stage, next_stage, reason = "") => line(episode, 0, stage, "transition", { seq, next_stage, reason }), lost = "Missing marker IDs: [8]";
+  writeFileSync(join(folder, "events.jsonl"), line("a", 9, "SELECT", "stopped", { seq: 7, reason: lost }) // six events are missing
+    + go("b", 1, "SCAN", "STOP", lost) // the log ends before the robot has said that it ends
+    + go("c", 1, "SCAN", "SELECT") + go("c", 2, "SELECT", "FINISH")); // nobody wanted a box to be moved
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(page.getByText("에피소드 3개, 사건 4건. 집기 전에 멈춤 1, 멈춤 1, 끝남 1.")).toBeVisible();
+  await expect(page.locator(".troubled button")).toHaveText(["1번 · 수납장 선택", "2번 · 촬영"]);
+  const place = page.getByRole("region", { name: "멈춘 곳" }), help = place.getByRole("link", { name: "할 일" });
+  for (const [i, words, heading] of [[1, "멈춘 곳 9.000초, 수납장 선택 단계입니다. 마친 단계는 기록에 없습니다.", "멈추거나-실패하면"], [2, "멈춘 곳 0.000초, 촬영 단계입니다. 팔은 움직이기 전입니다.", "집기-전에-멈췄을-때"]]) {
+    await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: i });
+    await expect(place.locator("p")).toHaveText([words, new RegExp(`^Missing marker IDs: \\[8\\] 그 줄 보기 할 일`)]); // and nothing about another stop
+    await expect(help).toHaveAttribute("href", new RegExp(`#${heading}$`));
+  }
 });
 
 test("the button goes to a reason that the file writes in another way", async ({ page, serve, folder }) => {
@@ -262,6 +283,18 @@ test("the button goes to a reason that the file writes in another way", async ({
   }
 });
 
+test("an ID that fits in no address is told as a line, and the page stays", async ({ page, serve, folder }) => {
+  const stop = (episode_id) => line("", 1, "carry", "stopped", { episode_id, reason: "Lost grip at carry" });
+  writeFileSync(join(folder, "events.jsonl"), stop("\ud800") + stop("가/#? 1"));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect.poll(async () => (await words(page)).slice(-2)).toEqual(["에피소드 가/#? 1", "1.000초 운반 멈춤 Lost grip at carry"]);
+  expect((await words(page))[0]).toMatch(/^읽을 수 없는 줄 · \{"episode_id":"\\ud800"/);
+  await page.locator(".troubled button").click(); // the only one
+  await expect(page.getByRole("region", { name: "문제가 난 곳" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "에피소드" })).toHaveValue("가/#? 1");
+});
+
 test("another log in the same place is noticed, also when most of it is the same", async ({ page, serve, folder }) => {
   const file = join(folder, "events.jsonl"), log = (outcome) => line("a", 1, "FINISH", "judged", { outcome, safety: "clear" }) + many("b", 9);
   writeFileSync(file, log("success"));
@@ -276,7 +309,7 @@ test("another log in the same place is noticed, also when most of it is the same
 });
 
 test("a log that cannot be read is told, and what comes later is shown", async ({ page, serve, folder }) => {
-  const file = join(folder, "events.jsonl"), told = page.getByRole("status").filter({ hasText: /^logs\/events\.jsonl을 읽지 못했습니다\(E[A-Z]+\)\. 읽을 수 있게 되면 이어집니다\.$/ });
+  const file = join(folder, "events.jsonl"), told = page.getByRole("status").filter({ hasText: /^logs\/events\.jsonl을 읽지 못했습니다\(파일이 아님\)\. 읽을 수 있게 되면 이어집니다\.$/ });
   writeFileSync(file, many("a", 3));
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
   await expect(page.getByText("에피소드 1개, 사건 3건.")).toBeVisible();
@@ -299,6 +332,31 @@ test("a log that cannot be read is told, and what comes later is shown", async (
   rmSync(file, { recursive: true });
   writeFileSync(file, text);
   await expect(page.getByText("에피소드 1개, 사건 4건.")).toBeVisible();
+});
+
+test("a pipe in the place of the log does not stop the server", async ({ page, serve, folder }) => {
+  test.skip(process.platform === "win32", "Windows has no such file");
+  const file = join(folder, "events.jsonl");
+  execFileSync("mkfifo", [file]); // nobody writes into it, so to read it would never end
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(page.getByText("을 읽지 못했습니다(파일이 아님).")).toBeVisible();
+  await page.getByRole("combobox", { name: "기록" }).selectOption("bin8"); // the server still gives the others
+  await expect(page.getByText("에피소드 2개, 사건 27건.")).toBeVisible();
+});
+
+test("a record whose file is missing leaves the others", async ({ page, serve }) => {
+  await page.route("**/src/log/main.jsx*", async (route) => {
+    const response = await route.fetch(), text = await response.text();
+    expect(text).toContain("demo/recheck.jsonl\":");
+    await route.fulfill({ response, body: text.replace("demo/recheck.jsonl\":", "demo/another.jsonl\":") });
+  });
+  const problems = [], record = page.getByRole("combobox", { name: "기록" });
+  page.on("pageerror", ({ message }) => problems.push(message));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#recheck`);
+  await expect(page.getByRole("alert")).toHaveText("기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.");
+  await record.selectOption("bin8");
+  await expect(page.getByText("에피소드 2개, 사건 27건.")).toBeVisible();
+  expect(problems).toEqual([]);
 });
 
 test("a file that another program holds for a moment is no trouble, and a lasting one is told once", async ({ serve, folder }) => {

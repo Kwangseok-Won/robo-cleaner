@@ -121,16 +121,19 @@ export const settings = {
   },
 };
 
+const OURS = /(?:^|[/@.])github\.com(?::\d+)?[/:]kwangseok-won\/robo-cleaner(?:\.git)?\/?$/i;
 // Where the code writes a reason, so that a line of the log leads to a line of code. The programs that
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";
 const WRITERS = [...["bin_motion", "multi_bin", "bin_guard", "bin_record", "pick_place", "pick_poc"].map((name) => `scripts/${name}.py`), "docker/judge_episode.py"];
 const GIVEN = /(?:raise \w+\(|\breason =(?!.*",)|"(?:indeterminate|error|failure)",)\s*f?"([^"]+)"/dg;
-// Others have a line as well when its file is unchanged since the commit, and the commit has been pushed.
+// Others have a line as well when its file is unchanged since the commit, and the repository to which the links
+// lead has the commit. A fork may have others.
 // Pages for others must not have what is not committed, so they are made from the commit.
 export function readReasons(root, building) {
   const git = gitOf(root), commit = git("rev-parse", "HEAD")?.trim() ?? null, found = { __proto__: null }; // a reason may be any word
-  const pushed = Boolean(commit && git("branch", "--remotes", "--contains", commit)?.trim());
+  const names = (git("remote") ?? "").split("\n").filter((name) => name && OURS.test(git("remote", "get-url", name)?.trim()));
+  const pushed = names.some((name) => commit && git("for-each-ref", "--count=1", "--contains", commit, `refs/remotes/${name}/`)?.trim());
   for (const file of WRITERS) {
     const shared = pushed && (building || git("diff", "--quiet", "HEAD", "--", file) !== undefined);
     const text = building ? git("show", `HEAD:${file}`) ?? "" : readFileSync(new URL(file, root), "utf8");
@@ -153,7 +156,8 @@ export const reasons = {
 function tail(file) {
   let key, old, told;
   return () => {
-    const { ino, size, mtimeMs, ctimeMs } = statSync(file, { throwIfNoEntry: false }) ?? {};
+    const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
+    if (what && !what.isFile()) throw new Error("파일이 아님"); // to read a pipe could stop the server
     const now = [ino, size, mtimeMs, ctimeMs].join();
     if (now === key) return { start: false, lines: [] };
     const bytes = ino === undefined ? Buffer.alloc(0) : readFileSync(file);

@@ -46,7 +46,8 @@ function useEvents(source) {
     }
     let wanted = true;
     const show = (next) => { if (wanted) setState({ source, ...next }); };
-    STORED[`../../../../docs/demo/${SOURCES[source][1]}.jsonl`]().then(
+    const load = async () => STORED[`../../../../docs/demo/${SOURCES[source][1]}.jsonl`](); // it may not be there
+    load().then(
       (text) => show({ events: parse(text.trimEnd().split("\n")) }), () => show({ failed: true }));
     return () => { wanted = false; };
   }, [source]);
@@ -54,7 +55,8 @@ function useEvents(source) {
 }
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
-const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때", error: "멈추거나-실패하면" };
+// The first table of "멈추거나 실패하면" is about safety. What it says counts whatever else is told.
+const HELP = { failure: "움직이다가-실패했을-때", stop: "집기-전에-멈췄을-때", indeterminate: "실행이-안-될-때" }, FIRST = "멈추거나-실패하면";
 function Summary({ state: { events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
   if (lost) return <p role="status">개발 서버와 끊겼습니다. 다시 켜지면 이어집니다.</p>;
@@ -62,11 +64,11 @@ function Summary({ state: { events, lost, failed, error }, episodes, one }) {
   if (!events) return <p role="status">기록을 불러오는 중입니다.</p>;
   if (!events.length) return <p role="status">아직 기록이 없습니다. 다른 터미널에서 <code>uv run --locked robo-cleaner</code>를 실행하면 여기에 나옵니다.</p>;
   if (!one) {
-    const number = (state) => episodes.filter((episode) => episode.state === state).length, unsafe = episodes.filter((episode) => episode.unsafe).length;
+    const number = (one) => episodes.filter(({ state, word }) => state === one || (!state && word === one)).length, unsafe = episodes.filter((episode) => episode.unsafe).length;
     return (
       <p role="status">
         에피소드 {episodes.length}개, 사건 {events.length}건.{" "}
-        {[["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["", "진행 중"]]
+        {[["success", "성공"], ["failure", "실패"], ["indeterminate", "판정 불가"], ["error", "오류"], ["stop", "집기 전에 멈춤"], ["halt", "멈춤"], ["끝남", "끝남"], ["진행 중", "진행 중"]]
           .filter(([state]) => number(state)).map(([state, name]) => `${name} ${number(state)}`).join(", ")}.{unsafe > 0 && ` 안전 위반 ${unsafe}.`}
       </p>
     );
@@ -77,7 +79,7 @@ function Summary({ state: { events, lost, failed, error }, episodes, one }) {
 // The log is there to find where something went wrong, so this tells when, at which stage and why, and where to look.
 function Trouble({ one, onShow }) {
   const { event, stage, first, times, after, done, still } = troubleOf(one), { reason } = event, places = placesOf(reason);
-  const title = one.state === "stop" ? "멈춘 곳" : "문제가 난 곳"; // to stop before the grasp is often right
+  const title = ["stop", "halt"].includes(one.state) ? "멈춘 곳" : "문제가 난 곳"; // to stop before the grasp is often right
   const when = times.map((ends) => `${ends.map((time) => time.toFixed(3)).join("–")}초`).join(" 또는 ") + (times[0]?.length > 1 ? " 사이" : "");
   return (
     <section className="trouble" aria-label={title}>
@@ -89,7 +91,7 @@ function Trouble({ one, onShow }) {
       {first && <p>로봇은 {first.sim_time_s.toFixed(3)}초, {nameOf(first.stage)} 단계에서 멈췄습니다{first.reason && <>(<code>{first.reason}</code>)</>}.</p>}
       <p>
         {reason ? <><code>{reason}</code> <button type="button" onClick={() => onShow(event)}>그 줄 보기</button></> : "까닭은 기록에 없습니다."}{" "}
-        <a href={`${RUNBOOK}#${HELP[one.state] ?? HELP.error}`}>할 일</a>
+        <a href={`${RUNBOOK}#${(!one.unsafe && HELP[one.state]) || FIRST}`}>할 일</a>
         {places.length > 0 && (
           <span>
             이 까닭을 적는 코드
@@ -104,10 +106,16 @@ function Trouble({ one, onShow }) {
 const wentWell = ({ state, unsafe }) => !unsafe && (state === "success" || state === ""); // or it still runs
 // How often a replay has started and when, and how many events are there by now.
 const ALL = { count: 0, from: 0, shown: Infinity };
-// When each event comes in a replay. A new episode starts at zero again, right after the one before.
+const LONGEST = 2 ** 31 - 1; // ms. A longer wait would end at once
+// When each event comes in a replay. Every episode has a clock of its own that begins at zero.
 function timesOf(events) {
+  const clocks = new Map();
   let sum = 0;
-  return events.map(({ sim_time_s }, i) => (sum += Math.max(0, sim_time_s - (events[i - 1]?.sim_time_s ?? 0)) * 1000));
+  return events.map(({ episode_id, sim_time_s }) => {
+    sum += Math.max(0, sim_time_s - (clocks.get(episode_id) ?? 0)) * 1000;
+    clocks.set(episode_id, sim_time_s);
+    return sum;
+  });
 }
 
 function Log() {
@@ -141,7 +149,7 @@ function Log() {
   useEffect(() => {
     if (!playing) return;
     const times = timesOf(events), passed = () => performance.now() - replay.from;
-    const timer = setTimeout(() => setReplay({ ...replay, shown: times.findLastIndex((time) => time <= passed()) + 1 }), times[shown] - passed());
+    const timer = setTimeout(() => setReplay({ ...replay, shown: times.findLastIndex((time) => time <= passed()) + 1 }), Math.min(times[shown] - passed(), LONGEST));
     return () => clearTimeout(timer);
   }, [replay, events]);
   // What is asked before the terminal has loaded waits for it.

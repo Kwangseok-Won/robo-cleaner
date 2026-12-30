@@ -15,9 +15,10 @@ export const nameOf = (stage) => STAGES[stage] ?? stage;
 
 // What is shown must be of its kind. A field that is no text would break the whole page.
 const isWord = (value) => typeof value === "string", isName = (value) => isWord(value) && value.trim() !== "";
+const isId = (value) => isName(value) && !/\p{Cs}/u.test(value); // half of a sign fits in no address
 const isNumber = (value) => Number.isFinite(value), isCount = (value) => Number.isInteger(value) && value > 0;
 const isList = (fits) => (value) => Array.isArray(value) && value.every(fits);
-const NEEDED = { episode_id: isName, seq: isCount, sim_time_s: (value) => isNumber(value) && value >= 0, stage: isName, event: isName, reason: isWord };
+const NEEDED = { episode_id: isId, seq: isCount, sim_time_s: (value) => isNumber(value) && value >= 0, stage: isName, event: isName, reason: isWord };
 const OPTIONAL = {
   outcome: isWord, safety: isWord, next_stage: isWord, fault_stage: isWord,
   bin_id: isNumber, attempt: isNumber, requests: isNumber, empty: isList(isNumber), fallen: isList(isWord),
@@ -37,14 +38,23 @@ export function parse(lines, before) {
 }
 
 // How an episode ended, as far as its events tell. A robot that has stopped does not go on while the judge is asked.
-const stopOf = (order) => order.findLast(({ event }) => event === "stopped");
+const stopOf = (order) => order.findLast(({ event, next_stage }) => event === "stopped" || next_stage === "STOP") ?? order.findLast(({ stage }) => stage === "STOP");
+// Whether the arm had moved by this event. Nobody knows if an event before it is missing.
+const STILL = ["SCAN", "SELECT", "standby", "STOP"];
+function movedBy(order, event) {
+  const until = order.slice(0, order.indexOf(event) + 1);
+  if (until.some(({ stage }) => !STILL.includes(stage))) return true;
+  return until.every(({ seq }, i) => seq === i + 1) ? false : undefined;
+}
 function ending(order) {
   const { event, reason, next_stage, outcome, safety } = order.at(-1), stop = stopOf(order);
   if (event === "judged") return { state: OUTCOMES[outcome] ? outcome : "indeterminate", word: OUTCOMES[outcome] ?? outcome ?? OUTCOMES.indeterminate, reason, unsafe: safety === "violation" };
   if (event === "error") return { state: "error", word: EVENTS.error, reason };
-  if (stop && stop.stage !== "SELECT") return { state: "failure", word: "움직이다 멈춤", reason: stop.reason };
-  if (stop || next_stage === "FINISH") return { state: "stop", word: "집기 전에 멈춤", reason: (stop ?? order.at(-1)).reason };
-  return { state: "", word: "진행 중", reason: "" };
+  if (stop) {
+    const moved = movedBy(order, stop), [state, word] = moved ? ["failure", "움직이다 멈춤"] : moved === false ? ["stop", "집기 전에 멈춤"] : ["halt", "멈춤"];
+    return { state, word, reason: stop.reason };
+  }
+  return { state: "", word: next_stage === "FINISH" ? "끝남" : "진행 중", reason: "" };
 }
 // The robot gives every episode a UUID. Its first eight signs are enough for a person.
 const shortOf = (id) => /^[0-9a-f]{8}(?=(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$)/.exec(id)?.[0] ?? id;
@@ -87,8 +97,7 @@ export function troubleOf({ order, reason }) {
   const last = [stage, stop?.stage].includes(runs.at(-1)?.stage) ? runs.pop() : undefined;
   return {
     event, stage, first, times: [[time]], after: last?.stage === stage ? time - last.time[0] : undefined, done: runs.at(-1)?.stage,
-    // Nothing was started, and no event is missing that could tell of it.
-    still: !starts.length && ["SCAN", "SELECT", "STOP"].includes(stage) && order.every(({ seq }, i) => seq === i + 1),
+    still: movedBy(order, event) === false,
   };
 }
 
