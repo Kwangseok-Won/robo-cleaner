@@ -1096,6 +1096,24 @@ def test_script_fails_when_a_hand_carries_the_arm(bins, monkeypatch, capsys, fie
 
 
 @needs_camera
+def test_a_force_that_cannot_reach_the_arm_is_no_fault(bins, monkeypatch, capsys):
+    """The table and the foot of the arm do not move, whatever pushes them."""
+    import check_control
+
+    start = bins.start
+
+    def pushed(model):
+        data = start(model)
+        for part in ("world", "base"):
+            data.xfrc_applied[model.body(part).id, 2] = 1
+        return data
+
+    monkeypatch.setattr(bins, "start", pushed)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 0, capsys.readouterr().out
+
+
+@needs_camera
 @pytest.mark.parametrize("carried", [False, True])
 def test_script_fails_when_a_stage_makes_its_steps_in_parts(
     bins, monkeypatch, capsys, carried
@@ -1143,6 +1161,48 @@ def test_script_fails_when_the_planner_knows_another_arm(bins, monkeypatch, caps
     assert check_control.main() == 1
     last = capsys.readouterr().out.splitlines()[-1]
     assert last == "FAIL 6 actuators, and the planner knows 1"
+    # The path has six angles, however many servos there are.
+    with pytest.raises(bins.MotionError, match=r"^1 actuators, and a target has 6$"):
+        check_control.Servos.of(other)
+
+
+def test_the_order_of_a_target_is_that_of_the_path(bins, monkeypatch):
+    """Not that of the actuators. Two of them may have changed places everywhere."""
+    import check_control as check
+
+    angles = np.array([0.4, -0.3, 0.5, 0.2, -0.6, 0.1])
+    tip, arm = check.fingertip()(angles), bins.pick.arm_model()
+    assert tuple(check.turned(arm)) == check.PATH
+    arm.actuator_trnid[:2, 0] = arm.actuator_trnid[1::-1, 0]
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: arm)
+    np.testing.assert_allclose(check.fingertip()(angles), tip, atol=1e-12)
+    servos = check.Servos.of(arm)  # the scene has the same arm
+    wrong = "turns another joint than the planner means"
+    assert servos.faults() == [f"shoulder_pan {wrong}", f"shoulder_lift {wrong}"]
+
+
+def test_a_servo_without_a_joint_is_told_and_breaks_nothing(bins, monkeypatch):
+    """The jaws could hang on a tendon, in the scene and in the arm of the planner."""
+    import check_control as check
+
+    arm = bins.pick.arm_model()
+    arm.actuator_trntype[5] = mj.mjtTrn.mjTRN_TENDON
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: arm)
+    servos = check.Servos.of(arm)
+    assert "gripper turns another joint than the planner means" in servos.faults()
+    assert servos.table().splitlines()[-1].startswith("gripper ")
+
+
+def test_the_table_has_the_servos_as_they_were_compared(bins):
+    """The runner may change the model behind the last look at it."""
+    import check_control as check
+
+    arm = bins.pick.arm_model()
+    servos = check.Servos.of(arm)
+    table = servos.table()
+    arm.actuator_gainprm[:], arm.actuator_biasprm[:] = 0, 0
+    arm.actuator_forcerange[:], arm.actuator_ctrlrange[:] = 0, 0
+    assert servos.table() == table and "998.22" in table
 
 
 def test_script_adds_up_only_stages_of_the_same_length(bins, monkeypatch, capsys):

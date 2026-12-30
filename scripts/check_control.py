@@ -37,6 +37,7 @@ from robo_cleaner.config import load_config
 
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
 CENTRE_MM = 1000 * load_config()["stack_boxes"]["center_max_m"]  # of the judge
+PATH = *pick_poc.ARM_JOINTS, pick_poc.GRIPPER_JOINT  # the angles of a target in order
 LAW_HEAD = """torque = kp * (target - angle) - kv * speed, cut off at both limits
 
                              limits, N m   at rest from, deg
@@ -50,7 +51,7 @@ stage       s   median   max lower   median   max  the limit   rad/s  rad/s2"""
 class Servos:
     """The servos of the compiled model, one entry per joint."""
 
-    names: list  # of the joints, in the order of the path
+    names: tuple  # of the joints, in the order of the path
     called: list  # the actuators whose names the planner does not know
     angles: np.ndarray  # where qpos keeps the angle of the joint
     speeds: np.ndarray  # where qvel and the torques keep it
@@ -69,7 +70,7 @@ class Servos:
 
     @classmethod
     def of(cls, model):
-        kp = model.actuator_gainprm[:, 0]
+        kp = model.actuator_gainprm[:, 0].copy()  # as it is now
         offset, spring, damper = model.actuator_biasprm[:, :3].T
         on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
         joints = np.where(on_joint, model.actuator_trnid[:, 0], 0)
@@ -79,21 +80,20 @@ class Servos:
         least, most = model.jnt_actfrcrange[joints].T
         first, last = model.actuator_ctrlrange.T
         arm = bins.pick.arm_model()
-        if model.nu != arm.nu:
-            text = f"{model.nu} actuators, and the planner knows {arm.nu}"
-            raise bins.MotionError(text)
+        for count, who in ((arm.nu, "the planner knows"), (len(PATH), "a target has")):
+            if model.nu != count:
+                raise bins.MotionError(f"{model.nu} actuators, and {who} {count}")
         planned_first, planned_last = arm.actuator_ctrlrange.T
-        joint_names, planned_names = turned(model), turned(arm)
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
         # Remembering needs a state or a delay. A PD servo has none of them.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
         held = [part for part in range(model.nbody) if model.body_gravcomp[part]]
         return cls(
-            planned_names,
+            PATH,
             [
                 (name, own)
-                for i, name in enumerate(planned_names)
+                for i, name in enumerate(PATH)
                 if (own := model.actuator(i).name) != arm.actuator(i).name
             ],
             model.jnt_qposadr[joints],
@@ -111,10 +111,7 @@ class Servos:
                 ]
             ),
             crossed=np.array(
-                [
-                    own != meant
-                    for own, meant in zip(joint_names, planned_names, strict=True)
-                ]
+                [own != meant for own, meant in zip(turned(model), PATH, strict=True)]
             ),
             geared=~turns | (model.actuator_gear[:, 0] != 1),
             cut=(model.jnt_actfrclimited[joints] != 0)
@@ -200,7 +197,7 @@ class Servos:
 
 
 def turned(model):
-    """The joint of every actuator. The path has its angles in this order."""
+    """The joint of every actuator. None where it turns something else."""
     on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
     return [
         model.joint(joint).name if on_joint[i] else None
@@ -247,10 +244,10 @@ class Result:
 def fingertip():
     """A function from six joint angles to the tip. It uses the arm of the planner."""
     arm = bins.pick.arm_model()
-    data = mj.MjData(arm)
+    data, spots = mj.MjData(arm), [arm.joint(name).qposadr[0] for name in PATH]
 
     def place(angles):
-        data.qpos[:] = angles
+        data.qpos[spots] = angles
         mj.mj_kinematics(arm, data)
         return data.site(pick_poc.TIP).xpos.copy()
 
@@ -278,7 +275,9 @@ def episode(seed, place):
         if not judging:
             raise bins.MotionError("The arm moved while the judge did not watch")
         # A hand that carries the arm shows in no torque of a servo.
-        if data.xfrc_applied.any() or data.qfrc_applied.any():
+        root = model.body_rootid[model.jnt_bodyid[model.dof_jntid[servos.speeds[0]]]]
+        links = (model.body_rootid == root) & (model.body_weldid != 0)
+        if data.xfrc_applied[links].any() or data.qfrc_applied[servos.speeds].any():
             raise bins.MotionError("A force from outside moves the arm")
         step(model, data, *more, **options)
         watched += 1
