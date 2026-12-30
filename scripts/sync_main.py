@@ -22,21 +22,26 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-BACKUP = Path(".git/robo-cleaner-scheduled.before-v2.1.bak")
+VERSION = "v2.2"
+BACKUP = Path(f".git/robo-cleaner-scheduled.before-{VERSION}.bak")
 # Digest of the unmodified v1 scheduled copy, before overlap support.
 V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
-# The repository installer and the standalone v2 release have different bytes.
+# The repository installer and the standalone release have different bytes.
 V2 = {
     "af2ae772208cdf38863fb988a8bcf429fbdbe601987bb26dd0dedf71d205f128",
     "0415590a8d1d0bae7477fe1b635d5bc41b5cb83c7c277739295a63cb33e951e5",
 }
+V21 = {
+    "6051320de0c7cd379634ad10a6f2a966dc1c00fbbc89a7a199a042bfac41f9b2",
+    "bbe49eb654e100bbe0ad417aff3499d920782c6e22a6fcf9fec6e0efda143266",
+}
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
+# Without REBASE_HEAD, which Git leaves behind when a rebase has ended.
 OPERATIONS = (
     "index.lock",
     "MERGE_HEAD",
-    "REBASE_HEAD",
     "CHERRY_PICK_HEAD",
     "REVERT_HEAD",
     "rebase-apply",
@@ -238,6 +243,19 @@ def safe_path(name):
     return p
 
 
+def check_replaceable(path, name):
+    """Git would stop half-way, and every later run would stop at its traces."""
+    try:
+        path.rename(path)  # nothing happens, but Windows asks for the same right
+    except PermissionError as exc:
+        shared = getattr(exc, "winerror", None) == 32  # a sharing violation
+        raise PauseError(
+            f"Another program has {name} open."
+            if shared
+            else f"No permission to replace {name}."
+        ) from exc
+
+
 def paths(old, new):
     incoming = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
     added = names(
@@ -257,6 +275,7 @@ def paths(old, new):
             )
         else:
             check(ordinary(p), "Incoming update to a missing, linked or special file.")
+            check_replaceable(p, name)
     both = dirty & incoming
     if both:
         modified = names(
@@ -843,7 +862,7 @@ def replace_worker(restore):
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() in {V1, *V2}
+    old = hashlib.sha256(current).hexdigest() in {V1, *V2, *V21}
     check(old or current == source, "Different worker. Keep the existing copy.")
     if not restore and current == source:
         return
@@ -852,7 +871,7 @@ def replace_worker(restore):
     check(ordinary(BACKUP), "Missing or unsafe pre-upgrade backup.")
     saved = BACKUP.read_bytes()
     check(
-        hashlib.sha256(saved).hexdigest() in {V1, *V2}
+        hashlib.sha256(saved).hexdigest() in {V1, *V2, *V21}
         and (not old or current == saved),
         "Unexpected pre-upgrade backup.",
     )
@@ -881,7 +900,7 @@ def configure_task(options):
             if options.restore_task:
                 print("Restored the previous scheduled worker.")
                 return
-            print("Verified scheduled worker v2.1.")
+            print(f"Verified scheduled worker {VERSION}.")
         # Run the verified code under the same lock. A competing task must not
         # leave us displaying an earlier run's success after installation.
         run(argparse.Namespace(install=False, scheduled=True))
@@ -911,7 +930,7 @@ def run(options):
     if scheduled:
         stamp = datetime.now().isoformat(timespec="seconds")
         message = " ".join(message.splitlines())
-        publish(LOG, f"{stamp} v2.1 {status} {message}\n".encode())
+        publish(LOG, f"{stamp} {VERSION} {status} {message}\n".encode())
     else:
         print(message)
     return int(options.install and status == "PAUSED")
@@ -925,7 +944,9 @@ if __name__ == "__main__":
         "--install-task", action="store_true", help="Schedule on Windows."
     )
     mode.add_argument(
-        "--upgrade-task", action="store_true", help="Upgrade the stock v1 or v2 worker."
+        "--upgrade-task",
+        action="store_true",
+        help="Upgrade the stock v1, v2 or v2.1 worker.",
     )
     mode.add_argument(
         "--restore-task", action="store_true", help="Restore the pre-upgrade worker."
