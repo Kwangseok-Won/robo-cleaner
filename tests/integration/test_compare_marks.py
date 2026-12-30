@@ -30,15 +30,20 @@ def marks():
 
 @pytest.fixture
 def paint(marks, monkeypatch):
-    """Give the boxes that already stand in the bins another colour, for compare()."""
+    """Give the things that already lie in the bins another colour and height."""
 
-    def boxes(brightness):
+    def boxes(brightness, high):
         arrange = marks.bin_layout.arrange
+        floor = marks.pick.DESK + marks.bins.FLOOR
 
         def arrange_and_paint(model, layout):
             arrange(model, layout)
             for number in layout.occupied:
-                model.geom(f"stored_{number}").rgba[:3] = brightness
+                box = model.geom(f"stored_{number}")
+                box.rgba[:3], box.size[2] = brightness, high / 2
+                place = model.joint(f"stored_{number}_free").qposadr[0]
+                for pose in (model.qpos0, *model.key_qpos):
+                    pose[place + 2] = floor + high / 2
 
         monkeypatch.setattr(marks.bin_layout, "arrange", arrange_and_paint)
 
@@ -53,7 +58,7 @@ def errors(row):
 def look(marks, seed, change=None, condition="camera", tower=True):
     """What the program that is active now makes of one layout: picture, observation."""
     bins, layout = marks.bins, marks.bin_layout.draw(seed, condition)
-    model = bins.build(marks.TAG, bins.BIN_IDS, True, False, layout.occupied)
+    model = bins.build(marks.TAG, bins.BIN_IDS, tower, False, layout.occupied)
     marks.bin_layout.arrange(model, layout)
     if change:
         change(model)
@@ -76,20 +81,20 @@ def test_with_the_present_marks_and_camera_it_sees_what_the_robot_sees(marks):
 
 
 SHOWN = {  # numbers that can be read, and floors with a pattern
-    "joined": ({1, 2, 3, 4, 5, 6, 7, 8}, 3),
-    "sheet": ({1, 2, 3, 4}, 3),
-    "large": ({9}, 3),
-    "diagonal": ({1, 3}, 3),
-    "sheet_only": ({1, 2, 3, 4}, 0),
-    "once": (set(), 3),
+    ("joined", "now"): ({1, 2, 3, 4, 5, 6, 7, 8}, 3),
+    ("sheet", "now"): ({1, 2, 3, 4}, 3),
+    ("large", "now"): ({9}, 3),
+    ("diagonal", "now"): ({1, 3}, 3),
+    ("sheet_only", "s8_here"): ({1, 2, 3, 4}, 0),
+    ("once", "now"): (set(), 3),
 }
 
 
 @render
-@pytest.mark.parametrize("name", SHOWN)
-def test_the_picture_shows_only_the_marks_of_its_set(marks, name):
+@pytest.mark.parametrize(("name", "camera"), SHOWN)
+def test_the_picture_shows_only_the_marks_of_its_set(marks, name, camera):
     """Otherwise the study would praise a set for marks that should be away."""
-    with marks.Study(name, trust=True).running() as study:
+    with marks.Study(name, camera, trust=True).running() as study:
         picture, seen = look(marks, SEED)
         read = marks.blocks.find_markers(picture, marks.WORDS)
         gray = cv2.cvtColor(picture, cv2.COLOR_RGB2GRAY)
@@ -97,7 +102,7 @@ def test_the_picture_shows_only_the_marks_of_its_set(marks, name):
         floors = marks.find_patterns(gray, pose)
         middle = np.array([[*marks.SETUP["reference_m"], marks.pick.DESK]])
         ((x, y),) = np.rint(marks.blocks.in_picture(pose, middle)).astype(int)
-    assert (read.keys(), len(floors)) == SHOWN[name]
+    assert (read.keys(), len(floors)) == SHOWN[name, camera]
     assert len(seen.empty) == 3  # it finds them all the same
     if name != "large":  # between the four marks is the page, or else the table
         red, _, blue = picture[y, x].astype(int)
@@ -112,7 +117,7 @@ def test_the_released_program_reads_the_marks_on_one_sheet(marks, table, monkeyp
     def forbidden(*args):
         pytest.fail("The released program does not need this")
 
-    for name in ("number", "calibrate"):
+    for name in ("plan", "bin_at", "calibrate"):
         monkeypatch.setattr(marks.Study, name, forbidden)
     monkeypatch.setattr(marks, "Look", forbidden)
     told = [[0.325, 0.112], [0.465, 0.112], [0.465, -0.112], [0.325, -0.112]]
@@ -140,9 +145,10 @@ def test_a_photo_is_soft_and_noisy_and_the_same_every_time(marks):
 def released(marks):
     """Everything that a study may exchange while it runs."""
     names = {
-        marks.bins: ("build", "sense"),
+        marks.bins: ("build", "sense", "plan", "run", "BIN_IDS"),
+        marks.bin_layout: ("draw", "arrange"),
         marks.blocks: ("WIDTH", "HEIGHT", "FOVY", "K"),
-        marks.bin_capture: ("WIDTH", "HEIGHT", "K"),
+        marks.bin_capture: ("WIDTH", "HEIGHT", "K", "read"),
         marks.bin_errors: ("WIDTH", "HEIGHT", "K", "prepare"),
         marks.pick: ("WIDTH", "HEIGHT", "load_spec"),
     }
@@ -152,10 +158,14 @@ def released(marks):
     return own | {("settings", n): marks.bin_errors.SETUP[n] for n in finger}
 
 
-@pytest.mark.parametrize("name", ["sheet", "joined"])
+EASY = {("multi_bin", "run"), ("multi_bin", "BIN_IDS")}  # for less than the whole task
+
+
+@pytest.mark.parametrize("name", ["sheet", "joined", "sheet_only"])
 def test_after_a_run_that_broke_off_everything_is_as_released(marks, name):
     before, matrix = released(marks), marks.blocks.K.copy()
-    study = marks.Study(name, "near")
+    many = {"level": 1, "phones": 3} if name == "sheet_only" else {}
+    study = marks.Study(name, "near", **many)
     with pytest.raises(RuntimeError, match="broke off"), study.running():
         inside = released(marks)
         marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
@@ -163,8 +173,12 @@ def test_after_a_run_that_broke_off_everything_is_as_released(marks, name):
         raise RuntimeError("broke off")
     exchanged = {name for name in before if inside[name] is not before[name]}
     kept = {("pick_place", "load_spec")}
-    if name == "sheet":  # only the released sense() has to be told where the marks are
+    if name == "joined":  # its marks tell which bin is which
+        kept.add(("multi_bin", "plan"))
+    else:  # only the released sense() has to be told where the marks are
         kept.add(("settings", "desk_xy_m"))
+    if not many:
+        kept |= EASY | {("bin_capture", "read")}
     assert exchanged == before.keys() - kept
     after = released(marks)
     assert all(after[name] is before[name] for name in before)
@@ -241,15 +255,32 @@ def test_the_folded_arm_hides_floors_from_above_the_shoulder_only(marks, monkeyp
     assert hidden[0.6, 0.3][1] == 4
 
 
+def test_the_floors_are_counted_from_where_a_knock_moves_the_camera(marks, monkeypatch):
+    """C-02 moves it by up to 10 mm. Here it hangs far lower, which nobody misses."""
+    monkeypatch.setitem(marks.SETUP, "hidden_ahead_m", [0.12])
+    monkeypatch.setitem(marks.SETUP, "hidden_above_m", [0.65])
+    draw = marks.bin_layout.draw
+    walls = []
+    for lower in (0, 0.45):
+        camera = (0.0, 0.0, -lower, 0.0, 0.0, 0.0)
+        monkeypatch.setattr(
+            marks.bin_layout,
+            "draw",
+            lambda *args, camera=camera: marks.replace(draw(*args), camera=camera),
+        )
+        walls.append(marks.hidden_cells([1000])[-1]["by_wall"])
+    assert walls == [0, 1]
+
+
 FAULTS = {  # of a reference: what the robot says instead of a wrong grasp
     ("joined", "corner", 0.02): "Missing marker IDs",
     ("joined", "smudge", 8): "Missing marker IDs",
     ("joined", "turned", 180): "Rim marker is not aligned",
     ("sheet", "corner", 0.02): "Reference not read",
     ("sheet", "smudge", 8): "Reference not read",
-    ("sheet", "turned", 1): "Reference turned or of a wrong size",
+    ("sheet", "turned", 1): "Reference in a wrong place or size",
     ("sheet", "turned", 180): "Reference or camera in a wrong place",
-    ("sheet", "shrunk", 0.03): "Reference turned or of a wrong size",
+    ("sheet", "shrunk", 0.03): "Reference in a wrong place or size",
     ("large", "shrunk", 2 / 3): "Reference or camera in a wrong place",  # the 50 mm one
 }
 
@@ -283,9 +314,92 @@ def test_the_released_program_believes_a_sheet_that_lies_wrong(marks, fault, lea
 def test_calibrated_once_it_stops_when_somebody_touched_the_camera(marks):
     """Nothing lies on the table any more, but its edges are still there."""
     with marks.Study("once").running():
-        assert look(marks, SEED, condition="layout")[1].empty == (6, 7, 8)
+        assert len(look(marks, SEED, condition="layout")[1].empty) == 3
         with pytest.raises(ValueError, match=r"^Camera moved: table edge"):
             look(marks, SEED, condition="camera")
+
+
+@render
+@pytest.mark.parametrize(
+    ("beside", "reason", "unread"),
+    [
+        (0.3, "Reference not read: [1, 2]", "1 2"),  # they are out of the picture
+        (0.04, "Reference or camera in a wrong place: ", ""),
+    ],
+)
+def test_a_bad_first_picture_is_a_line_of_the_table(marks, beside, reason, unread):
+    """It is taken before the episode begins. Other seeds must follow all the same."""
+    study = marks.Study("once", "now", ("moved", beside), trust=True)
+    row = marks.compare(study, SEED, "layout")
+    assert row["reason"].startswith(reason) and row["unread"] == unread
+    if unread:
+        assert {row[key] for key in ("camera_mm", "box_mm", "bins_mm")} == {""}
+    else:  # a table of pictures goes on, to see how far off the answers would be
+        assert errors(row) == pytest.approx([40] * 4, abs=1)
+    row = marks.episode(marks.Study("once", "now", study.fault), SEED, "layout")
+    assert row["outcome"] == "stop" and row["reason"].startswith(reason)
+
+
+@render
+def test_the_first_picture_comes_through_the_same_lens(marks):
+    """A fingerprint is there from the beginning, and only once."""
+
+    def first(fault=None, error=None):
+        study = marks.Study("once", "now", fault, trust=True)
+        with study.running():
+            spoil = error and marks.bin_errors.prepare(SEED, *error)[1]
+            marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
+            return study.first, spoil or study.spoil
+
+    clean, _ = first()
+    soft = marks.Study("once", trust=True, photo=True)
+    with soft.running():  # and from the same sensor
+        marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
+        np.testing.assert_array_equal(soft.first, marks.as_photo(clean))
+    for dirt in ({"error": ("smudge", 1)}, {"fault": ("smudge", 1.6)}):
+        dirty, spoil = first(**dirt)
+        assert (dirty != clean).any()
+        np.testing.assert_array_equal(dirty, spoil(clean))
+
+
+@render
+@pytest.mark.parametrize(
+    ("condition", "found", "reason"),
+    [
+        ("even", 3, ""),
+        ("side_window", 0, ""),
+        ("back_window", 0, "Reference not read: "),
+    ],
+)
+def test_light_from_another_side_is_no_reason_for_a_wrong_answer(
+    marks, condition, found, reason
+):
+    """The walls throw shadows into the bins, so none of them looks empty. Behind the
+    robot the sun throws the shadow of the arm onto the sheet as well."""
+    study = marks.Study("sheet_only", "s8_here", table="white", phones=3)
+    row = marks.compare(study, SEED, condition)
+    assert row["condition"] == condition and row["reason"].startswith(reason)
+    assert bool(row["reason"]) == bool(reason)
+    assert (row["found"], row["wrong"]) == (found, 0)
+    if not reason:  # the camera was knocked as well, and the sheet tells it
+        assert max(errors(row)) < 1
+        assert marks.apart(study.look.pose, marks.hung(study.camera))[0] > 1
+    if condition == "side_window":  # nor does the released robot find one
+        now = marks.compare(marks.Study("now", table="white"), SEED, condition)
+        assert (now["found"], now["wrong"]) == (0, 0)
+
+
+def test_the_lamps_of_the_study_are_those_of_the_rooms(marks):
+    """scripts/find_blocks.py lights its room in the same way."""
+    world = marks.blocks.World(0)
+    model = marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
+    for name in ("window at the side", "window behind"):
+        world.set_light(name)
+        room = marks.blocks.LIGHTS[name]
+        marks.move_light(model, room)
+        for part in ("pos", "dir"):
+            told, wanted = (getattr(m.light(0), part) for m in (model, world.model))
+            np.testing.assert_allclose(told, wanted, atol=1e-7)
 
 
 @render
@@ -309,6 +423,25 @@ def test_a_small_thing_or_the_known_fingerprint_does_no_harm(marks, fault):
     assert max(errors(row)) < 1
 
 
+WRONG = [("shrunk", 3), ("shrunk", 1), ("shrunk", -0.1), ("corner", 0), ("smudge", 0)]
+WRONG += [("corner", -0.01), ("turned", float("nan")), ("moved", float("inf"))]
+
+
+@pytest.mark.parametrize("fault", [*WRONG, ("torn", 1)], ids=str)
+def test_a_fault_of_no_possible_size_is_refused(marks, fault, monkeypatch, capsys):
+    """3 percent are 0.03. A size of 3 would turn the paper inside out."""
+    why = "Unknown fault" if fault[0] == "torn" else f"is no size of {fault[0]}: "
+    with pytest.raises(ValueError, match=why):
+        marks.Study("sheet", "now", fault)
+    words = ["compare_marks.py", "pictures", "--marks", "sheet"]
+    monkeypatch.setattr(sys, "argv", [*words, "--fault", *map(str, fault)])
+    with pytest.raises(SystemExit):
+        marks.main()
+    assert why in capsys.readouterr().err
+    marks.check_fault("shrunk", 0)
+    marks.check_fault("turned", -1)
+
+
 @pytest.mark.parametrize(("reference", "limit"), [("sheet", 1), ("large", 2)])
 def test_one_wrong_corner_is_noticed_or_does_no_harm(marks, reference, limit):
     """No rendering: the corners follow from a camera pose, and the table is drawn."""
@@ -318,9 +451,10 @@ def test_one_wrong_corner_is_noticed_or_does_no_harm(marks, reference, limit):
     true = marks.hung(camera)
     (left, right), (near, far) = zip(area.lower, area.upper, strict=True)
     table = [(left, near), (right, near), (right, far), (left, far)]
-    white = np.full((blocks.HEIGHT, blocks.WIDTH, 3), (90, 100, 120), np.uint8)
+    image = np.full((blocks.HEIGHT, blocks.WIDTH, 3), (90, 100, 120), np.uint8)
     pixels = blocks.in_picture(true, np.array([(*xy, area.top) for xy in table]))
-    cv2.fillConvexPoly(white, np.rint(pixels).astype(np.int32), (255, 213, 161))
+    cv2.fillConvexPoly(image, np.rint(pixels).astype(np.int32), (255, 213, 161))
+    nothing = np.zeros(image.shape[:2], bool)
     height = pick.DESK + bins.FLOOR
     places = np.array([(*xy, height) for xy in bins.TASK["sites_m"]])
     seen = {n: blocks.in_picture(true, points) for n, points in corners.items()}
@@ -332,13 +466,80 @@ def test_one_wrong_corner_is_noticed_or_does_no_harm(marks, reference, limit):
             shift = pixels_off * np.array([np.cos(way), np.sin(way)])
             found[noise.choice(list(found))][noise.integers(4)] += shift
             pose = marks.camera_from(found, corners)
-            if marks.doubt(pose, found, corners, camera, white):
+            view = marks.shapes.View(image, image, pose, nothing)
+            if marks.doubt(view, found, corners, true, marks.SETUP["table_off_max_m"]):
                 noticed += 1
                 continue
             told = blocks.on_plane(pose, blocks.in_picture(true, places), height)
             error = np.linalg.norm((told - places)[:, :2], axis=1).max()
             assert 1000 * error < limit, (pixels_off, way)
     assert noticed >= 4 * 12  # from two pixels on
+
+
+@pytest.mark.parametrize(("turn", "stops"), [(2.5, False), (3.5, True)])
+def test_a_camera_that_hangs_turned_stops_the_robot(marks, turn, stops):
+    """The pose fits the reference and the table, but nobody hung the camera so."""
+    view, corners = drawn_table(marks, 40, 120), marks.measured("sheet")
+    seen = {n: marks.blocks.in_picture(view.pose, c) for n, c in corners.items()}
+    planned = view.pose.copy()
+    planned[:3, :3] = planned[:3, :3] @ cv2.Rodrigues(np.deg2rad([0.0, turn, 0.0]))[0]
+    why = marks.doubt(view, seen, corners, planned, 0.003)
+    assert why.startswith("Reference or camera in a wrong place: 0 mm and 3.5") == stops
+    assert stops or why == ""
+
+
+def drawn_table(marks, floor, side):
+    """The view of the phone in front of the robot: a plain table and what is below it.
+
+    floor: its brightness. side: that of the side faces of the table.
+    """
+    blocks, area = marks.blocks, marks.default_workspace()
+    pose = marks.aimed(marks.PHONES["front"])
+    large = np.full((4 * blocks.HEIGHT, 4 * blocks.WIDTH, 3), floor, np.uint8)
+    ends = [(x, y) for x in (area.lower[0], area.upper[0]) for y in area.lower[1:2]]
+    ends += [(x, area.upper[1]) for x, _ in ends[::-1]]
+    upper, lower = (
+        np.array([(*end, area.top - deep) for end in ends]) for deep in (0, 0.02)
+    )
+    for points, color in ((np.concatenate((upper, lower)), side), (upper, 200)):
+        pixels = 4 * (blocks.in_picture(pose, points) + 0.5) - 0.5
+        hull = cv2.convexHull(np.rint(pixels).astype(np.int32))
+        cv2.fillConvexPoly(large, hull, (color,) * 3)
+    size = blocks.WIDTH, blocks.HEIGHT
+    image = cv2.resize(large, size, interpolation=cv2.INTER_AREA)
+    nothing = np.zeros(image.shape[:2], bool)
+    return marks.shapes.View(image, image, pose, nothing)
+
+
+@pytest.mark.parametrize(("floor", "side"), [(40, 120), (250, 150), (120, 160)])
+def test_the_edges_of_the_table_tell_how_far_off_a_pose_is(marks, floor, side):
+    """Above a bright floor the lower edge of its side is the steeper one."""
+    view = drawn_table(marks, floor, side)
+    assert marks.table_off(view) < 0.0015
+    for axis in (0, 1):
+        pose = view.pose.copy()
+        pose[axis, 3] += 0.006
+        off = marks.table_off(marks.replace(view, pose=pose))
+        assert off == pytest.approx(0.006, abs=0.0015)
+
+
+def test_an_edge_that_nobody_can_see_tells_nothing(marks):
+    """The floor is as bright as the table, and things lie there at any distance."""
+    view, blocks = drawn_table(marks, 200, 200), marks.blocks
+    assert marks.table_off(view) is None
+    area, image = marks.default_workspace(), view.image.copy()
+    chance = np.random.default_rng(0)
+    for axis, limit, out in ((0, area.lower, -1), (0, area.upper, 1)):
+        for along in np.arange(area.lower[1], area.upper[1], 0.01):
+            spot = np.full((4, 3), area.top)
+            near = limit[axis] + out * chance.uniform(0.002, 0.018)
+            spot[:, 0] = near + out * np.array([0, 0, 0.01, 0.01])
+            spot[:, 1] = along + np.array([0, 0.01, 0.01, 0])
+            pixels = np.rint(blocks.in_picture(view.pose, spot)).astype(np.int32)
+            cv2.fillConvexPoly(image, pixels, (60, 60, 60))
+    assert (
+        marks.table_off(marks.shapes.View(image, image, view.pose, view.hidden)) is None
+    )
 
 
 @render
@@ -352,8 +553,8 @@ def test_only_the_tower_is_picked_and_only_an_empty_bin_is_used(marks):
         for name in ("box", "support"):
             model.geom(name).rgba[3] = 0
 
-    for name in ("sheet", "sheet_only"):  # with a pattern on every floor and without
-        with marks.Study(name).running() as study:
+    for name in (("sheet", "now"), ("sheet_only", "s8_here")):  # with patterns, without
+        with marks.Study(*name).running() as study:
             _, seen = look(marks, FULL)
             assert seen.empty == () and study.look.floors == []
             with pytest.raises(ValueError, match="No empty bin"):
@@ -368,13 +569,12 @@ def test_two_boxes_on_the_table_leave_the_choice_to_people(marks):
     """Mark 5 names the box to pick. Its colour alone does not."""
 
     def add_another(model):
-        marks.leave_one_box(model)
         start = model.joint("stored_6_free").qposadr[0]
         for pose in (model.qpos0, *model.key_qpos):
             pose[start : start + 3] = 0.22, -0.2, marks.pick.DESK + 0.02
 
     with (
-        marks.Study("sheet").running(),
+        marks.Study("sheet", level=4).running(),
         pytest.raises(ValueError, match="2 boxes look like the one to pick"),
     ):
         look(marks, FULL, add_another, tower=False)
@@ -400,39 +600,227 @@ def test_a_small_thing_on_the_pattern_makes_a_bin_full(marks):
 
 
 @render
-@pytest.mark.parametrize(("name", "taken"), [("sheet", 0), ("sheet_only", 3)])
-def test_a_white_box_hides_in_a_bin_without_a_pattern(marks, name, taken, paint):
-    """The reason to keep the checkerboards in the bins. The table counts it."""
-    paint(0.95)
-    row = marks.compare(marks.Study(name), FULL, "camera")
-    assert (row["full_as_empty"], row["found"], row["empty_bins"]) == (taken, 0, 0)
+@pytest.mark.parametrize("brightness", [0.16, 0.6, 0.95])  # of 1
+def test_a_box_without_a_colour_fills_a_bin_without_a_pattern(marks, brightness, paint):
+    """Black and grey have no colour either, and a white box has dark sides."""
+    paint(brightness, 0.04)
+    row = marks.compare(marks.Study("sheet_only", "s8_here"), FULL, "camera")
+    assert (row["reason"], row["wrong"]) == ("", 0)
 
 
 @render
-@pytest.mark.parametrize("table", ["white", "grey"])
-def test_the_box_without_a_mark_needs_a_wooden_table(marks, table):
-    """The study knows the table by its wooden colour. Marks need no colour."""
-    for name in ("now", "joined"):
-        row = marks.compare(marks.Study(name, table=table), SEED, "camera")
-        assert (row["reason"], row["found"]) == ("", 3)
-    with (
-        marks.Study("sheet", table=table).running(),
-        pytest.raises(ValueError, match="0 boxes look like the one to pick"),
-    ):
-        look(marks, SEED)
+@pytest.mark.parametrize("table", ["white", "grey", "dark"])
+def test_the_colour_of_the_table_does_not_matter(marks, table):
+    """The real table is as white as the bins."""
+    for name in (("now", "now"), ("sheet", "now"), ("sheet_only", "s8_here")):
+        row = marks.compare(marks.Study(*name, table=table), SEED, "camera")
+        assert (row["reason"], row["found"]) == ("", 3), name
+        assert max(errors(row)) < 1.5, name
 
 
 @render
 @pytest.mark.parametrize(
-    ("seed", "tiers"), [(FULL, (1, 1)), (FULL, (1, 2)), (FULL, (2, 1)), (STEEP, (2, 1))]
+    ("seed", "boxes", "told"), [(FULL, 1, 1), (FULL, 1, 2), (FULL, 2, 1), (STEEP, 2, 1)]
 )
-def test_a_wrong_number_of_tiers_is_noticed_without_mark_5(marks, seed, tiers):
-    """A single box looks like those in the bins. The wood around it tells it."""
-    row = marks.compare(marks.Study("sheet"), seed, "camera", tiers=tiers)
-    if tiers[0] == tiers[1]:
+@pytest.mark.parametrize("name", [("sheet", "now"), ("sheet_only", "s8_here")])
+def test_a_wrong_number_of_boxes_is_noticed_without_mark_5(
+    marks, name, seed, boxes, told
+):
+    """A higher top looks larger, so the outline fits no box of the told height."""
+    study = marks.Study(*name, level=3 + boxes)
+    row = marks.compare(study, seed, "camera", told=told)
+    if boxes == told:
         assert row["reason"] == "" and row["box_mm"] < 1
     else:
         assert row["reason"] == "0 boxes look like the one to pick"
+
+
+def arranged(marks, study, seed, condition="camera"):
+    """The scene of a study after everything has its place, and its layout."""
+    with study.running():
+        ids = marks.bins.BIN_IDS
+        layout = marks.bin_layout.draw(seed, condition)
+        full = layout.occupied
+        model = marks.bins.build(marks.TAG, ids, study.tower, False, full)
+        marks.bin_layout.arrange(model, layout)
+        return model, marks.bins.start(model), layout
+
+
+LEVELS = {  # which bins there are, how many boxes stand there, may a bin be full
+    1: ((6,), 1, False),
+    2: ((6,), 1, True),
+    3: ((6, 7), 1, True),
+    4: ((6, 7, 8), 1, True),
+    5: ((6, 7, 8), 2, True),
+}
+
+
+def test_a_level_leaves_things_out_and_changes_nothing_else(marks):
+    """An easier episode is the same one with fewer things. 5 is the released one."""
+    released, whole = marks.bin_layout.draw(FULL, "camera"), None
+    assert released.occupied == (6, 7, 8) and marks.LEVELS.keys() == LEVELS.keys()
+    for level, (ids, boxes, full) in sorted(LEVELS.items(), reverse=True):
+        study = marks.Study("now", level=level)
+        model, data, layout = arranged(marks, study, FULL)
+        assert layout.bins == {number: released.bins[number] for number in ids}
+        assert layout.occupied == (ids if full else ())
+        assert (layout.tower, layout.camera) == (released.tower, released.camera)
+        names = {model.geom(number).name for number in range(model.ngeom)}
+        for number in LEVELS[5][0]:
+            assert (f"marker_{number}" in names) == (number in ids)
+        assert ("support" in names) == study.tower == (boxes == 2)
+        box, whole = data.geom("box"), whole or data.geom("box")
+        np.testing.assert_allclose(box.xpos[:2], whole.xpos[:2], atol=1e-9)
+        np.testing.assert_allclose(box.xmat, whole.xmat, atol=1e-9)
+        lower = (2 - boxes) * marks.bins.stack.SIZE[2]
+        assert whole.xpos[2] - box.xpos[2] == pytest.approx(lower)
+
+
+def test_a_knock_moves_every_phone_by_itself(marks):
+    """As much as the first camera, but not in the same direction."""
+    study, away = marks.Study("sheet_only", "s8_here", phones=3), {}
+    for condition in ("layout", "camera"):
+        _, data, _ = arranged(marks, study, SEED, condition)
+        for name, phone in marks.PHONES.items():
+            eye, planned = data.camera(name), marks.aimed(phone)
+            axes = eye.xmat.reshape(3, 3) @ np.diag([1, -1, -1])
+            pose = marks.blocks.rigid(axes, eye.xpos)
+            away[condition, name] = marks.apart(pose, planned)
+            moved = 1000 * (pose[:3, 3] - planned[:3, 3])
+            assert max(abs(moved)) <= 10 and away[condition, name][1] <= np.sqrt(3)
+            if condition == "layout":
+                assert away[condition, name] == pytest.approx((0, 0), abs=1e-4)
+    front, side = (away["camera", name] for name in marks.PHONES)
+    assert min(*front, *side) > 0.1 and abs(front[0] - side[0]) > 0.1
+    _, data, _ = arranged(marks, study, SEED + 1)  # and another one next time
+    for name, phone in marks.PHONES.items():
+        off = np.linalg.norm(data.camera(name).xpos - marks.aimed(phone)[:3, 3])
+        assert abs(1000 * off - away["camera", name][0]) > 0.1
+
+
+@render
+def test_the_pictures_of_all_phones_are_photos(marks):
+    """Not only the first one is soft and noisy, and every lens fits its phone."""
+    study = marks.Study("sheet_only", "s8_here", phones=3, photo=True)
+    with study.running():
+        look(marks, SEED)
+        seen = {"": study.look.views[0].image, **study.look.others}
+        for name, phone in marks.PHONES.items():
+            photo = marks.as_photo(study.others[name])
+            wanted = marks.shapes.same_lens(photo, marks.matrix(phone))
+            np.testing.assert_array_equal(study.look.others[name], wanted)
+        beyond = marks.shapes.beyond(marks.matrix(marks.PHONES["side"]))
+    assert beyond.any() and study.look.views[2].hidden[beyond].all()
+    for name, picture in seen.items():  # the table is plain, so its grain is noise
+        gray = cv2.cvtColor(picture, cv2.COLOR_RGB2GRAY).astype(float)
+        rough = gray - cv2.GaussianBlur(gray, (0, 0), 2)
+        assert np.median(abs(rough)) > 0.4, name
+
+
+@render
+@pytest.mark.parametrize(
+    ("phone", "beside", "reason"),
+    [
+        ("front", 0.4, "Reference not read: "),
+        ("side", 0.05, "Reference or camera in a wrong place: "),
+    ],
+)
+def test_every_phone_has_to_see_the_sheet_where_it_is(marks, phone, beside, reason):
+    """Otherwise nobody knows where that phone is, and it must not vote."""
+
+    def move(model):
+        model.camera(phone).pos[1] += beside
+
+    with (
+        marks.Study("sheet_only", "s8_here", phones=3).running(),
+        pytest.raises(ValueError, match=f"^{reason}.* by the {phone} phone$"),
+    ):
+        look(marks, SEED, move)
+
+
+@render
+def test_the_table_tells_a_mark_that_only_another_phone_could_not_read(
+    marks, monkeypatch
+):
+    front = marks.PHONES["front"] | {"aim_m": [-0.05, 0.0, 0.0]}  # over the sheet
+    monkeypatch.setitem(marks.PHONES, "front", front)
+    study = marks.Study("sheet_only", "s8_here", phones=2)
+    row = marks.compare(study, SEED, "layout")
+    assert row["reason"].startswith("Reference not read: [")
+    assert row["reason"].endswith("] by the front phone")
+    assert row["unread"] and f"[{row['unread'].replace(' ', ', ')}]" in row["reason"]
+
+
+@render
+def test_only_a_second_camera_notices_a_sheet_beside_its_place(marks):
+    """The first one sees two edges of the table, and the sheet was moved along them."""
+    reasons = {}
+    for phones in (1, 2, 3):
+        fault = "moved", 0.010
+        study = marks.Study(
+            "sheet_only", "s8_here", fault, table="white", phones=phones
+        )
+        row = marks.compare(study, SEED, "layout")
+        reasons[phones] = row["reason"]
+        assert row["phones"] == phones
+        if phones == 1:
+            assert errors(row) == pytest.approx([10] * 4, abs=1)
+        else:  # a robot that stops has no answer
+            assert row["box_mm"] == row["bins_mm"] == ""
+    assert reasons[1] == ""
+    for phones in (2, 3):
+        assert reasons[phones].startswith("Reference in a wrong place or size: table")
+        assert reasons[phones].endswith("mm off by the front phone")
+
+
+@render
+@pytest.mark.parametrize("thing", ["box", "flat", "pen", "thin", "slab"])
+def test_three_phones_overlook_nothing_that_lies_in_a_bin(marks, thing):
+    """A white pen along the wall is hard to see from one side, and a white slab is
+    nothing but a floor from above."""
+    study = marks.Study("sheet_only", "s8_here", table="white", phones=3)
+    study.thing = thing, 0.9
+    row = marks.look_inside(study, SEED, "camera")
+    assert (row["reason"], row["bins"], row["as_empty"]) == ("", 3, 0)
+    assert (row["thing"], row["bright"], row["not_found"]) == (thing, 0.9, 0)
+
+
+@render
+def test_a_picture_that_stops_the_robot_says_so_in_the_table_of_things(
+    marks, monkeypatch, capsys
+):
+    """Its bins are left out of the sum, because the robot goes to none of them."""
+    fault = "moved", 0.010
+    study = marks.Study("sheet_only", "s8_here", fault, table="white", phones=2)
+    study.thing = "box", 0.9
+    row = marks.look_inside(study, SEED, "layout")
+    assert row["reason"].startswith("Reference in a wrong place or size: table edge")
+    assert (row["bins"], row["as_empty"], row["not_found"]) == (3, 0, 0)
+
+    find = marks.shapes.find_bins
+    monkeypatch.setattr(marks.shapes, "find_bins", lambda *views: find(*views)[1:])
+    study = marks.Study("sheet_only", "s8_here", table="white", phones=2)
+    study.thing = "box", 0.9
+    fine = marks.look_inside(study, SEED, "layout")
+    assert (fine["reason"], fine["not_found"]) == ("", 1)
+    marks.report_things([row, fine, fine])
+    told = capsys.readouterr().out.splitlines()[-1]
+    assert told.endswith(": 0 of 6, stops 1, not found 2")
+
+
+def test_the_sum_leaves_out_what_the_robot_does_not_use(marks, capsys):
+    """Errors of a picture that stops it move nothing."""
+    names = {"marks": "sheet", "camera": "now", "phones": 1, "table": "wood"}
+    names |= {"level": 5, "fault": "", "unread": "", "empty_bins": 3}
+    good = names | {"box_mm": 1.0, "bins_mm": "0.500 0.700", "found": 2, "wrong": 0}
+    bad = names | {"box_mm": 9.0, "bins_mm": "8.000", "found": 0, "wrong": 1}
+    rows = [good | {"reason": ""}, bad | {"reason": "a doubt", "unread": "1"}]
+    marks.report(rows)
+    *_, line = capsys.readouterr().out.splitlines()
+    assert line.split() == [
+        *("sheet", "now", "1", "wood", "5", "1.00", "/", "1.00", "0.60", "/", "0.70"),
+        *("2/3", "0", "1", "1"),
+    ]
 
 
 @render
@@ -453,7 +841,29 @@ def test_the_table_tells_how_far_off_an_answer_is(marks, monkeypatch):
     row = marks.compare(marks.Study("joined"), SEED, "layout")
     assert (row["box_mm"], row["box_deg"], row["bins_mm"]) == (5, 2, "1.000 2.000")
     assert (row["camera_mm"], row["camera_deg"]) == (7, 0.5)
-    assert (row["empty_bins"], row["found"], row["full_as_empty"]) == (3, 2, 0)
+    assert (row["empty_bins"], row["found"], row["wrong"]) == (3, 2, 0)
+
+
+@render
+def test_a_place_beside_all_bins_is_no_empty_bin(marks, monkeypatch):
+    """The robot would put a box there, so the table must not praise it."""
+    layout = marks.bin_layout.draw(SEED, "camera")
+    sixth, seventh, eighth = (np.array(place[:2]) for place in layout.bins.values())
+    again, beside = np.array([0, 0.001]), np.array([-0.09, 0])
+    places = [seventh, eighth, eighth + again, sixth + beside]
+    monkeypatch.setattr(marks, "find_patterns", lambda *args: places)
+    row = marks.compare(marks.Study("sheet"), SEED, "camera")
+    assert (row["empty_bins"], row["found"], row["wrong"]) == (3, 2, 1)
+    assert row["bins_mm"] == "90.000 0.000 0.000 1.000"  # the last bin was seen twice
+
+
+@render
+def test_the_table_names_what_would_stop_the_robot_first(marks):
+    """The box is not found either, but the robot looks at the reference before."""
+    study = marks.Study("sheet", "now", ("turned", 1), trust=True)
+    row = marks.compare(study, FULL, "camera", told=1)
+    assert row["box_mm"] == ""
+    assert row["reason"].startswith("Reference in a wrong place or size: table edge")
 
 
 @render
@@ -473,6 +883,109 @@ def test_the_command_writes_down_how_it_measured(
         (row,) = csv.DictReader(stream)
     assert (row["marks"], row["camera"], row["table"]) == ("joined", "now", "white")
     assert (row["photo"], row["seed"]) == ("0" if sharp else "1", str(FULL))
+
+
+def test_no_picture_takes_the_place_of_another(marks, monkeypatch, tmp_path):
+    """Neither one of the same seed in another setting, nor the one of an older run."""
+    saved, empty = [], dict.fromkeys(("box_mm", "bins_mm", "unread", "reason"), "")
+    counts = dict.fromkeys(("empty_bins", "found", "wrong"), 0)
+
+    def compare(study, seed, condition, error, save, told):
+        saved.append(save.name)
+        assert save.exists()
+        fault = " ".join(study.fault_words())
+        return {**study.names, "fault": fault, "seed": seed, **empty, **counts}
+
+    monkeypatch.setattr(marks, "compare", compare)
+    words = ["compare_marks.py", "pictures", "--marks", "sheet", "--seeds", "8", "8"]
+    words += ["--out", str(tmp_path / "tables"), "--save", str(tmp_path / "pictures")]
+    for more in (
+        "",
+        "--sharp",
+        "--condition warm",
+        "--error smudge 0.5",
+        "--told 1",
+        "--fault turned 1 --fault turned 2",
+        "--table white",
+        "--level 1 5",
+        "--marks sheet_only --camera s8_here --phones 1 3",
+        "",
+    ):
+        monkeypatch.setattr(sys, "argv", [*words, *more.split()])
+        marks.main()
+    assert saved == [
+        "sheet_now_camera_8.png",
+        "sheet_now_camera_sharp_8.png",
+        "sheet_now_warm_8.png",
+        "sheet_now_camera_smudge_0.5_8.png",
+        "sheet_now_camera_told_1_8.png",
+        "sheet_now_camera_fault_turned_1_8.png",
+        "sheet_now_camera_fault_turned_2_8.png",
+        "sheet_now_white_camera_8.png",
+        "sheet_now_level1_camera_8.png",
+        "sheet_now_camera_8_2.png",
+        "sheet_only_s8_here_phones1_camera_8.png",
+        "sheet_only_s8_here_phones3_camera_8.png",
+        "sheet_now_camera_8_3.png",
+    ]
+
+
+def test_the_name_of_a_table_tells_what_was_changed(marks, monkeypatch, tmp_path):
+    """Every set of episodes has a file of its own, and none takes that of another."""
+    monkeypatch.setattr(marks.eval30, "fill", lambda stream, rows: [])
+    monkeypatch.setattr(marks.eval30, "report", lambda rows: None)
+    words = ["compare_marks.py", "episodes", "--seeds", "8", "9", "--out", tmp_path]
+    for more in (
+        "--marks sheet --fault turned 1 --level 2 --trust",
+        "--marks sheet_only --camera s8_here --phones 2 --table white --condition dim",
+        "--marks now",
+        "--marks now",
+    ):
+        monkeypatch.setattr(sys, "argv", [*map(str, words), *more.split()])
+        marks.main()
+    assert {path.stem for path in tmp_path.iterdir()} == {
+        "sheet_now_level2_camera_fault_turned_1_trusted_8_9",
+        "sheet_only_s8_here_phones2_white_dim_8_9",
+        "now_now_camera_8_9",
+        "now_now_camera_8_9_2",
+    }
+
+
+def test_a_line_tells_whether_the_checks_could_stop_the_robot(marks, monkeypatch):
+    monkeypatch.setattr(marks.eval30, "evaluate", lambda *args: {"seed": args[0]})
+    for trust in (False, True):
+        row = marks.episode(marks.Study("sheet", trust=trust), 8, "camera")
+        assert (row["trusted"], row["seed"], row["level"]) == (trust, 8, 5)
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        ("episodes --save pictures", "--save is for pictures and things"),
+        ("episodes --told 1", "--told is for pictures"),
+        ("things --told 1", "--told is for pictures"),
+        ("things --fault turned 1", "things has no --fault and no --error"),
+        ("things --error smudge 1", "things has no --fault and no --error"),
+        ("pictures --marks sheet --trust", "--trust is for episodes"),
+        ("hidden --marks sheet", "--marks is not for hidden"),
+        ("hidden --sharp", "--sharp is not for hidden"),
+        ("pictures --seeds 9 8", "--seeds needs two numbers, the smaller one first"),
+        ("pictures --marks once --condition warm", "its first picture in the usual"),
+        ("episodes --condition even", "knows no light from another side"),
+        ("pictures --error noise 8", "would take the noise away"),
+        ("pictures --marks sheet_only --phones 1 2 --error lens 1", "Only the first"),
+        ("episodes --marks sheet --error base 0.01", "moves the marks, not the arm"),
+        ("pictures --marks sheet --phones 2", "looks at the first picture only"),
+    ],
+)
+def test_an_option_that_would_do_nothing_is_refused(
+    marks, words, why, monkeypatch, capsys
+):
+    monkeypatch.setattr(sys, "argv", ["compare_marks.py", *words.split()])
+    with pytest.raises(SystemExit):
+        marks.main()
+    told = capsys.readouterr()
+    assert why in told.err + told.out and "error: " in told.err
 
 
 @pytest.mark.parametrize("name", ["now", "joined"])
@@ -507,10 +1020,76 @@ def test_one_sheet_is_enough_for_an_episode(marks, monkeypatch):
     assert (row["marks"], row["camera"], row["outcome"]) == ("sheet", "now", "success")
     assert row["all"] == 1 and row["center_error_mm"] < 3
     (observation,) = asked
-    true = marks.bin_layout.draw(SEED).bins
-    for number, place in observation.bins.items():
+    assert observation.empty == tuple(observation.bins) == (1, 2, 3)  # no real numbers
+    true = [place[:2] for place in marks.bin_layout.draw(SEED).bins.values()]
+    for place in observation.bins.values():
         assert any(place is floor for floor in study.look.floors)
-        assert 0 < np.linalg.norm(place - true[number][:2]) < 0.001
+        assert 0 < min(np.linalg.norm(np.subtract(true, place), axis=1)) < 0.001
+
+
+@render
+@pytest.mark.parametrize("level", [1, 5])
+def test_one_sheet_and_three_phones_are_enough_from_the_first_to_the_last_level(
+    marks, level
+):
+    """On the white table of the real robot. Nothing is printed but that sheet."""
+    study = marks.Study("sheet_only", "s8_here", table="white", level=level, phones=3)
+    study.photo = True
+    row = marks.episode(study, SEED, "camera")
+    assert (row["outcome"], row["reason"], row["all"]) == ("success", "", 1)
+    assert (row["phones"], row["level"], row["table"]) == (3, level, "white")
+    assert row["center_error_mm"] < 5 and study.look.sure == 3
+    assert len(study.look.floors) == (1 if level == 1 else 3)
+
+
+@render
+def test_only_the_judge_knows_where_the_bins_are(marks, monkeypatch):
+    """A robot that sees every floor 45 mm beside its bin does not notice it."""
+    find, beside = marks.find_patterns, np.array([0, 0.0045])
+    monkeypatch.setattr(
+        marks, "find_patterns", lambda *args: [spot + beside for spot in find(*args)]
+    )
+    study = marks.Study("sheet")
+    row = marks.compare(study, SEED, "camera")
+    assert (row["reason"], row["found"], row["wrong"]) == ("", 3, 0)
+    beside *= 10
+    row = marks.compare(study, SEED, "camera")  # the judge allows 5 mm
+    assert (row["reason"], row["found"], row["wrong"]) == ("", 0, 3)
+    assert errors(row)[1:] == pytest.approx([45] * 3, abs=1)
+    row = marks.episode(study, SEED, "camera")
+    assert row["outcome"] == "failure" and row["bin"] in marks.bins.BIN_IDS
+
+
+def test_a_retry_goes_to_the_measured_place_and_to_no_other(marks):
+    """The numbers of two pictures have nothing to do with each other, and the true
+    place of the bin must not help."""
+    study, asked = marks.Study("sheet"), []
+    study.model = marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
+    sixth, seventh, eighth = map(np.array, marks.bins.TASK["sites_m"])
+
+    def released_plan(observation, target, tower, area):
+        asked.append(target)
+        return target or 1, "moves"
+
+    def plan(target, *places):
+        numbered = dict(enumerate(places, 1))
+        seen = marks.bins.Observation(None, None, numbered, tuple(numbered))
+        return study.plan(seen, target, True, None)
+
+    study.released = {"plan": released_plan, "build": marks.bins.build}
+    study.goal = eighth
+    study.build(marks.TAG, marks.bins.BIN_IDS, True, False)  # another episode begins
+    with pytest.raises(ValueError, match="Unknown destination"):
+        plan(8, eighth)  # it has chosen no place yet
+    beside = np.add(eighth, (0.045, 0))
+    assert plan(None, beside, sixth) == (8, "moves")
+    assert plan(8, sixth, seventh, beside + 0.003) == (8, "moves")
+    assert asked == [None, 3]
+    # On the other side of the true middle it is nearer to the bin, but not to the goal
+    for places in ((), (sixth, seventh), (np.subtract(eighth, (0.020, 0)),)):
+        with pytest.raises(ValueError, match="Selected bin is occupied or obscured"):
+            plan(8, *places)
+    assert len(asked) == 2
 
 
 def stored_tables():
@@ -541,8 +1120,8 @@ def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
             assert len(seeds) == (10 if lines[0]["fault"] else 30), name
             if "outcome" in lines[0]:  # and the name of the file says so
                 assert name.endswith(f"_{first}_{last}")
-    pictures = [row for row in rows if "full_as_empty" in row]
-    assert len(pictures) > 2000 and not any(int(r["full_as_empty"]) for r in pictures)
+    pictures = [row for row in rows if "wrong" in row]
+    assert len(pictures) > 2000 and not any(int(row["wrong"]) for row in pictures)
 
 
 @render

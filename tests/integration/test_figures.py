@@ -38,6 +38,28 @@ def test_a_stored_picture_shows_its_tables(script, day, picture):
     assert drawn == stored
 
 
+def test_an_unread_mark_and_a_lost_box_are_counted_apart(tmp_path):
+    """A picture in which only the box is missing says nothing against its marks."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet", "near")]
+    for row, unread in zip(own, ("", "1 2", ""), strict=False):
+        row |= {"box_mm": "", "bins_mm": "", "unread": unread}
+    with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+        table = csv.DictWriter(stream, rows[0])
+        table.writeheader()
+        table.writerows(rows)
+
+    def told(folder):
+        parts, _ = marks.draw_cameras(words["cameras"], folder, 500, 0)
+        return re.findall(r">(\d+)/30장 (못 읽음|읽고도 멈춤)<", "".join(parts))
+
+    before, after = told(DEMO / "marks"), told(tmp_path)
+    for line in (("1", "못 읽음"), ("2", "읽고도 멈춤")):
+        assert after.count(line) == before.count(line) + 1
+
+
 def test_own_tables_give_another_picture(tmp_path):
     """Who runs the seven days again wants to see the own results."""
     figure = DEMO / "day16/figure.json"

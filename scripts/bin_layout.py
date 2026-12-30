@@ -120,6 +120,8 @@ def arrange(model, layout):
         body.quat[:] = _turned(body.quat, heading)
     free = {"box_free": layout.tower, "support_free": layout.tower}
     free |= {f"stored_{i}_free": place for i, place in layout.stored.items()}
+    if mj.mj_name2id(model, mj.mjtObj.mjOBJ_JOINT, "support_free") < 0:
+        del free["support_free"]  # a scene with one box has no lower one
     for name, (x, y, heading) in free.items():
         start = model.joint(name).qposadr[0]
         for pose in (model.qpos0, *model.key_qpos):

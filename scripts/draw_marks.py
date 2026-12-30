@@ -132,6 +132,13 @@ def worst_of(rows):
     return [max(map(float, (r["box_mm"], *r["bins_mm"].split()))) for r in seen]
 
 
+def lost(rows, figure):
+    """How many pictures showed no box, those with an unread mark before the others."""
+    unread = [bool(row["unread"]) for row in rows if not row["box_mm"]]
+    counts = {"unread": unread.count(True), "stopped": unread.count(False)}
+    return [figure[name].format(n, len(rows)) for name, n in counts.items() if n]
+
+
 def draw_cameras(figure, folder, x, top):
     """Median and largest error for every camera. A line leads from one to the other."""
     ticks, (first, last) = figure["ticks_mm"], figure["seeds"]
@@ -156,6 +163,7 @@ def draw_cameras(figure, folder, x, top):
     for line, camera in enumerate(figure["rows"]):
         middle = y + (line + 0.5) * HIGH
         parts.append(text(x, middle + 4, camera["name"], size=13))
+        notes = []
         for number, series in enumerate(figure["series"]):
             pair = series["marks"], camera["camera"]
             own = [row for row in rows if (row["marks"], row["camera"]) == pair]
@@ -163,10 +171,7 @@ def draw_cameras(figure, folder, x, top):
                 raise ValueError(f"{pair} has {len(own)} pictures")
             color, errors = SERIES[number], worst_of(own)
             level = middle + (number - (len(figure["series"]) - 1) / 2) * 8
-            if lost := sum(not row["box_mm"] for row in own):
-                words = figure["unread"].format(lost, len(own))
-                parts.append(dot(right + 12, middle, 3, color))
-                parts.append(text(right + 19, middle + 4, words, **SMALL))
+            notes += [(color, words) for words in lost(own, figure)]
             if not errors:
                 continue
             low, high = (left + scale * f(errors) for f in (median, max))
@@ -179,6 +184,10 @@ def draw_cameras(figure, folder, x, top):
                 f' stroke-width="2" stroke-linecap="round"/>'
                 f"{dot(high, level, 4, color)}</g>"
             )
+        for place, (color, words) in enumerate(notes):  # there is room for two
+            level = middle + 12 * (place - (len(notes) - 1) / 2)
+            parts.append(dot(right + 12, level, 3, color))
+            parts.append(text(right + 19, level + 4, words, **SMALL))
     for line, words in enumerate(figure["axis"], 1):
         parts.append(text(x, bottom + 16 * line, words, **SMALL))
     return parts, bottom + 16 * len(figure["axis"]) + 6
