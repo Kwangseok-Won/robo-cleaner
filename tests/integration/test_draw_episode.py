@@ -28,6 +28,35 @@ FRAMES = """count => new Promise(done => {
   const next = () => count-- ? requestAnimationFrame(next) : done();
   next();
 })"""
+# Python starts with this when it is called sitecustomize.py. It takes every part of an
+# episode away as soon as all of them were opened and the script itself goes on.
+GONE = """import os
+import sys
+from pathlib import Path
+
+NAMES = {"frames.jsonl", "model.mjb", "summary.json", "recording.json"}
+opened = {}
+
+
+def watch(event, details):
+    if event == "open" and isinstance(details[0], (str, os.PathLike)):
+        path = Path(details[0])
+        if path.name in NAMES:
+            opened[path.name] = path
+            if NAMES == opened.keys():
+                NAMES.clear()
+                sys.setprofile(remove)
+
+
+def remove(frame, event, detail):
+    if frame.f_code.co_filename.endswith("draw_episode.py"):
+        sys.setprofile(None)
+        for path in opened.values():
+            path.unlink()
+
+
+sys.addaudithook(watch)
+"""
 needs_camera = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
@@ -153,6 +182,8 @@ def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
     (small / "old.png").symlink_to(tmp_path / "gone.png")  # that is no part of it
     (small / "episode.html").touch()
     assert draw(small).returncode == 0
+    (tmp_path / "last").symlink_to(small, target_is_directory=True)
+    assert draw("last").returncode == 0  # another name for the folder of the episode
 
 
 @pytest.mark.parametrize(
@@ -162,7 +193,8 @@ def test_a_link_to_the_episode_is_seen(draw, small, tmp_path):
         (["model.mjb"], "model.mjb"),
         (["frames.jsonl"], "frames.jsonl"),
         (["frames.jsonl", "model.mjb"], "frames.jsonl"),
-        (["frames.jsonl", "model.mjb", "recording.json"], "summary.json"),
+        # Nothing of the page is left of the first one, only its photograph is.
+        (["frames.jsonl", "model.mjb", "summary.json", "recording.json"], None),
     ],
 )
 def test_files_of_two_episodes_are_not_drawn_together(
@@ -174,7 +206,9 @@ def test_files_of_two_episodes_are_not_drawn_together(
         shutil.copy(other / name, small / name)
     done = draw(small)
     assert (done.returncode, done.stdout) == (1, "")
-    assert f"small cannot be drawn: {wrong} is not what was recorded" in done.stderr
+    why = f"{wrong} is not what was recorded" if wrong else "recording.json is of"
+    assert f"small cannot be drawn: {why}" in done.stderr
+    assert wrong or "is of episode other\n" in done.stderr
     assert "Traceback" not in done.stderr and not (small / "episode.html").exists()
 
 
@@ -209,13 +243,22 @@ def test_a_recording_that_broke_off_is_told(draw, small):
     assert "small cannot be drawn: " in done.stderr and "Traceback" not in done.stderr
 
 
-def test_the_newest_whole_episode_is_drawn(draw, small):
+def test_a_part_is_read_once(draw, small, tmp_path, monkeypatch):
+    """What was checked is drawn, even when another program takes it away just then."""
+    (tmp_path / "sitecustomize.py").write_text(GONE, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    parts = [path for path in small.iterdir() if path.suffix != ".png"]
+    done = draw(small)
+    assert done.returncode == 0, done.stderr
+    assert len(parts) == 4 and not any(path.exists() for path in parts)
+
+
+def test_the_newest_whole_episode_is_drawn(draw, small, record):
     """One that still runs has not left everything yet. Who asks for it is told so."""
     lost = {"older": None, "empty": "frames.jsonl"}
     lost |= {"unfinished": "summary.json", "from before": "recording.json"}
     for age, (name, part) in enumerate(reversed(lost.items())):
-        folder = small.with_name(name)
-        shutil.copytree(small, folder)
+        folder = record(name)
         os.utime(folder / "frames.jsonl", (1000 - age, 1000 - age))
         if part == "frames.jsonl":
             os.truncate(folder / part, 0)
