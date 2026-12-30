@@ -1,4 +1,5 @@
-# Optional, check-only hook. CI still runs the full suite.
+# Quick checks that never change a file. files.yml runs them for every pull request.
+# The hooks of github.com/pre-commit/pre-commit-hooks come from PyPI, like everything else.
 repos:
   - repo: local
     hooks:
@@ -8,3 +9,39 @@ repos:
         language: system
         types: [python]
         require_serial: true
+      - id: check-merge-conflict
+        name: No marks of a merge conflict
+        entry: uvx --from pre-commit-hooks==6.0.0 check-merge-conflict --assume-in-merge
+        language: system
+        types: [text]
+      - id: trailing-whitespace
+        name: No spaces at the end of a line
+        entry: '[ \t]\r?$'
+        language: pygrep
+        types: [text]
+      - id: check-files
+        name: Names for Windows, and JSON for a browser
+        entry: uv run --locked python scripts/check_files.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-yaml
+        name: YAML can be read
+        entry: uvx --from pre-commit-hooks==6.0.0 check-yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: TOML can be read
+        entry: uvx --from pre-commit-hooks==6.0.0 check-toml
+        language: system
+        types: [toml]
+      - id: detect-private-key
+        name: No private key
+        entry: uvx --from pre-commit-hooks==6.0.0 detect-private-key
+        language: system
+        types: [text]
+      - id: no-key-files
+        name: No file that is made to hold keys
+        entry: Keys stay out of the repository
+        language: fail
+        files: '(?i)\.(p12|pfx|jks|keystore|ppk)$'
