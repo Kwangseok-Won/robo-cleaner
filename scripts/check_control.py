@@ -59,6 +59,7 @@ class Servos:
     gravity: np.ndarray  # True where something else carries a part behind the joint
     geared: np.ndarray  # True where the joint does not get just the force of the servo
     cut: np.ndarray  # True where the joint takes less than the servo gives
+    deaf: np.ndarray  # True where MuJoCo changes targets that the planner may ask for
     other: np.ndarray  # True where the force is not kp * error - kv * speed
 
     @classmethod
@@ -67,9 +68,12 @@ class Servos:
         offset, spring, damper = model.actuator_biasprm[:, :3].T
         on_joint = model.actuator_trntype == mj.mjtTrn.mjTRN_JOINT
         joints = np.where(on_joint, model.actuator_trnid[:, 0], 0)
+        turns = on_joint & (model.jnt_type[joints] == mj.mjtJoint.mjJNT_HINGE)
         limited, (low, high) = model.actuator_forcelimited, model.actuator_forcerange.T
         low, high = np.where(limited, low, -np.inf), np.where(limited, high, np.inf)
         least, most = model.jnt_actfrcrange[joints].T
+        first, last = model.actuator_ctrlrange.T
+        planned_first, planned_last = bins.pick.arm_model().actuator_ctrlrange.T
         # Remembering needs a state. A PD servo has none, and a filter has one as well.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
@@ -90,9 +94,11 @@ class Servos:
                     for root in model.jnt_bodyid[joints]
                 ]
             ),
-            geared=~on_joint | (model.actuator_gear[:, 0] != 1),
+            geared=~turns | (model.actuator_gear[:, 0] != 1),
             cut=(model.jnt_actfrclimited[joints] != 0)
             & ((least > low) | (most < high)),
+            deaf=(model.actuator_ctrllimited != 0)
+            & ((first > planned_first) | (last < planned_last)),
             other=(model.actuator_gaintype != mj.mjtGain.mjGAIN_FIXED)
             | (model.actuator_biastype != mj.mjtBias.mjBIAS_AFFINE)
             | (spring != -kp)
@@ -138,6 +144,7 @@ class Servos:
             "has gravity compensation": self.gravity,
             "does not turn its joint one to one": self.geared,
             "gives more torque than its joint takes": self.cut,
+            "does not take every target of the planner": self.deaf,
             "is no PD position servo": self.other,
         }
         return [
