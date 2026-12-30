@@ -13,6 +13,7 @@ import sys
 import tempfile
 import uuid
 from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
@@ -21,9 +22,14 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-BACKUP = Path(".git/robo-cleaner-scheduled.v1.bak")
-# Digest of the unmodified v1 scheduled copy, before overlap support.
-V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
+VERSION = "v3"
+# Digests of the scheduled copies that this version may replace.
+RELEASES = {
+    "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c": "v1",
+    "af2ae772208cdf38863fb988a8bcf429fbdbe601987bb26dd0dedf71d205f128": "v2",
+    # The first v2. One clone had it before it came into the repository.
+    "0415590a8d1d0bae7477fe1b635d5bc41b5cb83c7c277739295a63cb33e951e5": "v2",
+}
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
@@ -44,6 +50,9 @@ STORE = Path(".git/robo-cleaner-backups")
 JOURNAL = Path(".git/robo-cleaner-pending.json")
 LOCK = Path(".git/robo-cleaner-sync.lock")
 LIMIT = 2 * 1024 * 1024
+SETTINGS = ".vscode/settings.json"
+# The update goes on when both sides changed the same line of these, and mine stays.
+DOCUMENTS = (".md", ".gitignore")
 
 
 class PauseError(Exception):
@@ -247,10 +256,13 @@ def paths(old, new):
         if name in added:
             check(
                 not os.path.lexists(p),
-                "Incoming path overlaps a local file or directory.",
+                f"Incoming path overlaps a local file or directory: {name}.",
             )
         else:
-            check(ordinary(p), "Incoming update to a missing, linked or special file.")
+            check(
+                ordinary(p),
+                f"Incoming update to a missing, linked or special file: {name}.",
+            )
     both = dirty & incoming
     if both:
         modified = names(
@@ -263,10 +275,9 @@ def paths(old, new):
             new,
             "--",
         )
-        check(
-            both <= modified and len(both) <= 32,
-            "Rename, deletion or too many overlapping paths.",
-        )
+        gone = ", ".join(sorted(both - modified))
+        check(not gone, f"Edited files are renamed or deleted: {gone}.")
+        check(len(both) <= 32, "Too many overlapping paths.")
         check(
             not any(Path(n).name == ".gitattributes" for n in incoming | dirty),
             "Attribute change with overlapping edits.",
@@ -296,114 +307,227 @@ def json_settings(data):
         check(len(dict(items)) == len(items), "Duplicate JSON settings key.")
         return dict(items)
 
-    value = json.loads(source, object_pairs_hook=unique)
+    try:
+        value = json.loads(source, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        value = None
     check(isinstance(value, dict), "Unexpected VS Code settings format.")
     return value
 
 
-def validate_settings(base, mine, other, result):
-    # Even a clean text merge can introduce a duplicate key or lose a value.
-    old, local, remote, merged = map(json_settings, (base, mine, other, result))
-    missing = object()
-    for key in old.keys() | local.keys() | remote.keys() | merged.keys():
-        a, b, c, actual = (
-            obj.get(key, missing) for obj in (old, local, remote, merged)
+def agrees(old, mine, other, merged):
+    """Whether a merged value has what each side changed, and nothing else."""
+    if old == mine:
+        return merged == other
+    if old == other or mine == other:
+        return merged == mine
+    values = (old, mine, other, merged)
+    if all(isinstance(value, dict) for value in values):
+        missing = object()
+        return all(
+            agrees(*(value.get(key, missing) for value in values))
+            for key in set().union(*values)
         )
-        check(a in (b, c) or b == c, "Competing VS Code setting values.")
-        check(actual == (c if a == b else b), "VS Code setting changed unexpectedly.")
+    if all(isinstance(value, list) for value in values):
+        # Both sides may add to a list, such as the file associations.
+        return all(
+            merged.count(item)
+            == (mine if mine.count(item) != old.count(item) else other).count(item)
+            for value in values
+            for item in value
+        )
+    return False
+
+
+def plain_rules(lines):
+    # Negative patterns and escapes can reverse the meaning of the other side.
+    check(
+        all(not s.lstrip().startswith(b"!") and b"\\" not in s for s in lines),
+        "Competing ignore rules.",
+    )
+
+
+def alike(old, new):
+    """Pairs of places where a line is the same one before and after an edit."""
+    near, pairs = [], []
+    for m, line in enumerate(new):
+        match = SequenceMatcher(None, "", line.decode(), autojunk=False)
+        for k, other in enumerate(old):
+            match.set_seq1(other.decode())
+            if match.quick_ratio() > 0.75 and match.ratio() > 0.75:
+                near.append((-match.ratio(), k, m))
+    for _, k, m in sorted(near):  # the most alike first, and no pair may cross another
+        if all((k - i) * (m - j) > 0 for i, j in pairs):
+            pairs.append((k, m))
+    return sorted(pairs)
+
+
+def changes(base, lines):
+    """What became of every line of the base, and what was put in front of each."""
+    fate, added = list(base), [[] for _ in range(len(base) + 1)]
+    match = SequenceMatcher(None, base, lines, autojunk=False)
+    for tag, i, k, j, m in match.get_opcodes():
+        if tag == "equal":
+            continue
+        fate[i:k] = [None] * (k - i)
+        new = lines[j:m]
+        done = 0
+        for old, now in alike(base[i:k], new):
+            added[i + old] = new[done:now]
+            fate[i + old] = new[now]
+            done = now + 1
+        added[k] = new[done:]
+    return fate, added
+
+
+def both_added(other, mine):
+    """What both sides put in the same place, unless one of them has it all."""
+    for part, whole in ((other, mine), (mine, other)):
+        rest = iter(whole)
+        if all(line in rest for line in part):
+            return whole
+    return other + mine
+
+
+def settle(mine, base, other):
+    """Resolve one conflict of Git. Return its lines, and if both changed one line.
+
+    Then mine stays. Nothing else gets lost: edits that only touch are all there."""
+    (own, my_lines), (others, their_lines) = (changes(base, x) for x in (mine, other))
+    result, competes = [], False
+    for old, ours, theirs, lines, more in zip(
+        [*base, None], [*own, None], [*others, None], my_lines, their_lines, strict=True
+    ):
+        result += both_added(more, lines)
+        now = theirs if ours == old else ours
+        result += [now] if now is not None else []
+        competes |= old not in (ours, theirs) and ours != theirs
+    return result, competes
+
+
+def merge_text(name, old, local, remote, scratch):
+    """Merge like Git, but in a document go on where Git would stop."""
+    texts = (local, old, remote)
+    files = [scratch / side for side in ("local", "base", "remote")]
+    for path, text in zip(files, texts, strict=True):
+        new_file(path, text)
+    try:
+        return git("merge-file", "-p", *map(str, files)), False
+    except subprocess.CalledProcessError as exc:
+        check(exc.returncode < 128, "Overlapping edits.")
+    check(name.endswith(DOCUMENTS) or name == SETTINGS, "Overlapping edits.")
+    result, competes = resolve(texts, files, name.endswith(".gitignore"))
+    # The end of the last line is the only one that may be missing. Mine stays.
+    return result if local.endswith(b"\n") else result.removesuffix(b"\n"), competes
+
+
+def resolve(texts, files, rules):
+    """Settle every conflict that Git marks."""
+    # Longer than all signs of that kind in the texts, so no line looks like a mark.
+    size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
+    marks = [sign * size for sign in (b"<", b"|", b"=", b">")]
+    command = ("merge-file", "-p", "--diff3", f"--marker-size={size}")
+    try:
+        marked = git(*command, *map(str, files))
+    except subprocess.CalledProcessError as exc:  # with the number of conflicts
+        check(exc.returncode < 128, "Overlapping edits.")
+        marked = exc.output
+    result, sides, competes = [], [], False
+    for line in marked.splitlines(keepends=True):
+        mark = next((mark for mark in marks if line.startswith(mark)), None)
+        if mark is None:
+            (sides[-1] if sides else result).append(line)
+        elif mark is not marks[-1]:
+            sides.append([])  # my lines, those of the base, or those of the other side
+        else:
+            mine, base, other = sides
+            check(len(base) * max(len(mine), len(other)) <= 250_000, "Large conflict.")
+            if rules:
+                plain_rules((set(mine) ^ set(base)) | (set(other) ^ set(base)))
+            lines, competing = settle(mine, base, other)
+            result += lines
+            competes |= competing
+            sides = []
+    return b"".join(result), competes
+
+
+def is_text(data):
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return b"\x00" not in data and b"\r" not in data.replace(b"\r\n", b"")
 
 
 def combine(name, base, mine, other, scratch):
-    for data in (base, mine, other):
-        check(
-            b"\x00" not in data and b"\r" not in data.replace(b"\r\n", b""),
-            "Binary or unsupported text.",
-        )
-        data.decode("utf-8")
+    texts = (base, mine, other)
+    check(all(map(is_text, texts)), "Binary or unsupported text.")
     check(
         not (b"\r\n" in mine and b"\n" in mine.replace(b"\r\n", b"")),
         "Mixed local line endings.",
     )
     crlf = b"\r\n" in mine
-    old, local, remote = (x.replace(b"\r\n", b"\n") for x in (base, mine, other))
+    old, local, remote = (x.replace(b"\r\n", b"\n") for x in texts)
+    competes = False
     if local == remote or remote == old:
-        return mine
+        return mine, competes
     if local == old:
         result = remote
-    elif (
-        Path(name).name == ".gitignore"
-        and (not old or old.endswith(b"\n"))
-        and local.startswith(old)
-        and remote.startswith(old)
-    ):
-        left = local[len(old) :]
-        right = remote[len(old) :]
-        # Negative patterns and escapes can reverse the meaning of the other side.
-        check(
-            all(
-                not s.lstrip().startswith(b"!") and b"\\" not in s
-                for s in (left + b"\n" + right).splitlines()
-            ),
-            "Competing ignore rules.",
-        )
-        if right == left or right.endswith(b"\n" + left):
-            result = remote
-        elif left.endswith(b"\n" + right):
-            result = local
-        else:
-            result = remote + (b"" if remote.endswith(b"\n") else b"\n") + left
     else:
-        for key, content in (("local", local), ("base", old), ("remote", remote)):
-            new_file(scratch / key, content)
-        try:
-            result = git(
-                "merge-file",
-                "-p",
-                str(scratch / "local"),
-                str(scratch / "base"),
-                str(scratch / "remote"),
-            )
-        except subprocess.CalledProcessError:
-            raise PauseError("Overlapping text edits.") from None
-    if name == ".vscode/settings.json":
-        validate_settings(old, local, remote, result)
-    return result.replace(b"\n", b"\r\n") if crlf else result
+        result, competes = merge_text(name, old, local, remote, scratch)
+    if name == SETTINGS:
+        # Even a clean text merge can introduce a duplicate key or lose a value.
+        check(
+            agrees(*map(json_settings, (old, local, remote, result))),
+            "Competing VS Code setting values.",
+        )
+    return (result.replace(b"\n", b"\r\n") if crlf else result), competes
+
+
+def merge_file(old, new, name):
+    """Return the local, old, incoming and merged content, and if edits compete."""
+    path = safe_path(name)
+    check(
+        ordinary(path) and path.stat().st_size <= LIMIT,
+        "Oversized or unusual local file.",
+    )
+    for commit in (old, new):
+        entry = git("ls-tree", "-z", commit, "--", name)
+        check(entry.startswith(b"100644 blob "), "Not an ordinary text file.")
+    attrs = git(
+        "check-attr",
+        "-z",
+        "filter",
+        "working-tree-encoding",
+        "text",
+        "eol",
+        "--",
+        name,
+    ).split(b"\0")[2::3]
+    check(
+        attrs[:2] == [b"unspecified"] * 2
+        and attrs[2] != b"unset"
+        and attrs[3] == b"lf",
+        "Binary file, custom checkout filter or encoding.",
+    )
+    local = path.read_bytes()
+    base = blob(old, name)
+    other = blob(new, name)
+    with tempfile.TemporaryDirectory(dir=Path(".git")) as tmp:
+        merged, competes = combine(name, base, local, other, Path(tmp))
+    return (local, base, other, merged), competes
 
 
 def prepare(old, new, overlap):
-    edits = {}
+    edits, kept = {}, []
     for name in overlap:
-        path = safe_path(name)
-        check(
-            ordinary(path) and path.stat().st_size <= LIMIT,
-            "Oversized or unusual local file.",
-        )
-        for commit in (old, new):
-            entry = git("ls-tree", "-z", commit, "--", name)
-            check(entry.startswith(b"100644 blob "), "Not an ordinary text file.")
-        attrs = git(
-            "check-attr",
-            "-z",
-            "filter",
-            "working-tree-encoding",
-            "text",
-            "eol",
-            "--",
-            name,
-        ).split(b"\0")[2::3]
-        check(
-            attrs[:2] == [b"unspecified"] * 2
-            and attrs[2] != b"unset"
-            and attrs[3] == b"lf",
-            "Binary file, custom checkout filter or encoding.",
-        )
-        local = path.read_bytes()
-        base = blob(old, name)
-        other = blob(new, name)
-        with tempfile.TemporaryDirectory(dir=Path(".git")) as tmp:
-            merged = combine(name, base, local, other, Path(tmp))
-        edits[name] = (local, base, other, merged)
-    return edits
+        try:
+            edits[name], competes = merge_file(old, new, name)
+        except PauseError as exc:
+            raise PauseError(f"{name}: {exc}") from None
+        if competes:
+            kept.append(name)
+    return edits, kept
 
 
 def move(src, dst):
@@ -531,7 +655,7 @@ def recover():
 
 
 def advance(old, new, overlap, scheduled):
-    edits = prepare(old, new, overlap)
+    edits, kept = prepare(old, new, overlap)
     ready()
     check(
         rev("HEAD") == old and rev(REMOTE) == new and paths(old, new) == overlap,
@@ -575,6 +699,8 @@ def advance(old, new, overlap, scheduled):
         message += (
             " Preserved " + str(len(edits)) + " overlapping edits. Backup " + root.name
         )
+    if kept:
+        message += ". Kept your lines in " + ", ".join(kept) + "."
     return message
 
 
@@ -596,8 +722,12 @@ def install_hook():
 
 def reviewed_source():
     source = Path(__file__).read_bytes()
+    # A clone that an older copy could not update may use the version of the remote.
     check(
-        source == git("show", "HEAD:scripts/sync_main.py"),
+        any(
+            source == git("show", f"{at}:scripts/sync_main.py")
+            for at in ("HEAD", REMOTE)
+        ),
         "Review local changes to the installer first.",
     )
     return source
@@ -738,23 +868,35 @@ def verify_task(data, owner):
     )
 
 
+def backup_of(release):
+    return WORKER.with_suffix(f".{release}.bak")
+
+
 def replace_worker(restore):
-    """Only replace the stock v1 worker or this reviewed version."""
+    """Only replace a released worker or this reviewed version."""
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() == V1
-    check(old or current == source, "Different worker. Keep the existing copy.")
-    if not restore and old and not os.path.lexists(BACKUP):
-        new_file(BACKUP, current)
-    check(ordinary(BACKUP), "Missing or unsafe v1 backup.")
-    saved = BACKUP.read_bytes()
-    check(hashlib.sha256(saved).hexdigest() == V1, "Unexpected v1 backup.")
-    wanted = saved if restore else source
+    release = RELEASES.get(hashlib.sha256(current).hexdigest())
+    check(release or current == source, "Different worker. Keep the existing copy.")
+    if release and not os.path.lexists(backup_of(release)):
+        new_file(backup_of(release), current)
+    wanted, version = source, VERSION
+    if restore:
+        saved = [name for name in ("v2", "v1") if os.path.lexists(backup_of(name))]
+        check(saved, "No earlier worker to restore.")
+        version = saved[0]
+        check(ordinary(backup_of(version)), "Unsafe backup of the worker.")
+        wanted = backup_of(version).read_bytes()
+        check(
+            RELEASES.get(hashlib.sha256(wanted).hexdigest()) == version,
+            "Unexpected backup of the worker.",
+        )
     if current != wanted:
         check(ordinary(WORKER) and WORKER.read_bytes() == current, "Worker changed.")
         publish(WORKER, wanted)
     check(WORKER.read_bytes() == wanted, "Worker verification failed.")
+    return version
 
 
 def configure_task(options):
@@ -771,11 +913,20 @@ def configure_task(options):
                 [system / "schtasks.exe", "/Query", "/TN", TASK, "/XML"], timeout=20
             )
             verify_task(data, owner)
-            replace_worker(options.restore_task)
-            print("Restored v1." if options.restore_task else "Upgraded to v2.")
-            return
+            print("The task now runs " + replace_worker(options.restore_task) + ".")
     subprocess.run([sys.executable, "-I", "-S", WORKER, "--scheduled", GIT], check=True)
-    print(LOG.read_text(encoding="utf-8").strip())
+    print(LOG.read_text(encoding="utf-8").splitlines()[-1])
+
+
+def write_log(answer):
+    """The newest line is the last. The same answer again only gets a new time."""
+    lines = []
+    if ordinary(LOG):
+        lines = LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines and lines[-1].partition(" ")[2] == answer:
+        lines.pop()
+    stamp = datetime.now().isoformat(timespec="seconds")
+    publish(LOG, "\n".join([*lines[-99:], f"{stamp} {answer}", ""]).encode())
 
 
 def run(options):
@@ -799,8 +950,7 @@ def run(options):
         if os.path.lexists(JOURNAL):
             message += " Keep .git/robo-cleaner-pending.json and backups."
     if scheduled:
-        stamp = datetime.now().isoformat(timespec="seconds")
-        publish(LOG, f"{stamp} v2 {status} {message}\n".encode())
+        write_log(f"{VERSION} {status} {message}")
     else:
         print(message)
     return int(options.install and status == "PAUSED")
@@ -814,10 +964,10 @@ if __name__ == "__main__":
         "--install-task", action="store_true", help="Schedule on Windows."
     )
     mode.add_argument(
-        "--upgrade-task", action="store_true", help="Upgrade the stock v1 worker."
+        "--upgrade-task", action="store_true", help="Upgrade an earlier worker."
     )
     mode.add_argument(
-        "--restore-task", action="store_true", help="Restore the v1 backup."
+        "--restore-task", action="store_true", help="Restore the earlier worker."
     )
     mode.add_argument("--scheduled", nargs="?", const="git", metavar="GIT")
     options = parser.parse_args()

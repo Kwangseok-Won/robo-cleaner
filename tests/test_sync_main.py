@@ -110,15 +110,21 @@ def test_scheduled_preserves_unrelated_unstaged_edit(clones):
 
 def test_scheduled_retries_after_overlap_clears(clones):
     local, upstream = clones
-    note = local / "note.md"
-    original = note.read_bytes()
-    note.write_bytes(b"editing\n")
-    assert b"skipped" in scheduled(local)
-    assert note.read_bytes() == b"editing\n"
-    note.write_bytes(original)
+    (upstream / "tool.py").write_bytes(b"speed = 1\n")
+    git(upstream, "add", ".")
+    git(upstream, "commit", "-qm", "Add code")
+    git(local, "pull", "--ff-only")
+    (upstream / "tool.py").write_bytes(b"speed = 2\n")
+    git(upstream, "commit", "-qam", "Change code")
+    code = local / "tool.py"
+    original = code.read_bytes()
+    code.write_bytes(b"speed = 3\n")
+    assert scheduled(local).endswith(b"skipped. tool.py: Overlapping edits.")
+    assert code.read_bytes() == b"speed = 3\n"
+    code.write_bytes(original)
     assert b"Fast-forwarded" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
-    assert note.read_bytes() == b"new\n"
+    assert code.read_bytes() == b"speed = 2\n"
 
 
 @pytest.fixture
@@ -157,7 +163,7 @@ def test_scheduled_merges_independent_edits_once(editable_files):
     (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
     git(upstream, "commit", "-qam", "Independent changes")
 
-    assert b"v2 OK" in scheduled(local)
+    assert b"v3 OK" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
     assert git(local, "diff", "--cached", "--name-only") == b""
     assert git(local, "stash", "list") == b""
@@ -168,7 +174,7 @@ def test_scheduled_merges_independent_edits_once(editable_files):
         record["path"]: (batch / str(i) / "local").read_bytes()
         for i, record in enumerate(records)
     } == originals
-    assert b"v2 OK" in scheduled(local)
+    assert b"v3 OK" in scheduled(local)
     assert list(backups.iterdir()) == [batch]
     assert (local / settings).read_bytes() == originals[settings].replace(
         b"desk_v0.xml", pattern
@@ -179,7 +185,204 @@ def test_scheduled_merges_independent_edits_once(editable_files):
     ).read_bytes() == b"# Local guide\n\nContent\n\nNew footer\n"
 
 
-@pytest.mark.parametrize("case", ["duplicate_key", "negation", "binary", "ignored"])
+@pytest.fixture
+def touching(editable_files):
+    """The edits with which v2 stopped, and what the remote did beside them."""
+    local, upstream = editable_files
+    base = {
+        ".gitignore": b"cache/\n\n# Viewer\nviewer/modules/\n",
+        "guide.md": b"# Guide\n\n- Say what it does.\n- Run the fast checks.\n- Ask.\n",
+    }
+    mine = {
+        ".gitignore": base[".gitignore"] + b"\ntmp/\n",
+        "guide.md": base["guide.md"].replace(b"does", b"does, in short"),
+    }
+    theirs = {
+        ".gitignore": b"cache/\n\n# Web pages\nweb/*/modules/\nweb/*/results/\n",
+        "guide.md": base["guide.md"].replace(b"fast", b"fast and the slow"),
+    }
+    for repo, files in ((upstream, base), (local, mine), (upstream, theirs)):
+        for name, data in files.items():
+            (repo / name).write_bytes(data)
+        if repo is upstream:
+            git(upstream, "commit", "-qam", "Change both files")
+        if files is base:
+            git(local, "pull", "--ff-only")
+    return local, upstream, mine
+
+
+def test_scheduled_puts_touching_edits_side_by_side(touching):
+    local, upstream, mine = touching
+    answer = scheduled(local)
+    assert b"v3 OK" in answer and b"Kept" not in answer
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert (local / ".gitignore").read_bytes() == (
+        b"cache/\n\n# Web pages\nweb/*/modules/\nweb/*/results/\n\ntmp/\n"
+    )
+    assert (local / "guide.md").read_bytes() == (
+        b"# Guide\n\n- Say what it does, in short.\n"
+        b"- Run the fast and the slow checks.\n- Ask.\n"
+    )
+    (batch,) = (local / ".git/robo-cleaner-backups").iterdir()
+    assert (batch / "0/local").read_bytes() == mine[".gitignore"]
+
+
+def test_scheduled_keeps_my_lines_of_a_document(touching):
+    local, upstream, _ = touching
+    (upstream / "guide.md").write_bytes(
+        b"# A guide\n\n- Say what it does and why.\n- Name it.\n"
+        b"- Run the fast checks.\n- Ask first.\n"
+    )
+    git(upstream, "commit", "-qam", "Change the same line and others")
+    assert b"Kept your lines in guide.md." in scheduled(local)
+    # Also the new line just behind mine is there.
+    assert (local / "guide.md").read_bytes() == (
+        b"# A guide\n\n- Say what it does, in short.\n- Name it.\n"
+        b"- Run the fast checks.\n- Ask first.\n"
+    )
+    # The next change of the remote finds the same edit on the new version.
+    (upstream / "guide.md").write_bytes(
+        b"# A guide\n\n- Say what it does and why.\n- Name it.\n"
+        b"- Run all checks.\n- Ask first.\n"
+    )
+    git(upstream, "commit", "-qam", "Change another line")
+    answer = scheduled(local)
+    assert b"v3 OK" in answer and b"Kept" not in answer
+    assert (local / "guide.md").read_bytes() == (
+        b"# A guide\n\n- Say what it does, in short.\n- Name it.\n"
+        b"- Run all checks.\n- Ask first.\n"
+    )
+
+
+# Every word is a line. abc1, abc2 and abc3 are one line before and after small edits.
+@pytest.mark.parametrize(
+    "base, mine, other, result, competes",
+    [
+        # Edits of neighbours.
+        ("a b", "A b", "a B", "A B", False),
+        ("a b", "a b m", "x y z", "x y z m", False),
+        ("a b", "m a b", "x y z", "m x y z", False),
+        ("a b", "a b m", "", "m", False),
+        ("a b", "a m b", "x", "m x", False),
+        ("abc1 b", "abc2 b", "abc1 o", "abc2 o", False),
+        ("abc1 xyz1", "abc1 xyz1 m", "xyz2 abc2", "xyz2 abc2 m", False),
+        # Both add something in the same place.
+        ("", "m", "o", "o m", False),
+        ("", "m n", "o n", "o n m n", False),
+        ("", "m n", "n m", "n m m n", False),
+        ("", "n", "n", "n", False),
+        ("", "l n", "l o n", "l o n", False),
+        ("", "l m n", "l n", "l m n", False),
+        # Both change the same line.
+        ("abc1", "abc2", "abc2", "abc2", False),
+        ("abc1", "abc2", "abc3", "abc2", True),
+        ("abc1", "abc2", "abc3 o", "abc2 o", True),
+        ("abc1", "abc2", "o abc3", "o abc2", True),
+        ("abc1 b", "b", "abc2 b", "b", True),
+        ("abc1 b", "abc2 b", "b", "abc2 b", True),
+        # A line that is not like the old one is a new one, and nobody loses it.
+        ("abc1", "abc2", "o", "abc2 o", True),
+        ("abc1", "m", "abc2", "m", True),
+        ("a b", "m b", "x y", "m x y", False),
+    ],
+)
+def test_edits_that_touch_or_compete(base, mine, other, result, competes):
+    def lines(words):
+        return [word.encode() + b"\n" for word in words.split()]
+
+    settle = runpy.run_path(str(ROOT / "scripts/sync_main.py"))["settle"]
+    assert settle(*map(lines, (mine, base, other))) == (lines(result), competes)
+
+
+@pytest.mark.parametrize(
+    "base, mine, other, result",
+    [
+        # The end of the last line is mine, also when it is missing.
+        (b"a\n", b"a\nm", b"a\no\n", b"a\no\nm"),
+        (b"a\n", b"a\nm\n", b"a\no", b"a\no\nm\n"),
+        # My line ends stay, and a text may have rows of signs like those of Git.
+        (b"a\nb\n", b"A\r\nb\r\n", b"a\nB\n", b"A\r\nB\r\n"),
+        (b"=======\nb\n", b"=======\nB\n", b"<<<<<<<\nb\n", b"<<<<<<<\nB\n"),
+    ],
+)
+def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
+    combine = runpy.run_path(str(ROOT / "scripts/sync_main.py"))["combine"]
+    assert combine("guide.md", base, mine, other, tmp_path) == (result, False)
+
+
+def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    base, mine, other = (
+        b"".join(b"%s %d\n" % (word, i) for i in range(501))
+        for word in (b"base", b"mine", b"other")
+    )
+    with pytest.raises(module["PauseError"], match="Large conflict"):
+        module["combine"]("guide.md", base, mine, other, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "both add",
+        "the same comment",
+        "both add without commas",
+        "the same entry",
+        "the same value",
+    ],
+)
+def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
+    module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
+    end = b"" if case == "both add without commas" else b","
+
+    def settings(*entries, size=2, note=b"mine"):
+        rows = b"".join(b'    "' + entry + b'"' + end + b"\n" for entry in entries)
+        return b'{ // %s\n  "list": [\n%s  ],\n  "size": %d,\n}\n' % (note, rows, size)
+
+    base, mine, other, merged = {
+        "both add": (
+            settings(b"a"),
+            settings(b"a", b"m1", b"m2"),
+            settings(b"a", b"o"),
+            settings(b"a", b"o", b"m1", b"m2"),
+        ),
+        # Only the words for people compete.
+        "the same comment": (
+            settings(note=b"a note of the team"),
+            settings(note=b"a note of my own"),
+            settings(b"o", note=b"a note of the whole team"),
+            settings(b"o", note=b"a note of my own"),
+        ),
+        "both add without commas": (
+            settings(b"a"),
+            settings(b"a", b"m"),
+            settings(b"a", b"o"),
+            None,
+        ),
+        # In two places, so it would be there twice.
+        "the same entry": (
+            settings(b"a", b"b"),
+            settings(b"n", b"a", b"b"),
+            settings(b"a", b"b", b"n"),
+            None,
+        ),
+        "the same value": (
+            settings(b"a"),
+            settings(b"a", size=4),
+            settings(b"a", size=8),
+            None,
+        ),
+    }[case]
+    sides = (module["SETTINGS"], base, mine, other, tmp_path)
+    if merged:
+        assert module["combine"](*sides) == (merged, case == "the same comment")
+    else:
+        with pytest.raises(module["PauseError"]):
+            module["combine"](*sides)
+
+
+@pytest.mark.parametrize(
+    "case", ["duplicate_key", "negation", "binary", "encoding", "deleted", "ignored"]
+)
 def test_scheduled_conflict_preserves_all_files(editable_files, case):
     local, upstream = editable_files
     # A mergeable document must stay untouched if another file is unsafe.
@@ -196,16 +399,24 @@ def test_scheduled_conflict_preserves_all_files(editable_files, case):
         name, mine, theirs = ".gitignore", b"cache/\n!foo/\n", b"cache/\nfoo/\n"
     elif case == "binary":
         name, mine, theirs = "photo.png", b"\x00local", b"\x00remote"
+    elif case == "encoding":
+        name, mine, theirs = "other.md", "한글\n".encode("cp949"), b"new\n"
+    elif case == "deleted":
+        name, mine, theirs = "other.md", b"mine\n", None
     else:
         name, mine, theirs = "cache/private", b"private", b"remote"
         for repo in (local, upstream):
             (repo / "cache").mkdir()
     (local / name).write_bytes(mine)
-    (upstream / name).write_bytes(theirs)
+    if theirs is None:
+        (upstream / name).unlink()
+    else:
+        (upstream / name).write_bytes(theirs)
     git(upstream, "add", "-f", name)
     git(upstream, "commit", "-qam", "Competing changes")
     before = git(local, "rev-parse", "HEAD")
-    assert b"v2 PAUSED" in scheduled(local)
+    answer = scheduled(local)
+    assert b"v3 PAUSED" in answer and name.encode() in answer
     assert git(local, "rev-parse", "HEAD") == before
     assert git(local, "diff", "--cached", "--name-only") == b""
     assert (local / name).read_bytes() == mine
@@ -258,7 +469,8 @@ def test_refuse_unsafe_update(clones, case):
             (local / ".git/info/exclude").write_bytes(b"incoming\n")
     before = git(local, "rev-parse", "HEAD")
     assert b"skipped" in invoke(local, HELPER)
-    assert b"skipped" in scheduled(local)
+    if case != "dirty":
+        assert b"skipped" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == before
     if case in ("ignored", "untracked"):
         assert (local / "incoming").read_bytes() == b"keep\n"
@@ -321,7 +533,7 @@ def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch,
         first.unlink()
     elif phase == "tamper":
         (slot / "merged").write_bytes(b"not the original merge\n")
-    assert b"v2 PAUSED" in scheduled(local)
+    assert b"v3 PAUSED" in scheduled(local)
     footer = b"Old" if phase == "before" else b"New"
     assert (local / "guide.md").read_bytes() == (
         b"# Personal\n\nContent\n\n" + footer + b" footer\n"
@@ -333,7 +545,7 @@ def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch,
         assert not pending.exists()
         if phase == "before":
             assert first.read_bytes() == original
-        assert b"v2 OK" in scheduled(local)
+        assert b"v3 OK" in scheduled(local)
         assert first.read_bytes() == b"cache/\nout/\nprivate/\n"
         assert git(local, "rev-parse", "HEAD") == target
     else:
@@ -359,25 +571,71 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(clones, monkeypat
     monkeypatch.chdir(local)
     script = local / "scripts/sync_main.py"
     module = runpy.run_path(str(script))
-    change = module["replace_worker"]
-    worker, backup = module["WORKER"], module["BACKUP"]
-    old = b"# old installer\n"
-    monkeypatch.setitem(change.__globals__, "V1", hashlib.sha256(old).hexdigest())
-    worker.write_bytes(old)
-    change(False)
-    change(False)
-    assert worker.read_bytes() == script.read_bytes()
-    assert backup.read_bytes() == old
-    change(True)
-    assert worker.read_bytes() == old
-    backup.write_bytes(b"unverified")
-    with pytest.raises(module["PauseError"]):
-        change(False)
-    assert worker.read_bytes() == old
+    change, worker = module["replace_worker"], module["WORKER"]
+    first, second = b"# first installer\n", b"# second installer\n"
+    for release, data in (("v1", first), ("v2", second)):
+        digest = hashlib.sha256(data).hexdigest()
+        monkeypatch.setitem(module["RELEASES"], digest, release)
+    backups = [module["backup_of"](release) for release in ("v1", "v2")]
+    for old, backup in zip((first, second), backups, strict=True):
+        worker.write_bytes(old)
+        assert [change(False), change(False)] == ["v3", "v3"]
+        assert worker.read_bytes() == script.read_bytes()
+        assert backup.read_bytes() == old
+    # The newest of the earlier ones comes back, and the other backup stays.
+    assert change(True) == "v2"
+    assert worker.read_bytes() == second
+    assert backups[0].read_bytes() == first
+    for wrong in (b"unverified", first):
+        backups[1].write_bytes(wrong)
+        with pytest.raises(module["PauseError"]):
+            change(True)
+        assert worker.read_bytes() == second
+    backups[1].write_bytes(second)
+    assert change(False) == "v3"
     worker.write_bytes(b"separate installation")
     with pytest.raises(module["PauseError"]):
         change(False)
     assert worker.read_bytes() == b"separate installation"
+
+
+def test_a_clone_that_is_behind_can_install_the_new_version(clones, monkeypatch):
+    local, upstream = clones
+    monkeypatch.chdir(local)
+    name = "scripts/sync_main.py"
+    newer = (upstream / name).read_bytes() + b"# Newer\n"
+    (upstream / name).write_bytes(newer)
+    git(upstream, "commit", "-qam", "Next version")
+    git(local, "fetch", "-q")
+    reviewed = runpy.run_path(name)["reviewed_source"]
+    assert reviewed() == (local / name).read_bytes() != newer
+    (local / name).write_bytes(newer)  # git restore --source=origin/main
+    assert runpy.run_path(name)["reviewed_source"]() == newer
+    (local / name).write_bytes(newer + b"# Mine\n")
+    module = runpy.run_path(name)
+    with pytest.raises(module["PauseError"], match="Review local changes"):
+        module["reviewed_source"]()
+    # The file is the same on both sides, so the next update has nothing to merge.
+    (local / name).write_bytes(newer)
+    assert b"v3 OK Fast-forwarded" in scheduled(local)
+    assert git(local, "status", "--porcelain", "--untracked-files=no") == b""
+
+
+def test_the_log_keeps_what_happened_before(clones):
+    local, _ = clones
+    log = local / ".git/robo-cleaner-sync.log"
+    old = b"2026-01-01T00:00:00 v2 PAUSED Local sync skipped. An older reason."
+    log.write_bytes(b"\xff\n" + b"first\n" * 120 + old + b"\n")
+    (local / "incoming").write_bytes(b"mine\n")
+    reason = scheduled(local)
+    assert reason.endswith(b"overlaps a local file or directory: incoming.")
+    scheduled(local)  # the same answer again only gets a new time
+    lines = log.read_bytes().splitlines()
+    assert len(lines) == 100
+    assert lines[-2] == old and lines[-3] == b"first"
+    (local / "incoming").unlink()
+    assert b"v3 OK" in scheduled(local)
+    assert log.read_bytes().splitlines()[-2].partition(b" ")[2] in reason
 
 
 def test_verify_scheduled_copy_has_the_right_clone(clones, monkeypatch):
@@ -428,6 +686,9 @@ def test_windows_task(clones):
         assert xml.findtext(".//{*}WorkingDirectory") == str(local)
         assert worker.read_bytes() == (local / "scripts/sync_main.py").read_bytes()
         assert "Fast-forwarded" in log.read_text(encoding="utf-8")
+        # The upgrade finds the task of this clone and runs the new copy at once.
+        answer = invoke(local, "scripts/sync_main.py", "--upgrade-task")
+        assert b"The task now runs v3." in answer and b" v3 OK " in answer
         # Changing the tracked script must not change the task's executable code.
         script = local / "scripts/sync_main.py"
         original = script.read_bytes()
