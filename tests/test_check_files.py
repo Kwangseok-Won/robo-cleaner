@@ -50,6 +50,8 @@ def test_names_that_are_fine():
         ".github/a.yml",
         "docs/console.md",
         "docs/common/null.md",
+        "docs/straße.md",  # NTFS keeps these two apart
+        "docs/strasse.md",
         "docs/v1.2/집게 두 개.md",
         "docs/v1.2/집게 세 개.md",
     ]
@@ -68,13 +70,26 @@ def test_names_that_are_fine():
         ("a.json", '{"a": 1, "a": 2}', "a.json: A key is there twice"),
         ("a.json", "{a: 1}", "a.json: Expecting property name"),
         ("a.jsonl", '{"a": 1}\n\n{"a": 2}\n', "a.jsonl:2: Expecting value"),
+        ("a.jsonl", "1\r2\n", "a.jsonl:1: Extra data"),
+        ("a.JSON", "[1,]", "a.JSON: Illegal trailing comma"),
     ],
 )
 def test_json_that_a_browser_cannot_read(tmp_path, monkeypatch, name, text, problem):
     monkeypatch.chdir(tmp_path)
-    Path(name).write_text(text, encoding="utf-8")
+    Path(name).write_text(text, encoding="utf-8", newline="")
     (found,) = CODE["json_problems"]([name])
     assert found.startswith(problem)
+
+
+def test_a_link_is_no_json_on_windows(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("data.txt").write_text("{}", encoding="utf-8")
+    try:
+        Path("data.json").symlink_to("data.txt")
+    except OSError:
+        pytest.skip("Links need more rights here")
+    found = list(CODE["json_problems"](["data.json"]))
+    assert found == ["data.json: Windows may keep a link as a text"]
 
 
 def test_json_that_is_fine(tmp_path, monkeypatch):
@@ -83,6 +98,7 @@ def test_json_that_is_fine(tmp_path, monkeypatch):
     files = {
         "words.json": '{"note": "loss: NaN", "NaN": ["Infinity"]}',
         "words.jsonl": '{"reason": "value: Infinity\u2028next"}\n{"a": -1.5e3}',
+        "windows.jsonl": '{"a": 1}\r\n{"a": 2}\r\n',
         ".vscode/settings.json": '{\n  // a note\n  "a": 1\n}\n',
         "note.md": '{"time": NaN}',
     }

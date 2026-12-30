@@ -18,6 +18,11 @@ def tracked():
     return os.fsdecode(done.stdout).split("\0")[:-1]
 
 
+def _upper(name):
+    """Compare names like NTFS, where no character becomes two."""
+    return "".join(c.upper() if len(c.upper()) == 1 else c for c in name)
+
+
 def name_problems(names):
     same = defaultdict(set)
     for name in names:
@@ -25,7 +30,7 @@ def name_problems(names):
         if ntpath.isreserved(f"./{name}") or "\\" in name:
             yield f"{name!r}: Windows cannot keep this name"
         for part in (name, *map(str, PurePosixPath(name).parents)):
-            same[part.casefold()].add(part)
+            same[_upper(part)].add(part)
     for group in same.values():
         if len(group) > 1:
             yield f"{' and '.join(map(repr, sorted(group)))}: one name for Windows"
@@ -44,19 +49,23 @@ def _once(pairs):
 def json_problems(names):
     for name in names:
         # VS Code allows comments in its own settings.
-        if name.startswith(".vscode/") or not name.endswith((".json", ".jsonl")):
+        kind = PurePosixPath(name).suffix.lower()
+        if name.startswith(".vscode/") or kind not in (".json", ".jsonl"):
+            continue
+        if Path(name).is_symlink():
+            yield f"{name}: Windows may keep a link as a text"
             continue
         if not Path(name).is_file():  # deleted, but not yet for Git
             continue
-        text = Path(name).read_text(encoding="utf-8")
+        text = Path(name).read_text(encoding="utf-8", newline="")
         lines = [text]
-        if name.endswith(".jsonl"):
+        if kind == ".jsonl":
             lines = text.removesuffix("\n").split("\n")
         for number, line in enumerate(lines, 1):
             try:
                 json.loads(line, parse_constant=_refuse, object_pairs_hook=_once)
             except ValueError as error:
-                place = f"{name}:{number}" if name.endswith(".jsonl") else name
+                place = f"{name}:{number}" if kind == ".jsonl" else name
                 yield f"{place}: {error}"
 
 
