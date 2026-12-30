@@ -1009,6 +1009,51 @@ def test_script_fails_when_the_judge_does_not_look_once_at_every_step(
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
 
 
+def one_more_step(model, data):
+    mj.mj_step(model, data)
+
+
+def the_same_in_two_halves(model, data):
+    """Another way to step. The script does not replace these functions."""
+    mj.mj_step1(model, data)
+    mj.mj_step2(model, data)
+
+
+def several_steps_at_once(model, data):
+    mj.mj_step(model, data, nstep=3)
+
+
+@needs_camera
+@pytest.mark.parametrize(
+    ("step", "steps"),
+    [(one_more_step, 1), (the_same_in_two_halves, 1), (several_steps_at_once, 3)],
+)
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_script_fails_for_a_step_whose_torque_it_did_not_compare(
+    bins, monkeypatch, capsys, step, steps, when
+):
+    """The runner makes it while the judge is there, outside every stage."""
+    import check_control as check
+
+    trial = bins.trial
+
+    def restless(model, data, *task, **options):
+        if when == "before":
+            step(model, data)
+        result = trial(model, data, *task, **options)
+        if when == "after":
+            step(model, data)
+        return result
+
+    monkeypatch.setattr(bins, "trial", restless)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check.main() == 1
+    # The first compared step finds those before it, and nothing follows the last one.
+    counts = (steps + 1, 1) if when == "before" else (steps, 0)
+    fault = "physics steps: {}, compared torques: {}".format(*counts)
+    assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
+
+
 @needs_camera
 def test_script_goes_on_after_an_episode_without_a_scene(bins, monkeypatch, capsys):
     """Nobody has seen its servos then, and the error of the runner must stay."""
@@ -1126,6 +1171,30 @@ def test_script_fails_for_a_servo_with_a_memory(
 
 
 @needs_camera
+def test_another_name_of_an_actuator_is_no_wrong_joint(bins, monkeypatch, capsys):
+    """The path gives its targets by their order. The box still gets into its bin."""
+    import check_control
+
+    load = bins.pick.load_spec
+
+    def renamed(scene):
+        spec = load(scene)
+        spec.actuators[0].name = "turntable"
+        return spec
+
+    monkeypatch.setattr(bins.pick, "load_spec", renamed)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 0
+    printed = capsys.readouterr().out.splitlines()
+    joints = [
+        line.split()[0] for line in printed if line.endswith(" no             no")
+    ]
+    assert joints[0] == "shoulder_pan" and len(joints) == 6
+    (note,) = [line for line in printed if "another name" in line]
+    assert note.startswith("The actuator of shoulder_pan has another name, turntable.")
+
+
+@needs_camera
 def test_the_law_is_compared_with_the_torque_that_moved_the_arm(bins, monkeypatch):
     """After a step trial() computes the torque of the new state, which is another."""
     import check_control as check
@@ -1157,6 +1226,43 @@ def test_a_torque_that_is_no_number_hides_no_error(bins, monkeypatch):
     monkeypatch.setattr(check.Servos, "torque", spoiled)
     result = check.episode(1007, check.fingertip())
     assert result.law_error == np.inf
+
+
+@needs_camera
+def test_script_fails_when_the_runner_has_two_periods(bins, monkeypatch, capsys):
+    """Seed 1008 fills every bin, so no stage shows that its steps do not fit."""
+    import bin_motion
+    import check_control
+
+    target, step = rates()
+    monkeypatch.setattr(bin_motion, "PERIOD", target / 2)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    first, *_, last = capsys.readouterr().out.splitlines()
+    both = f"{target / 2:g} s and {target:g} s"
+    assert first == f"A new target every {both}, a new torque every {step:g} s"
+    assert last == f"FAIL the runner has two periods, {both}"
+
+
+def test_only_every_step_changes_the_periods(bins, monkeypatch):
+    import bin_motion
+    import check_control as check
+    import pick_poc
+
+    seen = []
+
+    def look(seeds):
+        seen.append((pick_poc.PERIOD, bin_motion.PERIOD))
+        return 0
+
+    target, servo = rates()
+    monkeypatch.setattr(check, "check", look)
+    monkeypatch.setattr(bin_motion, "PERIOD", target / 2)
+    for options in ([], ["--every-step"]):
+        monkeypatch.setattr(sys, "argv", ["check_control.py", *options])
+        assert check.main() == 0
+    look(None)
+    assert seen == [(target, target / 2), (servo, servo), (target, target / 2)]
 
 
 def test_the_targets_of_v1_0_come_back_after_a_run(bins, monkeypatch):
