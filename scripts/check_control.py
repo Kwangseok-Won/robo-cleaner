@@ -33,7 +33,10 @@ import numpy as np
 import pick_poc
 from eval30 import asked
 
+from robo_cleaner.config import load_config
+
 NOISE = 1e-9  # N m. The law and MuJoCo differ by rounding only.
+CENTRE_MM = 1000 * load_config()["stack_boxes"]["center_max_m"]  # of the judge
 LAW_HEAD = """torque = kp * (target - angle) - kv * speed, cut off at both limits
 
                              limits, N m   at rest from, deg
@@ -74,7 +77,8 @@ class Servos:
         least, most = model.jnt_actfrcrange[joints].T
         first, last = model.actuator_ctrlrange.T
         planned_first, planned_last = bins.pick.arm_model().actuator_ctrlrange.T
-        # Remembering needs a state. A PD servo has none, and a filter has one as well.
+        clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
+        # Remembering needs a state or a delay. A PD servo has none of them.
         state = model.actuator_dyntype != mj.mjtDyn.mjDYN_NONE
         integral = (model.actuator_dyntype == mj.mjtDyn.mjDYN_PID) & (kp != 0)
         held = [part for part in range(model.nbody) if model.body_gravcomp[part]]
@@ -87,7 +91,7 @@ class Servos:
             low,
             high,
             integral=integral,
-            state=state & ~integral,
+            state=(state & ~integral) | (model.actuator_delay != 0),
             gravity=np.array(
                 [
                     any(root in above(model, part) for part in held)
@@ -98,11 +102,14 @@ class Servos:
             cut=(model.jnt_actfrclimited[joints] != 0)
             & ((least > low) | (most < high)),
             deaf=(model.actuator_ctrllimited != 0)
+            & clamps
             & ((first > planned_first) | (last < planned_last)),
             other=(model.actuator_gaintype != mj.mjtGain.mjGAIN_FIXED)
             | (model.actuator_biastype != mj.mjtBias.mjBIAS_AFFINE)
             | (spring != -kp)
             | (offset != 0)
+            | (model.actuator_damping != 0)  # beside the law
+            | model.actuator_dampingpoly.any(axis=1)
             | ~(np.isfinite(kp) & (kp > 0))
             | ~(np.isfinite(damper) & (damper < 0)),
         )
@@ -140,7 +147,7 @@ class Servos:
         """What makes a servo more than PD, or something else."""
         texts = {
             "has an integral part": self.integral,
-            "has a state, such as a filter": self.state,
+            "has a state, such as a filter or a delay": self.state,
             "has gravity compensation": self.gravity,
             "does not turn its joint one to one": self.geared,
             "gives more torque than its joint takes": self.cut,
@@ -195,6 +202,7 @@ class Result:
     bin: int | None = None
     fault: str = ""
     centre_mm: float | None = None
+    servos: set = field(default_factory=set)  # what is wrong with them
     law_error: float = 0.0  # N m
     tries: list = field(default_factory=list)  # the stages of every try
 
@@ -235,11 +243,13 @@ def episode(seed, place):
         nonlocal servos
         bin_layout.arrange(model, layout)
         servos = Servos.of(model)
+        result.servos = set(servos.faults())
         result.law_error = servos.probe(model)
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
         """The judge of v1.0. It gets everything as before."""
         before = driven = None
+        drive_stage = bin_motion.drive_stage
 
         def state():
             return data.qpos[servos.angles], data.qvel[servos.speeds]
@@ -257,7 +267,7 @@ def episode(seed, place):
             """Compare the torque that moved the arm, before the judge asks for more."""
             nonlocal before, driven
             before = state()
-            for step in pick_poc.drive_stage(*stage, **options):
+            for step in drive_stage(*stage, **options):
                 driven = servos.torque(data.ctrl.copy(), *before)
                 result.law_error = max(result.law_error, servos.error(driven, data))
                 yield step
@@ -301,7 +311,9 @@ def episode(seed, place):
             result.fault = f"bin {result.bin} was chosen, not {judged['target']}"
         elif result.bin not in goals:
             result.fault = "not the nearest empty bin"
-    return servos, result
+        elif not 0 <= result.centre_mm <= CENTRE_MM:
+            result.fault = f"{result.centre_mm:g} mm from the middle of the bin"
+    return result
 
 
 def report(placed):
@@ -353,11 +365,11 @@ def check(seeds):
     faults, results, place = set(servos.faults()), [], fingertip()
     for seed in seeds:
         try:
-            servos, result = episode(seed, place)
+            result = episode(seed, place)
         except mj.FatalError as fault:  # no graphics
             print(f"ERROR: {fault}", file=sys.stderr)
             return 2
-        faults |= set(servos.faults())
+        faults |= result.servos
         results.append(result)
         text = "placed" if result.bin else "every bin is full, so the arm stays"
         if len(result.tries) > 1:
