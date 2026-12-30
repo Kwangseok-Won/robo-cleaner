@@ -6,11 +6,13 @@ and the last test runs the real trial of scripts/judge_trial.py with them.
 docker/check_judge.py checks the same cases with ROS 2 (docker/README.md).
 """
 
+import json
 import os
 import sys
 from copy import deepcopy
 from functools import partial
 from importlib import import_module
+from io import StringIO
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -166,19 +168,9 @@ def session(ros):
         yield session
 
 
-def finish(session, episode):
-    """The request for a box that rests in bin 8. The judge gets its evidence too."""
-    session.judge.physics[episode] = {
-        "episode_id": episode,
-        "bin_id": 8,
-        "samples": [0, 1, 2],
-        "step_ns": 5_000_000,
-        "stage": "settle",
-        "unsafe": False,
-        "jaws": 0,
-        "failure": "",
-    }
-    task = {
+def end_of_trial(episode):
+    """What the trial says at its end: a box rests in bin 8."""
+    return {
         "episode_id": episode,
         "bin_id": 8,
         "target_id": 0,
@@ -190,8 +182,47 @@ def finish(session, episode):
         "stop_reason": "",
         "holding_known": True,
         "holding": False,
+        "physics": {
+            "episode_id": episode,
+            "bin_id": 8,
+            "samples": [0, 1, 2],
+            "step_ns": 5_000_000,
+            "stage": "settle",
+            "unsafe": False,
+            "jaws": 0,
+            "failure": "",
+        },
     }
+
+
+def finish(session, episode):
+    """The request at the end of a trial. The judge gets its evidence too."""
+    task = end_of_trial(episode)
+    session.judge.physics[episode] = task.pop("physics")
     return import_module("judge_episode").make_request(task)
+
+
+class Trial:
+    """The process of the experiment: it asks, and once more after a timeout."""
+
+    def __init__(self, task, args, **pipes):
+        self.task, self.stdin, self.stdout = task, StringIO(), self.ask()
+
+    def ask(self):
+        for _ in range(2):
+            yield json.dumps(self.task)
+            answer = json.loads(self.stdin.getvalue().splitlines()[-1])
+            if answer["response"] != "timeout":
+                return
+
+    def wait(self):
+        return 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
 
 
 def told(receipt):
@@ -277,6 +308,28 @@ def test_a_request_that_the_server_takes_twice_is_an_error(ros, session):
     ros.services["/judge_episode"] = node, twice
     with pytest.raises(RuntimeError, match="callback"):
         session.call(request, False)
+
+
+def test_a_decision_with_late_answers_still_reaches_the_logger(
+    ros, session, monkeypatch
+):
+    """The server decides and publishes, but takes longer than the time to wait."""
+    module = import_module("judge_episode")
+    node, handle = ros.services["/judge_episode"]
+
+    def slow(*args):
+        ros.now += 1.1 * WAIT
+        return handle(*args)
+
+    ros.services["/judge_episode"] = node, slow
+    trial = partial(Trial, end_of_trial("a"))
+    monkeypatch.setattr(module.subprocess, "Popen", trial)
+    # Both timeouts go back first, before the logger has the decision.
+    assert [told(receipt) for receipt in session.run("success")] == [
+        ("timeout", True, True, False, 0, 0),
+        ("timeout", True, True, True, 0, 0),
+    ]
+    assert len(session.deliveries) == 2 and module.row_count("a") == 1
 
 
 @pytest.mark.skipif(

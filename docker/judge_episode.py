@@ -210,9 +210,10 @@ class Session:
     def call(self, request, lose_reply):
         """Send a request once. A timeout goes back at once, with or without a callback.
 
-        A callback can come after the timeout, during a later call. Another episode has
-        other bytes, but a resend has the same. The service is reliable and handles the
-        requests of its one client in order, so callback n of these bytes is for send n.
+        Only the injected loss of a reply needs its callback in time. Any other can come
+        after the timeout, during a later call. Another episode has other bytes, but a
+        resend has the same. The service is reliable and handles the requests of its one
+        client in order, so callback n of these bytes is for send n.
         """
         key, wire = request.episode_id, request_bytes(request)
         timeout = DECISION["finish_response_timeout_s"]
@@ -318,4 +319,10 @@ class Session:
                 print(json.dumps(reply), file=worker.stdin, flush=True)
             if worker.wait() or not calls:
                 raise RuntimeError(f"MuJoCo trial did not complete: {case}")
+        # A timeout goes back before the logger has what the server published by then.
+        self.wait(
+            lambda: len(self.deliveries) >= sum(e[3] for e in self.judge.requests),
+            DECISION["finish_response_timeout_s"],
+            "No result at the ROS logger",
+        )
         return calls
