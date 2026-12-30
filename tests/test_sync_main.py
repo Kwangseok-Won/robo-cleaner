@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -294,6 +295,16 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
         ("a b", "a", "x y z", "x y z", True),
         ("a b", "m", "x y z", "x y z m", True),
         ("abc1 b", "abc2 b", "x y z", "abc2 x y z", True),
+        # A line that gives way may have the words of its neighbours, so these stay.
+        ("abcd ef", "abc2 ef", "abcdef", "abc2 ef", True),
+        ("ab cdef", "ab cde2", "abcdef", "ab cde2", True),
+        ("abcd efgh ijkl", "abcd efg2 ijkl", "abcde fghi jkl", "abcd efg2 ijkl", True),
+        # What one side has made of a line is what the other has made of it, too.
+        ("abc1", "x", "x abc2", "x abc2", False),
+        ("abc1", "x abc2", "x", "x abc2", False),
+        # An empty line is nothing that both could change.
+        ("a _", "a m", "a o", "a o m", False),
+        ("a _", "a m", "a", "a m", False),
     ],
 )
 def test_edits_that_touch_or_compete(base, mine, other, result, competes):
@@ -333,8 +344,9 @@ def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
         # In code the mark tells the encoding, and so may the first line.
         ("tool.py", b"# a\nx\n", b"# coding: latin-1\nx\n", BOM + b"# a\nx\n", None),
         ("tool.py", b"a\nb\nc\n", b"a\nb\nC\n", BOM + b"a\nb\nc\n", BOM + b"a\nb\nC\n"),
-        # Settings are looked at also when only the mark is mine.
+        # Settings are looked at also when one side has changed only the mark.
         ("settings", b'{"a": 1}\n', BOM + b'{"a": 1}\n', b'{"a": 1, "a": 2}\n', None),
+        ("settings", b'{"a": 1}\n', b'{"a": 1, "a": 2}\n', BOM + b'{"a": 1}\n', None),
         (
             "settings",
             b'{"a": 1}\n',
@@ -377,7 +389,14 @@ def test_only_documents_go_on_when_edits_compete(tmp_path, name, document):
 
 @pytest.mark.parametrize(
     "case",
-    ["a long line", "one line for many", "many words", "many lines", "a long list"],
+    [
+        "a long line",
+        "one line for many",
+        "many words",
+        "many lines",
+        "many rules",
+        "a long list",
+    ],
 )
 def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
     # Comparing it sign by sign, or counting every value again, would take hours.
@@ -407,6 +426,11 @@ def test_a_large_file_does_not_keep_the_worker_busy(tmp_path, case):
                 module["combine"](name, *sides, scratch)
             except module["PauseError"] as exc:
                 sys.exit(str(exc) != "Large conflict.")
+        elif sys.argv[3] == "many rules":
+            rules = b"".join(b"%d\\n" % i for i in range(200_000))
+            sides = b"a\\n", b"a\\n" + rules, b"!b\\na\\n"
+            files = [(".gitignore", (*sides, b"!b\\na\\n" + rules))]
+            sys.exit(not module["rules_hold"](files))
         else:
             name = module["SETTINGS"]
             rows = b"".join(b"%d,\\n" % i for i in range(200_000))
@@ -531,6 +555,18 @@ def test_a_line_that_both_sides_keep_cannot_get_lost(
             module["combine"](*sides)
 
 
+@pytest.mark.parametrize(
+    "name, told", [("guide.md", True), (".gitignore", True), ("tool.py", False)]
+)
+def test_an_old_line_beside_the_new_one_is_told_without_a_conflict(
+    tmp_path, name, told
+):
+    # I have moved a line that the other side has written anew in another place.
+    combine = runpy.run_path(str(ROOT / "scripts/sync_main.py"))["combine"]
+    sides = b"old\nA\nB\nC\nD\n", b"A\nB\nold\nC\nD\n", b"A\nB\nC\nD\nnew\n"
+    assert combine(name, *sides, tmp_path) == (b"A\nB\nold\nC\nD\nnew\n", told)
+
+
 @pytest.mark.parametrize("length, conflicts", [(5000, 1), (900, 6000)])
 def test_marks_cannot_fill_the_memory(tmp_path, length, conflicts):
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
@@ -547,57 +583,102 @@ def test_marks_cannot_fill_the_memory(tmp_path, length, conflicts):
 @pytest.mark.parametrize(
     "base, mine, other, result",
     [
-        # An exception that moves behind other rules shows what these hide.
+        # An exception of the other side that comes behind a rule of mine.
         ("!k c t", "c t !k", "!k * o", None),
-        # So does a new one, also far from the edits that touch.
+        ("!k #1 #2", "!k #1 k #2", "#1 #2 !k", None),
         ("c", "k c", "o c !k", None),
-        ("c", "o c !k", "k c", None),
         ("c d", "k c d", "o c !k d", None),
-        ("c", "k c", r"o c \!k", None),
-        # Here the comments move, and the exception with them.
-        ("#1 #2 #3 !k c", "!k c #1 #2 #3", "#1 #2 #3 o !k c", None),
-        ("!k #1", "#1 !k", "!k o", None),
-        # The same without a conflict, also when one side only relies on an older rule.
         ("a c d", "k a c d", "a c d !k", None),
-        ("a c d", "a c d !k", "k a c d", None),
-        ("*.log c k", "*.log c", "*.log !k c k", None),
-        ("k a c k", "k a c", "k a !k c k", None),
-        ("a b c", "!m a b c", "a b c !o", None),
-        # One that comes before the new rules of the other side shows nothing of them.
-        ("a c", "a c k", "a !k c", "a !k c k"),
-        ("a b c d", "a !m b c d", "a b c d o", "a !m b c d o"),
-        ("x a b", "x a b k", "!k x a B", "!k x a B k"),
         ("a !k c", "a k !k c", "a !k C d !e", None),
+        ("a !m c", "k a !m c", "a !k c", None),
+        ("k a c", "k a k c", "k a c !k", None),
+        # One that comes before it, and one of mine, show nothing that I have hidden.
+        ("a c", "a c k", "a !k c", "a !k c k"),
+        ("x a b", "x a b k", "!k x a B", "!k x a B k"),
         ("k a", "k a k", "k !k a", "k !k a k"),
         ("a _ b c", "a b c", "a _ b !k c", "a b !k c"),
         ("#1 a b", "#2 a !k b", "o a b", "#2 a !k b"),
-        # Each side relies on a rule that the other one has taken away.
-        ("*.log run.log", "run.log", "*.log", None),
+        ("c", "o c !k", "k c", "k o c !k"),
+        ("a c d", "a c d !k", "k a c d", "k a c d !k"),
+        ("a b c d", "a !m b c d", "a b c d o", "a !m b c d o"),
+        ("c", "c !k", "c k", "c k !k"),
+        # With exceptions of both sides nobody knows.
+        ("a b c", "!m a b c", "a b c !o", None),
+        ("c", "c !k", "c !o", None),
+        # A rule is gone on which the other side relies, or that was to replace it.
+        ("*.log run.log a", "run.log a", "*.log a", "run.log a"),
         ("*.log a b c run.log", "a b c run.log", "*.log a b c", None),
+        ("*.log run.log", "*.log", "run.*", "*.log"),
+        ("*.log c k", "*.log c", "*.log !k c k", None),
+        ("k a c k", "k a c", "k a !k c k", None),
+        ("#1 c t *.log", "#2 c t *.log", "run.log c t", None),
+        ("k !k k x k y", "k !k x k y a", "k !k k x y b", None),
+        ("a/n/ b/n/", "a/n b/n/", "*/n/", "a/n b/n/"),
         ("a b c", "c", "b c o", "c o"),
         # What is there on all sides stays where it is, between the same rules.
         ("a !k c", "m a !k c", "o a !k d", "o m a !k d"),
         ("a !k c", "a !k c m", "b !k c o", "b !k c o m"),
-        # Comments and empty lines hide nothing.
+        # Comments, empty lines and signs that are meant as such hide or show nothing.
         ("#1 _ a !k c", "#1 _ a !k c _ #1 m", "#1 _ a !k c o", "#1 _ a !k c o _ #1 m"),
-        (r"#a\b c", r"m #a\b c", r"o #a\c c", r"m o #a\c c"),
+        ("#!1 c", "k c #!1", "#!2 c", "k c #!1"),
+        ("#1 a b", "#2 a b m", "#3 a !k b", "#2 a !k b m"),
+        ("c", "k c", r"o c \!k", r"o k c \!k"),
     ],
 )
-def test_exceptions_of_the_ignore_rules_keep_their_place(
+def test_the_rules_of_both_sides_still_hide_as_much(
     tmp_path, base, mine, other, result
 ):
     def text(rules):
         return "".join(f"{rule.replace('_', '')}\n" for rule in rules.split()).encode()
 
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
-    sides = (".gitignore", *map(text, (base, mine, other)), tmp_path)
-    if result:
-        # Mine is the only line in place of the comment, and it is told.
-        told = other == "o a b"
-        assert module["combine"](*sides) == (text(result), told)
-    else:
-        with pytest.raises(module["PauseError"], match="Competing ignore rules"):
-            module["combine"](*sides)
+    sides = [*map(text, (base, mine, other))]
+    merged, _ = module["combine"](".gitignore", *sides, tmp_path)
+    assert module["rules_hold"]([(".gitignore", (*sides, merged))]) == bool(result)
+    assert not result or merged == text(result)
+
+
+@pytest.mark.parametrize(
+    "mine, other, fine",
+    [
+        # Both hide out/run.log, one in the root and one in the folder.
+        ({"": "# mine\nout/\n", "out/": "*.log\n!run.log\n"}, {"": "# old\n"}, False),
+        ({"out/": "*.log\n!run.log\n"}, {"": "# old\nnew/\n"}, False),
+        ({"out/": "*.log\n!run.log\n"}, {"": "# old\nout/\nnew/\n"}, True),
+        ({"out/": None}, {"": "# old\nnew/\n"}, False),
+        # An exception in a folder comes behind a new rule of the root.
+        ({"": "# old\nout/\nkey\n"}, {"+docs/": "!key\n"}, False),
+        ({"+docs/": "key\n"}, {"": "# old\nout/\n!key\n"}, True),
+        # One that Git does not know yet counts as well.
+        ({"+docs/": "!key\n"}, {"": "# old\nkey\n"}, False),
+        ({"+docs/": "!key\n"}, {"": "# old\nout/\nkey\n"}, True),
+    ],
+)
+def test_ignore_files_are_looked_at_together(editable_files, mine, other, fine):
+    local, upstream = editable_files
+    base = {"": "# old\nout/\n", "out/": "*.log\n"}
+    for folder, text in base.items():
+        (upstream / folder).mkdir(exist_ok=True)
+        (upstream / folder / ".gitignore").write_text(text)
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Two of them")
+    git(local, "pull", "-q", "--ff-only")
+    for repo, texts in ((local, mine), (upstream, other)):
+        for folder, text in texts.items():
+            (repo / folder).mkdir(exist_ok=True)
+            (repo / folder / ".gitignore").write_text(text or "")
+            if text is None:
+                (repo / folder / ".gitignore").unlink()
+    git(upstream, "add", "-f", *(f"{folder}.gitignore" for folder in other))
+    git(upstream, "commit", "-qm", "Other rules")
+    answer = scheduled(local)
+    assert (b"v3 OK" in answer) == fine
+    if not fine:
+        assert b"Competing ignore rules." in answer
+        assert all(f"{folder}.gitignore".encode() in answer for folder in mine | other)
+    for folder, text in mine.items():
+        rules = local / folder / ".gitignore"
+        assert (rules.read_text() if rules.exists() else None) == text
 
 
 @pytest.mark.parametrize("places", [1, 3])
@@ -737,7 +818,7 @@ def test_scheduled_conflict_preserves_all_files(editable_files, case):
         mine = base.replace(b"{\n", b'{\n  "editor.tabSize": 2,\n')
         theirs = base.replace(b"\n}\n", b'\n  "editor.tabSize": 8,\n}\n')
     elif case == "negation":
-        name, mine, theirs = ".gitignore", b"cache/\n!foo/\n", b"cache/\nfoo/\n"
+        name, mine, theirs = ".gitignore", b"cache/\n!foo/\n", b"cache/\n!bar/\n"
     elif case == "binary":
         name, mine, theirs = "photo.png", b"\x00local", b"\x00remote"
     elif case == "encoding":
@@ -776,6 +857,7 @@ def test_scheduled_conflict_preserves_all_files(editable_files, case):
         "diverged",
         "detached",
         "rebase",
+        "lock",
     ],
 )
 def test_refuse_unsafe_update(clones, case):
@@ -802,6 +884,8 @@ def test_refuse_unsafe_update(clones, case):
         git(local, "switch", "--detach", "-q")
     elif case == "rebase":
         (local / ".git/rebase-merge").mkdir()
+    elif case == "lock":
+        (local / ".git/index.lock").touch()
     elif case == "branch":
         git(local, "switch", "-qc", "topic")
     else:
@@ -811,12 +895,245 @@ def test_refuse_unsafe_update(clones, case):
     before = git(local, "rev-parse", "HEAD")
     assert b"skipped" in invoke(local, HELPER)
     if case != "dirty":
-        assert b"skipped" in scheduled(local)
+        answer = scheduled(local)
+        assert b"skipped" in answer
+        busy = {"rebase": b"rebase-merge", "lock": b"index.lock"}.get(case)
+        assert (b"Git operation in progress" in answer) == (busy is not None)
+        assert not busy or busy in answer
     assert git(local, "rev-parse", "HEAD") == before
     if case in ("ignored", "untracked"):
         assert (local / "incoming").read_bytes() == b"keep\n"
     if case in ("dirty", "staged"):
         assert (local / "note.md").read_bytes() == b"editing\n"
+
+
+def test_an_ended_rebase_does_not_stop_the_updates(clones):
+    local, upstream = clones
+    # Git leaves this behind when the last commit of a rebase had a conflict.
+    (local / ".git/REBASE_HEAD").write_bytes(git(local, "rev-parse", "HEAD") + b"\n")
+    assert b"v3 OK" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    "gone, new, message",
+    [
+        ("docs/spec", "docs/spec/README.md", "parent directory: docs/spec/README.md."),
+        ("tools/check", "tools", "local file or directory: tools."),
+        ("docs/Old.md", "docs/old.md", "tell apart: docs/Old.md, docs/old.md."),
+    ],
+)
+def test_names_that_change_places_are_told(clones, gone, new, message):
+    local, upstream = clones
+    for name, text in ((gone, "old\n"), (new, "new\n")):
+        git(upstream, "rm", "-qr", "--ignore-unmatch", gone)
+        (upstream / name).parent.mkdir(parents=True, exist_ok=True)
+        (upstream / name).write_text(text)
+        git(upstream, "add", ".")
+        git(upstream, "commit", "-qm", f"Add {name}")
+        answer = scheduled(local)
+    assert b"v3 PAUSED" in answer and message.encode() in answer
+
+
+@pytest.fixture
+def module(clones, monkeypatch):
+    """The installed helper as it runs in the clone, to change a part of it."""
+    monkeypatch.chdir(clones[0])
+    loaded = runpy.run_path(HELPER)
+    space = loaded["run"].__globals__
+
+    def run():
+        space["run"](loaded["argparse"].Namespace(scheduled="git", install=False))
+        return Path(".git/robo-cleaner-sync.log").read_bytes().splitlines()[-1]
+
+    monkeypatch.setitem(space, "run_scheduled", run)
+    return space
+
+
+@pytest.fixture
+def large_update(editable_files):
+    """An update of every kind, and an edit of mine in one of its files."""
+    local, upstream = editable_files
+    mine = b"# Local guide\n\nContent\n\nOld footer\n"
+    (local / "guide.md").write_bytes(mine)
+    (local / "own.md").write_bytes(b"not in Git\n")
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    (upstream / "photo.png").write_bytes(b"\x00new, and larger")
+    (upstream / "other.md").unlink()
+    (upstream / "added").mkdir()
+    (upstream / "added/new.png").write_bytes(b"\x00added")
+    git(upstream, "add", ".")
+    git(upstream, "commit", "-qm", "Change, remove and add files")
+    return local, upstream, mine
+
+
+@pytest.mark.parametrize("edited", [True, False])
+@pytest.mark.parametrize("stop", ["error", "off", "removed", "late save"])
+def test_an_update_that_stops_half_way_starts_again(
+    large_update, module, monkeypatch, stop, edited
+):
+    local, upstream, mine = large_update
+    if not edited:
+        git(local, "restore", "guide.md")
+        mine = (local / "guide.md").read_bytes()
+    before = git(local, "status", "--porcelain", "-uall")
+    head, original_git = git(local, "rev-parse", "HEAD"), module["git"]
+
+    def half_way(*args, **kwargs):
+        if args[0] != "merge":
+            return original_git(*args, **kwargs)
+        # Git has written some files, one of them only in part, and removed another one.
+        for name in ("guide.md", "added/new.png"):
+            (local / name).parent.mkdir(exist_ok=True)
+            (local / name).write_bytes((upstream / name).read_bytes())
+        (local / "photo.png").write_bytes(b"\x00new")
+        (local / "other.md").unlink()
+        if (
+            stop == "removed"
+        ):  # Git takes the old file away before it writes the new one
+            (local / "guide.md").unlink()
+        if stop == "off":
+            raise KeyboardInterrupt
+        raise subprocess.CalledProcessError(1, "merge")
+
+    monkeypatch.setitem(module, "git", half_way)
+    if stop == "off":
+        monkeypatch.setitem(module, "recover", lambda: None)
+        with pytest.raises(KeyboardInterrupt):
+            module["run_scheduled"]()
+        assert (local / ".git/robo-cleaner-pending.json").is_file()
+        assert b"v3 PAUSED" in scheduled(local)
+    else:
+        if stop == "late save":
+            write = module["take_back"]
+
+            def save_first(*args):
+                (local / "photo.png").write_bytes(b"\x00mine")
+                write(*args)
+
+            monkeypatch.setitem(module, "take_back", save_first)
+        assert b"v3 PAUSED" in module["run_scheduled"]()
+    assert git(local, "rev-parse", "HEAD") == head
+    assert (local / "guide.md").read_bytes() == mine
+    if stop == "late save":
+        assert (local / "photo.png").read_bytes() == b"\x00mine"
+        git(local, "restore", "photo.png")
+    # Everything is as before, and the next cycle does the whole update.
+    assert git(local, "status", "--porcelain", "-uall") == before
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert b"v3 OK" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert not (local / "other.md").exists()
+    assert (local / "own.md").read_bytes() == b"not in Git\n"
+    title = b"# Local guide" if edited else b"# Guide"
+    footer = title + b"\n\nContent\n\nNew footer\n"
+    assert (local / "guide.md").read_bytes() == footer
+
+
+def test_a_swap_that_does_not_end_is_done_by_the_next_run(
+    large_update, module, monkeypatch
+):
+    local, upstream, _ = large_update
+    move = module["move"]
+
+    def stop(src, dst):
+        if git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD"):
+            raise KeyboardInterrupt
+        move(src, dst)
+
+    monkeypatch.setitem(module, "move", stop)
+    with pytest.raises(KeyboardInterrupt):
+        module["run_scheduled"]()
+    assert not (local / "guide.md").exists()
+    assert b"Recovered local edits" in scheduled(local)
+    assert b"Local guide\n\nContent\n\nNew" in (local / "guide.md").read_bytes()
+
+
+def test_my_own_text_saved_again_right_behind_the_update(
+    large_update, module, monkeypatch
+):
+    local, _, mine = large_update
+    recover = module["recover"]
+
+    def save_first():
+        (local / "guide.md").write_bytes(mine)  # an editor that saves once more
+        return recover()
+
+    monkeypatch.setitem(module, "recover", save_first)
+    assert b"v3 OK" in module["run_scheduled"]()
+    assert b"Local guide\n\nContent\n\nNew" in (local / "guide.md").read_bytes()
+
+
+@pytest.mark.parametrize("event", ["index.lock", "fetch", "late save"])
+def test_a_line_that_gave_way_is_told_whatever_comes_in_between(
+    large_update, module, monkeypatch, event
+):
+    local, upstream, _ = large_update
+    (local / "guide.md").write_bytes(b"# Mine\n\nContent\n\nOld footer\n")
+    (local / ".gitignore").write_bytes(b"cache/\nmine/\n")
+    (upstream / "guide.md").write_bytes(b"# Theirs\n\nContent\n\nOld footer\n")
+    (upstream / ".gitignore").write_bytes(b"cache/\ntheirs/\n")
+    git(upstream, "commit", "-qam", "The same line")
+    recover = module["recover"]
+
+    def and_then():
+        if event == "late save":
+            (local / ".gitignore").write_bytes(b"something else\n")
+        answer = recover()
+        if event == "index.lock":
+            (local / ".git/index.lock").touch()
+        elif event == "fetch":
+            (upstream / "later.md").write_bytes(b"later\n")
+            git(upstream, "add", ".")
+            git(upstream, "commit", "-qm", "Later")
+            git(local, "fetch", "-q")
+        return answer
+
+    monkeypatch.setitem(module, "recover", and_then)
+    answer = module["run_scheduled"]()
+    assert b"Kept your lines in guide.md." in answer
+    assert (b"v3 OK" in answer) == (event != "late save")
+    assert b"# Mine\n" in (local / "guide.md").read_bytes()
+
+
+def test_a_short_look_of_another_program_does_not_leave_my_edit_out(
+    large_update, module, monkeypatch
+):
+    local, _, _ = large_update
+    swap, lock = module["swap"], local / ".git/index.lock"
+
+    def then_lock(path, expected, proposed, archive):
+        swap(path, expected, proposed, archive)
+        if archive.name == "original":  # my edit is out of the way of Git
+            lock.touch()
+            threading.Timer(0.3, lock.unlink).start()
+
+    monkeypatch.setitem(module, "swap", then_lock)
+    assert b"v3 OK" in module["run_scheduled"]()
+    assert b"# Local guide\n" in (local / "guide.md").read_bytes()
+
+
+def test_a_file_that_another_program_holds_is_told_before_anything_changes(
+    large_update, module, monkeypatch
+):
+    local, _, mine = large_update
+    head, photo = git(local, "rev-parse", "HEAD"), local / "photo.png"
+    with photo.open("rb"):  # on Windows nobody can replace it now
+        if os.name != "nt":
+
+            def refuse(path, target):
+                if path.name == "photo.png":
+                    raise PermissionError
+                return Path(os.rename(path, target) or target)
+
+            monkeypatch.setattr(Path, "rename", refuse)
+        answer = module["run_scheduled"]()
+    monkeypatch.undo()
+    assert b"v3 PAUSED" in answer and b"has photo.png open." in answer
+    assert git(local, "rev-parse", "HEAD") == head
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert (local / "guide.md").read_bytes() == mine
+    assert b"v3 OK" in scheduled(local)
 
 
 def test_reject_alternate_index(clones, monkeypatch):

@@ -36,10 +36,10 @@ RELEASES = {
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
+# Without REBASE_HEAD, which Git leaves behind when a rebase has ended.
 OPERATIONS = (
     "index.lock",
     "MERGE_HEAD",
-    "REBASE_HEAD",
     "CHERRY_PICK_HEAD",
     "REVERT_HEAD",
     "rebase-apply",
@@ -56,6 +56,7 @@ LIMIT = 2 * 1024 * 1024
 REPLACED = b""  # a line of the base that is gone, with new lines in its place
 SETTINGS = ".vscode/settings.json"
 IGNORED = ".gitignore"
+CHANGED = ("diff", "--no-renames", "--name-only", "-z")
 BOM = b"\xef\xbb\xbf"  # in front of a text in UTF-8, on Windows
 
 
@@ -148,10 +149,12 @@ def ready():
         ),
         "Alternate Git environment.",
     )
-    check(
-        not any(os.path.lexists(Path(".git", item)) for item in OPERATIONS),
-        "Git operation in progress.",
-    )
+    for _ in range(20):
+        busy = [item for item in OPERATIONS if os.path.lexists(Path(".git", item))]
+        if busy != ["index.lock"]:
+            break
+        time.sleep(0.1)  # an editor may only look at the status
+    check(not busy, f"Git operation in progress: {', '.join(busy)}.")
     check(
         git("symbolic-ref", "-q", "HEAD").strip() == b"refs/heads/main", "Not on main."
     )
@@ -229,7 +232,7 @@ def safe_path(name):
             or part.endswith((" ", "."))
             for part in p.parts
         ),
-        "Invalid relative path.",
+        f"Invalid relative path: {name}.",
     )
     check(
         all(
@@ -240,21 +243,27 @@ def safe_path(name):
             )
             for parent in p.parents
         ),
-        "Linked or conflicting parent directory.",
+        f"Linked or conflicting parent directory: {name}.",
     )
     return p
 
 
+def in_use(path):
+    """Whether another program keeps a file open, so that Git could not replace it."""
+    try:
+        path.rename(path)  # nothing happens, but Windows asks for the same right
+    except PermissionError:
+        return True
+    return False
+
+
 def paths(old, new):
-    incoming = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
-    added = names(
-        "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z", old, new, "--"
-    )
-    dirty = names("diff", "--no-renames", "--name-only", "-z", "--")
-    check(
-        len({n.casefold() for n in incoming | dirty}) == len(incoming | dirty),
-        "Case-insensitive filename collision.",
-    )
+    incoming = names(*CHANGED, old, new, "--")
+    added = names(*CHANGED, "--diff-filter=A", old, new, "--")
+    dirty = names(*CHANGED, "--")
+    folded = Counter(name.casefold() for name in incoming | dirty)
+    twins = sorted(n for n in incoming | dirty if folded[n.casefold()] > 1)
+    check(not twins, f"Names that Windows cannot tell apart: {', '.join(twins)}.")
     for name in incoming:
         p = safe_path(name)
         if name in added:
@@ -267,18 +276,10 @@ def paths(old, new):
                 ordinary(p),
                 f"Incoming update to a missing, linked or special file: {name}.",
             )
+            check(not in_use(p), f"Another program has {name} open.")
     both = dirty & incoming
     if both:
-        modified = names(
-            "diff",
-            "--no-renames",
-            "--diff-filter=M",
-            "--name-only",
-            "-z",
-            old,
-            new,
-            "--",
-        )
+        modified = names(*CHANGED, "--diff-filter=M", old, new, "--")
         gone = ", ".join(sorted(both - modified))
         check(not gone, f"Edited files are renamed or deleted: {gone}.")
         check(len(both) <= 32, "Too many overlapping paths.")
@@ -366,67 +367,65 @@ def kind(name):
     return "settings" if name == SETTINGS else "code"
 
 
-def fixed(rule):
-    """Whether the place of an ignore rule matters, as for exceptions and escapes."""
-    return rule.startswith(b"!") or (b"\\" in rule and not rule.startswith(b"#"))
+def hiding(rules):
+    """How many exceptions come behind the last place of every rule that hides files."""
+    behind, left = 0, {}
+    for rule in reversed(rules):
+        if rule in left:
+            continue
+        if rule[1].startswith(b"!"):
+            behind += 1
+        else:
+            left[rule] = behind
+    return left
 
 
-def plain(rule):
-    return bool(rule.strip()) and not rule.startswith(b"#") and not fixed(rule)
+def rules_hold(files):
+    """Whether no file comes to light that both sides hide, or a new rule of mine.
 
-
-def same_places(old, new):
-    """Whether every fixed rule still has the same rules in front of it and behind."""
-    (fixes, parts), (others, places) = map(split_rules, (old, new))
-    both = set().union(*parts) & set().union(*places)
-    return fixes == others and all(
-        part & both == place & both for part, place in zip(parts, places, strict=True)
+    Every file has its rules in the base, in mine, in that of the other side and in the
+    merged one. The files are in order, from the root to the deepest folder, so of all
+    rules that fit the last one decides."""
+    base, mine, other, merged = (
+        [(name, rule) for name, texts in files for rule in read_rules(texts[k])]
+        for k in range(4)
     )
-
-
-def behind(rule, text):
-    """The fixed rules behind the last place of a plain one. They can overrule it."""
-    lines = text.splitlines()
-    last = len(lines) - lines[::-1].index(rule)
-    return [line for line in lines[last:] if fixed(line)]
-
-
-def rules_hold(old, mine, other, merged):
-    """Whether no file comes to light that both sides ignore, as far as rules tell."""
-    sides = (mine, other)
-    had, *have = (Counter(filter(plain, x.splitlines())) for x in (old, *sides))
-    gone = [had - rules for rules in have]
-    if gone[0] - gone[1] and gone[1] - gone[0]:
-        return False  # each side may rely on the rule that the other one took away
-    calm = [same_places(old, side) for side in sides]
-    if all(calm):
+    shown, own, theirs = (
+        [rule for rule in rules if rule[1].startswith(b"!")]
+        for rules in (merged, mine, other)
+    )
+    # All rules of one side are there, and what came to them only hides more files.
+    if own == shown and within(mine, merged):
         return True
-    if not any(calm):
+    if theirs != shown or not within(other, merged):
         return False
-    # The other side has changed an exception. So this one may only have added rules,
-    # and the exception may not come behind them. A rule that is not there is told.
-    k = calm.index(True)
-    new = set(have[k] - had).intersection(merged.splitlines())
-    return not gone[k] and all(behind(r, sides[k]) == behind(r, merged) for r in new)
+    # The other side has changed older rules. What I have added must still hide as much.
+    same = 0
+    for one, another in zip(reversed(own), reversed(shown), strict=False):
+        if one != another:
+            break
+        same += 1
+    before, after = hiding(mine), hiding(merged)
+    new = before.keys() & (Counter(mine) - Counter(base)).keys()
+    return all(before[rule] == after.get(rule) <= same for rule in new)
 
 
-def split_rules(text):
-    """The fixed rules, and the plain ones in front of, between and behind them."""
-    fixes, parts = [], [set()]
-    for rule in text.splitlines():
-        if fixed(rule):
-            fixes.append(rule)
-            parts.append(set())
-        elif plain(rule):
-            parts[-1].add(rule)
-    return fixes, parts
+def read_rules(text):
+    """What Git reads in an ignore file."""
+    lines = text.removeprefix(BOM).replace(b"\r\n", b"\n").split(b"\n")
+    return [line for line in lines if line.strip(b" ") and not line.startswith(b"#")]
 
 
-def alike(old, new):
-    """Pairs of places where a line is the same one before and after an edit."""
+def alike(old, new, made=()):
+    """Pairs of places where a line is the same one before and after an edit.
+
+    What the other side has made of a line counts first, if it is there."""
     near, pairs = [], []
     if not old or not new:
         return pairs
+    for k, wanted in enumerate(made):
+        if wanted and wanted.strip():
+            near += [(-2, k, m) for m, line in enumerate(new) if line == wanted]
     # Words, because comparing the signs of a long line would take minutes.
     old, new = (
         [Counter(re.findall(r"\w+", line.decode())) for line in lines]
@@ -463,12 +462,14 @@ def differences(base, lines, skip=lambda line: not line.strip()):
             yield i + first, i + last, j + start, j + end
 
 
-def changes(base, lines):
+def changes(base, lines, made=()):
     """What became of every line of the base, and what was put in front of each."""
     fate, added = list(base), [[] for _ in range(len(base) + 1)]
     for i, k, j, m in differences(base, lines):
-        pairs = [(i + old, j + now) for old, now in alike(base[i:k], lines[j:m])]
-        if k - i == m - j == 1:  # one line for another is the same line in any case
+        near = alike(base[i:k], lines[j:m], made[i:k])
+        pairs = [(i + old, j + now) for old, now in near]
+        # One line for another is the same line in any case. An empty one is nothing.
+        if k - i == m - j == 1 and base[i].strip():
             pairs = [(i, j)]
         for old, now in [*pairs, (k, m)]:
             fate[i:old] = [REPLACED if now > j else None] * (old - i)
@@ -491,15 +492,33 @@ def settle(mine, base, other):
     """Resolve one conflict of Git. Return its lines, and if both changed one line.
 
     Then mine stays. New lines and edits that only touch are all there."""
-    (own, my_lines), (others, their_lines) = (changes(base, x) for x in (mine, other))
+    sides = (mine, other)
+    seen = [changes(base, side) for side in sides]
+    for k, side in enumerate(sides):
+        # What one side has made of a line is what the other one has made of it as well.
+        made, there = seen[1 - k][0], set(side)
+        if any(now in there for old, now in zip(base, made, strict=True) if now != old):
+            seen[k] = changes(base, side, made)
+    (own, my_lines), (others, their_lines) = seen
+    fates = [*zip(base, own, others, strict=True), (None, None, None)]
+    # A line that gives way to mine may have the words of its neighbours. Then those
+    # the other side took away stay, and if words are still missing, all of my lines.
+    gives_way = any(new and new != old != my != new for old, my, new in fates)
     result, competes = [], False
-    for old, ours, theirs, lines, more in zip(
-        [*base, None], [*own, None], [*others, None], my_lines, their_lines, strict=True
+    for (old, ours, theirs), lines, more in zip(
+        fates, my_lines, their_lines, strict=True
     ):
         result += both_added(more, lines)
-        now = theirs if ours == old else ours
+        now = ours if ours != old or (gives_way and not theirs) else theirs
         result += [now] if now else []
-        competes |= old not in (ours, theirs) and (ours != theirs or ours == REPLACED)
+        if old and old.strip() and old not in (ours, theirs):
+            competes |= ours != theirs or ours == REPLACED
+    words = [
+        Counter(re.findall(r"\w+", b"".join(lines).decode()))
+        for lines in (mine, base, other, result)
+    ]
+    if not words[0] & words[1] & words[2] <= words[3]:
+        return mine, True
     return result, competes
 
 
@@ -520,15 +539,13 @@ def merge_text(name, old, local, remote, scratch):
     for path, text in zip(files, texts, strict=True):
         new_file(path, text)
     what = kind(name)
-    rules = what == "rules"
     result, conflicts = merge_file(files)
     if not conflicts:
-        if what in ("rules", "document"):
-            fine = both_have(*count_lines(*texts, result))
-            check(fine, "Overlapping edits.")
-        fine = not rules or rules_hold(old, local, remote, result)
-        check(fine, "Competing ignore rules.")
-        return result, False
+        if what not in ("rules", "document"):
+            return result, False
+        counts = count_lines(*texts, result)
+        check(both_have(*counts), "Overlapping edits.")
+        return result, still_there(*counts)
     check(what != "code", "Overlapping edits.")
     # Longer than all signs of that kind in the texts, so no line looks like a mark.
     size = 1 + max(map(len, re.findall(rb"[<|=>]+", b"\n".join(texts))), default=6)
@@ -536,11 +553,9 @@ def merge_text(name, old, local, remote, scratch):
     lines = min(text.count(b"\n") for text in (local, remote))
     check(size <= 1000 and size * lines <= 5_000_000, "Overlapping edits.")
     marked, conflicts = merge_file(files, "--diff3", f"--marker-size={size}")
-    result, competes = resolve(marked, conflicts, size, rules)
+    result, competes = resolve(marked, conflicts, size)
     counts = count_lines(*texts, result)
     check(nothing_lost(*counts, competes), "Overlapping edits.")
-    fine = not rules or rules_hold(old, local, remote, result)
-    check(fine, "Competing ignore rules.")
     competes |= still_there(*counts)
     # The end of the last line is the only one that may be missing. Mine stays.
     return result if local.endswith(b"\n") else result.removesuffix(b"\n"), competes
@@ -579,7 +594,7 @@ def still_there(mine, base, other, merged):
     return any(mine[x] == base[x] and other[x] < merged[x] for x in merged)
 
 
-def resolve(marked, conflicts, size, rules):
+def resolve(marked, conflicts, size):
     """Settle every conflict in a text that Git has marked."""
     marks = [sign * size for sign in (b"<", b"|", b"=", b">")]
     result, sides, competes, found, work = [], [], False, 0, 0
@@ -595,9 +610,6 @@ def resolve(marked, conflicts, size, rules):
             mine, base, other = sides
             work += len(base) * max(len(mine), len(other))
             check(work <= 250_000, "Large conflict.")
-            if rules:
-                place = any(map(fixed, mine + base + other))
-                check(not place, "Competing ignore rules.")
             settled, competing = settle(mine, base, other)
             result += settled
             competes |= competing
@@ -631,17 +643,16 @@ def combine(name, base, mine, other, scratch):
         texts = [text.removeprefix(BOM) for text in texts]
     old, local, remote = (text.replace(b"\r\n", b"\n") for text in texts)
     result, competes = local, False
-    if local != remote != old:
-        if local == old:
-            result = remote
-        else:
-            result, competes = merge_text(name, old, local, remote, scratch)
-        if name == SETTINGS:
-            # Even a clean text merge can introduce a duplicate key or lose a value.
-            check(
-                agrees(*map(json_settings, (old, local, remote, result))),
-                "Competing VS Code setting values.",
-            )
+    if local == old:
+        result = remote
+    elif local != remote != old:
+        result, competes = merge_text(name, old, local, remote, scratch)
+    if name == SETTINGS and local != remote:
+        # Even a clean text merge can introduce a duplicate key or lose a value.
+        check(
+            agrees(*map(json_settings, (old, local, remote, result))),
+            "Competing VS Code setting values.",
+        )
     if crlf:
         result = result.replace(b"\n", b"\r\n")
     return mark + result, competes
@@ -681,6 +692,31 @@ def merge_edit(old, new, name):
     return (local, base, other, merged), competes
 
 
+def version(commit, name):
+    """A file as it is in a commit. One that is not there has no lines."""
+    return blob(commit, name) if git("ls-tree", commit, "--", name) else b""
+
+
+def ignore_files(old, new, edits):
+    """Every ignore file that a side has changed, with its rules for rules_hold."""
+    theirs = names(*CHANGED, old, new, "--")
+    mine = names(*CHANGED, "--")
+    mine |= names("ls-files", "--others", "--exclude-standard", "-z")
+    files = []
+    for name in sorted(theirs | mine, key=lambda name: (name.count("/"), name)):
+        if name.rpartition("/")[2] != IGNORED:
+            continue
+        if name in edits:
+            local, base, other, merged = edits[name]
+        else:
+            base, other, path = version(old, name), version(new, name), Path(name)
+            # Git does not read one that is a link.
+            local = path.read_bytes() if folder(path.parent) and ordinary(path) else b""
+            merged = local if name in mine else other
+        files.append((name, (base, local, other, merged)))
+    return files
+
+
 def prepare(old, new, overlap):
     edits, kept = {}, []
     for name in overlap:
@@ -690,6 +726,9 @@ def prepare(old, new, overlap):
             raise PauseError(f"{name}: {exc}") from None
         if competes:
             kept.append(name)
+    files = ignore_files(old, new, edits)
+    listed = ", ".join(name for name, _ in files)
+    check(rules_hold(files), f"{listed}: Competing ignore rules.")
     return edits, kept
 
 
@@ -763,18 +802,49 @@ def restore_file(slot, record, arrived, head):
             and saved.read_bytes() == verify_backup(slot, hashes, "local"),
             "Original changed.",
         )
-    # A missing file could be a deliberate deletion while the worker was stopped.
-    check(ordinary(path), "Missing or linked file. Review backup.")
-    current = path.read_bytes()
+    # Git or a swap that did not end has moved it away. Behind the fast-forward it could
+    # also be a deliberate deletion while the worker was stopped.
+    moved = saved.exists() and (not arrived or any(slot.glob("checkout-*")))
+    gone = moved and not os.path.lexists(path)
+    check(gone or ordinary(path), "Missing or linked file. Review backup.")
+    current = None if gone else path.read_bytes()
     if current == desired:
         return
-    check(current == expected and saved.exists(), "New edit during sync.")
+    if not gone:
+        # Git may have written the new file, or a part of it, before it stopped. Or my
+        # own text has been saved once more behind it.
+        known = verify_backup(slot, hashes, "local" if arrived else "incoming")
+        own = current == known if arrived else known.startswith(current)
+        check((current == expected or own) and saved.exists(), "New edit during sync.")
     temp = slot / uuid.uuid4().hex
     new_file(temp, desired)
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
-    swap(path, expected, temp, slot / ("checkout-" + uuid.uuid4().hex))
+    if gone:
+        move(temp, path)
+    else:
+        swap(path, current, temp, slot / ("checkout-" + uuid.uuid4().hex))
     check(path.read_bytes() == desired, "Check the saved original.")
+
+
+def take_back(old, new, edited):
+    """Undo what a fast-forward wrote before it stopped, except in the edited files.
+
+    Its files would be in the way of the next one for good. Nothing gets lost, because
+    each of them is a file of the new commit, or a part of one."""
+    added = names(*CHANGED, "--diff-filter=A", old, new, "--")
+    dirty = names(*CHANGED, "--") & names(*CHANGED, old, new, "--")
+    for name in sorted((added | dirty) - edited):
+        path = safe_path(name)
+        if os.path.lexists(path):
+            there = git("ls-tree", new, "--", name) and ordinary(path)
+            if not there or not git("cat-file", "blob", f"{new}:{name}").startswith(
+                path.read_bytes()
+            ):
+                continue  # somebody has edited it since
+            path.unlink()
+        if name not in added:
+            git("checkout-index", "--", name)
 
 
 def recover():
@@ -811,11 +881,14 @@ def recover():
         ):
             # One late save must not block restoration of unrelated edits.
             pending.append(str(i))
-    check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
+    kept = told(manifest.get("kept")) if arrived else ""  # before it nothing is merged
+    if not arrived:
+        edited = {record["path"] for record in manifest["files"]}
+        take_back(manifest["old"], manifest["new"], edited)
+    check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.{kept}")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
     move(JOURNAL, root / ("applied.json" if arrived else "restored.json"))
-    # Nothing has been merged yet when the checkout is still the old one.
-    return f"Backup {batch}." + (told(manifest.get("kept")) if arrived else "")
+    return f"Backup {batch}.{kept}"
 
 
 def told(kept):
@@ -830,9 +903,8 @@ def advance(old, new, overlap, scheduled):
         rev("HEAD") == old and rev(REMOTE) == new and paths(old, new) == overlap,
         "Checkout changed during preparation.",
     )
-    root = None
-    if edits:
-        root = snapshot(old, new, edits, kept)
+    # Also without edits, because the update itself may stop half-way.
+    root = snapshot(old, new, edits, kept) if scheduled else None
     try:
         # Return only the verified overlapping files to the exact clean base.
         # Keep the original files and independent backup copies outside the worktree.
@@ -861,10 +933,11 @@ def advance(old, new, overlap, scheduled):
     finally:
         if root is not None:
             recover()
-    check(rev("HEAD") == new and rev(REMOTE) == new, "Check fast-forward result.")
-    ready()
+        elif rev("HEAD") == old:
+            take_back(old, new, set())
+    check(rev("HEAD") == new, "Check fast-forward result." + told(kept))
     message = "Fast-forwarded to " + new[:12] + "."
-    if root:
+    if edits:
         message += f" Preserved {len(edits)} overlapping edits. Backup {root.name}."
     return message + told(kept)
 
