@@ -44,8 +44,9 @@ const fixed = [
 const mark = Decoration.line({ class: "changed" });
 
 // The numbers of the lines that the older text does not have, by the longest common part.
+// Like for Git, a line has its end, and nothing behind the last end is a line.
 export function changedLines(older, text) {
-  const [a, b] = [older.split("\n"), text.split("\n")];
+  const [a, b] = [older, text].map((all) => all.match(/[^\n]*\n|[^\n]+$/g) ?? []);
   const best = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {

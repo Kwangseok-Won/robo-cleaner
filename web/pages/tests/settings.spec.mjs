@@ -17,7 +17,10 @@ const text = (id) => git("show", `${commit(id)}:${FILE}`);
 // Every code in the tables of the evaluations. A sign behind it tells that something was not committed.
 const codes = [...new Set(["day12", "day13", "day14"].flatMap((day) => {
   const folder = new URL(`docs/demo/${day}/`, root);
-  return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => readFileSync(new URL(name, folder), "utf8").match(/,([0-9a-f]{7}\+?),/)[1]);
+  return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => {
+    const [head, row] = readFileSync(new URL(name, folder), "utf8").split("\n").map((line) => line.split(","));
+    return row[head.indexOf("code")];
+  });
 }))];
 const signed = (id) => codes.filter((code) => id !== "now" && code.endsWith("+") && text(code.slice(0, -1)) === text(id));
 const option = (id) => (id === "now" ? names[id] : `${names[id]} · ${id}${signed(id).includes(`${id}+`) ? "+" : ""}`);
@@ -81,7 +84,7 @@ async function serve(page, { texts = {}, keep, history } = {}) {
     if (WRITTEN.some((write) => body.includes(write(real)))) {
       for (const [id, words] of Object.entries({ now: text("now"), ...texts })) body = exchange(body, id, words);
       if (keep) {
-        body = body.replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) => at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
+        body = body.replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) => at.replace(/"?([0-9a-f]{7,40})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
       }
       if (history) body = body.replace(/=`(?:no repository|shallow clone|whole clone)`/, `=\`${history}\``);
     }
@@ -110,12 +113,11 @@ const test = base.extend({
 const counted = ({ places, before, after }, more = 0) => `달라진 곳은 ${places + more}곳입니다. 앞 설정에만 있는 줄은 ${before.length + more}개, 뒤 설정에만 있는 줄은 ${after.length + more}개입니다.`;
 
 test("the present settings are those of the last commit", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  const committed = real.replace(/^\ufeff/, "").split(/\r?\n/);
+  await page.setViewportSize({ width: 1280, height: 600 + 60 * committed.length }); // room for every line, also for long ones
   await open(page, "0ff44ad/now"); // as it was built
   await page.getByLabel("같은 부분 접기").uncheck();
-  await expect.poll(async () => (await read(page, "modified")).length).toBeGreaterThan(10);
-  const committed = real.split("\n");
-  for (const { number, text } of await read(page, "modified")) expect(committed[number - 1].startsWith(text), `${number}`).toBe(true); // the last one in sight may be cut
+  await expect.poll(async () => (await read(page, "modified")).map(({ text }) => text)).toEqual(committed);
 });
 
 test("it opens with what the fixes changed, and offers every version", async ({ settings }) => {
@@ -161,7 +163,7 @@ test("both sides mark the lines that Git finds, for every pair", async ({ settin
       await expect.poll(() => marks(settings), `${before} ${after}`).toEqual({ before: wanted.before, after: wanted.after });
       expect(new URL(settings.url()).hash).toBe(`#${before}/${after}`);
       const note = await settings.locator(".note", { hasText: "커밋하지 않은 변경" }).allTextContents();
-      expect(note.flatMap((words) => words.match(/[0-9a-f]{7}\+/g)).sort(), `${before} ${after}`).toEqual([...new Set([before, after].flatMap(signed))].sort());
+      expect(note.flatMap((words) => words.match(/[0-9a-f]{7,40}\+/g)).sort(), `${before} ${after}`).toEqual([...new Set([before, after].flatMap(signed))].sort());
       for (const name of ["이전 달라진 곳", "다음 달라진 곳"]) {
         await expect(settings.getByRole("button", { name })).toBeEnabled({ enabled: wanted.places > 0 });
       }
@@ -371,6 +373,31 @@ test("the evaluation page leads to the pair of its settings", async ({ page, bro
   await small.close();
 });
 
+test("the evaluation page says which settings it compares when those just before are not here", async ({ settings: page }) => {
+  const lead = page.locator("section", { hasText: "이 평가에 쓴 설정 파일" }).locator(".lead"), link = page.getByRole("link", { name: "나란히 비교" });
+  const visit = async (options) => {
+    await serve(page, options);
+    await page.goto("about:blank");
+    await page.goto("/eval.html#day13/fix2_layout/107"); // 815e1b9
+    await expect(lead).toContainText("커밋 815e1b9");
+  };
+  const count = (before) => `달라진 줄 ${difference(before, "815e1b9").after.length}개를 칠했습니다.`;
+  await visit({ keep: (code) => code !== "9e3e8f7", history: "shallow clone" });
+  await expect(lead).toContainText(`바로 앞 평가의 커밋(9e3e8f7)은 여기에 없어 0ff44ad의 설정과 ${count("0ff44ad")} git fetch --unshallow`);
+  await expect(link).toHaveText("0ff44ad의 설정과 나란히 비교");
+  await expect(link).toHaveAttribute("href", "./settings.html#0ff44ad/815e1b9");
+  await visit({ keep: (code) => code === "815e1b9" });
+  await expect(lead).toContainText("바로 앞 평가의 커밋(9e3e8f7)은 여기에 없어 비교하지 않았습니다.");
+  await expect(link).toHaveCount(0);
+  // An empty file is here, and every line is new.
+  await visit({ texts: { "9e3e8f7": "" } });
+  await expect(lead).toContainText(`앞 설정과 달라진 줄 ${text("815e1b9").trimEnd().split("\n").length}개를 칠했습니다.`);
+  await expect(link).toHaveAttribute("href", "./settings.html#9e3e8f7/815e1b9");
+  await page.getByRole("textbox", { name: "설정 파일 내용" }).press("ControlOrMeta+Home");
+  await expect(page.locator(".cm-line").first()).toBeInViewport();
+  expect(await page.locator(".cm-line:not(.changed)").count()).toBe(0);
+});
+
 test("a clone without the commits of some evaluations says how many", async ({ settings }) => {
   const note = settings.locator(".note", { hasText: "평가 때의 커밋" });
   const offered = () => choice(settings, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
@@ -392,7 +419,7 @@ test("a clone without the commits of some evaluations says how many", async ({ s
   }
 
   // What helps depends on what is here.
-  for (const [history, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch origin", "no repository": "git clone" })) {
+  for (const [history, way] of Object.entries({ "shallow clone": "git fetch --unshallow", "whole clone": "git fetch --all", "no repository": "git clone" })) {
     await clone(() => false, history);
     expect(await offered()).toEqual(["now"]);
     await expect(said(settings)).toHaveText("두 설정이 같습니다.");

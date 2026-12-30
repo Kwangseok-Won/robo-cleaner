@@ -18,14 +18,21 @@ function fromAddress() {
 const first = (run) => run.rows.find((row) => row.all !== "1") ?? run.rows[0];
 
 // The settings of a run, and the lines that the settings before it did not have.
-const order = [...new Set(all.map((run) => at[run.code]).filter((index) => index !== undefined))];
+// A commit that is not in this clone keeps its place, so nobody takes older settings for those just before.
+const order = [...new Set(all.map(({ code }) => at[code] ?? code.replace("+", "")))];
 function settingsOf(run) {
   const index = at[run.code];
   if (index === undefined) return { text: now, changed: [], known: false };
-  const before = texts[order[order.indexOf(index) - 1]];
-  const both = before && `./settings.html#${idOf(before)}/${idOf(texts[index])}`;
-  return { text: texts[index], changed: before ? changedLines(before, texts[index]) : [], known: true, both };
+  const earlier = order.slice(0, order.indexOf(index)), before = earlier.findLast(Number.isInteger);
+  const found = { text: texts[index], changed: [], known: true, lost: earlier.at(-1) !== before && earlier.at(-1) };
+  if (before === undefined) return found;
+  return { ...found, changed: changedLines(texts[before], texts[index]), older: idOf(texts[before]), id: idOf(texts[index]) };
 }
+const Compared = ({ changed, older, lost }) => {
+  const count = `달라진 줄 ${changed.length}개를 칠했습니다.`;
+  if (!lost) return older ? `앞 설정과 ${count}` : "비교할 앞 설정이 없습니다.";
+  return <>바로 앞 평가의 커밋(<code>{lost}</code>)은 여기에 없어 {older ? <><code>{older}</code>의 설정과 {count}</> : "비교하지 않았습니다."} <HowToGetThem /></>;
+};
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
 // The words of the log, to look for in the runbook and in logs/events.jsonl.
@@ -54,7 +61,7 @@ function Evaluation() {
   const [[run, seed], choose] = useState(fromAddress);
   const row = run.rows.find((one) => one.seed === seed);
   const runs = useMemo(() => history(run), [run]);
-  const { text, changed, known, both } = useMemo(() => settingsOf(run), [run]);
+  const { text, changed, known, older, id, lost } = useMemo(() => settingsOf(run), [run]);
   useEffect(() => { window.history.replaceState(null, "", `#${run.file}/${seed}`); }, [run, seed]);
   useEffect(() => {
     const follow = () => choose(fromAddress());
@@ -119,12 +126,12 @@ function Evaluation() {
           <>
             <p className="lead">
               {known
-                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{both ? `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.` : "비교할 앞 설정이 없습니다."}</>
+                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}<Compared {...{ changed, older, lost }} /></>
                 : <>커밋 <code>{run.code}</code>가 여기에 없어 <b>지금의 설정</b>을 보여 줍니다. <HowToGetThem /></>}
               {" "}읽기만 할 수 있습니다.
             </p>
             <Settings text={text} changed={changed}>
-              {both && <a className="desktop" href={both}>앞 설정과 나란히 비교</a>}
+              {older && <a className="desktop" href={`./settings.html#${older}/${id}`}>{lost ? `${older}의` : "앞"} 설정과 나란히 비교</a>}
             </Settings>
           </>
         )}
