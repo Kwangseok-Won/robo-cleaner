@@ -840,6 +840,8 @@ def table_off(view):
         slope = np.median((off[other] - off[one]) / (at[other] - at[one]))
         level = off - slope * at
         used = abs(level - np.median(level)) <= SETUP["table_other_px"] * pixel
+        if used.sum() < SETUP["table_places_min"]:
+            continue  # the places show different things
         for _ in range(5):  # a thing near the edge touches some places
             line = np.polyfit(at[used], off[used], 1)
             rest = abs(np.polyval(line, at) - off)

@@ -607,6 +607,25 @@ def test_an_edge_that_nobody_can_see_tells_nothing(marks):
     )
 
 
+@pytest.mark.parametrize("wide", [0.042, 0.043, 0.044])
+def test_an_edge_in_two_places_tells_nothing(marks, wide):
+    """Half of the places see something 2 mm behind the edge, and the others something
+    36 mm farther away. So no line goes through most of them."""
+    view, blocks = drawn_table(marks, 200, 200), marks.blocks
+    area, image = marks.default_workspace(), view.image.copy()
+    for number, place in enumerate(np.arange(area.lower[1], area.upper[1], 0.05)):
+        far = number % 2
+        away = np.array([0.002, 0.002, 0.012, 0.012]) + 0.036 * far
+        spot = np.full((4, 3), area.top)
+        spot[:, 0] = area.lower[0] - away
+        spot[:, 1] = place + (0.05 if far else wide) * np.array([0, 1, 1, 0])
+        pixels = np.rint(blocks.in_picture(view.pose, spot)).astype(np.int32)
+        cv2.fillConvexPoly(image, pixels, (60, 60, 60))
+    assert (
+        marks.table_off(marks.shapes.View(image, image, view.pose, view.hidden)) is None
+    )
+
+
 @render
 def test_only_the_tower_is_picked_and_only_an_empty_bin_is_used(marks):
     """Without mark 5 the colour and the height of the outline have to tell it."""
