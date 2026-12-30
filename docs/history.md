@@ -1,6 +1,6 @@
 # 개발 이력 · 색 분류에서 빈 수납장 선택까지
 
-16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.1 · 관련 R-02–R-06
+16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02–R-06
 
 [개발 기록](dev_log.md) · [로드맵](roadmap.md) · [요구사항](requirements.md) · [v1.0 릴리스 노트](release.md) · [최종 정리](final.md)
 
@@ -94,6 +94,7 @@ flowchart TD
 | :--- | :--- |
 | 12월 29일 밤–30일 | **통과하던 테스트를 다시 확인했습니다.** 코드를 일부러 망가뜨려 테스트가 잡는지 보고 빠진 확인을 더했습니다. 파일 검사도 모든 PR에서 돌립니다. [망가뜨려 보는 방법](tests.md#일부러-망가뜨려-보기) · [PR #79](https://github.com/Kwangseok-Won/robo-cleaner/pull/79) · [PR #81](https://github.com/Kwangseok-Won/robo-cleaner/pull/81) · [PR #82](https://github.com/Kwangseok-Won/robo-cleaner/pull/82) · [PR #86](https://github.com/Kwangseok-Won/robo-cleaner/pull/86)<br />까닭 · 처음부터 통과한 테스트는 무엇을 잡는지 알 수 없습니다. 문서만 바꾸는 PR에서는 커밋 메시지만 검사하고 있었습니다 |
 | 12월 30일 | **브라우저에서 눌러 보는 화면을 만들었습니다.** 비교 화면에 시간 그래프를 넣고 소개 Scene과 배치마다 보는 평가 화면을 더했습니다. [웹 화면](web_pages.md) · [PR #83](https://github.com/Kwangseok-Won/robo-cleaner/pull/83) · [PR #84](https://github.com/Kwangseok-Won/robo-cleaner/pull/84) · [PR #85](https://github.com/Kwangseok-Won/robo-cleaner/pull/85)<br />시간 그래프의 까닭 · 비교 화면이 한 시각의 접촉 수만 보여 줘서, 두 에피소드가 언제 갈렸는지 시각을 옮겨 가며 찾아야 했습니다 |
+| 12월 30일 | **웹 관제를 4단계에서 2단계로 올렸습니다.** 보기, 웹에서 제어, 휴대폰 알림으로 나눴고 육면체가 아닌 물건은 4단계가 됐습니다. [로드맵](roadmap.md#2단계-웹-관제-모바일-원격제어와-알림) · [PR #99](https://github.com/Kwangseok-Won/robo-cleaner/pull/99)<br />까닭 · 팀 차터에서 먼저 바꾼 순서를 따랐습니다. 그 순서로 정한 까닭은 적혀 있지 않습니다 |
 
 ## 색 분류는 어디까지 했나
 
@@ -121,7 +122,7 @@ flowchart TD
 | **수납장이 둘 이상일 때 바닥의 번호**<br />12월 26일 | 까닭 · “바닥 마커는 이미 담긴 상자에 가려집니다.” [개발 기록](dev_log.md#12월-26일--테두리-번호와-바닥-격자로-빈-수납장을-골랐습니다)<br />대신 · 테두리의 번호와 바닥의 격자<br />남은 곳 · 수납장이 하나인 실험은 지금도 바닥의 6번을 씁니다. [수납장에 넣기](pick_place.md) · [손목 회전](wrist_place.md) · [맨 위 상자](top_box.md) |
 | **집게를 더 조이기, 덜 들어 올리기**<br />12월 29일 | 까닭 · 더 조이면 상자가 턱 사이에서 돌아갔고, 덜 들면 집게가 위 상자에 부딪혔습니다. [수정 기록](fixes.md#해-보고-되돌린-방법)<br />대신 · 밀리는 만큼 목표를 미리 옮기기, 손목이 한계에 닿으면 집게를 1° 기울이기<br />남은 곳 · 수정 기록의 글뿐입니다 |
 
-- **미룬 것**은 그만둔 것과 다릅니다. 바퀴와 충전은 [5단계](roadmap.md#5단계-바퀴와-충전)로, 물체의 종류를 알아보는 검출기는 [2단계](roadmap.md#2단계-육면체가-아닌-물건)로 미뤘습니다.
+- **미룬 것**은 그만둔 것과 다릅니다. 바퀴와 충전은 [5단계](roadmap.md#5단계-바퀴와-충전)로, 물체의 종류를 알아보는 검출기는 그때의 2단계인 [지금의 4단계](roadmap.md#4단계-육면체가-아닌-물건)로 미뤘습니다.
 - **자리만 옮긴 것**도 있습니다. 개인 자습서는 12월 21일에 [자습서 브랜치](https://github.com/Kwangseok-Won/robo-cleaner/tree/tutorials/robot-simulation/tutorials)로 옮겼습니다. 저마다 내려받던 로봇 모델은 12월 23일부터 [`models/`](../models/README.md)에 둡니다.
 - 해 보거나 읽어 보고 넣지 않은 도구는 [관제 화면 검토](monitoring.md#관제에-쓸-도구를-더-검토한-결과)에 있습니다.
 
