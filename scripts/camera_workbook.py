@@ -7,7 +7,9 @@ diagnosis gets the colours of the same word on the first sheet. The recommendati
 all other sentences stay as well, because people wrote them. Compare them with the new
 rows afterwards.
 
-"check" says for every column how many cells are equal, and lists the differences.
+"check" says for every column how many cells are equal, and lists the differences. It
+also lists the sentences that have another angle of view than the pictures. It ends with
+1 when something differs.
 
 Usage (from the repository root). Needs openpyxl, which the project does not install:
     uv run --no-project --with openpyxl==3.1.5 python scripts/camera_workbook.py \
@@ -35,6 +37,7 @@ PHONES = ("S8+", "S7 edge", "Grand Max")
 GUIDE, ADVICE = "시작 안내", "과제별 배치"
 LIGHTS, DETAILS, CHOICE = "광량 비교", "조합 상세", "수납장 선택"
 KEYS = {LIGHTS: 6, DETAILS: 4, CHOICE: 2}  # columns that say what a row is about
+SELECTED = ("T", "TD", "TDR")  # the arrangements of the other columns of CHOICE
 DIAGNOSES = {
     "ok": "충족",
     "number": "번호",
@@ -78,7 +81,8 @@ def reasons(row, target):
     if row["missing"]:
         found.append(f"주 시점에서 {', '.join(map(str, row['missing']))}번 누락")
     if row["error_px"] is None:
-        found.append("상판 기준점 부족")
+        few = not {1, 2, 3, 4}.isdisjoint(row["missing"])
+        found.append("상판 기준점 부족" if few else "상판 자세 계산 실패")
     elif not row["placed"]:
         found.append("주 시점 재투영 오차 2px 초과")
     for number, (_, hidden, wrong) in row["floors"].items():
@@ -154,18 +158,33 @@ def tables(result, book):
         stands = [places[letter] for letter in code] + ["·"] * (3 - len(code))
         lights.setdefault((name, code), [name, len(code), code, *stands]).append(word)
         if chosen:
-            choice.setdefault((name, light), [name, light]).append(chosen)
+            found = choice.setdefault((name, light), {})
+            if code in found:
+                raise ValueError(f"{name}, {light}: {code} has two selections")
+            found[code] = chosen
+    for (name, light), found in choice.items():
+        if found.keys() != set(SELECTED):
+            text = f"{name}, {light}: selections for {', '.join(found)}"
+            raise ValueError(f"{text}, and not for {', '.join(SELECTED)}")
     return {
         LIGHTS: list(lights.values()),
         DETAILS: details,
-        CHOICE: list(choice.values()),
+        CHOICE: [[*key, *map(found.get, SELECTED)] for key, found in choice.items()],
     }
 
 
 def check(result, book):
-    """Compare cell by cell."""
+    """Compare cell by cell, and the angles of view in the sentences. The value is
+    whether all of them are equal."""
+    same = True
+    for sheet, cell, text in other_angles(result["fovy_deg"], book):
+        print(f"{sheet.title}!{cell.coordinate}: {cell.value!r} -> {text!r}")
+        same = False
     for title, lines in tables(result, book).items():
         sheet, equal, different = book[title], Counter(), []
+        if len(lines) != rows_of(sheet):
+            print(f"{title}: {rows_of(sheet)} rows in the workbook")
+            same = False
         for number, line in enumerate(lines, start=FIRST):
             for column, value in enumerate(line, start=1):
                 cell = sheet.cell(number, column)
@@ -180,6 +199,14 @@ def check(result, book):
             print(f"  {share:22} {equal[column] / len(lines):8.2%}  {head}")
         for coordinate, old, new in different:
             print(f"    {coordinate}: {old!r} -> {new!r}")
+        same &= not different
+    return same
+
+
+def rows_of(sheet):
+    """How many rows the table of a sheet has below its heads."""
+    _, head, _, last = range_boundaries(sheet.auto_filter.ref)
+    return last - head
 
 
 def wide(text):
@@ -192,9 +219,9 @@ def fill(result, book):
     look = {row[0].value: row[0]._style for row in book[GUIDE]["A15:A21"]}
     for title, lines in tables(result, book).items():
         sheet = book[title]
-        _, head, _, last = range_boundaries(sheet.auto_filter.ref)
-        if len(lines) != last - head:  # the rest would keep the values of the template
-            raise ValueError(f"{len(lines)} lines for the {last - head} of {title}")
+        # The rest would keep the values of the template.
+        if len(lines) != rows_of(sheet):
+            raise ValueError(f"{len(lines)} lines for the {rows_of(sheet)} of {title}")
         for number, line in enumerate(lines, start=FIRST):
             old = [cell.value for cell in sheet[number][: KEYS[title]]]
             if old != line[: KEYS[title]]:
@@ -212,19 +239,29 @@ def fill(result, book):
                 sheet.row_dimensions[number].height = max(39, room)
 
 
-def tell_angles(fovy, book):
-    """Change the angles of view in the sentences about the phones. Print them."""
+def with_angles(text, fovy):
+    """A sentence with the angles of view of these phones behind their names."""
+    for phone, angle in zip(PHONES, fovy, strict=True):
+        pattern = rf"({re.escape(phone)}) [\d.]+°"
+        text = re.sub(pattern, rf"\g<1> {angle:g}°", text)
+    return text
+
+
+def other_angles(fovy, book):
+    """Every sentence with another angle of view, and how it should be."""
     for sheet in book:
         for cell in (cell for row in sheet.iter_rows() for cell in row):
-            if not isinstance(cell.value, str):
-                continue
-            text = cell.value
-            for phone, angle in zip(PHONES, fovy, strict=True):
-                pattern = rf"({re.escape(phone)}) [\d.]+°"
-                text = re.sub(pattern, rf"\g<1> {angle:g}°", text)
-            if text != cell.value:
-                cell.value = text
-                print(f"{sheet.title}!{cell.coordinate}: {text}")
+            if isinstance(cell.value, str):
+                text = with_angles(cell.value, fovy)
+                if text != cell.value:
+                    yield sheet, cell, text
+
+
+def tell_angles(fovy, book):
+    """Change the angles of view in the sentences about the phones. Print them."""
+    for sheet, cell, text in list(other_angles(fovy, book)):
+        cell.value = text
+        print(f"{sheet.title}!{cell.coordinate}: {text}")
 
 
 def keep_merged(book):
@@ -248,14 +285,14 @@ def main():
     result = json.loads(args.result.read_text(encoding="utf-8"))
     book = openpyxl.load_workbook(args.book)
     if args.action == "check":
-        check(result, book)
-        return
+        return 0 if check(result, book) else 1
     fill(result, book)
     tell_angles(result["fovy_deg"], book)
     keep_merged(book)
     book.save(args.out)
     print(f"Wrote {args.out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

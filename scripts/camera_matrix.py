@@ -423,6 +423,8 @@ def main():
     )
     parser.add_argument("--jobs", type=int, default=1, help="tasks at the same time")
     args = parser.parse_args()
+    if not all(0 < angle < 180 for angle in args.fovy):
+        parser.error("--fovy needs angles between 0 and 180 degrees")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     jobs = [(number, tuple(args.fovy)) for number in range(len(TASKS))]
     rows, pictures = [], []

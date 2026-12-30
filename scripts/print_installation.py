@@ -94,6 +94,7 @@ def inline(text):
         # The browser would print half a picture without a word.
         if not data or cv2.imdecode(np.frombuffer(data, np.uint8), -1) is None:
             raise ValueError(f"Damaged picture: {path}")
+        words = words.replace('"', "&quot;")
         return f'<img src="{html.escape(path.as_uri())}" alt="{words}">'
 
     text = html.escape(text.strip(), quote=False)
@@ -139,12 +140,15 @@ def tabled(lines):
 
 
 def block(text):
-    """One paragraph, or what stands in the place of one."""
+    """One paragraph, or what stands in the place of one. No word may get lost."""
     lines = text.splitlines()
     first = lines[0]
     if first.startswith("### "):
-        return f"<h3>{inline(first[4:])}</h3>"
+        rest = block("\n".join(lines[1:])) if lines[1:] else ""
+        return f"<h3>{inline(first[4:])}</h3>{rest}"
     if first.startswith("> "):
+        if not all(line.startswith("> ") for line in lines):
+            raise ValueError(f"A note goes on without its mark: {first}")
         return (
             f"<blockquote>{inline(' '.join(line[2:] for line in lines))}</blockquote>"
         )
@@ -155,6 +159,9 @@ def block(text):
     if drawing := re.fullmatch(r"!\[[^]]*\]\(([^)]+\.svg)\)", text):
         # Drawn into the page itself, so that it gets the fonts of the page.
         return f"<figure>{(GUIDE.parent / drawing[1]).read_text('utf-8')}</figure>"
+    for line in lines[1:]:
+        if re.match(r"#+ |> |\||- |\d+\. ", line):
+            raise ValueError(f"No empty line before: {line}")
     return f"<p>{inline(' '.join(lines))}</p>"
 
 
@@ -207,6 +214,7 @@ def draw(text):
             executable_path=os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
         )
         page = browser.new_page()
+        page.emulate_media(media="print")  # a style may be another one on paper
         page.goto(page_file.as_uri())
         page.evaluate("document.fonts.ready")
         absent = page.eval_on_selector_all(
@@ -215,10 +223,12 @@ def draw(text):
         if absent:
             raise SystemExit(f"The browser does not show {', '.join(absent)}")
         full = page.eval_on_selector_all(
-            "main", "parts => parts.map(p => p.scrollHeight - p.clientHeight)"
+            "main",
+            "all => all.map(p => [p.scrollHeight - p.clientHeight,"
+            " p.scrollWidth - p.clientWidth])",
         )
-        if max(full) > 0:
-            raise SystemExit(f"Too long for a page, in px: {full}")
+        if max(map(max, full)) > 0:
+            raise SystemExit(f"Too much for a page, in px down and across: {full}")
         pdf = page.pdf(prefer_css_page_size=True, print_background=True)
         browser.close()
     return pdf

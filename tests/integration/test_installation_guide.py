@@ -147,18 +147,21 @@ def test_a_picture_that_is_missing_or_damaged_is_an_error(printer, own_guide):
         printer.document(text)
 
 
-@pytest.mark.parametrize("fault", [None, "start", "picture", "length"])
+@pytest.mark.parametrize("fault", [None, "start", "picture", "length", "width"])
 def test_only_the_pdf_is_written(printer, own_guide, monkeypatch, fault):
     """With a browser that is only played. Another file of that name stays as it is."""
     opened = []
+    absent = ["file:///look.png"] if fault == "picture" else []
+    much = {"length": [7, 0], "width": [0, 7]}.get(fault, [0, 0])
+    answers, paper = {"img": absent, "main": [[0, 0], much]}, []
 
     def goto(address):
+        assert paper == ["print"]  # the look on a screen may be another one
         opened.append(Path(url2pathname(address.removeprefix("file:"))))
         assert "look.png" in opened[0].read_text("utf-8")
 
-    absent = ["file:///look.png"] if fault == "picture" else []
-    answers = {"img": absent, "main": [7 if fault == "length" else 0]}
     page = SimpleNamespace(
+        emulate_media=lambda media: paper.append(media),
         goto=goto,
         evaluate=lambda _: None,
         eval_on_selector_all=lambda selector, _: answers[selector],
@@ -208,6 +211,11 @@ def test_the_printed_guide_has_the_name_of_a_pdf(printer, own_guide, monkeypatch
         ("| a | b |\n| --- | --- |\n| 1 |", "another number of cells"),
         ("| a | b |\n| 1 | 2 |", "No table"),
         ("- a\n1. b", "Unknown list"),
+        ("> a\nb", "goes on without its mark"),
+        ("a\n- b", "No empty line before: - b"),
+        ("a\n| b |", "No empty line before"),
+        ("a\n### b", "No empty line before"),
+        ("### a\nb\n1. c", "No empty line before"),
     ],
 )
 def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
@@ -221,6 +229,9 @@ def test_text_that_the_printer_does_not_know_is_an_error(printer, text, fault):
         ("[a](b.md)와 **c** `d`", "<p>a와 <b>c</b> <code>d</code></p>"),
         ("1 < 2 & 3", "<p>1 &lt; 2 &amp; 3</p>"),
         ("one\ntwo", "<p>one two</p>"),
+        ("### one", "<h3>one</h3>"),
+        ("### one\ntwo\nthree", "<h3>one</h3><p>two three</p>"),
+        ("### one\n- two", "<h3>one</h3><ul><li>two</li></ul>"),
         ("> a\n> b", "<blockquote>a b</blockquote>"),
         ("1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"),
         ("- a\n- b", "<ul><li>a</li><li>b</li></ul>"),

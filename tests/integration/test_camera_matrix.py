@@ -6,6 +6,7 @@ import os
 import re
 import sys
 from collections import Counter
+from itertools import product
 from types import SimpleNamespace
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -30,15 +31,20 @@ WORDS = {
 }
 
 
-@pytest.fixture(scope="module")
-def sheets():
+def cells_of(path):
     """All cells with a value, by the name of the sheet and then by their address."""
     tables = {}
-    with ZipFile(ROOT / "static/camera_matrix.xlsx") as book:
+    with ZipFile(path) as book:
 
         def read(name):
             return ElementTree.fromstring(book.read(name))
 
+        def words(part):
+            return "".join(text.text or "" for text in part.iter(f"{MAIN}t"))
+
+        # Excel keeps every text once, and the cells have its number.
+        shared = "xl/sharedStrings.xml"
+        shared = list(map(words, read(shared))) if shared in book.namelist() else []
         links = read("xl/_rels/workbook.xml.rels")
         files = {link.get("Id"): link.get("Target").lstrip("/") for link in links}
         for sheet in read("xl/workbook.xml").iter(f"{MAIN}sheet"):
@@ -46,11 +52,18 @@ def sheets():
             table = tables[sheet.get("name")] = {}
             path = file if file.startswith("xl/") else f"xl/{file}"
             for cell in read(path).iter(f"{MAIN}c"):
-                value = cell.findtext(f"{MAIN}v")  # a number
-                texts = [part.text or "" for part in cell.iter(f"{MAIN}t")]
-                if value is not None or texts:
-                    table[cell.get("r")] = "".join(texts) if texts else float(value)
+                value, kind = cell.findtext(f"{MAIN}v"), cell.get("t")
+                if kind == "inlineStr":
+                    table[cell.get("r")] = words(cell)
+                elif value is not None:
+                    text = shared[int(value)] if kind == "s" else value
+                    table[cell.get("r")] = text if kind in ("s", "str") else float(text)
     return tables
+
+
+@pytest.fixture(scope="module")
+def sheets():
+    return cells_of(ROOT / "static/camera_matrix.xlsx")
 
 
 @pytest.fixture(scope="module")
@@ -85,6 +98,39 @@ def details(sheets):
     ]
 
 
+def tasks(sheets):
+    """The names of all tasks from the sheet with the recommendations, in its order."""
+    table, names = sheets["과제별 배치"], []
+    while name := table.get(f"A{5 + len(names)}"):
+        names.append(name)
+    return names
+
+
+def test_a_workbook_that_excel_has_saved_is_read_as_well(tmp_path):
+    """Excel puts all texts into a file of their own. This is such a workbook."""
+    main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    link = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    parts = {
+        "xl/workbook.xml": f'<workbook {main} xmlns:r="{link}"><sheets>'
+        '<sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.'
+        'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1"'
+        ' Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/sharedStrings.xml": f"<sst {main}><si><t>S8+</t></si>"
+        "<si><r><t>S7 </t></r><r><t>edge</t></r></si></sst>",
+        "xl/worksheets/sheet1.xml": f'<worksheet {main}><sheetData><row r="1">'
+        '<c r="A1" t="s"><v>1</v></c><c r="B1"><v>53</v></c>'
+        '<c r="C1" t="inlineStr"><is><t>here</t></is></c>'
+        '<c r="D1" t="str"><v>7</v></c><c r="E1"/><c r="F1" t="s"><v>0</v></c>'
+        "</row></sheetData></worksheet>",
+    }
+    with ZipFile(tmp_path / "book.xlsx", "w") as book:
+        for name, text in parts.items():
+            book.writestr(name, text)
+    row = {"A1": "S7 edge", "B1": 53, "C1": "here", "D1": "7", "F1": "S8+"}
+    assert cells_of(tmp_path / "book.xlsx") == {"One": row}
+
+
 def test_the_workbook_names_the_phones_and_their_angles(sheets):
     views = load_config()["bin_views"]
     phones = {"S8+": "s8", "S7 edge": "s7", "Grand Max": "grand"}
@@ -98,7 +144,10 @@ def test_the_workbook_has_every_task_arrangement_and_light(sheets, matrix):
     rows = details(sheets)
     count = len(matrix.TASKS), len(matrix.ARRANGEMENTS), len(matrix.LEVELS)
     assert count == (18, 26, 8) and len(rows) == 3744
-    assert len({tuple(row[:3]) for row in rows}) == 3744
+    names = dict.fromkeys(row[0] for row in rows)
+    assert [names, len(names)] == [dict.fromkeys(tasks(sheets)), 18]
+    every = product(names, matrix.ARRANGEMENTS, matrix.LEVELS)
+    assert Counter(tuple(row[:3]) for row in rows) == Counter(every)
     assert Counter(row[3] for row in rows).keys() == {*WORDS.values(), "가림"}
 
 
@@ -190,3 +239,71 @@ def test_the_verdict_on_the_pose_comes_before_rounding(matrix, workbook):
 )
 def test_every_stop_of_a_selection_is_shown_as_a_stop(workbook, stop, words):
     assert workbook.selection(stop) == words
+
+
+def test_a_pose_that_failed_is_not_told_as_missing_markers(matrix, workbook):
+    task = SimpleNamespace(target=5, tiers=1, needed=(1, 2, 3, 4, 5))
+    for found, reason in (
+        ({1, 2, 3, 4, 5}, "상판 자세 계산 실패"),
+        ({1, 2, 4, 5}, "주 시점에서 3번 누락 · 상판 기준점 부족"),
+    ):
+        look = matrix.Look(dict.fromkeys(found), None, None, {})
+        assert workbook.reasons(matrix.judge(task, "T", [look]), 5) == reason
+
+
+def small_book(workbook):
+    """As much of a workbook as tables() reads: the places, and one task."""
+
+    def cell(value):
+        return SimpleNamespace(value=value)
+
+    places = [(cell(letter), cell(f"place {letter}")) for letter in "TFDR"]
+    advice = [("One bin", "T", "", "", 40, "1 2 3 4 5", "")]
+    return {
+        workbook.GUIDE: {"A8:B11": places},
+        workbook.ADVICE: SimpleNamespace(iter_rows=lambda **_: advice),
+    }
+
+
+def test_every_selection_stands_below_its_arrangement(workbook):
+    """And one that is missing or there twice is an error, not another column."""
+    task = {"name": "one", "height_mm": 40, "needed": [1, 2, 3, 4, 5], "target": 5}
+    rows = [
+        {
+            "task": "one",
+            "places": places,
+            "light": light,
+            "diagnosis": "ok",
+            "main": "T0",
+            "error_px": 0.1,
+            "placed": True,
+            "missing": [],
+            "floors": {},
+            "trouble": {},
+            "selected": bin_id,
+        }
+        for light, bins in ((0.05, (6, 7, 8)), (1, (7, 7, 6)))
+        for places, bin_id in zip(("TDR", "T", "TD"), bins, strict=True)
+    ]
+    book, result = small_book(workbook), {"tasks": [task], "rows": rows}
+    assert workbook.tables(result, book)[workbook.CHOICE] == [
+        ["One bin", 0.05, "7번", "8번", "6번"],
+        ["One bin", 1, "7번", "6번", "7번"],
+    ]
+    with pytest.raises(ValueError, match=r"0\.05: T has two selections"):
+        workbook.tables(result | {"rows": [*rows, rows[1]]}, book)
+    del rows[1]["selected"]
+    with pytest.raises(
+        ValueError, match=r"0\.05: selections for TDR, TD, and not for T,"
+    ):
+        workbook.tables(result, book)
+
+
+def test_another_angle_of_view_in_a_sentence_is_found(workbook):
+    told = "S8+ 53°, S7 edge 43°, Grand Max 50° · 960 x 720"
+    right = "S8+ 53°, S7 edge 53°, Grand Max 47.5° · 960 x 720"
+    assert workbook.with_angles(told, (53, 53, 47.5)) == right
+    cells = [SimpleNamespace(value=value) for value in (told, right, 43, None)]
+    book = [SimpleNamespace(iter_rows=lambda: [cells])]
+    ((_, cell, text),) = workbook.other_angles((53, 53, 47.5), book)
+    assert (cell.value, text) == (told, right)
