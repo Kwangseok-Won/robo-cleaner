@@ -48,7 +48,7 @@ const Reason = ({ row: { reason, stage, outcome } }) => (
   </>
 );
 
-const Facts = ({ row }) => (
+const Facts = ({ run, row }) => (
   <dl>
     {[
       ["이미 찬 곳", row.full_bins ? row.full_bins.split(" ").map((bin) => `${bin}번`).join(", ") : "없음"],
@@ -57,7 +57,8 @@ const Facts = ({ row }) => (
       ["벗어난 거리", row.off === null ? "없음" : <>{row.off}mm <span className="whole">(기준 5mm)</span></>],
       ["걸린 시간", Number(row.elapsed_s) ? `${row.elapsed_s}초` : "움직이지 않음"],
       ["기록된 까닭", row.reason ? <Reason row={row} /> : "없음"],
-      ["코드", row.code],
+      // The log of one evaluation is stored too. A row of its own would move the chart below.
+      ["코드", run.file === "day12/layout" ? <>{row.code} · <a href={`./log.html#day12/${row.episode_id.slice(0, 8)}`}>실행 로그</a></> : row.code],
     ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
   </dl>
 );
@@ -111,7 +112,7 @@ function Evaluation() {
             <h2>시드 {seed}</h2>
             <p className="state">{STATES[row.state]}</p>
             <p>{row.why}</p>
-            <Facts row={row} />
+            <Facts run={run} row={row} />
           </div>
         </section>
         <ul className="key" aria-label="색의 뜻">
