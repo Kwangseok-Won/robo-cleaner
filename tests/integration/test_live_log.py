@@ -28,14 +28,18 @@ playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 PAGES = ROOT / "web/pages"
 NODE = shutil.which("node")
+# GitHub Actions sets this. Nobody would see there that nothing was tested, so what is
+# missing makes the test fail. In the Docker check, which has no Node.js, it is not set.
+CI = os.getenv("CI")
 pytestmark = [
     pytest.mark.skipif(
-        sys.platform == "linux"
+        not CI
+        and sys.platform == "linux"
         and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
         reason="Requires a MuJoCo rendering backend",
     ),
     pytest.mark.skipif(
-        not (PAGES / "node_modules/vite").exists(),
+        not CI and not (PAGES / "node_modules/vite").exists(),
         reason="Requires npm ci --prefix web/pages --ignore-scripts",
     ),
 ]
@@ -100,8 +104,7 @@ def browser(launch_browser):
     try:
         browser = launch_browser()
     except playwright.Error as error:
-        # GitHub Actions sets CI. Nobody would see there that nothing was tested.
-        if os.getenv("CI") or "playwright install" not in str(error):
+        if CI or "playwright install" not in str(error):
             raise
         pytest.skip("Requires uv run --locked playwright install chromium")
     yield browser
@@ -112,8 +115,7 @@ def browser(launch_browser):
 def address(tmp_path):
     """The server for development, which follows the log of a robot in tmp_path."""
     if not NODE:
-        # GitHub Actions sets CI. Nobody would see there that nothing was tested.
-        (pytest.fail if os.getenv("CI") else pytest.skip)("Requires Node.js in PATH")
+        (pytest.fail if CI else pytest.skip)("Requires Node.js in PATH")
     log = tmp_path / "logs/events.jsonl"
     log.parent.mkdir()
     command = [NODE, "tests/live_server.mjs", log]
