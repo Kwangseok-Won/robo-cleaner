@@ -257,7 +257,28 @@ def guard_ignore(old, new, incoming, dirty):
     remote = {n for n in incoming if Path(n).name.casefold() == ".gitignore"}
     if not remote:
         return
-    check(len(remote) <= 32, "Too many incoming ignore files.")
+    # Git also reads untracked .gitignore files which are themselves ignored.
+    local = {n for n in dirty if Path(n).name.casefold() == ".gitignore"}
+    local |= names(
+        "--no-literal-pathspecs",
+        "ls-files",
+        "--others",
+        "-z",
+        "--",
+        ":(glob,icase)**/.gitignore",
+    )
+    if not local:
+        return
+    # Only rules at different levels on the same path can interact here.
+    # Same-file edits go through merge_ignore and the normal size limits.
+    folders = {Path(n).parent for n in local}
+    ancestors = {p for folder in folders for p in folder.parents}
+    remote = {
+        n
+        for n in remote
+        if Path(n).parent in ancestors or not folders.isdisjoint(Path(n).parent.parents)
+    }
+    check(len(remote) <= 32, "Too many related ignore files.")
     remaining = 250_000
 
     def read(name, commit):
@@ -294,16 +315,6 @@ def guard_ignore(old, new, incoming, dirty):
     changed = [name for name in remote if not adds_only(name, new)]
     if not changed:
         return
-    # Git also reads untracked .gitignore files which are themselves ignored.
-    local = {n for n in dirty if Path(n).name.casefold() == ".gitignore"}
-    local |= names(
-        "--no-literal-pathspecs",
-        "ls-files",
-        "--others",
-        "-z",
-        "--",
-        ":(glob,icase)**/.gitignore",
-    )
     examined = set()
     for other in changed:
         for name in local - {other}:
@@ -319,17 +330,20 @@ def guard_ignore(old, new, incoming, dirty):
                 examined.add(name)
 
 
+def access_error(name, exc):
+    if getattr(exc, "winerror", None) == 32:
+        return f"Another program has {name} open."
+    if isinstance(exc, PermissionError) or getattr(exc, "winerror", None) == 5:
+        return f"No permission to replace {name}."
+    return f"Check interrupted checkout of {name}."
+
+
 def check_replaceable(path, name):
     """Git would stop half-way, and every later run would stop at its traces."""
     try:
         path.rename(path)  # nothing happens, but Windows asks for the same right
-    except PermissionError as exc:
-        shared = getattr(exc, "winerror", None) == 32  # a sharing violation
-        raise PauseError(
-            f"Another program has {name} open."
-            if shared
-            else f"No permission to replace {name}."
-        ) from exc
+    except OSError as exc:
+        raise PauseError(access_error(name, exc)) from exc
 
 
 def paths(old, new):
@@ -395,6 +409,33 @@ def json_settings(data):
     return value
 
 
+def insertions(base, side):
+    """Find additions between the original items only when the anchors are unique."""
+
+    def anchors(original, values):
+        it = enumerate(values)
+        for wanted in original:
+            for i, value in it:
+                if value == wanted:
+                    yield i
+                    break
+            else:
+                raise PauseError("Missing or reordered VS Code list item.")
+
+    first = list(anchors(base, side))
+    # Matching from both ends detects ambiguity without a quadratic diff.
+    last = anchors(reversed(base), reversed(side))
+    check(
+        all(i == len(side) - 1 - j for i, j in zip(reversed(first), last, strict=True)),
+        "Ambiguous VS Code list positions.",
+    )
+    start = 0
+    for end in first:
+        yield side[start:end]
+        start = end + 1
+    yield side[start:]
+
+
 def validate_fields(base, mine, other, result, *, settings=False):
     """Check each setting in its original table without rewriting either format."""
     missing = object()
@@ -408,20 +449,18 @@ def validate_fields(base, mine, other, result, *, settings=False):
         # JSON arrays may accept independent insertions if neither side lost
         # an item or changed its position. Keep TOML arrays atomic.
         if settings and all(isinstance(item, list) for item in items):
-
-            def within(part, whole):
-                iterator = iter(whole)
-                return all(element in iterator for element in part)
-
             a, b, c, actual = (
                 [json.dumps(value, sort_keys=True) for value in side] for side in items
             )
             if a != b and a != c and b != c:
-                check(
-                    all(within(a, side) and within(side, actual) for side in (b, c))
-                    and Counter(actual) == (Counter(b) | Counter(c)),
-                    "Competing VS Code list changes.",
-                )
+                # Count additions at each original position. An option such
+                # as "-p" may be needed twice, with a different argument each time.
+                reason = "Competing VS Code list changes."
+                for left, right, combined in zip(
+                    *(insertions(a, side) for side in (b, c, actual)), strict=True
+                ):
+                    check(not left or not right or left == right, reason)
+                    check(combined == (left or right), reason)
                 return
         # Keep missing, null, boolean and numeric values distinct.
         a, b, c, actual = map(repr, items)
@@ -460,7 +499,10 @@ def merge_ignore(old, local, remote):
 
 
 def fence_after(fence, line):
-    stripped = line.strip()
+    # Four spaces or a tab are code content, not a closing fence.
+    stripped = line.rstrip(b" \t\n").lstrip(b" ")
+    if len(line) - len(line.lstrip(b" ")) > 3 or stripped.startswith(b"\t"):
+        return fence
     if fence:
         if len(stripped) >= len(fence) and not stripped.strip(fence[:1]):
             return None
@@ -526,7 +568,13 @@ def plain_text(line):
 def merge_markdown(old, local, remote):
     """Combine unambiguous adjacent edits only, never guess by word similarity."""
     before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
-    if len(before) == 1 and left and right and left[0].startswith(b"# "):
+    if (
+        len(before) == 1
+        and before[0].startswith(b"# ")
+        and left
+        and right
+        and left[0].startswith(b"# ")
+    ):
         # Ignore the final newline when comparing shared paragraphs, but
         # preserve the original bytes of the longer version.
         mine, theirs = local.splitlines(), remote.splitlines()
@@ -704,11 +752,12 @@ def matches(path, expected):
         return False
     digest, executable = expected
     with path.open("rb") as stream:
-        if (
-            os.name != "nt"
-            and bool(os.fstat(stream.fileno()).st_mode & 0o100) != executable
-        ):
-            return False
+        if os.name != "nt":
+            mode = os.fstat(stream.fileno()).st_mode
+            # Git tracks the owner bit. Even a group-only change on an
+            # ordinary file is a user edit that a rollback must preserve.
+            if bool(mode & (0o100 if executable else 0o111)) != executable:
+                return False
         return hashlib.file_digest(stream, "sha256").digest() == digest
 
 
@@ -879,12 +928,18 @@ def checkout_digest(commit, name, base=None):
                 # Partial writes must not look like a completed base on retry.
                 with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
                     staged = Path(tmp) / "copy"
-                    with staged.open("xb") as saved:
+                    flags = (
+                        os.O_WRONLY
+                        | os.O_CREAT
+                        | os.O_EXCL
+                        | getattr(os, "O_BINARY", 0)
+                    )
+                    # Apply the process umask at creation, including execute bits.
+                    fd = os.open(staged, flags, 0o777 if executable else 0o666)
+                    with os.fdopen(fd, "wb") as saved:
                         shutil.copyfileobj(stream, saved)
                         saved.flush()
                         os.fsync(saved.fileno())
-                    if os.name != "nt" and executable:
-                        staged.chmod(staged.stat().st_mode | 0o111)
                     check(matches(staged, expected), f"Check copy of {name}.")
                     move(staged, base)
             check(matches(base, expected), f"Check saved base of {name}.")
@@ -1037,17 +1092,17 @@ def undo_checkout(old, new, root, edited):
             new_file(done, name.encode())
         except PauseError as exc:
             failures.append(str(exc))
-        except OSError, subprocess.SubprocessError:
-            failures.append(f"Check interrupted checkout of {name}.")
+        except (OSError, subprocess.SubprocessError) as exc:
+            failures.append(access_error(name, exc))
     if failures:
         raise PauseError(" ".join(failures[:3]))
 
 
-def resume_index(old, new, started):
+def resume_index(old, new, attempted):
     """Complete a stopped fast-forward only if its entire index is already in place."""
     if not git("diff", "--cached", "--name-only", "-z", "--"):
         return
-    check(started and rev("HEAD") == old, "Staged changes.")
+    check(attempted and rev("HEAD") == old, "Staged changes.")
     # Another fetch can advance the tracking ref during the interruption.
     # Only finish the recorded revision, and only on the same history.
     git("merge-base", "--is-ancestor", new, rev(REMOTE))
@@ -1091,7 +1146,10 @@ def recover():
     check(rev("HEAD") in (old, new), "Checkout changed.")
     marker = root / "merge-started"
     started = os.path.lexists(marker)
-    if started:
+    if not started:
+        marker = root / "merge-failed"
+    attempted = os.path.lexists(marker)
+    if attempted:
         check(
             ordinary(marker) and marker.read_bytes() == hashlib.sha256(raw).digest(),
             "Check the interrupted update marker.",
@@ -1099,7 +1157,9 @@ def recover():
         git("merge-base", "--is-ancestor", old, new)
     phase = root / "recovery-head"
     if not os.path.lexists(phase):
-        resume_index(old, new, started)
+        # A ref lock can reject the final HEAD update after Git has already
+        # written the entire index. Only a verified full checkout can resume.
+        resume_index(old, new, attempted)
         ready()
         new_file(phase, rev("HEAD").encode())
     ready()
@@ -1126,9 +1186,11 @@ def recover():
                 continue
             restore_file(slot, record, arrived, head, started)
             new_file(done, token)
+        except OSError as exc:
+            pending.append(f"{i} ({access_error(record['path'], exc)})")
+        except PauseError as exc:
+            pending.append(f"{i} ({exc})")
         except (
-            PauseError,
-            OSError,
             subprocess.SubprocessError,
             KeyError,
             ValueError,
@@ -1140,7 +1202,7 @@ def recover():
         edited = {entry["path"] for entry in manifest["files"]}
         if started:
             undo_checkout(old, new, root, edited)
-        elif os.path.lexists(root / "merge-failed"):
+        elif attempted:
             # A refusal and a partial checkout can have the same exit code.
             # Never move unowned files, even on the next retry.
             check(

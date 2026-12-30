@@ -1763,3 +1763,167 @@ def test_failed_partial_checkout_does_not_claim_local_saves(clones, monkeypatch)
     assert b"Recovered" in scheduled(local)
     assert not pending.exists()
     assert b"Fast-forwarded" in scheduled(local)
+
+
+def test_heading_added_over_a_competing_sentence(helper, tmp_path):
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "doc.md", b"Mode A\n", b"# Mode\nMode B\n", b"# Mode\nMode C\n", tmp_path
+        )
+
+
+def test_settings_repeated_flag_in_distinct_gaps(helper, tmp_path):
+    base = b'{\n  "args": [\n    "a",\n    "b",\n    "c",\n  ],\n}\n'
+    mine = base.replace(b'"a",', b'"-p", "x", "a",')
+    other = base.replace(b'"c",', b'"c", "-p", "y",')
+    expected = mine.replace(b'"c",', b'"c", "-p", "y",')
+    assert (
+        helper["combine"](".vscode/settings.json", base, mine, other, tmp_path)
+        == expected
+    )
+    with pytest.raises(helper["PauseError"]):
+        helper["validate_fields"](
+            ["a", "b"], ["x", "a", "b"], ["a", "b", "x"], ["x", "a", "b"], settings=True
+        )
+
+
+def test_resume_failed_merge_after_main_ref_lock(editable_files):
+    local, upstream = editable_files
+    guide = local / "guide.md"
+    guide.write_bytes(b"# Local\n\nContent\n\nOld footer\n")
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Update footer")
+    old = git(local, "rev-parse", "HEAD")
+    target = git(upstream, "rev-parse", "HEAD")
+    pending = local / ".git/robo-cleaner-pending.json"
+
+    # Git writes the index before trying to update the branch ref.
+    lock = local / ".git/refs/heads/main.lock"
+    lock.touch(exist_ok=False)
+    try:
+        assert b"PAUSED" in scheduled(local)
+        assert pending.is_file() and git(local, "rev-parse", "HEAD") == old
+        assert git(local, "write-tree") == git(upstream, "rev-parse", "HEAD^{tree}")
+        assert guide.read_bytes() == (upstream / "guide.md").read_bytes()
+    finally:
+        lock.unlink()
+
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists() and git(local, "rev-parse", "HEAD") == target
+    assert not git(local, "diff", "--cached", "--name-only")
+    assert guide.read_bytes() == b"# Local\n\nContent\n\nNew footer\n"
+    assert git(local, "diff", "--name-only") == b"guide.md"
+
+
+@pytest.mark.parametrize("unrelated", [False, True])
+def test_many_incoming_ignore_files_without_related_local_rules(clones, unrelated):
+    local, upstream = clones
+    private = local / "private/.gitignore"
+    if unrelated:
+        private.parent.mkdir()
+        private.write_bytes(b"run.log\n")
+    paths = [f"tasks/{i}/.gitignore" for i in range(33)]
+    for name in paths:
+        path = upstream / name
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"*.log\n!run.log\n")
+    git(upstream, "add", "tasks")
+    git(upstream, "commit", "-qm", "Add independent task rules")
+    status = scheduled(local)
+    assert b"Fast-forwarded" in status, status
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert all((local / name).read_bytes() == b"*.log\n!run.log\n" for name in paths)
+    assert not git(local, "diff", "--cached", "--name-only")
+    if unrelated:
+        assert private.read_bytes() == b"run.log\n"
+        assert git(local, "check-ignore", "private/run.log") == b"private/run.log"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX umask and execute bits")
+def test_rollback_respects_private_executable_umask(editable_files, monkeypatch):
+    local, upstream = editable_files
+    name = "private.sh"
+    path = local / name
+    original = b"#!/bin/sh\necho original\n"
+    (upstream / name).write_bytes(original)
+    (upstream / name).chmod(0o700)
+    git(upstream, "add", "--chmod=+x", name)
+    git(upstream, "commit", "-qm", "Private executable")
+    git(local, "pull", "-q", "--ff-only")
+    path.chmod(0o700)
+    git(upstream, "rm", name)
+    git(upstream, "commit", "-qm", "Remove private executable")
+    old = interrupt_checkout(local, monkeypatch, lambda new: path.unlink())
+
+    # Set the mask only on the recovery worker, never on the pytest process.
+    subprocess.run(
+        [sys.executable, "-I", HELPER, "--scheduled"],
+        cwd=local,
+        check=True,
+        umask=0o077,
+    )
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert path.read_bytes() == original
+    assert path.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.parametrize(
+    "code, reason",
+    [
+        (32, b"Another program has note.md open."),
+        (5, b"No permission to replace note.md."),
+    ],
+)
+def test_late_rollback_rename_reports_the_cause(clones, monkeypatch, code, reason):
+    local, _ = clones
+    note = local / "note.md"
+    pending = local / ".git/robo-cleaner-pending.json"
+    old = interrupt_checkout(local, monkeypatch, lambda new: note.write_bytes(b"new\n"))
+    module = runpy.run_path(HELPER)
+    rename = Path.rename
+    refused = []
+
+    def deny_capture(path, target):
+        # The self-rename preflight succeeded. Only the capture is blocked.
+        if path.absolute() == note and target != path:
+            refused.append(target)
+            error = PermissionError()
+            error.winerror = code
+            raise error
+        return rename(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", deny_capture)
+        module["run"](module["argparse"].Namespace(install=False, scheduled=True))
+    log = (local / ".git/robo-cleaner-sync.log").read_bytes().splitlines()[-1]
+    assert refused and b"PAUSED" in log and reason in log
+    assert git(local, "rev-parse", "HEAD") == old
+    assert pending.is_file() and note.read_bytes() == b"new\n"
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists() and note.read_bytes() == b"old\n"
+
+
+@pytest.mark.parametrize("indent", [b"    ", b"\t"])
+def test_indented_code_is_not_a_closing_fence(helper, tmp_path, indent):
+    src = b'~~~python\ns = """\n' + indent + b'~~~\n"""\na = b = 1\nprint(a)\n~~~\n'
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "doc.md",
+            src,
+            src.replace(b"b = 1", b"1"),
+            src.replace(b"print(a)", b"print(b)"),
+            tmp_path,
+        )
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX execute bits")
+@pytest.mark.parametrize("execute", [0o010, 0o001])
+def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
+    local, _ = clones
+    note = local / "note.md"
+    old = interrupt_checkout(local, monkeypatch, lambda new: note.write_bytes(b"new\n"))
+    note.chmod(note.stat().st_mode | execute)
+    assert b"PAUSED" in scheduled(local)
+    assert note.read_bytes() == b"new\n" and note.stat().st_mode & execute
+    assert git(local, "rev-parse", "HEAD") == old
