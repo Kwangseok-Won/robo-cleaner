@@ -158,6 +158,10 @@
 - **바로 위에서 내려다보면 종류를 잘 맞히지 못합니다.** 3차원으로 스캔한 컵, 병, 가위 등 물건 16개를 이 Scene에 8번씩 놓고 YOLOX-s로 테스트했습니다. 위 카메라로는 18%, 비스듬히 내려다보는 `overview` 카메라로는 79%를 맞혔습니다. 물건 둘레만 잘라 넣으면 위 카메라도 39%로 올랐지만, 세워 둔 병은 한 번도 맞히지 못했습니다.
 - 카메라를 낮춰 비스듬히 볼수록 종류를 잘 맞힙니다. 물건 20개를 화면에 크게 담고 각도만 바꿔 찍으니 바로 위에서 38%, 60° 아래로 볼 때 56%, 45°에서 64%, 30°에서 78%를 맞혔습니다.
 - 블록이나 손잡이까지 찾게 하려면 조명과 색을 바꾼 시뮬레이션 사진으로 검출기를 다시 학습합니다([원고 20장](https://github.com/Kwangseok-Won/python-book/blob/main/manuscript-vol3/chapters/20-sim2real.md)).
+- 물건의 3D 모델은 필요할 때 하나씩 고릅니다. [SimReady Central](https://docs.omniverse.nvidia.com/simready/latest/simready-central.html)은 충돌 형상, 질량과 마찰까지 든 물건 2,000개 이상을 모은 NVIDIA의 목록입니다. 지금은 쓰지 않습니다.
+  - 파일이 OpenUSD 형식입니다. MuJoCo가 [USD를 읽는 기능](https://mujoco.readthedocs.io/en/stable/OpenUSD/importing.html)은 아직 실험 단계이고, 그 패키지(`mujoco[usd]`)는 이 프로젝트의 Python 3.15에 설치되지 않습니다.
+  - **라이선스가 물건마다 다릅니다.** 올린 쪽이 고르며 상업적으로 쓸 수 없는 것도 있습니다. [목록](https://huggingface.co/datasets/nvidia/simready-central-library)에 붙은 Apache-2.0은 목록에만 적용됩니다. 저장소에 넣기 전에 그 물건의 카드와 파일에 적힌 라이선스에서 고쳐서 다시 배포해도 되는지, 출처를 어디에 적는지 확인합니다.
+  - 로봇팔, 집게와 창고 설비가 중심입니다. 컵이나 수납함처럼 책상에 놓는 물건이 있는지는 확인하지 못했습니다.
 - 이름이 YOLO여도 라이선스는 다릅니다. Ultralytics의 YOLO를 쓰면 유료 라이선스를 사지 않는 한 이 저장소 전체를 AGPL-3.0으로 공개해야 합니다([안내](https://www.ultralytics.com/license)). [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)는 Apache-2.0이고 지금 쓰는 OpenCV로 바로 돌아갑니다.
 
 **목표물 기준.** 집어도 되는 물건을 어떻게 정할지입니다. 1단계는 마커로 정하고 신경망을 쓰지 않습니다. 모양이 다양해지면 **사진으로 등록한 물건만 집고 나머지는 모두 ‘미분류’로 두는 방법**부터 해 봅니다.
