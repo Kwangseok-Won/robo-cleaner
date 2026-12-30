@@ -52,13 +52,13 @@ from dataclasses import dataclass
 from functools import partial
 from itertools import permutations, product
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import air_turn
 import bin_views as views
 import cv2
 import mujoco as mj
 import multi_bin as bins
+import new_file
 import numpy as np
 import pick_place as pick
 import roll_stack
@@ -81,6 +81,7 @@ ARRANGEMENTS = [
 SELECTED = ("T", "TD", "TDR")  # what scripts/bin_views.py uses, one more view each
 AIM = np.array(views.SETUP["aim_m"])
 MAX_PX = pick.TASK["max_reprojection_px"]
+BASE_MM = 500, 100  # U and V of the base on the table, docs/setup.md
 DESK_POINTS = np.array(  # the corners of markers 1 to 4
     [
         [*(xy + corner * pick.TASK["marker_m"]), views.PAPER_TOP]
@@ -334,10 +335,17 @@ def select(task, images):
 def study(job):
     """Draw all pictures of one task and judge every row. Runs in its own process."""
     number, fovy = job
-    task = TASKS[number]
+    own = {name: dict(views.SETUP[name]) for name in views.VIEWS}
+    try:  # what scripts/bin_views.py works with, until the end of this
+        for name, angle in zip(views.VIEWS, fovy, strict=True):
+            views.SETUP[name]["fovy_deg"] = angle
+        return look_at(TASKS[number], fovy)
+    finally:
+        views.SETUP.update(own)
+
+
+def look_at(task, fovy):
     selecting = set(task.empty) == {7, 8}  # scripts/bin_views.py expects three bins
-    for name, angle in zip(views.VIEWS, fovy, strict=True):
-        views.SETUP[name]["fovy_deg"] = angle  # what scripts/bin_views.py works with
     with contextlib.redirect_stdout(io.StringIO()):  # the experiments report a lot
         model, data = task.scene()
     lamp, head = model.light(0), model.vis.headlight
@@ -394,6 +402,46 @@ def study(job):
     return rows, facts
 
 
+def on_the_table():
+    """Where the lenses are, as the workbook tells it: U, V and H in mm, and how many
+    degrees they look down."""
+    places = {}
+    for code, lens in lenses().items():
+        x, y, z = 1000 * lens
+        away = lens - np.array(views.SETUP["aim_m"])
+        down = np.rad2deg(np.arctan2(away[2], np.hypot(*away[:2])))
+        lens = BASE_MM[0] - y, BASE_MM[1] + x, z, down
+        places[code] = [round(float(value), 1) for value in lens]
+    return places
+
+
+def conditions(fovy):
+    """What was the same for all pictures. The sentences of the workbook tell it, and
+    the settings may be other ones by then."""
+    scene = pick.make_model(TAG)  # the table is the same in all of them
+    depth, width, _ = 2 * scene.geom("desk").size
+    table = width, depth, pick.DESK - scene.geom("floor").pos[2]
+    x, y, z = 1000 * AIM
+    aim = BASE_MM[0] - y, BASE_MM[1] + x, z
+    return {
+        "tag": TAG,
+        "fovy_deg": fovy,
+        "table_mm": [round(1000 * float(side), 1) for side in table],
+        "aim_mm": [round(float(value), 1) for value in aim],
+        "places": on_the_table(),
+        "picture_px": [views.WIDTH, views.HEIGHT],
+        "selection_px": [pick.WIDTH, pick.HEIGHT],
+        "limits": {
+            "error_px": MAX_PX,
+            "height_mm": 1000 * views.SETUP["height_tolerance_m"],
+            "cells": bins.TASK["grid_cells"] ** 2,
+            "patch": 2 * bins.TASK["sample_radius_px"] + 1,
+            "dark": bins.TASK["dark_max"],
+            "bright": bins.TASK["bright_min"],
+        },
+    }
+
+
 def save(path, fovy, rows, pictures):
     """One item per line, so that two results can be compared line by line."""
     tasks = []
@@ -402,27 +450,18 @@ def save(path, fovy, rows, pictures):
         height = height and round(height, 3)
         about = {"needed": task.needed, "target": task.target, "height_mm": height}
         tasks.append({"name": task.name, **about, "empty": task.empty})
-    # What the words of the workbook need. The settings may change later.
-    limits = {
-        "error_px": MAX_PX,
-        "height_mm": 1000 * views.SETUP["height_tolerance_m"],
-    }
-    parts = [f'"tag": "{TAG}"', f'"fovy_deg": {json.dumps(fovy)}']
-    parts.append(f'"limits": {json.dumps(limits)}')
+    parts = [
+        f'"{name}": {json.dumps(value)}' for name, value in conditions(fovy).items()
+    ]
     for name, items in (("tasks", tasks), ("rows", rows), ("pictures", pictures)):
         lines = ",\n".join(json.dumps(item, allow_nan=False) for item in items)
         parts.append(f'"{name}": [\n{lines}\n]')
-    text = "{\n" + ",\n".join(parts) + "\n}\n"
-    # If the disk is full, the result of an earlier hour stays whole.
-    with TemporaryDirectory(dir=path.parent) as folder:
-        ready = Path(folder) / path.name
-        ready.write_text(text, encoding="utf-8", newline="\n")
-        ready.replace(path)
+    new_file.save(path, ("{\n" + ",\n".join(parts) + "\n}\n").encode())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("out", type=Path, help="JSON file for the rows and pictures")
+    parser.add_argument("out", type=Path, help="new JSON file for rows and pictures")
     parser.add_argument(
         "--fovy",
         type=float,
@@ -435,9 +474,11 @@ def main():
     args = parser.parse_args()
     if not all(0 < angle < 180 for angle in args.fovy):
         parser.error("--fovy needs angles between 0 and 180 degrees")
-    if args.jobs < 1 or args.out.is_dir():  # or it would be noticed after an hour
-        parser.error("--jobs has to be 1 or more, and the JSON file no folder")
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.jobs < 1:
+        parser.error("--jobs has to be 1 or more")
+    # Here, or it would be noticed after many minutes.
+    if args.out.suffix.lower() != ".json" or new_file.is_taken(args.out):
+        parser.error("The result needs a new file that ends in .json")
     jobs = [(number, tuple(args.fovy)) for number in range(len(TASKS))]
     rows, pictures = [], []
     # A new interpreter for each process: a graphics context does not survive a fork.

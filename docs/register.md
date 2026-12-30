@@ -25,7 +25,7 @@
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.15 | [risk.md](risk.md) | R-02, R-03, R-05 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.14 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-02–R-06 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.13 | [concept.md](concept.md) | R-03, R-05 |
-| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.19 | [env.md](env.md) | 없음 |
+| 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.20 | [env.md](env.md) | 없음 |
 | 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 검토 | v0.10 | [mechanism.md](mechanism.md),<br />[도달 확인 그림](img/reach.png) | R-02, R-03, R-05 |
 | 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 작성 | v0.11 | [drive.md](drive.md) | R-03, R-05 |
 | 설계 ⑤ | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.13 | [sensors.md](sensors.md) | R-02–R-06 |

@@ -4,7 +4,7 @@
 
 [현장용 PDF · A4 5쪽](../static/sensor_installation.pdf) · [실물 준비](setup.md) · [조명과 시점 실험](bin_views.md) · [수납장 선택 기준](requirements.md#빈-수납장-선택)
 
-이 문서를 고치면 버전을 올리고 `uv run --locked python scripts/print_installation.py`로 PDF를 다시 만듭니다. 처음에는 `uv run --locked playwright install chromium`으로 브라우저를 받습니다.
+이 문서를 고치면 버전을 올리고, 저장한 PDF를 지운 뒤 `uv run --locked python scripts/print_installation.py`로 다시 만듭니다. 있는 파일은 바꾸지 않습니다. 처음에는 `uv run --locked playwright install chromium`으로 브라우저를 받습니다.
 
 ## 탁자에 기준점 두 곳 표시하기
 
