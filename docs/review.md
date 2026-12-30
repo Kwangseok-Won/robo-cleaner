@@ -1,6 +1,6 @@
 # 외부 검토 가이드 · 빈 수납장 선택과 정지
 
-11일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 D03–D04, R-02, R-03, R-05, R-06 / T-07
+11일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.9 · 관련 D03–D04, R-02, R-03, R-05, R-06 / T-07
 
 **[8번 안착과 운반 실패](#8번-안착과-운반-실패-비교하기)는 두 에피소드로, [8번 선택 → 7번 우회 → 집기 전 정지](#집기-전에-세-번-촬영하기)는 한 에피소드로 확인합니다.** 설치 없이 [24초 안착·정지 영상](img/bin_demo.mp4)과 [재촬영 화면 세 장](monitoring.md#rviz-2에서-한-에피소드-재생하기)도 볼 수 있습니다.
 
@@ -15,12 +15,10 @@
 [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치합니다. uv가 [Python 3.15와 MuJoCo 4.1.0](env.md)을 준비합니다. 아래 MuJoCo 실험에는 실물 로봇, Docker, ROS 2가 필요 없습니다.
 
 ```bash
-git clone --depth 1 --branch codex/logger-u09 https://github.com/Kwangseok-Won/robo-cleaner.git
+git clone --depth 1 https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
 ```
-
-[PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 시연 브랜치입니다. 변경이 `main`에 반영된 뒤에는 첫 줄에서 `--branch codex/logger-u09`를 뺍니다.
 
 ## 8번 안착과 운반 실패 비교하기
 
@@ -59,7 +57,7 @@ bash scripts/docker.sh replay --compare
 
 [두 화면](monitoring.md#두-에피소드의-운반-비교하기)은 같은 `results/compare/compare.json`을 읽습니다. 같은 ID로 다시 보려면 실험을 다시 실행하지 말고 재생 명령만 반복하세요.
 
-**ROS 2로 재전송까지 확인하려면** WSL에서 [이미지를 빌드](../docker/README.md#ros-2-판정-서비스-검증)하고 `bash scripts/docker.sh judge --isolated`를 실행합니다. 첫 응답을 버린 `lost`가 `received=2 CSV=[1, 1]`인지 보세요. [기록 예시](tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 비교할 수 있습니다.
+**ROS 2로 재전송까지 확인하려면** WSL에서 [이미지를 빌드](../docker/README.md#ros-2-판정-서비스-검증)하고 `bash scripts/docker.sh judge --isolated`를 실행합니다. 첫 응답을 버린 `lost`가 `received=2 CSV=[1, 1]`인지 보세요. 로거가 첫 결과를 늦게 받으면 `CSV=[0, 1]`이고, 이것도 정상입니다. [기록 예시](tests.md#ros-2-서비스에서-i-04와-t-07-검증)와 비교할 수 있습니다.
 
 ## 집기 전에 세 번 촬영하기
 
