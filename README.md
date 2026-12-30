@@ -103,7 +103,7 @@ uv run --locked python src/run.py --seed 200 --condition layout
 uv run --locked robo-cleaner --seed 0  # 시드 0은 6번을 채웁니다.
 ```
 
-`--record`를 붙이면 모델과 자세도 저장합니다.
+`--record`를 붙이면 모델과 자세도 저장합니다. 이어서 `uv run scripts/draw_episode.py`를 실행하면 [그 에피소드를 3D로 돌려 보는 HTML 파일](docs/monitoring.md#한-에피소드를-파일-하나로-만들기) 하나가 생깁니다.
 
 [runner](docs/integration.md#시드로-한-에피소드-실행하기)가 사진에서 목적지를 고르고 `logs/run_0.csv`에 15개 단계를 남깁니다.
 

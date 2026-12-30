@@ -42,6 +42,7 @@
 | [제어 방식](control.md) | [check_control.py](../scripts/check_control.py), [테스트](../tests/integration/test_control.py) | 있음. 관절마다의 PD 식을 모델에서 읽고, 손끝이 목표에서 뒤처진 거리를 단계마다 잼. 제어와 판정은 바꾸지 않음 |
 | [수납장 판정과 기록](tests.md#i-04와-t-07-판정-및-기록-검증) | [bin_record.py](../scripts/bin_record.py), [compare_episodes.py](../scripts/compare_episodes.py) | 있음. 동작 단계와 정지 사유를 기록하고 종료 요청 재전송, 판정 결과의 누락·중복을 확인 |
 | [두 에피소드의 운반 비교](monitoring.md#두-에피소드의-운반-비교하기) | [브라우저 화면](../web/compare/index.html), [로컬 서버](../scripts/serve_compare.py), [브라우저 테스트](../web/compare/tests/), [RViz 2 재생 파일 생성기](../docker/compare_bag.py) | 있음. 같은 기록을 MuJoCo WebAssembly와 RViz 2에서 재생하고, 웹에서는 상자 높이와 턱 접촉 수를 [시간 그래프](../web/compare/chart.js)로도 표시 |
+| [한 에피소드를 파일 하나로](monitoring.md#한-에피소드를-파일-하나로-만들기) | [draw_episode.py](../scripts/draw_episode.py), [테스트](../tests/integration/test_draw_episode.py) | 있음. `--record`로 저장한 자세를 3D 화면과 시간 막대가 든 HTML 파일로 만듦. 이 스크립트만 uv가 만드는 환경을 따로 씀 |
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
 | [평가 화면](web_pages.md#평가-화면) | [화면](../web/pages/src/eval/), [배치 기록](../scripts/record_layouts.py), [브라우저 테스트](../web/pages/tests/eval.spec.mjs) | 있음. 저장한 30회 평가 40개를 배치마다 보고 그때의 설정 파일을 읽음. 새로 실행하거나 판정하지 않음 |
 | [설정 비교](web_pages.md#설정-비교) | [화면](../web/pages/src/compare/), [브라우저 테스트](../web/pages/tests/settings.spec.mjs) | 있음. PC 전용. 평가를 돌린 설정과 지금의 설정 가운데 두 개를 나란히 읽음. 고치지 않음 |
