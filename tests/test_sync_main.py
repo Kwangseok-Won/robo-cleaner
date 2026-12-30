@@ -386,6 +386,44 @@ def test_refuse_unsafe_update(clones, case):
         assert (local / "note.md").read_bytes() == b"editing\n"
 
 
+def test_an_ended_rebase_does_not_stop_the_updates(clones):
+    local, upstream = clones
+    # Git leaves this behind when the last commit of a rebase had a conflict.
+    (local / ".git/REBASE_HEAD").write_bytes(git(local, "rev-parse", "HEAD") + b"\n")
+    assert b"v2.1 OK" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+
+
+def test_a_file_that_another_program_holds_is_told_before_anything_changes(
+    editable_files, monkeypatch
+):
+    local, upstream = editable_files
+    for name in ("photo.png", "guide.md"):
+        (upstream / name).write_bytes(b"# From upstream\n")
+    git(upstream, "commit", "-qam", "Two files")
+    (local / ".gitignore").write_bytes(b"cache/\nmine/\n")
+    head, photo = git(local, "rev-parse", "HEAD"), local / "photo.png"
+    monkeypatch.chdir(local)
+    module = runpy.run_path(HELPER)
+    with photo.open("rb"):  # on Windows nobody can replace it now
+        if os.name != "nt":
+
+            def refuse(path, target):
+                if path.name == "photo.png":
+                    raise PermissionError
+                return Path(os.rename(path, target) or target)
+
+            monkeypatch.setattr(Path, "rename", refuse)
+        module["run"](module["argparse"].Namespace(scheduled="git", install=False))
+    monkeypatch.undo()
+    log = (local / ".git/robo-cleaner-sync.log").read_bytes()
+    assert b"v2.1 PAUSED" in log and b"has photo.png open." in log
+    assert git(local, "rev-parse", "HEAD") == head
+    assert git(local, "status", "--porcelain") == b"M .gitignore"
+    assert b"v2.1 OK" in scheduled(local)
+    assert (local / ".gitignore").read_bytes() == b"cache/\nmine/\n"
+
+
 def test_reject_alternate_index(clones, monkeypatch):
     local, _ = clones
     alternate = local / ".git/other-index"

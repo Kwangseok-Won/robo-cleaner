@@ -33,10 +33,10 @@ V2 = {
 GIT = "git"
 REMOTE = "refs/remotes/origin/main"
 PROJECT = "https://github.com/kwangseok-won/robo-cleaner"
+# Without REBASE_HEAD, which Git leaves behind when a rebase has ended.
 OPERATIONS = (
     "index.lock",
     "MERGE_HEAD",
-    "REBASE_HEAD",
     "CHERRY_PICK_HEAD",
     "REVERT_HEAD",
     "rebase-apply",
@@ -238,6 +238,15 @@ def safe_path(name):
     return p
 
 
+def in_use(path):
+    """Whether another program keeps a file open, so that Git could not replace it."""
+    try:
+        path.rename(path)  # nothing happens, but Windows asks for the same right
+    except PermissionError:
+        return True
+    return False
+
+
 def paths(old, new):
     incoming = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
     added = names(
@@ -257,6 +266,8 @@ def paths(old, new):
             )
         else:
             check(ordinary(p), "Incoming update to a missing, linked or special file.")
+            # Git would stop half-way, and every later run would stop at its traces.
+            check(not in_use(p), f"Another program has {name} open.")
     both = dirty & incoming
     if both:
         modified = names(
