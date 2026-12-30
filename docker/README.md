@@ -94,7 +94,7 @@ bash scripts/docker.sh check
 
 ## ROS 2 판정 서비스 검증
 
-WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다. 병합 전에는 [PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 `codex/logger-u09` 브랜치를 사용하세요.
+WSL의 저장소 루트에서 실행합니다. 이 절차는 새 에피소드를 실행하므로 RViz 2나 화면이 필요 없습니다.
 
 ```bash
 bash scripts/docker.sh build

@@ -15,12 +15,10 @@
 [Git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치합니다. uv가 [Python 3.15와 MuJoCo 4.1.0](env.md)을 준비합니다. 아래 MuJoCo 실험에는 실물 로봇, Docker, ROS 2가 필요 없습니다.
 
 ```bash
-git clone --depth 1 --branch codex/logger-u09 https://github.com/Kwangseok-Won/robo-cleaner.git
+git clone --depth 1 https://github.com/Kwangseok-Won/robo-cleaner.git
 cd robo-cleaner
 uv sync --locked
 ```
-
-[PR #62](https://github.com/Kwangseok-Won/robo-cleaner/pull/62)의 시연 브랜치입니다. 변경이 `main`에 반영된 뒤에는 첫 줄에서 `--branch codex/logger-u09`를 뺍니다.
 
 ## 8번 안착과 운반 실패 비교하기
 
