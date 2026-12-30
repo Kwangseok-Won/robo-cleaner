@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -315,6 +316,12 @@ def json_settings(data):
     return value
 
 
+def within(part, whole):
+    """Whether all of a part is in the whole, in the same order."""
+    rest = iter(whole)
+    return all(item in rest for item in part)
+
+
 def agrees(old, mine, other, merged):
     """Whether a merged value has what each side changed, and nothing else."""
     if old == mine:
@@ -329,12 +336,11 @@ def agrees(old, mine, other, merged):
             for key in set().union(*values)
         )
     if all(isinstance(value, list) for value in values):
-        # Both sides may add to a list, such as the file associations.
-        return all(
-            merged.count(item)
-            == (mine if mine.count(item) != old.count(item) else other).count(item)
-            for value in values
-            for item in value
+        # Both sides may add to a list, such as the file associations. Its order can
+        # have a meaning, so all of both must be there in order, and nothing twice.
+        return all(within(side, merged) for side in (mine, other)) and all(
+            merged.count(item) == max(mine.count(item), other.count(item))
+            for item in merged
         )
     return False
 
@@ -350,12 +356,18 @@ def plain_rules(lines):
 def alike(old, new):
     """Pairs of places where a line is the same one before and after an edit."""
     near, pairs = [], []
-    for m, line in enumerate(new):
-        match = SequenceMatcher(None, "", line.decode(), autojunk=False)
-        for k, other in enumerate(old):
-            match.set_seq1(other.decode())
-            if match.quick_ratio() > 0.75 and match.ratio() > 0.75:
-                near.append((-match.ratio(), k, m))
+    old, new = (
+        [Counter(re.findall(r"\w+", line.decode())) for line in lines]
+        for lines in (old, new)
+    )
+    for k, before in enumerate(old):
+        for m, after in enumerate(new):
+            # The same line still has most of its words. To compare signs instead
+            # would take minutes for a long line.
+            words = before.total() + after.total()
+            same = 2 * (before & after).total()
+            if same > 0.6 * words:
+                near.append((-same / words, k, m))
     for _, k, m in sorted(near):  # the most alike first, and no pair may cross another
         if all((k - i) * (m - j) > 0 for i, j in pairs):
             pairs.append((k, m))
@@ -383,8 +395,7 @@ def changes(base, lines):
 def both_added(other, mine):
     """What both sides put in the same place, unless one of them has it all."""
     for part, whole in ((other, mine), (mine, other)):
-        rest = iter(whole)
-        if all(line in rest for line in part):
+        if within(part, whole):
             return whole
     return other + mine
 

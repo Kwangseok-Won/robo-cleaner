@@ -254,7 +254,8 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
     )
 
 
-# Every word is a line. abc1, abc2 and abc3 are one line before and after small edits.
+# Every word is a line, and every sign of it a word. So abc1, abc2 and abc3 are one line
+# before and after small edits.
 @pytest.mark.parametrize(
     "base, mine, other, result, competes",
     [
@@ -288,7 +289,7 @@ def test_scheduled_keeps_my_lines_of_a_document(touching):
 )
 def test_edits_that_touch_or_compete(base, mine, other, result, competes):
     def lines(words):
-        return [word.encode() + b"\n" for word in words.split()]
+        return [" ".join(word).encode() + b"\n" for word in words.split()]
 
     settle = runpy.run_path(str(ROOT / "scripts/sync_main.py"))["settle"]
     assert settle(*map(lines, (mine, base, other))) == (lines(result), competes)
@@ -310,6 +311,20 @@ def test_merge_keeps_the_ends_of_lines(tmp_path, base, mine, other, result):
     assert combine("guide.md", base, mine, other, tmp_path) == (result, False)
 
 
+def test_long_lines_do_not_keep_the_worker_busy(tmp_path):
+    # Comparing them sign by sign would take hours.
+    script = """if True:
+        import pathlib, runpy, sys
+        combine = runpy.run_path(sys.argv[1])["combine"]
+        text = b"ab " * 100_000
+        sides = [text + word + b"\\n" for word in (b"old", b"mine", b"new")]
+        result = combine("guide.md", *sides, pathlib.Path(sys.argv[2]))
+        assert result == (sides[1], True)
+    """
+    command = [sys.executable, "-c", script, ROOT / "scripts/sync_main.py", tmp_path]
+    subprocess.run(command, check=True, timeout=60)
+
+
 def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
     base, mine, other = (
@@ -327,6 +342,8 @@ def test_a_conflict_that_is_too_large_to_compare_pauses(tmp_path):
         "the same comment",
         "both add without commas",
         "the same entry",
+        "the order",
+        "one takes away",
         "the same value",
     ],
 )
@@ -348,9 +365,9 @@ def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
         # Only the words for people compete.
         "the same comment": (
             settings(note=b"a note of the team"),
-            settings(note=b"a note of my own"),
+            settings(note=b"a note of my team"),
             settings(b"o", note=b"a note of the whole team"),
-            settings(b"o", note=b"a note of my own"),
+            settings(b"o", note=b"a note of my team"),
         ),
         "both add without commas": (
             settings(b"a"),
@@ -363,6 +380,18 @@ def test_settings_are_merged_only_when_nothing_is_lost(tmp_path, case):
             settings(b"a", b"b"),
             settings(b"n", b"a", b"b"),
             settings(b"a", b"b", b"n"),
+            None,
+        ),
+        "the order": (
+            settings(b"a", b"b"),
+            settings(b"a", b"b", b"m"),
+            settings(b"b", b"a"),
+            None,
+        ),
+        "one takes away": (
+            settings(b"a", b"b", b"c"),
+            settings(b"b", b"c"),
+            settings(b"a", b"b", b"c", b"o"),
             None,
         ),
         "the same value": (
