@@ -10,6 +10,7 @@ Codex는 이 파일을 읽습니다. Claude Code는 [CLAUDE.md](CLAUDE.md)에서
 
 - [산출물 목록](docs/register.md)에서 맡은 문서를 찾고 [요구사항과 테스트 기준](docs/requirements.md)을 확인합니다. 수납장 선택과 안착 판정, MuJoCo Scene과 [부분 실험](docs/tests.md)을 실행할 수 있습니다. 층 폴더에 무엇이 있는지는 [구조 대응표](docs/structure.md)의 "지금" 열에서 봅니다. [ROS 2 판정 서비스](docker/README.md#ros-2-판정-서비스-검증)는 수납장 실험과 연결했고, 전체 작업 노드 구성은 [설계](docs/architecture.md) 단계입니다.
 - `git status --short --branch`로 기존 작업을 확인하고 `git fetch origin`으로 최신 커밋을 받습니다. 새 작업은 `origin/main`에서 브랜치를 만듭니다.
+- `.git/robo-cleaner-sync.log`가 있으면 마지막 줄을 봅니다. `PAUSED`이면 [자동 동기화](#windows-자동-동기화)가 멈춘 것이므로 까닭을 사용자에게 알립니다. 예약 작업은 화면에 아무것도 띄우지 않습니다.
 - 인계받은 PR은 `gh pr checkout <번호>`로 열거나 해당 원격 브랜치를 체크아웃합니다. `git rev-parse HEAD`와 인계받은 SHA가 다르면 추가 커밋부터 검토합니다. 같은 브랜치를 둘이 동시에 수정할 때는 각자 별도 브랜치를 사용합니다.
 
 ## PR 리뷰 확인과 대응
@@ -44,7 +45,7 @@ Windows 예약 작업과 Codex 시작 훅 중 하나를 고릅니다.
 - 원격에서 추가한 경로에 로컬 파일이 있으면 멈춥니다. 미추적 파일과 Git이 무시하는 파일도 보호합니다.
 - Git은 편집기에서 아직 저장하지 않은 내용을 볼 수 없습니다. 긴 작업은 별도 브랜치에서 진행합니다.
 
-### Windows 자동 동기화 v2
+### Windows 자동 동기화
 
 로그인 중에는 `robo-cleaner-main-sync`가 5분마다 확인합니다. 편집기와 Codex를 닫아도 됩니다.
 오프라인이면 연결이 돌아온 뒤 다음 주기에 재시도합니다.
@@ -53,9 +54,10 @@ Windows 예약 작업과 Codex 시작 훅 중 하나를 고릅니다.
 | --- | --- |
 | 원격과 다른 파일 | 편집본을 그대로 두고 갱신합니다. |
 | 같은 파일의 서로 다른 부분 | 이전 기준, 편집본, 원격판을 대조합니다. 충돌 없이 합치면 원본을 백업하고 갱신합니다. 편집분은 스테이징하지 않습니다. |
-| 양쪽에서 `.gitignore` 끝에 일반 규칙 추가 | 두 목록을 유지합니다. 예외 규칙이나 이스케이프가 섞이면 보류합니다. |
-| `.vscode/settings.json` | 주석과 서식을 유지합니다. 키가 중복되거나 같은 설정에 서로 다른 값을 지정하면 보류합니다. |
-| 겹치는 줄, 편집한 파일의 삭제·이름 변경, 바이너리 충돌 | 갱신 전에 멈춥니다. 충돌 표시를 작업 파일에 쓰지 않습니다. |
+| 문서(`.md`)와 `.gitignore`의 맞닿은 줄 | 양쪽을 모두 남깁니다. 같은 자리에 넣은 줄은 원격의 것을 먼저 둡니다. |
+| 문서와 `.gitignore`에서 양쪽이 함께 고친 줄 | 편집본의 줄을 남기고 갱신합니다. 기록에 `Kept your lines in`과 파일 이름을 적습니다. 원격의 줄은 `git diff <파일>`에서 봅니다. |
+| `.vscode/settings.json` | 주석과 서식을 유지하고, 양쪽에서 목록에 더한 값을 모두 남깁니다. 키가 중복되거나 같은 설정에 서로 다른 값을 지정하면 보류합니다. |
+| 코드처럼 그 밖의 파일의 겹치거나 맞닿은 줄, 편집한 파일의 삭제·이름 변경, 바이너리 충돌, 예외 규칙(`!`)이나 이스케이프가 섞인 `.gitignore`의 충돌 | 갱신 전에 멈추고 기록에 파일 이름을 적습니다. 충돌 표시를 작업 파일에 쓰지 않습니다. |
 
 자동으로 합칠 수 있는 범위는 LF로 관리하는 UTF-8 일반 파일 32개까지이며 파일당 최대 2MiB입니다.
 합친 뒤 `git status -sb`에서 직접 편집한 파일에 `M`이 남을 수 있습니다.
@@ -69,11 +71,18 @@ uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sy
 ```
 
 현재 사용자 권한으로 등록합니다. 예약 작업은 `.git/robo-cleaner-scheduled.py` 사본을 실행합니다.
-저장소를 갱신해도 설치한 사본은 바뀌지 않습니다. 이미 v2를 설치했다면 그대로 사용합니다.
+저장소를 갱신해도 설치한 사본은 바뀌지 않습니다. v1이나 v2를 쓰고 있으면 사용자 요청에 따라 v3로 바꿉니다. v2는 문서의 맞닿은 줄에서도 멈춥니다.
 
-- `Get-Content .git/robo-cleaner-sync.log`로 마지막 결과를 봅니다. `v2 OK`는 성공, `v2 PAUSED`는 보류입니다.
+```powershell
+git fetch origin
+git restore --source=origin/main -- scripts/sync_main.py
+uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sync_main.py --upgrade-task
+```
+
+앞의 두 줄은 갱신이 멈춘 복제본에서도 새 스크립트를 받습니다. 이 스크립트를 직접 고쳤다면 먼저 보관합니다. 마지막 줄은 예약 주기를 유지하면서 사본을 바꾸고, 바로 한 번 실행한 결과를 보여 줍니다. 이전 사본은 `.git/robo-cleaner-scheduled.v2.bak`처럼 남깁니다. 별도 설치본은 덮어쓰지 않습니다. 같은 스크립트의 `--restore-task`로 되돌립니다.
+
+- `Get-Content .git/robo-cleaner-sync.log -Tail 3`으로 최근 결과를 봅니다. 마지막 줄이 지금의 상태입니다. `v3 OK`는 성공, `v3 PAUSED`는 보류입니다. 같은 결과가 이어지면 시각만 바꾸고 100줄까지 남깁니다.
 - 보류가 계속되면 `git status -sb`와 `git log --oneline origin/main..HEAD`를 확인합니다. 작업 스케줄러에서 일시 중지하거나 재개할 수 있습니다.
-- 기존 v1을 교체할 때는 사용자 요청에 따라 위 명령의 마지막 옵션을 `--upgrade-task`로 바꿉니다. 예약 주기를 유지하고 원본을 `.git/robo-cleaner-scheduled.v1.bak`에 보관합니다. 같은 버전의 `--restore-task`로 되돌립니다. 별도 설치본은 덮어쓰지 않습니다.
 
 **편집본 복구**
 
