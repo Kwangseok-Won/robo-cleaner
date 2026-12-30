@@ -39,14 +39,18 @@ def test_the_scene_itself_passes(check):
     assert all(line.startswith("PASS ") for line in lines[1:-1])
 
 
-def test_a_body_called_desk_is_not_the_desk_top(check):
-    """MuJoCo keeps the names of bodies and geoms apart, so both may be called desk."""
+@pytest.mark.parametrize("home", ["desk", "world"])
+def test_a_mat_on_the_desk_is_not_the_desk_top(check, home):
+    """MuJoCo keeps the names of bodies and geoms apart, so both may be called desk.
+
+    Or the mat has no body of its own. The desk top has none, either.
+    """
     spec, name = load_spec(), "block_square_0"
     x, y, _ = spec.body(name).pos
-    mat = spec.worldbody.add_body(name="desk", pos=[x, y, 0.4])
+    body = spec.worldbody.add_body(name=home) if home == "desk" else spec.worldbody
     # Its top is 0.2 mm above the desk top, so the block no longer touches the desk.
-    half = [0.03, 0.03, 0.0011]
-    mat.add_geom(name="mat", type=mj.mjtGeom.mjGEOM_BOX, pos=[0, 0, -0.0009], size=half)
+    where, half = [x, y, 0.3991], [0.03, 0.03, 0.0011]
+    body.add_geom(name="mat", type=mj.mjtGeom.mjGEOM_BOX, pos=where, size=half)
     assert touched_by(spec.compile(), name) == {name, "mat"}
 
     code, lines = check(spec)
@@ -55,22 +59,31 @@ def test_a_body_called_desk_is_not_the_desk_top(check):
     for state in ("as written", "standby", "ready"):
         assert f"FAIL {state}: 4 blocks rest on the desk" in failed
         # The report must not call the mat a desk either.
+        shown = "body desk" if home == "desk" else home
         other = f"FAIL {state}: contacts other than block on desk: "
-        assert f"{other}[('{name}', 'body desk')]" in failed
+        assert f"{other}[('{name}', '{shown}')]" in failed
     assert len(failed) == 6
 
 
 def test_another_thing_on_the_desk_counts_even_when_it_leaves(check):
-    """Only blocks may touch the desk top. This ball rises from it at once."""
+    """Only blocks may touch the desk top. One ball rises from it at once. The other one
+    falls on its edge and from there to the floor."""
     spec = load_spec()
-    ball = spec.worldbody.add_body(name="ball", pos=[0.35, 0.3, 0.4199], gravcomp=2)
-    ball.add_freejoint()
-    ball.add_geom(name="ball", type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.02, 0, 0])
-    assert touched_by(spec.compile(), "ball") == set()  # not after a second
+    for name, pos, gravcomp in [
+        ("ball", [0.35, 0.3, 0.4199], 2),
+        ("other", [0.35, -0.508, 0.421], 0),
+    ]:
+        ball = spec.worldbody.add_body(name=name, pos=pos, gravcomp=gravcomp)
+        ball.add_freejoint()
+        ball.add_geom(name=name, type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.02, 0, 0])
+    # After a second neither is on the desk.
+    assert touched_by(spec.compile(), "ball") == set()
+    assert touched_by(spec.compile(), "other") == {"other", "floor"}
 
     code, lines = check(spec)
     assert code == 1
+    found = [("ball", "desk"), ("desk", "other"), ("other", "world")]
     assert [line for line in lines if line.startswith("FAIL ")] == [
-        f"FAIL {state}: contacts other than block on desk: [('ball', 'desk')]"
+        f"FAIL {state}: contacts other than block on desk: {found}"
         for state in ("as written", "standby", "ready")
     ]

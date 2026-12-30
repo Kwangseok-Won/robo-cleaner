@@ -44,12 +44,12 @@ def thing(check, x, y, scale=1):
     return [px + x / 1000, py + y / 1000, turn, *(scale * side for side in size)]
 
 
-def is_outlined(check, camera, picture, box):
-    """Whether the picture for the report has a black line around the box."""
+def is_outlined(check, camera, picture, box, line=(0, 0, 0)):
+    """Whether the picture for the report has a line of this color around the box."""
     hull = cv2.convexHull(np.float32(check.in_picture(camera, check.box_corners(box))))
     sides = np.round((hull + np.roll(hull, 1, axis=0))[:, 0] / 2).astype(int)
-    near = [picture[y - 2 : y + 3, x - 2 : x + 3].max(axis=2) for x, y in sides]
-    return max(pixels.min() for pixels in near) < 60
+    near = [picture[y - 2 : y + 3, x - 2 : x + 3].astype(int) - line for x, y in sides]
+    return max(abs(pixels).max(axis=2).min() for pixels in near) < 60
 
 
 def color(hue):
@@ -107,14 +107,22 @@ def test_mistakes_of_both_looks_count_once(check, camera, look, green, others, w
     line = check.sum_up([result])
     assert line["found"] == "3 of 3" and line["wrong"] == str(wrong)
     assert line["result"] == ("FAIL" if wrong else "PASS")
+    assert check.sum_up([result, result])["wrong"] == str(2 * wrong)
 
 
-@pytest.mark.parametrize("moved", [0, 3])
-def test_no_second_look_when_the_robot_finds_the_block(check, camera, look, moved):
-    """Only the second look would take the other thing for it. The robot never does."""
-    result = look(47, [(40, 0, 72)], moved)
+@pytest.mark.parametrize("moved", [0, 4.5])
+@pytest.mark.parametrize("others", [[], [(60, 0, -72)]])
+def test_no_second_look_when_the_robot_finds_the_block(
+    check, camera, look, moved, others
+):
+    """Only the second look would take the first thing for it. The robot never does.
+
+    What the robot itself takes for a block beside the real one counts.
+    """
+    result = look(47, [(40, 0, 72), *others], moved)
     assert result.gaps["green"] == pytest.approx(moved, abs=0.5) and not result.tuned
-    assert result.wrong == 0 and check.sum_up([result])["result"] == "PASS"
+    assert result.wrong == len(others)
+    assert check.sum_up([result])["result"] == ("FAIL" if others else "PASS")
     assert not is_outlined(check, camera, result.picture, thing(check, 0, 72))
 
 
@@ -123,28 +131,44 @@ def test_no_second_look_when_the_robot_finds_the_block(check, camera, look, move
     [
         (60, [], 0),
         (36, [(60, 0, -72)], 1),  # what the robot takes for it is no block
-        (60, [(60, 0, -72, 0.6)], 0),  # too small, so the robot is not sure of it
+        (60, [(40, 0, 0, 0.6), (40, 0, -72)], 1),  # nor is what the second look does
+        (60, [(60, 0, -44)], 1),  # nor is anything 40 mm away or more
+        (60, [(60, 0, -72, 0.6)], 0),  # too small for the robot to be sure of it
+        (60, [(60, 0, -72, 1.1)], 0),  # or a little too large
     ],
 )
-def test_a_block_that_is_not_there_is_missed(check, look, green, others, wrong):
+def test_a_block_that_is_not_there_is_missed(check, camera, look, green, others, wrong):
     result = look(green, others, 1000)
     assert np.isnan(result.gaps["green"]) and not result.tuned
     assert result.wrong == wrong
     line = check.sum_up([result])
     assert line["found"] == "2 of 3" and line["result"] == "FAIL"
+    pink = 255, 0, 160  # where the block should be
+    assert is_outlined(check, camera, result.picture, check.true_box("green"), pink)
 
 
+def test_a_thing_less_than_40_mm_away_is_taken_for_the_block(check, look):
+    """The block is not there. The error is too large, so the check fails anyway."""
+    result = look(60, [(60, 0, -36)], 1000)
+    assert result.gaps["green"] == pytest.approx(36, abs=0.5) and result.wrong == 0
+    assert check.sum_up([result])["result"] == "FAIL"
+
+
+@pytest.mark.parametrize("moved", [5.5, 8])
 @pytest.mark.parametrize(
     ("green", "others", "wrong"),
     [
         (60, [], 0),
         (60, [(75, 0, -72)], 1),  # only the first look sees it
+        (60, [(75, 0, 72)], 1),  # and comes to it before the block
         (48, [(41, 0, -72)], 1),  # only the second look does
     ],
 )
-def test_a_block_beside_its_place_is_still_the_block(check, look, green, others, wrong):
-    """The limits of the robot find it, so the robot would grip 8 mm off."""
-    result = look(green, others, 8)
-    assert result.gaps["green"] == pytest.approx(8, abs=0.5) and not result.tuned
+def test_a_block_beside_its_place_is_still_the_block(
+    check, look, green, others, wrong, moved
+):
+    """The limits of the robot find it, so the robot would grip that far off."""
+    result = look(green, others, moved)
+    assert result.gaps["green"] == pytest.approx(moved, abs=0.5) and not result.tuned
     assert result.wrong == wrong
     assert check.sum_up([result])["result"] == "FAIL"
