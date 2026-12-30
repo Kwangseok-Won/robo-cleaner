@@ -1,0 +1,8 @@
+.pick, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px }
+.pick label { font-weight: 600 }
+.tools p { margin-right: auto }
+.tools label { font-size: .9rem; font-weight: 600; cursor: pointer }
+.diff { min-height: 200px; max-height: calc(100svh - 90px); border: 1px solid var(--edge); border-radius: 12px; overflow: clip; margin-bottom: 30px; background: white }
+.only { background: white; border: 1px solid var(--edge); border-radius: 12px; padding: 18px 20px; margin-bottom: 30px; max-width: 36rem }
+.only strong { display: block; margin-bottom: 4px }
+code { font: .92em ui-monospace, Consolas, monospace }

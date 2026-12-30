@@ -1,9 +1,10 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const ROOT = new URL("../../", import.meta.url);
-export const PAGES = { "index.html": "소개", "eval.html": "평가" };
+export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교" };
 
 // The same icon, name and links above every page. A page says <!-- header --> where they go.
 export const header = {
@@ -78,6 +79,7 @@ export const settings = {
   resolveId: (id) => (id === NAME ? `\0${NAME}` : undefined),
   load(id) {
     if (id !== `\0${NAME}`) return;
+    this.addWatchFile(fileURLToPath(new URL(FILE, ROOT))); // a change shows at once while developing
     return Object.entries(readSettings(ROOT, building)).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join("\n");
   },
 };

@@ -1,0 +1,318 @@
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { devices, expect, test as base } from "@playwright/test";
+import { contrast } from "./contrast.mjs";
+
+const root = new URL("../../../", import.meta.url);
+const FILE = "config/robo_cleaner.toml";
+const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf8" });
+
+// The commits of the evaluations with different settings, oldest first. docs/fixes.md
+const names = { "0ff44ad": "v0.9", "9e3e8f7": "D-01", "815e1b9": "D-06, D-02", "75519c0": "D-03, v1.0", "2d62c28": "v1.0에 오차를 넣음", now: "지금의 설정" };
+const ids = Object.keys(names);
+const commit = (id) => (id === "now" ? "HEAD" : id);
+const text = (id) => git("show", `${commit(id)}:${FILE}`);
+
+// What Git says about two of them: the lines that only one side has, and the number of places.
+function difference(before, after) {
+  const hunks = git("diff", "-U0", commit(before), commit(after), "--", FILE).match(/^@@ .*$/gm) ?? [];
+  const only = (id, sign) => hunks.flatMap((hunk) => {
+    const [, start, count = 1] = hunk.match(new RegExp(`\\${sign}(\\d+)(?:,(\\d+))?`)).map((part) => part && (Number(part) || part));
+    return text(id).split("\n").slice(start - 1, start - 1 + Number(count)).map((line, i) => [start + i, line]);
+  });
+  return { places: hunks.length, before: only(before, "-"), after: only(after, "+") };
+}
+
+const choice = (page, name) => page.getByRole("combobox", { name });
+const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
+const said = (page) => page.getByRole("status");
+const side = (page, name) => page.getByRole("textbox", { name });
+const phone = { ...devices["iPhone 13"], defaultBrowserType: undefined };
+
+// What a person reads on one side: the number and the text of every line, and whether it is
+// marked. A long line has several rows, and only the first of them has the number.
+const read = (page, which) => page.locator(`.diff .editor.${which}`).evaluate((editor) => {
+  const at = (one) => Math.round(one.getBoundingClientRect().top);
+  const find = (what) => [...editor.querySelectorAll(what)];
+  const numbers = new Map(find(".line-numbers").map((one) => [at(one), Number(one.textContent)]));
+  const marked = new Set(find(":is(.line-insert, .line-delete)").map(at));
+  const lines = [];
+  for (const row of find(".view-line").sort((a, b) => at(a) - at(b))) {
+    const words = row.textContent.replaceAll("\u00a0", " "), number = numbers.get(at(row));
+    if (number) lines.push({ number, text: words, marked: marked.has(at(row)) });
+    else if (lines.length) lines.at(-1).text += words;
+  }
+  return lines;
+});
+const marks = async (page) => {
+  const [before, after] = await Promise.all(["original", "modified"].map((which) => read(page, which)));
+  const only = (lines) => lines.filter(({ marked }) => marked).map(({ number, text }) => [number, text]);
+  return { before: only(before), after: only(after) };
+};
+
+async function open(page, pair = "") {
+  await page.goto("about:blank");
+  await page.goto(`/settings.html${pair && `#${pair}`}`);
+  await expect(said(page)).toHaveText(/곳입니다|같습니다/);
+}
+
+const test = base.extend({
+  settings: async ({ page }, use) => {
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => { if (["error", "warning"].includes(message.type())) problems.push(message.text()); });
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await open(page);
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+test("it opens with what the fixes changed, and offers every version", async ({ settings }) => {
+  await expect(choice(settings, "앞 설정")).toHaveValue("0ff44ad");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("75519c0");
+  for (const name of ["앞 설정", "뒤 설정"]) {
+    expect(await choice(settings, name).locator("option").allTextContents()).toEqual(ids.map((id) => (id === "now" ? names[id] : `${names[id]} · ${id}`)));
+  }
+});
+
+test("the parts of a line have their colours, and all of them can be read", async ({ settings }) => {
+  const right = settings.locator(".diff .editor.modified");
+  const colour = (words) => right.locator(".view-line span span", { hasText: words }).first().evaluate((one) => getComputedStyle(one).color);
+  const seen = {
+    name: await colour(/^carry_offset_m$/), number: await colour(/^-0\.002$/), comment: await colour(/^#\sAim/),
+    line: await right.locator(".line-numbers").first().evaluate((one) => getComputedStyle(one).color),
+  };
+  expect(seen).toMatchObject({ name: "rgb(21, 92, 179)", number: "rgb(138, 59, 18)", comment: "rgb(74, 96, 114)" });
+  // Monaco paints the background of a changed line behind the text, so its colour comes from a picture.
+  const picture = await settings.locator(".diff").screenshot();
+  const paper = await settings.evaluate(async (bytes) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true });
+    canvas.drawImage(image, 0, 0);
+    const box = document.querySelector(".diff").getBoundingClientRect();
+    const at = (one) => { const { right, top, height } = one.getBoundingClientRect(); return `rgb(${[...canvas.getImageData(right - box.left - 40, top - box.top + height / 2, 1, 1).data].slice(0, 3)})`; };
+    return { plain: at(document.querySelector(".editor.modified .view-line")), marked: at(document.querySelector(".editor.modified .line-insert")) };
+  }, picture.toString("base64"));
+  for (const [where, back] of Object.entries(paper)) {
+    for (const [what, front] of Object.entries(seen)) {
+      expect(contrast(front, back), `${what} on a ${where} line`).toBeGreaterThan(4.5);
+    }
+  }
+});
+
+test("both sides mark the lines that Git finds, for every pair", async ({ settings }) => {
+  for (const before of ids) {
+    for (const after of ids) {
+      await choice(settings, "앞 설정").selectOption(before);
+      await choice(settings, "뒤 설정").selectOption(after);
+      const wanted = difference(before, after);
+      await expect(said(settings)).toHaveText(wanted.places
+        ? `달라진 곳은 ${wanted.places}곳입니다. 앞 설정에만 있는 줄은 ${wanted.before.length}개, 뒤 설정에만 있는 줄은 ${wanted.after.length}개입니다.`
+        : "두 설정이 같습니다.");
+      await expect.poll(() => marks(settings), `${before} ${after}`).toEqual({ before: wanted.before, after: wanted.after });
+      expect(new URL(settings.url()).hash).toBe(`#${before}/${after}`);
+      for (const name of ["이전 달라진 곳", "다음 달라진 곳"]) {
+        await expect(settings.getByRole("button", { name })).toBeEnabled({ enabled: wanted.places > 0 });
+      }
+    }
+  }
+});
+
+test("the two can change places, and a link opens the same pair", async ({ settings }) => {
+  await choice(settings, "뒤 설정").selectOption("now");
+  await press(settings, "서로 바꾸기");
+  await expect(choice(settings, "앞 설정")).toHaveValue("now");
+  await expect(choice(settings, "뒤 설정")).toHaveValue("0ff44ad");
+  await open(settings, new URL(settings.url()).hash.slice(1));
+  await expect(choice(settings, "앞 설정")).toHaveValue("now");
+  await settings.evaluate(() => { location.hash = "9e3e8f7/2d62c28"; });
+  await expect(choice(settings, "앞 설정")).toHaveValue("9e3e8f7");
+  await open(settings, "nothing/here");
+  await expect(choice(settings, "앞 설정")).toHaveValue("0ff44ad");
+});
+
+test("equal lines are folded, and all of them can be seen", async ({ settings }) => {
+  const folded = settings.locator(".diff .editor.modified").getByText(/같은 줄 \d+개를 접음/);
+  await expect(folded).toHaveCount(2);
+  const hidden = (await folded.allTextContents()).reduce((sum, words) => sum + Number(words.match(/\d+/)[0]), 0);
+  const lines = await read(settings, "modified"), shown = lines.map(({ number }) => number);
+  expect(hidden + lines.length).toBe(text("75519c0").split("\n").length);
+  const changed = lines.filter(({ marked }) => marked).map(({ number }) => number);
+  for (const near of [-3, -2, -1, 1, 2, 3]) expect(shown).toEqual(expect.arrayContaining(changed.map((number) => number + near)));
+  await expect(settings.locator(".diff")).not.toContainText(/hidden|lines/);
+  await settings.getByLabel("같은 부분 접기").uncheck();
+  await expect(folded).toHaveCount(0);
+  await side(settings, "뒤 설정").focus();
+  await settings.keyboard.press("ControlOrMeta+Home");
+  await expect.poll(async () => (await read(settings, "modified"))[0]).toEqual({ number: 1, text: text("75519c0").split("\n")[0], marked: false });
+});
+
+test("the buttons go from place to place", async ({ settings }) => {
+  await settings.setViewportSize({ width: 1280, height: 700 });
+  await choice(settings, "앞 설정").selectOption("0ff44ad");
+  await choice(settings, "뒤 설정").selectOption("now");
+  await settings.getByLabel("같은 부분 접기").uncheck();
+  const starts = git("diff", "-U0", "0ff44ad", "HEAD", "--", FILE).match(/^@@ .*$/gm).map((hunk) => Number(hunk.match(/\+(\d+)/)[1]));
+  expect(starts.length).toBeGreaterThan(2);
+  // The marked line that is nearest to the middle of the editor, and the place it belongs to.
+  const place = async () => {
+    const line = await settings.locator(".diff .editor.modified").evaluate((editor) => {
+      const at = (what) => [...editor.querySelectorAll(what)].map((one) => [one.getBoundingClientRect().top, Number(one.textContent)]);
+      const { top, height } = editor.getBoundingClientRect(), away = ([y]) => Math.abs(y - top - height / 2);
+      const [near] = at(".line-insert").sort((a, b) => away(a) - away(b));
+      return at(".line-numbers").filter(([y, number]) => number && y < near[0] + 1).sort(([a], [b]) => b - a)[0][1];
+    });
+    return starts.findLast((start) => start <= line);
+  };
+  const [first, second, ...rest] = starts;
+  for (const [way, start] of [["다음", first], ["다음", second], ["이전", first], ["이전", rest.at(-1)], ["다음", first]]) {
+    await press(settings, `${way} 달라진 곳`);
+    await expect.poll(place, `${way} ${start}`).toBe(start);
+  }
+});
+
+test("nobody can change a text or start a command, but everybody can search", async ({ settings }) => {
+  const before = [await read(settings, "original"), await read(settings, "modified")];
+  for (const name of ["앞 설정", "뒤 설정"]) {
+    await side(settings, name).focus();
+    await settings.keyboard.type("x = 1");
+    await settings.keyboard.press("Backspace");
+    await settings.keyboard.press("F1");
+  }
+  await settings.waitForTimeout(300);
+  expect([await read(settings, "original"), await read(settings, "modified")]).toEqual(before);
+  await expect(settings.locator(".quick-input-widget:visible")).toHaveCount(0);
+  await settings.keyboard.press("ControlOrMeta+f");
+  await settings.keyboard.type("tilt_max_deg");
+  await expect(settings.locator(".diff .editor.modified .findMatch, .diff .editor.modified .currentFindMatch").first()).toBeVisible();
+  await expect(settings.locator(".find-widget.visible")).toContainText("1의 1");
+  await expect(settings.locator(".find-widget.visible input, .find-widget.visible textarea").first()).toHaveAttribute("aria-label", "찾기");
+  await settings.keyboard.press("Escape");
+  await expect(settings.locator(".find-widget.visible")).toHaveCount(0);
+});
+
+test("the keyboard goes in and out of the editor", async ({ settings }) => {
+  await settings.getByLabel("같은 부분 접기").focus();
+  const inside = () => settings.evaluate(() => Boolean(document.activeElement.closest(".diff")));
+  const seen = [];
+  for (let i = 0; i < 12; i++) {
+    await settings.keyboard.press("Tab");
+    seen.push(await inside());
+  }
+  expect(seen[0]).toBe(true);
+  expect(seen.at(-1)).toBe(false);
+});
+
+test("a phone, a tablet and a narrow window get an explanation and load no editor", async ({ browser }) => {
+  const tablet = { ...devices["iPad Pro 11 landscape"], defaultBrowserType: undefined }; // wide enough, but without a mouse
+  for (const options of [phone, tablet, { viewport: { width: 880, height: 800 } }]) {
+    const page = await browser.newPage(options);
+    const loaded = [], problems = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("request", (request) => loaded.push(new URL(request.url()).pathname));
+    await page.goto("/settings.html");
+    await expect(page.getByText("PC에서 여는 화면입니다.")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(loaded.filter((path) => /Diff|worker|codicon/.test(path))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    if (!options.isMobile) {
+      await page.setViewportSize({ width: 1000, height: 800 });
+      await expect(said(page)).toHaveText(/곳입니다/);
+      await page.setViewportSize({ width: 880, height: 800 });
+      await expect(page.locator(".diff")).toHaveCount(0);
+    }
+    await page.getByRole("link", { name: "평가 화면" }).click();
+    await expect(page).toHaveURL(/eval\.html/);
+    expect(problems).toEqual([]);
+    await page.close();
+  }
+});
+
+test("the evaluation page leads to the pair of its settings", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const link = (where) => where.getByRole("link", { name: "앞 설정과 나란히 비교" });
+  const pairs = { "day13/fix2_layout/107": "9e3e8f7/815e1b9", "day13/v10_new_layout/200": "815e1b9/75519c0", "day14/none/200": "75519c0/2d62c28" };
+  for (const [episode, pair] of Object.entries(pairs)) {
+    await page.goto("about:blank");
+    await page.goto(`/eval.html#${episode}`);
+    await link(page).click();
+    await expect(page).toHaveURL(new RegExp(`/settings\\.html#${pair}$`));
+    await expect(said(page)).toHaveText(/곳입니다/);
+  }
+  await page.goto("/eval.html#day12/layout/107"); // the oldest has nothing before it
+  await expect(page.getByRole("heading", { name: "시드 107" })).toBeVisible();
+  await expect(page.getByText("앞 설정과 나란히 비교")).toHaveCount(0);
+  const small = await browser.newPage(phone);
+  await small.goto("/eval.html#day13/fix2_layout/107");
+  await expect(small.getByRole("heading", { name: "시드 107" })).toBeVisible();
+  await expect(link(small)).toBeHidden();
+  await small.close();
+});
+
+test("a clone without the commits of some evaluations says how many", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let keep;
+  await page.route("**/*.js", async (route) => {
+    const answer = await route.fetch();
+    const body = (await answer.text()).replace(/\{(?=[^{}]*"0ff44ad":0)[^{}]*\}/, (at) =>
+      at.replace(/"?([0-9a-f]{7})\+?"?:\d+,?/g, (pair, code) => (keep(code) ? pair : "")));
+    await route.fulfill({ response: answer, body });
+  });
+  const note = page.locator(".note", { hasText: "git fetch --unshallow" });
+  const offered = () => choice(page, "앞 설정").locator("option").evaluateAll((all) => all.map(({ value }) => value));
+  const evaluated = new Set(["day12", "day13", "day14"].flatMap((day) => {
+    const folder = new URL(`docs/demo/${day}/`, root);
+    return readdirSync(folder).filter((name) => name.endsWith(".csv")).map((name) => readFileSync(new URL(name, folder), "utf8").match(/,([0-9a-f]{7})\+?,/)[1]);
+  }));
+
+  keep = () => true;
+  await open(page);
+  expect(await offered()).toEqual(ids);
+  await expect(note).toHaveCount(0);
+
+  keep = (code) => code !== "9e3e8f7";
+  await open(page);
+  expect(await offered()).toEqual(ids.filter((id) => id !== "9e3e8f7"));
+  await expect(note).toContainText("평가 때의 커밋 1개가 없어");
+
+  keep = () => false;
+  await open(page);
+  expect(await offered()).toEqual(["now"]);
+  await expect(note).toContainText(`평가 때의 커밋 ${evaluated.size}개가 없어`);
+  await expect(said(page)).toHaveText("두 설정이 같습니다.");
+});
+
+test("an editor that cannot be loaded leaves a message", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route("**/Diff-*.js", (route) => route.abort());
+  await page.goto("/settings.html");
+  await expect(page.getByRole("alert")).toContainText("비교 화면을 불러오지 못했습니다.");
+});
+
+test("the comparison fits in the window, also with all lines", async ({ settings }) => {
+  for (const [width, height, fold] of [[900, 700, true], [1024, 768, true], [1280, 860, true], [1920, 1080, true], [1280, 860, false]]) {
+    await settings.setViewportSize({ width, height });
+    await settings.getByLabel("같은 부분 접기").setChecked(fold);
+    await expect.poll(() => settings.evaluate(() => {
+      const [box, left, right] = [".diff", ".diff .editor.original", ".diff .editor.modified"].map((one) => document.querySelector(one).getBoundingClientRect());
+      const words = [...document.querySelectorAll(".diff .view-line > span")].map((one) => [one, one.closest(".editor")].map((it) => it.getBoundingClientRect()));
+      return [
+        document.documentElement.scrollWidth - innerWidth, box.height < innerHeight,
+        left.width > 0.4 * box.width, right.width > 0.4 * box.width, Math.abs(right.right - box.right) < 3,
+        words.every(([line, editor]) => line.right <= editor.right), // no long line is cut
+        box.bottom - Math.max(...words.map(([line]) => line.bottom)) < 60, // and nothing is empty below
+      ];
+    })).toEqual([0, true, true, true, true, true, true]);
+  }
+  // At the end of the text the wheel moves the page, so nobody is caught in the editor.
+  await side(settings, "뒤 설정").focus();
+  await settings.keyboard.press("ControlOrMeta+End");
+  await settings.evaluate(() => scrollTo(0, 0));
+  const { x, y } = await settings.locator(".diff").boundingBox();
+  await settings.mouse.move(x + 900, y + 200);
+  await expect.poll(async () => {
+    await settings.mouse.wheel(0, 300);
+    return settings.evaluate(() => scrollY);
+  }).toBeGreaterThan(20);
+});

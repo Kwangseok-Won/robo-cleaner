@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { devices, expect, test as base } from "@playwright/test";
+import { contrast } from "./contrast.mjs";
 
 const root = new URL("../../../", import.meta.url);
 const git = (...words) => execFileSync("git", words, { cwd: root, encoding: "utf8" });
@@ -358,6 +359,16 @@ test("the settings can be searched but not changed", async ({ evaluation }) => {
   await expect(section).toHaveValue("");
 });
 
+test("every colour of the settings can be read", async ({ evaluation }) => {
+  const colours = await evaluation.locator(".cm-line, .cm-line span, .cm-gutterElement").evaluateAll((all) => all.map((one) => {
+    let back = one;
+    while (/, 0\)$/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    return [one.textContent, getComputedStyle(one).color, getComputedStyle(back).backgroundColor];
+  }));
+  expect(new Set(colours.map(([, , back]) => back)).size).toBeGreaterThan(1); // also a changed line
+  for (const [text, front, back] of colours) expect(contrast(front, back), text).toBeGreaterThan(4.5);
+});
+
 test("a clone without the old commits shows the present settings and says so", async ({ page }) => {
   let changed = 0;
   await page.route("**/*.js", async (route) => {
@@ -395,6 +406,8 @@ test("nothing is wider than the screen", async ({ evaluation }) => {
       const [card] = document.querySelectorAll(".card"); // wide enough for a finger
       return [document.documentElement.scrollWidth - innerWidth, svg.clientWidth <= inside, last < svg.clientWidth, card.offsetWidth >= 44];
     })).toEqual([0, true, true, true]);
+    // No name in the menu is broken into its letters.
+    expect(await evaluation.locator("nav a").evaluateAll((all) => all.filter((one) => one.offsetHeight > 40).map((one) => one.textContent))).toEqual([]);
     // The names under the widest chart are whole, and none covers another.
     await runs(evaluation).selectOption("day12/warm");
     await expect.poll(() => evaluation.locator(".history svg").evaluate((svg) => {

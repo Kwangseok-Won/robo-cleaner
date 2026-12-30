@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test as base } from "@playwright/test";
-import { readSettings } from "../plugins.js";
+import { readSettings, settings } from "../plugins.js";
 
 // A small repository with three versions of the settings. The last one is not committed.
 const test = base.extend({
@@ -36,6 +36,13 @@ test("a build has the settings of the commits and nothing that is not committed"
   expect(readSettings(root, false)).toEqual({ ...built, now: "a = 3  # my note\n" }); // while developing
 });
 
+test("the server for development watches the settings file", () => {
+  const watched = [];
+  const code = settings.load.call({ addWatchFile: (path) => watched.push(path) }, "\0virtual:settings");
+  expect(watched).toEqual([fileURLToPath(new URL("../../../config/robo_cleaner.toml", import.meta.url))]);
+  expect(code).toContain(JSON.stringify(readFileSync(watched[0], "utf8")));
+});
+
 test("a build without Git has no settings, because nobody knows what is committed", ({ repository: { folder, root } }) => {
   rmSync(join(folder, ".git"), { recursive: true });
   expect(readSettings(root, true)).toEqual({ texts: [], at: {}, now: null });
@@ -54,6 +61,9 @@ test("pages that were built without Git say so", async ({ page }) => {
   await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
   await expect(page.locator(".cm-editor")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("30회 가운데 23회");
+  await page.goto("http://pages.test/settings.html");
+  await expect(page.getByText("Git 기록을 읽지 못해 설정을 넣지 않았습니다.")).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
   rmSync(folder, { recursive: true });
 });
 

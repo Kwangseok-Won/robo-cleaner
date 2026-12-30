@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { at, now, texts } from "virtual:settings";
+import { idOf } from "../compare/versions.js";
+import { mount } from "../mount.js";
+import { NoSettings } from "../NoSettings.jsx";
 import { changedLines, Settings } from "../Settings.jsx";
 import { History } from "./History.jsx";
 import { FRAME, Plan } from "./Plan.jsx";
@@ -21,7 +23,8 @@ function settingsOf(run) {
   const index = at[run.code];
   if (index === undefined) return { text: now, changed: [], known: false };
   const before = texts[order[order.indexOf(index) - 1]];
-  return { text: texts[index], changed: before ? changedLines(before, texts[index]) : [], known: true, oldest: !before };
+  const both = before && `./settings.html#${idOf(before)}/${idOf(texts[index])}`;
+  return { text: texts[index], changed: before ? changedLines(before, texts[index]) : [], known: true, both };
 }
 
 const RUNBOOK = "https://github.com/Kwangseok-Won/robo-cleaner/blob/main/docs/runbook.md";
@@ -51,7 +54,7 @@ function Evaluation() {
   const [[run, seed], choose] = useState(fromAddress);
   const row = run.rows.find((one) => one.seed === seed);
   const runs = useMemo(() => history(run), [run]);
-  const { text, changed, known, oldest } = useMemo(() => settingsOf(run), [run]);
+  const { text, changed, known, both } = useMemo(() => settingsOf(run), [run]);
   useEffect(() => { window.history.replaceState(null, "", `#${run.file}/${seed}`); }, [run, seed]);
   useEffect(() => {
     const follow = () => choose(fromAddress());
@@ -112,17 +115,17 @@ function Evaluation() {
 
       <section>
         <h2>이 평가에 쓴 설정 파일</h2>
-        {text === null ? (
-          <p className="lead">이 화면을 만들 때 Git 기록을 읽지 못해 설정을 넣지 않았습니다. Git으로 받은 저장소에서 다시 빌드하면 나옵니다.</p>
-        ) : (
+        {text === null ? <NoSettings /> : (
           <>
             <p className="lead">
               {known
-                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{oldest ? "비교할 앞 설정이 없습니다." : `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.`}</>
+                ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{both ? `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.` : "비교할 앞 설정이 없습니다."}</>
                 : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 그때의 설정이 나옵니다.</>}
               {" "}읽기만 할 수 있습니다.
             </p>
-            <Settings text={text} changed={changed} />
+            <Settings text={text} changed={changed}>
+              {both && <a className="desktop" href={both}>앞 설정과 나란히 비교</a>}
+            </Settings>
           </>
         )}
       </section>
@@ -130,4 +133,4 @@ function Evaluation() {
   );
 }
 
-createRoot(document.querySelector("#eval")).render(<Evaluation />);
+mount("#eval", <Evaluation />);

@@ -1,7 +1,8 @@
 import { Canvas } from "@react-three/fiber";
-import { Component, Suspense, useReducer, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { Suspense, useReducer, useRef, useState } from "react";
 import licence from "../../../../models/robotstudio_so101/LICENSE?raw";
+import { Boundary } from "../Boundary.jsx";
+import { mount } from "../mount.js";
 import { Tip } from "../Tip.jsx";
 import Scene from "./Scene.jsx";
 import scene from "./scene.json";
@@ -16,12 +17,6 @@ const HINTS = {
   floor: ["바닥 격자", `흑백 격자 ${scene.floor.cells ** 2}칸이 모두 보여야 빈 곳으로 봅니다. 상자가 가린 곳은 고르지 않습니다.`],
   jaws: ["집게", "맨 위 상자만 집어 수직으로 듭니다. 아래 상자는 건드리지 않습니다."],
 };
-
-class Boundary extends Component {
-  state = {};
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
 
 function Intro() {
   const [state, act] = useReducer(reduce, undefined, start);
@@ -93,6 +88,6 @@ document.querySelector(".licence pre").textContent = licence;
 
 const sorry = (text) => <p className="wait" role="alert">{text}</p>;
 const drawable = document.createElement("canvas").getContext("webgl2");
-createRoot(document.querySelector("#scene")).render(drawable ? (
+mount("#scene", drawable ? (
   <Boundary fallback={sorry("Scene을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.")}><Intro /></Boundary>
 ) : sorry("이 브라우저에서는 3D Scene을 그릴 수 없습니다. WebGL 2를 지원하는 브라우저로 열어 주세요."));
