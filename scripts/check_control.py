@@ -79,6 +79,9 @@ class Servos:
         least, most = model.jnt_actfrcrange[joints].T
         first, last = model.actuator_ctrlrange.T
         arm = bins.pick.arm_model()
+        if model.nu != arm.nu:
+            text = f"{model.nu} actuators, and the planner knows {arm.nu}"
+            raise bins.MotionError(text)
         planned_first, planned_last = arm.actuator_ctrlrange.T
         joint_names, planned_names = turned(model), turned(arm)
         clamps = not model.opt.disableflags & mj.mjtDisableBit.mjDSBL_CLAMPCTRL
@@ -269,11 +272,14 @@ def episode(seed, place):
     goals = asked(layout)  # by the true positions. None of them means stop
     servos, step, judging = None, mj.mj_step, False
 
-    def watched_step(*args, **options):
+    def watched_step(model, data, *more, **options):
         """No step of the runner may escape the watching below."""
         if not judging:
             raise bins.MotionError("The arm moved while the judge did not watch")
-        step(*args, **options)
+        # A hand that carries the arm shows in no torque of a servo.
+        if data.xfrc_applied.any() or data.qfrc_applied.any():
+            raise bins.MotionError("A force from outside moves the arm")
+        step(model, data, *more, **options)
 
     def arrange(model):
         nonlocal servos
@@ -417,7 +423,11 @@ def check(seeds):
     periods = sorted({pick_poc.PERIOD, bin_motion.PERIOD})
     period = " and ".join(f"{seconds:g} s" for seconds in periods)
     print(f"A new target every {period}, a new torque every {model.opt.timestep:g} s")
-    servos = Servos.of(model)
+    try:
+        servos = Servos.of(model)
+    except bins.MotionError as fault:
+        print("FAIL", fault)
+        return 1
     shown = servos.table()
     print(shown, end="\n\n")
     faults, results, place = set(servos.faults()), [], fingertip()
@@ -443,7 +453,14 @@ def check(seeds):
         print(f"seed {seed}  bin {result.bin or '-'}  {text}", flush=True)
 
     placed = [result for result in results if result.bin and not result.fault]
-    if placed:
+    # The sums below give one number of steps for every stage.
+    lengths = {
+        tuple((name, s.seconds, s.steps) for name, s in result.tries[-1].items())
+        for result in placed
+    }
+    if len(lengths) > 1:
+        faults.add("the stages do not take as many steps in every episode")
+    elif placed:
         report(placed)
     away = max(result.law_error for result in results)
     print(f"The law gives the torque of every joint, to {away:.0e} N m")

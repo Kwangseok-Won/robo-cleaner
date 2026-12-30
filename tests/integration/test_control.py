@@ -102,7 +102,8 @@ def test_every_joint_has_the_pd_servo_of_the_guide(bins):
         assert list(servo.biasprm[:3]) == [0, -kp, -kv]
         assert list(servo.forcerange) == [-limit, limit] and servo.forcelimited
     assert model.na == 0  # an integral part would need a state for the past errors
-    assert not model.body_gravcomp.any() and not model.jnt_actgravcomp.any()
+    # jnt_actgravcomp only says which force would count it, if there were any.
+    assert not model.body_gravcomp.any()
 
 
 def test_a_waiting_arm_stays_below_its_target(bins):
@@ -553,6 +554,13 @@ def test_script_prints_the_law_and_the_stages_of_the_guide(tmp_path):
     assert table["unfold"] == pytest.approx(
         [seconds, end, end_max, lag, lag_max, limited, steps, bend], rel=0.01
     )
+    # So are the targets of the gripper. Those of the arm go farther in some layouts.
+    same = ("unfold", "close", "hold", "release", "settle")
+    for name, (*_, bend) in printed.items():
+        if name in same:
+            assert table[name][-1] == bend, name
+        else:
+            assert table[name][-1] >= bend > 0, name
 
 
 @needs_camera
@@ -1052,6 +1060,72 @@ def test_script_fails_for_a_step_whose_torque_it_did_not_compare(
     counts = (steps + 1, 1) if when == "before" else (steps, 0)
     fault = "physics steps: {}, compared torques: {}".format(*counts)
     assert capsys.readouterr().out.splitlines()[-1] == f"FAIL seed 1007: {fault}"
+
+
+@needs_camera
+@pytest.mark.parametrize("field", ["xfrc_applied", "qfrc_applied"])
+def test_script_fails_when_a_hand_carries_the_arm(bins, monkeypatch, capsys, field):
+    """The servos still follow their law then, and no part has a compensation."""
+    import check_control
+
+    start = bins.start
+
+    def carried(model):
+        data = start(model)
+        forearm = model.body("lower_arm")
+        weight = -model.opt.gravity[2] * model.body_mass[forearm.id]
+        if field == "xfrc_applied":
+            data.xfrc_applied[forearm.id, 2] = weight
+        else:
+            mj.mj_applyFT(
+                model,
+                data,
+                np.array([0, 0, weight]),
+                np.zeros(3),
+                data.xipos[forearm.id],
+                forearm.id,
+                data.qfrc_applied,
+            )
+        return data
+
+    monkeypatch.setattr(bins, "start", carried)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1007", "1007"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL seed 1007: A force from outside moves the arm"
+
+
+def test_script_fails_when_the_planner_knows_another_arm(bins, monkeypatch, capsys):
+    import check_control
+
+    other = mj.MjModel.from_xml_string(
+        """<mujoco><worldbody><body><joint name="one"/><geom size="1"/></body>
+           </worldbody><actuator><position joint="one"/></actuator></mujoco>"""
+    )
+    monkeypatch.setattr(bins.pick, "arm_model", lambda *_: other)
+    monkeypatch.setattr(sys, "argv", ["check_control.py", "--seeds", "1008", "1008"])
+    assert check_control.main() == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == "FAIL 6 actuators, and the planner knows 1"
+
+
+def test_script_adds_up_only_stages_of_the_same_length(bins, monkeypatch, capsys):
+    """30 steps are half of one episode and more than all of another one."""
+    import check_control as check
+
+    def episode(seed, place):
+        stage = check.Stage(0.1, 0, 0, steps=20 * seed, limited=20 * seed, end=place(0))
+        return check.Result(seed, 7, centre_mm=1, tries=[{"hold": stage}])
+
+    monkeypatch.setattr(check, "fingertip", lambda: lambda _: np.zeros(3))
+    monkeypatch.setattr(check, "episode", episode)
+    assert check.check([1, 1]) == 0
+    assert "20/20" in capsys.readouterr().out
+    assert check.check([1, 2]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert not any("/20" in line for line in lines)
+    fault = "the stages do not take as many steps in every episode"
+    assert lines[-1] == f"FAIL {fault}"
 
 
 @needs_camera
