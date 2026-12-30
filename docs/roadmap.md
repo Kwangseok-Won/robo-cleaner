@@ -191,7 +191,7 @@ MuJoCo부터 합니다. ROS 2에는 아직 [작업 노드](architecture.md#ros-2
 | --- | --- | --- | --- |
 | MuJoCo | 에피소드 하나를 처음부터 끝까지 실제보다 빨리 돌립니다. 도중에 멈추려면 터미널에서 `Ctrl+C`로 끊습니다 | 멈추기, 시작하기와 잠깐 멈추기, 목적지 번호 고르기, 팔을 조금씩 움직이기 | 지금의 화면에 명령을 받는 작은 서버를 더하기.<br />Python으로 3D 화면과 단추를 만드는 [viser](https://viser.studio/main/)를 쓰기 |
 | RViz 2 | 저장한 기록을 `ros2 bag play`로 재생해 봅니다. 터미널의 스페이스바로 멈추고 잇습니다 | 재생을 멈추고 한 장씩 넘기기.<br />RViz 2의 창을 브라우저에서 보기 | 재생기의 [서비스](https://github.com/ros2/rosbag2#controlling-playback-via-services)를 [rosbridge](https://github.com/RobotWebTools/rosbridge_suite)나 [Foxglove bridge](https://docs.foxglove.dev/docs/visualization/ros-foxglove-bridge)로 부르기.<br />창은 [noVNC](https://github.com/novnc/noVNC)로 보내기 |
-| ROS 2 작업 노드 | 아직 없습니다 | MuJoCo에서 정한 명령을 그대로 보내기 | [W08](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 노드를 연결한 뒤에 정합니다 |
+| ROS 2 작업 노드 | 아직 없습니다 | MuJoCo에서 정한 명령을 그대로 보내기 | [W08](wbs.md#무엇이-끝나면-다음-작업을-시작하나)에서 노드를 연결한 뒤에 정합니다. 노드를 두 컴퓨터로 나누면 [Zenoh](monitoring.md#zenoh를-지금-쓰지-않는-까닭)도 비교합니다 |
 
 rosbridge 4.3.0과 Foxglove bridge 3.7.0이 Lyrical의 apt 저장소에 있는 것까지 확인했습니다. 설치해 보지는 않았습니다.
 

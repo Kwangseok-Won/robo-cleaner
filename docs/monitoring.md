@@ -386,9 +386,19 @@ claude --mcp-config web/compare/mcp.json
 | [drei](https://drei.docs.pmnd.rs/getting-started/introduction) 10.7 | React Three Fiber에서 시점 조작, 글자와 그림자를 미리 만든 부품으로 쓰기 | 넣지 않았습니다. 작은 화면을 두 가지로 만들어 보니 시점 조작이 열 줄에서 한 줄로 줄고, 설치하는 패키지는 42개 늘었습니다. [소개 Scene](web_pages.md#소개-scene)에 필요한 것은 이미 다 있습니다. | 그림자, 배경과 여러 시점처럼 직접 만들기 어려운 것이 필요할 때입니다. 압축한 모델과 배경 그림은 인터넷에서 받으므로 파일을 저장소에 두게 고칩니다. |
 | [noVNC](https://github.com/novnc/noVNC) 1.7 | 프로그램의 창을 브라우저에서 보고 만지기 | 넣지 않았습니다. RViz 2의 창을 웹에서 보는 후보입니다. | RViz 2를 웹에서 볼 때입니다([2-2단계](roadmap.md#2-2단계-웹에서-제어하기)). VNC 서버와 [websockify](https://github.com/novnc/websockify)가 함께 필요합니다. 창을 통째로 조종하게 되므로 보기만 할 때는 `view_only`를 켭니다. |
 | [libvirt](https://libvirt.org/)와 [SPICE](https://www.spice-space.org/) | 가상 머신을 만들고 그 화면을 멀리서 보기 | 쓸 곳이 없습니다. 이 프로젝트는 [컨테이너](../docker/README.md)로 돌리고 가상 머신은 쓰지 않습니다. | 데스크톱이 든 가상 머신을 나눠 줄 때입니다. |
+| [Zenoh](https://github.com/eclipse-zenoh/zenoh#language-support) 1.10 | 여러 컴퓨터의 프로그램끼리 자료를 주고받기. ROS 2의 통신(DDS)을 대신할 수도 있습니다 | 넣지 않았습니다. [2-2단계](roadmap.md#2-2단계-웹에서-제어하기)의 첫 화면은 브라우저와 MuJoCo가 한 PC에 있고, 브라우저는 Zenoh에 바로 붙지 못합니다. [까닭을 아래에 적었습니다](#zenoh를-지금-쓰지-않는-까닭). | ROS 2 작업 노드를 두 컴퓨터로 나누고 그 사이가 Wi-Fi일 때입니다. [ROS 색인](https://index.ros.org/p/rmw_zenoh_cpp/)에 Lyrical용 `rmw_zenoh_cpp` 0.10이 있습니다. 같은 Wi-Fi에서 DDS와 함께 재고 고릅니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
 - CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 아래를 확인했습니다.
+
+#### Zenoh를 지금 쓰지 않는 까닭
+
+[지원하는 언어](https://github.com/eclipse-zenoh/zenoh#language-support)와 [MQTT, Kafka, DDS와 비교한 글](https://zenoh.io/blog/2023-03-21-zenoh-vs-mqtt-kafka-dds/)을 읽고, Python 패키지(`eclipse-zenoh` 1.10.2)를 Linux 컴퓨터 한 대에서 돌려 봤습니다.
+
+- **브라우저에는 중계 프로그램이 필요합니다.** Rust, C, C++, Python, Kotlin, Java와 Go는 바로 씁니다. [TypeScript판](https://github.com/eclipse-zenoh/zenoh-ts)은 `zenohd`나 `zenoh-bridge-remote-api`에 WebSocket으로 붙습니다. 그 안내에는 로그인도, 어느 사이트의 페이지가 접속했는지 가리는 방법도 없습니다. [명령을 받기 전에 정한 것](roadmap.md#2-2단계-웹에서-제어하기)을 지키려면 그 앞에 서버를 하나 더 두어야 합니다.
+- **속도는 지금의 문제가 아닙니다.** 비교한 글에서 두 컴퓨터 사이의 지연은 Zenoh 13–41µs, DDS 37µs, MQTT 45µs, Kafka 81µs입니다. 가장 느린 Kafka도 멈추기의 한도인 0.5초에 견주면 6천분의 1이 안 됩니다. 우리가 한 컴퓨터 안에서 명령을 보내고 되돌려받으니 Zenoh는 0.045ms, HTTP는 0.109ms였습니다(1,000번의 중앙값). 비교한 글은 Zenoh를 만든 곳이 2023년에 0.7의 후보판으로 쟀고, Wi-Fi와 끊긴 연결, 보안은 다루지 않습니다.
+- **연결이 살아 있다는 표시로 멈출 때를 정하면 늦습니다.** 상대 프로그램을 끄니 1ms 만에 알렸지만, 켜 둔 채 멎게 하니 기본 설정으로 8.5초가 걸렸습니다. 무엇으로 연결하든 로봇이 마지막 명령을 받은 때부터 직접 시간을 잽니다.
+- **기본 설정은 열려 있습니다.** 모든 주소에서 접속을 받고 멀티캐스트로 주변의 프로그램을 찾습니다. 한 컴퓨터에서만 쓰려면 듣는 주소를 `127.0.0.1`로 바꾸고 찾기를 끕니다. IPv6가 없는 컴퓨터에서는 기본 설정으로 시작하지 못했습니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 
