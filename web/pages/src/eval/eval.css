@@ -51,7 +51,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .key { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0; padding: 0; font-size: .84rem; color: var(--muted) }
 .key li::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--state) }
 
-.history { background: white; border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px 10px }
+.history { container-type: inline-size; background: white; border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px 10px }
 .history svg { display: block; cursor: pointer; font-size: 12px; font-variant-numeric: tabular-nums }
 .history text { fill: var(--muted) }
 .column { fill: #f3f7f9 }
@@ -64,6 +64,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .dot[data-chosen] { opacity: 1; stroke: white; stroke-width: 1.5 }
 .ring { fill: none; stroke: #162f44; stroke-width: 1.5 }
 .name { text-anchor: middle; font-weight: 700 }
+@container (max-width: 300px) { .name { font-size: 10px } }
 .told { font-size: .9rem; min-height: 3em; margin-top: 6px }
 
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px }

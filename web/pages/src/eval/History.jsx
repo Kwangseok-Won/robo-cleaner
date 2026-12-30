@@ -3,13 +3,13 @@ import { Delaunay, line, scaleBand, scaleLinear, scalePoint } from "d3";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const LIMIT = 5; // millimetres, docs/requirements.md
-const [TOP, BOTTOM, SIDE, HIGH] = [58, 46, 30, 300];
+const [TOP, BOTTOM, SIDE, HIGH] = [58, 46, 34, 300];
 
 // Episodes without a distance: stopped before gripping, or failed on the way.
 const lane = (row) => (row.off !== null ? null : row.outcome === "stop" ? "stop" : "lost");
 
 export function History({ runs, run, seed, onChoose }) {
-  const frame = useRef(null);
+  const frame = useRef(null), pressed = useRef(null);
   const [width, setWidth] = useState(0);
   const [near, setNear] = useState(null);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function History({ runs, run, seed, onChoose }) {
   }, []);
 
   const { columns, y, ticks, dots, delaunay, way } = useMemo(() => {
-    const columns = scaleBand(runs.map((one) => one.file), [SIDE, width]).paddingInner(0.12);
+    const columns = scaleBand(runs.map((one) => one.file), [SIDE, width]).padding(0.12);
     const highest = Math.max(6, ...runs.flatMap((one) => one.rows.map((row) => row.off ?? 0)));
     const y = scaleLinear([0, highest], [HIGH - BOTTOM, TOP]);
     const seeds = scalePoint(runs[0].rows.map((row) => row.seed), [0, columns.bandwidth()]).padding(1);
@@ -38,7 +38,8 @@ export function History({ runs, run, seed, onChoose }) {
     return Math.hypot(dot.x - event.clientX + left, dot.y - event.clientY + top) < 24 ? dot : null;
   };
   const chosen = dots.filter((dot) => dot.row.seed === seed);
-  const shown = near ?? chosen.find((dot) => dot.run.file === run.file);
+  // A dot of an older chart is not under the pointer any more.
+  const shown = dots.includes(near) ? near : chosen.find((dot) => dot.run.file === run.file);
   return (
     <div className="history" ref={frame}>
       {width > 0 && (
@@ -47,7 +48,9 @@ export function History({ runs, run, seed, onChoose }) {
           aria-label={`시드 ${seed}가 가운데에서 벗어난 거리. ${chosen.map((dot) => `${dot.run.name} ${dot.row.off === null ? "거리 없음" : `${dot.row.off}mm`}`).join(", ")}`}
           onPointerMove={(event) => { if (event.pointerType === "mouse") setNear(point(event)); }}
           onPointerLeave={() => setNear(null)}
-          onClick={(event) => { const dot = point(event); if (dot) onChoose(dot.run, dot.row.seed); }}
+          // A click has whole pixels only. Between two near dots that would be the other one.
+          onPointerDown={(event) => { pressed.current = point(event); }}
+          onClick={() => { if (pressed.current) onChoose(pressed.current.run, pressed.current.row.seed); }}
         >
           {runs.map((one) => (
             <rect key={one.file} className="column" data-here={one.file === run.file || undefined} x={columns(one.file)} y="0" width={columns.bandwidth()} height={HIGH - BOTTOM + 6} rx="6" />

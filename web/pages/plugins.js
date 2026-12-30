@@ -31,35 +31,53 @@ export const header = {
   },
 };
 
-// config/robo_cleaner.toml as it was at every commit in the column "code" of the evaluations.
-// A clone without the old commits only has the present file.
 const NAME = "virtual:settings", FILE = "config/robo_cleaner.toml";
+const FOLDERS = ["day12", "day13", "day14"].map((day) => `docs/demo/${day}/`);
 
+// The commits of the evaluations. All episodes of a table must have run the same code,
+// because the page shows one settings file for all of them.
+function commits(root) {
+  const codes = new Set();
+  for (const folder of FOLDERS) {
+    for (const name of readdirSync(new URL(folder, root)).filter((name) => name.endsWith(".csv"))) {
+      const [head, ...rows] = readFileSync(new URL(folder + name, root), "utf8").trim().split("\n").map((line) => line.split(","));
+      const [code, seed] = ["code", "seed"].map((column) => head.indexOf(column));
+      const other = rows.find((row) => row[code] !== rows[0][code]);
+      if (other) throw new Error(`${folder}${name}: seed ${other[seed]} ran ${other[code]}, and seed ${rows[0][seed]} ran ${rows[0][code]}`);
+      codes.add(rows[0][code]);
+    }
+  }
+  return codes;
+}
+
+// config/robo_cleaner.toml as it was at every commit of the evaluations, and as it is now.
+// A clone without the old commits only has the present file.
+export function readSettings(root, building) {
+  const show = (commit) => {
+    try {
+      return execFileSync("git", ["show", `${commit}:${FILE}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch { /* not in this clone */ }
+  };
+  const texts = [], at = {};
+  for (const code of commits(root)) {
+    const commit = code.replace("+", ""); // the sign tells that something was not committed
+    const text = /^[0-9a-f]{7,40}$/.test(commit) ? show(commit) : undefined;
+    if (text === undefined) continue;
+    if (!texts.includes(text)) texts.push(text);
+    at[code] = texts.indexOf(text);
+  }
+  // Pages for others must not have what is not committed. The server for development shows it.
+  const committed = building ? show("HEAD") : undefined;
+  return { texts, at, now: committed ?? readFileSync(new URL(FILE, root), "utf8") };
+}
+
+let building = false;
 export const settings = {
   name: "settings",
+  configResolved({ command }) { building = command === "build"; },
   resolveId: (id) => (id === NAME ? `\0${NAME}` : undefined),
   load(id) {
     if (id !== `\0${NAME}`) return;
-    const codes = new Set();
-    for (const day of ["day12", "day13", "day14"]) {
-      const folder = new URL(`docs/demo/${day}/`, ROOT);
-      for (const name of readdirSync(folder)) {
-        if (!name.endsWith(".csv")) continue;
-        const [head, first] = readFileSync(new URL(name, folder), "utf8").split("\n").map((line) => line.split(","));
-        codes.add(first[head.indexOf("code")]);
-      }
-    }
-    const texts = [], at = {};
-    for (const code of codes) {
-      const commit = code.replace("+", ""); // the sign tells that something was not committed
-      if (!/^[0-9a-f]{7,40}$/.test(commit)) continue;
-      try {
-        const text = execFileSync("git", ["show", `${commit}:${FILE}`], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-        if (!texts.includes(text)) texts.push(text);
-        at[code] = texts.indexOf(text);
-      } catch { /* not in this clone */ }
-    }
-    const now = readFileSync(new URL(FILE, ROOT), "utf8");
-    return `export const texts = ${JSON.stringify(texts)}, at = ${JSON.stringify(at)}, now = ${JSON.stringify(now)};`;
+    return Object.entries(readSettings(ROOT, building)).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join("\n");
   },
 };

@@ -89,5 +89,5 @@ export const all = groups.flatMap((group) => group.runs);
 // What the same seeds gave each time the code changed, and the chosen run if it is another one.
 export function history(run) {
   const { runs } = groups.slice(0, 2).find((group) => group.runs[0].first === run.first);
-  return runs.includes(run) ? runs : [...runs, { ...run, short: "고른 평가" }];
+  return runs.includes(run) ? runs : [...runs, { ...run, short: "선택" }];
 }

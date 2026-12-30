@@ -215,6 +215,34 @@ test("a dot tells its episode, and a press chooses it everywhere", async ({ eval
   await expect(runs(evaluation)).toHaveValue(main[2]);
 });
 
+test("a press chooses the dot that the chart told", async ({ evaluation }) => {
+  await evaluation.setViewportSize({ width: 390, height: 800 });
+  const told = evaluation.locator(".told"), picture = evaluation.locator(".history svg");
+  for (const [start, number] of [["day12/warm/103", 3], ["day12/warm/103", 4], ["day12/warm/103", 97], ["day12/warm/103", 200], ["day14/none/212", 14], ["day13/fix1_layout/107", 66]]) {
+    await evaluation.mouse.move(5, 5);
+    await evaluation.evaluate((hash) => { location.hash = hash; }, start);
+    await expect(told).toContainText(`시드 ${start.split("/").at(-1)}`);
+    await picture.scrollIntoViewIfNeeded();
+    const { x, y } = (await chart(evaluation)).columns.flatMap(({ dots }) => dots)[number];
+    const box = await picture.boundingBox();
+    await evaluation.mouse.move(box.x + x, box.y + y);
+    const words = await told.textContent();
+    await evaluation.mouse.down();
+    await evaluation.mouse.up();
+    // The columns may be other ones now. The text and the ring are about the chosen dot.
+    await expect(told).toHaveText(words);
+    await expect(one(evaluation).getByRole("heading")).toHaveText(words.match(/.* · (시드 \d+) · /)[1]);
+    expect(await picture.evaluate((svg) => {
+      const [here, ring] = [svg.querySelector(".column[data-here]"), svg.querySelector(".ring")].map((one) => one.getBoundingClientRect());
+      const chosen = [...svg.querySelectorAll(".dot[data-chosen]")].map((dot) => dot.getBoundingClientRect()).find(({ x }) => x > here.left && x < here.right);
+      return Math.hypot(ring.x + ring.width / 2 - chosen.x - chosen.width / 2, ring.y + ring.height / 2 - chosen.y - chosen.height / 2);
+    })).toBeLessThan(0.5);
+  }
+  // Another evaluation from the list, while the mouse stays on the chart.
+  await runs(evaluation).selectOption("day13/v09_new_layout");
+  await expect(told).toHaveText(/^고치기 전\(v0\.9\) · 시드 2\d\d · /);
+});
+
 test("the keyboard goes through the layouts, and a link opens the same episode", async ({ evaluation }) => {
   await expect(seed(evaluation, 104)).toBeChecked(); // the first one that has something to tell
   await seed(evaluation, 104).focus();
@@ -319,7 +347,7 @@ test("a clone without the old commits shows the present settings and says so", a
   await open(page);
   expect(changed).toBe(1);
   await expect(page.getByText("git fetch --unshallow")).toBeVisible();
-  expect((await lines(page)).map(({ text }) => text).join("\n")).toBe(await readFile(new URL("config/robo_cleaner.toml", root), "utf8"));
+  expect((await lines(page)).map(({ text }) => text).join("\n")).toBe(git("show", "HEAD:config/robo_cleaner.toml"));
 });
 
 test("a finger can use everything, and no keyboard opens over the settings", async ({ browser }) => {
@@ -346,6 +374,17 @@ test("nothing is wider than the screen", async ({ evaluation }) => {
       const [card] = document.querySelectorAll(".card"); // wide enough for a finger
       return [document.documentElement.scrollWidth - innerWidth, svg.clientWidth <= inside, last < svg.clientWidth, card.offsetWidth >= 44];
     })).toEqual([0, true, true, true]);
+    // The names under the widest chart are whole, and none covers another.
+    await runs(evaluation).selectOption("day12/warm");
+    await expect.poll(() => evaluation.locator(".history svg").evaluate((svg) => {
+      const frame = svg.getBoundingClientRect(), words = [...svg.querySelectorAll(".name, .tick text, .lane")].map((one) => [one.textContent, one.getBoundingClientRect()]);
+      const cut = words.filter(([, { left, right }]) => left < frame.left || right > frame.right).map(([text]) => text);
+      const covered = words.flatMap(([text, a], i) => words.slice(i + 1)
+        .filter(([, b]) => Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 2)
+        .map(([other]) => `${text}×${other}`));
+      return [svg.querySelectorAll(".name").length, cut, covered];
+    })).toEqual([7, [], []]);
+    await runs(evaluation).selectOption("day12/layout");
   }
 });
 

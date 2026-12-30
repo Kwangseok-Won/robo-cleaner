@@ -115,7 +115,7 @@ function Evaluation() {
         <p className="lead">
           {known
             ? <><code>config/robo_cleaner.toml</code> · 커밋 <code>{run.code}</code>. {run.code.endsWith("+") && "+는 커밋하지 않은 변경도 있던 실행이라는 뜻입니다. 여기에는 커밋에 든 설정이 나옵니다. "}{oldest ? "비교할 앞 설정이 없습니다." : `앞 설정과 달라진 줄 ${changed.length}개를 칠했습니다.`}</>
-            : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code> 뒤에 다시 열면 그때의 설정이 나옵니다.</>}
+            : <>이 복제본에는 커밋 <code>{run.code}</code>가 없어 <b>지금의 설정</b>을 보여 줍니다. <code>git fetch --unshallow</code>를 실행하고 개발 서버를 다시 켜거나 화면을 다시 빌드하면 그때의 설정이 나옵니다.</>}
           {" "}읽기만 할 수 있습니다.
         </p>
         <Settings text={text} changed={changed} />
