@@ -118,15 +118,17 @@ def exclusive():
         yield
 
 
-def git(*args, timeout=30):
-    return subprocess.check_output(
+def git(*args, timeout=30, stdout=subprocess.PIPE):
+    return subprocess.run(
         [GIT, "--no-optional-locks", "--literal-pathspecs", *args],
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         stdin=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        stdout=stdout,
+        check=True,
         timeout=timeout,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"},
-    )
+    ).stdout
 
 
 def rev(name):
@@ -516,6 +518,9 @@ def merge_markdown(old, local, remote):
             return remote
         check(
             left[0].startswith(b"# ")
+            # A section, list, fence or setext heading can change the meaning
+            # of text appended after it. Only combine plain independent lines.
+            and all(line.decode("utf-8")[:1].isalnum() for line in left[1:] + right[1:])
             and remote.endswith(b"\n")
             and not set(left[1:]).intersection(right[1:]),
             "Ambiguous added paragraphs.",
@@ -672,19 +677,24 @@ def move(src, dst):
         src.unlink()
 
 
+def matches(path, digest):
+    if not ordinary(path):
+        return False
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").digest() == digest
+
+
 def capture(path, expected, archive):
     """Check the moved file again, in case an editor saved it just before rename."""
     check(
-        ordinary(path)
-        and path.stat().st_size == len(expected)
-        and path.read_bytes() == expected,
+        matches(path, expected),
         f"File changed during sync: {path}.",
     )
     check(not os.path.lexists(archive), "Backup file exists.")
     path.rename(archive)
     try:
         check(
-            ordinary(archive) and archive.read_bytes() == expected,
+            matches(archive, expected),
             f"Concurrent edit captured in backup: {path}.",
         )
     except BaseException:
@@ -694,7 +704,7 @@ def capture(path, expected, archive):
 
 
 def swap(path, expected, proposed, archive):
-    capture(path, expected, archive)
+    capture(path, hashlib.sha256(expected).digest(), archive)
     try:
         move(proposed, path)
     finally:
@@ -777,18 +787,81 @@ def fast_forward(new):
     )
 
 
-def checkout_bytes(commit, name):
-    """Use Git's worktree representation, including the effective EOL conversion."""
+def checkout_digest(commit, name, base=None):
+    """Hash Git's checkout representation on disk, with its EOL conversion."""
     entry = git("ls-tree", "-z", commit, "--", name)
     attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
-    key = f"{commit}:{name}"
     check(
         entry.startswith(b"100644 blob ")
-        and attrs.split(b"\0")[2::3] == [b"unspecified"] * 2
-        and int(git("cat-file", "-s", key)) <= LIMIT,
+        and attrs.split(b"\0")[2::3] == [b"unspecified"] * 2,
         f"Check interrupted checkout of {name}.",
     )
-    return git("cat-file", "--filters", f"--path={name}", key)
+    # Non-overlapping assets are not text merge inputs. Keep memory bounded
+    # even for binary files above the text limit.
+    with tempfile.TemporaryFile(dir=".git") as stream:
+        git(
+            "cat-file", "--filters", f"--path={name}", f"{commit}:{name}", stdout=stream
+        )
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, "sha256").digest()
+        if base is not None:
+            if not os.path.lexists(base):
+                stream.seek(0)
+                with base.open("xb") as saved:
+                    shutil.copyfileobj(stream, saved)
+                    saved.flush()
+                    os.fsync(saved.fileno())
+            check(matches(base, digest), f"Check saved base of {name}.")
+        return digest
+
+
+def undo_path(old, new, name, slot, added, deleted):
+    """Resume a single rollback, including a stop between its two moves."""
+    path = safe_path(name)
+    record, archive, base = slot / "path", slot / "incoming", slot / "base"
+    if os.path.lexists(slot):
+        check(
+            folder(slot) and ordinary(record) and record.read_bytes() == name.encode(),
+            "Check checkout backup path.",
+        )
+    captured = os.path.lexists(archive)
+    if deleted or captured:
+        check(not os.path.lexists(path), f"New edit in {name}.")
+    else:
+        check(ordinary(path), f"Partial checkout or new edit in {name}.")
+        check_replaceable(path, name)
+    if not deleted:
+        expected = checkout_digest(new, name)
+        check(
+            matches(archive if captured else path, expected),
+            f"Partial checkout or new edit in {name}.",
+        )
+    if not slot.exists():
+        slot.mkdir()
+        new_file(record, name.encode())
+    if not added:
+        previous = checkout_digest(old, name, base)
+    ready()
+    check(rev("HEAD") == old, "Checkout changed during recovery.")
+    safe_path(name)
+    if not deleted and not captured:
+        try:
+            capture(path, expected, archive)
+        except BaseException:
+            # A lock may appear after the initial check. Only remove our
+            # verified scratch copy when the worktree file was never moved.
+            if not added and not os.path.lexists(archive) and matches(base, previous):
+                base.unlink()
+            raise
+    if not added:
+        # Git removes empty directories after deleting their final file.
+        for parent in reversed(path.parents):
+            if not os.path.lexists(parent):
+                parent.mkdir()
+            safe_path(name)
+        check(not os.path.lexists(path), f"New edit in {name}.")
+        check(matches(base, previous), "Checkout backup changed.")
+        move(base, path)
 
 
 def undo_checkout(old, new, root, edited):
@@ -829,40 +902,14 @@ def undo_checkout(old, new, root, edited):
             new_file(done, name.encode())
             continue
         check(not attributes_changed, "Attributes changed during checkout.")
-        # Keep the captured path in the backup even after success. A partial
-        # write can be indistinguishable from a later save by the user.
-        expected = None if name in deleted else checkout_bytes(new, name)
-        # A repeated pause must not keep creating backup directories.
-        if expected is None:
-            check(not os.path.lexists(path), f"New edit in {name}.")
-        else:
-            check(
-                ordinary(path)
-                and path.stat().st_size == len(expected)
-                and path.read_bytes() == expected,
-                f"Partial checkout or new edit in {name}.",
-            )
-        previous = None if name in added else checkout_bytes(old, name)
-        ready()
-        check(rev("HEAD") == old, "Checkout changed during recovery.")
-        slot = root / uuid.uuid4().hex
-        slot.mkdir()
-        new_file(slot / "path", name.encode())
-        if previous is not None:
-            new_file(slot / "base", previous)
-        if expected is None:
-            # Git removes empty directories after deleting their final file.
-            # Recheck each parent before descending through a newly created one.
-            for parent in reversed(path.parents):
-                if not os.path.lexists(parent):
-                    parent.mkdir()
-                safe_path(name)
-            check(not os.path.lexists(path), f"New edit in {name}.")
-            move(slot / "base", path)
-        elif previous is None:
-            capture(path, expected, slot / "incoming")
-        else:
-            swap(path, expected, slot / "base", slot / "incoming")
+        undo_path(
+            old,
+            new,
+            name,
+            root / ("undo-" + token[:16]),
+            name in added,
+            name in deleted,
+        )
         new_file(done, name.encode())
 
 
@@ -870,7 +917,10 @@ def resume_index(old, new, started):
     """Complete a stopped fast-forward only if its entire index is already in place."""
     if not git("diff", "--cached", "--name-only", "-z", "--"):
         return
-    check(started and rev("HEAD") == old and rev(REMOTE) == new, "Staged changes.")
+    check(started and rev("HEAD") == old, "Staged changes.")
+    # Another fetch can advance the tracking ref during the interruption.
+    # Only finish the recorded revision, and only on the same history.
+    git("merge-base", "--is-ancestor", new, rev(REMOTE))
     changed = names(*CHANGED, old, new, "--")
     deleted = names(*CHANGED, "--diff-filter=D", old, new, "--")
     check(
@@ -880,7 +930,8 @@ def resume_index(old, new, started):
         "Index or worktree differs from the interrupted update.",
     )
     ready(allow_staged=True)
-    check(rev("HEAD") == old and rev(REMOTE) == new, "Checkout changed.")
+    check(rev("HEAD") == old, "Checkout changed.")
+    git("merge-base", "--is-ancestor", new, rev(REMOTE))
     fast_forward(new)
     check(rev("HEAD") == new, "Check the interrupted fast-forward.")
 
