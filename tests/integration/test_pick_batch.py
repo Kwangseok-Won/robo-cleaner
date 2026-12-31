@@ -1,0 +1,361 @@
+"""The bench for many episodes at once has to say the same as the one that counts."""
+
+import os
+import sys
+
+import numpy as np
+import pytest
+
+from robo_cleaner.config import ROOT, load_config
+
+CONFIG = load_config()
+STACK = CONFIG["stack_boxes"]
+SOFT = ("soft", 0.982, "play", 0.25, "late", 20.0, "zero", 0.3, "uneven", 0.2)
+MANY = (("together", 1.0), SOFT, ("height", 0.002), ())
+render = pytest.mark.skipif(
+    sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
+    reason="Requires a MuJoCo rendering backend",
+)
+
+
+@pytest.fixture(scope="module")
+def batch():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ROOT / "scripts"))
+        import eval30  # noqa: F401
+        import pick_batch
+    return pick_batch
+
+
+def some(batch, count, *errors, room=None, first=1000):
+    """Episodes that follow each other, with these errors in turn."""
+    jobs, seed = [], first
+    while len(jobs) < count:
+        job = batch.planned(seed, room)
+        if job is not None:
+            jobs.append(job._replace(error=errors[len(jobs) % len(errors)]))
+        seed += 1
+    return jobs
+
+
+# v1.0 and the rival, on arms with which they fail in several stages, and on good ones.
+FRESH = [
+    ((), "", (1003, 1005)),
+    (("steady",), "together 1", (1003, 1008, 1023)),
+    ((), "soft 0.982", (1004,)),
+    ((), "zero 0.5", (1001, 1002, 1004)),
+    ((), "base 0.004 mass 1", (1006, 1007)),
+]
+
+
+@render
+@pytest.mark.parametrize(("control", "words", "seeds"), FRESH)
+def test_it_agrees_with_the_bench(batch, tmp_path, monkeypatch, control, words, seeds):
+    """The real pipeline drives, photographs and judges. Then the same all at once."""
+    monkeypatch.chdir(tmp_path)
+    table = sys.modules["eval30"]
+    error = batch.bin_errors.read(words.split())
+    rows = {seed: table.evaluate(seed, "layout", error, control) for seed in seeds}
+    room = CONFIG["steady_arm"]["room_m"] if control else None
+    found = {seed: batch.photographed(seed, error, room) for seed in seeds}
+    for seed, job in found.items():
+        assert (job is None) == (rows[seed]["outcome"] == "stop")
+    jobs = [job for job in found.values() if job is not None]
+    episodes = batch.for_jobs(jobs)
+    batch.simulate(episodes, jobs, batch.SteadyArms(episodes) if control else None)
+    for i, job in enumerate(jobs):
+        row = rows[job.seed]
+        assert (row["outcome"] == "success") == episodes.active[i], (row, i)
+        assert row["stage"] == episodes.where[i]
+        assert row["reason"].startswith(episodes.reason[i])
+        if episodes.active[i]:
+            centre = 5 * episodes.worst[i, batch.MIDDLE]
+            assert row["center_error_mm"] == pytest.approx(centre, abs=0.4)
+
+
+@render
+def test_it_starts_and_pushes_like_the_bench(batch, monkeypatch):
+    """An arm that has settled with all its errors, and the force in every step."""
+    error, bench, here = ("together", 1.0), [], []
+    job = batch.photographed(1005, error, CONFIG["steady_arm"]["room_m"])
+    episodes = batch.for_jobs([job])
+    joints = [episodes.scene.joint(k).name for k in range(episodes.scene.njnt)]
+    fixture = batch.run._fixture(1005, "layout", error)
+    shove = fixture.pop("push")
+
+    def push(moves):
+        act = shove(moves)
+
+        def record(model, data):
+            act(model, data)
+            force = data.body("gripper").xfrc_applied[:3]
+            places = [data.joint(name).qpos for name in joints]
+            bench.append(np.concatenate([force, *places]))
+
+        return record
+
+    options = batch.run.controller(["steady"])
+    batch.bins.run(tower=True, push=push, **fixture, **options)
+    step = episodes.engine.step
+
+    def watched(who, times=1):
+        force = episodes.data["xfrc_applied"][0, episodes.gripper, :3]
+        here.append(np.concatenate([force, episodes.data["qpos"][0]]))
+        step(who, times)
+
+    rival = batch.SteadyArms(episodes)
+    episodes.begin([job])
+    monkeypatch.setattr(episodes.engine, "step", watched)
+    rival.begin()
+    while not episodes.over:
+        episodes.advance(rival())
+    assert episodes.active[0] and episodes.missing[0] == 0  # it was lifted
+    # The bench sets the force after a step for the next one, the batch before a step.
+    bench, here = np.array(bench)[:-1], np.array(here)[1:]
+    np.testing.assert_array_equal(here[:, :3], bench[:, :3])
+    assert np.any(bench[:, :3], axis=1).sum() == 20
+    # The box in a full bin is missing here. That alone changes the last digits.
+    assert np.abs(here - bench)[:380].max() < 1e-8  # until the arm is unfolded
+    assert np.abs(here - bench).max() < 0.01
+
+
+def test_every_value_that_an_episode_changes_reaches_its_simulation(batch):
+    """All errors at once. A field that is forgotten would leave a healthier arm."""
+    sizes = {name: 0.3 for name in batch.bin_errors.ERRORS if name != "together"}
+    sizes |= {"base": 0.003, "height": -0.001, "late": 20}
+    error = tuple(part for pair in sizes.items() for part in pair)
+    (job,) = some(batch, 1, error)
+    episodes = batch.Episodes(1, play=True, late=40)
+    scene = episodes.scene
+    names = [
+        name for name in dir(scene) if isinstance(getattr(scene, name), np.ndarray)
+    ]
+    before = {name: getattr(scene, name).copy() for name in names}
+    episodes.begin([job])
+    changed = {n for n in names if (getattr(scene, n) != before[n]).any()}
+    # dof_M0 only serves to compile a model.
+    assert changed <= {*batch.OWN, *batch.OTHERS, "dof_M0"}
+    assert changed >= set(batch.OWN) - {"body_quat"}
+    for name in batch.OWN:
+        np.testing.assert_array_equal(episodes.model[name][0], getattr(scene, name))
+
+
+def test_an_episode_does_not_depend_on_its_neighbours(batch):
+    """Alone, in company and in another order, to the last bit."""
+    jobs = some(batch, 4, *MANY, room=0.004)
+    ends = []
+    for order in ([0, 1, 2, 3], [3, 1, 0, 2]):
+        episodes = batch.Episodes(4, play=True, late=20)
+        batch.simulate(episodes, [jobs[i] for i in order], batch.SteadyArms(episodes))
+        back = np.argsort(order)
+        ends.append([episodes.data["qpos"][back], episodes.worst[back]])
+        assert episodes.active[back].tolist() == [True] * 4
+    for one, other in zip(*ends, strict=True):
+        np.testing.assert_array_equal(one, other)
+
+
+def test_the_batched_rival_is_the_one_that_drives_the_arm(batch):
+    """The same readings, one episode at a time and all together."""
+    steady = sys.modules["steady_arm"]
+    jobs = some(batch, 4, *MANY, room=0.004)
+    episodes = batch.for_jobs(jobs)
+    together = batch.SteadyArms(episodes)
+    alone = [steady.SteadyArm() for _ in jobs]
+    apart, largest = [], []
+
+    def both():
+        angles = episodes.encoder()[:, :5]
+        lacking = episodes.sent[:, :5] - angles
+        plans = zip(angles, lacking, *episodes.plan(), strict=True)
+        expected = [
+            arm.correct(episodes.stage, *plan)
+            for arm, plan in zip(alone, plans, strict=True)
+        ]
+        extra = together()
+        apart.append(np.abs(extra - expected).max())
+        largest.append(np.abs(extra).max())
+        return extra
+
+    both.begin = together.begin
+    batch.simulate(episodes, jobs, both)
+    assert len(apart) == 415 and max(apart) < 1e-12 and max(largest) > 0.1
+    assert together.soft.tolist() == [arm.soft for arm in alone] == [1, 1, 0, 0]
+
+
+def test_a_moment_from_the_shelf_goes_on_as_if_nothing_had_happened(batch):
+    """To the last bit, in another place, and with a push of its own."""
+    jobs = some(batch, 2, SOFT, ("together", 1.0), room=0.004)
+    episodes = batch.for_jobs(jobs)
+    rival = batch.SteadyArms(episodes)
+    shelf = batch.Shelf(episodes, rival)
+
+    def go_on(until=None):
+        while not episodes.over and episodes.cycle != until:
+            episodes.advance(rival())
+        return episodes.data["qpos"].copy()
+
+    episodes.begin(jobs)
+    rival.begin()
+    go_on(until=126)  # one cycle after the rival has measured the arm
+    shelf.put()
+    assert shelf.close() == 2
+    first = go_on()
+    shelf.take([1, 0])
+    assert (episodes.cycle, episodes.steps, episodes.last) == (126, 504, "approach")
+    np.testing.assert_array_equal(go_on(), first[::-1])
+    shelf.take([0, 0])
+    push = batch.bin_errors.Push(np.array([300.0, 0, 0]), 4.7)
+    episodes.shove(1, push)
+    last = go_on()
+    np.testing.assert_array_equal(last[0], first[0])
+    assert episodes.active.tolist() == [True, False] and episodes.where[1] == "lift"
+
+
+# A stage, what is moved or turned, by how much of its limit, and what the judge says.
+EDGES = [
+    ("close", "aside", "Not a vertical lift", batch_limit := STACK["center_max_m"]),
+    ("approach", "turn", "Upper box turned", np.deg2rad(STACK["alignment_max_deg"])),
+    ("carry", "tilt", "Upper box turned", np.deg2rad(STACK["alignment_max_deg"])),
+    ("carry", "below", "Disturbed lower box", STACK["support_shift_max_m"]),
+    ("lift", "lean", "Disturbed lower box", np.deg2rad(STACK["alignment_max_deg"])),
+    ("settle", "centre", "Off centre", batch_limit),
+]
+
+
+@pytest.mark.parametrize(("stage", "what", "reason", "limit"), EDGES)
+def test_the_limits_are_those_of_the_bench(batch, stage, what, reason, limit):
+    """Just inside and just outside of every limit."""
+    jobs = some(batch, 2, ())
+    episodes = batch.for_jobs(jobs)
+    episodes.begin(jobs)
+    qpos = episodes.data["qpos"]
+    boxes = {"aside": episodes.box, "turn": episodes.box, "tilt": episodes.box}
+    boxes |= {"below": episodes.low, "lean": episodes.low, "centre": episodes.box}
+    first = boxes[what].start
+    if what == "centre":
+        qpos[:, first : first + 2] = episodes.middle
+    if stage == "carry":
+        qpos[:, episodes.box.start + 2] += 0.05
+    for i, share in enumerate((0.99, 1.01)):
+        if what in ("aside", "below", "centre"):
+            qpos[i, first] += share * limit
+            continue
+        axis = [0, 0, 1] if what == "turn" else [0.6, 0.8, 0]
+        turn, now = np.empty(4), qpos[i, first + 3 : first + 7].copy()
+        batch.mj.mju_axisAngle2Quat(turn, np.array(axis, float), share * limit)
+        batch.mj.mju_mulQuat(qpos[i, first + 3 : first + 7], turn, now)
+    episodes._look(stage)
+    assert episodes.reason.tolist() == ["", reason] and episodes.where[1] == stage
+    place = {"aside": 1, "below": 2, "lean": 2, "centre": 3}.get(what, 0)
+    np.testing.assert_allclose(episodes.worst[:, place], [0.99, 1.01], atol=1e-3)
+
+
+def test_contacts_count_only_where_the_bench_allows_them(batch):
+    """The numbers of the sensors are set by hand, the rules are those of the judge."""
+    jobs = some(batch, 1, ())
+    episodes = batch.for_jobs(jobs)
+    values = np.zeros_like(episodes.data["sensordata"])
+    episodes.data["sensordata"] = values
+
+    def says(stage, **contacts):
+        episodes.begin(jobs)
+        values[:] = 0
+        for name, (count, force) in contacts.items():
+            start = episodes.sensor[name]
+            values[0, start : start + 2] = count, force
+        episodes._feel(stage)
+        return episodes.reason[0]
+
+    episodes.begin(jobs)
+    chosen = batch.FLOORS[episodes.target[0]]
+    other = next(name for name in batch.FLOORS if name != chosen)
+    both = {"arm": (2, 1), "fixed_jaw": (1, 1), "moving_jaw": (1, 1)}
+    assert says("approach", box=(4, 1), support=(4, 1)) == ""
+    assert says("carry", box=(4, 1), support=(4, 1)) == "Unexpected contact"
+    assert says("approach", arm=(1, 1)) == "Unexpected contact"
+    assert says("lift", box=(2, 1), **both) == ""
+    assert says("carry", box=(3, 1), **both) == "Unexpected contact"
+    loose = both | {"moving_jaw": (1, 0)}  # near, but without any force
+    assert says("lower", box=(2, 1), **loose) == "Lost grip"
+    assert says("release", box=(4, 1), **{chosen: (4, 1)}) == ""
+    assert says("release", box=(4, 1), **{other: (4, 1)}) == "Unexpected contact"
+    assert says("settle", box=(4, 1), **{chosen: (4, 1)}) == ""
+    assert says("settle").startswith("Invalid support")
+    held = {chosen: (4, 1), "box": (5, 1), "arm": (1, 1), "fixed_jaw": (1, 1)}
+    assert says("settle", **held).startswith("Invalid support")
+
+
+def test_an_empty_hand_and_a_low_lift_end_an_episode(batch):
+    (job,) = some(batch, 1, ())
+    aside = {"approach", "descend", "close", "hold", "lift", "carry"}
+    moves = [
+        (
+            stage,
+            seconds,
+            goal + (np.array([0.5, 0, 0, 0, 0, 0]) if stage in aside else 0),
+        )
+        for stage, seconds, goal in job.moves
+    ]
+    low = [
+        (stage, seconds, job.moves[5][2] if stage == "lift" else goal)
+        for stage, seconds, goal in job.moves
+    ]
+    jobs = [job._replace(moves=plan) for plan in (moves, low)]
+    episodes = batch.for_jobs(jobs)
+    batch.simulate(episodes, jobs)
+    ends = [*zip(episodes.where, episodes.reason, strict=True)]
+    assert ends == [("hold", "empty_grasp"), ("lift", "Incomplete lift")]
+    # The box rises by nothing instead of 26 mm, and 20 mm would have been enough.
+    assert episodes.worst[1, batch.LIFT] == pytest.approx(26 / 6, abs=0.3)
+    np.testing.assert_allclose(episodes.missing, 1, atol=0.05)
+    assert episodes.over and episodes.ended[1] == pytest.approx(5.2)
+
+
+def test_plans_with_other_stages_do_not_go_together(batch):
+    jobs = some(batch, 2, ())
+    jobs[1] = jobs[1]._replace(moves=jobs[1].moves[:-1])
+    with pytest.raises(ValueError, match="other stages or times"):
+        batch.for_jobs(jobs).begin(jobs)
+    with pytest.raises(ValueError, match="Expected 2 episodes, got 1"):
+        batch.for_jobs(jobs).begin(jobs[:1])
+
+
+def follow(apart, same):
+    assert same.all() and [*apart][-1] == "lift"
+    free = [apart[stage][2] for stage in ("prepare", "approach", "descend")]
+    assert max(free) < 0.01  # millimetres at the fingertip, before it touches a box
+    assert max(max(gaps) for gaps in apart.values()) < 0.6
+
+
+def test_two_engines_are_compared_step_by_step(batch, capsys):
+    """MuJoCo C with itself: only the last digits differ, and only a little."""
+    jobs = some(batch, 3, ("soft", 0.9, "height", 0.002, "late", 20.0), ())
+    apart, same = batch.compare(jobs, "lift", "rounded")
+    follow(apart, same)
+    assert apart["lift"][2] > 0  # but not the same simulation twice
+    assert "3 worlds, rounded against MuJoCo C" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("worlds", [1, 3])
+def test_mujoco_warp_follows_mujoco_c(batch, capsys, worlds):
+    """Only where the package is installed. On the processor, not on a graphics card.
+
+    Without play in the gears: whether a joint rests on one side of its play or on the
+    other can depend on the last digit, also in MuJoCo C alone.
+    """
+    pytest.importorskip("mujoco_warp")
+    low = ("soft", 0.9, "height", 0.002, "late", 20.0)
+    jobs = some(batch, worlds, low, ("soft", 0.9, "mass", 0.2, "late", 20.0), ())
+    follow(*batch.compare(jobs, "lift"))
+    assert f"{worlds} worlds" in capsys.readouterr().out
+
+
+def test_without_mujoco_warp_the_command_says_how_to_get_it(batch, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "mujoco_warp", None)
+    monkeypatch.setattr(batch, "photographed", lambda *_: some(batch, 1, ())[0])
+    words = ["pick_batch.py", "--seeds", "1000", "1000", "--engine", "warp"]
+    monkeypatch.setattr(sys, "argv", words)
+    with pytest.raises(SystemExit) as stop:
+        batch.main()
+    assert stop.value.code == 2
+    assert "--with mujoco-warp==4.1.0" in capsys.readouterr().err

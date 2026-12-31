@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | [robotstudio_so101/](robotstudio_so101/README.md) | SO-101 | [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/79a68d43c43bf2a2b281495be4c0fe7759506db2/robotstudio_so101)의 커밋 `79a68d4`에 있는 파일 26개 가운데 배포 패키지에 든 24개를 고치지 않고 뒀습니다. 그림 `so101.png`와 쓰지 않는 메시 하나는 없습니다.<br />[Apache License 2.0](robotstudio_so101/LICENSE)입니다 |
 
+- [correction/](correction/README.md)에는 로봇이 아니라 시뮬레이션에서 배운 보정의 가중치가 있습니다.
 - 로봇만 보려면 아래 명령을 실행합니다.
 
   ```bash
