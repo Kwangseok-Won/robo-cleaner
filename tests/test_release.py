@@ -56,7 +56,7 @@ def wrong(note, register, version):
         "version": cell(note, "버전") in called,
         "commit": re.fullmatch(r"`[0-9a-f]{7,40}`", cell(note, "평가한 커밋")),
         "tag": cell(note, "저장소 태그") == f"`{tag}`",
-        "when": when == "바로" if "-" in tag else when and "바로" not in when,
+        "when": when == "바로" if "-" in tag else re.search("승인(?! 없이)", when),
     }
     return [place for place, good in fits.items() if not good]
 
@@ -112,7 +112,7 @@ def pages(name, tag, when):
     ("version", "name", "tag", "when"),
     [
         ("1.0.0", "v1.0", "v1.0.0", "PM이 승인하면"),
-        ("1.0.0", "v1.0.0", "v1.0.0", "2027년 1월 5일에 승인받아 붙였습니다"),
+        ("1.0.0", "v1.0.0", "v1.0.0", "2027년 1월 5일에 승인받아 바로 붙였습니다"),
         ("1.0.1", "v1.0.1", "v1.0.1", "PM이 승인하면"),
         ("1.1.0rc2", "v1.1.0-rc.2", "v1.1.0-rc.2", "바로"),
     ],
@@ -133,7 +133,9 @@ def test_pages_that_belong_to_a_version(version, name, tag, when):
         ("`b600e58`", "", "commit"),
         ("`v1.0.0`", "`v1.0`", "tag"),
         ("`v1.0.0`", "`v1.0.1`", "tag"),
+        ("PM이 승인하면", "바로", "when"),
         ("PM이 승인하면", "바로 붙입니다", "when"),
+        ("PM이 승인하면", "승인 없이 바로 붙입니다", "when"),
         ("PM이 승인하면", "", "when"),
     ],
 )
