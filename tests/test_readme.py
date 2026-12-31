@@ -11,6 +11,7 @@ import shlex
 import subprocess
 import sys
 import tomllib
+from itertools import groupby
 
 import pytest
 
@@ -219,6 +220,8 @@ def test_a_second_run_keeps_or_replaces_what_the_guide_tells(tmp_path):
             assert again == "폴더가 새로 생김" and own and not own & set(before)
             kept = {name for name in before if name.startswith(path)}
             assert kept and all(now[name] == before[name] for name in kept)
+    judged = rows_of(tmp_path / "logs/results.csv")
+    assert [row["episode_id"] for row in judged] == [old, new]
 
 
 @render
@@ -238,7 +241,10 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     assert line["outcome"] == outcome
     key = line["episode_id"]
 
-    seen = [row["state"] for row in rows_of(tmp_path / f"logs/run_{options[1]}.csv")]
+    written = rows_of(tmp_path / f"logs/run_{options[1]}.csv")
+    seen, times = ([row[name] for row in written] for name in ("state", "t_s"))
+    times = [float(second) for second in times]
+    assert times[0] == 0 and times == sorted(times) and times[-1] == line["elapsed_s"]
     lines = block(GUIDE, "csv", "t_s,").split()
     whole = [line.split(",")[1] for line in lines[1:]]
     if outcome == "success":
@@ -261,6 +267,11 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     # Windows ends the line in the file as well with two characters.
     kept = files[f"{folder}summary.json"].decode().splitlines()
     assert kept == process.stdout.splitlines()
+    record = json.loads(files[f"{folder}episode.json"])
+    assert record["started_at"] < record["finished_at"]
+    taken = [one for one in record["photos"].values() if one]
+    pictures = {f"results/runs/{one['path']}" for one in taken}
+    assert pictures == {name for name in files if name.endswith(".png")}
     rows = rows_of(tmp_path / "logs/results.csv")
     judged = [(row["episode_id"], row["outcome"], row["reason"]) for row in rows]
     assert judged == [(key, outcome, line["reason"])] * {"한 줄": 1, "없음": 0}[verdict]
@@ -269,8 +280,9 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     # What the table says of the events: the places, the bin, the stages and the reason.
     first, *_ = events = events_of(tmp_path)
     assert first["bin_id"] == line["bin_id"]
-    assert ("bins" in first) is (outcome != "stop")
-    assert [*dict.fromkeys(event["stage"] for event in events)] == seen
+    places = first.get("bins", {}).values()
+    assert [len(place) for place in places] == [2] * (0 if outcome == "stop" else 3)
+    assert [stage for stage, _ in groupby(event["stage"] for event in events)] == seen
     assert {event["episode_id"] for event in events} == {key}
     assert line["reason"] in {event["reason"] for event in events}
     assert bool(line["reason"]) is (outcome != "success")

@@ -27,7 +27,7 @@
 
 ## 실행
 
-화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
+저장소 폴더에서 실행합니다. 터미널을 새로 열었으면 받아 둔 `robo-cleaner` 폴더로 먼저 들어갑니다. 화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`도 실행합니다.
 
 ```bash
 uv run --locked python src/run.py --seed 200 --condition layout
