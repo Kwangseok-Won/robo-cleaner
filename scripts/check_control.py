@@ -2,7 +2,7 @@
 
 The robot stops, takes one photograph and plans the whole path once. After that every
 joint only follows its target with a PD position servo. This script reads that law from
-the compiled model, then runs episodes with the runner of v1.0 to see what the law
+the compiled model, then runs episodes with the runner of v0.9.1 to see what the law
 leaves over. docs/control.md explains the numbers.
 
 All distances lie between the fingertip that the target angles ask for and the real one,
@@ -274,7 +274,7 @@ def planned(moves, start):
 
 
 def episode(seed, place):
-    """One episode with the runner of v1.0, watched at every step of the physics."""
+    """One episode with the runner of v0.9.1, watched at every step of the physics."""
     layout, result = bin_layout.draw(seed), Result(seed)
     goals = asked(layout)  # by the true positions. None of them means stop
     servos, step, judging, watched = None, mj.mj_step, False, 0
@@ -300,7 +300,7 @@ def episode(seed, place):
         result.law_error = servos.probe(model)
 
     def trial(judge, model, data, moves, ids, target, *task, replan, **options):
-        """The judge of v1.0. It gets everything as before."""
+        """The judge of v0.9.1. It gets everything as before."""
         nonlocal judging
         before = driven = None
         seen = []  # the names under which the judge looked at the steps of this try
@@ -517,7 +517,7 @@ def main():
         "--every-step",
         action="store_true",
         help="move the target before every physics step, not in the larger steps of"
-        " v1.0. This shows what those steps cause",
+        " v0.9.1. This shows what those steps cause",
     )
     args = parser.parse_args()
     first, last = args.seeds
@@ -528,7 +528,7 @@ def main():
     if not args.every_step:
         return check(seeds)
     period = bins.build("apriltag", bins.BIN_IDS, True, False).opt.timestep
-    # Both modules keep the period. The next user of them gets the one of v1.0 again.
+    # Both modules keep the period. The next user of them gets the one of v0.9.1 again.
     with (
         patch.object(pick_poc, "PERIOD", period),
         patch.object(bin_motion, "PERIOD", period),

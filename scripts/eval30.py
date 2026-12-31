@@ -160,8 +160,9 @@ def check(verdict, event, results, goals):
 def evaluate(seed, condition, error=None, control=None, marks="all", level=5):
     """Run one episode. Returns a line of the table.
 
-    Only what is not as in v1.0 gets a column, so the lines of v1.0 stay as they are in
-    docs/demo/. The bins have the numbers of the layout, whatever the robot calls them.
+    Only what is not as in v0.9.1 gets a column, so the lines of v0.9.1 stay as they
+    are in docs/demo/. The bins have the numbers of the layout, whatever the robot calls
+    them.
     """
     layout = bin_layout.draw(seed, condition)
     if marks == "one":
@@ -310,7 +311,7 @@ def main():
         nargs="+",
         action="extend",
         metavar="NAME",
-        help=f"instead of v1.0: {', '.join(run.CONTROLS)}. Its parts may follow",
+        help=f"instead of v0.9.1: {', '.join(run.CONTROLS)}. Its parts may follow",
     )
     parser.add_argument("--marks", choices=run.MARKS, default="all")
     parser.add_argument(

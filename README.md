@@ -1,6 +1,6 @@
-# robo-cleaner · 책상 정리 로봇팔 v1.0
+# robo-cleaner · 책상 정리 로봇팔 v0.9.1
 
-**두 층으로 쌓은 상자에서 위 상자를 빈 수납장으로 옮기는 SO-101 로봇팔의 MuJoCo 시뮬레이션입니다.** 카메라 사진에서 상자와 빈 수납장을 찾고, 빈 곳을 확인하지 못하면 집지 않습니다. 명령 한 줄로 한 에피소드를 실행하고 결과를 한 줄로 남깁니다. 실물 로봇팔에서는 실행하지 않았습니다.
+**두 층으로 쌓은 상자에서 위 상자를 빈 수납장으로 옮기는 SO-101 로봇팔의 MuJoCo 시뮬레이션입니다.** 카메라 사진에서 상자와 빈 수납장을 찾고, 빈 곳을 확인하지 못하면 집지 않습니다. 명령 한 줄로 한 에피소드를 실행하고 결과를 한 줄로 남깁니다. 실물 로봇팔에서는 실행하지 않았습니다. v1.0은 [카메라 한 대와 마커 한 장으로 같은 일을 할 때](docs/release.md#v10의-조건) 냅니다.
 
 | 카메라가 본 책상 · 6번은 이미 찼음 | 8.3초 뒤 · 8번에 놓음 |
 | :---: | :---: |
@@ -12,7 +12,7 @@
 
 ## 필요한 것
 
-- Windows 11이나 Linux. v1.0은 Linux에서만 평가했습니다.
+- Windows 11이나 Linux. v0.9.1은 Linux에서만 평가했습니다.
 - [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). 설치한 뒤에는 터미널을 새로 엽니다. uv가 이미 있으면 최신으로 올립니다. 공식 설치 파일로 깔았으면 `uv self update`, 패키지 관리자로 깔았으면 그 관리자(예: `pipx upgrade uv`)로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
 - Python 3.15, MuJoCo 4.1.0, NumPy 2.5.5. uv가 받으므로 따로 설치하지 않습니다([개발 환경 명세](docs/env.md)).
 - 디스크 여유 약 1GB.
@@ -88,7 +88,7 @@ flowchart LR
     subgraph logs["logs/"]
         states["run_200.csv<br/>단계마다 시작한 시각"]
         events["events.jsonl<br/>무엇을 보고 무엇을 했나"]
-        verdicts["results.csv<br/>에피소드마다 한 줄"]
+        verdicts["results.csv<br/>판정한 에피소드마다 한 줄"]
     end
     subgraph runs["results/runs/"]
         photos["사진<br/>집기 전과 놓은 뒤"]
@@ -103,7 +103,7 @@ flowchart LR
 | --- | --- | --- |
 | `logs/run_200.csv` | 단계마다 시작한 시각. 이름의 숫자는 시드입니다 | 시드가 같으면 새 결과로 바뀜 |
 | `logs/events.jsonl` | 한 줄에 사건 하나. 사진에서 찾은 자리, 고른 수납장, 단계의 시작, 멈춘 까닭 | 뒤에 이어 적음 |
-| `logs/results.csv` | 한 줄에 에피소드 하나. 판정기가 정한 결과와 까닭 | 뒤에 이어 적음 |
+| `logs/results.csv` | 판정한 에피소드마다 한 줄. 판정기가 정한 결과와 까닭. 집기 전에 멈추면 없습니다 | 뒤에 이어 적음 |
 | `results/runs/<episode_id>/` | `top.png`(집기 전), `settled.png`(놓은 뒤), `summary.json`(화면에 나온 한 줄), `run_200.csv`(단계의 사본), `episode.json`(시각과 사진 목록) | 폴더가 새로 생김 |
 | `results/runs/latest.json` | 마지막으로 끝난 에피소드의 `episode.json` | 새 결과로 바뀜 |
 | `MUJOCO_LOG.TXT` | MuJoCo가 낸 경고. 지금은 위의 `WARNING` 한 줄뿐이라 보지 않아도 됩니다 | 뒤에 이어 적음 |
@@ -166,4 +166,4 @@ SO-101 모델(Apache-2.0)과 교안의 그림처럼 [우리가 만들지 않은 
 
 ---
 
-<sub>07 Deployment · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.2 · 관련 R-06</sub>
+<sub>07 Deployment · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.3 · 관련 R-06</sub>

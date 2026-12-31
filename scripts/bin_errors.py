@@ -227,6 +227,9 @@ def sizes(error):
             if part in found:
                 raise ValueError(f"The same error twice: {part}")
             found[part] = own
+    if found.get("soft") == 1 and found.get("zero"):
+        # The wrong zero is kept as a torque, and that needs a servo with some stiffness
+        raise ValueError("soft 1 leaves no servo whose zero could be wrong")
     return found
 
 

@@ -21,7 +21,7 @@ CONDITIONS = ("fixed", "layout", "camera", "warm", "cold", "dim")
 # lies on the desk, see robo_cleaner.perception. The robot counts the bins from the left
 MARKS = ("all", "one")
 LEVELS = range(1, 6)  # from one box and one bin up to everything, scripts/bin_layout.py
-# Other controllers than v1.0, and the script whose options() makes them.
+# Other controllers than v0.9.1, and the script whose options() makes them.
 CONTROLS = {"steady": "steady_arm", "learned": "learned_arm"}
 
 
@@ -136,7 +136,7 @@ def main(
 
     error: a name of scripts/bin_errors.py and its size, to see what it does. Several of
     them follow each other: ("zero", 0.25, "play", 0.25).
-    control: see controller(). Without it v1.0 drives the arm.
+    control: see controller(). Without it v0.9.1 drives the arm.
     marks: see MARKS. level: see LEVELS. Only the desk with one mark has all of them.
     An exception has the attribute episode_id when an episode had begun.
     """
@@ -241,7 +241,7 @@ def cli() -> int:
         nargs="+",
         action="extend",
         metavar="NAME",
-        help=f"instead of v1.0: {', '.join(CONTROLS)}. Its parts may follow",
+        help=f"instead of v0.9.1: {', '.join(CONTROLS)}. Its parts may follow",
     )
     parser.add_argument(
         "--marks",

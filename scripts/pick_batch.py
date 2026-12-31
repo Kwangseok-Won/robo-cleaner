@@ -129,6 +129,9 @@ def _watch(spec):
         "fixed_jaw": (geom, "box", body, "gripper"),
         "moving_jaw": (geom, "box", body, "moving_jaw_so101_v1"),
         **{name: (geom, "box", geom, name) for name in ("desk", "support", *FLOORS)},
+        "low_desk": (geom, "support", geom, "desk"),
+        "low_fixed_jaw": (geom, "support", body, "gripper"),
+        "low_moving_jaw": (geom, "support", body, "moving_jaw_so101_v1"),
     }
     # How many contacts there are, and the force of the one that pushes hardest.
     found, force = (
@@ -169,9 +172,10 @@ class Rounded(OnThreads):
     """
 
     def step(self, who, times=1):
-        for name in STATE:
-            self.data[name][...] = self.data[name].astype(np.float32)
-        super().step(who, times)
+        for _ in range(times):
+            for name in STATE:
+                self.data[name][...] = self.data[name].astype(np.float32)
+            super().step(who)
 
 
 class OnWarp:
@@ -300,7 +304,9 @@ class Episodes:
         self.gears = [joint.id for joint in joints if joint.name.endswith("_play")]
         box, low = scene.joint("box_free"), scene.joint("support_free")
         self.box, self.low = (slice(j.qposadr[0], j.qposadr[0] + 7) for j in (box, low))
-        self.fall = slice(box.dofadr[0], box.dofadr[0] + 6)
+        self.fall, self.low_fall = (
+            slice(j.dofadr[0], j.dofadr[0] + 6) for j in (box, low)
+        )
         self.gripper, self.tip = scene.body("gripper").id, scene.site(TIP).id
         sensors = [scene.sensor(number) for number in range(scene.nsensor)]
         self.sensor = {sensor.name: sensor.adr[0] for sensor in sensors}
@@ -531,6 +537,10 @@ class Episodes:
         if stage == "settle":
             lies = self._of_target(self._pressed) & ~one & ~other
             self._fail(~lies, "Invalid support or gripper contact on box", stage)
+            free = ~self._pressed("low_fixed_jaw") & ~self._pressed("low_moving_jaw")
+            stands = self._pressed("low_desk") & free
+            wrong = "Invalid support or gripper contact on support"
+            self._fail(~stands, wrong, stage)
 
     def _look(self, stage):
         """The same limits in the same order as in trial() of scripts/bin_motion.py."""
@@ -561,13 +571,18 @@ class Episodes:
             low = self.bottom <= np.maximum(WALL, self.surface)
             self._fail(low, "Insufficient clearance", stage)
         if stage == "settle":
-            speed = self.data["qvel"][:, self.fall]
-            fast = np.linalg.norm(speed[:, :3], axis=1)
-            fast += np.linalg.norm(speed[:, 3:], axis=1) * np.linalg.norm(HALF)
-            self._fail(fast >= TASK["rest_speed_m_s"], "box is still moving", stage)
+            self._fail(self._moves(self.fall), "box is still moving", stage)
             off = np.linalg.norm(place[:, :2] - self.middle, axis=1)
             self._near(MIDDLE, off / STACK["center_max_m"])
             self._fail(off > STACK["center_max_m"], "Off centre", stage)
+            self._fail(self._moves(self.low_fall), "support is still moving", stage)
+
+    def _moves(self, box):
+        """Whether a corner of this box may be too fast, see check_rest()."""
+        speed = self.data["qvel"][:, box]
+        fast = np.linalg.norm(speed[:, :3], axis=1)
+        fast += np.linalg.norm(speed[:, 3:], axis=1) * np.linalg.norm(HALF)
+        return ~(fast < TASK["rest_speed_m_s"])
 
     def _end(self, stage):
         """What is asked once, at the end of a stage."""

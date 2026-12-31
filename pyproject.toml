@@ -1,6 +1,6 @@
 [project]
 name = "robo-cleaner"
-version = "1.0.0"
+version = "0.9.1"
 description = "A robot arm that tidies a desk in MuJoCo"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
