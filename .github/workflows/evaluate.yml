@@ -1,0 +1,55 @@
+name: Evaluate
+on:
+  push:
+    branches: [claude/evaluate]
+
+permissions:
+  contents: read
+
+jobs:
+  episodes:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: all_level5_layout, options: "--condition layout"}
+          - {name: all_level5_dim, options: "--condition dim"}
+          - {name: all_level5_warm, options: "--condition warm"}
+          - {name: all_level5_cold, options: "--condition cold"}
+          - {name: all_error_base_0.004, options: "--condition layout --error base 0.004"}
+          - {name: all_error_zero_0.5, options: "--condition layout --error zero 0.5"}
+          - {name: all_error_height_0.002, options: "--condition layout --error height 0.002"}
+          - {name: all_error_height_-0.002, options: "--condition layout --error height -0.002"}
+          - {name: all_error_play_0.25, options: "--condition layout --error play 0.25"}
+          - {name: all_error_soft_0.9, options: "--condition layout --error soft 0.9"}
+          - {name: all_error_lens_0.2, options: "--condition layout --error lens 0.2"}
+    env:
+      MUJOCO_GL: egl
+      LP_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+          python3 -m pip install --break-system-packages uv==0.13.9
+          uv sync --locked
+      - name: Run the episodes
+        run: |
+          mkdir run
+          cd run
+          ../.venv/bin/python ../scripts/eval30.py --seeds 8160 8189 --out ${{ matrix.name }}.csv ${{ matrix.options }} || true
+      - name: Hand out the tables
+        run: |
+          cd run
+          lscpu | grep "Model name"
+          echo BEGIN
+          tar cz ${{ matrix.name }}.csv logs/events.jsonl logs/results.csv | base64 -w 200
+          echo END
