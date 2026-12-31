@@ -1,6 +1,6 @@
 # 코드 명세와 모듈을 만드는 순서
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.14 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.15 · 관련 R-02–R-06
 
 [구조 대응표](../structure.md) · [모듈 표](../software.md#모듈과-함수) · [테스트 목록 D04](../tests.md) · [명세 양식](_template.md) · [점검표 양식](_check_template.md) · [개발 기록](../dev_log.md)
 

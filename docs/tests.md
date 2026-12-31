@@ -1,6 +1,6 @@
 # D04 테스트 목록과 요구사항 추적표
 
-D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.51 · 관련 R-02–R-06 / T-03–T-07
+D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.52 · 관련 R-02–R-06 / T-03–T-07
 
 [요구사항 명세](requirements.md) · [기능 분해](functions.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [개발 계획](wbs.md)
 
@@ -241,6 +241,7 @@ uv run --locked --with mutmut==3.10.0 mutmut show <이름>
 | [설정 비교](../web/pages/src/compare/) | 162 | 57곳 가운데 41 | 162 | 없음 |
 | [실행 로그](../web/pages/src/log/) | 389 | 71곳 가운데 51 | 389 | 없음 |
 | [로봇이 적고 실행 로그가 읽는 곳](../tests/integration/test_live_log.py) | 51 | 24곳 가운데 17 | 51 | 없음 |
+| [에피소드를 파일로](../scripts/draw_episode.py) | 84 | 30곳 가운데 27 | 84 | 없음 |
 
 로거의 14곳 가운데 3곳은 JSON의 띄어쓰기나 CSV의 줄 끝이 달라집니다. 명세는 값만 정하므로 테스트로 고정하지 않았습니다.
 

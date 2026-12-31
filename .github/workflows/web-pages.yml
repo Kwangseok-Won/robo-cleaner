@@ -22,7 +22,9 @@ on:
       - src/**
       - pyproject.toml
       - uv.lock
+      - tests/integration/conftest.py
       - tests/integration/test_live_log.py
+      - tests/integration/test_draw_episode.py
       - .github/workflows/web-pages.yml
 
 permissions:
@@ -58,5 +60,9 @@ jobs:
         run: |
           uv run --locked playwright install --only-shell chromium
           MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_live_log.py
+      - name: Turn a real run into one page and open it
+        run: |
+          uv run scripts/draw_episode.py --help > /dev/null # fetch its packages, the test is offline
+          MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_draw_episode.py
       - name: Print the installation guide
         run: uv run --locked pytest -q tests/integration/test_installation_guide.py

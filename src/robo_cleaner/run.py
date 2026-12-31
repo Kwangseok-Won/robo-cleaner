@@ -55,9 +55,11 @@ def _fixture(seed, condition, error):
 
 def _summarize(directory, result):
     """Keep the printed line. Only this one has the seed and the condition."""
-    (directory / "summary.json").write_text(
-        json.dumps(result, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
-    )
+    line = json.dumps(result, allow_nan=False) + "\n"
+    own = directory / "summary.json"
+    own.touch(exist_ok=False)  # never over what another program left there
+    own.write_text(line, encoding="utf-8", newline="\n")
+    return line
 
 
 @contextmanager
@@ -132,10 +134,10 @@ def main(
                 "reason": trace.stop,
             }
         else:
-            if record:
-                replay.save_frames(directory, model, frames)
             result = {**case, "bin_id": trace.bin_id, **trace.result}
-        _summarize(directory, result)
+        line = _summarize(directory, result)
+        if record and trace.result is not None:
+            replay.save_frames(directory, model, frames, line)
         _publish(seed, trace)
         summary = result
 

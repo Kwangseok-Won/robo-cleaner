@@ -61,4 +61,4 @@ uv run --locked pytest -q tests/integration/qa_run.py tests/integration/test_lau
 | R4-1 | [`_execute`의 `StartError`](../../scripts/multi_bin.py) → `main` → `cli` | 세 곳이 모두 찬 시드 103이 `"outcome": "stop"`과 종료 코드 1로 끝나고 `results.csv`를 만들지 않습니다. `summary.json`은 출력과 같습니다. 같은 시드로 성공한 뒤에 멈춰도 `logs/run_103.csv`에는 이번 단계만 있습니다. |
 | R4-2 | [`cli`](../../src/robo_cleaner/run.py)의 마지막 예외 처리 | `DISPLAY`와 `MUJOCO_GL`이 없으면 `FatalError`를 한 줄로 알리고 2로 끝납니다. 고치기 전에는 판정된 실패와 같은 1이었습니다. |
 | R4-3 | [`_execute`의 마지막 판정](../../scripts/multi_bin.py) → `main` → `cli` | 판정기의 표본에만 아래 상자의 낙하와 영역 이탈을 넣고, 시간 제한은 판정기에서만 1초로 줄였습니다. 세 경우 모두 `"outcome": "failure"`와 종료 코드 1로 끝나고 `summary.json`이 남습니다. 고치기 전에는 `Episode error`와 2였습니다. 운반의 첫 표본에만 넣으면 `fault_stage`와 평가 표의 `stage`가 모두 `carry`입니다. 동작이 스스로 멈춘 시간 초과, 놓침, 안착 실패에서도 두 값이 같습니다. |
-| R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. |
+| R5 | [`snapshot`, `save_frames`](../../scripts/compare_episodes.py) | 저장한 모델로 첫 자세, 중간 자세와 끝 자세를 복원해 상자 중심을 대조했습니다. 두 파일과 `summary.json`의 SHA-256, 에피소드 ID는 `recording.json`에 있습니다. |
