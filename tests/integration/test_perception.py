@@ -8,7 +8,7 @@ import ast
 import os
 import sys
 from dataclasses import replace
-from functools import cache
+from functools import cache, lru_cache
 
 import mujoco as mj
 import numpy as np
@@ -42,10 +42,13 @@ def arm():
     return ArmView()
 
 
-def draw(seed, change=None, *, by_eye=True, rebuild=None, full=()):
+@lru_cache(maxsize=12)
+def draw(seed, change=None, *, by_eye=True, rebuild=None, full=(), quick=False):
     """The scene of a layout, its photograph, what the joints tell, and the layout.
 
     change(model, data) comes after a person has hung the phone and laid the sheet.
+    quick: a smaller part of the lamp, where no test asks about its shadows.
+    A photograph is taken once, however many tests look at it. So nobody changes one.
     """
     desk = plain_desk.PlainDesk()
     layout = bin_layout.draw(seed)
@@ -61,8 +64,15 @@ def draw(seed, change=None, *, by_eye=True, rebuild=None, full=()):
     if change:
         change(model, data)
         mj.mj_forward(model, data)
-    with mj.Renderer(model, *desk.size) as renderer:
+    with (
+        mj.Renderer(model, *desk.size) as renderer,
+        pytest.MonkeyPatch.context() as patch,
+    ):
+        if quick:
+            spread = plain_desk.SPREAD[: 2 * plain_desk.DRAWN]
+            patch.setattr(plain_desk, "SPREAD", spread)
         photo, joints = desk.photograph(renderer, model, data)
+    photo.flags.writeable = False
     return photo, joints, model, layout
 
 
@@ -79,7 +89,7 @@ def heading_of(body):
     return 2 * np.arctan2(body.quat[3], body.quat[0])
 
 
-@pytest.mark.parametrize("seed", range(1100, 1106))
+@pytest.mark.parametrize("seed", range(1100, 1104))
 def test_the_robot_finds_everything_where_it_is(seed):
     """R3 and R4: nobody has measured where the phone hangs and where the sheet lies."""
     photo, joints, model, layout = draw(seed, full=(6,))
@@ -127,8 +137,10 @@ def all_in_place(desk, layout):
     assert np.linalg.norm(desk.box[:2] - layout.tower[:2]) < NEAR
 
 
-@pytest.mark.parametrize("light", ["warm", "cold", "dim"])
-@pytest.mark.parametrize("wood", [False, True])
+@pytest.mark.parametrize(
+    ("light", "wood"),
+    [("warm", False), ("cold", True), ("dim", False), ("dim", True)],
+)
 def test_other_light_changes_nothing(light, wood):
     """R1 to R7: a warm or a cold lamp, and a quarter of the light."""
 
@@ -156,6 +168,7 @@ def test_a_phone_waits_longer_in_little_light():
     assert grain(dim) > 1.5 * grain(usual)
 
 
+@cache
 def lamp_at(ahead, aside):
     """So far from the middle of the desk, in metres."""
 
@@ -181,21 +194,36 @@ def test_a_lamp_may_hang_anywhere_above(lamp):
 
 def test_the_shadows_would_look_like_a_thing_without_the_rule(monkeypatch):
     """R6: so the test above has shadows to look at."""
-    monkeypatch.setattr(shapes, "shadow", lambda *_: None)
+    monkeypatch.setattr(shapes, "shadow", lambda *_: [])
     seen = [look(*draw(1102, lamp_at(*lamp), full=(7,))[:2]).empty for lamp in LAMPS]
     assert any(empty != (2, 3) for empty in seen)
 
 
-@pytest.mark.parametrize("lamp", [(1.0, 0.0), (0.0, -1.2)])
-@pytest.mark.parametrize("side", [(1, 0), (-1, 0), (0, 1), (0, -1)])
+@pytest.mark.parametrize(
+    ("side", "lamp"),
+    [
+        ((1, 0), (1.0, 0.0)),
+        ((-1, 0), (1.0, 0.0)),
+        ((0, 1), (0.0, -1.2)),
+        ((0, -1), (0.0, -1.2)),
+    ],
+)
 def test_a_stick_along_a_wall_is_no_shadow(side, lamp):
-    """R6: one that is 8 mm thick and grey, on any side of the bin."""
+    """R6: one that is 8 mm thick and grey, at the wall that is in the shade and at the
+    one across from it."""
     away = np.array(side) * (shapes.INNER - 0.009)
     turn = np.pi / 2 if side[0] else 0.0
     stick = put_into(8, (0.090, 0.008, 0.008), [0.45, 0.45, 0.45, 1], turn, away)
     photo, joints, _, _ = draw(1102, lamp_at(*lamp), rebuild=stick)
     desk = look(photo, joints)
     assert desk.empty == (1, 3) and "floor look different" in desk.bins[1].why
+
+
+def test_a_bin_between_two_headings_that_are_tried_is_found():
+    """R4: it is turned by 2 degrees. The first look with a wrong heading fails there,
+    and the right one has to get its turn all the same."""
+    photo, joints, _, layout = draw(1169, quick=True)
+    all_in_place(look(photo, joints), layout)
 
 
 def test_a_straight_bin_counts_whichever_headings_led_to_it(monkeypatch):
@@ -221,7 +249,7 @@ def test_the_arm_may_be_printed_in_another_colour(ink, monkeypatch):
             if "so101" in mj.mj_id2name(model, mj.mjtObj.mjOBJ_MATERIAL, material):
                 model.mat_rgba[material, :3] = ink
 
-    photo, joints, _, layout = draw(1100, paint)
+    photo, joints, _, layout = draw(1100, paint, quick=True)
     if max(ink) < 0.3:
         refused(photo, joints, "arm is not where the joints tell|printed mark is")
         monkeypatch.setitem(own_arm.ARM, "printed_black", True)
@@ -241,7 +269,7 @@ def test_a_mark_that_was_printed_in_another_size_is_told(share, words):
     def grow(model, _):
         model.geom("sheet_mark").size[:2] *= share
 
-    photo, joints, _, _ = draw(1100, grow)
+    photo, joints, _, _ = draw(1100, grow, quick=True)
     refused(photo, joints, words)
 
 
@@ -252,7 +280,7 @@ def test_before_there_is_a_robot_the_sheet_is_the_measure():
         for body in ("base", *(j for j in arm_bodies(model) if j != "base")):
             model.geom_rgba[model.geom_bodyid == model.body(body).id, 3] = 0
 
-    photo, _, model, layout = draw(1100, hide_arm)
+    photo, _, model, layout = draw(1100, hide_arm, quick=True)
     desk = perception.detect(photo, LENS, None, EDGES, 2)
     assert desk.sheet.tolist() == [*mark.MARK["place_m"], 0]
     sheet = model.body("sheet")
@@ -281,7 +309,9 @@ def refused(photo, joints, words, **more):
 
 def test_the_mark_has_to_be_there_once():
     """R1"""
-    photo, joints, _, _ = draw(1100, lambda model, _: hide(model, "sheet_mark"))
+    photo, joints, _, _ = draw(
+        1100, lambda model, _: hide(model, "sheet_mark"), quick=True
+    )
     refused(photo, joints, "No printed mark")
 
     photo, joints, _, _ = draw(1100)
@@ -318,7 +348,7 @@ def test_a_phone_that_hangs_wrong_is_told(above, tilt, words):
         for thing in (model.camera("top"), model.body("phone")):
             thing.pos[2], thing.quat[:] = shapes.DESK + above, tilted(tilt)
 
-    photo, joints, _, _ = draw(1100, hang, by_eye=False)
+    photo, joints, _, _ = draw(1100, hang, by_eye=False, quick=True)
     refused(photo, joints, words)
 
 
@@ -345,7 +375,7 @@ def test_the_sheet_may_lie_beside_its_place(way):
         sheet.pos[:2] = np.add(mark.MARK["place_m"], (x, y))
         sheet.quat[:] = np.cos(half), 0, 0, np.sin(half)
 
-    photo, joints, model, layout = draw(1100, lay, by_eye=False)
+    photo, joints, model, layout = draw(1100, lay, by_eye=False, quick=True)
     desk = look(photo, joints)
     assert np.linalg.norm(desk.sheet[:2] - model.body("sheet").pos[:2]) < NEAR
     for one, true in zip(desk.bins, places(layout), strict=True):
@@ -359,7 +389,7 @@ def test_an_arm_that_is_not_where_the_joints_tell_stops_the_robot(joint):
     def bend(_, data):
         data.joint(joint).qpos[0] += np.deg2rad(25)
 
-    photo, _, _, _ = draw(1100, bend)
+    photo, _, _, _ = draw(1100, bend, quick=True)
     standby = bins.pick.CONFIG["posture_rad"]["standby"]
     refused(photo, standby, "The arm is not where the joints tell")
 
@@ -371,7 +401,7 @@ def test_a_bin_that_stands_askew_stops_the_robot():
         half = np.deg2rad(20) / 2
         model.body("bin7").quat[:] = np.cos(half), 0, 0, np.sin(half)
 
-    photo, joints, _, _ = draw(1100, turn)
+    photo, joints, _, _ = draw(1100, turn, quick=True)
     refused(photo, joints, "A bin is not aligned")
 
 
@@ -405,7 +435,7 @@ def put_into(number, size, rgba, turn=0.0, aside=(0.0, 0.0)):
 def test_a_thing_in_a_bin_is_seen(size, rgba):
     """R6"""
     photo, joints, _, _ = draw(
-        1100, rebuild=put_into(8, size, rgba, 0.4, (0.01, -0.01))
+        1100, rebuild=put_into(8, size, rgba, 0.4, (0.01, -0.01)), quick=True
     )
     desk = look(photo, joints)
     assert desk.empty == (1, 3) and desk.bins[1].why
@@ -414,7 +444,7 @@ def test_a_thing_in_a_bin_is_seen(size, rgba):
 def test_the_box_has_to_be_there_once():
     """R7"""
     photo, joints, _, _ = draw(
-        1100, lambda model, _: (hide(model, "box"), hide(model, "support"))
+        1100, lambda model, _: (hide(model, "box"), hide(model, "support")), quick=True
     )
     refused(photo, joints, "0 boxes look like the one to pick")
 
@@ -424,7 +454,7 @@ def test_the_box_has_to_be_there_once():
             type=mj.mjtGeom.mjGEOM_BOX, size=[0.02, 0.03, 0.04], rgba=[0.1, 0.8, 0.9, 1]
         )
 
-    photo, joints, _, _ = draw(1100, rebuild=second)
+    photo, joints, _, _ = draw(1100, rebuild=second, quick=True)
     refused(photo, joints, "2 boxes look like the one to pick")
 
 

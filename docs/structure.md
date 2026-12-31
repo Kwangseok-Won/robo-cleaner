@@ -16,7 +16,7 @@
 
 | 블록 | 층 | 자리 | 함수 | 지금 |
 | --- | --- | --- | --- | --- |
-| 인식 `perception`<br />(고정 카메라 한 대) | 감지 | `perception/perception.py` | 카메라 보정(이름 미정), `detect`, `track` | 예정 |
+| 인식 `perception`<br />(고정 카메라 한 대) | 감지 | [`perception/perception.py`](../src/robo_cleaner/perception/perception.py)와 [`mark.py`](../src/robo_cleaner/perception/mark.py)(마커), [`own_arm.py`](../src/robo_cleaner/perception/own_arm.py)(사진 속의 팔), [`bins.py`](../src/robo_cleaner/perception/bins.py)(수납장), [`box.py`](../src/robo_cleaner/perception/box.py)(상자), [`lens.py`](../src/robo_cleaner/perception/lens.py)(렌즈) | `detect` | 있음. [마커 한 장으로 할 때](one_mark.md)(`--marks one`)만 씀. 기본 방법은 [multi_bin.py](../scripts/multi_bin.py)의 `sense`가 맡음. 멈춰서 찍은 사진을 한 장씩만 보므로 `track`은 없음 |
 | 상태 머신 `task` | 판단 | `decision/fsm.py` | `next_state` | 예정 |
 | 이동·그리퍼 `arm` | 행동 | `control/arm.py` | `plan`, `control` | 예정 |
 | 안전 감시 | 안전 | `safety/safety.py` | `in_workspace`, `watchdog` | 예정 |

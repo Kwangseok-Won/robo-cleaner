@@ -273,9 +273,10 @@ def shine(renderer):
     lights = [one for one in scene.lights[: scene.nlight] if not one.headlight]
     middle = np.array(lights[0].pos[:2]) - LAMP["side_m"] * SPREAD[0]
     pixel = (views[0].frustum_top - views[0].frustum_bottom) / renderer.height
-    shifts = pixel * (SPREAD[: LAMP["rounds"]] - SPREAD[: LAMP["rounds"]].mean(axis=0))
+    rounds = SPREAD.reshape(-1, DRAWN, 2)
+    shifts = pixel * (SPREAD[: len(rounds)] - SPREAD[: len(rounds)].mean(axis=0))
     total, seen = 0.0, np.zeros(2)
-    for places, shift in zip(SPREAD.reshape(-1, DRAWN, 2), shifts, strict=True):
+    for places, shift in zip(rounds, shifts, strict=True):
         for one, place in zip(lights, places, strict=True):
             one.pos[:2] = middle + LAMP["side_m"] * place
         for view in views:
@@ -283,7 +284,7 @@ def shine(renderer):
             view.frustum_bottom += shift[1] - seen[1]
             view.frustum_top += shift[1] - seen[1]
         seen, total = shift, total + renderer.render().astype(np.float32)
-    return total / LAMP["rounds"]
+    return total / len(rounds)
 
 
 def expose(renderer):

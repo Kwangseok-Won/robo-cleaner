@@ -87,7 +87,7 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `io/sim.py`의 로봇과 Scene 합치기 | [sim.md](sim.md) | 승인 · 위임 | U-11 | [D07](../scene.md) | W01 |
 | `io/sim.py`의 `reset`, `advance`, `capture` | sim.md에 더할 예정 | 없음 | U-07 | [D07](../scene.md)의 배치 조건,<br />[D06](../architecture.md)의 ①, ⑤–⑧과 "시뮬레이션과 시간" | W01 |
 | `safety/safety.py` | safety.md | 없음 | U-02, U-03 | [D03](../requirements.md)의 R-05, [D07](../scene.md#공통-탁자)의 상판,<br />[D08](../risk.md)의 S-01, S-03 | W03 |
-| `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
+| [`perception/perception.py`](../../src/robo_cleaner/perception/perception.py)와 `mark.py`, `own_arm.py`, `bins.py`, `box.py`, `lens.py` | [perception.md](perception.md) | 승인 · 위임 | U-04 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
 | `control/arm.py` | arm.md | 없음 | U-06 | [동작 설계](../behavior.md)의 "어느 변을 잡을까", [기구 설계](../mechanism.md), [구동](../drive.md),<br />D08의 S-01, S-02, D06의 ③–⑤, ⑦ | W03 |
 | `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-02, S-04, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
 | [`logging/logger.py`](../../src/robo_cleaner/logging/logger.py) | [logger.md](logger.md) | 승인 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
@@ -116,4 +116,4 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 - 팀 누구든 다시 검토해 초안으로 되돌릴 수 있습니다.
 - 12월 31일에 `config.py`, `io/sim.py`와 `run.py`의 규칙 21개를 대조했습니다. 17개는 같았고, `run.py`의 네 개는 명세의 문장을 고쳤습니다. 코드는 고치지 않았습니다.
 
-**남은 모듈의 순서도 정했습니다.** [v1.0의 조건](../release.md#v10의-조건)인 `perception.py`를 먼저 씁니다. 그다음은 `safety.py`, `episode_judge.py`, `fsm.py`, `arm.py`, `sim.py`의 `reset`부터 `capture`까지입니다. 다른 모듈 없이 테스트할 수 있는 것부터입니다.
+**남은 모듈의 순서도 정했습니다.** [v1.0의 조건](../release.md#v10의-조건)인 `perception.py`를 먼저 썼습니다. 그다음은 `safety.py`, `episode_judge.py`, `fsm.py`, `arm.py`, `sim.py`의 `reset`부터 `capture`까지입니다. 다른 모듈 없이 테스트할 수 있는 것부터입니다.

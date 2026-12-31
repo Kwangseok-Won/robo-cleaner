@@ -10,7 +10,7 @@ and --level goes from one box and one bin up to a tower and three bins.
 Usage (from the repository root):
     uv run --locked python scripts/draw_desk.py --out results/desk.png
     uv run --locked python scripts/draw_desk.py --level 1 --view phone --out photo.png
-    uv run --locked python scripts/draw_desk.py --seed 8101 --view found --out found.png
+    uv run --locked python scripts/draw_desk.py --seed 1100 --view found --out found.jpg
 """
 
 import argparse
@@ -76,13 +76,15 @@ def phone(level, seed, found=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--level", type=int, choices=bin_layout.LEVELS, default=5)
-    parser.add_argument("--seed", type=int, default=8100)
+    parser.add_argument("--seed", type=int, default=1009)
     parser.add_argument("--view", choices=("side", "phone", "found"), default="side")
     parser.add_argument("--width", type=int, default=1440)
-    parser.add_argument("--out", type=Path, required=True, help="a PNG file")
+    parser.add_argument("--out", type=Path, required=True, help="a .png or a .jpg file")
     args = parser.parse_args()
     if args.seed < 0:
         parser.error("--seed must be non-negative")
+    if args.out.suffix not in (".png", ".jpg"):  # known before the picture is drawn
+        parser.error("--out has to end in .png or .jpg")
     if args.view == "side":
         picture = side(args.level, args.seed, args.width)
     else:
@@ -91,7 +93,8 @@ def main():
         if factor < 1:
             picture = cv2.resize(picture, None, None, factor, factor, cv2.INTER_AREA)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    data = cv2.imencode(".png", cv2.cvtColor(picture, cv2.COLOR_RGB2BGR))[1]
+    picture = cv2.cvtColor(picture, cv2.COLOR_RGB2BGR)
+    data = cv2.imencode(args.out.suffix, picture, [cv2.IMWRITE_JPEG_QUALITY, 88])[1]
     args.out.write_bytes(data.tobytes())  # imwrite cannot open Korean paths on Windows
     print(f"Wrote {args.out}")
 

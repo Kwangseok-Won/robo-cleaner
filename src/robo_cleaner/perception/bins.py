@@ -22,9 +22,9 @@ DESK, FLOOR, RIM = (
 WALL = CONFIG["pick_place"]["wall_thickness_m"]
 INNER = CONFIG["bin_inside_m"] / 2  # half a side
 OUTER = INNER + WALL
-# Every millimetre of the desk around a bin, where its walls may throw a shadow
 WAYS = (1, 0), (0, 1)
-AROUND = np.arange(-OUTER - 0.0365, OUTER + 0.037, 0.001)
+# Every other millimetre of the desk around a bin, where its walls may throw a shadow
+AROUND = np.arange(-OUTER - 0.036, OUTER + 0.037, 0.002)
 AROUND = np.stack(np.meshgrid(AROUND, AROUND, indexing="ij"), axis=-1).reshape(-1, 2)
 AROUND = AROUND[(abs(AROUND) > OUTER + 0.001).any(axis=1)]
 
@@ -116,17 +116,38 @@ def behind(ground, slope):
     return way
 
 
+def in_shade(slope):
+    """How much of a wide lamp the walls hide at every millimetre of the floor, 0 to 1.
+
+    slope: see behind(). A wide lamp shines along many of them at once. So its shadows
+    end softly.
+    """
+    line = (np.arange(round(2000 * INNER)) + 0.5) / 1000 - INNER
+    beside = np.linspace(-1, 1, 5) * BINS["shadow_wide"]
+    dark = [
+        (abs(line + (RIM - FLOOR) * (slope[axis] + beside[:, None])) > INNER)
+        for axis in (0, 1)
+    ]
+    dark = dark[0][:, None, :, None] | dark[1][None, :, None, :]
+    return dark.mean(axis=(0, 1))
+
+
 @cache
 def shadows():
-    """The slopes of the light that are tried, and the shadow of the walls on every
-    other millimetre of the floor for each of them."""
-    most = BINS["shadow_slope_max"]
-    line = np.linspace(-most, most, BINS["shadow_slopes"])
+    """The slopes of the light that are tried, and how much of the lamp the walls hide
+    then: on every other millimetre of the floor and at AROUND."""
+    most, count = BINS["shadow_slope_max"], BINS["shadow_slopes"]
+    line = np.linspace(-most, most, count)
     slopes = np.stack(np.meshgrid(line, line, indexing="ij"), axis=-1).reshape(-1, 2)
-    line = np.arange(1, round(2000 * INNER), 2) / 1000 + 0.0005 - INNER
-    floor = np.stack(np.meshgrid(line, line, indexing="ij"), axis=-1).reshape(-1, 2)
-    dark = [(abs(floor + (RIM - FLOOR) * s) > INNER).any(axis=1) for s in slopes]
-    return slopes, np.array(dark, float)
+    floor = np.array([in_shade(slope)[1::2, 1::2].ravel() for slope in slopes])
+    desk = np.array([behind(AROUND, slope) for slope in slopes], np.float32)
+    desk, wide = desk.reshape(count, count, -1), BINS["shadow_wide"]
+    wide = round(wide / (line[1] - line[0]))
+    for axis in (0, 1):  # a wide lamp again
+        beside = (np.arange(count) + by for by in range(-wide, wide + 1))
+        desk = sum(np.take(desk, at, axis, mode="clip") for at in beside)
+        desk /= 2 * wide + 1
+    return slopes, floor, desk.reshape(count**2, -1)
 
 
 def _across(view, points, way):
@@ -421,6 +442,41 @@ def _desk(view, place):
     return cv2.remap(view.light, x, y, cv2.INTER_LINEAR).ravel().astype(float), sight
 
 
+def _without_lamp(bright, smooth, hidden):
+    """The brightness where the walls hide the whole lamp. Only the light of the room is
+    left there, so it is the same all over the shadow.
+
+    smooth: brightness without that shadow. hidden: how much of the lamp is, above 0.
+    Where only the soft end of a shadow is in sight, that still tells how dark the rest
+    is. A thing on a smaller part of it does not change that.
+    """
+    rest = smooth - (smooth - bright) / hidden
+    order = np.argsort(rest)
+    weight = np.cumsum(hidden[order])
+    return rest[order][np.searchsorted(weight, weight[-1] / 2)]
+
+
+def _behind_the_bin(around, free, hidden):
+    """The share of the light of the desk that is missing where the walls hide the whole
+    lamp, or 0 when too little of that shadow is in sight.
+
+    around, free: see _desk(). hidden: at AROUND. The brightness may change slowly from
+    one side to the other, and other things may stand there.
+    """
+    dark, lit = free & (hidden >= BINS["shadow_end"]), free & (hidden == 0)
+    if hidden[dark].sum() * 4 < BINS["shadow_mm2"] or lit.sum() < 200:
+        return 0.0
+    forms = np.column_stack((np.ones(len(AROUND)), AROUND / OUTER))
+    smooth = np.full(len(AROUND), np.median(around[lit]))
+    for _ in range(3):
+        good = lit & (abs(around - smooth) <= BINS["floor_change_max"] * smooth)
+        if good.sum() < 100:
+            break
+        smooth = forms @ np.linalg.lstsq(forms[good], around[good], rcond=None)[0]
+    rest = _without_lamp(around[dark], smooth[dark], hidden[dark])
+    return 1 - rest / np.median(smooth[dark])
+
+
 def shadow(light, sight, desk):
     """How far the light of a lamp goes to the side for every metre that it comes down,
     in the axes of the bin: every slope that fits, the best first. None fits without a
@@ -428,36 +484,25 @@ def shadow(light, sight, desk):
 
     A lamp beside the bin makes one along a wall or along two that meet. A thing that
     lies there may look the same. But the lamp makes another shadow, on the desk behind
-    the opposite walls.
+    the opposite walls, and there as much of its light is missing.
 
     light: brightness of the floor, one value for every millimetre. desk: see _desk().
     """
-    slopes, on_floor = shadows()
+    slopes, on_floor, on_desk = shadows()
     light, sight = light[1::2, 1::2].ravel(), sight[1::2, 1::2].ravel()
-    dark, bright = on_floor @ sight, on_floor @ (light * sight)
-    lit, rest = sight.sum() - dark, (light * sight).sum() - bright
-    apart = rest / np.maximum(lit, 1) - bright / np.maximum(dark, 1)
-    gain = np.where((dark > 0) & (lit > 0) & (apart > 0), dark * lit * apart**2, 0)
+    hidden = on_floor[:, sight]
+    hidden = hidden - hidden.mean(axis=1, keepdims=True)
+    both = hidden @ (light[sight].mean() - light[sight])
+    missing = both / np.maximum((hidden**2).sum(axis=1), 1)  # where the lamp is hidden
+    gain = np.maximum(both, 0) * missing  # how much of the differences it explains
     if not gain.max():
         return []
-    # Several slopes tell the same on the floor, because its border is not looked at
+    # Many slopes tell nearly the same on the floor, because its border is not looked at
     likely = np.flatnonzero(gain >= BINS["shadow_alike"] * gain.max())
-    around, free = desk
-
-    def outside(slope):
-        there = behind(AROUND, slope)
-        if (there & free).sum() < BINS["shadow_mm2"]:
-            return 1.0
-        return np.median(around[there & free]) / np.median(around[free & ~there])
-
-    # A wide lamp makes the end soft: a part of its light goes farther to the side
-    wide = BINS["shadow_wide"] * np.sign(slopes)
-    beside = [min(outside(slopes[k]), outside(slopes[k] + wide[k])) for k in likely]
-    share = (bright / np.maximum(dark, 1) / (rest / np.maximum(lit, 1)))[likely]
-    # Often only the end of that one is in sight, and it is not as dark as the rest
-    least = np.maximum(BINS["shadow_part"] * (1 - share), BINS["shadow_min"])
-    fits = 1 - np.array(beside) >= least
-    return slopes[likely[fits][np.argsort(-gain[likely[fits]])]]
+    lost = np.array([_behind_the_bin(*desk, on_desk[k]) for k in likely])
+    least = np.maximum(BINS["shadow_part"] * missing[likely], BINS["shadow_min"])
+    likely = likely[lost >= least]
+    return slopes[likely[np.argsort(-gain[likely])]]
 
 
 def as_empty(image, sight, slope=None):
@@ -468,18 +513,13 @@ def as_empty(image, sight, slope=None):
     there, or the phone keeps some of its light away. slope: see shadow().
     """
     line = (np.arange(len(image)) + 0.5) / 1000 - INNER
-    a, b = np.meshgrid(line, line, indexing="ij")
-    shade = edge = np.zeros(sight.shape, bool)
-    if slope is not None:
-        ends = (x + (RIM - FLOOR) * by for x, by in zip((a, b), slope, strict=True))
-        shade = np.maximum(*map(abs, ends)) > INNER
-        wide = np.ones((2 * round(1000 * BINS["shadow_soft_m"]) + 1,) * 2)
-        edge = cv2.morphologyEx(shade.astype(np.uint8), cv2.MORPH_GRADIENT, wide) > 0
-    a, b = a / INNER, b / INNER
+    a, b = np.meshgrid(line / INNER, line / INNER, indexing="ij")
     forms = np.stack((np.ones_like(a), a, b, a * a, a * b, b * b), axis=-1)
-    lit, dark = sight & ~shade & ~edge, sight & shade
-    if (dark & ~edge).sum() >= 50:  # a narrow shadow has no part that is all dark
-        dark = dark & ~edge
+    shade = np.zeros(sight.shape) if slope is None else in_shade(slope)
+    # The bin and the lamp are not exactly where the robot thinks
+    window = np.ones((2 * round(1000 * BINS["shadow_soft_m"]) + 1,) * 2)
+    most, least = cv2.dilate(shade, window), cv2.erode(shade, window)
+    lit, dark = sight & (most == 0), sight & (shade >= BINS["shadow_end"])
     low, high = np.empty(image.shape), np.empty(image.shape)
     for number, color in enumerate(np.moveaxis(image.astype(float), 2, 0)):
         smooth = np.median(color[lit if lit.any() else sight])
@@ -492,12 +532,16 @@ def as_empty(image, sight, slope=None):
                 0
             ]
             smooth = np.maximum(forms[..., :count] @ numbers, 1)
-        # Where a wall hides the lamp nothing of its light is left that could change.
-        # The light of the room is still there, so a black pen is darker than a shadow
-        deep = np.percentile(color[dark], 30) if dark.any() else smooth
-        deep = np.clip(deep, BINS["shadow_deep_min"] * smooth, smooth)
-        low[..., number] = np.where(edge | shade, deep, smooth)
-        high[..., number] = np.where(edge | ~shade, smooth, deep)
+        lamp = np.zeros(image.shape[:2])  # what comes from there without the walls
+        if dark.any():
+            smooth = np.broadcast_to(smooth, lamp.shape)
+            room = _without_lamp(color[dark], smooth[dark], shade[dark])
+            # That light gets everywhere. So a black pen is darker than a shadow
+            room = max(room, BINS["shadow_deep_min"] * np.median(smooth[sight]))
+            smooth = np.maximum(smooth, room)
+            lamp = smooth - room
+        low[..., number] = smooth - lamp * most
+        high[..., number] = smooth - lamp * least
     return low, high
 
 
@@ -505,13 +549,20 @@ def things(colors, sight, slope=None):
     """How much of the floor looks as if something lay on it, in mm2.
 
     Something that lies there has a sharp outline. The shadow of the arm, of the phone
-    or of a box beside the bin comes from farther above and ends softly.
+    or of a box beside the bin comes from farther above and ends softly. A narrow line
+    right beside a wall is where the wall meets the floor.
     """
     low, high = as_empty(colors, sight, slope)
     floor = np.median(colors[sight], axis=0).max()
     other = np.maximum(low - colors, colors - high).max(axis=2)
     other = ((other > BINS["floor_change_max"] * floor) & sight).astype(np.uint8)
-    other = cv2.morphologyEx(other, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    narrow, wide = (
+        cv2.morphologyEx(other, cv2.MORPH_OPEN, np.ones((mm, mm), np.uint8))
+        for mm in (2, BINS["seam_mm"])
+    )
+    window = np.ones((2 * BINS["seam_mm"] + 1,) * 2, np.uint8)
+    beside = cv2.erode(sight.astype(np.uint8), window) == 0
+    other = np.where(beside, wide, narrow)
     across, along = (cv2.Sobel(colors, cv2.CV_32F, *by, scale=1 / 8) for by in WAYS)
     sharp = np.hypot(across, along).max(axis=2) > BINS["sharp_per_mm"] * floor
     # Beyond the border of what is in sight stand the walls
@@ -521,6 +572,20 @@ def things(colors, sight, slope=None):
     lines = np.bincount(near[sharp], minlength=count)
     lines[0] = 0
     return int((lines[parts] >= BINS["sharp_mm"]).sum())
+
+
+def left_over(colors, sight, desk):
+    """How much of the floor looks like a thing even in the light that explains most of
+    it, in mm2. desk: see _desk()."""
+    different = things(colors, sight)
+    if different > BINS["floor_spot_mm2"]:  # unless it is the shadow of the walls
+        _, light = as_empty(colors, sight)
+        light = (colors / light).mean(axis=2)
+        for slope in shadow(light, sight, desk):
+            different = min(different, things(colors, sight, slope))
+            if different <= BINS["floor_spot_mm2"]:
+                break
+    return different
 
 
 def why_full(view, one):
@@ -539,16 +604,9 @@ def why_full(view, one):
     floor = np.median(colors[sight], axis=0)
     if np.ptp(floor) > BINS["floor_tint_max"] or floor.max() < BINS["floor_min"]:
         return "its floor has another colour"
-    different = things(colors, sight)
-    if different > BINS["floor_spot_mm2"]:  # unless it is the shadow of the walls
-        _, light = as_empty(colors, sight)
-        light = (colors / light).mean(axis=2)
-        for slope in shadow(light, sight, _desk(view, one.place)):
-            different = min(different, things(colors, sight, slope))
-            if different <= BINS["floor_spot_mm2"]:
-                break
-        else:
-            return f"{different} mm2 of its floor look different"
+    different = left_over(colors, sight, _desk(view, one.place))
+    if different > BINS["floor_spot_mm2"]:
+        return f"{different} mm2 of its floor look different"
     if (least := _lower_edges(view, one.place)) < BINS["face_share_min"]:
         return f"only {100 * least:.0f} % of an edge of its floor is there"
     if one.share - one.beside < BINS["beside_min"]:

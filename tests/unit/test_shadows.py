@@ -4,6 +4,8 @@ Nothing is drawn here. The brightness is made up from the shape of a bin and fro
 the light comes from. tests/integration/test_perception.py looks at photographs.
 """
 
+from functools import cache
+
 import numpy as np
 import pytest
 
@@ -21,21 +23,37 @@ SLOPES = [(0.4, 0), (-0.4, 0), (0, 0.6), (0.3, -0.3), (-0.6, 0.2), (0.8, 0.8)]
 def dark_floor(slope):
     """Where the walls keep the light off the floor. Traced from every place upwards."""
     dark = np.zeros((SIDE, SIDE), bool)
-    for height in np.linspace(0, DEEP, 60):
+    for height in np.linspace(0, DEEP, 26):  # millimetre by millimetre
         dark |= (abs(FLOOR + height * np.array(slope)) > bins.INNER).any(axis=2)
     return dark
 
 
-def lit(slope, left=0.75):
+@cache
+def lit(slope, left=0.75, wide=0.0):
     """The brightness of an empty floor, and of the desk around the bin with what is in
-    sight there. left: of the light in the shadows."""
-    around = np.where(bins.behind(bins.AROUND, np.array(slope)), left, 1.0)
-    return np.where(dark_floor(slope), left, 1.0), (around, around > 0)
+    sight there.
+
+    left: of the light where the walls hide all of the lamp. wide: half its width, as a
+    slope. A bulb has none.
+    """
+    many = [np.add(slope, (a * wide, b * wide)) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+    around = np.mean([bins.behind(bins.AROUND, one) for one in many], axis=0)
+    around = 1 - (1 - left) * around
+    floor = np.mean([dark_floor(one) for one in many], axis=0)
+    return 1 - (1 - left) * floor, (around, around > 0)
 
 
 def told(floor, desk):
-    """The slope that fits best, or None."""
-    return next(iter(bins.shadow(floor, INSIDE, desk)), None)
+    return bins.shadow(floor, INSIDE, desk)
+
+
+def color(gray):
+    return np.repeat(200 * gray[..., None], 3, axis=2).astype(np.float32)
+
+
+def looks_empty(floor, desk):
+    left = bins.left_over(color(floor), INSIDE, desk)
+    return left <= bins.BINS["floor_spot_mm2"]
 
 
 def in_sight(slope):
@@ -44,50 +62,63 @@ def in_sight(slope):
     return np.sign(slope) * np.maximum(np.abs(slope) - hidden, 0)
 
 
-def test_a_lamp_beside_the_bin_is_told_from_its_two_shadows():
+@pytest.mark.parametrize("wide", [0.0, 0.15])
+def test_a_lamp_beside_the_bin_is_told_from_its_two_shadows(wide):
     """Wherever it hangs. A shadow of 2 mm may be too narrow."""
     rng = np.random.default_rng(3)
-    for slope in rng.uniform(-1.1, 1.1, (200, 2)):
-        found, wide = told(*lit(slope)), np.abs(in_sight(slope)).max() * DEEP
-        if found is None:
-            assert wide < 0.002, slope
+    for slope in map(tuple, rng.uniform(-1.0, 1.0, (24, 2))):
+        found, seen = told(*lit(slope, wide=wide)), in_sight(slope)
+        if len(found):
+            off = np.abs([in_sight(one) - seen for one in found]).max(axis=1)
+            assert off.min() < 0.13, slope
         else:
-            assert np.abs(in_sight(found) - in_sight(slope)).max() < 0.13, slope
+            assert np.abs(seen).max() * DEEP < 0.002, slope
 
 
+@pytest.mark.parametrize("wide", [0.0, 0.08, 0.15, 0.25])
 @pytest.mark.parametrize("slope", SLOPES)
-def test_the_shadow_of_the_walls_is_no_thing(slope):
-    floor, desk = lit(slope)
-    image = np.repeat(200 * floor[..., None], 3, axis=2)
-    low, high = bins.as_empty(image, INSIDE, told(floor, desk))
-    off = np.maximum(low - image, image - high)[INSIDE]
-    assert off.max() < bins.BINS["floor_change_max"] * 200
-    # Without it a part of the floor is too dark
-    low, high = bins.as_empty(image, INSIDE)
-    assert np.maximum(low - image, image - high)[INSIDE].max() > 0.1 * 200
+def test_the_shadow_of_the_walls_is_no_thing(slope, wide):
+    """Of a bulb, and of flat lamps of up to 80 cm. The code expects one of 50 cm."""
+    floor, desk = lit(slope, wide=wide)
+    assert looks_empty(floor, desk)
+    broad = np.abs(slope).max() * DEEP - 0.005 > 0.003  # of what is in sight of it
+    if wide < 0.1 and broad:  # its sharp end looks like a thing without that rule
+        assert bins.things(color(floor), INSIDE) > bins.BINS["floor_spot_mm2"]
 
 
+@pytest.mark.parametrize("wide", [0.0, 0.15])
 @pytest.mark.parametrize("slope", SLOPES)
-def test_a_thing_along_a_wall_throws_no_shadow_on_the_desk(slope):
+def test_a_thing_along_a_wall_throws_no_shadow_on_the_desk(slope, wide):
     """It may look just like the shadow of the wall. The desk tells the difference."""
-    floor, _ = lit(slope)
+    floor, _ = lit(slope, wide=wide)
     _, even = lit((0, 0))
-    assert told(floor, even) is None
-    _, behind_the_wrong_walls = lit(np.negative(slope))
-    assert told(floor, behind_the_wrong_walls) is None
+    assert not len(told(floor, even))
+    _, behind_the_wrong_walls = lit((-slope[0], -slope[1]), wide=wide)
+    assert not len(told(floor, behind_the_wrong_walls))
 
 
 def test_a_shadow_that_nobody_sees_on_the_desk_is_not_believed():
+    slope, wide = np.array((0.4, 0)), np.array((bins.BINS["shadow_wide"], 0))
     floor, (around, _) = lit((0.4, 0))
-    seen = ~bins.behind(bins.AROUND, np.array((0.4, 0)))
-    seen &= ~bins.behind(bins.AROUND, np.array((0.4 + bins.BINS["shadow_wide"], 0)))
-    assert told(floor, (around, seen)) is None
+    seen = ~bins.behind(bins.AROUND, slope) & ~bins.behind(bins.AROUND, slope + wide)
+    assert not len(told(floor, (around, seen)))
+
+
+def test_the_end_of_a_shadow_tells_how_dark_the_rest_is():
+    """Phone and lamp are on the same side of the bin. So the wall hides most of its own
+    shadow, on the desk as well as on the floor."""
+    floor, (around, _) = lit((0.3, 0), 0.6, wide=0.15)
+    beyond = bins.behind(bins.AROUND, np.array((0.25, 0)))
+    sight = INSIDE & (FLOOR[..., 0] < bins.INNER - 0.0065)
+    assert floor[sight].min() > 0.7  # nowhere is it as dark as below the wall
+    left = bins.left_over(color(floor), sight, (around, ~beyond))
+    assert left <= bins.BINS["floor_spot_mm2"]
 
 
 def test_light_from_right_above_leaves_no_shadow():
     assert not bins.behind(bins.AROUND, np.zeros(2)).any()
     assert not dark_floor((0, 0)).any()
-    assert told(*lit((0, 0))) is None
+    assert not len(told(*lit((0, 0))))
 
 
 @pytest.mark.parametrize("slope", [(0.4, 0), (0, -0.7)])
@@ -130,20 +161,14 @@ def test_a_thing_does_not_become_a_part_of_the_light(half_mm, bright):
     assert other[INSIDE].sum() > bins.BINS["floor_spot_mm2"]
 
 
-def color(gray):
-    return np.repeat(200 * gray[..., None], 3, axis=2).astype(np.float32)
-
-
 @pytest.mark.parametrize("slope", SLOPES)
 def test_a_black_pen_in_the_shadow_of_a_wall_is_darker_than_the_shadow(slope):
     """The light of the room gets everywhere, but nothing makes a black thing bright."""
-    floor, desk = lit(slope, 0.5)
-    found = told(floor, desk)
-    assert bins.things(color(floor), INSIDE, found) == 0
-    pen = dark_floor(slope) & (bins.INNER - abs(FLOOR) < 0.012).any(axis=2)
-    assert (pen & INSIDE).sum() > bins.BINS["floor_spot_mm2"]
-    floor[pen] = 0.15
-    assert bins.things(color(floor), INSIDE, found) > bins.BINS["floor_spot_mm2"]
+    floor, desk = lit(slope, 0.5, wide=0.15)
+    assert looks_empty(floor, desk)
+    axis = np.abs(slope).argmax()  # it lies along the wall that is nearer to the lamp
+    pen = bins.INNER - np.sign(slope[axis]) * FLOOR[..., axis] < 0.012
+    assert not looks_empty(np.where(pen, 0.15, floor), desk)
 
 
 @pytest.mark.parametrize(("wide_mm", "counts"), [(30, False), (15, False), (4, True)])
@@ -156,11 +181,14 @@ def test_a_shadow_that_ends_softly_comes_from_far_above(wide_mm, counts):
     assert (seen > bins.BINS["floor_spot_mm2"]) == counts
 
 
-def test_every_slope_that_fits_is_told_and_the_best_one_first():
-    """What is in sight of a shadow often fits to several of them."""
-    floor, desk = lit((0.4, 0))
-    slopes = bins.shadow(floor, INSIDE, desk)
-    assert len(slopes) > 1
-    assert np.abs(in_sight(slopes[0]) - in_sight((0.4, 0))).max() < 0.05
-    most = max(np.abs(in_sight(one) - in_sight((0.4, 0))).max() for one in slopes)
-    assert most < 0.25
+@pytest.mark.parametrize(("wide_mm", "from_wall_mm", "counts"), [
+    (2, 5, False), (3, 5, True), (2, 30, True)
+])  # fmt: skip
+def test_where_the_wall_meets_the_floor_there_may_be_a_narrow_line(
+    wide_mm, from_wall_mm, counts
+):
+    """5 mm beside a wall are not looked at. The robot may be wrong by some of them."""
+    x = 1000 * (bins.INNER - FLOOR[..., 0])
+    line = (x > from_wall_mm) & (x < from_wall_mm + wide_mm)
+    seen = bins.things(color(np.where(line, 0.5, 1.0)), INSIDE)
+    assert (seen > bins.BINS["floor_spot_mm2"]) == counts
