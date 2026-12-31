@@ -56,7 +56,7 @@ import zlib
 from contextlib import ExitStack, chdir, contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import cache, partial
-from itertools import product
+from itertools import product, zip_longest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -1138,9 +1138,10 @@ def compare(study, seed, condition, error=None, save=None, told=None):
             reason = study.look.doubt or reason
             pictures += study.look.others.values()
         lost = sorted({n for picture in pictures for n in unread(picture, needed)})
-        if save:  # the phones beside each other
-            views = study.look.views[1:] if study.look else []
-            shots = [(photo, pose), *((view.image, view.pose) for view in views)]
+        if save:  # the phones beside each other, also one that cannot read the sheet
+            others = study.look.others.values() if study.look else ()
+            poses = [view.pose for view in study.look.views[1:]] if study.look else ()
+            shots = [(photo, pose), *zip_longest(others, poses)]
             shots = [findings(*shot, seen, told) for shot in shots]
             bins.save(save(), np.hstack(shots))
         off = apart(pose, blocks.camera_pose(data)) if pose is not None else ("", "")
@@ -1175,9 +1176,9 @@ def compare(study, seed, condition, error=None, save=None, told=None):
 def look_inside(study, seed, condition, save=None):
     """One picture of bins in which something lies. How many of them look empty?
 
-    A bin that is not found at all is safe as well, so it is counted by itself. So is
-    what was found and is none of these bins. The study goes on when a check would stop
-    the robot, and the reason tells of it.
+    A bin that is not found at all is safe as well, so it is counted by itself. What was
+    found beside a bin and does not look empty is safe too. The study goes on when a
+    check would stop the robot, and the reason tells of it.
     """
     row = describe(study, condition, None)
     row |= {"thing": study.thing[0], "bright": study.thing[1], "seed": seed}
@@ -1199,8 +1200,8 @@ def look_inside(study, seed, condition, save=None):
         if not study.as_released:
             reason = study.look.doubt or reason
         if save:
-            pictures = [view.image for view in study.look.views] if study.look else []
-            bins.save(save(), np.hstack(pictures or [study.shown(image)]))
+            others = study.look.others.values() if study.look else ()
+            bins.save(save(), np.hstack([study.shown(image), *others]))
         with_thing = {number for number in ids if number not in layout.occupied}
         chosen = [study.bin_near(place) for place in places]
         found = study.look.bins if study.by_shape and study.look else []
@@ -1210,14 +1211,16 @@ def look_inside(study, seed, condition, save=None):
         "as_empty": len(with_thing & {*chosen}),
         "not_found": len(with_thing - {*known}) if study.by_shape else "",
         # A place without a bin, or a bin with a box that looks empty
-        "wrong": (known if study.by_shape else chosen).count(None)
-        + sum(number in layout.occupied for number in chosen),
+        "wrong": sum(n is None or n in layout.occupied for n in chosen),
     }
     return row | counts | {"reason": reason} | versions()
 
 
 def findings(image, pose, seen, tiers):
-    """The picture with a line around the box and a cross in every empty bin found."""
+    """The picture with a line around the box and a cross in every empty bin found.
+
+    pose: None for a camera that could not read the sheet. Then nothing was found.
+    """
     image = image.copy()
     if seen is not None:
         size = bins.stack.SIZE

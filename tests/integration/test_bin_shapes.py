@@ -387,6 +387,20 @@ def test_pictures_that_show_the_box_in_two_places_stop_the_robot(shapes, poses):
             shapes.find_box([first, second], [], 1)
 
 
+@pytest.mark.parametrize("turn", [90, 45, 15])
+def test_pictures_that_show_the_box_turned_in_two_ways_stop_the_robot(
+    shapes, poses, turn
+):
+    """Its middle stays where it is, so the places alone tell nothing."""
+    first = Drawing(shapes, poses[0]).box(BOX).view()
+    second = Drawing(shapes, poses[1]).box(np.add(BOX, (0, 0, np.deg2rad(turn))))
+    second = second.view()
+    boxes = [shapes.find_box([view], [], 1)[0] for view in (first, second)]
+    assert np.linalg.norm(boxes[0][:2] - boxes[1][:2]) < 0.001
+    with pytest.raises(ValueError, match="do not show one and the same box"):
+        shapes.find_box([first, second], [], 1)
+
+
 @pytest.mark.parametrize(("away", "stops"), [(0.0012, False), (0.0022, True)])
 def test_no_two_pictures_may_show_the_box_far_apart(shapes, poses, away, stops):
     """Each of them is near to the first picture, but on another side of it."""

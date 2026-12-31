@@ -701,6 +701,6 @@
 <text x="829.0" y="1252.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">2/30장 못 읽음</text>
 <circle cx="822.0" cy="1262.0" r="3" fill="#f47230"/>
 <text x="829.0" y="1266.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">1/30장 읽고도 멈춤</text>
-<text x="500.0" y="1286.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">화살표는 1.25mm보다 더 틀렸다는 뜻입니다. 선이 하나뿐이면</text>
-<text x="500.0" y="1302.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">다른 쪽 인쇄물은 사진에 다 들어오지 않습니다.</text>
+<text x="500.0" y="1286.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">화살표는 1.25mm보다 더 틀렸다는 뜻입니다. 선이 하나뿐이면 다른 쪽</text>
+<text x="500.0" y="1302.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">인쇄물은 사진에서 잘리거나 가장자리에 15픽셀보다 가깝습니다.</text>
 </svg>

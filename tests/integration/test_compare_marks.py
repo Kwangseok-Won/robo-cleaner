@@ -1018,9 +1018,10 @@ def test_a_picture_that_stops_the_robot_says_so_in_the_table_of_things(
     study.thing = "box", 0.9
     row = marks.look_inside(study, SEED, "layout")
     assert row["reason"].startswith("Reference in a wrong place or size: table edge")
-    # Every bin seems to stand 10 mm from where it is, so none of them counts as found
+    # Every bin seems to stand 10 mm from where it is, so none of them counts as found.
+    # As something lies in all of them, the robot would go to none.
     assert (row["bins"], row["as_empty"]) == (3, 0)
-    assert (row["not_found"], row["wrong"]) == (3, 3)
+    assert (row["not_found"], row["wrong"]) == (3, 0)
 
     find = marks.shapes.find_bins
     monkeypatch.setattr(marks.shapes, "find_bins", lambda *views: find(*views)[1:])
@@ -1044,16 +1045,20 @@ def test_a_place_far_from_every_bin_stands_for_none_of_them(marks, monkeypatch):
             marks.replace(one, place=one.place + beside) for one in find(*views)
         ],
     )
-    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")  # all look empty
-    counts = []
-    for far in (0.120, 0.006, 0.004):  # up to 5 mm the robot would still hit it
+
+    def counts(far):
         beside[1] = far
         study = marks.Study("sheet_only", "s8_here", table="white", level=1)
         study.thing = "box", 0.9
         row = marks.look_inside(study, SEED, "layout")
         assert (row["reason"], row["bins"]) == ("", 1)
-        counts.append([row[key] for key in ("as_empty", "not_found", "wrong")])
-    assert counts == [[0, 1, 1], [0, 1, 1], [1, 0, 0]]
+        return [row[key] for key in ("as_empty", "not_found", "wrong")]
+
+    # Up to 5 mm the robot would still hit it. What looks full is no goal at all.
+    assert [counts(far) for far in (0.006, 0.004)] == [[0, 1, 0], [0, 0, 0]]
+    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")  # all look empty
+    expected = [[0, 1, 1], [0, 1, 1], [1, 0, 0]]
+    assert [counts(far) for far in (0.120, 0.006, 0.004)] == expected
 
 
 @render
@@ -1200,6 +1205,29 @@ def test_the_command_writes_down_how_it_measured(
         (row,) = csv.DictReader(stream)
     assert (row["marks"], row["camera"], row["table"]) == ("joined", "now", "white")
     assert (row["photo"], row["seed"]) == ("0" if sharp else "1", str(FULL))
+
+
+@render
+@pytest.mark.parametrize("what", ["compare", "look_inside"])
+def test_the_picture_of_a_phone_that_cannot_read_the_sheet_is_saved_too(
+    marks, monkeypatch, tmp_path, what
+):
+    """It shows why the robot has stopped. The phones after it are there as well."""
+    front = next(iter(marks.PHONES))
+    turned = marks.PHONES[front] | {"aim_m": [0.12, 0.60, 0.0]}  # beside the sheet
+    monkeypatch.setitem(marks.PHONES, front, turned)
+    study = marks.Study("sheet_only", "s8_here", table="white", phones=3)
+    study.thing = ("flat", 0.5) if what == "look_inside" else None
+    path = tmp_path / "all.png"
+    row = getattr(marks, what)(study, SEED, "layout", save=lambda: path)
+    assert row["reason"].startswith("Reference not read")
+    assert row["reason"].endswith(f"by the {front} phone")
+    assert len(study.look.views) == 1 and len(study.look.others) == 2
+    saved = marks.cv2.cvtColor(marks.cv2.imread(str(path)), marks.cv2.COLOR_BGR2RGB)
+    pictures = np.hsplit(saved, 3)
+    for picture, other in zip(pictures[1:], study.look.others.values(), strict=True):
+        np.testing.assert_array_equal(picture, other)
+    np.testing.assert_array_equal(pictures[0], study.look.views[0].image)
 
 
 def test_no_picture_takes_the_place_of_another(marks, monkeypatch, tmp_path):

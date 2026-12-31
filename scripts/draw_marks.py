@@ -176,8 +176,9 @@ def draw_cameras(figure, folder, x, top):
             pair = series["marks"], camera["camera"], series["table"]
             names = "marks", "camera", "table"
             own = [row for row in rows if tuple(map(row.get, names)) == pair]
-            if len(own) not in (0, last - first + 1):
-                raise ValueError(f"{pair} has {len(own)} pictures")
+            seeds = sorted(int(row["seed"]) for row in own)
+            if own and seeds != [*range(first, last + 1)]:  # every layout, and once
+                raise ValueError(f"{pair} has pictures of the seeds {seeds}")
             color, errors = SERIES[number], worst_of(own)
             level = middle + (number - (len(figure["series"]) - 1) / 2) * 8
             notes += [(color, words) for words in lost(own, figure)]

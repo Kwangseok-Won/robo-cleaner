@@ -473,8 +473,8 @@ def find_box(views, found, tiers):
     tiers: how many boxes stand on each other. A higher top looks larger, so an outline
     of another size is not the told box. The first picture has to show exactly one.
     Every other picture in which its outline fits makes the place more exact, and no two
-    of them may tell places that are far apart. The second value is the number of these
-    pictures and of the first.
+    of them may tell places that are far apart. One box has to fit them all as well as a
+    single one. The second value is the number of these pictures and of the first.
     """
     sizes = (*bins.stack.SIZE[:2], tiers * bins.stack.SIZE[2])
     first, *others = (_boxes(view, found, sizes) for view in views)
@@ -490,7 +490,9 @@ def find_box(views, found, tiers):
     if max(away, default=0) > SETUP["box_apart_max_m"]:
         raise ValueError("The pictures show the box in different places")
     if len(outlines) > 1:
-        box, _, _ = blocks.fit_box(outlines, sizes)
+        box, _, sure = blocks.fit_box(outlines, sizes)
+        if sure < blocks.SURE:  # in the same place, but turned in another way
+            raise ValueError("The pictures do not show one and the same box")
     return box, len(outlines)
 
 
