@@ -42,8 +42,19 @@
 .photos figure { margin: 0 } .photos img { display: block; width: 100%; border-radius: 9px }
 .photos figcaption { margin-top: 4px; font-size: .84rem; color: var(--muted) }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-/* FitAddon takes this space into account, but not the space of .screen. */
-.screen .xterm { padding: 10px 4px 10px 12px }
+/* FitAddon takes this space into account, but not the space of .screen. On the left are the numbers of the lines. */
+.screen { --gap: 12px; --start: calc(2 * var(--gap) + var(--digits, 3) * 1ch) }
+.screen .xterm { padding: 10px 4px 10px var(--start) }
+/* No text of the page: nobody marks, copies or finds a number, and no screen reader tells it. */
+.screen .xterm-rows > div::before {
+  content: attr(data-line); content: attr(data-line) / "";
+  position: absolute; right: calc(100% + var(--gap)); color: #8ca3b5;
+}
+@media (max-width: 560px) { .screen { --gap: 7px } .screen .xterm { padding-right: 0 } } /* so 33 letters fit on the smallest phone */
+/* The wheel moves the lines over their numbers as well. */
+.screen .xterm-scrollable-element { margin-left: calc(-1 * var(--start)); padding-left: var(--start) }
+/* What a screen reader marks lies on the text. */
+.screen .xterm .xterm-accessibility:not(.debug) { top: 10px; left: var(--start) }
 .screen .xterm .xterm-viewport { background: none }
 .screen:focus-within { outline: 3px solid #4c93d8; outline-offset: 2px }
 /* Without a mouse the terminal is as high as the log. The search stays in the window, or nobody gets to it. */

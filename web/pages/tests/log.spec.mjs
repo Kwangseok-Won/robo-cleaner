@@ -22,7 +22,22 @@ const press = (page, name) => page.getByRole("button", { name, exact: true }).cl
 const rows = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => one.textContent.replaceAll("\u00a0", " ").trimEnd()));
 const tidy = (row) => row.replace(/\s+/g, " ").trim();
 const words = async (page) => (await rows(page)).filter(Boolean).map(tidy);
+// Every number beside the text as the browser draws it, with the rows of its line. Rows without a number go on with that line.
+const numbered = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => {
+  const lines = [];
+  for (const row of all) {
+    const number = getComputedStyle(row, "::before").content.split('"')[1], text = row.textContent.replaceAll("\u00a0", " ").trimEnd();
+    if (number) lines.push([Number(number), [text]]);
+    else if (text) (lines.at(-1) ?? lines[lines.push([0, []]) - 1])[1].push(text);
+  }
+  return lines;
+});
 const handle = (page) => page.getByRole("separator", { name: "터미널 높이" });
+// Goes to the end of a log with this many lines. While they are still being written, the terminal goes back to its beginning.
+const toEnd = (page, count) => expect(async () => {
+  await terminal(page).press("End");
+  expect((await numbered(page)).at(-1)?.[0]).toBe(count);
+}).toPass();
 // The terminal draws in the next frame.
 const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -64,12 +79,12 @@ function sentence(event) {
   }[event.event] ?? [event.reason];
   return [`${event.sim_time_s.toFixed(3)}초`, STAGES[event.stage], EVENTS[event.event], more.filter(Boolean).join(" · ")].filter(Boolean).join(" ");
 }
-// Every row of a record: a title above each episode, and an empty row above each title but the first.
-function rowsOf(id) {
-  const events = linesIn(id).map((line) => JSON.parse(line));
+// Every row of a record: a title above each episode, and an empty row above each title but the first. raw: as it is in the file.
+function rowsOf(id, raw) {
+  const all = linesIn(id), events = all.map((line) => JSON.parse(line));
   return events.flatMap((event, i) => {
     const before = events[i - 1]?.episode_id;
-    return [...(event.episode_id === before ? [] : [...(before ? [""] : []), `에피소드 ${event.episode_id.slice(0, 8)}`]), sentence(event)];
+    return [...(event.episode_id === before ? [] : [...(before ? [""] : []), `에피소드 ${event.episode_id.slice(0, 8)}`]), raw ? all[i] : sentence(event)];
   });
 }
 
@@ -541,6 +556,167 @@ async function openWith(page, text) {
   await page.goto("/log.html#bin8");
 }
 const small = (seq, sim_time_s, more) => JSON.stringify({ episode_id: "a", seq, sim_time_s, stage: "carry", event: "started", reason: "", ...more });
+// A log with this many lines, and every one tells its own number. Each fourth of them needs more than one row.
+const long = (count) => Array.from({ length: count - 1 }, (_, i) => small(i + 1, 1, { reason: `line ${i + 2} ${"x".repeat((i + 2) % 4 ? 5 : 170)}` })).join("\n");
+
+test("in every picture the numbers belong to their lines, and the first line stays while the size changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await openWith(page, long(3000));
+  await expect.poll(async () => (await numbered(page))[0]).toEqual([1, ["에피소드 a"]]);
+  // What the terminal shows in each picture while something is done. A message comes right behind the picture.
+  const during = async (act) => {
+    await page.evaluate(() => {
+      const { port1, port2 } = new MessageChannel(), rows = document.querySelector(".xterm-rows").children;
+      const pictures = window.pictures = [];
+      port1.onmessage = () => pictures.push([...rows].map((row) => [row.dataset.line, row.textContent.replaceAll("\u00a0", " ").trim()]));
+      (function next() { if (window.pictures !== pictures) return; port2.postMessage(0); requestAnimationFrame(next); })();
+    });
+    await act();
+    await page.waitForTimeout(100);
+    const pictures = await page.evaluate(() => { const all = window.pictures; delete window.pictures; return all; });
+    for (const rows of pictures) for (const [number, text] of rows) expect(number, text).toBe(text.match(/line (\d+)/)?.[1] ?? (text.startsWith("에피소드") ? "1" : ""));
+    return [...new Set(pictures.map(([[, text]]) => text.match(/line \d+/)?.[0] ?? text))]; // the first line of each
+  };
+  const press = async (...keys) => { for (const key of keys) await terminal(page).press(key); };
+  await during(() => press("PageDown", "PageDown", "ArrowDown", "End", "PageUp", "Home", "PageDown"));
+  await page.locator(".screen").hover();
+  expect((await during(async () => { for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 500); })).length).toBeGreaterThan(5);
+  const [first] = await during(() => drawn(page));
+  expect(first).toMatch(/^line \d+$/);
+  expect(await during(() => pull(page, handle(page), [0, 130], [0, -200], [0, 40]))).toEqual([first]);
+  expect(await during(async () => { for (const width of [1000, 720, 1280]) { await page.setViewportSize({ width, height: 860 }); await drawn(page); await drawn(page); } })).toEqual([first]);
+  await press("End");
+  await expect.poll(async () => (await numbered(page)).at(-1)[0]).toBe(3000);
+});
+
+test("every line has one number, and that is the same on a phone and in the view of the file", async ({ browser }) => {
+  const wide = await browser.newPage(tablet), narrow = await browser.newPage(phone), plain = (rows) => tidy(rows.join(" ")).replaceAll(" · ", " ");
+  for (const id of ["ros2", "bin8"]) { // the second one begins with 1 again
+    const count = rowsOf(id).length, all = Array.from({ length: count }, (_, i) => i + 1);
+    for (const page of [wide, narrow]) {
+      if (page.url() === "about:blank") await open(page, id); else await record(page).selectOption(id);
+      await expect.poll(async () => (await numbered(page)).map(([number]) => number), id).toEqual(all);
+      expect((await numbered(page)).map(([, rows]) => plain(rows))).toEqual(rowsOf(id).map((row) => row.replaceAll(" · ", " ")));
+      await page.getByLabel("원문 보기").check();
+      await expect.poll(async () => (await numbered(page)).map(([, rows]) => rows.join("")), id).toEqual(rowsOf(id, true));
+      expect((await numbered(page)).map(([number]) => number)).toEqual(all);
+      await page.getByLabel("원문 보기").uncheck();
+    }
+  }
+  for (const page of [wide, narrow]) await page.close();
+  // The smallest phone has room for 33 letters, so no word is broken. Details that need more get rows of their own.
+  const tiny = await browser.newPage({ ...phone, viewport: { width: 320, height: 568 } });
+  await open(tiny, "ros2");
+  const written = bare(linesOf(parse(linesIn("ros2")), false, true)).join("\r\n").split("\r\n").map((row) => row.trimEnd());
+  await expect.poll(() => rows(tiny)).toEqual(written);
+  const judged = (seq, length) => small(seq, 1, { event: "judged", outcome: "success", reason: "x".repeat(length), safety: "clear" });
+  await openWith(tiny, [judged(1, 7), judged(2, 8), judged(3, 10)].join("\n"));
+  await expect.poll(async () => (await numbered(tiny)).slice(1).map(([, rows]) => rows.length)).toEqual([2, 4, 4]);
+  await tiny.close();
+});
+
+test("a mouse marks no number, and none is copied", async ({ log, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(log, "day12");
+  const shown = await rows(log), clipboard = () => log.evaluate(() => navigator.clipboard.readText()), copy = async () => {
+    await log.evaluate(() => navigator.clipboard.writeText("nothing"));
+    await log.keyboard.press("ControlOrMeta+c");
+    return clipboard();
+  };
+  const boxes = await log.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => { const { left, top, height } = one.getBoundingClientRect(); return [left - 16, top + height / 2]; })); // on the numbers
+  const drag = async (from, to, right = 0) => {
+    await log.mouse.move(...boxes[from]);
+    await log.mouse.down();
+    await log.mouse.move(boxes[to][0] + right, boxes[to][1], { steps: 5 });
+    await log.mouse.up();
+  };
+  await drag(3, 6); // along the numbers
+  expect(await copy()).toBe([...shown.slice(3, 6), ""].join("\n"));
+  await drag(3, 6, 1100); // from a number into the text
+  expect(await copy()).toBe(shown.slice(3, 7).join("\n"));
+  await drag(6, 3); // and up
+  expect(await copy()).toBe([...shown.slice(3, 6), ""].join("\n"));
+  await log.mouse.dblclick(...boxes[8]);
+  expect(shown[8].startsWith(await copy())).toBe(true); // what stands there first, and that is no number
+  expect(await clipboard()).not.toMatch(/\d/);
+  await log.mouse.click(...boxes[8], { clickCount: 3 });
+  expect(await copy()).toBe(shown[8]);
+  // All of the page, as the browser marks it. The lines in it are those for a screen reader, which come a moment later.
+  await expect(log.locator(".xterm-accessibility-tree")).toContainText(shown[0]);
+  await log.locator("h1").click();
+  await log.keyboard.press("ControlOrMeta+a");
+  const all = (await copy()).split(/\r?\n/).map((line) => line.replaceAll("\u00a0", " ").trimEnd()), at = all.indexOf(shown[0]);
+  expect(at).toBeGreaterThan(0);
+  expect(all.slice(at).filter(Boolean).slice(0, 20)).toEqual(shown.filter(Boolean).slice(0, 20));
+});
+
+test("the wheel moves the lines over their numbers as well", async ({ log }) => {
+  await open(log, "day12");
+  const { x } = await log.locator(".screen").boundingBox(), first = async () => (await numbered(log))[0][0];
+  expect(await first()).toBe(1);
+  for (const [right, before] of [[30, 1], [3, 2]]) { // on a number, and at the very edge
+    await log.mouse.move(x + right, 500);
+    await log.mouse.wheel(0, 300);
+    await expect.poll(first).toBeGreaterThan(before);
+  }
+  await expect.poll(async () => { await log.mouse.wheel(0, -300); return first(); }).toBe(1);
+  expect(await log.evaluate(() => scrollY)).toBe(0);
+});
+
+test("neither a search nor a screen reader finds a number", async ({ browser }) => {
+  for (const device of [{ viewport: { width: 1280, height: 860 } }, phone]) {
+    const page = await browser.newPage(device), text = Array.from({ length: 300 }, (_, i) => small(i + 1, 1, { reason: "x" })).join("\n");
+    await openWith(page, text);
+    await expect.poll(async () => (await numbered(page)).length).toBeGreaterThan(20);
+    await toEnd(page, 301);
+    // The one of the browser, and that of the page.
+    expect(await page.evaluate(() => ["운반", "298"].map((word) => { getSelection().removeAllRanges(); return window.find(word, false, false, true); }))).toEqual([true, false]);
+    await page.getByLabel("찾기").fill("298");
+    await expect(page.getByRole("search").getByRole("status")).toHaveText("없음");
+    const session = await page.context().newCDPSession(page), told = async (part) => {
+      const { nodes } = await session.send("Accessibility.getFullAXTree");
+      return nodes.filter(({ ignored, name }) => !ignored && name?.value?.includes(part)).map(({ name }) => name.value);
+    };
+    await expect.poll(async () => (await told("운반")).length).toBeGreaterThan(20); // the lines themselves are read
+    for (const number of ["297", "299", "301"]) expect(await told(number)).toEqual([]);
+    if (device === phone) { await page.close(); continue; }
+    // What a screen reader marks lies on the text, and not on the numbers.
+    const [read, seen] = await page.evaluate(() => [".xterm-accessibility-tree", ".xterm-rows"].map((one) => { const { left, top } = document.querySelector(one).firstElementChild.getBoundingClientRect(); return [Math.round(left), Math.round(top)]; }));
+    expect(read).toEqual(seen);
+    await page.close();
+  }
+});
+
+test("the numbers look like the text and leave it all of the other room", async ({ page }) => {
+  const look = () => page.evaluate(() => {
+    const [pane, text] = [".screen", ".xterm-screen"].map((one) => document.querySelector(one).getBoundingClientRect()), rows = [...document.querySelectorAll(".xterm-rows > div")];
+    const at = rows.findLastIndex((row) => row.dataset.line), own = getComputedStyle(rows[at]), number = getComputedStyle(rows[at], "::before");
+    const full = rows.find((row, i) => rows[i + 1]?.textContent && !rows[i + 1].dataset.line), letter = parseFloat(number.width) / rows[at].dataset.line.length;
+    return {
+      like: ["fontFamily", "fontSize", "lineHeight", "fontWeight"].every((one) => own[one] === number[one]) && number.lineHeight === own.height,
+      size: number.fontSize, level: parseFloat(number.top) - (rows[at].offsetTop), letter,
+      left: text.left - pane.left, gap: parseFloat(number.right) - text.width, begins: text.left + parseFloat(number.left) - pane.left, // before the number is still some room
+      free: pane.right - text.left - full.textContent.length * letter, wide: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  const places = {};
+  for (const [width, size, count] of [[1280, "13px", 999], [1280, "13px", 1000], [700, "13px", 999], [400, "12px", 999], [400, "12px", 1000]]) {
+    await page.setViewportSize({ width, height: 860 });
+    await openWith(page, long(count));
+    await page.getByLabel("원문 보기").check(); // lines that need more than one row in every window
+    await toEnd(page, count);
+    const { like, size: own, level, letter, left, gap, begins, free, wide } = await look(), what = `${width} ${count}`;
+    expect([like, own, Math.abs(level) < 1, wide], what).toEqual([true, size, true, 0]);
+    expect(gap, what).toBeGreaterThanOrEqual(7);
+    expect(begins, what).toBeGreaterThanOrEqual(6);
+    // No letter is cut, or lies below the bar for scrolling, which has 14 pixels. One more would not fit.
+    expect(free, what).toBeGreaterThanOrEqual(14);
+    expect(free, what).toBeLessThan(14 + 5 + letter);
+    places[what] = left / letter;
+  }
+  // The place for three digits is always there, and a fourth one comes with the thousandth line.
+  for (const width of [1280, 400]) expect(places[`${width} 1000`] - places[`${width} 999`]).toBeCloseTo(1, 1);
+});
 
 test("what was found or marked stays marked when the terminal gets another size", async ({ log, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -1002,6 +1178,10 @@ test("every colour can be read", async ({ log }) => {
     }
   }
   expect(seen.size).toBeGreaterThanOrEqual(6); // time, stage, plain, success, failure and warning
+  // The numbers of the lines are quieter than the text.
+  const [number, plain, back] = await log.locator(".xterm-rows > div").first().evaluate((row) => [getComputedStyle(row, "::before").color, getComputedStyle(row).color, getComputedStyle(row.closest(".screen")).backgroundColor]);
+  expect(contrast(number, back)).toBeGreaterThan(4.5);
+  expect(contrast(number, back)).toBeLessThan(contrast(plain, back) / 1.5);
   // The terminal and the space around its text have one colour.
   const colours = await log.locator(".screen, .screen *").evaluateAll((all) => all.filter((one) => one.clientWidth > 300).map((one) => getComputedStyle(one).backgroundColor));
   expect(new Set(colours.filter((colour) => !/^rgba\(.*, 0\)$/.test(colour))).size).toBe(1);

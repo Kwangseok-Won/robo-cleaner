@@ -9,6 +9,7 @@ import { expect } from "@playwright/test";
 import { readReasons } from "../plugins.js";
 import { heard, line, many, test, words } from "./following.mjs";
 import { root } from "./git.mjs";
+import { pull } from "./pull.mjs";
 
 const pages = fileURLToPath(new URL("..", import.meta.url));
 test("a run that has just failed leads to the stage and to the line of code", async ({ page, serve, folder }) => {
@@ -129,6 +130,53 @@ test("the page follows a run while the robot writes", async ({ page, serve, fold
   await serve(port);
   await expect(page.getByText("에피소드 1개, 사건 2건.")).toBeVisible();
   await expect.poll(() => words(page)).toEqual(["에피소드 eeeeeeee", "2.000초 들기 시작", "3.000초 운반 시작"]);
+});
+
+test("a run stays at its end while somebody moves the edge of the terminal, and its numbers go on", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), all = page.locator(".xterm-rows > div"), handle = page.getByRole("separator", { name: "터미널 높이" });
+  const numbers = () => all.evaluateAll((all) => all.map((row) => row.dataset.line).filter(Boolean)), until = (last) => Array.from({ length: last }, (_, i) => `${i + 1}`);
+  // The number of the last line, and the time that stands in it.
+  const end = () => all.evaluateAll((all) => { const row = all.findLast((one) => one.textContent.trim()); return [row?.dataset.line, parseInt(row?.textContent)]; });
+  const begin = () => page.locator(".xterm-screen").evaluate((text) => text.getBoundingClientRect().left);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  writeFileSync(file, ""); // it is there, but the robot has not written yet
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(all.first()).toHaveAttribute("data-line", ""); // no line, no number
+  expect(await numbers()).toEqual([]);
+  appendFileSync(file, many("a", 3));
+  await expect.poll(end).toEqual(["4", 2]); // below the title of the episode
+  expect(await numbers()).toEqual(until(4));
+  const place = await begin();
+  let count = 3;
+  const more = async (number) => {
+    appendFileSync(file, Array.from({ length: number }, () => line("a", count++, "carry")).join(""));
+    await expect.poll(end).toEqual([`${count + 1}`, count - 1]);
+  };
+  await more(5); // there is still room below the text
+  expect(await numbers()).toEqual(until(9));
+  await more(195);
+  const rows = await all.count(), same = async () => {
+    await expect(all).not.toHaveCount(rows);
+    await expect.poll(end).toEqual([`${count + 1}`, count - 1]);
+    await more(1); // and the robot goes on in the meantime
+  };
+  await pull(page, handle, [0, 60, same], [0, -150, same]);
+  // The text stays where it is until there are a thousand lines.
+  await more(600);
+  expect(await begin()).toBe(place);
+  await more(300);
+  const digit = await all.last().evaluate((row) => parseFloat(getComputedStyle(row, "::before").width) / 4);
+  expect(await begin() - place).toBeCloseTo(digit, 1);
+  // An older line stays as well when somebody reads it.
+  await page.getByRole("textbox", { name: "실행 로그" }).press("Home");
+  const first = () => all.first().evaluate((row) => [row.dataset.line, row.textContent.trim()]), title = ["1", expect.stringContaining("aaaaaaaa")];
+  await expect.poll(first).toEqual(title);
+  await pull(page, handle, [0, 100]);
+  await page.waitForTimeout(100);
+  expect(await first()).toEqual(title);
+  writeFileSync(file, line("b", 1, "lift")); // another log begins with the first number again
+  await expect.poll(end).toEqual(["2", 1]);
+  expect(await begin()).toBe(place);
 });
 
 test("an episode in which two grasps were empty leads to its end, and not to the first try", async ({ page, serve, folder }) => {
