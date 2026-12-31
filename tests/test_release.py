@@ -14,6 +14,11 @@ NUMBER = r"(?:0|[1-9][0-9]*)"
 FORM = rf"({NUMBER}\.{NUMBER}\.{NUMBER})(?:(?:-rc\.|rc)({NUMBER}))?"
 
 
+# How a row says that a trial gets its tag without waiting for anybody. The sentence is
+# fixed, because there are too many ways to say that something waits.
+AT_ONCE = "태그 `{}`은 바로 붙입니다"
+
+
 def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
@@ -44,7 +49,7 @@ class Told(NamedTuple):
     name: str
     commit: str  # the one that was evaluated
     tag: str  # the one to set
-    waits: bool  # whether somebody has to approve before that
+    at_once: bool  # whether it says so in the words of AT_ONCE
 
 
 def told(text, row):
@@ -57,16 +62,16 @@ def told(text, row):
     (name,) = re.findall(r"^ (\S+)\. ", words)
     (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", words)
     (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
-    # What another sentence makes wait, as the release after a trial, is not the tag.
-    (about,) = [part for part in re.split(r"(?<=다)\. ", words) if f"`{tag}`" in part]
-    return Told(name, commit, tag, "승인하면" in about)
+    # The whole sentence, so that nothing in it can take the promise back.
+    sentences = re.split(r"(?<=다)\.(?:\s+|$)", words.strip())
+    return Told(name, commit, tag, AT_ONCE.format(tag) in sentences)
 
 
 def fits(row, version):
     """Whether this row belongs to the version. A trial gets its tag to be tried out, so
-    it cannot wait until somebody has approved."""
-    waits = row.waits and "-" in row.tag
-    return row.name in names(version) and row.tag == tag_of(version) and not waits
+    the row has to say that nobody waits for an approval."""
+    ready = row.at_once or "-" not in row.tag
+    return row.name in names(version) and row.tag == tag_of(version) and ready
 
 
 def same_commit(one, other):
@@ -110,7 +115,7 @@ def test_a_version_of_another_form_is_refused(version):
 def test_only_one_row_tells_what_is_handed_over():
     row = "| 버전 | v1.0. 평가한 커밋은 `b600e58`이고, 태그 `v1.0.0`은 승인하면 |"
     text = f"{row}\n\n시험판은 태그 `v1.1.0-rc.1`입니다.\n"
-    assert told(text, "버전") == ("v1.0", "b600e58", "v1.0.0", True)
+    assert told(text, "버전") == ("v1.0", "b600e58", "v1.0.0", False)
     for lost in ("v1.0. ", "평가한 커밋은 ", "태그 `v1.0.0`은 ", "| 버전 "):
         with pytest.raises(ValueError, match="to unpack"):
             told(text.replace(lost, ""), "버전")
@@ -119,26 +124,44 @@ def test_only_one_row_tells_what_is_handed_over():
     open_end = text.replace("승인하면 |", "승인하면")
     assert open_end != text and told(open_end, "버전") == told(text, "버전")
     trial = "| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`입니다."
-    trial += " 태그 `v1.1.0-rc.1`을 바로 붙입니다. PM이 승인하면 정식판을 냅니다 |"
-    assert told(trial, "버전") == ("v1.1.0-rc.1", "b600e58", "v1.1.0-rc.1", False)
+    trial += " 태그 `v1.1.0-rc.1`은 바로 붙입니다. PM이 승인하면 정식판을 냅니다 |"
+    assert told(trial, "버전") == ("v1.1.0-rc.1", "b600e58", "v1.1.0-rc.1", True)
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
     assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
 
 
 @pytest.mark.parametrize(
-    ("version", "name", "tag", "waits", "fit"),
+    ("version", "name", "tag", "at_once", "fit"),
     [
-        ("1.0.0", "v1.0", "v1.0.0", True, True),
-        ("1.0.0", "v1.0", "v1.0.0", False, True),  # it was approved
-        ("1.0.0", "v1.1", "v1.0.0", True, False),
-        ("1.0.0", "v1.0", "v1.0", True, False),
-        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", False, True),
-        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", True, False),
+        ("1.0.0", "v1.0", "v1.0.0", False, True),  # it waits, or it was approved
+        ("1.0.0", "v1.1", "v1.0.0", False, False),
+        ("1.0.0", "v1.0", "v1.0", False, False),
+        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", True, True),
+        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", False, False),
     ],
 )
-def test_which_row_belongs_to_a_version(version, name, tag, waits, fit):
-    assert fits(Told(name, "b600e58", tag, waits), version) is fit
+def test_which_row_belongs_to_a_version(version, name, tag, at_once, fit):
+    assert fits(Told(name, "b600e58", tag, at_once), version) is fit
+
+
+@pytest.mark.parametrize(
+    ("sentence", "at_once"),
+    [
+        ("태그 `v1.1.0-rc.1`은 바로 붙입니다", True),
+        ("태그 `v1.1.0-rc.1`은 바로 붙입니다.", True),
+        ("태그 `v1.1.0-rc.1`은 PM이 승인하면 붙입니다", False),
+        ("태그 `v1.1.0-rc.1`은 PM 승인 후에만 붙입니다", False),
+        ("태그 `v1.1.0-rc.1`은 승인받은 뒤에 바로 붙입니다", False),
+        ("PM이 승인하면 태그 `v1.1.0-rc.1`은 바로 붙입니다", False),
+        ("태그 `v1.1.0-rc.1`은 바로 붙입니다만 승인을 기다립니다", False),
+        ("태그 `v1.1.0-rc.1`은 바로 붙입니다 (승인을 받은 뒤에)", False),
+        ("태그 `v1.1.0-rc.1`입니다", False),
+    ],
+)
+def test_a_trial_says_in_fixed_words_that_nobody_waits(sentence, at_once):
+    row = f"| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`입니다. {sentence} |"
+    assert told(row, "버전").at_once is at_once
 
 
 @pytest.mark.parametrize(
