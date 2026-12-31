@@ -588,6 +588,76 @@ def test_the_edges_of_the_table_tell_how_far_off_a_pose_is(marks, floor, side):
         assert off == pytest.approx(0.006, abs=0.0015)
 
 
+def along_the_edges(marks, near, far, ends=(0, 1)):
+    """A strip beside every edge of the table, from near to far metres inside. ends: the
+    part of the edge along which it lies."""
+    area, strips = marks.default_workspace(), []
+    for axis in (0, 1):
+        low, high = area.lower[1 - axis], area.upper[1 - axis]
+        first, last = low + np.array(ends) * (high - low)
+        for limit, way in ((area.lower, 1), (area.upper, -1)):
+            strip = np.full((4, 3), area.top)
+            strip[:, axis] = limit[axis] + way * np.array([near, near, far, far])
+            strip[:, 1 - axis] = first, last, last, first
+            strips.append(strip)
+    return strips
+
+
+def with_strips(marks, view, strips, color=None, *, known=False):
+    """The view with these strips. known: the robot knows that something is in the way
+    there, such as its own arm, and leaves out a pixel more."""
+    image, hidden = view.image.copy(), np.zeros(view.hidden.shape, np.uint8)
+    for strip in strips:
+        pixels = np.rint(marks.blocks.in_picture(view.pose, strip)).astype(np.int32)
+        if color is not None:
+            cv2.fillConvexPoly(image, pixels, (color,) * 3)
+        if known:
+            cv2.fillConvexPoly(hidden, pixels, 1)
+    hidden = cv2.dilate(hidden, np.ones((3, 3), np.uint8)) > 0
+    return marks.shapes.View(image, image, view.pose, view.hidden | hidden)
+
+
+def test_the_edges_are_found_beside_what_is_in_the_way(marks):
+    """The arm may lie near an edge, and another thing behind the arm."""
+    view = drawn_table(marks, 40, 120)
+    pose = view.pose.copy()
+    pose[0, 3] += 0.006
+    for color in (None, 60):  # as bright as the table, or not
+        arm = along_the_edges(marks, 0.032, 0.060)
+        seen = with_strips(marks, view, arm, color, known=True)
+        assert marks.table_off(seen) < 0.0015
+        off = marks.table_off(marks.replace(seen, pose=pose))
+        assert off == pytest.approx(0.006, abs=0.0015)
+    seen = with_strips(marks, view, along_the_edges(marks, 0.041, 0.060), 60)
+    arm = along_the_edges(marks, 0.026, 0.034)
+    assert marks.table_off(with_strips(marks, seen, arm, known=True)) < 0.0015
+
+
+@pytest.mark.parametrize(
+    ("edge", "ends", "near", "far", "turn"),
+    [
+        (1, (0.02, 0.40), 0.0003, 0.0058, 0),
+        (0, (0.01, 0.42), -0.0008, 0.0083, 0),
+        (1, (0.49, 0.89), 0.0270, 0.0390, 0.33),
+        (1, (0.50, 0.92), 0.0040, 0.0240, 1.08),
+    ],
+)
+def test_a_thing_beside_a_part_of_an_edge_tilts_no_line(
+    marks, edge, ends, near, far, turn
+):
+    """It lies along two fifths of the edge, as a mark of the sheet or a pen may. The
+    answer is the same as without it, also when the camera seems to be turned."""
+    view, middle = drawn_table(marks, 40, 120), np.array([0.2, 0, 0])
+    about = cv2.Rodrigues(np.deg2rad([0.0, 0.0, turn]))[0]
+    pose = marks.blocks.rigid(about, middle - about @ middle) @ view.pose
+    thing = along_the_edges(marks, near, far, ends)[edge]
+    plain, seen = (
+        marks.table_off(marks.replace(one, pose=pose))
+        for one in (view, with_strips(marks, view, [thing], 40))
+    )
+    assert seen == pytest.approx(plain, abs=0.001)
+
+
 def test_an_edge_that_nobody_can_see_tells_nothing(marks):
     """The floor is as bright as the table, and things lie there at any distance."""
     view, blocks = drawn_table(marks, 200, 200), marks.blocks
@@ -886,6 +956,20 @@ def test_a_sheet_far_from_its_place_is_noticed_as_well(
     assert row["reason"].startswith("Reference in a wrong place or size: table edge ")
     told = float(row["reason"].partition("table edge ")[2].partition(" mm off")[0])
     assert told == pytest.approx(1000 * beside, abs=2)
+
+
+@render
+@pytest.mark.parametrize(
+    ("name", "way"), [("nearer", (-0.01, 0)), ("moved", (0, 0.01))]
+)
+def test_a_sheet_lies_on_the_side_that_its_fault_names(marks, name, way):
+    """The robot stands at x = 0, so a sheet that is nearer has a smaller x."""
+    places = []
+    for fault in (None, (name, 0.01)):
+        study = marks.Study("sheet_only", "s8_here", fault, level=1)
+        marks.compare(study, SEED, "camera")
+        places.append(study.model.body("reference").pos[:2].copy())
+    np.testing.assert_allclose(places[1] - places[0], way, atol=1e-9)
 
 
 @render
