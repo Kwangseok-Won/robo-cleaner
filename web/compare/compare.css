@@ -28,6 +28,8 @@ button svg { stroke: currentColor; stroke-width: 2 }
 input { margin: 0; accent-color: var(--brand); cursor: pointer }
 input[type=checkbox] { width: 16px; height: 16px }
 .wrap { width: min(93%, 1320px); margin: auto }
+footer { color: var(--muted); font-size: .85rem; padding-block: 14px 22px }
+footer a { color: inherit }
 .mono { font: 500 .85rem/1.5 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums }
 header { background: white; border-bottom: 1px solid var(--edge) }
 header .wrap, .heading, .tools, .card-title, .controls { display: flex; align-items: center; gap: 10px }
