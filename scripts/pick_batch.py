@@ -686,7 +686,12 @@ class Shelf:
         return len(self.kept[0]["qpos"])
 
     def take(self, who):
-        """Go on from the moments with these numbers, one for every simulation."""
+        """Go on from the moments with these numbers, one for every simulation.
+
+        What MuJoCo works out from the state, like the place of the fingertip, comes
+        with the next step only. So the critic of scripts/learn_correction.py sees that
+        of the last episode once. The stored weights come from this.
+        """
         for thing, kept, clock in zip(self.things, self.kept, self.clocks, strict=True):
             for name, values in thing.arrays().items():
                 values[...] = kept[name][who]
