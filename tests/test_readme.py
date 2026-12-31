@@ -49,7 +49,7 @@ def names(cell):
     return [name for name in re.findall(r"`([^`]+)`", cell) if "." in name]
 
 
-def launch(directory, *options):
+def launch(directory, *options, **others):
     return subprocess.run(
         [sys.executable, ROOT / "src/run.py", *options],
         cwd=directory,
@@ -57,6 +57,7 @@ def launch(directory, *options):
         capture_output=True,
         encoding="utf-8",
         timeout=120,
+        **others,
     )
 
 
@@ -113,7 +114,6 @@ def test_a_run_prints_and_leaves_what_the_guide_tells(tmp_path):
         ("success", ["--seed", "200"]),
         ("stop", ["--seed", "103"]),  # all bins are full
         ("failure", ["--seed", "200", "--error", "soft", "0.982"]),
-        ("없음", ["--seed", "200", "--error", "nothing", "1"]),
     ],
 )
 def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
@@ -121,9 +121,6 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     _, code, steps, verdict, photo = row
     process = launch(tmp_path, *options, "--condition", "layout")
     assert process.returncode == int(code), process.stderr
-    if outcome == "없음":
-        assert not process.stdout and "Episode error" in process.stderr
-        return
     line = json.loads(process.stdout)
     assert line["outcome"] == outcome
 
@@ -136,9 +133,32 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
         assert seen == ["SELECT"] and "`SELECT`만" in steps
     else:
         assert seen[-1] == "FINISH" and seen[:-1] == whole[: len(seen) - 1]
-        assert len(seen) < len(whole) and "멈춘 단계와 `FINISH`" in steps
+        assert "unfold" in seen[:-1] and len(seen) < len(whole)
+        assert "멈춘 단계와 `FINISH`" in steps
     results = tmp_path / "logs/results.csv"
     count = len(results.read_text().splitlines()) - 1 if results.exists() else 0
     assert {"한 줄": 1, "없음": 0}[verdict] == count
     folder = tmp_path / "results/runs" / line["episode_id"]
     assert {"있음": True, "없음": False}[photo] is (folder / "settled.png").exists()
+
+
+@render
+@pytest.mark.skipif(sys.platform != "linux", reason="Other systems have a display")
+def test_an_error_leaves_what_the_guide_tells(tmp_path):
+    """The first run is good. Then somebody opens a new terminal without a display."""
+    (row,) = [cells for cells in table(GUIDE, "`outcome`") if "없음" in cells[0]]
+    _, code, *cells = row
+    assert cells == ["지난번 결과가 그대로 있을 수 있음", "대개 없음", "대개 없음"]
+    words = "--seed", "200", "--condition", "layout"
+    line = json.loads(launch(tmp_path, *words).stdout)
+    kept = [tmp_path / name for name in ("logs/run_200.csv", "logs/results.csv")]
+    before = [path.read_bytes() for path in kept]
+    screens = ("DISPLAY", "WAYLAND_DISPLAY", "MUJOCO_GL")
+    env = {name: value for name, value in os.environ.items() if name not in screens}
+    process = launch(tmp_path, *words, env=env)
+    assert process.returncode == int(code) and not process.stdout
+    assert "Episode error: " in process.stderr
+    assert [path.read_bytes() for path in kept] == before
+    folders = {path for path in (tmp_path / "results/runs").iterdir() if path.is_dir()}
+    (own,) = folders - {tmp_path / "results/runs" / line["episode_id"]}
+    assert left_in(own) == {"episode.json"}

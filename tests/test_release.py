@@ -192,7 +192,7 @@ def test_the_documents_tell_the_version_of_the_package():
     guide = read("docs/README.md")
     (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
-    (name,) = re.findall(r"\A# README · \D+ (v\S+)$", guide, re.MULTILINE)
+    (name,) = re.findall(r"\A# README · .+ (v\S+)$", guide, re.MULTILINE)
     row, handed = told(note, "버전"), told(register, "코드")
     assert same_commit(row.commit, handed.commit)
     assert fits(row, version()) and fits(handed, version())
