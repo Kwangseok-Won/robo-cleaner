@@ -42,7 +42,7 @@
 | 없음 | 30회 평가 | Evaluation Report | 05 | QA·운영 | PM | 작성 | v0.5 | [eval.md](eval.md), [평가 도구](../scripts/eval30.py), [배치](../scripts/bin_layout.py), [그림](img/eval_day12.svg),<br />[배치만 바꾼 30회](demo/day12/layout.csv), [카메라](demo/day12/camera.csv), [따뜻한 빛](demo/day12/warm.csv), [차가운 빛](demo/day12/cold.csv), [빛 25%](demo/day12/dim.csv), [사건 기록](demo/day12/events.jsonl) | R-02–R-06 |
 | 없음 | 결함 기록 | Defect Log | 05 | QA·운영 | 개발 | 작성 | v0.2 | [defects.md](defects.md) | R-02–R-06 |
 | 없음 | 결함 수정 기록 | Defect Fix Record | 05 | 개발 | QA | 작성 | v0.2 | [fixes.md](fixes.md), [그림](img/eval_day13.svg), [에피소드별 결과](demo/day13/), [결함 테스트](../tests/integration/test_defects.py) | R-02–R-06 |
-| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.5 | [release.md](release.md) | R-02–R-06 |
+| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.6 | [release.md](release.md) | R-02–R-06 |
 | 없음 | 인수 테스트 | User Acceptance Test | 06 | PM | 사용자 역할 미정 | 작성 | v0.1 | [uat.md](uat.md), [테스트](../tests/integration/test_acceptance.py) | R-02–R-06 |
 | 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.2 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
 | 없음 | README | README | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.1 | [README.md](README.md), [테스트](../tests/test_readme.py) | R-06 |
