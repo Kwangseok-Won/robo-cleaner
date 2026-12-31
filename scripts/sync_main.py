@@ -674,6 +674,7 @@ def pending_literal(line, closing=None, *, prose=False, mask=None):
 # edits in ambiguous paragraphs. A title or tag can end before the next span.
 INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
 NON_SPACE = re.compile(rb"\S")
+AUTOLINK_END = re.compile(rb"[^\x00-\x20<>]*>")
 HTML_TAG_CONTEXT = -1
 REFERENCE_TITLE = -2
 REFERENCE_DESTINATION = -3
@@ -718,6 +719,7 @@ def mask_inline_literals(line, state, math, definition):
                 line[start : match.end()] = b" " * (match.end() - start)
                 quote = None
                 if depth == REFERENCE_TITLE:
+                    closed_previous |= bool(state[2])
                     math = False
         elif depth:
             if literal:
@@ -768,8 +770,16 @@ def mask_inline_literals(line, state, math, definition):
                     else REFERENCE_DESTINATION
                 )
             elif token.startswith(b"<") and len(token) > 1:
-                markup_start = match.start()
-                depth = HTML_TAG_CONTEXT
+                # A URI or email autolink ends on this line. Apostrophes in
+                # the address are data, not HTML attribute delimiters.
+                if token.endswith((b":", b"@")):
+                    end = AUTOLINK_END.match(line, match.end())
+                    if end:
+                        pos = match.start()
+                        line[pos : end.end()] = b" " * (end.end() - pos)
+                else:
+                    markup_start = match.start()
+                    depth = HTML_TAG_CONTEXT
     if destination is not None:
         # Bare destinations in reference definitions end at whitespace.
         address = NON_SPACE.search(line, destination)
@@ -778,6 +788,13 @@ def mask_inline_literals(line, state, math, definition):
             while end < len(line) and line[end] > 32:
                 end += 1
             line[address.start() : end] = b" " * (end - address.start())
+    # A continued link or tag also covers any intermediate lines. A
+    # reference title can start on a separate line from its destination.
+    if markup_start is None:
+        if depth == HTML_TAG_CONTEXT or depth > 0:
+            markup_start = 0
+        elif depth == REFERENCE_TITLE and quote:
+            markup_start = start
     return (width, depth, quote), math, closed_previous, markup_start
 
 

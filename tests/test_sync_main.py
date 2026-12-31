@@ -2904,6 +2904,8 @@ def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
         (b"Text <!-- note\nend --> [go]", b"Set"),
         (b"Read [guide](url[). [go]", b"Set"),
         (b"Use <em title=[>guide</em>. [go]", b"Set"),
+        (b'Use <em title="start\n[\nend">guide</em>. [go]', b"Set"),
+        (b'Read [g](url "start\n[\nend"). [go]', b"Set"),
     ],
 )
 def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix, label):
@@ -2986,6 +2988,7 @@ def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
         b"[guide]:\n$$\n\n$$\nf(x,y)=\nx\n$$\n",
         b"Read [guide](\n$$\nx)\nf(x,y)=\nx\n$$\n",
         b"Read [guide](\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read <https://example.org/it's>. Example `a\n$$\nb`\n\n$$\nf(x,y)=\nx\n$$\n",
         b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
     ],
 )
@@ -3027,6 +3030,9 @@ def test_display_math_is_not_prose(helper, tmp_path, base):
         b"Read [guide](\n$$\n (a title)).\n\n",
         b"[guide]:\n$$\n\n",
         b'[guide]:\n$$\n "a title"\n\n',
+        b"Read <https://example.org/it's>. Example `start\n$$\nend`\n\n",
+        b"Read <https://example.org/it's>.\nExample ``start\n$$\nend``\n\n",
+        b"Read <mailto:it's@example.org>. Example `start\n$$\nend`\n\n",
         b"Read [guide](url), example `start\n$$\nend`\n\n",
         b'Read [guide](url "start\n$$\nend")\n\n',
         b"Read [guide](url 'start\n$$\nend')\n\n",
@@ -3082,6 +3088,11 @@ def test_markup_and_backticks_on_separate_lines_stay_ambiguous(helper, tmp_path)
 @pytest.mark.parametrize(
     "before,after",
     [
+        (b'Use <em title="start\n[\nend">guide</em>.\n', b" ends with ].\n"),
+        (b'Read [g](url "start\n[\nend").\n', b" ends with ].\n"),
+        (b'[g]: url "start\n[\nend"\n', b" ends with ].\n"),
+        (b'Read [g](url\n"start [\nend").\n', b" ends with ].\n"),
+        (b"Use <em\ntitle=[\nlang=en>x</em>.\n", b" ends with ].\n"),
         (b"Read [guide](url[).\n", b" ends with ].\n"),
         (b"Read [guide](url_(path)[).\n", b" ends with ].\n"),
         (b'Read [guide](url[ "title").\n', b" ends with ].\n"),
