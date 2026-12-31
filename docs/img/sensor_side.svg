@@ -37,7 +37,7 @@
 <text x="165" y="335" font-size="22" fill="#007568" text-anchor="start" font-weight="700">90°</text>
 <text x="67" y="461" font-size="18" fill="#47616F" text-anchor="start" font-weight="700">가까운 변</text>
 <text x="299" y="461" font-size="18" fill="#47616F" text-anchor="end" font-weight="700">맞은편</text>
-<text x="363" y="148" font-size="23" fill="#175EAC" text-anchor="middle" font-weight="700">S6 Active</text>
+<text x="363" y="148" font-size="23" fill="#175EAC" text-anchor="middle" font-weight="700">S7 edge</text>
 <circle cx="363" cy="176" r="14" fill="white" stroke="#175EAC" stroke-width="4"/>
 <circle cx="363" cy="176" r="7" fill="#175EAC" stroke="none" stroke-width="2"/>
 <circle cx="151" cy="424" r="7" fill="#007568" stroke="none" stroke-width="2"/>
@@ -58,7 +58,7 @@
 <text x="844" y="272.6" font-size="21" fill="#47616F" text-anchor="start" font-weight="700">880</text>
 <rect x="537" y="424" width="265" height="10" rx="2" fill="#143344" stroke="#143344" stroke-width="2"/>
 <text x="802" y="461" font-size="18" fill="#47616F" text-anchor="end" font-weight="700">오른쪽 끝</text>
-<text x="813" y="68" font-size="22" fill="#9F4E0C" text-anchor="middle" font-weight="700">Grand Max 가정</text>
+<text x="813" y="68" font-size="22" fill="#9F4E0C" text-anchor="middle" font-weight="700">Grand Max</text>
 <circle cx="802" cy="107.2" r="14" fill="white" stroke="#9F4E0C" stroke-width="4"/>
 <circle cx="802" cy="107.2" r="7" fill="#9F4E0C" stroke="none" stroke-width="2"/>
 <circle cx="622" cy="424" r="7" fill="#007568" stroke="none" stroke-width="2"/>

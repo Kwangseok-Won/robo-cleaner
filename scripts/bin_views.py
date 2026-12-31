@@ -12,7 +12,7 @@ from find_blocks import LIGHTS, TAGS, K, find_markers
 from pick_poc import default_workspace
 
 SETUP = pick.CONFIG["bin_views"]
-VIEWS = ("s8", "s6", "grand")
+VIEWS = ("s8", "s7", "grand")
 DEFAULT_VIEWS = 1
 PRESETS = ("lamp", "warm", "cold", "dim")
 WIDTH, HEIGHT = SETUP["size_px"]
@@ -29,6 +29,19 @@ def illuminate(model, preset):
         channel[:] = channel * light.level * light.color
 
 
+def axes_of(position, above):
+    """Axes of a camera that looks at P: right in its picture, up in it, and backwards.
+
+    The camera above has x on the right of its picture, as on a plan. It is nearly level
+    in every direction, so half a step of its stand would turn a level picture around.
+    """
+    back = np.subtract(position, SETUP["aim_m"])
+    back /= np.linalg.norm(back)
+    right = np.cross([0, 1, 0] if above else [0, 0, 1], back)
+    right /= np.linalg.norm(right)
+    return np.column_stack((right, np.cross(back, right), back))
+
+
 def capture(tag, tower, occupied, views=DEFAULT_VIEWS, light="lamp"):
     """Render successive views of one frozen scene with no physics steps."""
     if views not in (1, 2, 3):
@@ -41,12 +54,8 @@ def capture(tag, tower, occupied, views=DEFAULT_VIEWS, light="lamp"):
     with mj.Renderer(model, HEIGHT, WIDTH) as renderer:
         for name in VIEWS[:views]:
             settings = SETUP[name]
-            position = np.array(settings["position_m"])
-            back = position - SETUP["aim_m"]
-            back /= np.linalg.norm(back)
-            right = np.cross([0, 0, 1], back) if name != "s8" else np.array([1.0, 0, 0])
-            right /= np.linalg.norm(right)
-            axes = np.column_stack((right, np.cross(back, right), back))
+            position = settings["position_m"]
+            axes = axes_of(position, above=name == "s8")
             mj.mju_mat2Quat(camera.quat, axes.ravel())
             camera.pos[:] = np.add(position, (0, 0, pick.DESK))
             camera.fovy[0] = settings["fovy_deg"]

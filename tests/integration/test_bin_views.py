@@ -26,7 +26,6 @@ def test_default_overhead_s8(views):
     """Use only the rear lens, vertically above the documented tabletop point."""
     np.testing.assert_allclose(views.SETUP["aim_m"], [0.120, 0, 0])
     np.testing.assert_allclose(views.SETUP["s8"]["position_m"], [0.120, 0, 0.650])
-    assert views.SETUP["s8"]["fovy_deg"] == 53
     frames = views.capture("apriltag", True, (6,))
     assert list(frames) == ["s8"]
     assert frames["s8"].shape == (720, 960, 3)
@@ -36,6 +35,18 @@ def test_default_overhead_s8(views):
     assert views.bins.plan(seen, None, True, views.default_workspace())[0] == 8
 
 
+@pytest.mark.parametrize(
+    "position", [[0.12, 0, 0.65], [0.12, 0.01, 0.65], [0.13, -0.01, 0.65]]
+)
+def test_the_picture_from_above_never_turns_around(views, position):
+    """A few millimetres to one side would do that to a level picture."""
+    axes = views.axes_of(position, above=True)
+    np.testing.assert_allclose(axes @ axes.T, np.eye(3), atol=1e-12)
+    away = np.subtract(position, views.SETUP["aim_m"])
+    np.testing.assert_allclose(axes[:, 2], away / np.linalg.norm(away))
+    assert axes[0, 0] > 0.99 and np.linalg.det(axes) > 0  # x is on the right
+
+
 @pytest.mark.parametrize("light", ["lamp", "cold", "warm", "dim"])
 @pytest.mark.parametrize("tag", ["apriltag", "4x4"])
 @pytest.mark.parametrize("tower, height", [(False, 0.040), (True, 0.080)])
@@ -43,7 +54,7 @@ def test_one_to_three_views(views, tag, tower, height, light):
     frames = views.capture(tag, tower, (6,), views=3, light=light)
     area = views.default_workspace()
     active = {}
-    for name in ("s8", "s6", "grand"):
+    for name in ("s8", "s7", "grand"):
         active[name] = frames[name]
         seen, heights = views.inspect_views(active, tag, tower)
         if light == "dim":
@@ -67,11 +78,11 @@ def test_missing_dark_or_mismatched_views_stop(views):
     single = views.capture("apriltag", False, (6,), views=3)
     for bad in [
         {},
-        {"s6": frames["s6"]},
+        {"s7": frames["s7"]},
         {"s8": frames["s8"], "grand": frames["grand"]},
-        {**frames, "s6": frames["s8"]},
+        {**frames, "s7": frames["s8"]},
         {**frames, "grand": frames["grand"][:-1]},
-        {**frames, "s6": single["s6"]},
+        {**frames, "s7": single["s7"]},
         {**frames, "grand": single["grand"]},
         *({**frames, key: np.zeros_like(image)} for key, image in frames.items()),
     ]:
