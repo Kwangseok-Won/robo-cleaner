@@ -170,7 +170,9 @@ def test_a_lesson_with_few_answers_teaches_as_well(school, tried, monkeypatch):
 def test_numbers_that_do_not_go_together_are_refused(
     school, plans, tmp_path, monkeypatch, settings, why
 ):
-    monkeypatch.setattr(school, "Classroom", lambda *_: pytest.fail("It has begun"))
+    monkeypatch.setattr(
+        school, "Classroom", lambda *_, **__: pytest.fail("It has begun")
+    )
     for below in school.BELOW:
         school.check_setup(below)  # those of the settings file are fine
     for name, value in (SMALL | settings).items():
@@ -315,7 +317,7 @@ def test_a_network_with_any_number_of_layers_comes_back(school, tmp_path, hidden
     path = tmp_path / "steady_1_001.npz"
     school.store(path, net, "steady", spread=np.zeros(5))
     inputs = rng.normal(size=(3, school.INPUTS)).astype(np.float32)
-    np.testing.assert_array_equal(school.read(path)(inputs), net(inputs))
+    np.testing.assert_array_equal(school.read(path, "steady")(inputs), net(inputs))
 
 
 def test_every_episode_has_another_arm_from_the_ranges(school, plans):
@@ -393,7 +395,7 @@ def test_it_learns_with_what_it_will_get_at_the_arm(school, tmp_path, monkeypatc
     what lies in a full one. It begins one cycle later, so at the arm one answer is 0.
     """
     monkeypatch.chdir(tmp_path)
-    net = school.read(school.WEIGHTS / "steady.npz")
+    net = school.read(school.WEIGHTS / "steady.npz", "steady")
 
     def listen(seen, silent=0):
         def answer(inputs):
@@ -425,7 +427,7 @@ def test_an_arm_from_the_shelf_brings_its_own_memory(school, tmp_path, monkeypat
     photographed episode. Its number draws no push here, so the arm gets none either.
     """
     monkeypatch.chdir(tmp_path)
-    net, at_the_arm, here = school.read(school.WEIGHTS / "steady.npz"), [], []
+    net, at_the_arm, here = school.read(school.WEIGHTS / "steady.npz", "steady"), [], []
 
     def listen(seen, silent=0):
         def answer(inputs):
@@ -597,7 +599,9 @@ def test_the_same_seed_gives_the_same_network(school, trained):
 
 def test_two_runs_never_mix(school, trained, plans, monkeypatch):
     """The networks of a longer run would stay, and choose() would try them too."""
-    monkeypatch.setattr(school, "Classroom", lambda *_: pytest.fail("It has begun"))
+    monkeypatch.setattr(
+        school, "Classroom", lambda *_, **__: pytest.fail("It has begun")
+    )
     folder = trained[0] / "0"
     before = {path.name: path.read_bytes() for path in folder.iterdir()}
     for left in ("steady_1.csv", "steady_1_002.npz"):
@@ -615,7 +619,7 @@ def test_two_runs_never_mix(school, trained, plans, monkeypatch):
     with pytest.raises(pytest.fail.Exception, match="It has begun"):
         school.train("steady", 1, other, plans[:2])
 
-    def meanwhile(*_):
+    def meanwhile(*_, **__):
         """Another program starts the same run while this one still unfolds its arms."""
         school.train("steady", 1, other, plans[:2])
 
@@ -659,6 +663,71 @@ def test_the_network_that_keeps_most_is_chosen(school, tmp_path, monkeypatch, ca
     assert [rows[name]["sum"] for name in ("none", "steady_1_001")] == ["4", "4"]
     assert int(rows["steady_1_002"]["sum"]) == 0
     assert "Chose steady_1_001: 4, without 4" in capsys.readouterr().out
+
+
+def test_the_network_in_use_stays_until_the_new_one_is_there(
+    school, tmp_path, monkeypatch
+):
+    """The disk may be full in the middle of the copy."""
+    monkeypatch.setattr(school, "WEIGHTS", tmp_path / "weights")
+    monkeypatch.setattr(school, "examined", lambda below, light: ())
+    net = school.fresh((school.INPUTS, 8, school.AXES), np.random.default_rng(0), 1)
+    school.store(tmp_path / "steady_1_001.npz", net, "steady")
+    copy = school.shutil.copy
+
+    def full(source, target):
+        target.write_bytes(source.read_bytes()[:100])
+        raise OSError("No space left on device")
+
+    used = tmp_path / "weights/steady.npz"
+    used.parent.mkdir()
+    used.write_bytes(b"the network in use")
+    monkeypatch.setattr(school.shutil, "copy", full)
+    with pytest.raises(OSError, match="No space left"):
+        school.choose("steady", tmp_path)
+    assert used.read_bytes() == b"the network in use"
+    assert [*used.parent.iterdir()] == [used]
+    monkeypatch.setattr(school.shutil, "copy", copy)
+    school.choose("steady", tmp_path)
+    assert used.read_bytes() == (tmp_path / "steady_1_001.npz").read_bytes()
+    assert [*used.parent.iterdir()] == [used]
+
+
+@pytest.mark.parametrize("light", [False, True])
+def test_only_the_stored_weights_were_taught_with_boxes_that_fall_too_fast(
+    school, plans, tmp_path, monkeypatch, light
+):
+    """Every command hands --light on to its simulations. Without it a box that weighs
+    more has more inertia as well."""
+    rooms = []
+
+    class Seen(school.batch.Episodes):
+        def begin(self, jobs):
+            super().begin(jobs)
+            rooms.append((self.light, self.model["dof_M0"][:, self.fall].copy()))
+            raise ValueError("Enough")
+
+    monkeypatch.setattr(school.batch, "Episodes", Seen)
+    monkeypatch.setattr(school, "plans_of", lambda below, count: plans)
+    heavy = school.batch.Job(1, ("mass", 0.2), plans[0].layout, plans[0].moves)
+    monkeypatch.setattr(school, "draw", lambda *_: heavy)
+    monkeypatch.setattr(school.batch, "photographed", lambda *_: heavy)
+    path = tmp_path / "steady_1_001.npz"
+    net = school.fresh((school.INPUTS, 8, school.AXES), np.random.default_rng(0), 1)
+    school.store(path, net, "steady")
+    for what in ("train", "choose", "explain"):
+        words = ["learn_correction.py", what, "steady", *["--light"] * light]
+        words += ["--out", str(tmp_path)] if what == "choose" else []
+        words += ["--out", str(tmp_path / "new")] if what == "train" else []
+        monkeypatch.setattr(sys, "argv", words)
+        with pytest.raises(SystemExit):
+            school.main()
+    assert [kind for kind, _ in rooms] == [light] * 3
+    scene = school.batch.bins.build("apriltag", school.batch.bins.BIN_IDS, True, False)
+    joint = scene.joint("box_free").dofadr[0]
+    usual = scene.dof_M0[joint : joint + 6]
+    for _, inertia in rooms:
+        np.testing.assert_allclose(inertia[0], usual * (1 if light else 1.2))
 
 
 def test_the_very_last_state_counts_where_networks_are_compared(
@@ -744,19 +813,21 @@ def test_an_option_that_would_do_nothing_is_refused(
 
 def test_the_options_of_a_run_reach_it(school, tmp_path, monkeypatch):
     runs = []
-    monkeypatch.setattr(school, "train", lambda *words: runs.append(words))
-    monkeypatch.setattr(school, "choose", lambda *words: runs.append(words))
+    for name in ("train", "choose"):
+        monkeypatch.setattr(
+            school, name, lambda *words, **more: runs.append((*words, *more.values()))
+        )
     for words in (
         ["train", "steady"],
-        ["train", "released", "--seed", "0", "--out", str(tmp_path)],
+        ["train", "released", "--seed", "0", "--out", str(tmp_path), "--light"],
         ["choose", "steady", "--out", str(tmp_path)],
     ):
         monkeypatch.setattr(sys, "argv", ["learn_correction.py", *words])
         school.main()
     assert runs == [
-        ("steady", 1, school.OUT),
-        ("released", 0, tmp_path),
-        ("steady", tmp_path),
+        ("steady", 1, school.OUT, False),
+        ("released", 0, tmp_path, True),
+        ("steady", tmp_path, False),
     ]
 
 
