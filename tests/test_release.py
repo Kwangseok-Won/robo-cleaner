@@ -4,9 +4,13 @@ import re
 import tomllib
 
 import pytest
-from packaging.version import Version
 
 from robo_cleaner.config import ROOT
+
+# Three numbers without a zero before them. No other word than rc is used behind them,
+# and uv writes 1.1.0-rc.1 as 1.1.0rc1.
+NUMBER = r"(?:0|[1-9]\d*)"
+FORM = rf"({NUMBER}\.{NUMBER}\.{NUMBER})(?:(?:-rc\.|rc)({NUMBER}))?"
 
 
 def read(name):
@@ -18,16 +22,12 @@ def version():
 
 
 def tag_of(version):
-    """uv writes 1.1.0-rc.1 as 1.1.0rc1. The tag is always written as semantic
-    versioning wants it, with three numbers. No other word than rc is used."""
-    number = Version(version)
-    major, minor, patch = number.release
-    tag = f"v{major}.{minor}.{patch}"
-    if number.pre:
-        tag += f"-rc.{number.pre[1]}"
-    if Version(tag) != number:
+    """The tag is always written as semantic versioning wants it."""
+    found = re.fullmatch(FORM, version)
+    if not found:
         raise ValueError(f"No tag for this version: {version}")
-    return tag
+    number, trial = found.groups()
+    return f"v{number}-rc.{trial}" if trial else f"v{number}"
 
 
 def names(version):
@@ -52,9 +52,20 @@ def test_what_the_documents_may_call_a_version(version, told):
     assert names(version) == told
 
 
-@pytest.mark.parametrize("version", ["1.0", "1.0.0.1", "1.1.0a1", "1.0.0.post1"])
+@pytest.mark.parametrize(
+    "version",
+    [
+        "1.0",
+        "1.0.0.1",
+        "01.0.0",
+        "1.1.0a1",
+        "1.1.0-preview.1",
+        "1.1.0-rc1",
+        "1.0.0.post1",
+    ],
+)
 def test_a_version_of_another_form_is_refused(version):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="No tag for this version"):
         tag_of(version)
 
 
@@ -74,4 +85,4 @@ def test_the_lock_file_has_the_same_version():
     """uv changes both. A person who edits one of them forgets the other."""
     packages = tomllib.loads(read("uv.lock"))["package"]
     (own,) = (one for one in packages if one["name"] == "robo-cleaner")
-    assert Version(own["version"]) == Version(version())
+    assert tag_of(own["version"]) == tag_of(version())
