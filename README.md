@@ -50,7 +50,8 @@ MuJoCo에서 자동 선택 52건을 모두 통과했고,
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
   - uv는 먼저 최신으로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
   - Python과 [나머지 패키지](docs/env.md)는 uv가 받습니다.
-- `sudo apt update && sudo apt install libegl1 libgl1` for headless rendering on Linux.
+- `sudo apt update && sudo apt install libegl1 libgl1` for headless rendering on Ubuntu or Debian.
+  - `apt`가 없는 Linux에서는 `libEGL.so.1`과 `libGL.so.1`이 든 패키지를 설치합니다.
 - 약 1GB 디스크 여유 공간
 
 **Installation** · 저장소를 받고, 폴더로 들어가 설치한 뒤 버전을 확인합니다.
@@ -386,7 +387,7 @@ uv run --locked ruff check .
 | 12 | 30회 평가와 결함 기록 | [평가 결과 23/30](docs/eval.md) · [결함 여섯 건](docs/defects.md) · [에피소드별 결과](docs/demo/day12/layout.csv) · [평가 도구](scripts/eval30.py) |
 | 13 | 결함 수정과 v1.0 | [릴리스 노트](docs/release.md) · [고친 결함 다섯 건](docs/fixes.md) · 같은 시드와 새 시드에서 각 30/30 · [에피소드별 결과](docs/demo/day13/) |
 | 14 | 인수 테스트와 파일럿 제안 | [사용자가 하는 일로 본 결과](docs/uat.md) · [오차를 넣어 본 결과와 파일럿 제안](docs/pilot.md) · 사진 잡음과 두 배 무거운 상자에는 30/30, 서보가 실물만큼 무르면 하나도 옮기지 못함 |
-| 15 | 설치 안내와 운영 절차 | [처음 한 번](#처음-한-번) · [매일 돌리는 순서와 증상별 대응](docs/runbook.md) · [배포 묶음](docs/register.md#배포-묶음) |
+| 15 | 설치 안내와 운영 절차 | [처음 한 번](#처음-한-번) · [설치부터 기록 찾기까지](docs/README.md) · [매일 돌리는 순서와 증상별 대응](docs/runbook.md) · [배포 묶음](docs/register.md#배포-묶음) |
 | 16 | 7일 운영과 최종 정리 | [운영 리포트](docs/ops_report.md) · [최종 정리](docs/final.md) · [한 페이지 요약](docs/one_page.md) · 렌즈에 지문이 묻었다고 가정하고 기록으로 원인을 찾음 |
 
 
@@ -416,7 +417,7 @@ uv run --locked ruff check .
 | [scripts/](scripts/) | 부분 실험과 동기화 도구 |
 | [docs/](docs/) · [docs/spec/](docs/spec/) · [docs/img/](docs/img/) | 설계 문서, 코드 명세, 실험 그림 |
 | [static/](static/) | 교안에서 참고한 그림 |
-| [logs/](logs/) · [results/](results/) | 실행할 때 생기는 기록. git에는 올리지 않습니다 |
+| `logs/` · `results/` | 실행할 때 생기는 기록. git에는 올리지 않으므로 [처음 실행한 뒤](docs/README.md#기록은-어디에-남나)에 보입니다 |
 
 - 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다.
   - 과정의 개발 환경 표는 확인이 필요합니다.

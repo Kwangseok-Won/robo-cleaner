@@ -57,14 +57,16 @@ def in_time(tag, when):
         return False
 
 
-def wrong(note, register, version):
+def wrong(note, register, guide, version):
     """The places that do not fit this version."""
     tag, called = tag_of(version), names(version)
     (title,) = re.findall(r"\A# (.*) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (.*?) 릴리스 노트 \|", register, re.MULTILINE)
+    (guided,) = re.findall(r"\A# README · .* (\S+)$", guide, re.MULTILINE)
     fits = {
         "title": title in called,
         "register": entry in called,
+        "guide": guided in called,
         "version": cell(note, "버전") in called,
         "commit": re.fullmatch(r"`[0-9a-f]{7,40}`", cell(note, "평가한 커밋")),
         "tag": cell(note, "저장소 태그") == f"`{tag}`",
@@ -107,7 +109,7 @@ def test_a_version_of_another_form_is_refused(version):
 
 
 def pages(name, tag, when):
-    """A release note and a list of the documents, as short as they can be."""
+    """A release note, a list of the documents and a guide, as short as they can be."""
     note = f"""# {name} 릴리스 노트
 
 | 버전 | {name} |
@@ -117,7 +119,8 @@ def pages(name, tag, when):
 
 시험판은 `v1.1.0-rc.1`처럼 씁니다.
 """
-    return note, f"| 없음 | {name} 릴리스 노트 | Release Note |\n"
+    entry = f"| 없음 | {name} 릴리스 노트 | Release Note |\n"
+    return note, entry, f"# README · SO-101 {name}\n\nv9.9.9\n"
 
 
 @pytest.mark.parametrize(
@@ -138,6 +141,7 @@ def test_pages_that_belong_to_a_version(version, name, tag, when):
     [
         ("# v1.0 ", "# v1.1 ", "title"),
         ("| v1.0 릴리스", "| v1.1 릴리스", "register"),
+        ("SO-101 v1.0", "SO-101 v1.1", "guide"),
         ("버전 | v1.0 ", "버전 | v1.1 ", "version"),
         ("버전 | v1.0 ", "버전 | v1.0 <!-- v1.1 --> ", "version"),
         ("버전 | v1.0 ", "버전 | v1.0 | v1.1 ", "version"),  # nobody sees a third cell
@@ -167,7 +171,8 @@ def test_a_trial_waits_for_nobody(when):
 def test_the_documents_tell_the_version_of_the_package():
     """Who raises one of them has to raise the others. The tag that they name is the one
     to set. Whether Git has that tag is not looked at."""
-    assert wrong(read("docs/release.md"), read("docs/register.md"), version()) == []
+    pages = "docs/release.md", "docs/register.md", "docs/README.md"
+    assert wrong(*map(read, pages), version()) == []
 
 
 def test_the_lock_file_has_the_same_version():
