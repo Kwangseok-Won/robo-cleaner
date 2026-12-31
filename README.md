@@ -447,3 +447,11 @@ S 번호는 D08에서 안전 항목, D04에서 상태 전이 테스트를 가리
 [개념 설계](docs/concept.md)에서는 상자 한 개의 수납 가능성, R-03, R-05로 세 가지 후보를 비교해 책상에 고정한 SO-101을 골랐습니다.
 
 </details>
+
+## 라이선스
+
+Copyright (C) 2026 Kwangseok-Won and contributors
+
+이 저장소의 코드, 설정과 문서는 [GNU AGPL 3판 또는 그 이후 판](LICENSE)(`AGPL-3.0-or-later`)으로 공개합니다. 누구나 쓰고 고칠 수 있습니다. 남에게 주거나 고친 판을 네트워크로 쓰게 하면, 받거나 쓰는 사람에게 그 소스도 같은 조건으로 줍니다. 지킬 것 [세 가지](docs/licenses.md)를 먼저 읽습니다. 보증은 없습니다.
+
+SO-101 모델(Apache-2.0)과 교안의 그림처럼 [우리가 만들지 않은 것](docs/licenses.md#우리가-만들지-않은-것)에는 적용하지 않습니다. YOLO, COCO와 DINOv3를 함께 쓸 때의 조건은 [라이선스와 함께 쓸 수 있는 것](docs/licenses.md#yolo-coco-dinov3와-맞나)에 있습니다.

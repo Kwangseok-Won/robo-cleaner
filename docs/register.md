@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-16일차 · 상태 작성 · v0.79
+16일차 · 상태 작성 · v0.80
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -18,7 +18,7 @@
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.14 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.52 | [tests.md](tests.md) | R-02–R-06 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.68 | [wbs.md](wbs.md) | R-02–R-06 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.69 | [wbs.md](wbs.md) | R-02–R-06 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.13 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.8 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
 | D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.26 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
@@ -26,6 +26,7 @@
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.14 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-02–R-06 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.13 | [concept.md](concept.md) | R-03, R-05 |
 | 없음 | 개발 환경 명세 | Development Environment | 03 | 개발 | 개인 | 작성 | v0.21 | [env.md](env.md) | 없음 |
+| 없음 | 라이선스와 함께 쓸 수 있는 것 | Licences | 미정 | PM | 개발 | 작성 | v0.1 | [licenses.md](licenses.md), [LICENSE](../LICENSE), [테스트](../tests/test_licenses.py) | 없음 |
 | 설계 ③ | 기구 설계 | Mechanical Design | 03 | 시뮬레이션 | 개발·QA | 검토 | v0.10 | [mechanism.md](mechanism.md),<br />[도달 확인 그림](img/reach.png) | R-02, R-03, R-05 |
 | 설계 ④ | 구동과 전원 검토 | Drives and Power | 03 | 시뮬레이션 | 개인 | 작성 | v0.11 | [drive.md](drive.md) | R-03, R-05 |
 | 설계 ⑤ | 센서 설계 | Sensor Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.13 | [sensors.md](sensors.md) | R-02–R-06 |
@@ -84,6 +85,7 @@ v1.0을 넘겨줄 때 함께 주는 것입니다(15일차 교안 6쪽).
 | 넘겨줄 것 | 어디에 있나 |
 | --- | --- |
 | 코드 | [이 저장소](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`. 로봇의 동작은 13일차에 평가한 커밋 `b600e58`과 같습니다. 운영 절차에는 15일차 이후의 커밋이 필요합니다. PM이 승인하면 이 표의 파일이 모두 들어 있는 커밋에 태그 `v1.0`을 붙입니다 |
+| 라이선스 | [AGPL-3.0-or-later](../LICENSE)와 [함께 쓸 수 있는 것](licenses.md) |
 | 환경 | [패키지 버전](../pyproject.toml)과 [잠근 목록](../uv.lock), [개발 환경 명세](env.md) |
 | 설치 안내 | [README의 "처음 한 번"](../README.md#처음-한-번) |
 | 운영 절차 | [매일 돌리는 순서와 증상별 대응](runbook.md) |
