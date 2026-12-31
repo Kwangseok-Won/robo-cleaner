@@ -148,6 +148,10 @@ class OnThreads:
     def begin(self):
         self.batch.forward()
 
+    def look(self):
+        """What the sensors show now. A step leaves them at the moment before it."""
+        self.batch.forward()
+
     def step(self, who, times=1):
         self.batch.step(who, times)
 
@@ -205,10 +209,18 @@ class OnWarp:
     def begin(self):
         self._send(self.scene, self.model, OWN)
 
+    def look(self):
+        self._send(self.worlds, self.data, STATE)
+        self.warp.forward(self.scene, self.worlds)
+        self._fetch()
+
     def step(self, who, times=1):
         self._send(self.worlds, self.data, STATE)
         for _ in range(times):
             self.warp.step(self.scene, self.worlds)
+        self._fetch()
+
+    def _fetch(self):
         if (self.worlds.overflow.numpy() & self.lost).any():
             raise RuntimeError("MuJoCo Warp had no room for all contacts")
         for name, values in self.data.items():
@@ -437,6 +449,17 @@ class Episodes:
         if cycle == cycles:
             self._end(stage)
         self.cycle += 1
+
+    def look_back(self):
+        """The contacts of the very last state too, which no later step would show.
+
+        For the end of a run. While it learns, scripts/learn_correction.py leaves this
+        out: it would move the fingertip that Shelf.take() leaves to the critic, and so
+        change the stored weights.
+        """
+        if self.last is not None:
+            self.engine.look()
+            self._feel(self.last)
 
     def _fail(self, fault, reason, stage):
         """Only the first fault of an episode counts, as in trial()."""
@@ -715,6 +738,7 @@ def simulate(episodes, jobs, correct=None, until="settle"):
     last = episodes.stages.index(until)
     while not episodes.over and episodes.schedule[episodes.cycle][0] <= last:
         episodes.advance(correct() if correct is not None else None)
+    episodes.look_back()
 
 
 def report(title, episodes):
@@ -744,6 +768,8 @@ def compare(jobs, until, engine="warp"):
         gaps = way[:, one.box][:, :3], way[:, one.low][:, :3], tip
         far = [1000 * np.linalg.norm(gap[both], axis=1).max(initial=0) for gap in gaps]
         apart[stage] = np.maximum(apart.get(stage, 0), far)
+    for episodes in pair:
+        episodes.look_back()
     seconds = time.perf_counter() - begun
     print(f"{len(jobs)} worlds, {engine} against MuJoCo C, largest distances in mm")
     for stage, (box, low, tip) in apart.items():

@@ -461,6 +461,27 @@ def test_the_same_seed_gives_the_same_network(school, trained):
         assert str(stored["settings"]) == school.settings("steady")
 
 
+def test_two_runs_never_mix(school, trained, plans, monkeypatch):
+    """The networks of a longer run would stay, and choose() would try them too."""
+    monkeypatch.setattr(school, "Classroom", lambda *_: pytest.fail("It has begun"))
+    folder = trained[0] / "0"
+    before = {path.name: path.read_bytes() for path in folder.iterdir()}
+    for left in ("steady_1.csv", "steady_1_002.npz"):
+        for name in before.keys() - {left}:
+            (folder / name).unlink()
+        with pytest.raises(ValueError, match=rf"{left} is from an earlier run"):
+            school.train("steady", 1, folder, plans[:2])
+        assert [path.name for path in folder.iterdir()] == [left]
+        for name, content in before.items():
+            (folder / name).write_bytes(content)
+    # The names of run 10 and of the other controller begin alike, or end so.
+    other = trained[0] / "2"
+    for name in ("steady_10.csv", "steady_10_001.npz", "released_1.csv"):
+        (other / name).touch()
+    with pytest.raises(pytest.fail.Exception, match="It has begun"):
+        school.train("steady", 1, other, plans[:2])
+
+
 def test_the_arms_of_the_exam_serve_for_nothing_else(trained):
     """They are the first four on the shelf. The last lesson is the smallest one."""
     *_, arms, rates = trained
@@ -495,6 +516,26 @@ def test_the_network_that_keeps_most_is_chosen(school, tmp_path, monkeypatch, ca
     assert [rows[name]["sum"] for name in ("none", "steady_1_001")] == ["4", "4"]
     assert int(rows["steady_1_002"]["sum"]) == 0
     assert "Chose steady_1_001: 4, without 4" in capsys.readouterr().out
+
+
+def test_the_very_last_state_counts_where_networks_are_compared(
+    school, plans, monkeypatch
+):
+    """There the contacts would be missing, see test_pick_batch.py."""
+    look, looks = school.batch.Episodes.look_back, []
+
+    def lose_one(episodes):
+        looks.append(episodes.over)
+        look(episodes)
+        episodes._fail(np.arange(episodes.count) == 1, "Lost grip", "settle")
+
+    monkeypatch.setattr(school.batch.Episodes, "look_back", lose_one)
+    room = school.Classroom("steady", 2)
+    jobs = [school.batch.Job(k, (), plans[k].layout, plans[k].moves) for k in (0, 1)]
+    room.shelf([jobs])
+    kept, points = school.finish(room, None)
+    assert looks == [True] and kept == 1
+    assert points > school.SETUP["failed"] / 2
 
 
 @render

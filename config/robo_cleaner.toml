@@ -331,7 +331,8 @@ critic_deg = 3.0  # how far a box leans or has turned
 critic_ahead_s = 0.5  # so long before a push its force begins to show
 choose_seeds = [1000, 1063]  # the only ones on which the weights are chosen
 choose_errors = [
-  "", "soft 0.982", "play 0.5", "height -0.002", "zero 0.5", "together 1", "height 0.002",
+  "", "soft 0.982", "play 0.5", "height -0.002", "zero 0.5",
+  "together 1", "height 0.002",
 ]
 
 [learning.steady]  # on top of scripts/steady_arm.py there is little left to gain

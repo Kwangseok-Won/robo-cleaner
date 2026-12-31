@@ -38,6 +38,13 @@ def some(batch, count, *errors, room=None, first=1000):
     return jobs
 
 
+def steps_until(jobs, stage):
+    """How many steps of the physics there are until the end of a stage."""
+    moves = jobs[0].moves
+    last = [name for name, *_ in moves].index(stage)
+    return round(sum(seconds for _, seconds, _ in moves[: last + 1]) / 0.005)
+
+
 # v1.0 and the rival, on arms with which they fail in several stages, and on good ones.
 FRESH = [
     ((), "", (1003, 1005)),
@@ -283,6 +290,27 @@ def test_contacts_count_only_where_the_bench_allows_them(batch):
     assert says("settle").startswith("Invalid support")
     held = {chosen: (4, 1), "box": (5, 1), "arm": (1, 1), "fixed_jaw": (1, 1)}
     assert says("settle", **held).startswith("Invalid support")
+
+
+def test_the_very_last_state_counts_as_well(batch, monkeypatch):
+    """A step shows the contacts of the moment before it, so the last one is missing."""
+    jobs = some(batch, 2, ())
+    episodes = batch.for_jobs(jobs)
+    last = steps_until(jobs, "lower")
+    step, count = episodes.engine.step, []
+
+    def pull(who, times=1):
+        step(who, times)
+        count.append(who)
+        if len(count) == last:  # the box is beyond the jaws, in the air
+            episodes.data["qpos"][0, episodes.box][:3] += [0.15, 0, 0.05]
+
+    monkeypatch.setattr(episodes.engine, "step", pull)
+    batch.simulate(episodes, jobs, until="lower")
+    assert len(count) == last
+    assert episodes.reason.tolist() == ["Lost grip", ""]
+    assert episodes.where.tolist() == ["lower", ""]
+    assert episodes.ended[0] == pytest.approx(last * episodes.dt)
 
 
 def test_an_empty_hand_and_a_low_lift_end_an_episode(batch):

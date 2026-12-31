@@ -105,6 +105,57 @@ def test_a_correction_comes_on_top_of_the_plan_once_per_cycle(steady):
         np.testing.assert_allclose(bends[inner], bend, atol=1e-6)
 
 
+@pytest.mark.parametrize(
+    "broken",
+    [
+        [0, 0, np.nan, 0, 0],
+        [0, np.inf, 0, 0, 0],
+        [0.01] * 4,
+        [0.01] * 6,
+        [[0.01] * 5],
+        0.01,
+        None,
+    ],
+)
+def test_anything_but_five_numbers_never_reaches_the_arm(steady, broken):
+    """np.clip() lets NaN pass, and one number would count for all five joints."""
+    drive_stage = sys.modules["pick_poc"].drive_stage
+    model, data = scene()
+    answers = [np.full(5, 0.01)] * 3 + [broken]
+
+    def correct(*plan):
+        return answers.pop(0)
+
+    start, steps = data.ctrl.copy(), 0
+    with pytest.raises(sys.modules["bin_guard"].MotionError, match="Unsafe correction"):
+        for _ in drive_stage(model, data, 0.4, READY, 4, correct=correct):
+            steps += 1
+            sent = data.ctrl.copy()
+    assert steps == 12 and data.time == pytest.approx(3 * CYCLE)
+    np.testing.assert_array_equal(data.ctrl, sent)  # still those of the third cycle
+    plan = start + 0.15**2 * (3 - 2 * 0.15) * (READY - start)
+    plan[ARM] += 0.01
+    np.testing.assert_allclose(sent, plan, atol=1e-12)
+
+
+@render
+def test_a_broken_controller_ends_the_episode(steady, tmp_path, monkeypatch):
+    """In the whole pipeline: a failure with its stage, and not an error."""
+    monkeypatch.chdir(tmp_path)
+    whole, cycles = steady.SteadyArm.correct, []
+
+    def correct(self, stage, *seen):
+        cycles.append(stage)
+        broken = cycles.count("descend") == 10
+        return whole(self, stage, *seen) * (np.nan if broken else 1)
+
+    monkeypatch.setattr(steady.SteadyArm, "correct", correct)
+    row = sys.modules["eval30"].evaluate(1003, "layout", (), ("steady",))
+    found = [row[name] for name in ("outcome", "reason", "stage", "R-05", "all")]
+    assert found == ["failure", "Unsafe correction", "descend", 1, 0]
+    assert row["elapsed_s"] == pytest.approx((len(cycles) - 1) * CYCLE)
+
+
 def follow(steady, model, data, arm, *stages):
     """Drive some stages like trial(), with the corrections of this arm."""
     drive_stage = sys.modules["pick_poc"].drive_stage

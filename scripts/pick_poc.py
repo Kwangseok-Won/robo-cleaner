@@ -9,6 +9,7 @@ from functools import cache
 
 import mujoco as mj
 import numpy as np
+from bin_guard import MotionError
 from check_scene import ARM_JOINTS, GRIPPER_JOINT
 from check_scene import GRIPPER_SITE as TIP
 
@@ -212,6 +213,8 @@ def drive_stage(
     what to add to the command of the five arm joints. The jaws always stay as planned,
     because an empty hand shows in how far they are from their command. As data.ctrl is
     not the plan any more, the next stage has to be told where the plan stands: start.
+    Anything but five numbers ends the motion before it reaches the arm. np.clip() would
+    let NaN pass, and one number would count for all five joints.
     """
     if start is None:
         start = data.ctrl.copy()
@@ -226,9 +229,11 @@ def drive_stage(
                 if correct is not None:
                     speed = 6 * u * (1 - u) / duration * (goal - start)
                     acceleration = (6 - 12 * u) / duration**2 * (goal - start)
-                    arm = command[:5] + correct(command, speed, acceleration)
+                    extra = np.asarray(correct(command, speed, acceleration))
+                    if extra.shape != (5,) or not np.isfinite(extra).all():
+                        raise MotionError("Unsafe correction")
                     low, high = model.actuator_ctrlrange[:5].T
-                    command[:5] = np.clip(arm, low, high)
+                    command[:5] = np.clip(command[:5] + extra, low, high)
                 data.ctrl[:] = command
             mj.mj_step(model, data)
             yield

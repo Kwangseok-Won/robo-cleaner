@@ -65,6 +65,7 @@ def small(folder, kept):
             rows.append(
                 {
                     "seed": 500 + number,
+                    "condition": "layout",
                     "error": "push 10",
                     **({"control": control} if control else {}),
                     "code": "abc1234",
@@ -169,7 +170,23 @@ def test_it_tells_how_soon_after_the_push_an_episode_was_lost(tool, tmp_path):
     study = tool.Study(figure)
     found = study.after_push("push", "steady")
     assert found == pytest.approx([0.03, 0.19, 0.21, -0.01])
-    assert "2 of 4 lost within 0.2 s after the push" in "\n".join(tool.report(study))
+    lines = [line for line in tool.report(study) if "after the push" in line]
+    assert lines[2].strip() == "2 of 4 lost within 0.2 s after the push"
+    # An error ends an episode at a time that nobody knows, see eval30.evaluate().
+    change(
+        tmp_path / "steady/push.csv",
+        lambda rows: [
+            rows[0] | {"outcome": "error", "elapsed_s": "", "stage": "carry"},
+            *rows[1:],
+        ],
+    )
+    study = tool.Study(figure)
+    found = study.after_push("push", "steady")
+    assert found[0] is None and found[1:] == pytest.approx([0.19, 0.21, -0.01])
+    lines = [line for line in tool.report(study) if "after the push" in line]
+    assert lines[2].strip() == (
+        "1 of 3 lost within 0.2 s after the push, 1 more at an unknown time"
+    )
     for folder in FOLDERS:
         change(
             tmp_path / folder / "push.csv",
@@ -198,6 +215,7 @@ def test_a_robot_that_moves_without_an_empty_bin_is_not_forgotten(tool, tmp_path
         ({"control": "steady lag"}, "another controller"),
         ({"error": "push 20"}, "other errors"),
         ({"code": "1234abc"}, "different code"),
+        ({"condition": "camera"}, "different --condition"),
         ({"all": ""}, "is damaged"),
     ],
 )

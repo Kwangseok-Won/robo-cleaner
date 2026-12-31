@@ -66,7 +66,7 @@ class Study:
         self.words = json.loads(path.read_text(encoding="utf-8"))
         self.controls = {c["folder"]: c for c in self.words["controls"]}
         self.conditions = {c["table"]: c for c in self.words["conditions"]}
-        self.rows, layouts, codes, errors = {}, None, set(), set()
+        self.rows, layouts, codes, errors, ways = {}, None, set(), set(), set()
         for table in self.conditions:
             found = set()
             for folder, control in self.controls.items():
@@ -79,6 +79,7 @@ class Study:
                 if {row.get("control", "") for row in rows} != {control["control"]}:
                     raise ValueError(f"{where} shows another controller")
                 codes |= {row["code"] for row in rows}
+                ways |= {row["condition"] for row in rows}
                 found |= {row["error"] for row in rows}
                 self.rows[table, folder] = {row["seed"]: row for row in rows}
             if len(found) > 1 or found & errors:
@@ -86,6 +87,8 @@ class Study:
             errors |= found
         if len(codes) > 1:
             raise ValueError(f"The tables come from different code: {sorted(codes)}")
+        if len(ways) > 1:
+            raise ValueError(f"The tables come from different --condition: {ways}")
         self.seeds = list(layouts)
         self.counted = [seed for seed, (_, asked) in layouts.items() if asked]
 
@@ -115,13 +118,17 @@ class Study:
         return Counter(found).most_common()
 
     def after_push(self, table, folder):
-        """The seconds from the push to the end of every lost episode that has one."""
+        """The seconds from the push to the end of every lost episode that has one.
+
+        None for an episode that broke off with an error: nobody knows when it ended.
+        """
         found = []
         for row in self.lost(table, folder):
             error = bin_errors.read(row["error"].split())
             push = bin_errors.prepare(int(row["seed"]), *error).push
             if push is not None:
-                found.append(float(row["elapsed_s"]) - push(moves()).moment)
+                end = row["elapsed_s"]
+                found.append(float(end) - push(moves()).moment if end else None)
         return found
 
     def moved_without_a_bin(self):
@@ -154,9 +161,14 @@ def report(study):
                 for (stage, reason), count in study.faults(table, folder)
             )
             yield f"  {folder:16} {kept:3}  {low:3}-{high:3} %  {why}".rstrip()
-            if times := study.after_push(table, folder):
+            if found := study.after_push(table, folder):
+                times = [time for time in found if time is not None]
                 soon = sum(0 <= time <= SOON for time in times)
-                yield f"{soon:26} of {len(times)} lost within {SOON} s after the push"
+                more = f", {len(found) - len(times)} more at an unknown time"
+                yield (
+                    f"{soon:26} of {len(times)} lost within {SOON} s after the push"
+                    f"{more if len(times) < len(found) else ''}"
+                )
         for one, other in study.words["pairs"]:
             gained, lost, p = study.pair(table, one, other)
             yield f"  {one} -> {other}: +{gained} -{lost}, p = {p:.2g}"

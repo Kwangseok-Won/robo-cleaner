@@ -401,8 +401,14 @@ def store(path, net, below, **others):
 
 
 def train(below, seed, out, plans=None):
-    """One run. Writes the learning curve and the network every now and then."""
+    """One run. Writes the learning curve and the network every now and then.
+
+    It never mixes with an earlier run: choose() would also try the networks that a
+    shorter one has not replaced.
+    """
     out.mkdir(parents=True, exist_ok=True)
+    if old := [*out.glob(f"{below}_{seed}.csv"), *out.glob(f"{below}_{seed}_*.npz")]:
+        raise ValueError(f"{old[0]} is from an earlier run. Move it, or set --out")
     rng = np.random.default_rng((SETUP["first_layout"], seed))
     count, tests = SETUP["episodes"], SETUP["exam"]
     own = SETUP[below]
@@ -500,6 +506,7 @@ def finish(school, answer, path=None):
         school.cycle(answer)
         if path is not None and episodes.active.any():
             path[cycle] = school.correction.offset[episodes.active].mean(axis=0)
+    episodes.look_back()
     return int(episodes.active.sum()), float(lost(episodes).mean())
 
 
