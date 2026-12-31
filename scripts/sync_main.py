@@ -602,6 +602,7 @@ def inline_context(line):
 
 def guard_code_spans(lines, edited):
     """Check each edited paragraph in context, up to its next boundary."""
+    literals = ((b"<!--", b"-->"), (b"<?", b"?>"), (b"<![CDATA[", b"]]>"))
     last = max(edited, default=-1)
     fence = title = html_end = None
     touched = ambiguous = markup = False
@@ -615,15 +616,24 @@ def guard_code_spans(lines, edited):
         boundary = heading or rule or item or not line.strip()
         if i > last and (boundary or not touched):
             break
-        # A comment is not a Markdown block opener. Never let a fence inside
-        # a multiline HTML literal change the meaning of the following text.
+        # A top-level HTML block interrupts prose even when it closes on
+        # the same line. Its contents cannot open a Markdown code span.
+        if not fence and not html_end and re.match(rb" {0,3}<", line):
+            block = line.lstrip(b" ")
+            literal = next(
+                (pair for pair in literals if block.startswith(pair[0])), None
+            )
+            if literal:
+                opening, closing = literal
+                check(i not in edited, "Edit inside HTML.")
+                touched = ambiguous = markup = False
+                tick_lines = 0
+                if closing not in block[len(opening) :]:
+                    html_end = closing
+                continue
         visible, unclosed = inline_context(line)
         if not fence and not html_end:
-            for opening, closing in (
-                (b"<!--", b"-->"),
-                (b"<?", b"?>"),
-                (b"<![CDATA[", b"]]>"),
-            ):
+            for opening, closing in literals:
                 if visible.rfind(opening) > visible.rfind(closing):
                     html_end = closing
                     break
@@ -1707,6 +1717,14 @@ def prune_checkout_dirs(root, manifest):
                 ordinary(done) and done.read_bytes() == name.encode(),
                 "Check directory recovery marker.",
             )
+            continue
+        # A local file can replace an ancestor while cleanup is paused.
+        # Check from the root without following links into another tree.
+        if any(
+            p.parts and safe_path(p.as_posix()).is_file(follow_symlinks=False)
+            for p in reversed(parent.parents)
+        ):
+            publish(done, name.encode())
             continue
         path = safe_path(name)
         attempt = pruning_record(root, path)

@@ -1029,7 +1029,9 @@ def interrupt_checkout(local, monkeypatch, at_merge):
     return old
 
 
-@pytest.mark.parametrize("keep", ["none", "existing", "late", "empty", "locked"])
+@pytest.mark.parametrize(
+    "keep", ["none", "existing", "late", "empty", "locked", "parent_file"]
+)
 def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
     local, upstream = clones
     assets = local / "assets"
@@ -1049,7 +1051,7 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
             (assets / ".local").write_bytes(b"local")
 
     old = interrupt_checkout(local, monkeypatch, interrupted)
-    if keep == "locked":
+    if keep in ("locked", "parent_file"):
         rmdir = Path.rmdir
 
         def locked(path):
@@ -1062,8 +1064,16 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
             with pytest.raises(PermissionError):
                 runpy.run_path(HELPER)["recover"]()
         assert (local / ".git/robo-cleaner-pending.json").exists()
+        if keep == "parent_file":
+            assets.rename(local / "saved")
+            assets.write_bytes(b"local file")
     assert b"Recovered" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == old
+    if keep == "parent_file":
+        assert not (local / ".git/robo-cleaner-pending.json").exists()
+        assert assets.read_bytes() == b"local file"
+        assert (local / "saved/icons").is_dir()
+        return
     assert not (assets / "icons/a").exists()
     if keep == "empty":
         # No incoming file was observed here. The folder may be the user's.
@@ -2782,6 +2792,42 @@ def test_inline_example_does_not_start_an_html_block(helper, tmp_path, example):
         )
         == prefix + b"One line\nTwo line\n"
     )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        b"<!-- one ` -->\n",
+        b"Previous `example\n   <!-- one ` -->\n",
+        b"Previous `example\n<!-- one `\nmore -->\n",
+        b"Previous `example\n<?example ` ?>\n",
+        b"Previous `example\n<![CDATA[`]]>\n",
+    ],
+)
+def test_html_block_ends_the_paragraph(helper, tmp_path, prefix):
+    base = prefix + b"First line\nSecond line\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == prefix + b"One line\nTwo line\n"
+    )
+
+
+def test_inline_comment_cannot_hide_a_multiline_span(helper, tmp_path):
+    base = b"Example `here <!-- text -->\nFirst line\nSecond line\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
 
 
 def test_comment_fence_cannot_hide_real_code_block(helper, tmp_path):
