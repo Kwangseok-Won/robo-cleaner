@@ -40,8 +40,97 @@ yaw_max_deg = 90.0
 block_gap_min_m = 0.100  # between the centres of two blocks
 bin_gap_min_m = 0.037  # from the outer rectangle of a bin to the centre of a block
 
-[perception]  # perception.py. docs/vision.md, tentative
-desk_markers_min = 2  # with fewer of them in view there is no camera pose
+[perception]  # src/robo_cleaner/perception/. docs/spec/perception.md
+# Pixels are those of the measured size, in which a metre of the desk has px_per_m of them.
+blur_px = 0.9
+slope_min = 3.0  # an edge changes the brightness by at least this much per pixel, 0 to 255
+
+[perception.phone]  # it hangs above the desk and looks down
+fovy_deg = 53.0  # Galaxy S8+, across the shorter side of a 4:3 photograph. docs/camera.md
+above_m = [0.45, 0.70]  # of its lens above the desk
+tilt_max_deg = 10.0
+px_per_m = 1200  # the photograph is made as small as that before anything is measured
+enlarge_max = 1.1  # a smaller one is refused
+height_px = 720  # of a photograph for which error_max_px holds
+
+[perception.mark]  # the only print: AprilTag 36h11
+id = 9
+side_m = 0.120  # of the black square
+paper = 1.2  # of the white paper around it, as a share of the black square
+place_m = [0.365, 0.000]  # where its middle should lie, x and y. The robot finds it beside that
+search_px = 1600  # longer side of the copy in which the detector looks for it
+side_part = [0.15, 0.85]  # of a side that is measured
+side_reach = [0.6, 0.2]  # of a cell, to both sides. The second look starts from the first
+white = 254  # brightness of the paper in the usual light, 0 to 255
+error_max_px = 1.0  # from a corner to where the pose puts it
+
+[perception.own_arm]  # the edges of the folded arm tell where the sheet lies
+printed_black = false  # true: the printed parts are as black as the motors, so only the outline counts
+search_m = 0.050  # how far beside its place, in x and in y
+search_step_m = 0.008
+search_deg = 14.0  # and how far turned
+search_step_deg = 2.0
+near_px = 8.0
+starts = 8
+straight_px = 4
+reach_px = [12, 12, 6, 6, 3, 3]  # how far beside the outline an edge is looked for, round by round
+slope_min = 6.0
+points_min = 30
+loose_px = 0.8  # an edge farther off than that loses its pull
+close_px = 1.5
+# Shares of the edges in sight that have to be there. At right places 0.85 and 0.70 or more
+# were, at wrong ones 0.47 and 0.40 at most
+outline_min = 0.70
+motors_min = 0.55
+promising = 0.5  # with more than this part of both the places beside_m farther are tried as well
+beside_m = 0.007
+print_off_max = 0.01  # share by which the mark may look larger or smaller than told, beside the arm. More if the edges leave it open
+margin_px = 12  # around the arm nothing is looked at
+
+[perception.bins]  # a bin without any print
+step_m = 0.005  # between two points of an edge that is looked for
+search = { turn_deg = [-4, 0, 4], step_m = 0.008 }  # headings and places that are tried
+search_askew = { turn_deg = [-40, -28, -16, 16, 28, 40], step_m = 0.012 }  # it must not stand so
+askew_max_deg = 5.0
+reach_px = 9.0  # so far beside an edge a place still counts as near
+sight_min = 0.35  # of the edges that the best seen place has in sight
+alike_min = 0.45  # a place that is less like a bin is not looked at again
+slide_px = 4.0  # so far beside its edges a bin is moved at once
+close_px = 1.6  # an edge that is this near confirms the bin
+weak_share = 0.25  # with fewer confirmed edges the other side of a wall is not tried
+share_min = 0.68  # of all edges in sight that have to be there, and of those of every side
+side_min = 0.25
+face_min_px = 2.0  # a face that looks lower than that has no two edges
+face_light = 1.5  # a face is brighter than the rim when its edges say so that much more
+rim_light_min = 0.75  # brightness of the rim, as a share of that of the floor
+rim_share_min = 0.6  # of every rim in sight that has to be as bright
+rim_floor_mm2 = 200  # of the floor that has to be in sight for that
+# The inside, one pixel for every millimetre
+beside_wall_m = 0.005  # not looked at, because the edge of the wall is blurred
+beside_rim_m = 0.002  # the same for the rim in front of it
+# Largest difference between red, green and blue of the floor, 0 to 255. In warm light the
+# paper is too bright for red and green, so the colour of the light is known to 40 or so
+floor_tint_max = 60
+floor_min = 90  # brightness of the floor
+floor_change_max = 0.12  # share of its brightness that belongs to noise and shading
+floor_spot_mm2 = 12  # different spots that are larger than that together are a thing
+floor_seen_min = 0.93  # of the floor without beside_wall_m that has to be in sight
+face_px = 8.0  # a wall that looks lower than that tells nothing about its lower edge
+face_points_min = 8  # a wall with fewer points of its lower edge in sight is not asked
+face_share_min = 0.4  # of the lower edge that every wall that is asked has to show
+beside_min = 0.05  # so much less of its edges has to be there one wall beside it
+
+[perception.box]  # the plain coloured box
+hue = [35, 170]  # yellow-green to deep pink, 0 to 179 as in OpenCV. So it is no wood
+strong = 140  # saturation of the colour, and of the edge where it fades, 0 to 255
+faded = 60
+dark = 14  # brightness below which the noise hides the colour
+pixels_min = 300
+directions = 48  # in which an outline is measured
+close_px = 1.5
+share_min = 0.8  # of the directions in which the outline has to fit
+edge_max_px = 1.2  # so far may its outline be from a box of the told height
+margin_px = 3
 
 [decision]  # fsm.py
 confidence_min = 0.8  # below it, a thing or a bin is left alone. docs/vision.md, tentative
@@ -229,6 +318,27 @@ tilt_max_deg = 1.0  # at the limit of the wrist, instead of giving the bin up
 # T-05: measured at the end of hold with the simulated 40 mm box.
 empty_angle_error_rad = 0.01
 empty_torque_max_nm = 0.05
+
+[plain_desk]  # scripts/plain_desk.py: one mark, bins without a number, plain boxes. The world only
+border_px = 12  # so far from the edge of the photograph everything is, on the screen of the phone
+tries = 1000
+draw = 77  # with the seed of the layout. Another number draws other hands
+desk_rgb = [0.92, 0.92, 0.92]  # as the real AM7T-106MP looks in static/table_am7t-106mp.jpg
+[plain_desk.phone]  # Galaxy S8+ on a clip-on neck
+ahead_m = 0.21  # of the axis of the base
+above_m = 0.60  # above the desk
+turn_deg = 90  # the longer side of the photograph lies along the longer side of the desk
+size_px = [1440, 1080]
+blur_px = 0.7
+noise = 2.0
+# How far off its place somebody hangs it by eye
+shift_m = 0.040
+tilt_deg = 4.0
+roll_deg = 15.0
+[plain_desk.sheet]
+margin = 1.25  # side of the paper divided by the black side
+shift_m = 0.030  # how far off its place somebody lays it by eye, in x and in y
+turn_deg = 8.0
 
 [evaluation]  # Varied fixtures of scripts/bin_layout.py for C-01 and C-02. docs/eval.md
 # A person puts the tower and the bins down by hand. sense() refuses a rim that it

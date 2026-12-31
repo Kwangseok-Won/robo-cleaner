@@ -2,7 +2,7 @@
 
 > 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [Scene 구성표 D07](../scene.md#로봇과-scene을-합치기), [모듈 표](../software.md#모듈과-함수)
 
-지금은 로봇과 Scene을 합치는 함수만 있습니다. 한 에피소드를 진행하는 `reset`, `advance`, `capture`는 [W01](../wbs.md#무엇이-끝나면-다음-작업을-시작하나)을 시작할 때 이 명세에 더합니다.
+지금은 로봇과 Scene을 합치는 함수, 그리고 사진 속 팔과 견줄 그림을 그리는 `ArmView`가 있습니다. 한 에피소드를 진행하는 `reset`, `advance`, `capture`는 [W01](../wbs.md#무엇이-끝나면-다음-작업을-시작하나)을 시작할 때 이 명세에 더합니다.
 
 ## 함수
 
@@ -10,6 +10,8 @@
 | --- | --- | --- | --- |
 | `load_spec(scene)` | Scene 파일의 경로. 생략하면 [`scenes/desk_v0.xml`](../../scenes/desk_v0.xml) | 로봇을 붙인 `MjSpec`. 실험에서 마커나 다른 사물을 더할 때 씁니다 | 10일차 교안 10쪽 |
 | `load_model(scene)` | 위와 같음 | 위의 것을 컴파일한 `MjModel` | 10일차 교안 10쪽 |
+| `ArmView()`의 `bend(joints)` | 관절각 여섯 개(rad). `shoulder_pan`부터 `gripper`까지 | 그 자세의 `ArmView` | [감지 명세](perception.md) |
+| `ArmView()`를 부르면 | 카메라의 포즈(4×4, m)와 렌즈(초점 거리와 크기, px) | 픽셀마다 팔의 겉면까지의 거리(m, 팔이 없으면 0)와 그 자리가 모터인지 | [감지 명세](perception.md) |
 
 모델 파일의 경로 `ARM`과 Scene 파일의 경로 `SCENE`도 여기서 정합니다.
 
@@ -23,6 +25,7 @@
 | R4 | `standby`와 `ready`에서 팔의 관절각은 설정 파일에서 읽습니다. 블록은 Scene 파일에 적힌 자리에 둡니다 | U-11 2개, S01 |
 | R5 | `arm_mount`가 없는 Scene을 주면 빠진 이름을 알리고 멈춥니다 | U-11 1개 |
 | R6 | `src/`에서 `mujoco`를 가져오는 파일은 `io/`에만 있습니다 | 검토자가 눈으로. `git grep -nw mujoco -- src` |
+| R7 | `ArmView`는 팔의 모델과 받은 관절각만 씁니다. Scene, 물건과 카메라의 실제 자리는 읽지 않습니다. 다 쓰면 `close()`로 그림에 쓴 메모리를 돌려줍니다 | U-04, [한 장 마커 에피소드](../../tests/integration/test_one_mark.py) 1개 |
 
 ## 설정값
 
@@ -47,5 +50,6 @@
 | R4 | `load_config()["posture_rad"]`, `spec.add_key(name=name, qpos=joints, ctrl=joints)` | |
 | R5 | `if mount is None: raise ValueError(...)` | |
 | R6 | `src/robo_cleaner/io/sim.py` 한 곳 | |
+| R7 | `ArmView.__init__()`이 읽는 파일은 `ARM` 하나, `ArmView.close()` | |
 
 로봇을 Scene 파일에서 떼기 전과 후의 출력을 대조한 결과는 [개발 기록](../dev_log.md#교안의-구조와-규칙을-마저-맞추기)에 있습니다.
