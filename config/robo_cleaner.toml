@@ -268,8 +268,8 @@ height = -0.001  # docs/pilot.md: the same limit, downwards
 soft = 0.9  # docs/pilot.md. A real servo is worse, docs/drive.md estimates 0.982
 worn = 0.25  # assumed: half of what cost three boxes in docs/pilot.md
 play = 0.25  # half of the class "backlash" in models/robotstudio_so101/so101.xml
-late = 20  # assumed: one control cycle, control_period_s
-push = 10  # assumed: 1 kg leans on the gripper for push_s
+late = 20  # ms. Assumed: one control cycle, which control_period_s gives in seconds
+push = 10  # newtons. Assumed: 1 kg leans on the gripper for push_s
 
 [steady_arm]  # --control steady of scripts/eval30.py: scripts/steady_arm.py, without learning
 # models/correction/steady.npz was learned on top of these. With other values it is refused.
@@ -356,7 +356,7 @@ height = [-0.002, 0.002]  # docs/pilot.md
 worn = [0.0, 0.5]  # docs/pilot.md
 mass = [0.0, 0.2]  # docs/pilot.md, the smallest of the three sizes there
 uneven = [0.0, 0.2]  # assumed
-push = [0.0, 20.0]  # assumed: up to twice as hard as in [evaluation.together]
+push = [0.0, 20.0]  # newtons. Assumed: up to twice as hard as in [evaluation.together]
 base = [0.0, 0.004]  # docs/pilot.md: 2 mm with a ruler, and twice as much
 camera_m = [0.0, 0.0005]  # 58 photographs of the seeds 1000-1063 erred by 0.47 mm at most
 camera_deg = [-0.6, 0.6]  # the same: 95 of 100 by less than 0.53 degrees, the worst by 1.21

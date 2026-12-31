@@ -104,6 +104,14 @@ test("each kind of result is told in words that a visitor knows", async ({ evalu
   }
 });
 
+test("an address with the name that v0.9.1 had before leads to the same episode", async ({ evaluation }) => {
+  const seed = tables["day13/v091_same_layout"].at(-1).seed;
+  await evaluation.evaluate((hash) => { location.hash = hash; }, `day13/v10_same_layout/${seed}`);
+  await expect(runs(evaluation)).toHaveValue("day13/v091_same_layout");
+  await expect(one(evaluation).getByRole("heading")).toHaveText(`시드 ${seed}`);
+  expect(new URL(evaluation.url()).hash).toBe(`#day13/v091_same_layout/${seed}`);
+});
+
 test("the plan has the bins, the boxes and the way of the episode", async ({ evaluation }) => {
   for (const [name, row] of [["day12/layout", tables["day12/layout"][7]], ["day12/layout", tables["day12/layout"][3]], ["day13/v091_new_layout", tables["day13/v091_new_layout"][0]]]) {
     await evaluation.evaluate((hash) => { location.hash = hash; }, `${name}/${row.seed}`);
