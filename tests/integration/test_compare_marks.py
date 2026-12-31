@@ -808,15 +808,18 @@ def test_a_box_without_a_colour_fills_a_bin_without_a_pattern(marks, brightness,
 
 
 @render
+@pytest.mark.parametrize("full", [False, True])
 @pytest.mark.parametrize(
     ("name", "camera"), [("now", "now"), ("sheet", "now"), ("sheet_only", "s8_here")]
 )
 def test_the_jaws_come_down_only_where_no_bin_is_in_their_way(
-    marks, name, camera, monkeypatch
+    marks, name, camera, full, monkeypatch
 ):
-    """The released robot stops when the box stands within 16 mm of a bin. Without that
-    check the gripper hits the wall, because the path knows of no bin."""
-    draw, study = marks.bin_layout.draw, marks.Study(name, camera, level=1)
+    """The released robot stops when the box stands within 16 mm of a bin, even of one
+    that is full. Without that check the gripper hits the wall, because the path knows
+    of no bin."""
+    draw = marks.bin_layout.draw
+    study = marks.Study(name, camera, level=3 if full else 1)
     told = []
     for gap in (0.015, 0.020):
 
@@ -824,11 +827,14 @@ def test_the_jaws_come_down_only_where_no_bin_is_in_their_way(
             layout = draw(seed, condition)
             x, y, _ = layout.bins[6]
             ahead = marks.bins.HALF + marks.bins.stack.SIZE[1] / 2 + gap
-            return marks.replace(layout, tower=(x + ahead, y, 0.0), stored={})
+            stored = {6: layout.bins[6]} if full else {}
+            return marks.replace(layout, tower=(x + ahead, y, 0.0), stored=stored)
 
         monkeypatch.setattr(marks.bin_layout, "draw", beside)
         told.append(marks.compare(study, SEED, "layout")["reason"])
-    assert told == ["Box too near a bin", ""]
+    # A full bin without a mark hides its checkerboard, so nobody knows where it stands.
+    unknown = full and name == "sheet"
+    assert told == ["" if unknown else "Box too near a bin", ""]
 
 
 @render
@@ -1610,10 +1616,10 @@ def test_a_retry_goes_to_the_measured_place_and_to_no_other(marks):
     assert len(asked) == 2
 
 
-def stored_tables():
-    """docs/demo/marks, by the name of the file."""
+def stored_tables(folder="docs/demo/marks"):
+    """The tables of this folder, by the name of the file."""
     tables = {}
-    for path in (ROOT / "docs/demo/marks").glob("*.csv"):
+    for path in (ROOT / folder).glob("*.csv"):
         with path.open(encoding="utf-8", newline="") as stream:
             tables[path.stem] = list(csv.DictReader(stream))
     return tables
@@ -1677,6 +1683,30 @@ def test_the_stored_tables_say_what_the_document_promises():
     assert len(one_sheet) == 11  # and two of them without the plates for the old marks
     for name in one_sheet:
         assert all(row["all"] == "1" for row in tables[name]), name
+
+
+def test_layouts_that_nobody_had_opened_end_as_well():
+    """The study was repaired after its first results and then ran on the same layouts.
+    These ones were new to its last version. The document tells the same counts."""
+    tables = stored_tables("docs/demo/marks/new_seeds")
+    rows = [row for table in tables.values() for row in table]
+    ((code, _),) = {(row["code"], row["files"]) for row in rows}
+    assert "+" not in code  # nothing was changed after that commit
+    kept, far = {}, {}
+    for table in tables.values():
+        assert [int(row["seed"]) for row in table] == list(range(8030, 8060))
+        ((marks_, phones, level, *rest),) = {
+            (*(row[key] for key in ("marks", "phones", "level", "table", "condition")),)
+            for row in table
+        }
+        assert rest == ["white", "camera"]
+        kept[marks_, phones, level] = sum(row["all"] == "1" for row in table)
+        errors = [row["center_error_mm"] for row in table if row["center_error_mm"]]
+        far[marks_, level] = max(map(float, errors))
+    kinds = ("now", "1"), ("sheet_only", "3")
+    assert kept == {(*kind, level): 30 for kind in kinds for level in "12345"}
+    for level in "12345":  # the bar that was set before the first results
+        assert far["sheet_only", level] <= far["now", level] + 0.5
 
 
 def almost(new, old, least):
