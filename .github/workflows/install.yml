@@ -39,8 +39,8 @@ jobs:
           Get-FileHash "$env:RUNNER_TEMP\$name"
           7z l "$env:RUNNER_TEMP\$name" | Select-String "x64"
           7z x "$env:RUNNER_TEMP\$name" "-o$env:RUNNER_TEMP\mesa" x64\opengl32.dll x64\libgallium_wgl.dll | Out-Null
-          $home = uv run --locked python -c "import sys; print(sys.base_prefix)"
-          Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" $home
+          $base = uv run --locked python -c "import sys; print(sys.base_prefix)"
+          Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" $base
       - name: Run the robot as the page says, in a Korean console
         shell: cmd
         run: |
