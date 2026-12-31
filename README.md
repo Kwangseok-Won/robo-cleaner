@@ -416,7 +416,7 @@ uv run --locked ruff check .
 | [scripts/](scripts/) | 부분 실험과 동기화 도구 |
 | [docs/](docs/) · [docs/spec/](docs/spec/) · [docs/img/](docs/img/) | 설계 문서, 코드 명세, 실험 그림 |
 | [static/](static/) | 교안에서 참고한 그림 |
-| [logs/](logs/) · [results/](results/) | 실행할 때 생기는 기록. git에는 올리지 않습니다 |
+| `logs/` · `results/` | 실행할 때 생기는 기록. git에는 올리지 않으므로 [처음 실행한 뒤](docs/README.md#기록은-어디에-남나)에 보입니다 |
 
 - 5일차 기능 블록도는 [SVG](docs/img/function_blocks.svg)로 저장했습니다.
   - 과정의 개발 환경 표는 확인이 필요합니다.

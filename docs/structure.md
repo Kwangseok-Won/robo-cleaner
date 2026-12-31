@@ -66,10 +66,10 @@
 | 통합 테스트 | `tests/integration/` | [수납장에 넣기](../tests/integration/test_pick_place.py), [빈 수납장 선택](../tests/integration/test_multi_bin.py), [상자 두 개 쌓기](../tests/integration/test_stack_boxes.py), [손목 회전](../tests/integration/test_wrist_place.py), [굴리기와 복원](../tests/integration/test_roll_stack.py), [맨 위 상자](../tests/integration/test_top_box.py), [탑 실험](tests.md#탑-실험) 있음. [I-04와 T-07](../tests/integration/test_bin_judgement.py)은 수납장 실험에서 코어로 확인.<br />[Scene 검사](../tests/integration/test_check_scene.py), [조명 비교](../tests/integration/test_compare_lights.py), [카메라 확인](../tests/integration/test_check_camera.py) 도구가 잘못된 결과를 통과시키지 않는지도 봄 |
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | [7일 운영과 고장 찾기](ops_report.md) | [watch_pictures.py](../scripts/watch_pictures.py), [draw_ops.py](../scripts/draw_ops.py), [16일차 결과](demo/day16/) | 있음. 에피소드마다 남은 사진에서 흐려진 칸을 찾고, 결과와 함께 그림으로 그림. 제어와 판정에는 쓰지 않음 |
-| 파일 검사 | [검사 설정](../.pre-commit-config.yaml), [check_files.py](../scripts/check_files.py), [테스트](../tests/test_check_files.py) | 있음. 모든 PR에서 파일의 이름, JSON, 충돌 표시, 줄 끝의 공백과 개인 키를 봄 |
+| 파일 검사 | [검사 설정](../.pre-commit-config.yaml), [check_files.py](../scripts/check_files.py), [테스트](../tests/test_check_files.py) | 있음. 모든 PR에서 파일의 이름, JSON, 충돌 표시, 줄 끝의 공백과 개인 키를 봄. `logs/`와 `results/`의 파일을 올리면 막음 |
 | 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/README.md`](README.md), [`docs/runbook.md`](runbook.md), [테스트](../tests/test_readme.py) | 있음. 실행하면 어디에 무엇이 남는지와, 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
-| 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | Git에서 제외. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
+| 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | 폴더까지 Git에서 제외(교안 8쪽). 없으면 실행할 때 생기고, 근거로 남길 것만 `docs/demo/`에 복사함. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
 
 - 단색 상자의 치수와 질량, 마커 크기와 책상 마커의 좌표는 [설정 파일](../config/robo_cleaner.toml)의 `[pick_place]`에서 읽습니다. 쌓을 때의 높이와 정렬 허용 오차는 `[stack_boxes]`, 손목을 돌릴 때의 보정값은 `[wrist_place]`, 굴릴 때의 집게 위치와 동작 시간은 `[roll_stack]`에서 읽습니다.
 - `[bin_views]`의 촬영 위치와 조준점은 가상 사진을 만드는 데만 씁니다. 사진 판독에는 렌즈별 화각과 상판 마커, 높이 허용 오차를 씁니다.

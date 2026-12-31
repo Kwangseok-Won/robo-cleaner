@@ -13,10 +13,8 @@ wheels/
 .pytest_cache/
 mutants/
 MUJOCO_LOG.TXT
-logs/*
-!logs/.gitkeep
-results/*
-!results/.gitkeep
+/logs/
+/results/
 
 # Model files that earlier versions fetched. The arm is now in models/.
 .menagerie/
