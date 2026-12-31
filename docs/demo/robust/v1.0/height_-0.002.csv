@@ -1,0 +1,101 @@
+seed,condition,error,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+500,layout,height -0.002,5748bae+,f3e66e32-4cb9-4386-b262-e1d5fb656b99,6 8,7,7,failure,Upper box turned,approach,3.31,0,,,,1,0,1,1,1,1,0
+501,layout,height -0.002,5748bae+,81bb44ce-867a-499d-ad76-0807ae8a1327,7,6,6,failure,Upper box turned,descend,4.055,0,,,,1,0,1,1,1,1,0
+502,layout,height -0.002,5748bae+,4a9c614c-5b22-4e5f-831e-76a690166567,6 8,7,7,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+503,layout,height -0.002,5748bae+,05a3f9c4-f0d3-4a02-935d-a397fd03588c,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+504,layout,height -0.002,5748bae+,48a7d1fd-650f-4e90-8fdb-7542e981f3f6,6 8,7,7,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+505,layout,height -0.002,5748bae+,ff41456b-fecf-4eda-84f0-ace9aedee1c9,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+506,layout,height -0.002,5748bae+,38e2fee0-7153-4bc0-8658-e1a80a4f8b60,,6,6,failure,Upper box turned,approach,3.25,0,,,,1,0,1,1,1,1,0
+507,layout,height -0.002,5748bae+,22b480ca-8912-4321-9f64-048a67172759,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+508,layout,height -0.002,5748bae+,6debd436-3568-466f-bba4-00a6e13e11aa,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+509,layout,height -0.002,5748bae+,9900f52e-295c-49ae-a4e6-d0f38c164c67,,6,6,failure,Upper box turned,approach,3.255,0,,,,1,0,1,1,1,1,0
+510,layout,height -0.002,5748bae+,4dcae128-0290-4439-8d92-df7c99325840,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+511,layout,height -0.002,5748bae+,003956e5-8d10-414f-87eb-7981dbd8da28,6 7,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+512,layout,height -0.002,5748bae+,4c6feeff-39b8-4ae5-8f3c-7ba7aeeab959,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+513,layout,height -0.002,5748bae+,895db3fc-445e-4880-8c48-391a1ed2799b,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+514,layout,height -0.002,5748bae+,8ebe7d90-3d51-485e-b9ec-57dd94de36ca,6 7,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+515,layout,height -0.002,5748bae+,ec30e279-fec1-43ab-83a1-b1bd01f3fb40,6,8,8,failure,Upper box turned,approach,3.365,0,,,,1,0,1,1,1,1,0
+516,layout,height -0.002,5748bae+,64dd15d1-99a5-4e62-a52f-643f2b6a2c18,7 8,6,6,failure,Upper box turned,approach,3.31,0,,,,1,0,1,1,1,1,0
+517,layout,height -0.002,5748bae+,59b2f176-6c8e-4db2-9a80-afe1bf733c06,6,8,8,failure,Upper box turned,approach,3.35,0,,,,1,0,1,1,1,1,0
+518,layout,height -0.002,5748bae+,bc3d3a8a-c1de-4bdc-9880-eef5bedaf08d,7,6 8,6,failure,Upper box turned,approach,3.205,0,,,,1,0,1,1,1,1,0
+519,layout,height -0.002,5748bae+,a2bc8c32-a5f3-4995-9174-0cf4b7b193cd,6 8,7,7,failure,Upper box turned,approach,3.4,0,,,,1,0,1,1,1,1,0
+520,layout,height -0.002,5748bae+,0258c7ad-6219-492f-bd97-4db0cd4529ed,6 7,8,8,failure,Upper box turned,approach,3.4,0,,,,1,0,1,1,1,1,0
+521,layout,height -0.002,5748bae+,13900181-2800-4c74-908c-3ac707450545,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+522,layout,height -0.002,5748bae+,8d38b5fe-d1a3-4691-8470-7a9835ae34d3,,8,8,success,,,8.3,1,4.172,29.083,0.428,1,1,1,1,1,1,1
+523,layout,height -0.002,5748bae+,e1b6c1c1-7bb9-4043-ae90-230232077c64,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+524,layout,height -0.002,5748bae+,51ef1470-7fd5-43b0-9677-4c947415cc6a,8,6,6,failure,Upper box turned,approach,3.39,0,,,,1,0,1,1,1,1,0
+525,layout,height -0.002,5748bae+,c163f076-8430-4c35-a496-38f2214fcd1b,,6 8,6,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+526,layout,height -0.002,5748bae+,9be81bf8-b45b-421f-b78e-e762eea90cdc,6 8,7,7,failure,Upper box turned,approach,3.145,0,,,,1,0,1,1,1,1,0
+527,layout,height -0.002,5748bae+,dd9ee2e4-8b0c-4c7d-a5b9-55071d16ebea,,8,8,failure,Upper box turned,approach,3.21,0,,,,1,0,1,1,1,1,0
+528,layout,height -0.002,5748bae+,f8464066-bff3-4e94-94a0-6b5e564589f2,6 8,7,7,failure,Upper box turned,approach,3.285,0,,,,1,0,1,1,1,1,0
+529,layout,height -0.002,5748bae+,79a73b95-1f69-480a-80d7-68bd8d719040,7 8,6,6,failure,Upper box turned,approach,3.29,0,,,,1,0,1,1,1,1,0
+530,layout,height -0.002,5748bae+,285a2f53-6a08-4c20-9244-8b00e7219504,6,8,8,failure,Upper box turned,approach,3.235,0,,,,1,0,1,1,1,1,0
+531,layout,height -0.002,5748bae+,2b218855-2a17-43be-a2de-35856b7f61e3,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+532,layout,height -0.002,5748bae+,f20659d2-2d8c-4218-b2dd-6015b307f413,7,6,6,failure,Upper box turned,approach,3.395,0,,,,1,0,1,1,1,1,0
+533,layout,height -0.002,5748bae+,22d690a7-0c6c-4734-be6c-2e6cda48092e,7,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+534,layout,height -0.002,5748bae+,388b4d3e-fc1c-4663-a5bd-3b6a0b788dea,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+535,layout,height -0.002,5748bae+,5386dec7-0f83-4e10-9947-1c171da07de4,,8,8,failure,Upper box turned,approach,3.295,0,,,,1,0,1,1,1,1,0
+536,layout,height -0.002,5748bae+,f352ea8c-120f-45d6-aae8-b57f0b841750,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+537,layout,height -0.002,5748bae+,72b86859-e654-4af8-b9f9-5873383f91a1,7,6,6,failure,Upper box turned,approach,3.365,0,,,,1,0,1,1,1,1,0
+538,layout,height -0.002,5748bae+,741ea916-6e97-44d5-99fc-a8af3a5d9686,,6,6,failure,Upper box turned,descend,3.82,0,,,,1,0,1,1,1,1,0
+539,layout,height -0.002,5748bae+,531a467a-f05b-458f-b9ee-ea0d2c7ac8d0,,6,6,failure,Upper box turned,approach,3.265,0,,,,1,0,1,1,1,1,0
+540,layout,height -0.002,5748bae+,4d299462-6db9-4c98-a48c-393f2e7e4626,,6,6,failure,Upper box turned,approach,3.35,0,,,,1,0,1,1,1,1,0
+541,layout,height -0.002,5748bae+,a49ae8bf-f956-4116-aaee-dd4a0c9f30e6,7 8,6,6,failure,Upper box turned,approach,3.37,0,,,,1,0,1,1,1,1,0
+542,layout,height -0.002,5748bae+,cc06204d-a601-42ad-ba38-0fd36be8f6ee,6,8,8,failure,Upper box turned,approach,3.365,0,,,,1,0,1,1,1,1,0
+543,layout,height -0.002,5748bae+,973b55fe-5948-4d03-b2b7-af04c3c85052,,8,8,failure,Upper box turned,approach,3.23,0,,,,1,0,1,1,1,1,0
+544,layout,height -0.002,5748bae+,1fd73cd5-5b16-4543-93ea-3b2b6e5e667b,7 8,6,6,failure,Upper box turned,approach,3.275,0,,,,1,0,1,1,1,1,0
+545,layout,height -0.002,5748bae+,ac574aaa-5bd0-4cb1-a313-02d0771dc9ee,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+546,layout,height -0.002,5748bae+,11d37a6d-8cca-463c-a0fc-50c906dfb47e,7 8,6,6,success,,,8.3,1,1.685,29.805,0.47,1,1,1,1,1,1,1
+547,layout,height -0.002,5748bae+,cb365766-a59a-487b-97a1-4c6fb4a786cc,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+548,layout,height -0.002,5748bae+,cbe5baf8-3975-4624-81cd-6a0dbe0c27d8,6 7,8,8,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+549,layout,height -0.002,5748bae+,50cf40a7-9513-4d98-a99a-89b9e8380ed6,6 8,7,7,failure,Upper box turned,approach,3.23,0,,,,1,0,1,1,1,1,0
+550,layout,height -0.002,5748bae+,408480d5-9c83-4520-bb18-77d4140467b7,7,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+551,layout,height -0.002,5748bae+,3eeb0961-6974-44e0-8c2c-64ee3dda293a,,8,8,failure,Upper box turned,approach,3.435,0,,,,1,0,1,1,1,1,0
+552,layout,height -0.002,5748bae+,d44d9db5-bbfc-4d91-97c3-dcae2b3e334f,,6,6,failure,Upper box turned,approach,3.33,0,,,,1,0,1,1,1,1,0
+553,layout,height -0.002,5748bae+,0f175d9c-731d-41c1-860d-56af5143a1dd,7,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+554,layout,height -0.002,5748bae+,5ddc7f54-264b-464e-8e60-37b3a3ec406a,7,6,6,failure,Upper box turned,approach,3.33,0,,,,1,0,1,1,1,1,0
+555,layout,height -0.002,5748bae+,200eee7b-7e52-4c6f-99b5-4de70a7830ec,7,6,6,success,,,8.3,1,0.954,29.862,0.376,1,1,1,1,1,1,1
+556,layout,height -0.002,5748bae+,11f38c79-a238-43e2-9261-25469eb7a8f5,6,8,8,failure,Upper box turned,approach,3.33,0,,,,1,0,1,1,1,1,0
+557,layout,height -0.002,5748bae+,bf0bd5b8-b23c-4ad8-945c-fe1fe0b05f29,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+558,layout,height -0.002,5748bae+,29891881-c0b0-4704-8b72-0247f5aac58c,6 7,8,8,failure,Upper box turned,approach,3.35,0,,,,1,0,1,1,1,1,0
+559,layout,height -0.002,5748bae+,e14cbb49-375d-4352-9fed-be3ddf574fd0,6 8,7,7,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+560,layout,height -0.002,5748bae+,d02ae95f-de03-4591-8a44-ae882a15fe3d,7 8,6,6,failure,Upper box turned,approach,3.33,0,,,,1,0,1,1,1,1,0
+561,layout,height -0.002,5748bae+,27316918-f882-433f-a3a3-43db2b96e1ce,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+562,layout,height -0.002,5748bae+,8ccc5c1e-7808-4b83-8498-657eb6a1623a,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+563,layout,height -0.002,5748bae+,09db307c-d2ef-4e7d-81a8-57f6a6c01a59,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+564,layout,height -0.002,5748bae+,2ce55365-a85f-408f-8a4f-a46d41482d8e,,6,6,failure,Upper box turned,approach,3.19,0,,,,1,0,1,1,1,1,0
+565,layout,height -0.002,5748bae+,274dc308-4c8a-401f-92cf-9ce51c339c68,6,8,8,failure,Upper box turned,approach,3.345,0,,,,1,0,1,1,1,1,0
+566,layout,height -0.002,5748bae+,580a3f8c-e55f-4841-8ebd-e38d36972574,6 8,7,7,failure,Upper box turned,approach,3.255,0,,,,1,0,1,1,1,1,0
+567,layout,height -0.002,5748bae+,5cb024ac-b1ab-47ac-9488-540a1ae3312e,8,6,6,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+568,layout,height -0.002,5748bae+,32985153-44f2-44dd-a985-f5fb49a9bdd6,7 8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+569,layout,height -0.002,5748bae+,1baf0c76-0a1b-465f-982f-de7faea47d1d,7 8,6,6,failure,Upper box turned,approach,3.29,0,,,,1,0,1,1,1,1,0
+570,layout,height -0.002,5748bae+,e3e3439f-6e1e-4d24-8d2f-fdfa6e531467,,6,6,failure,Upper box turned,descend,3.775,0,,,,1,0,1,1,1,1,0
+571,layout,height -0.002,5748bae+,14610a76-1010-43a2-90ae-3c4bfffbfd30,6,8,8,failure,Upper box turned,approach,3.39,0,,,,1,0,1,1,1,1,0
+572,layout,height -0.002,5748bae+,0b155120-5570-40f0-8c36-8e6795bd3158,8,6,6,failure,Upper box turned,approach,3.175,0,,,,1,0,1,1,1,1,0
+573,layout,height -0.002,5748bae+,eb883ba8-f9f5-4e59-a23c-cc3e74a4b438,8,6,6,failure,Upper box turned,approach,3.35,0,,,,1,0,1,1,1,1,0
+574,layout,height -0.002,5748bae+,4bd5204e-7995-4024-8d49-596494ffea14,,6,6,failure,Upper box turned,approach,3.425,0,,,,1,0,1,1,1,1,0
+575,layout,height -0.002,5748bae+,ec75b836-7471-4b8e-ad1f-c9deab9fa11e,7 8,6,6,failure,Upper box turned,approach,3.385,0,,,,1,0,1,1,1,1,0
+576,layout,height -0.002,5748bae+,410b4f34-6632-42c0-a1de-9a92dc173d22,7,6,6,failure,Upper box turned,approach,3.365,0,,,,1,0,1,1,1,1,0
+577,layout,height -0.002,5748bae+,1df6e692-55a4-4702-98d0-3bf6343adf21,7,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+578,layout,height -0.002,5748bae+,910cac87-2646-427b-91a5-7d4ff9e20bc1,8,6,6,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+579,layout,height -0.002,5748bae+,e8f9c61f-7c2e-4269-ae7b-e6792966ec4e,,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+580,layout,height -0.002,5748bae+,9cabe0b6-a275-46ea-b02b-bbc03fd0c5a9,7 8,6,6,failure,Upper box turned,approach,3.355,0,,,,1,0,1,1,1,1,0
+581,layout,height -0.002,5748bae+,042b64d4-189e-4e32-8b3e-eb77b8d11186,,6,6,failure,Upper box turned,approach,3.35,0,,,,1,0,1,1,1,1,0
+582,layout,height -0.002,5748bae+,8a01a39e-fdfe-4d25-824a-3fe01942e757,7,8,8,failure,Upper box turned,approach,3.26,0,,,,1,0,1,1,1,1,0
+583,layout,height -0.002,5748bae+,e5621ec5-57ff-4790-9d0f-5f04d3ac5b97,8,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+584,layout,height -0.002,5748bae+,0e7e0252-96f7-4f32-8806-a373798e638e,,6,6,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+585,layout,height -0.002,5748bae+,b1dfd53f-c7f8-4c73-8530-c6850cdcb540,,6,6,failure,Upper box turned,approach,3.21,0,,,,1,0,1,1,1,1,0
+586,layout,height -0.002,5748bae+,9bd80cd5-4652-4939-aec6-8e81c104dc5e,,6 8,8,failure,Upper box turned,descend,3.79,0,,,,1,0,1,1,1,1,0
+587,layout,height -0.002,5748bae+,53d8db1c-5a14-464a-b2b8-62aed258551b,8,6,6,failure,Upper box turned,approach,3.27,0,,,,1,0,1,1,1,1,0
+588,layout,height -0.002,5748bae+,027b5582-3160-4b4f-9582-e0d956485620,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+589,layout,height -0.002,5748bae+,31e9643f-3f9e-40e7-9763-08264708bda9,8,6,6,failure,Upper box turned,approach,3.425,0,,,,1,0,1,1,1,1,0
+590,layout,height -0.002,5748bae+,e4400bb1-a856-40ad-9e46-7af303d3a70b,6 7,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+591,layout,height -0.002,5748bae+,00f4fc10-9766-447a-b046-17e03f6b5536,6,8,8,failure,Upper box turned,approach,3.365,0,,,,1,0,1,1,1,1,0
+592,layout,height -0.002,5748bae+,5e24ead5-e491-43c7-ae3b-ef0c8700d609,6 8,7,7,failure,Upper box turned,approach,3.33,0,,,,1,0,1,1,1,1,0
+593,layout,height -0.002,5748bae+,c6a8ef8d-a4b3-416e-86ab-17498824e2cc,8,6,6,failure,Upper box turned,approach,3.305,0,,,,1,0,1,1,1,1,0
+594,layout,height -0.002,5748bae+,d4b94370-2e47-4d43-b9d8-6ea037191c7a,7,6,6,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0
+595,layout,height -0.002,5748bae+,7dd9ab9b-783b-4df3-8e88-b1284899a09a,7,8,8,failure,Upper box turned,approach,3.29,0,,,,1,0,1,1,1,1,0
+596,layout,height -0.002,5748bae+,e4946af5-b527-4f87-adf6-647ecfe111e5,6,8,8,failure,Upper box turned,approach,3.415,0,,,,1,0,1,1,1,1,0
+597,layout,height -0.002,5748bae+,55b3f5a0-a723-499d-8ff1-c71f5089c301,,6,6,success,,,8.3,1,2.018,29.167,0.4,1,1,1,1,1,1,1
+598,layout,height -0.002,5748bae+,97cc3955-2840-4855-85eb-1b89c7d304d5,7,6,6,failure,Upper box turned,approach,3.325,0,,,,1,0,1,1,1,1,0
+599,layout,height -0.002,5748bae+,66db0e66-e7a3-4261-9a8d-010542f2852f,6,8,8,failure,Not a vertical lift,close,4.105,1,,,,1,0,1,1,1,1,0

@@ -1,0 +1,26 @@
+{
+  "title": "외란을 넣은 팔에서 요구사항을 모두 지킨 에피소드",
+  "note": "시드 500–599 가운데 상자를 옮겨야 하는 92회입니다. 점은 지킨 비율, 선은 95% 신뢰구간입니다. 속이 찬 점이 신경망을 더한 제어기입니다.",
+  "controls": [
+    { "name": "v1.0", "folder": "v1.0", "control": "" },
+    { "name": "v1.0 + 신경망", "folder": "learned_released", "control": "learned released" },
+    { "name": "고전 보정", "folder": "steady", "control": "steady" },
+    { "name": "고전 보정 + 신경망", "folder": "learned", "control": "learned" }
+  ],
+  "pairs": [
+    ["steady", "learned"],
+    ["steady", "learned_released"],
+    ["v1.0", "learned_released"],
+    ["v1.0", "steady"]
+  ],
+  "conditions": [
+    { "name": "오차 없음", "table": "none" },
+    { "name": "서보가 55분의 1로 무름", "table": "soft_0.982" },
+    { "name": "기어가 ±0.5° 헛돎", "table": "play_0.5" },
+    { "name": "팔이 2mm 낮음", "table": "height_-0.002" },
+    { "name": "관절 영점이 틀림", "table": "zero_0.5", "more": "표준편차 0.5°" },
+    { "name": "여덟 가지를 조금씩", "table": "together_1", "more": "이 조건으로 판단", "decides": true },
+    { "name": "팔이 2mm 높음", "table": "height_0.002", "above": "덧붙여 본 조건" },
+    { "name": "여덟 가지를 조금씩", "table": "together_soft", "more": "서보만 55분의 1로 무름" }
+  ]
+}

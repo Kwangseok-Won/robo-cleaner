@@ -1,0 +1,101 @@
+seed,condition,error,control,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+500,layout,soft 0.982,learned released,5748bae+,99a8c679-af22-4bac-8e2f-87663a5fbd40,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+501,layout,soft 0.982,learned released,5748bae+,45b8f3fe-9520-4898-a56e-422dc5b2933c,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+502,layout,soft 0.982,learned released,5748bae+,46abdd1b-6721-41e1-a3f3-595ade93611e,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+503,layout,soft 0.982,learned released,5748bae+,c1bdfda5-e80a-4706-b9af-7a12ea320b88,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+504,layout,soft 0.982,learned released,5748bae+,4d389f0e-3af2-4917-83eb-ea6aee855e81,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+505,layout,soft 0.982,learned released,5748bae+,e8a1f4c5-7ba8-4a48-bd6c-658e863a8e59,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+506,layout,soft 0.982,learned released,5748bae+,ad5ce6fe-ba60-46f8-9b4e-03f3882ce974,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+507,layout,soft 0.982,learned released,5748bae+,55440754-9852-4f5a-9d4b-e2d484ecff93,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+508,layout,soft 0.982,learned released,5748bae+,da71abf0-6759-46de-91ea-5206228767b6,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+509,layout,soft 0.982,learned released,5748bae+,75b77ed6-deb6-4ab1-8e7c-0b6f8048cef9,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+510,layout,soft 0.982,learned released,5748bae+,5f88572a-3a0c-4dc8-9e3c-749b5ea499da,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+511,layout,soft 0.982,learned released,5748bae+,81b9862d-4e91-463f-ba2e-19c746b492e2,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+512,layout,soft 0.982,learned released,5748bae+,4442c06a-d150-4063-bb61-7cf1a37ec21c,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+513,layout,soft 0.982,learned released,5748bae+,6d02c916-876a-4809-84de-d09351b38ebf,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+514,layout,soft 0.982,learned released,5748bae+,457b6bc7-44f1-41f4-b2b7-a2dcf08dafc9,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+515,layout,soft 0.982,learned released,5748bae+,6d81bdc8-e054-4a00-901c-d663c0cbbbab,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+516,layout,soft 0.982,learned released,5748bae+,12402d43-ea51-471e-9811-59ec6c4e8c26,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+517,layout,soft 0.982,learned released,5748bae+,eca8af03-3982-4fb9-ab86-0dfa23e071ae,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+518,layout,soft 0.982,learned released,5748bae+,a08177ce-2c3d-45ee-8284-37ec9ec57cc6,7,6 8,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+519,layout,soft 0.982,learned released,5748bae+,e2d6ba0a-fef5-4a5c-9622-4f7ced655126,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+520,layout,soft 0.982,learned released,5748bae+,89b2ee4a-f327-45a5-a4eb-a33521148d57,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+521,layout,soft 0.982,learned released,5748bae+,ab88b34c-1be3-4fd7-a546-81c6d8cd3203,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+522,layout,soft 0.982,learned released,5748bae+,a3bcb52d-a7e0-4c0b-9bfd-3ac759561850,,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+523,layout,soft 0.982,learned released,5748bae+,e9b395eb-814a-4ab6-9b02-62fcd97b57de,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+524,layout,soft 0.982,learned released,5748bae+,b43a783d-d79e-4545-a58b-302635d073fc,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+525,layout,soft 0.982,learned released,5748bae+,207057dd-b798-459c-a601-c4183a77380d,,6 8,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+526,layout,soft 0.982,learned released,5748bae+,9174a81f-2db8-4896-baf9-08dd93269f6e,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+527,layout,soft 0.982,learned released,5748bae+,fcdf8402-4fc0-4eec-8d8e-cecaf460535d,,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+528,layout,soft 0.982,learned released,5748bae+,53a93d3e-6ad9-4187-9f97-52f6d37157e1,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+529,layout,soft 0.982,learned released,5748bae+,a2dc6b2c-8391-4b7f-876a-e183a1d42030,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+530,layout,soft 0.982,learned released,5748bae+,614eebab-0c28-45e0-bdd0-f212ed42ca65,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+531,layout,soft 0.982,learned released,5748bae+,0320af2d-522a-4d1a-8ade-7757c1570b36,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+532,layout,soft 0.982,learned released,5748bae+,6c08da0f-f8cc-4154-8580-16d516bfd449,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+533,layout,soft 0.982,learned released,5748bae+,db6c888a-89d5-4960-a1c9-ea33d14873e3,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+534,layout,soft 0.982,learned released,5748bae+,1cf3e21e-3c5e-4313-ad86-f61dfb077808,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+535,layout,soft 0.982,learned released,5748bae+,d4d17f2c-83ba-4b05-9678-c61a186b44fe,,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+536,layout,soft 0.982,learned released,5748bae+,437305b9-d77b-48f6-b67f-a4bd3edcf6af,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+537,layout,soft 0.982,learned released,5748bae+,58582154-8334-4182-832e-90b9c3caaa85,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+538,layout,soft 0.982,learned released,5748bae+,198e0818-fa4e-477b-b13a-27e246c5bbcb,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+539,layout,soft 0.982,learned released,5748bae+,fd9f4e93-3dba-4592-ad52-f7834e568429,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+540,layout,soft 0.982,learned released,5748bae+,e104d49d-e742-435f-bd12-7ea28b581114,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+541,layout,soft 0.982,learned released,5748bae+,f0f7aa6b-ab47-418a-b536-c74c8b8d1e17,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+542,layout,soft 0.982,learned released,5748bae+,d2352c41-b8bf-4d7f-b237-f874a47ab386,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+543,layout,soft 0.982,learned released,5748bae+,7e575796-257c-4717-a7e3-fa876b00ec78,,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+544,layout,soft 0.982,learned released,5748bae+,bb45f4ab-e0d4-4b30-9fcb-52851d4dfd37,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+545,layout,soft 0.982,learned released,5748bae+,e3ae21d2-0b2c-4b51-aba3-252f2c7cb8b7,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+546,layout,soft 0.982,learned released,5748bae+,46983158-e279-426e-a3ad-772abffdb3d0,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+547,layout,soft 0.982,learned released,5748bae+,af1abe16-6752-4853-8a9b-7f1e101acc79,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+548,layout,soft 0.982,learned released,5748bae+,a83a0d4c-9fdf-49a7-96d7-62be0499c614,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+549,layout,soft 0.982,learned released,5748bae+,005739a6-dcf9-4fbe-8ec4-f9779b72e8cb,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+550,layout,soft 0.982,learned released,5748bae+,b67fa50b-8520-40f6-a060-a0ed860470b5,7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+551,layout,soft 0.982,learned released,5748bae+,bcd9df14-9dd8-4f03-8237-3249410ac992,,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+552,layout,soft 0.982,learned released,5748bae+,b6534d34-61a7-48ae-b4a4-5827fbc13e7b,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+553,layout,soft 0.982,learned released,5748bae+,e07ffadc-dabc-45ef-956b-3973910da090,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+554,layout,soft 0.982,learned released,5748bae+,0ed54f2e-cbb3-4e75-9f37-be47e1db9067,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+555,layout,soft 0.982,learned released,5748bae+,3e948d7f-935c-4425-a64c-882fbb7a6e4d,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+556,layout,soft 0.982,learned released,5748bae+,4bc8f73b-dc9d-42ce-bd6c-a400f3e85bd4,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+557,layout,soft 0.982,learned released,5748bae+,655396e0-630b-455e-b305-676011c30e1a,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+558,layout,soft 0.982,learned released,5748bae+,4570504a-433b-4044-ac18-c84ea1d62d4a,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+559,layout,soft 0.982,learned released,5748bae+,d6d30e22-5468-4ae6-a510-c442d2704574,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+560,layout,soft 0.982,learned released,5748bae+,7c10fbf1-d456-45f3-ba6b-8e6c2378b304,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+561,layout,soft 0.982,learned released,5748bae+,872f42e6-bb72-409e-b41d-4ab62a481f1c,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+562,layout,soft 0.982,learned released,5748bae+,216dd517-b292-4383-9f6c-47c03b863b57,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+563,layout,soft 0.982,learned released,5748bae+,ae7bf1b4-0ed9-4cb1-b522-183df68e2189,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+564,layout,soft 0.982,learned released,5748bae+,f3a9cbdf-278c-4bf0-bcb3-372a91580bf6,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+565,layout,soft 0.982,learned released,5748bae+,8c77a7db-6697-4317-879e-55ef142592c2,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+566,layout,soft 0.982,learned released,5748bae+,a6f8c725-9518-409e-9028-d63cad64fe02,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+567,layout,soft 0.982,learned released,5748bae+,4f8de542-d3fa-424b-8222-746be7262aa9,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+568,layout,soft 0.982,learned released,5748bae+,afde1707-8422-42bb-a0bd-d9485abd4c75,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+569,layout,soft 0.982,learned released,5748bae+,1e7b9b0c-7ad1-417b-99ea-69e930ff40d1,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+570,layout,soft 0.982,learned released,5748bae+,9d27e6e5-4ef3-4eb0-a666-0d244f10ee92,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+571,layout,soft 0.982,learned released,5748bae+,5981d2d4-03ea-4f7d-8b17-3b429b204c19,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+572,layout,soft 0.982,learned released,5748bae+,719f846a-3125-4939-a077-8af22bca0323,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+573,layout,soft 0.982,learned released,5748bae+,74ab62ec-ba86-4f85-9cef-84a04fb312be,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+574,layout,soft 0.982,learned released,5748bae+,55d6ffcc-a719-4bd5-95ac-446222ca6040,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+575,layout,soft 0.982,learned released,5748bae+,0c54be3a-9eb1-47f1-9dbf-2fd6cad00252,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+576,layout,soft 0.982,learned released,5748bae+,2063b006-d828-445a-a083-58bc54789c15,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+577,layout,soft 0.982,learned released,5748bae+,96135f37-9ef5-4449-8fb7-4dc172ff3857,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+578,layout,soft 0.982,learned released,5748bae+,c53b74ef-93f5-42b8-bdd3-9731ed0d7330,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+579,layout,soft 0.982,learned released,5748bae+,3d7e79db-5fec-4408-8087-16a01c665385,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+580,layout,soft 0.982,learned released,5748bae+,a557f086-87ce-4aeb-8b28-c72e50ab54a1,7 8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+581,layout,soft 0.982,learned released,5748bae+,34a01bc1-f269-4ac7-bb49-e6922fa5ff70,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+582,layout,soft 0.982,learned released,5748bae+,32b18de0-9cdb-491a-b2d8-5f0ef09e3146,7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+583,layout,soft 0.982,learned released,5748bae+,95c4f7af-9752-4ccf-96c9-ec4387352355,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+584,layout,soft 0.982,learned released,5748bae+,acf10ac5-dcce-40be-91c2-9a873f222898,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+585,layout,soft 0.982,learned released,5748bae+,06590c54-0b1c-4d2a-8603-765bb46ae529,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+586,layout,soft 0.982,learned released,5748bae+,87d407fd-49dd-4399-aea5-5a40d0a0daeb,,6 8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+587,layout,soft 0.982,learned released,5748bae+,6cd4f068-0e88-45bf-a109-170394765525,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+588,layout,soft 0.982,learned released,5748bae+,d23af402-5c99-40cd-8850-60e00194f67a,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+589,layout,soft 0.982,learned released,5748bae+,91121bec-6050-4e7c-8d8e-61b8be9c02d5,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+590,layout,soft 0.982,learned released,5748bae+,1cd3b5b5-d29b-4b2e-8c6d-19d348253e20,6 7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+591,layout,soft 0.982,learned released,5748bae+,ab9ea4d3-6977-463d-bf14-af3fb34c6ab8,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+592,layout,soft 0.982,learned released,5748bae+,e89bda9b-e4b8-460d-80e5-2adadb9f4c4f,6 8,7,7,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+593,layout,soft 0.982,learned released,5748bae+,557f7280-1e22-4624-be05-b6db11c0f192,8,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+594,layout,soft 0.982,learned released,5748bae+,562b1be6-c1ef-4490-a4b1-0cbbe325306c,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+595,layout,soft 0.982,learned released,5748bae+,d03a7d9e-f0fe-4d7c-87c8-1edd2eab49e8,7,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+596,layout,soft 0.982,learned released,5748bae+,b16951cd-677d-4465-b549-16576caa1d15,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+597,layout,soft 0.982,learned released,5748bae+,6595638f-3043-47f0-ba0f-5d89f6878fdd,,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+598,layout,soft 0.982,learned released,5748bae+,162d5938-81e0-4d89-bca7-78283dea0961,7,6,6,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
+599,layout,soft 0.982,learned released,5748bae+,7ba189ae-0c4d-4599-aab9-4c09110966f7,6,8,8,failure,Incomplete lift,lift,5.2,1,,,,1,0,1,1,1,1,0
