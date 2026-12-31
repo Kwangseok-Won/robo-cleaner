@@ -7,6 +7,7 @@ the angles of its joints and the edges of the desk, see robo_cleaner.perception.
 """
 
 import zlib
+from itertools import pairwise
 
 import cv2
 import find_blocks as blocks
@@ -23,8 +24,15 @@ from robo_cleaner.perception import mark, perception
 from robo_cleaner.perception.lens import Lens
 
 SETUP = pick.CONFIG["plain_desk"]
-PHONE, SHEET = SETUP["phone"], SETUP["sheet"]
+PHONE, SHEET, LAMP = SETUP["phone"], SETUP["sheet"], SETUP["lamp"]
+BODY = np.array(PHONE["body_m"])  # of the phone, its longer side first
+NECK = "neck_low", "neck_high"
+SEEN_ONLY = {"contype": 0, "conaffinity": 0, "mass": 0}
+BLACK, GREY = (0.10, 0.11, 0.13, 1), (0.40, 0.42, 0.46, 1)
 CORNERS = np.array([(1, 1), (1, -1), (-1, -1), (-1, 1)])
+# Steps that fill a square evenly, without two points above or beside each other: the
+# powers of 1 / 1.32472, the number whose cube is one more than itself
+SPREAD = np.array([0.7548776662466927, 0.5698402909980532])
 LENS = Lens.of(perception.PHONE["fovy_deg"], *PHONE["size_px"])
 SHAPE = LENS.width, LENS.height, LENS.matrix  # for bin_errors.prepare()
 
@@ -41,15 +49,76 @@ def lay_sheet(spec):
         name="sheet", pos=[*mark.MARK["place_m"], pick.DESK + pick.PAPER / 2]
     )
     half = side * SHEET["margin"] / 2
-    body.add_geom(
-        name=name,
-        type=mj.mjtGeom.mjGEOM_BOX,
-        size=[half, half, pick.PAPER / 2],
-        material=name,
-        contype=0,
-        conaffinity=0,
-        mass=0,
-    )
+    box = {"type": mj.mjtGeom.mjGEOM_BOX} | SEEN_ONLY
+    body.add_geom(name=name, size=[half, half, pick.PAPER / 2], material=name, **box)
+
+
+def hang_lamp(spec):
+    """A lamp of the ceiling in the place of the only light of the scene.
+
+    That one is a point, and its shadows end like a cut. This one is as wide as in a
+    real room: many small lights beside each other. They do not hang in rows, because
+    the edge of a phone along a row would hide all of it at once. What the walls and the
+    ceiling throw back comes from everywhere, so nearly as from the camera.
+    """
+    for light in list(spec.lights):
+        spec.delete(light)
+    count, high = LAMP["lights"], pick.DESK + LAMP["above_m"]
+    spread = (0.5 + np.arange(count)[:, None] * SPREAD) % 1 - 0.5
+    for x, y in LAMP["side_m"] * spread + (LAMP["ahead_m"], LAMP["aside_m"]):
+        light = spec.worldbody.add_light(pos=[x, y, high], dir=[0, 0, -1])
+        light.castshadow = True
+        light.diffuse = [LAMP["power"] / count] * 3
+        light.ambient = light.specular = [0] * 3
+        light.cutoff, light.exponent = 85, 1  # as a flat surface that shines
+        light.attenuation = [0, 0, 1 / LAMP["above_m"] ** 2]
+    around = spec.visual.headlight
+    around.ambient = around.diffuse = [LAMP["room"] / 2] * 3
+    around.specular = [0] * 3
+
+
+def add_phone(spec):
+    """The phone and the neck that holds it. They throw a shadow on the desk."""
+    box, tube = mj.mjtGeom.mjGEOM_BOX, mj.mjtGeom.mjGEOM_CAPSULE
+    body = spec.worldbody.add_body(name="phone")
+    middle = [BODY[0] / 2 - PHONE["lens_m"], 0, BODY[2] / 2 + 0.001]
+    body.add_geom(type=box, size=BODY / 2, pos=middle, rgba=BLACK, **SEEN_ONLY)
+    clip = {"pos": [*PHONE["clip_m"], pick.DESK], "size": [0.02, 0.02, PHONE["post_m"]]}
+    spec.worldbody.add_geom(name="clip", type=box, rgba=GREY, **clip, **SEEN_ONLY)
+    for name in NECK:
+        part = spec.worldbody.add_body(name=name)
+        size = [0.007, PHONE["part_m"] / 2, 0]
+        part.add_geom(name=name, type=tube, size=size, rgba=GREY, **SEEN_ONLY)
+
+
+def neck(model):
+    """The clip at the edge of the desk, the joint and the cradle of the phone where the
+    camera is now, or None when the neck is too short for that."""
+    view, turn = model.camera("top"), np.empty(9)
+    mj.mju_quat2Mat(turn, view.quat)
+    behind = BODY[0] / 2 - PHONE["lens_m"], 0, BODY[2] + PHONE["cradle_m"]
+    end = view.pos + turn.reshape(3, 3) @ behind
+    clip = np.array([*PHONE["clip_m"], pick.DESK + PHONE["post_m"]])
+    long = np.linalg.norm(end - clip)
+    if long > 2 * PHONE["part_m"]:
+        return None
+    # The joint bends up and to the back, away from the arm
+    along, away = (end - clip) / long, np.array([-1.0, 0.0, 1.0])
+    away -= along @ away * along
+    away *= np.sqrt(PHONE["part_m"] ** 2 - long**2 / 4) / np.linalg.norm(away)
+    return clip, (clip + end) / 2 + away, end
+
+
+def hold_phone(model):
+    """Bring the phone and the parts of its neck to where the camera is now."""
+    view, body, points = model.camera("top"), model.body("phone"), neck(model)
+    if points is None:
+        raise ValueError("The neck is too short to hold the phone there")
+    body.pos[:], body.quat[:] = view.pos, view.quat
+    for name, (one, other) in zip(NECK, pairwise(points), strict=True):
+        part = model.body(name)
+        part.pos[:] = (one + other) / 2
+        mj.mju_quatZ2Vec(part.quat, (other - one) / PHONE["part_m"])
 
 
 def hang_phone(model):
@@ -58,6 +127,16 @@ def hang_phone(model):
     view.quat[:] = np.cos(half), 0, 0, np.sin(half)
     view.pos[:] = PHONE["ahead_m"], 0, pick.DESK + PHONE["above_m"]
     view.fovy[0] = perception.PHONE["fovy_deg"]
+    hold_phone(model)
+
+
+def move_lamp(model, seed):
+    """The lamp of the room hangs somewhere above, and the desk stands where it does."""
+    rng = np.random.default_rng((seed, SETUP["draw"], 1))
+    far, way = LAMP["reach_m"] * np.sqrt(rng.random()), 2 * np.pi * rng.random()
+    middle = model.light_pos[:, :2].mean(axis=0)
+    desk = model.geom("desk").pos[:2]
+    model.light_pos[:, :2] += desk + far * np.array((np.cos(way), np.sin(way))) - middle
 
 
 def phone_pose(model):
@@ -99,8 +178,10 @@ def by_eye(model, layout, seed):
     """A person hangs the phone and lays down the sheet without a ruler.
 
     Nothing of the sheet lies below a bin or a box, and the person looks at the screen
-    until everything is in the picture.
+    until everything is in the picture. The phone goes as far as its neck does. The lamp
+    hangs where the room has it.
     """
+    move_lamp(model, seed)
     view, body = model.camera("top"), model.body("sheet")
     rng = np.random.default_rng((seed, SETUP["draw"]))
     told, hung = np.array(mark.MARK["place_m"]), (view.pos.copy(), view.quat.copy())
@@ -132,19 +213,40 @@ def by_eye(model, layout, seed):
         paper = bins.turned(wide, heading) + spot
         body.pos[:2] = spot
         body.quat[:] = np.cos(heading / 2), 0, 0, np.sin(heading / 2)
-        if all(_apart(paper, other) for other in others) and _in_sight(
-            model, layout, paper
-        ):
+        if neck(model) is None or not _in_sight(model, layout, paper):
+            continue
+        if all(_apart(paper, other) for other in others):
+            hold_phone(model)
             return
     raise RuntimeError("No place for the sheet or the phone with this layout")
 
 
-def as_photo(image):
-    """As a camera gives it: a little soft and noisy. The same picture always gets the
-    same noise."""
+def expose(renderer):
+    """The picture that this renderer has in its scene, as bright as a phone makes it,
+    and how much brighter that is than the light.
+
+    In little light a phone waits longer. So the light of the scene grows, not the
+    picture: that one has 256 steps only.
+    """
+    image = renderer.render()
+    bright = max(np.percentile(image.max(axis=2), 75), 1)
+    gain = min(PHONE["usual"] / bright, PHONE["gain_max"])
+    if abs(gain - 1) <= PHONE["gain_step"]:
+        return image, 1.0
+    for light in renderer.scene.lights[: renderer.scene.nlight]:
+        for part in (light.ambient, light.diffuse, light.specular):
+            part[:] = gain * part
+    return renderer.render(), gain
+
+
+def as_photo(image, gain=1.0):
+    """As a phone gives it: a little soft, and noisy, more so in little light.
+
+    The same picture always gets the same noise.
+    """
     soft = cv2.GaussianBlur(image.astype(np.float32), (0, 0), PHONE["blur_px"])
     grains = np.random.default_rng(zlib.crc32(image.tobytes()))
-    soft += grains.normal(0, PHONE["noise"], image.shape)
+    soft += grains.normal(0, PHONE["noise"] * np.sqrt(max(gain, 1)), image.shape)
     return np.clip(soft, 0, 255).astype(np.uint8)
 
 
@@ -166,7 +268,9 @@ class PlainDesk:
     def furnish(self, spec):
         """What this desk changes in the scene of multi_bin.build()."""
         spec.geom("desk").rgba[:3] = SETUP["desk_rgb"]
+        hang_lamp(spec)
         lay_sheet(spec)
+        add_phone(spec)
         spec.visual.global_.offheight, spec.visual.global_.offwidth = self.size
 
     def body(self, model, place):
@@ -184,7 +288,7 @@ class PlainDesk:
     def photograph(self, renderer, model, data):
         """The photograph, and what the joints told at the same moment."""
         renderer.update_scene(data, camera="top")
-        return as_photo(renderer.render()), encoder(model, data)
+        return as_photo(*expose(renderer)), encoder(model, data)
 
     def sense(self, image, joints, tower):
         """The bins get their numbers from the left, as the robot sees them."""

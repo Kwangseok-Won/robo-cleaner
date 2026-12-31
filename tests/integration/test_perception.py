@@ -24,7 +24,6 @@ with pytest.MonkeyPatch.context() as patch:
     import bin_layout
     import multi_bin as bins
     import plain_desk
-    from bin_errors import encoder
     from bin_views import illuminate
     from pick_poc import default_workspace
 
@@ -63,9 +62,8 @@ def draw(seed, change=None, *, by_eye=True, rebuild=None, full=()):
         change(model, data)
         mj.mj_forward(model, data)
     with mj.Renderer(model, *desk.size) as renderer:
-        renderer.update_scene(data, camera="top")
-        photo = plain_desk.as_photo(renderer.render())
-    return photo, encoder(model, data), model, layout
+        photo, joints = desk.photograph(renderer, model, data)
+    return photo, joints, model, layout
 
 
 def look(photo, joints, tiers=2, lens=LENS):
@@ -143,6 +141,74 @@ def test_other_light_changes_nothing(light, wood):
     desk = look(photo, joints)
     all_in_place(desk, layout)
     assert desk.empty == (1, 3)
+
+
+def test_a_phone_waits_longer_in_little_light():
+    """The photograph gets as bright as usual, and more noisy."""
+    usual, _, _, _ = draw(1101)
+    dim, _, _, _ = draw(1101, lambda model, _: illuminate(model, "dim"))
+    bright, dark = (np.percentile(photo.max(axis=2), 75) for photo in (usual, dim))
+    assert dark == pytest.approx(bright, rel=0.1)
+
+    def grain(photo):
+        return np.abs(np.diff(photo[..., 1].astype(int), axis=1)).mean()
+
+    assert grain(dim) > 1.5 * grain(usual)
+
+
+def lamp_at(ahead, aside):
+    """So far from the middle of the desk, in metres."""
+
+    def move(model, _):
+        middle = model.light_pos[:, :2].mean(axis=0)
+        desk = model.geom("desk").pos[:2]
+        model.light_pos[:, :2] += np.add(desk, (ahead, aside)) - middle
+
+    return move
+
+
+LAMPS = [(0.0, 0.0), (1.0, 0.0), (0.0, -1.2), (-0.6, 0.6), (0.5, 0.5)]
+
+
+@pytest.mark.parametrize("lamp", LAMPS)
+def test_a_lamp_may_hang_anywhere_above(lamp):
+    """R6: the walls of the bins, the arm and the phone throw their shadows."""
+    photo, joints, _, layout = draw(1102, lamp_at(*lamp), full=(7,))
+    desk = look(photo, joints)
+    all_in_place(desk, layout)
+    assert desk.empty == (2, 3)
+
+
+def test_the_shadows_would_look_like_a_thing_without_the_rule(monkeypatch):
+    """R6: so the test above has shadows to look at."""
+    monkeypatch.setattr(shapes, "shadow", lambda *_: None)
+    seen = [look(*draw(1102, lamp_at(*lamp), full=(7,))[:2]).empty for lamp in LAMPS]
+    assert any(empty != (2, 3) for empty in seen)
+
+
+@pytest.mark.parametrize("lamp", [(1.0, 0.0), (0.0, -1.2)])
+@pytest.mark.parametrize("side", [(1, 0), (-1, 0), (0, 1), (0, -1)])
+def test_a_stick_along_a_wall_is_no_shadow(side, lamp):
+    """R6: one that is 8 mm thick and grey, on any side of the bin."""
+    away = np.array(side) * (shapes.INNER - 0.009)
+    turn = np.pi / 2 if side[0] else 0.0
+    stick = put_into(8, (0.090, 0.008, 0.008), [0.45, 0.45, 0.45, 1], turn, away)
+    photo, joints, _, _ = draw(1102, lamp_at(*lamp), rebuild=stick)
+    desk = look(photo, joints)
+    assert desk.empty == (1, 3) and "floor look different" in desk.bins[1].why
+
+
+def test_a_straight_bin_counts_whichever_headings_led_to_it(monkeypatch):
+    """R4: noise may lead the first search astray. The second one is for bins that stand
+    askew, and it finds the straight ones on its way."""
+    photo, joints, _, layout = draw(1101)
+    real, askew = shapes.find, perception.SETUP["bins"]["search_askew"]["turn_deg"]
+
+    def find(view, desk, headings, step):
+        return real(view, desk, headings, step) if headings == askew else []
+
+    monkeypatch.setattr(shapes, "find", find)
+    all_in_place(look(photo, joints), layout)
 
 
 @pytest.mark.parametrize("ink", [(0.95, 0.95, 0.95), (0.1, 0.3, 0.8), (0.1, 0.1, 0.1)])
@@ -242,17 +308,17 @@ def hide(model, geom):
 
 
 @pytest.mark.parametrize(
-    ("change", "words"),
-    [
-        (lambda view: view.pos.__setitem__(2, 0.4 + 0.72), "hangs 7[12].* mm above"),
-        (lambda view: view.quat.__setitem__(slice(None), tilted(-12)), "tilted by 12"),
-    ],
+    ("above", "tilt", "words"),
+    [(0.72, 0, "hangs 7[12].* mm above"), (0.60, -12, "tilted by 12")],
 )
-def test_a_phone_that_hangs_wrong_is_told(change, words):
+def test_a_phone_that_hangs_wrong_is_told(above, tilt, words):
     """R2"""
-    photo, joints, _, _ = draw(
-        1100, lambda model, _: change(model.camera("top")), by_eye=False
-    )
+
+    def hang(model, _):
+        for thing in (model.camera("top"), model.body("phone")):
+            thing.pos[2], thing.quat[:] = shapes.DESK + above, tilted(tilt)
+
+    photo, joints, _, _ = draw(1100, hang, by_eye=False)
     refused(photo, joints, words)
 
 

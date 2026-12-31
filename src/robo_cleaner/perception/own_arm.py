@@ -5,8 +5,8 @@ lies. The robot knows the shape of its arm and the angles of its joints, so the 
 of the arm in the photograph tells how it stands to the sheet.
 """
 
+from dataclasses import dataclass
 from itertools import product
-from typing import NamedTuple
 
 import cv2
 import numpy as np
@@ -20,7 +20,8 @@ BESIDE = np.array([(1, 0), (-1, 0), (0, 1), (0, -1)]) * ARM["beside_m"]
 BESIDE = np.column_stack((BESIDE, np.zeros((4, 2))))  # see moved()
 
 
-class Fit(NamedTuple):
+@dataclass(frozen=True)
+class Fit:
     """How well the arm of the drawing lies over the one in the photograph."""
 
     sheet: np.ndarray  # see moved()

@@ -23,10 +23,10 @@ def illuminate(model, preset):
     """Scale the lamp and headlight once on a new scene."""
     if preset not in PRESETS:
         raise ValueError(f"Unknown light: {preset}")
-    lamp, head = model.light(0), model.vis.headlight
-    light = LIGHTS[preset]
-    for channel in (lamp.diffuse, lamp.specular, head.diffuse, head.ambient):
+    head, light = model.vis.headlight, LIGHTS[preset]
+    for channel in (model.light_diffuse, model.light_specular, head.diffuse):
         channel[:] = channel * light.level * light.color
+    head.ambient[:] = head.ambient * light.level * light.color
 
 
 def axes_of(position, above):

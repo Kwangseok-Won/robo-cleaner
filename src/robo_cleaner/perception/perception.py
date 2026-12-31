@@ -80,9 +80,16 @@ def detect(photo, lens, arm, desk, tiers=1):
         bins.find(view, desk, way["turn_deg"], way["step_m"])
         for way in (SETUP["bins"]["search"], SETUP["bins"]["search_askew"])
     )
-    limit = np.deg2rad(SETUP["bins"]["askew_max_deg"])
-    if any(abs(one.place[2]) > limit for one in (*found, *askew)):
+    limit = SETUP["bins"]["askew_max_deg"]
+    if arm is None:  # the sheet gives the directions then, and it may lie turned
+        limit += SETUP["own_arm"]["search_deg"]
+    if any(abs(one.place[2]) > np.deg2rad(limit) for one in (*found, *askew)):
         raise ValueError("A bin is not aligned")
+    # A straight one that the other headings led to counts as well
+    for one in askew:
+        away = (np.linalg.norm(one.place[:2] - other.place[:2]) for other in found)
+        if min(away, default=np.inf) > bins.OUTER:
+            found.append(one)
     size = np.multiply(CONFIG["pick_place"]["box_size_m"], (1, 1, tiers))
     spot = box.find(view, found, size)
     clear = box.behind(view, spot, size)
