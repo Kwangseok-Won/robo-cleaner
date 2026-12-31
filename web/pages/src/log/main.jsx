@@ -3,6 +3,7 @@ import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
 import { episodesOf, linesOf, nameOf, parse, spotOf, troubleOf, wentWell } from "./events.js";
 import { placesOf } from "./places.js";
+import { said } from "./words.js";
 
 const Screen = lazy(() => import("./screen.jsx"));
 const Run = import.meta.env.DEV && lazy(() => import("./run.jsx"));
@@ -66,7 +67,7 @@ function countOf(lines, events) {
 function Summary({ state: { source, events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
   if (lost) return <p role="status">개발 서버와 끊겼습니다. 다시 켜지면 이어집니다.</p>;
-  if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({error}). 읽을 수 있게 되면 이어집니다.</p>;
+  if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({said(error)}). 읽을 수 있게 되면 이어집니다.</p>;
   if (!events) return <p role="status">기록을 불러오는 중입니다.</p>;
   if (!events.length && source !== "now") return <p role="status">기록이 비어 있습니다.</p>;
   if (!events.length) return <p role="status">아직 기록이 없습니다. 다른 터미널에서 <code>uv run --locked robo-cleaner</code>를 실행하면 여기에 나옵니다.</p>;

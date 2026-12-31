@@ -2,6 +2,7 @@
 // Only the server for development has them, see plugins.js.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Boundary } from "../boundary.jsx";
+import { said } from "./words.js";
 
 const Poses = lazy(() => import("./poses.jsx"));
 const PHOTO = /^(top|rescan_(\d)|settled)$/;
@@ -16,7 +17,7 @@ async function load(id, signal) {
   const { record, files, lost } = await answer.json();
   if (!record) return { broken: true, lost, photos: files.filter(([name]) => PHOTO.test(name)).map(([name, saved]) => ({ name, saved })).sort((a, b) => a.saved - b.saved) };
   const { episode_id, photos } = JSON.parse(record);
-  if (episode_id !== id) throw new Error("다른 에피소드의 기록");
+  if (episode_id !== id) throw new Error("Record of another episode");
   const own = Object.entries(photos ?? {}).filter(([name, photo]) => PHOTO.test(name) && photo?.path === `${id}/${name}.png`);
   return { lost, photos: own.map(([name, photo]) => ({ name, ...photo })).sort((a, b) => a.sim_time_s - b.sim_time_s) };
 }
@@ -49,7 +50,7 @@ export default function Run({ one: { id, state, word }, ended, at, back }) {
   else none = <>자세를 저장하지 않은 에피소드입니다. <code>uv run --locked robo-cleaner --record</code>로 실행하면 여기에서 돌려 볼 수 있습니다.</>;
   if (!over && word === "진행 중") what = <p className="none">에피소드가 끝나면 사진과 자세가 나옵니다.</p>;
   else if (!over) what = <p className="none">이 에피소드가 <code>results/runs</code>에 남긴 것이 없습니다. 방금 끝났다면 곧 나옵니다.</p>;
-  else if (error) what = <p className="none" role="alert">사진과 자세를 읽지 못했습니다({error}).</p>;
+  else if (error) what = <p className="none" role="alert">사진과 자세를 읽지 못했습니다({said(error)}).</p>;
   else if (!photos) what = <p className="none">사진과 자세를 불러오는 중입니다.</p>;
   else {
     const wait = <p className="none">3D 화면을 불러오는 중입니다.</p>, failed = <p className="none" role="alert">3D 화면을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;

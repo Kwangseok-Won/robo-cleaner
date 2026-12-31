@@ -1,5 +1,7 @@
 // What a run writes to logs/events.jsonl, as lines for a person. docs/spec/logger.md has the fields.
 // The tables have no prototype, so a word like "constructor" is not found in them.
+import { said } from "./words.js";
+
 const STAGES = {
   __proto__: null, SCAN: "촬영", SELECT: "수납장 선택", standby: "대기", unfold: "팔 펴기", prepare: "준비", approach: "접근",
   descend: "하강", close: "집기", hold: "유지", lift: "들기", carry: "운반", lower: "내리기", release: "놓기",
@@ -74,7 +76,7 @@ const DONE = ["success", "failure", "indeterminate", "stop", "halt"];
 function lostOf(own, record) {
   const { status, reason } = record ?? {};
   const lost = status === "NONE" ? DONE.includes(own.state) : status === "ERROR" && own.state !== "error" && reason !== own.reason;
-  return lost ? { state: "error", word: EVENTS.error, reason: String(reason), told: own } : own;
+  return lost ? { state: "error", word: EVENTS.error, reason: said(reason), told: own } : own;
 }
 // follows: whether a robot may still write to this log. Then its newest episode can go on, and no other one, as
 // long as it has no record.

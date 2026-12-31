@@ -9,6 +9,7 @@ import { deflateSync, crc32 } from "node:zlib";
 import initialize from "@mujoco/mujoco";
 import { devices, expect } from "@playwright/test";
 import { PerspectiveCamera, Vector3 } from "three";
+import { said } from "../src/log/words.js";
 import { heard, line, test } from "./following.mjs";
 
 const idOf = (sign) => `${sign.repeat(8)}-0000-4000-8000-000000000000`;
@@ -169,7 +170,9 @@ test("a run that left no record at all is an error as soon as nothing more can c
     writeFileSync(join(folderOf(sign), "pending.json"), "");
   };
   const cut = of("b", 0, "standby", "started", { seq: 1 }) + of("b", 5.205, "carry", "started", { seq: 2 });
+  const written = (seconds) => utimesSync(file, Date.now() / 1000 + seconds, Date.now() / 1000 + seconds); // when somebody has written to the log
   writeFileSync(file, good("a"));
+  written(600); // a slow computer needs more than the ten seconds until nobody writes any more
   breakOff("a", [["settled", GREEN, 8], ["top", RED, 0]]);
   const port = await serve(0), options = page.getByRole("combobox", { name: "에피소드" }).locator("option"), trouble = page.getByRole("region", { name: "문제가 난 곳" });
   await page.goto(`http://127.0.0.1:${port}/log.html#now/aaaaaaaa`);
@@ -182,11 +185,11 @@ test("a run that left no record at all is an error as soon as nothing more can c
     await expect(panel(page).getByRole("figure")).toHaveText(["집기 전, 위에서12월 30일 13:05:06에 저장함", "놓은 뒤, 비스듬히12월 30일 13:05:14에 저장함"]);
     expect(await colours(page)).toEqual([RED, GREEN]);
   };
-  const old = () => utimesSync(file, Date.now() / 1000 - 20, Date.now() / 1000 - 20);
-  old(); // nobody has written to the log for a while
+  written(-20); // nobody writes any more
   await lost();
   // Another run begins. Nobody knows about the one before it for some seconds, until it ends.
   appendFileSync(file, cut + of("d", 0, "standby", "started", { seq: 1 }));
+  written(600);
   breakOff("b", [["top", BLUE, 0]]);
   await expect(options.nth(1)).toHaveText("1. aaaaaaaa · 성공");
   await expect(options.nth(2)).toHaveText("2. bbbbbbbb · 기록이 끊김");
@@ -199,7 +202,7 @@ test("a run that left no record at all is an error as soon as nothing more can c
   await expect(panel(page).getByRole("figure")).toHaveText(["집기 전, 위에서12월 30일 13:05:06에 저장함"]);
   await expect(options.nth(2)).toHaveText("2. bbbbbbbb · 기록이 끊김");
   // The newest one may be held by a person for a long time.
-  old();
+  written(-20);
   await choose(page, "d");
   await page.waitForTimeout(600);
   await expect(options.nth(3)).toHaveText("3. dddddddd · 진행 중");
@@ -495,6 +498,19 @@ test("a recording is drawn only as the robot stored it", async ({ page, serve, f
   await expect(left.getByText(told(0, "수납장 선택", 0))).toBeVisible();
 });
 
+test("a person reads in Korean what the code tells in English", () => {
+  const told = ["plugins.js", "src/log/run.jsx", "src/log/poses.jsx"].flatMap((file) => {
+    const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").split("\nfunction tail(").at(-1); // what comes before is for the build
+    return [...code.matchAll(/(?:Error\(|setFault\(|NONE = )(["`])((?:(?!\1).)+)\1/g)].map(([, , words]) => words.replace(/\$\{.+?\}/g, "7"));
+  }).filter((words) => words !== "7 7"); // a file and the number that a server answers
+  expect(told.length).toBeGreaterThan(6);
+  for (const words of told) {
+    expect(words).toMatch(/^[ -~]+$/);
+    expect(said(words), words).toMatch(/^[^A-Za-z]*(episode\.json)?[^A-Za-z]+$/);
+  }
+  expect(said("Lost grip at carry")).toBe("Lost grip at carry"); // the robot says so
+});
+
 test("many runs can be opened one after another", async ({ page, serve, folder }) => {
   // A browser keeps only 16 drawings at once. Then it takes the oldest one away.
   const messages = [];
@@ -562,7 +578,7 @@ test("the server gives nothing but what a run left for a page", async ({ serve, 
   ]) expect([path, await ask(path)].map((one) => one.code ?? one)).toEqual([path, 404]);
   for (const method of ["POST", "PUT", "DELETE"]) expect((await ask(`/runs/${id}/top.png`, method)).code).toBe(404);
   expect((await ask(`/runs/${id}/top.png`, "GET", { host: "evil.example" })).code).toBe(403); // a name that leads to this computer
-  expect(await ask(`/runs/${idOf("b")}`)).toMatchObject({ code: 404, text: "episode.json 없음" });
+  expect(await ask(`/runs/${idOf("b")}`)).toMatchObject({ code: 404, text: "No episode.json" });
   const lost = async () => JSON.parse((await ask(`/runs/${idOf("b")}`)).text).lost;
   leave(folder, "b", "PASS", { files: { "frames.jsonl": "{}\n" } }); // nobody can draw them without the model
   expect(await lost()).toBe("model.mjb");
@@ -590,7 +606,7 @@ test("a link among the runs leads to no other file", async ({ serve, folder }) =
   for (const path of [`${own}/top.png`, `${own}/rescan_1.png`, `${whole}/top.png`, whole]) expect([path, await code(path)]).toEqual([path, 404]);
   expect(await (await fetch(`http://127.0.0.1:${port}/runs/${told}`)).json()).toEqual({ files: [] }); // for a page, that run has no record
   const news = await heard(port, 1000); // it looks every 0.2 s, and tells it once
-  expect(news.map(({ ended }) => ended)).toEqual([{ [own]: { status: "PASS", reason: "" }, [told]: { status: "NONE", reason: "episode.json 없음" } }]);
+  expect(news.map(({ ended }) => ended)).toEqual([{ [own]: { status: "PASS", reason: "" }, [told]: { status: "NONE", reason: "No episode.json" } }]);
   // The folder with all runs may be on another disk.
   renameSync(runs, join(folder, "moved"));
   symlinkSync(join(folder, "moved"), runs);

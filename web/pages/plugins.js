@@ -175,9 +175,9 @@ function tail(address) {
   let key, old = Buffer.alloc(0), told = 0, another = true;
   return () => {
     const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
-    if (what && !what.isFile()) throw new Error("파일이 아님"); // to read a pipe could stop the server
+    if (what && !what.isFile()) throw new Error("Not a file"); // to read a pipe could stop the server
     // A link could lead to any file of this computer.
-    if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("다른 폴더의 파일로 가는 링크");
+    if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("A link to another folder");
     const now = [ino, size, mtimeMs, ctimeMs].join();
     if (now !== key) {
       const bytes = what ? readFileSync(file) : Buffer.alloc(0), half = told > 0 && old[told - 1] !== 10; // it was told without its end
@@ -210,7 +210,7 @@ const timeOf = (path) => { try { return statSync(path).mtimeMs; } catch { return
 // not store its record. A run writes that at its end, and latest.json behind it. So a run without a record is over
 // when another one has ended since, or when nobody has written to the log for a while.
 const WHILE = 10_000; // ms. To store a run takes a second or two
-const NONE = "episode.json 없음";
+const NONE = "No episode.json";
 function endings(folder, log) {
   const told = new Map(), failed = new Map(); // by the names of the runs: what the page knows, and how often it failed
   return () => {
@@ -228,7 +228,7 @@ function endings(folder, log) {
           continue;
         }
         const { episode_id, status, stop_reason } = JSON.parse(readFileSync(path, "utf8"));
-        if (episode_id !== name) throw new Error("다른 에피소드의 기록");
+        if (episode_id !== name) throw new Error("Record of another episode");
         ended[name] = { status, reason: stop_reason ?? "" };
         told.set(name, "read");
       } catch ({ code, message }) {
