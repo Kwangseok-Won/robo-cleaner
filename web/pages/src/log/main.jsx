@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Boundary } from "../boundary.jsx";
+import { Handle } from "../handle.jsx";
 import { mount } from "../mount.js";
 import { episodesOf, linesOf, nameOf, parse, spotOf, troubleOf, wentWell } from "./events.js";
 import { placesOf } from "./places.js";
@@ -245,6 +246,7 @@ function Log() {
             <Suspense fallback={<p className="none">사진과 자세를 불러오는 중입니다.</p>}><Run one={one} {...beginOf(one)} /></Suspense>
           </Boundary>
         )}
+        {Run && source === "now" && one && <Handle kind="share" name="사진과 자세의 너비" pane="run" keep="log.share" />}
         <div>
           <Suspense fallback={<p className="wait">터미널을 불러오는 중입니다.</p>}>
             <Screen id={screen} lines={lines} follow={follow} find={find} onFound={setFound} />

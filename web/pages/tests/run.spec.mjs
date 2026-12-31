@@ -10,6 +10,7 @@ import { devices, expect } from "@playwright/test";
 import { ARM, EYES, mujoco, redIn as redOf, seenFrom } from "./drawn.mjs";
 import { said } from "../src/log/words.js";
 import { heard, line, many, test } from "./following.mjs";
+import { pull } from "./pull.mjs";
 
 const idOf = (sign) => `${sign.repeat(8)}-0000-4000-8000-000000000000`;
 const at = "2026-12-30T04:05:06.789+00:00"; // 13:05:06 in Seoul
@@ -98,6 +99,57 @@ test("an episode shows its own photographs and nothing of the one before", async
   await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: 1 });
   await expect(page.getByRole("region", { name: "문제가 난 곳" }).or(page.locator(".screen")).first()).toBeVisible();
   await expect(left).toHaveCount(0);
+});
+
+test("in a wide window somebody shares the width between a run and its log", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
+  for (const sign of "ab") leave(folder, sign, "PASS", { photos: { top: [RED, 0], settled: [GREEN, 1] } });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const address = `http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`, handle = page.getByRole("separator", { name: "사진과 자세의 너비" });
+  const open = async () => { await page.goto("about:blank"); await page.goto(address); await expect(panel(page).getByRole("figure")).toHaveCount(2); await expect(page.locator(".xterm-rows")).toContainText("판정"); };
+  // How wide both are, what the handle tells, and whether the text of the terminal is as wide as its room.
+  const look = () => page.evaluate(() => {
+    const [left, right, text] = [".run", ".screen", ".xterm-screen"].map((one) => document.querySelector(one).getBoundingClientRect());
+    return {
+      left: left.width, right: right.width, share: Number(document.querySelector(".beside > .handle").ariaValueNow), gap: Math.round(right.left - left.right),
+      fits: text.right <= right.right - 14 && text.right > right.right - 28, wide: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  await open();
+  const { left: first, right } = await look(), whole = first + 16 + right, share = (left) => 100 * (left + 8) / whole; // where the middle of the gap is
+  expect(right / first).toBeCloseTo(6 / 5, 1);
+  const is = (left) => async () => {
+    await expect.poll(async () => { const { left: own, share: told, gap, fits, wide } = await look(); return [Math.abs(own - left) < 2, Math.abs(told - share(left)) < 1, gap, fits, wide]; }, `${left}`).toEqual([true, true, 16, true, 0]);
+  };
+  await is(first)();
+  await expect(handle).toHaveAttribute("aria-orientation", "vertical");
+  await expect(panel(page)).toHaveId(await handle.getAttribute("aria-controls"));
+  await pull(page, handle, [-90, 40, is(first - 90)], [5000, 0, is(0.7 * whole - 8)], [-5000, 0, is(0.3 * whole - 8)], [110, -20, is(first + 110)]);
+  await open(); // for the next visit
+  await is(first + 110)();
+  await choose(page, "b"); // and for every run
+  await is(first + 110)();
+  await page.setViewportSize({ width: 1000, height: 700 }); // the same share of a window that is less wide
+  await expect.poll(async () => { const { left, right } = await look(); return (left + 8) / (left + 16 + right); }).toBeCloseTo(share(first + 110) / 100, 2);
+  await page.setViewportSize({ width: 999, height: 700 }); // nothing stands beside the terminal any more
+  await expect(handle).toHaveCount(0);
+  await expect(page.getByRole("separator")).toHaveCount(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await handle.dblclick();
+  await is(first)();
+  for (const [key, left] of [["ArrowLeft", first - 0.02 * whole], ["ArrowRight", first], ["End", 0.7 * whole - 8], ["Home", 0.3 * whole - 8], ["Enter", first]]) {
+    await handle.press(key);
+    await is(left)();
+  }
+  await expect(handle).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab"); // it stands between the photographs and the terminal, for the keyboard as well
+  await expect(page.getByRole("textbox", { name: "실행 로그" })).toBeFocused();
+  await handle.press("Home");
+  await page.evaluate(() => { localStorage[Object.keys(localStorage)[0]] = "1000"; }); // nobody can choose that
+  await open();
+  await is(first)();
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption(""); // all of them have no photographs
+  await expect(handle).toHaveCount(0);
 });
 
 test("photographs come when the run has ended, without a new page", async ({ page, serve, folder }) => {

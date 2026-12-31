@@ -12,15 +12,22 @@
 .screen { height: clamp(260px, 100svh - 390px, 560px); border-radius: 12px; background: #10263a; overflow: clip; margin-bottom: 12px }
 /* A contrast theme would also show the text that lies there for a screen reader. */
 .screen { forced-color-adjust: none }
+/* One half of its handle lies on the empty edge of the terminal, and the other one in the space below. */
+.screen + .handle { margin: -22px 0 -2px }
+.screen + .handle::before { top: 14px }
 /* The search stays in the window below these as well. */
 .troubled ~ .beside .screen { height: clamp(220px, 100svh - 434px, 560px) }
 .trouble ~ .beside .screen { height: clamp(200px, 100svh - 486px, 560px) }
 /* The poses of a run on the left, its log on the right and its photographs below that. In a narrow window all of
    them are below each other. Without poses the photographs are on the left, and larger. Without both, the log
-   keeps the whole width. */
+   keeps the whole width. --share is where the middle of the gap is, in percent. */
+.beside { --share: 45.5 }
 .beside, .beside > *, .run > * { min-width: 0 }
+.beside > .handle { display: none }
 @media (min-width: 1000px) {
-  .beside:has(.poses, figure) { display: grid; grid-template-columns: 5fr 6fr; grid-template-rows: auto 1fr; gap: 0 16px }
+  .beside:has(.poses, figure) { display: grid; grid-template-columns: calc(var(--share) * 1% - 8px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 16px }
+  .beside:has(.poses, figure) > .handle { display: block; grid-area: 1 / 1 / 3; justify-self: end; width: 24px; height: auto; margin-right: -20px; outline-offset: -7px; cursor: ew-resize }
+  .beside > .handle::before { position: sticky; display: block; top: 50svh; left: auto; width: 0; height: 44px; margin: 40px auto 0 } /* in the window, however long the photographs are */
   .run { grid-area: 1 / 1 / 3 } .beside > :last-child { grid-column: 2 }
   .run:has(.poses) { display: contents }
   .poses { grid-area: 1 / 1 / 3 } .poses + .photos { grid-area: 2 / 2 }
@@ -42,6 +49,7 @@
 /* Without a mouse the terminal is as high as the log. The search stays in the window, or nobody gets to it. */
 @media not (any-pointer: fine) {
   .screen { height: auto !important; min-height: 8rem } /* whatever stands above or beside it */
+  .screen + .handle { display: none }
   [role=search] { position: sticky; bottom: 0; margin: 0; padding-block: 8px; background: #f4f7f9 }
 }
 input[type=search] { font: inherit; font-size: 1rem; border: 1px solid var(--edge); border-radius: 9px; min-height: 40px; padding: 0 12px; flex: 0 1 18em; min-width: 6em }

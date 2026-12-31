@@ -6,6 +6,7 @@ import { EditorState } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Handle } from "./handle.jsx";
 
 const colours = HighlightStyle.define([
   { tag: tags.comment, color: "#4a6072" },
@@ -98,7 +99,8 @@ export function Settings({ text, changed, children }) {
         <button type="button" onClick={() => openSearchPanel(view.current)}>찾기</button>
         {children}
       </div>
-      <div className="settings" ref={place} />
+      <div className="settings" id="settings" ref={place} />
+      <Handle name="설정 파일 높이" pane="settings" keep="settings.height" />
     </>
   );
 }

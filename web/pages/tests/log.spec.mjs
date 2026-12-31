@@ -4,6 +4,7 @@ import { episodesOf, linesOf, parse, spotOf, troubleOf } from "../src/log/events
 import { readReasons } from "../plugins.js";
 import { contrast } from "./contrast.mjs";
 import { git, root } from "./git.mjs";
+import { pull } from "./pull.mjs";
 
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const records = {
@@ -21,6 +22,7 @@ const press = (page, name) => page.getByRole("button", { name, exact: true }).cl
 const rows = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => one.textContent.replaceAll("\u00a0", " ").trimEnd()));
 const tidy = (row) => row.replace(/\s+/g, " ").trim();
 const words = async (page) => (await rows(page)).filter(Boolean).map(tidy);
+const handle = (page) => page.getByRole("separator", { name: "터미널 높이" });
 // The terminal draws in the next frame.
 const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -457,10 +459,11 @@ test("nobody can type anything, and the keyboard gets out again", async ({ log }
   await log.waitForTimeout(200);
   expect(await rows(log)).toEqual(before);
   await expect(log.locator(".screen")).toHaveCSS("outline-style", "solid");
-  await log.keyboard.press("Tab");
-  await expect(log.getByLabel("찾기")).toBeFocused();
-  await log.keyboard.press("Shift+Tab");
-  await log.keyboard.press("Shift+Tab");
+  for (const next of [handle(log), log.getByLabel("찾기")]) { // its lower edge can be moved
+    await log.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  for (let i = 0; i < 3; i++) await log.keyboard.press("Shift+Tab");
   await expect(troubled.at(-1)).toBeFocused();
   expect(sent).toEqual([]);
 });
@@ -528,6 +531,62 @@ test("the first line stays when the window changes", async ({ log }) => {
     await log.keyboard.press("ArrowDown"); // the second row of the same line
     await expect.poll(top).not.toContain(line);
     expect((await change(1280, 860)).slice(0, 60)).toBe(line);
+  }
+});
+
+// Opens the page with another log in the place of the first record.
+async function openWith(page, text) {
+  await page.goto("about:blank");
+  await page.route(/bin8_events-[^/]*\.js$/, (route) => route.fulfill({ contentType: "text/javascript", body: `export default ${JSON.stringify(text)};` }));
+  await page.goto("/log.html#bin8");
+}
+const small = (seq, sim_time_s, more) => JSON.stringify({ episode_id: "a", seq, sim_time_s, stage: "carry", event: "started", reason: "", ...more });
+
+test("what was found or marked stays marked when the terminal gets another size", async ({ log, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const found = log.getByRole("search").getByRole("status"), copied = async () => {
+    await log.evaluate(() => navigator.clipboard.writeText("nothing"));
+    await terminal(log).press("ControlOrMeta+c");
+    return log.evaluate(() => navigator.clipboard.readText());
+  };
+  const later = () => log.waitForTimeout(300); // the search looks again after 0.2 seconds
+  await open(log, "bin8/120e231c");
+  await press(log, "그 줄 보기");
+  const line = "5.350초 운반 멈춤 Lost grip at carry"; // the judge repeats these words in the next one
+  const same = async () => { await later(); expect(await marked(log)).toEqual([line, true]); await expect(found).toHaveText("2곳 가운데 1번째"); };
+  await same();
+  await pull(log, handle(log), [0, 120, same], [0, -60, same]);
+  // In a narrow window the words go on in the next row, where a wide letter does not fit at the end of the first one.
+  await open(log, "day12");
+  await log.getByLabel("찾기").fill("안전 위반 없음");
+  await press(log, "다음");
+  await expect(found).toHaveText(/^25곳 가운데 2번째$/);
+  const parts = [];
+  for (const width of [900, 525, 510, 490, 1280]) {
+    await log.setViewportSize({ width, height: 860 });
+    await later();
+    expect(await copied(), `${width}`).toBe("안전 위반 없음");
+    await expect(found).toHaveText(/^25곳 가운데 2번째$/);
+    parts.push(await log.locator(".xterm-selection > div").evaluateAll((all) => all.filter((one) => one.offsetHeight).length));
+  }
+  expect(new Set(parts)).toEqual(new Set([1, 2])); // in one row or in two
+  // The same with what a mouse has marked. There the rows have an empty column or none, as the width is.
+  const letters = Array.from({ length: 200 }, (_, i) => String.fromCodePoint(0xac00 + 28 * i)).join(""); // each of them once
+  await log.setViewportSize({ width: 700, height: 860 });
+  await openWith(log, small(1, 1, { reason: letters }));
+  await expect(log.locator(".xterm-rows")).toContainText(letters.at(-1));
+  const [from, to] = await log.locator(".xterm-rows > div").evaluateAll((all) => [all[2], all[4]].map((one) => { const { left, top, height } = one.getBoundingClientRect(); return [left + 101, top + height / 2]; }));
+  await log.mouse.move(...from);
+  await log.mouse.down();
+  await log.mouse.move(...to, { steps: 5 });
+  await log.mouse.up();
+  const mine = await copied();
+  expect(letters).toContain(mine);
+  expect(mine.length).toBeGreaterThan(40);
+  for (const width of [707, 714, 721, 900, 1280, 700]) {
+    await log.setViewportSize({ width, height: 860 });
+    await later();
+    expect(await copied(), `${width}`).toBe(mine);
   }
 });
 
@@ -690,13 +749,6 @@ test("in a replay every episode has a clock of its own", async ({ page }) => {
   const longest = await page.evaluate(() => Math.max(...window.waits.filter(Boolean)));
   expect(longest).toBe(2 ** 31 - 1);
 });
-
-// Opens the page with another log in the place of the first record.
-async function openWith(page, text) {
-  await page.route(/bin8_events-[^/]*\.js$/, (route) => route.fulfill({ contentType: "text/javascript", body: `export default ${JSON.stringify(text)};` }));
-  await page.goto("/log.html#bin8");
-}
-const small = (seq, sim_time_s, more) => JSON.stringify({ episode_id: "a", seq, sim_time_s, stage: "carry", event: "started", reason: "", ...more });
 
 test("an event that comes late does not hold up a replay", async ({ page }) => {
   await openWith(page, [small(1, 0), small(3, 6), small(2, 4), small(4, 7)].join("\n"));

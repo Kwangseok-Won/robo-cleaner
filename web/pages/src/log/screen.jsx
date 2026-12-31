@@ -4,6 +4,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef } from "react";
+import { Handle } from "../handle.jsx";
 
 Terminal.strings.promptLabel = "실행 로그, 읽기 전용";
 
@@ -36,20 +37,36 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     term.open(place.current);
     if (FINGER.matches) place.current.querySelector(".xterm-rows").removeAttribute("aria-hidden"); // a reader gets the rows themselves
     else place.current.querySelector(".live-region").setAttribute("aria-live", "off"); // it stops after 21 lines. The page tells the newest one
+    // A place in the text, to find it again when the lines are broken at another width. It counts the letters before it in
+    // its line, because a wide one that does not fit in a row leaves the last column empty.
+    const hold = ({ x, y }) => {
+      const { active } = term.buffer, allIn = (row) => active.getLine(row).translateToString(true).length;
+      const before = (x, row) => active.getLine(row).translateToString(false, 0, x).length;
+      let first = y, letters = before(x, y);
+      while (active.getLine(first).isWrapped) letters += allIn(--first);
+      const line = term.registerMarker(first - active.baseY - active.cursorY);
+      return () => {
+        let row = line.line, column = 0;
+        line.dispose();
+        for (; letters >= allIn(row) && active.getLine(row + 1)?.isWrapped; row++) letters -= allIn(row);
+        while (column < term.cols && (before(column, row) < letters || !active.getLine(row).getCell(column).getWidth())) column++; // the second half of a wide one is no place
+        return { x: column, y: row };
+      };
+    };
     // In a lower window xterm.js would keep the last line. A reader keeps the first one, except at the end of a run.
+    // What is marked would be lost, or be another text, and the search would go on from there.
     fit.current = () => {
       const { cols, rows } = size.proposeDimensions() ?? {};
       if (!cols || (!FINGER.matches && cols === term.cols && rows === term.rows)) return;
-      const now = term.buffer.active, atEnd = running.current && now.viewportY === now.baseY;
-      let top = now.viewportY;
-      while (now.getLine(top)?.isWrapped) top--;
-      const first = term.registerMarker(top - now.baseY - now.cursorY);
+      const now = term.buffer.active, atEnd = running.current && now.viewportY === now.baseY, { start, end } = term.getSelectionPosition() ?? {};
+      const [top, ...marked] = [{ x: 0, y: now.viewportY }, ...(start ? [start, end] : [])].map(hold);
       term.resize(cols, term.rows);
       term.resize(cols, FINGER.matches ? now.baseY + now.cursorY + 1 : rows);
       // xterm.js 6 scrolls from where it was in the old size. Far above the top it finds its place again.
+      const first = top().y, [from, until] = marked.map((find) => find());
       term.scrollLines(-1e6);
-      term.scrollLines(atEnd ? now.baseY : first.line);
-      first.dispose();
+      term.scrollLines(atEnd ? now.baseY : first);
+      if (from) term.select(from.x, from.y, (until.y - from.y) * cols + until.x - from.x);
     };
     const keys = {
       ArrowUp: () => term.scrollLines(-1), ArrowDown: () => term.scrollLines(1),
@@ -112,9 +129,12 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       if (FINGER.matches && row !== undefined) place.current.querySelector(".xterm-rows").children[row].scrollIntoView({ block: "center" });
     });
     if (early) setTimeout(() => find.current(...early)); // the next effect writes the lines first
-    const observer = new ResizeObserver(() => fit.current());
+    // The browser calls it when a picture is nearly finished. The rows would stand in it as xterm.js leaves them, a line too
+    // high or too low, and jump back in the next one.
+    let late;
+    const observer = new ResizeObserver(() => { clearTimeout(late); late = setTimeout(() => fit.current()); });
     observer.observe(place.current);
-    return () => { observer.disconnect(); term.dispose(); };
+    return () => { observer.disconnect(); clearTimeout(late); term.dispose(); };
   }, []);
   useEffect(() => {
     terminal.current.write("\x1bc", () => fit.current()); // behind the text that is still on its way. reset() would come before it
@@ -136,5 +156,10 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       if (goesOn) last().scrollIntoView({ block: "nearest" });
     });
   }, [id, lines]);
-  return <div className="screen" ref={place} />;
+  return (
+    <>
+      <div className="screen" id="terminal" ref={place} />
+      <Handle name="터미널 높이" pane="terminal" keep="log.height" />
+    </>
+  );
 }
