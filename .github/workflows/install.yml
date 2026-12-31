@@ -1,0 +1,51 @@
+name: Install on Windows
+on:
+  push:
+    branches: [claude/windows-install]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    # Somebody who has never seen this project follows README.md, on a new computer
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [robo-cleaner, 내 로봇]  # a Korean user name is in every path of theirs
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          path: ${{ matrix.folder }}
+      - name: Install uv
+        run: |
+          py -3.13 -m pip install uv==0.13.9
+          $uvBin = py -3.13 -c "import uv; print(uv.find_uv_bin())"
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path -Parent $uvBin)
+      - name: Install the project as the page says
+        run: |
+          uv sync --locked
+          uv run --locked python -c "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"
+      - name: Put a software graphics card in, as this machine has none
+        run: |
+          $name = "mesa3d-25.2.6-release-msvc.7z"
+          curl.exe -sSfL -o "$env:RUNNER_TEMP\$name" "https://github.com/pal1000/mesa-dist-win/releases/download/25.2.6/$name"
+          Get-FileHash "$env:RUNNER_TEMP\$name"
+          7z l "$env:RUNNER_TEMP\$name" | Select-String "x64"
+          7z x "$env:RUNNER_TEMP\$name" "-o$env:RUNNER_TEMP\mesa" x64\opengl32.dll x64\libgallium_wgl.dll | Out-Null
+          $home = uv run --locked python -c "import sys; print(sys.base_prefix)"
+          Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" $home
+      - name: Run the robot as the page says, in a Korean console
+        shell: cmd
+        run: |
+          chcp 949
+          uv run --locked python src/run.py --seed 200 --condition layout
+          type logs\run_200.csv
+      - name: Compare with what the page shows
+        run: uv run --locked pytest -q tests/test_readme.py
