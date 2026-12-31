@@ -382,6 +382,27 @@ margin = 1.25  # side of the paper divided by the black side
 shift_m = 0.030  # how far off its place somebody lays it by eye, in x and in y
 turn_deg = 8.0
 
+[try_desk]  # scripts/try_desk.py changes one thing and looks at the same layouts
+seeds = [1000, 1039]
+near_m = 0.005  # a bin is found when it is told so near its place
+height_m = [0.45, 0.50, 0.55, 0.60, 0.65, 0.70]  # of the lens above the desk
+lamp_m = [0.1, 0.2, 0.5, 1.0]  # side of the lamp
+# Where the sun stands, from the front of the robot to its left, and how high. Both in
+# degrees. Then how bright it makes the desk, 1 is as bright as the lamp
+sun = [[90, 45, 0.33], [90, 45, 1.0], [90, 25, 0.33], [90, 25, 1.0], [180, 25, 1.0]]
+sun_away_m = 6.0  # for its shadows only: its light is as strong everywhere
+# A name of [compare_marks.thing] and how bright its gray is, from 0 to 1
+thing = [
+    ["box", 0.9],
+    ["flat", 0.9],
+    ["slab", 0.9],
+    ["pen", 0.9],
+    ["pen", 0.15],
+    ["thin", 0.9],
+    ["thin", 0.4],
+    ["thin", 0.15],
+]
+
 [evaluation]  # Varied fixtures of scripts/bin_layout.py for C-01 and C-02. docs/eval.md
 # A person puts the tower and the bins down by hand. sense() refuses a rim that it
 # measures at more than 5 degrees. Its error of up to 1 degree makes that possible from

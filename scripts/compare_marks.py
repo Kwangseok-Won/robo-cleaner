@@ -579,7 +579,8 @@ class Study:
         except ValueError as fault:
             self.untold = str(fault)
 
-    def place(self, model, layout):
+    @staticmethod
+    def place(model, layout):
         """Put the things of add_thing() into the bins that are empty."""
         for number, (x, y, heading) in layout.bins.items():
             body = model.body(f"thing_{number}")

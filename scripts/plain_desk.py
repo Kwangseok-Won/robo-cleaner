@@ -215,12 +215,14 @@ def _in_sight(model, layout, corners):
     return LENS.inside(pixels, SETUP["border_px"]).all()
 
 
-def by_eye(model, layout, seed):
+def by_eye(model, layout, seed, phone=True):
     """A person hangs the phone and lays down the sheet without a ruler.
 
     Nothing of the sheet lies below a bin or a box, and the person looks at the screen
     until everything is in the picture. The phone goes as far as its neck does. The lamp
     hangs where the room has it.
+
+    phone: otherwise it stays where it hangs, and nobody looks at its screen.
     """
     move_lamp(model, seed)
     view, body = model.camera("top"), model.body("sheet")
@@ -245,7 +247,8 @@ def by_eye(model, layout, seed):
         )
         mj.mju_euler2Quat(knock, np.deg2rad([*tilt[:2], tilt[2] + turn]), "xyz")
         mj.mju_mulQuat(pose, hung[1], knock)
-        view.pos[:], view.quat[:] = hung[0] + shift, pose
+        if phone:
+            view.pos[:], view.quat[:] = hung[0] + shift, pose
         x, y, heading = rng.uniform(-1, 1, 3) * (
             *[SHEET["shift_m"]] * 2,
             np.deg2rad(SHEET["turn_deg"]),
@@ -254,10 +257,12 @@ def by_eye(model, layout, seed):
         paper = bins.turned(wide, heading) + spot
         body.pos[:2] = spot
         body.quat[:] = np.cos(heading / 2), 0, 0, np.sin(heading / 2)
-        if neck(model) is None or not _in_sight(model, layout, paper):
+        seen = neck(model) is not None and _in_sight(model, layout, paper)
+        if phone and not seen:
             continue
         if all(_apart(paper, other) for other in others):
-            hold_phone(model)
+            if phone:
+                hold_phone(model)
             return
     raise RuntimeError("No place for the sheet or the phone with this layout")
 
