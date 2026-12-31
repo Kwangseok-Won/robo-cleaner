@@ -1333,9 +1333,13 @@ def test_nothing_turns_any_more_when_the_button_is_let_go(arm, monkeypatch, ends
 
 @needs_camera
 def test_an_arm_that_meets_something_unforeseen_stops_there(arm, monkeypatch):
-    """Its joints tell it: one of them does not follow."""
+    """Its joints tell it: one of them does not follow. It does not turn back by itself,
+    because nobody has asked for that."""
+    angles = []
     monkeypatch.setattr(arm.known, "objection", lambda *_: "")
+    monkeypatch.setattr(arm, "pace", lambda: angles.append(arm.data.qpos[1]))
     assert turn(arm, 1, 1) == "Something is in the way"
+    assert max(angles) - arm.data.qpos[1] < 0.01
     assert abs(arm.data.ctrl - arm.data.qpos[:6]).max() < 2 * SETUP["full_force_rad"]
     assert drift(arm) < 0.005
 
