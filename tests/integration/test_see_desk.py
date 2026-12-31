@@ -120,8 +120,7 @@ def scene(seed, arm):
         ] = 0
     data = bins.start(model)
     with mj.Renderer(model, *desk.size) as renderer:
-        renderer.update_scene(data, camera="top")
-        return plain_desk.as_photo(renderer.render()), layout
+        return desk.photograph(renderer, model, data)[0], layout
 
 
 def save(path, photo, quality=92):

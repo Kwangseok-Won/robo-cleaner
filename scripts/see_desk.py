@@ -4,7 +4,7 @@ The desk has one printed mark, a plain coloured box and white bins without a num
 docs/one_mark.md. A phone above it takes the photograph. No robot is needed for that.
 
   1. --print writes the only page to print, at 100% and in black and white.
-  2. Lay it on the desk, hang the phone about 60 cm above and take a photograph: 4:3,
+  2. Lay it on the desk, hang the phone about 55 cm above and take a photograph: 4:3,
      no zoom, the whole mark in the picture. Copy the original file. A messenger makes
      it smaller.
   3. The tool finds the box and the bins, says which of them are empty and draws all of

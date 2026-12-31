@@ -20,6 +20,7 @@ import bin_layout
 import cv2
 import mujoco as mj
 import multi_bin as bins
+import numpy as np
 import plain_desk
 import see_desk
 from pick_poc import default_workspace
@@ -55,7 +56,7 @@ def side(level, seed, width):
     camera.elevation = EYE["elevation"]
     with mj.Renderer(model, height, width) as renderer:
         renderer.update_scene(data, camera=camera)
-        return renderer.render()
+        return plain_desk.expose(renderer)[0].clip(0, 255).astype(np.uint8)
 
 
 def phone(level, seed, found=False):

@@ -6,6 +6,7 @@ tests/integration/test_perception.py looks at single photographs.
 import json
 import os
 import sys
+from dataclasses import replace
 from importlib import import_module
 
 import mujoco as mj
@@ -92,46 +93,57 @@ def test_errors_of_the_camera_fit_the_photograph_of_the_phone(error):
 
 @needs_camera
 def test_a_retry_looks_again_and_goes_to_the_same_bin(monkeypatch):
-    """The box slips once. The new photograph may count the bins in another order."""
-    sense, seen = plain_desk.PlainDesk.sense, []
+    """The jaws close on nothing once. The new photograph counts the bins from the other
+    side, so the chosen one has another number in it."""
+    sense, seen, tries = plain_desk.PlainDesk.sense, [], []
 
-    def other_way(self, *what):
+    def counted(self, *what):
         found = sense(self, *what)
         seen.append(found)
         if len(seen) == 1:
             return found
-        numbers = sorted(found.bins, reverse=True)
-        turned = dict(
-            zip(sorted(found.bins), map(found.bins.get, numbers), strict=True)
+        last = len(found.bins) + 1
+        return replace(
+            found,
+            bins={last - n: place for n, place in found.bins.items()},
+            empty=tuple(last - n for n in found.empty),
         )
-        empty = [n for n, old in zip(sorted(found.bins), numbers, strict=True)
-                 if old in found.empty]  # fmt: skip
-        return bins.Observation(found.spot, found.yaw, turned, tuple(empty))
 
-    monkeypatch.setattr(plain_desk.PlainDesk, "sense", other_way)
-    layout = bin_layout.draw(1003)
-    where = [np.array(place[:2]) for place in layout.bins.values()]
-    first = other_way  # keeps the name of the change above in a traceback
-    assert first and len(where) == 3
-    fixture = run._fixture(1003, "layout", None, "one", 5)
-    plain, tries = fixture["plain"], []
-    again = plain_desk.PlainDesk.again
+    def leave_the_jaws_open(moves):
+        tries.append(moves)
+        if len(tries) > 1:
+            return moves
+        jaws = moves[0][2][-1]
+        return [(stage, s, np.append(goal[:-1], jaws)) for stage, s, goal in moves]
 
-    def note(fresh, place):
-        tries.append((again(fresh, place), place))
-        return tries[-1][0]
+    monkeypatch.setattr(plain_desk.PlainDesk, "sense", counted)
+    fixture = run._fixture(1000, "layout", None, "one", 5)
+    _, _, result = bins.run(change_moves=leave_the_jaws_open, **fixture)
+    assert len(seen) == len(tries) == 2
+    chosen = result["target"]
+    assert chosen != 2  # the one in the middle keeps its number
+    assert np.linalg.norm(seen[1].bins[chosen] - seen[0].bins[chosen]) < 0.002
+    assert result["max_error_mm"] < 5  # of the box beside the middle of that bin
 
-    monkeypatch.setattr(plain, "again", note, raising=False)
-    photos = iter([None, None])
 
-    def lose_the_box_once(moves):
-        next(photos, None)
+@needs_camera
+def test_an_arm_that_touches_the_holder_has_failed():
+    """Its lower part sinks between the box and the bin after the photograph."""
+    fixture, scenes = run._fixture(1003, "layout", None, "one", 1), []
+
+    def arrange(model):
+        fixture["arrange"](model)
+        scenes.append(model)
+
+    def sink(moves):
+        (model,), half = scenes, np.sqrt(0.5)
+        part = model.body("neck_low")
+        part.pos[:] = 0.13, -0.12, bins.pick.DESK + 0.12
+        part.quat[:] = half, 0, half, 0  # it lies along x
         return moves
 
-    bins.run(change_moves=lose_the_box_once, **fixture)
-    for number, place in tries:
-        away = np.linalg.norm(seen[-1].bins.get(number, place) - place)
-        assert away < bins.HALF
+    with pytest.raises(bins.MotionError, match=r"Unexpected contact .*neck_low"):
+        bins.run(change_moves=sink, **fixture | {"arrange": arrange})
 
 
 def test_a_bin_that_is_gone_is_not_the_same_one():

@@ -34,7 +34,8 @@ def lit(slope, left=0.75):
 
 
 def told(floor, desk):
-    return bins.shadow(floor, INSIDE, desk)
+    """The slope that fits best, or None."""
+    return next(iter(bins.shadow(floor, INSIDE, desk)), None)
 
 
 def in_sight(slope):
@@ -127,3 +128,39 @@ def test_a_thing_does_not_become_a_part_of_the_light(half_mm, bright):
     if thing.sum() < INSIDE.sum() / 2:  # else the floor may be what looks different
         assert other[thing].all() and not other[INSIDE & ~thing].any()
     assert other[INSIDE].sum() > bins.BINS["floor_spot_mm2"]
+
+
+def color(gray):
+    return np.repeat(200 * gray[..., None], 3, axis=2).astype(np.float32)
+
+
+@pytest.mark.parametrize("slope", SLOPES)
+def test_a_black_pen_in_the_shadow_of_a_wall_is_darker_than_the_shadow(slope):
+    """The light of the room gets everywhere, but nothing makes a black thing bright."""
+    floor, desk = lit(slope, 0.5)
+    found = told(floor, desk)
+    assert bins.things(color(floor), INSIDE, found) == 0
+    pen = dark_floor(slope) & (bins.INNER - abs(FLOOR) < 0.012).any(axis=2)
+    assert (pen & INSIDE).sum() > bins.BINS["floor_spot_mm2"]
+    floor[pen] = 0.15
+    assert bins.things(color(floor), INSIDE, found) > bins.BINS["floor_spot_mm2"]
+
+
+@pytest.mark.parametrize(("wide_mm", "counts"), [(30, False), (15, False), (4, True)])
+def test_a_shadow_that_ends_softly_comes_from_far_above(wide_mm, counts):
+    """The arm and the phone keep some light of the lamp away. A thing on the floor has
+    a sharp outline."""
+    x = 1000 * FLOOR[..., 0]
+    floor = 1 - 0.4 * np.clip(x / wide_mm + 0.5, 0, 1)
+    seen = bins.things(color(floor), INSIDE)
+    assert (seen > bins.BINS["floor_spot_mm2"]) == counts
+
+
+def test_every_slope_that_fits_is_told_and_the_best_one_first():
+    """What is in sight of a shadow often fits to several of them."""
+    floor, desk = lit((0.4, 0))
+    slopes = bins.shadow(floor, INSIDE, desk)
+    assert len(slopes) > 1
+    assert np.abs(in_sight(slopes[0]) - in_sight((0.4, 0))).max() < 0.05
+    most = max(np.abs(in_sight(one) - in_sight((0.4, 0))).max() for one in slopes)
+    assert most < 0.25

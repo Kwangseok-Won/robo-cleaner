@@ -7,7 +7,9 @@ the angles of its joints and the edges of the desk, see robo_cleaner.perception.
 """
 
 import zlib
+from functools import cache
 from itertools import pairwise
+from pathlib import Path
 
 import cv2
 import find_blocks as blocks
@@ -19,7 +21,7 @@ from bin_errors import encoder
 from bin_motion import body_name
 from pick_poc import default_workspace
 
-from robo_cleaner.io.sim import ArmView
+from robo_cleaner.io.sim import ARM, ArmView
 from robo_cleaner.perception import mark, perception
 from robo_cleaner.perception.lens import Lens
 
@@ -30,9 +32,11 @@ NECK = "neck_low", "neck_high"
 SEEN_ONLY = {"contype": 0, "conaffinity": 0, "mass": 0}
 BLACK, GREY = (0.10, 0.11, 0.13, 1), (0.40, 0.42, 0.46, 1)
 CORNERS = np.array([(1, 1), (1, -1), (-1, -1), (-1, 1)])
-# Steps that fill a square evenly, without two points above or beside each other: the
-# powers of 1 / 1.32472, the number whose cube is one more than itself
-SPREAD = np.array([0.7548776662466927, 0.5698402909980532])
+DRAWN = 7  # so many lights MuJoCo draws at once, beside the one at the camera
+# Places that fill a square evenly, without two above or beside each other. The steps
+# are powers of 1 / 1.32472, the number whose cube is one more than itself
+SPREAD = np.arange(DRAWN * LAMP["rounds"])[:, None] * (0.75487766625, 0.56984029100)
+SPREAD = (0.5 + SPREAD) % 1 - 0.5
 LENS = Lens.of(perception.PHONE["fovy_deg"], *PHONE["size_px"])
 SHAPE = LENS.width, LENS.height, LENS.matrix  # for bin_errors.prepare()
 
@@ -53,22 +57,58 @@ def lay_sheet(spec):
     body.add_geom(name=name, size=[half, half, pick.PAPER / 2], material=name, **box)
 
 
+@cache
+def coarse(file):
+    """The corners and the triangles of a part of the arm without what is smaller than a
+    pixel of the photograph.
+
+    Most of the 340,000 triangles are threads and small roundings, and every light draws
+    each of them twice.
+    """
+    raw = file.read_bytes()
+    kind = [("normal", "<f4", 3), ("corners", "<f4", (3, 3)), ("rest", "<u2")]
+    corners = np.frombuffer(raw, kind, int.from_bytes(raw[80:84], "little"), 84)
+    corners = corners["corners"].reshape(-1, 3).astype(float)
+    cells = np.rint(corners / SETUP["detail_m"])
+    number = np.unique(cells, axis=0, return_inverse=True)[1].ravel()
+    middles = [np.bincount(number, axis) / np.bincount(number) for axis in corners.T]
+    faces = number.reshape(-1, 3)
+    flat = (faces == np.roll(faces, 1, axis=1)).any(axis=1)
+    return np.column_stack(middles).ravel(), faces[~flat].ravel()
+
+
+def simplify(spec):
+    """Give the arm coarser shapes to look at. It moves as before: shapes that touch
+    something stay, and those that tell the inertia of their part."""
+    stay = {
+        geom.meshname
+        for body in spec.bodies
+        for geom in body.geoms
+        if geom.contype or geom.conaffinity or not body.explicitinertial
+    }
+    for mesh in spec.meshes:
+        if mesh.file and mesh.name not in stay:
+            file = ARM.parent / "assets" / Path(mesh.file).name
+            mesh.uservert, mesh.userface = coarse(file)
+            mesh.file = ""
+
+
 def hang_lamp(spec):
     """A lamp of the ceiling in the place of the only light of the scene.
 
     That one is a point, and its shadows end like a cut. This one is as wide as in a
-    real room: many small lights beside each other. They do not hang in rows, because
-    the edge of a phone along a row would hide all of it at once. What the walls and the
-    ceiling throw back comes from everywhere, so nearly as from the camera.
+    real room: many small lights beside each other, see shine(). They do not hang in
+    rows, because the edge of a phone along a row would hide all of it at once. What the
+    walls and the ceiling throw back comes from everywhere, so nearly as from the
+    camera.
     """
     for light in list(spec.lights):
         spec.delete(light)
-    count, high = LAMP["lights"], pick.DESK + LAMP["above_m"]
-    spread = (0.5 + np.arange(count)[:, None] * SPREAD) % 1 - 0.5
-    for x, y in LAMP["side_m"] * spread + (LAMP["ahead_m"], LAMP["aside_m"]):
+    middle, high = (LAMP["ahead_m"], LAMP["aside_m"]), pick.DESK + LAMP["above_m"]
+    for x, y in LAMP["side_m"] * SPREAD[:DRAWN] + middle:
         light = spec.worldbody.add_light(pos=[x, y, high], dir=[0, 0, -1])
         light.castshadow = True
-        light.diffuse = [LAMP["power"] / count] * 3
+        light.diffuse = [LAMP["power"] / DRAWN] * 3
         light.ambient = light.specular = [0] * 3
         light.cutoff, light.exponent = 85, 1  # as a flat surface that shines
         light.attenuation = [0, 0, 1 / LAMP["above_m"] ** 2]
@@ -78,17 +118,18 @@ def hang_lamp(spec):
 
 
 def add_phone(spec):
-    """The phone and the neck that holds it. They throw a shadow on the desk."""
+    """The phone and the neck that holds it. They throw a shadow on the desk, and an arm
+    that touches them has failed."""
     box, tube = mj.mjtGeom.mjGEOM_BOX, mj.mjtGeom.mjGEOM_CAPSULE
     body = spec.worldbody.add_body(name="phone")
     middle = [BODY[0] / 2 - PHONE["lens_m"], 0, BODY[2] / 2 + 0.001]
-    body.add_geom(type=box, size=BODY / 2, pos=middle, rgba=BLACK, **SEEN_ONLY)
+    body.add_geom(name="phone", type=box, size=BODY / 2, pos=middle, rgba=BLACK)
     clip = {"pos": [*PHONE["clip_m"], pick.DESK], "size": [0.02, 0.02, PHONE["post_m"]]}
-    spec.worldbody.add_geom(name="clip", type=box, rgba=GREY, **clip, **SEEN_ONLY)
+    spec.worldbody.add_geom(name="clip", type=box, rgba=GREY, **clip)
     for name in NECK:
         part = spec.worldbody.add_body(name=name)
         size = [0.007, PHONE["part_m"] / 2, 0]
-        part.add_geom(name=name, type=tube, size=size, rgba=GREY, **SEEN_ONLY)
+        part.add_geom(name=name, type=tube, size=size, rgba=GREY)
 
 
 def neck(model):
@@ -221,22 +262,48 @@ def by_eye(model, layout, seed):
     raise RuntimeError("No place for the sheet or the phone with this layout")
 
 
+def shine(renderer):
+    """The picture of this scene in the light of the whole lamp.
+
+    It is the mean of several rounds. In every one the few lights that MuJoCo draws hang
+    at other places of the lamp, so together they are as many as SPREAD has places. The
+    camera looks a part of a pixel beside its place every time. That smooths the edges.
+    """
+    scene, views = renderer.scene, renderer.scene.camera
+    lights = [one for one in scene.lights[: scene.nlight] if not one.headlight]
+    middle = np.array(lights[0].pos[:2]) - LAMP["side_m"] * SPREAD[0]
+    pixel = (views[0].frustum_top - views[0].frustum_bottom) / renderer.height
+    shifts = pixel * (SPREAD[: LAMP["rounds"]] - SPREAD[: LAMP["rounds"]].mean(axis=0))
+    total, seen = 0.0, np.zeros(2)
+    for places, shift in zip(SPREAD.reshape(-1, DRAWN, 2), shifts, strict=True):
+        for one, place in zip(lights, places, strict=True):
+            one.pos[:2] = middle + LAMP["side_m"] * place
+        for view in views:
+            view.frustum_center += shift[0] - seen[0]
+            view.frustum_bottom += shift[1] - seen[1]
+            view.frustum_top += shift[1] - seen[1]
+        seen, total = shift, total + renderer.render().astype(np.float32)
+    return total / LAMP["rounds"]
+
+
 def expose(renderer):
-    """The picture that this renderer has in its scene, as bright as a phone makes it,
-    and how much brighter that is than the light.
+    """The same as bright as a phone makes it, and how much brighter that is than the
+    light.
 
     In little light a phone waits longer. So the light of the scene grows, not the
     picture: that one has 256 steps only.
     """
-    image = renderer.render()
-    bright = max(np.percentile(image.max(axis=2), 75), 1)
+    scene = renderer.scene
+    count, one = scene.nlight, scene.lights[1]
+    # A single light as strong as all of them is enough to see how bright it gets
+    scene.nlight, one.diffuse[:] = 2, DRAWN * one.diffuse
+    bright = max(np.percentile(renderer.render().max(axis=2), 75), 1)
+    scene.nlight, one.diffuse[:] = count, one.diffuse / DRAWN
     gain = min(PHONE["usual"] / bright, PHONE["gain_max"])
-    if abs(gain - 1) <= PHONE["gain_step"]:
-        return image, 1.0
-    for light in renderer.scene.lights[: renderer.scene.nlight]:
+    for light in scene.lights[:count]:
         for part in (light.ambient, light.diffuse, light.specular):
             part[:] = gain * part
-    return renderer.render(), gain
+    return shine(renderer), gain
 
 
 def as_photo(image, gain=1.0):
@@ -268,10 +335,13 @@ class PlainDesk:
     def furnish(self, spec):
         """What this desk changes in the scene of multi_bin.build()."""
         spec.geom("desk").rgba[:3] = SETUP["desk_rgb"]
+        simplify(spec)
         hang_lamp(spec)
         lay_sheet(spec)
         add_phone(spec)
         spec.visual.global_.offheight, spec.visual.global_.offwidth = self.size
+        # shine() smooths the edges, and many lights smooth the shadows
+        spec.visual.quality.offsamples, spec.visual.quality.shadowsize = 0, 2048
 
     def body(self, model, place):
         """The bin next to a measured place. Only the judge asks for it: it comes from
