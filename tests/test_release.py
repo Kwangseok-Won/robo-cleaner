@@ -50,12 +50,16 @@ class Told(NamedTuple):
 def told(text, row):
     """Read this row of a table. Other places may tell of other versions."""
     (line,) = re.findall(rf"^\| {row} \|.*$", text, re.MULTILINE)
-    # Two cells. Nobody would see a third one, because the heading has none for it.
-    _, _, words, _ = re.split(r"(?<!\\)\|", line)
+    # Two cells. The line behind the second one may be left out. Nobody would see a
+    # third cell, because the heading has none for it.
+    cells = line.strip().removeprefix("|").removesuffix("|")
+    _, words = re.split(r"(?<!\\)\|", cells)
     (name,) = re.findall(r"^ (\S+)\. ", words)
     (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", words)
     (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
-    return Told(name, commit, tag, "승인하면" in words)
+    # What another sentence makes wait, as the release after a trial, is not the tag.
+    (about,) = [part for part in re.split(r"(?<=다)\. ", words) if f"`{tag}`" in part]
+    return Told(name, commit, tag, "승인하면" in about)
 
 
 def fits(row, version):
@@ -112,6 +116,11 @@ def test_only_one_row_tells_what_is_handed_over():
             told(text.replace(lost, ""), "버전")
     with pytest.raises(ValueError, match="to unpack"):  # a third cell is not shown
         told(text.replace("v1.0. ", "v1.0. | "), "버전")
+    open_end = text.replace("승인하면 |", "승인하면")
+    assert open_end != text and told(open_end, "버전") == told(text, "버전")
+    trial = "| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`입니다."
+    trial += " 태그 `v1.1.0-rc.1`을 바로 붙입니다. PM이 승인하면 정식판을 냅니다 |"
+    assert told(trial, "버전") == ("v1.1.0-rc.1", "b600e58", "v1.1.0-rc.1", False)
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
     assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
