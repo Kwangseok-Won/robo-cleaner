@@ -14,7 +14,7 @@ the guard and the judge stay as they are, and the robot uses nothing of this fil
             sheet is left. scripts/bin_shapes.py finds the bins by their walls then.
   --phones  how many cameras take a picture at the same moment: 1, the one above the
             table, 2 with the one in front of the robot, 3 with the one on its right
-            side. Only "sheet_only" looks at more than the first picture.
+            side. Only "sheet_only" and "bare" look at more than the first picture.
   --camera  where the first camera hangs and what it sees, see [compare_marks.camera] in
             config/robo_cleaner.toml. Its angle of view, the size of its picture and the
             camera matrix change together. A wrong pair of them gives no error, only
@@ -90,6 +90,7 @@ ROOMS = {  # where the light comes from. All others have the lamp of the scene
     "even": blocks.Light(**SETUP["even_light"]),
 }
 CONDITIONS = *bin_layout.CONDITIONS, *ROOMS
+SHOWN = ("noise", "lens", "smudge", "base")  # the errors that a picture alone shows
 TAG = "apriltag"
 WORDS = blocks.TAGS[TAG]
 SINGLE = 9  # number of the one mark that lies there alone
@@ -641,6 +642,10 @@ class Study:
             look.compare(image, others, tiers)
         else:
             look.read(image, tiers)
+        # With checkerboards only the empty bins are known.
+        known = [one.place[:2] for one in look.bins] or look.floors
+        if any(bins.too_near(look.spot, place) for place in known):
+            raise ValueError("Box too near a bin")
         places = dict(enumerate(look.floors, 1))
         return bins.Observation(look.spot, look.yaw, places, tuple(places))
 
@@ -1059,6 +1064,10 @@ class Look:
         if self.doubt and not self.trust:
             raise ValueError(self.doubt)
         self.bins = shapes.find_bins(self.views)
+        askew = shapes.find_bins(self.views, "search_askew_deg")
+        limit = np.deg2rad(bins.stack.STACK["alignment_max_deg"])
+        if any(abs(one.place[2]) > limit for one in (*self.bins, *askew)):
+            raise ValueError("A bin is not aligned")
         box, self.sure = shapes.find_box(self.views, self.bins, tiers)
         self.spot, self.yaw = box[:2], box[2] % np.pi
         clear = [shapes.behind(view, box) for view in self.views]
@@ -1263,8 +1272,14 @@ def report(rows):
             f"{middle_and_worst(box):>15}{middle_and_worst(floors):>15}"
             f"{count['found']:>8}/{count['empty_bins']:<3}{count['wrong']:>7}"
             f"{sum(bool(row['unread']) for row in own):>8}"
-            f"{len(own) - len(used):>7}  {fault}"
+            f"{sum(map(stops, own)):>7}  {fault}"
         )
+
+
+def stops(row):
+    """Whether the robot does not go on with this picture. A bin that is empty and that
+    it does not see so is no reason to stop, but no other one is left to go to."""
+    return bool(row["reason"] or (row["empty_bins"] and not row["bins_mm"]))
 
 
 def middle_and_worst(values):
@@ -1276,7 +1291,7 @@ def episode(study, seed, condition, error=None):
     with TemporaryDirectory() as folder, chdir(folder), study.running():
         row = eval30.evaluate(seed, condition, error)
     own = describe(study, condition, error) | {"trusted": int(study.trust)}
-    return {**own, **row, "files": versions()["files"]}
+    return {**own, **row, **versions()}  # not what somebody has committed since then
 
 
 def hidden_cells(seeds):
@@ -1347,7 +1362,7 @@ def main():
         nargs="+",
         type=int,
         choices=range(1, len(PHONES) + 2),
-        help="cameras that take a picture at the same moment. Only for sheet_only",
+        help="cameras that take a picture at the same moment. For sheet_only and bare",
     )
     parser.add_argument(
         "--table",
@@ -1405,6 +1420,8 @@ def main():
     for name, value in usual.items():
         if getattr(args, name) is None:
             setattr(args, name, value)
+        if name not in ("condition", "seeds"):  # nothing is counted twice
+            setattr(args, name, [*dict.fromkeys(getattr(args, name))])
     first, last = args.seeds
     if not 0 <= first <= last:
         parser.error("--seeds needs two numbers, the smaller one first")
@@ -1425,19 +1442,16 @@ def main():
         parser.error("The released program knows no light from another side")
     try:
         error = (args.error[0], float(args.error[1])) if args.error else None
-        faults = [(name, float(size)) for name, size in args.fault or []]
+        faults = [*dict.fromkeys((n, float(size)) for n, size in args.fault or [])]
         if error:
             bin_errors.check(*error)
             if error[0] == "noise" and not args.sharp:
                 raise ValueError("The blur of the pictures would take the noise away")
             if error[0] in ("noise", "lens") and max(args.phones) > 1:
                 raise ValueError(f"Only the first camera would get the {error[0]}")
-            if (
-                error[0] == "base"
-                and own
-                and args.what == "episodes"
-                and not args.trust
-            ):
+            if args.what == "pictures" and error[0] not in SHOWN:
+                raise ValueError(f"No picture shows the error {error[0]}")
+            if error[0] == "base" and own and not args.trust:
                 raise ValueError(
                     "It moves the marks, not the arm. So the edges of the table would"
                     " tell the robot of it, which they cannot when the arm has moved"

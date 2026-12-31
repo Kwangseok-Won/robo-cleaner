@@ -758,6 +758,28 @@ def test_two_boxes_on_the_table_leave_the_choice_to_people(marks):
 
 
 @render
+@pytest.mark.parametrize("phones", [1, 2, 3])
+def test_only_three_phones_tell_a_sheet_of_paper_from_the_box(marks, phones):
+    """From above it looks like the top of the box, if it is as much larger as that is
+    nearer to the camera. The document tells of this limit of one and two phones."""
+
+    def flatten(model):
+        box, start = model.geom("box"), model.joint("box_free").qposadr[0]
+        box.size[:] = *(1.08 * box.size[:2]), 0.001  # 65 mm by 43 mm
+        for pose in (model.qpos0, *model.key_qpos):
+            pose[start : start + 3] = 0.17, -0.07, marks.pick.DESK + 0.001
+
+    study = marks.Study("sheet_only", "s8_here", level=1, phones=phones, table="white")
+    with study.running():
+        if phones < 3:
+            look(marks, SEED, flatten, tower=False)
+            assert study.look.sure == 1
+        else:
+            with pytest.raises(ValueError, match="Only one picture shows the box"):
+                look(marks, SEED, flatten, tower=False)
+
+
+@render
 def test_a_small_thing_on_the_pattern_makes_a_bin_full(marks):
     """It hides one black cell at the edge, so all inner corners still fit."""
     bins, layout = marks.bins, marks.bin_layout.draw(FULL, "camera")
@@ -783,6 +805,50 @@ def test_a_box_without_a_colour_fills_a_bin_without_a_pattern(marks, brightness,
     paint(brightness, 0.04)
     row = marks.compare(marks.Study("sheet_only", "s8_here"), FULL, "camera")
     assert (row["reason"], row["wrong"]) == ("", 0)
+
+
+@render
+@pytest.mark.parametrize(
+    ("name", "camera"), [("now", "now"), ("sheet", "now"), ("sheet_only", "s8_here")]
+)
+def test_the_jaws_come_down_only_where_no_bin_is_in_their_way(
+    marks, name, camera, monkeypatch
+):
+    """The released robot stops when the box stands within 16 mm of a bin. Without that
+    check the gripper hits the wall, because the path knows of no bin."""
+    draw, study = marks.bin_layout.draw, marks.Study(name, camera, level=1)
+    told = []
+    for gap in (0.015, 0.020):
+
+        def beside(seed, condition="layout", gap=gap):
+            layout = draw(seed, condition)
+            x, y, _ = layout.bins[6]
+            ahead = marks.bins.HALF + marks.bins.stack.SIZE[1] / 2 + gap
+            return marks.replace(layout, tower=(x + ahead, y, 0.0), stored={})
+
+        monkeypatch.setattr(marks.bin_layout, "draw", beside)
+        told.append(marks.compare(study, SEED, "layout")["reason"])
+    assert told == ["Box too near a bin", ""]
+
+
+@render
+@pytest.mark.parametrize("turn", [4, 7, 20, 45])
+def test_a_bin_that_stands_askew_stops_the_robot(marks, turn, monkeypatch):
+    """Up to 5 degrees are allowed. A bin that is turned by 20 is not found among those
+    that stand straight, so nobody would know that the box in it is not the one to pick.
+    """
+    draw = marks.bin_layout.draw
+
+    def askew(seed, condition="layout"):
+        layout = draw(seed, condition)
+        place = (*layout.bins[6][:2], np.deg2rad(turn))
+        return marks.replace(layout, bins=layout.bins | {6: place}, stored={6: place})
+
+    monkeypatch.setattr(marks.bin_layout, "draw", askew)
+    study = marks.Study("sheet_only", "s8_here", level=3, table="white")
+    row = marks.compare(study, SEED, "layout")
+    assert row["reason"] == ("A bin is not aligned" if turn > 5 else "")
+    assert turn > 5 or (row["empty_bins"], row["found"]) == (1, 1)
 
 
 @render
@@ -1130,6 +1196,41 @@ def test_the_sum_of_the_things_tells_what_was_none_of_them(marks, capsys):
     assert told.endswith(": 0 of 2, wrong 2, stops 1, not found 1")
 
 
+def test_an_empty_bin_that_nobody_sees_stops_the_robot_as_well(marks, capsys):
+    """Such a picture has no reason. But no bin is left to go to, so it is a stop."""
+    names = {"marks": "now", "camera": "now", "phones": 1, "table": "white"}
+    names |= {"level": 5, "fault": "", "unread": "", "reason": "", "wrong": 0}
+    names |= {"box_mm": 1.0, "bins_mm": "", "found": 0}
+    marks.report([names | {"empty_bins": count} for count in (2, 1, 0)])
+    assert capsys.readouterr().out.splitlines()[-1].split()[-1] == "2"
+
+
+def test_a_line_names_the_code_that_ran(marks, monkeypatch):
+    """Not the one that somebody has committed since the study began."""
+    later = {"seed": 8, "code": "later"}
+    monkeypatch.setattr(marks.eval30, "evaluate", lambda *_: later)
+    row = marks.episode(marks.Study("now"), 8, "camera")
+    assert row["code"] == marks.versions()["code"] != "later"
+
+
+def test_nothing_is_measured_twice(marks, monkeypatch):
+    """Two equal lines would count as two pictures."""
+    asked = []
+
+    def choose(names, faults, how):
+        asked.extend([*names, faults])
+        raise ValueError("Enough")
+
+    monkeypatch.setattr(marks, "choose", choose)
+    words = "pictures --marks sheet sheet now --camera now now --phones 1 1"
+    words += " --table wood wood --level 1 5 1 --fault turned 1 --fault turned 1.0"
+    monkeypatch.setattr(sys, "argv", ["compare_marks.py", *words.split()])
+    with pytest.raises(SystemExit):
+        marks.main()
+    once = ["sheet", "now"], ["now"], [1], ["wood"], [1, 5], [("turned", 1.0)]
+    assert asked == [*once]
+
+
 def test_the_sum_leaves_out_what_the_robot_does_not_use(marks, capsys):
     """Errors of a picture that stops it move nothing."""
     names = {"marks": "sheet", "camera": "now", "phones": 1, "table": "wood"}
@@ -1319,6 +1420,9 @@ def test_a_line_tells_whether_the_checks_could_stop_the_robot(marks, monkeypatch
         ("pictures --error noise 8", "would take the noise away"),
         ("pictures --marks sheet_only --phones 1 2 --error lens 1", "Only the first"),
         ("episodes --marks sheet --error base 0.01", "moves the marks, not the arm"),
+        ("pictures --marks sheet --error base 0.01", "moves the marks, not the arm"),
+        ("pictures --error zero 5", "No picture shows the error zero"),
+        ("pictures --error height 0.01", "No picture shows the error height"),
         ("pictures --marks sheet --phones 2", "looks at the first picture only"),
     ],
 )
