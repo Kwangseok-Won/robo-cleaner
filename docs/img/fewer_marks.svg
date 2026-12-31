@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1320" width="960" height="1320" font-family="'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1339" width="960" height="1339" font-family="'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img">
 <title>인쇄물을 한 장으로 줄이면, 카메라를 옮기면</title>
-<rect width="960" height="1320" fill="#ffffff"/>
+<rect width="960" height="1339" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">인쇄물을 한 장으로 줄이면, 카메라를 옮기면</text>
 <text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">MuJoCo 시뮬레이션, 시드 460–489. 한 칸이 정리 한 번이고, 한 난이도에서 위아래로 나란한 칸은 같은 배치입니다.</text>
 <g><title>안착</title><rect x="214.0" y="71.0" width="16.0" height="16" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="222.0" cy="79.0" r="3.2"/></g></g>
@@ -643,64 +643,65 @@
 <text x="396.0" y="974.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="600">가까이</text>
 <text x="500.0" y="894.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">④ 화각을 넓히면 더 틀립니다</text>
 <text x="500.0" y="913.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">난이도 5를 카메라 한 대로 봤습니다. 사진 한 장에서</text>
-<text x="500.0" y="932.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">가장 크게 틀린 위치. 왼쪽 끝이 중앙값, 점이 최댓값(mm)</text>
-<circle cx="681.0" cy="960" r="5" fill="#257de0"/>
-<text x="691.0" y="964.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">지금 11장</text>
-<circle cx="793.0" cy="960" r="5" fill="#f47230"/>
-<text x="803.0" y="964.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">A4 한 장</text>
-<rect x="676.0" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="676.0" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
-<rect x="702.8" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="702.8" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.25</text>
-<rect x="729.6" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="729.6" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.5</text>
-<rect x="756.4" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="756.4" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.75</text>
-<rect x="783.2" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="783.2" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1</text>
-<rect x="810.0" y="996.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
-<text x="810.0" y="990.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1.25</text>
-<text x="500.0" y="1019.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금(50°, 640×480)</text>
-<g><title>0.21 / 0.67 mm</title><path d="M698.6 1011.0H747.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="747.5" cy="1011.0" r="4" fill="#257de0"/></g>
-<g><title>0.43 / 0.79 mm</title><path d="M722.6 1019.0H760.7" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="760.7" cy="1019.0" r="4" fill="#f47230"/></g>
-<circle cx="822.0" cy="1015.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1019.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 43/45</text>
-<text x="500.0" y="1049.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 지금 자리</text>
-<g><title>0.11 / 0.51 mm</title><path d="M687.5 1041.0H730.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="730.4" cy="1041.0" r="4" fill="#257de0"/></g>
-<g><title>0.29 / 0.61 mm</title><path d="M707.5 1049.0H741.4" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="741.4" cy="1049.0" r="4" fill="#f47230"/></g>
-<circle cx="822.0" cy="1045.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1049.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 44/45</text>
-<text x="500.0" y="1079.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 가까이(550mm)</text>
-<g><title>0.28 / 0.93 mm</title><path d="M705.8 1079.0H775.2" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="775.2" cy="1079.0" r="4" fill="#f47230"/></g>
-<text x="500.0" y="1109.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 90° 돌림(500mm)</text>
-<g><title>0.07 / 0.31 mm</title><path d="M683.0 1101.0H709.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="709.4" cy="1101.0" r="4" fill="#257de0"/></g>
-<text x="500.0" y="1139.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">정수리 위</text>
-<g><title>0.23 / 0.57 mm</title><path d="M700.7 1131.0H737.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="737.4" cy="1131.0" r="4" fill="#257de0"/></g>
-<circle cx="822.0" cy="1135.0" r="3" fill="#257de0"/>
-<text x="829.0" y="1139.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 39/45</text>
-<text x="500.0" y="1169.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금 자리에서 90° 돌림</text>
-<g><title>0.19 / 0.56 mm</title><path d="M696.4 1161.0H735.6" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="735.6" cy="1161.0" r="4" fill="#257de0"/></g>
-<text x="500.0" y="1199.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 60°</text>
-<g><title>0.37 / 0.81 mm</title><path d="M715.7 1191.0H762.8" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="762.8" cy="1191.0" r="4" fill="#257de0"/></g>
-<g><title>0.52 / 0.84 mm</title><path d="M731.3 1199.0H765.9" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="765.9" cy="1199.0" r="4" fill="#f47230"/></g>
-<circle cx="822.0" cy="1188.0" r="3" fill="#257de0"/>
-<text x="829.0" y="1192.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 44/45</text>
-<circle cx="822.0" cy="1202.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1206.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 35/45</text>
-<text x="500.0" y="1229.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 70°</text>
-<g><title>0.42 / 0.74 mm</title><path d="M721.0 1221.0H755.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="755.4" cy="1221.0" r="4" fill="#257de0"/></g>
-<g><title>0.75 / 4.48 mm</title><path d="M756.6 1229.0H810.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><path d="M810 1225.0l6 4l-6 4z" fill="#f47230"/></g>
-<circle cx="822.0" cy="1218.0" r="3" fill="#257de0"/>
-<text x="829.0" y="1222.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">25/30장 못 읽음</text>
-<circle cx="822.0" cy="1232.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1236.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 32/45</text>
-<text x="500.0" y="1259.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">웹캠 43°, 750mm</text>
-<g><title>0.22 / 0.57 mm</title><path d="M699.9 1251.0H737.1" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="737.1" cy="1251.0" r="4" fill="#257de0"/></g>
-<g><title>0.39 / 1.04 mm</title><path d="M717.9 1259.0H787.2" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="787.2" cy="1259.0" r="4" fill="#f47230"/></g>
-<circle cx="822.0" cy="1248.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1252.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">2/30장 못 읽음</text>
-<circle cx="822.0" cy="1262.0" r="3" fill="#f47230"/>
-<text x="829.0" y="1266.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">1/30장 읽고도 멈춤</text>
-<text x="500.0" y="1286.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">화살표는 1.25mm보다 더 틀렸다는 뜻입니다. 선이 하나뿐이면 다른 쪽</text>
-<text x="500.0" y="1302.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">인쇄물은 사진에서 잘리거나 가장자리에 15픽셀보다 가깝습니다.</text>
+<text x="500.0" y="932.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">가장 크게 틀린 위치. 왼쪽 끝이 중앙값, 점이 최댓값(mm).</text>
+<text x="500.0" y="951.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">지금 11장은 나무색 책상, A4 한 장은 흰 책상입니다</text>
+<circle cx="681.0" cy="979" r="5" fill="#257de0"/>
+<text x="691.0" y="983.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">지금 11장</text>
+<circle cx="793.0" cy="979" r="5" fill="#f47230"/>
+<text x="803.0" y="983.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">A4 한 장</text>
+<rect x="676.0" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="676.0" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<rect x="702.8" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="702.8" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.25</text>
+<rect x="729.6" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="729.6" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.5</text>
+<rect x="756.4" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="756.4" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.75</text>
+<rect x="783.2" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="783.2" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1</text>
+<rect x="810.0" y="1015.0" width="1.0" height="274" rx="0" fill="#e7e7e7"/>
+<text x="810.0" y="1009.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1.25</text>
+<text x="500.0" y="1038.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금(50°, 640×480)</text>
+<g><title>0.21 / 0.67 mm</title><path d="M698.6 1030.0H747.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="747.5" cy="1030.0" r="4" fill="#257de0"/></g>
+<g><title>0.43 / 0.79 mm</title><path d="M722.6 1038.0H760.7" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="760.7" cy="1038.0" r="4" fill="#f47230"/></g>
+<circle cx="822.0" cy="1034.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1038.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 43/45</text>
+<text x="500.0" y="1068.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 지금 자리</text>
+<g><title>0.11 / 0.51 mm</title><path d="M687.5 1060.0H730.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="730.4" cy="1060.0" r="4" fill="#257de0"/></g>
+<g><title>0.29 / 0.61 mm</title><path d="M707.5 1068.0H741.4" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="741.4" cy="1068.0" r="4" fill="#f47230"/></g>
+<circle cx="822.0" cy="1064.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1068.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 44/45</text>
+<text x="500.0" y="1098.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 가까이(550mm)</text>
+<g><title>0.28 / 0.93 mm</title><path d="M705.8 1098.0H775.2" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="775.2" cy="1098.0" r="4" fill="#f47230"/></g>
+<text x="500.0" y="1128.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">S8+, 90° 돌림(500mm)</text>
+<g><title>0.07 / 0.31 mm</title><path d="M683.0 1120.0H709.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="709.4" cy="1120.0" r="4" fill="#257de0"/></g>
+<text x="500.0" y="1158.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">정수리 위</text>
+<g><title>0.23 / 0.57 mm</title><path d="M700.7 1150.0H737.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="737.4" cy="1150.0" r="4" fill="#257de0"/></g>
+<circle cx="822.0" cy="1154.0" r="3" fill="#257de0"/>
+<text x="829.0" y="1158.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 39/45</text>
+<text x="500.0" y="1188.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">지금 자리에서 90° 돌림</text>
+<g><title>0.19 / 0.56 mm</title><path d="M696.4 1180.0H735.6" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="735.6" cy="1180.0" r="4" fill="#257de0"/></g>
+<text x="500.0" y="1218.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 60°</text>
+<g><title>0.37 / 0.81 mm</title><path d="M715.7 1210.0H762.8" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="762.8" cy="1210.0" r="4" fill="#257de0"/></g>
+<g><title>0.52 / 0.84 mm</title><path d="M731.3 1218.0H765.9" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="765.9" cy="1218.0" r="4" fill="#f47230"/></g>
+<circle cx="822.0" cy="1207.0" r="3" fill="#257de0"/>
+<text x="829.0" y="1211.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 44/45</text>
+<circle cx="822.0" cy="1221.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1225.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 35/45</text>
+<text x="500.0" y="1248.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">넓은 렌즈 70°</text>
+<g><title>0.42 / 0.74 mm</title><path d="M721.0 1240.0H755.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="755.4" cy="1240.0" r="4" fill="#257de0"/></g>
+<g><title>0.75 / 4.48 mm</title><path d="M756.6 1248.0H810.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><path d="M810 1244.0l6 4l-6 4z" fill="#f47230"/></g>
+<circle cx="822.0" cy="1237.0" r="3" fill="#257de0"/>
+<text x="829.0" y="1241.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">25/30장 못 읽음</text>
+<circle cx="822.0" cy="1251.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1255.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">빈 곳 32/45</text>
+<text x="500.0" y="1278.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">웹캠 43°, 750mm</text>
+<g><title>0.22 / 0.57 mm</title><path d="M699.9 1270.0H737.1" stroke="#257de0" stroke-width="2" stroke-linecap="round"/><circle cx="737.1" cy="1270.0" r="4" fill="#257de0"/></g>
+<g><title>0.39 / 1.04 mm</title><path d="M717.9 1278.0H787.2" stroke="#f47230" stroke-width="2" stroke-linecap="round"/><circle cx="787.2" cy="1278.0" r="4" fill="#f47230"/></g>
+<circle cx="822.0" cy="1267.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1271.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">2/30장 못 읽음</text>
+<circle cx="822.0" cy="1281.0" r="3" fill="#f47230"/>
+<text x="829.0" y="1285.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">1/30장 읽고도 멈춤</text>
+<text x="500.0" y="1305.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">화살표는 1.25mm보다 더 틀렸다는 뜻입니다. 선이 하나뿐이면 다른 쪽</text>
+<text x="500.0" y="1321.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">인쇄물은 사진에서 잘리거나 가장자리에 15픽셀보다 가깝습니다.</text>
 </svg>
