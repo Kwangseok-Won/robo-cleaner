@@ -579,7 +579,7 @@ FEWER_TARGETS = "does not take every target of the planner"
 
 
 def soften(model):
-    """The servos of docs/pilot.md with which v1.0 moved no box."""
+    """The servos of docs/pilot.md with which v0.9.1 moved no box."""
     model.actuator_gainprm[:5, 0] /= 55
     model.actuator_biasprm[:5, 1] /= 55
 

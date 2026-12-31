@@ -321,7 +321,7 @@ wheels = [
 
 [[package]]
 name = "robo-cleaner"
-version = "1.0.0"
+version = "0.9.1"
 source = { editable = "." }
 dependencies = [
     { name = "mujoco" },

@@ -126,7 +126,7 @@ test("an episode can be chosen, and a link opens it", async ({ log, page }) => {
   await expect(page).toHaveURL(new RegExp(`/log\\.html#day12/${episode_id.slice(0, 8)}$`));
   await expect(said(page)).toContainText("사건");
   await expect.poll(async () => (await words(page))[0]).toBe(`에피소드 ${episode_id.slice(0, 8)}`);
-  await page.goto("/eval.html#day13/v10_same_layout/107"); // no log of it is stored
+  await page.goto("/eval.html#day13/v091_same_layout/107"); // no log of it is stored
   await expect(page.getByRole("heading", { name: "시드 107" })).toBeVisible();
   await expect(page.getByRole("region", { name: "고른 배치" }).getByText("실행 로그")).toHaveCount(0);
 });

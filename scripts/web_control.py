@@ -395,7 +395,7 @@ class Robot:
 
     @contextmanager
     def listening(self, target):
-        """The runner of v1.0 stays as it is. Four of its parts are others meanwhile:
+        """The runner of v0.9.1 stays as it is. Four of its parts are others meanwhile:
         the pages see the scene as soon as it is there, the record listens, the person
         may have chosen the bin, and the guard does not count a pause."""
         kept = bins.start, bins.BinRecord, bins.run, bin_motion.MotionGuard

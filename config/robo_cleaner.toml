@@ -259,7 +259,7 @@ encoder_steps = 4096
 load_step = 0.001
 
 [evaluation.together]  # --error together 1: an arm that is slightly bad in every way at once
-# Names and units of scripts/bin_errors.py. Tuned on seeds 1000-1029: v1.0 keeps all 30
+# Names and units of scripts/bin_errors.py. Tuned on seeds 1000-1029: v0.9.1 keeps all 30
 # episodes with any one of these, but only 4 with all of them, 3 of which are right stops.
 # The box (mass) and the camera (noise, lens, smudge) stay as they are.
 zero = 0.2  # assumed: a calibrated arm. docs/pilot.md begins with 0.25, which lost one box
@@ -343,7 +343,7 @@ rate = 0.0003  # learning rate: goes down to 0 in a straight line
 # standard deviation of what is tried out, as a share of change_m and change_deg
 spread = [0.03, 0.03, 0.03, 0.1, 0.1]
 
-[learning.released]  # on top of v1.0 the way is longer
+[learning.released]  # on top of v0.9.1 the way is longer
 rate = 0.001
 spread = [0.065, 0.065, 0.065, 0.15, 0.15]
 

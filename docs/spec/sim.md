@@ -1,6 +1,6 @@
 # 코드 명세 — io/sim.py
 
-> 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 초안 · 근거 [Scene 구성표 D07](../scene.md#로봇과-scene을-합치기), [모듈 표](../software.md#모듈과-함수)
+> 04 Development · 작성 에이전트 · 검토 개발·QA · 상태 승인 · 위임(12월 31일) · 근거 [Scene 구성표 D07](../scene.md#로봇과-scene을-합치기), [모듈 표](../software.md#모듈과-함수)
 
 지금은 로봇과 Scene을 합치는 함수만 있습니다. 한 에피소드를 진행하는 `reset`, `advance`, `capture`는 [W01](../wbs.md#무엇이-끝나면-다음-작업을-시작하나)을 시작할 때 이 명세에 더합니다.
 
@@ -31,21 +31,21 @@
 ## 하지 않는 것
 
 - 시간을 진행하거나 사진을 찍거나 블록을 무작위로 놓지 않습니다. W01에서 더합니다.
-- 블록, 수납장, 카메라의 위치를 제어 쪽에 넘기지 않습니다. 실제 좌표(⑧)는 `logging/episode_judge.py`만 받습니다.
-- 책상 마커와 마커 카드는 붙이지 않습니다. 지금은 [카메라 실험](../../scripts/find_blocks.py)이 `load_spec()`의 결과에 더합니다.
+- 블록, 수납장, 카메라의 위치를 제어 쪽에 넘기지 않습니다. 다만 돌려준 모델에는 모든 위치가 들어 있으므로 부르는 쪽이 지킵니다. 실제 좌표(⑧)는 판정만 받습니다. 지금은 [`bin_motion.py`](../../scripts/bin_motion.py)와 [`bin_record.py`](../../scripts/bin_record.py)이고, `logging/episode_judge.py`를 만들면 그리로 옮깁니다.
+- 책상 마커와 마커 카드는 붙이지 않습니다. [카메라 실험](../../scripts/find_blocks.py)과 [수납장 실험](../../scripts/multi_bin.py)처럼 필요한 쪽이 `load_spec()`의 결과에 더합니다.
 - `tests/`를 고치지 않습니다.
 
 ## 점검 결과
 
-찾은 곳은 에이전트가 적었습니다. 결과는 개발·QA가 대조해 적고, 그 뒤에 상태를 승인으로 바꿉니다.
+찾은 곳은 에이전트가 적었습니다. 저장소 주인이 12월 31일에 [승인을 맡겨](README.md#승인을-맡긴-명세), 에이전트가 규칙마다 코드와 대조하고 결과를 적었습니다. 사람이 다시 대조한 것은 아닙니다. 규칙은 `scenes/`의 다섯 파일을 모두 읽어 대조했습니다. U-11은 그 가운데 `desk_v0.xml`만 봅니다.
 
 | 규칙 | 코드에서 찾은 곳 | 결과 |
 | --- | --- | --- |
-| R1 | `spec.body("arm_mount")`, `attach_body(arm.body("base"), "", "")` | |
-| R2 | Scene 파일에서 `arm_mount`가 첫 번째 `body` | |
-| R3 | `attach_body`의 접두사와 접미사가 빈 문자열, `warnings.filterwarnings(...)`. 계산 옵션은 Scene 파일의 `option` | |
-| R4 | `load_config()["posture_rad"]`, `spec.add_key(name=name, qpos=joints, ctrl=joints)` | |
-| R5 | `if mount is None: raise ValueError(...)` | |
-| R6 | `src/robo_cleaner/io/sim.py` 한 곳 | |
+| R1 | `spec.body("arm_mount")`, `attach_body(arm.body("base"), "", "")` | 같음 |
+| R2 | Scene 파일에서 `arm_mount`가 첫 번째 `body` | 같음 |
+| R3 | `attach_body`의 접두사와 접미사가 빈 문자열, `warnings.filterwarnings(...)`. 계산 옵션은 Scene 파일의 `option` | 같음 |
+| R4 | `load_config()["posture_rad"]`, `spec.add_key(name=name, qpos=joints, ctrl=joints)` | 같음 |
+| R5 | `if mount is None: raise ValueError(...)` | 같음 |
+| R6 | `src/robo_cleaner/io/sim.py` 한 곳 | 같음 |
 
 로봇을 Scene 파일에서 떼기 전과 후의 출력을 대조한 결과는 [개발 기록](../dev_log.md#교안의-구조와-규칙을-마저-맞추기)에 있습니다.

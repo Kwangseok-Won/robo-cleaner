@@ -16,7 +16,7 @@ CHECKS = ("chosen", "settled", "R-02", "R-03", "R-05", "R-06")
 DEMO = ROOT / "docs/demo/robust"
 GUIDE = ROOT / "docs/robust_control.md"
 FOLDERS = {
-    "v1.0": "",
+    "released": "",
     "learned_released": "learned released",
     "steady": "steady",
     "learned": "learned",
@@ -132,7 +132,7 @@ def test_only_layouts_with_an_empty_bin_count_and_pairs_are_of_one_layout(
     assert study.pair("push", "steady", "learned") == (2, 0, 0.5)
     assert study.pair("push", "learned", "steady") == (0, 2, 0.5)
     assert study.pair("push", "steady", "learned_released") == (5, 5, 1)
-    assert study.pair("push", "v1.0", "learned_released") == (5, 0, 0.0625)
+    assert study.pair("push", "released", "learned_released") == (5, 0, 0.0625)
     lines = "\n".join(tool.report(study))
     assert "10 episodes count, 1 more have no empty bin" in lines
     assert "steady -> learned: +2 -0, p = 0.5" in lines
@@ -351,7 +351,7 @@ def test_the_document_has_the_numbers_of_the_tables(tool, study):
     how many of the lost episodes ended right after the push."""
     guide = GUIDE.read_text(encoding="utf-8")
     lines = guide.splitlines()
-    first = [line.startswith("| 조건 | v1.0") for line in lines].index(True)
+    first = [line.startswith("| 조건 | v0.9.1") for line in lines].index(True)
     shown = [
         [cell.strip(" *") for cell in line.strip("|").split("|")]
         for line in lines[first + 2 : first + 2 + len(study.conditions)]
@@ -380,7 +380,7 @@ def test_the_answer_at_the_top_has_the_numbers_of_the_tables(study):
         f"신경망을 더하면 {kept['learned']}회",
         f"{gained}회를 더 해내는 대신 {lost}회를 새로 놓쳤습니다",
         f"p = {p:.2g}",
-        f"v1.0은 같은 {len(study.counted)}회에서 {kept['v1.0']}회만",
+        f"v0.9.1은 같은 {len(study.counted)}회에서 {kept['released']}회만",
     ):
         assert words in answer, words
 

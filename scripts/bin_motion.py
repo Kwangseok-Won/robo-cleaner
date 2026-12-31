@@ -260,7 +260,7 @@ def trial(
         options = {"before_step": partial(permit_step, active)}
         if steer is not None:
             options |= {"start": planned, "correct": partial(steer, stage, m, d)}
-        planned = planned + (q - planned)  # to the last bit where v1.0 ends a stage
+        planned = planned + (q - planned)  # to the last bit where v0.9.1 ends a stage
         for _ in drive_stage(m, d, duration, q, steps, **options):
             mj.mj_forward(m, d)
             if observe is not None:

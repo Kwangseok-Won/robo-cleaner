@@ -1,6 +1,6 @@
 # 코드 명세와 모듈을 만드는 순서
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.16 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.17 · 관련 R-02–R-06
 
 [구조 대응표](../structure.md) · [모듈 표](../software.md#모듈과-함수) · [테스트 목록 D04](../tests.md) · [명세 양식](_template.md) · [점검표 양식](_check_template.md) · [개발 기록](../dev_log.md)
 
@@ -83,8 +83,8 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 
 | 모듈 | 명세 | 상태 | 테스트 | 요청에 붙일 근거 | [작업](../wbs.md#무엇이-끝나면-다음-작업을-시작하나) |
 | --- | --- | --- | --- | --- | --- |
-| `config.py` | [config.md](config.md) | 초안 | U-12 | 10일차 교안 8쪽 | W01 |
-| `io/sim.py`의 로봇과 Scene 합치기 | [sim.md](sim.md) | 초안 | U-11 | [D07](../scene.md) | W01 |
+| `config.py` | [config.md](config.md) | 승인 · 위임 | U-12 | 10일차 교안 8쪽 | W01 |
+| `io/sim.py`의 로봇과 Scene 합치기 | [sim.md](sim.md) | 승인 · 위임 | U-11 | [D07](../scene.md) | W01 |
 | `io/sim.py`의 `reset`, `advance`, `capture` | sim.md에 더할 예정 | 없음 | U-07 | [D07](../scene.md)의 배치 조건,<br />[D06](../architecture.md)의 ①, ⑤–⑧과 "시뮬레이션과 시간" | W01 |
 | `safety/safety.py` | safety.md | 없음 | U-02, U-03 | [D03](../requirements.md)의 R-05, [D07](../scene.md#공통-탁자)의 상판,<br />[D08](../risk.md)의 S-01, S-03 | W03 |
 | `perception/perception.py` | perception.md | 없음 | U-04, U-05 | [센서 설계](../sensors.md), [카메라 실험](../vision.md),<br />D08의 S-04, D06의 ①, ②, ⑦ | W02 |
@@ -92,7 +92,7 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 | `logging/episode_judge.py` | episode_judge.md | 없음 | U-08, U-10 | D08의 S-02, S-04, D06의 ⑧, ⑨와 "판정과 기록이 듣는 법" | W04 |
 | [`logging/logger.py`](../../src/robo_cleaner/logging/logger.py) | [logger.md](logger.md) | 승인 | [U-09](../../tests/unit/test_logger.py) | D03의 R-06, D06의 ⑨ | W04 |
 | `decision/fsm.py` | fsm.md | 없음 | D04의<br />S-01–S-23 | [동작 설계](../behavior.md)의 전이표, D08의 S-04 | W05 |
-| [`run.py`](../../src/robo_cleaner/run.py) | [run.md](run.md) | 초안 | [인수 2건](../../tests/integration/qa_run.py) · [추가 19건](../../tests/integration/test_launcher.py) · [조건 1건](../../tests/integration/test_evaluation.py) · [정지 1건](../../tests/integration/test_defects.py) · I-01–I-05 | [한 에피소드 실행](../integration.md#시드로-한-에피소드-실행하기)과 [규칙별 점검](run.md#점검-결과)을 마쳤습니다. 명세의 승인 여부는 개발·QA가 정합니다. | W05 |
+| [`run.py`](../../src/robo_cleaner/run.py) | [run.md](run.md) | 승인 · 위임 | [인수 2건](../../tests/integration/qa_run.py) · [추가 19건](../../tests/integration/test_launcher.py) · [조건 1건](../../tests/integration/test_evaluation.py) · [정지 1건](../../tests/integration/test_defects.py) · I-01–I-05 | [한 에피소드 실행](../integration.md#시드로-한-에피소드-실행하기)과 [규칙별 점검](run.md#점검-결과)을 마쳤습니다. 승인은 [맡은 에이전트](#승인을-맡긴-명세)가 했습니다. | W05 |
 
 3일차의 [기존 판정 함수와 U-01](judge.md)은 색 분류 철회로 구현·승인 대상에서 제외했습니다.
 
@@ -101,6 +101,17 @@ AGENTS.md를 따라 승인된 명세대로 코드를 써 줘. tests/는 고치�
 아래 두 모듈은 코드가 있는 상태에서 명세를 작성했습니다.
 
 - `config.py`와 `io/sim.py`는 교안 8쪽과 10쪽의 구조를 갖추려고 만들면서 위의 순서를 지키지 못했습니다. 테스트 U-11과 U-12를 QA가 아니라 에이전트가 썼고, 명세를 승인받기 전에 코드를 썼습니다. U-11은 코드를 돌려 본 뒤 틀린 비교 하나를 고쳤습니다.
-- QA가 두 테스트를, 개발·QA가 명세와 코드를 검토한 뒤 상태를 승인으로 바꿉니다.
+- 12월 31일에 [맡은 에이전트](#승인을-맡긴-명세)가 규칙을 코드와 대조해 승인했습니다. 두 테스트는 QA가 아직 보지 않았습니다.
 
 승인한 명세에서 "점검 결과" 말고 다른 칸을 고치면 초안으로 되돌리고 다시 검토합니다.
+
+### 승인을 맡긴 명세
+
+저장소 주인이 12월 31일에 이 목록의 결정을 에이전트에게 맡겼습니다. 검토를 기다리느라 멈추지 않게 하려는 것입니다.
+
+- 에이전트가 명세의 규칙을 설계 문서, 테스트와 코드에 하나씩 대조한 뒤 상태를 **승인 · 위임**으로 적고 다음 단계로 갑니다. 사람이 읽고 승인한 것은 그냥 **승인**으로 적어 구별합니다.
+- 명세와 코드가 다르면 [요구사항](../requirements.md)과 [설계](../architecture.md)에 맞는 쪽을 따릅니다. 어느 쪽이 맞는지 알 수 없거나 되돌리기 어려운 일은 맡은 범위가 아니므로 사람에게 묻습니다.
+- 팀 누구든 다시 검토해 초안으로 되돌릴 수 있습니다.
+- 12월 31일에 `config.py`, `io/sim.py`와 `run.py`의 규칙 21개를 대조했습니다. 17개는 같았고, `run.py`의 네 개는 명세의 문장을 고쳤습니다. 코드는 고치지 않았습니다.
+
+**남은 모듈의 순서도 정했습니다.** [v1.0의 조건](../release.md#v10의-조건)인 `perception.py`를 먼저 씁니다. 그다음은 `safety.py`, `episode_judge.py`, `fsm.py`, `arm.py`, `sim.py`의 `reset`부터 `capture`까지입니다. 다른 모듈 없이 테스트할 수 있는 것부터입니다.

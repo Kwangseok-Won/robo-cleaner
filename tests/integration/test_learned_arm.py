@@ -222,7 +222,7 @@ def test_an_axis_that_may_not_move_does_not_spoil_the_others(learned, monkeypatc
 
 
 def classical(learned):
-    """The classical correction in the place of the network on top of v1.0.
+    """The classical correction in the place of the network on top of v0.9.1.
 
     So it moves the tip from the approach on only, and no farther than a network may.
     """
@@ -244,7 +244,7 @@ def classical(learned):
 @render
 @pytest.mark.parametrize("seed", [1003, 1005])
 def test_the_limit_alone_loses_the_softest_arm(learned, monkeypatch, seed):
-    """The network on v1.0 kept none of these arms. That does not tell what it learned.
+    """The network on v0.9.1 kept none of these arms. That does not tell what it knows.
 
     The classical correction saves them all. If it may go no farther than the network,
     it loses them as well. With 16 mm instead of 8 it saves them again.
@@ -397,7 +397,7 @@ def test_the_stored_weights_are_refused_with_other_settings(
 ):
     """They were learned with one scale of the inputs and on top of one rival.
 
-    v1.0 has no part of the rival, so the weights on top of v1.0 stay good then.
+    v0.9.1 has no part of the rival, so the weights on top of v0.9.1 stay good then.
     """
     for below in learned.BELOW:
         assert len(learned.read(learned.WEIGHTS / f"{below}.npz").layers) == 6

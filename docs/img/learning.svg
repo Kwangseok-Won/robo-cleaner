@@ -32,7 +32,7 @@
 <path d="M68.0 236.0L104.0 293.0L142.2 244.3L180.8 272.8L219.0 256.2L258.6 210.2L298.5 197.4L338.2 201.0L377.8 207.5L417.8 197.4L457.9 202.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
 <circle cx="298.5" cy="197.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <text x="298.5" y="185.4" font-size="13" fill="#191919" text-anchor="middle" font-weight="600">+42</text>
-<text x="542.0" y="82.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">v1.0 위에</text>
+<text x="542.0" y="82.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">v0.9.1 위에</text>
 <path d="M542.0 328.0L936.0 328.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="534.0" y="332.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">−100</text>
 <path d="M542.0 282.0L936.0 282.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
@@ -52,7 +52,7 @@
 <text x="865.5" y="346.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">5</text>
 <text x="930.2" y="346.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">6</text>
 <path d="M542.0 236.0L936.0 236.0" fill="none" stroke="#666666" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
-<text x="936.0" y="253.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">v1.0만 쓸 때</text>
+<text x="936.0" y="253.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">v0.9.1만 쓸 때</text>
 <g><title>released_1: +126</title>
 <path d="M542.0 236.0L561.9 282.0L589.2 174.4L620.8 169.8L653.9 142.2L687.4 136.6L721.0 130.2L755.3 135.7L790.2 125.6L825.1 114.6L860.1 120.1" fill="none" stroke="#ababab" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
 <g><title>released_2: +117</title>
