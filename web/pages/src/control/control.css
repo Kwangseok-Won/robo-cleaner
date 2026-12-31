@@ -1,0 +1,33 @@
+.control { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 20px; align-items: start; margin-bottom: 40px }
+.seen { position: sticky; top: 12px }
+.robot canvas { display: block; width: 100%; aspect-ratio: 1; max-height: calc(100svh - 80px); border-radius: 12px; background: #e3ecf2; cursor: grab }
+.robot canvas[hidden] { display: none }
+.robot label { display: block; margin-top: 8px; font-weight: 600 }
+.none { padding: 10px 14px; color: var(--muted); background: #e9f0f5; border-radius: 12px; margin: 0 0 12px }
+.refused { color: #8c2f14; background: #fdf3ee }
+.stop { position: sticky; top: 12px; z-index: 2; display: block; width: 100%; min-height: 76px; font-size: 1.5rem; color: white; background: #b3261e; border-color: #8c1d18; border-radius: 14px; touch-action: manipulation }
+.stop:hover { background: #a1221b } .stop:active { background: #8c1d18 }
+.stop small { font-size: .8rem; font-weight: 600; margin-left: 6px }
+.now { margin: 12px 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums }
+.end { margin: 0 0 12px; padding: 10px 14px; background: #e9f0f5; border-radius: 12px } .end[data-good] { background: #e2f3e8 }
+.control h2 { flex-basis: 100%; margin: 0; font-size: 1.05rem }
+.control form, .hand, .control section { border-top: 1px solid var(--edge); padding: 14px 0 }
+.control form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.control form label { font-weight: 600; white-space: nowrap }
+.control input { font: inherit; width: 7em; min-height: 40px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 9px }
+.hand p { color: var(--muted); margin: 2px 0 8px }
+.hand table { border-collapse: collapse; width: 100%; table-layout: fixed }
+.hand th { width: 32%; text-align: left; font-weight: 600; line-height: 1.25; padding: 4px 8px 4px 0 } .hand td { padding: 4px }
+.hand code { font: 400 .78rem ui-monospace, Consolas, monospace; color: var(--muted) }
+/* An error of the server for development would lie over the stop button. The terminal and the console tell it as well. */
+vite-error-overlay { display: none }
+/* A long press must neither select the words nor open a menu. */
+.hand button { width: 100%; min-height: 44px; padding: 0 6px; touch-action: none; user-select: none; -webkit-touch-callout: none }
+.hand button:active:enabled { background: #dbe8f7 }
+.hand .angle { width: 4.8em; text-align: right; font-variant-numeric: tabular-nums }
+.said { list-style: none; padding: 0; margin: 6px 0 0; font-variant-numeric: tabular-nums }
+.said time { color: var(--muted) } .said [data-refused] { color: #a33a1c }
+@media (max-width: 800px) {
+  .control { grid-template-columns: minmax(0, 1fr) }
+  .seen { position: static } .robot canvas { aspect-ratio: 4 / 3 }
+}

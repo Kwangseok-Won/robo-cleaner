@@ -65,6 +65,7 @@ export function viewOf(canvas) {
       [mj, model] = [library, next];
       data = new mj.MjData(model);
       parts = objects(mj, model);
+      parts.visible = false; // without a pose all of them would lie in one heap
       scene.add(parts);
       const { mjOBJ_GEOM, mjOBJ_SITE } = mj.mjtObj;
       box = 3 * mj.mj_name2id(model, mjOBJ_GEOM.value, "box");
@@ -83,6 +84,7 @@ export function viewOf(canvas) {
       data.qpos.set(qpos);
       mj.mj_kinematics(model, data);
       place(parts, data);
+      parts.visible = true;
       draw();
     },
     end() {

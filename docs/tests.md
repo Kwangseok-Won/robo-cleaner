@@ -1,6 +1,6 @@
 # D04 테스트 목록과 요구사항 추적표
 
-D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.55 · 관련 R-02–R-06 / T-03–T-07
+D04 갱신 · 16일차 · QA·운영 작성 · 개인 검토 · 상태 작성 · v0.56 · 관련 R-02–R-06 / T-03–T-07
 
 [요구사항 명세](requirements.md) · [기능 분해](functions.md) · [시스템 구조](architecture.md) · [소프트웨어 구조](software.md) · [개발 계획](wbs.md)
 
@@ -241,6 +241,9 @@ uv run --locked --with mutmut==3.10.0 mutmut show <이름>
 | [설정 비교](../web/pages/src/compare/) | 162 | 57곳 가운데 41 | 162 | 없음 |
 | [실행 로그](../web/pages/src/log/) | 389 | 71곳 가운데 51 | 389 | 없음 |
 | [로봇이 적고 실행 로그가 읽는 곳](../tests/integration/test_live_log.py) | 51 | 24곳 가운데 17 | 51 | 없음 |
+| [웹 제어의 로봇 쪽](../scripts/web_control.py) | 93 | 94곳 가운데 85 | 93 | 없음 |
+| [웹 제어의 로봇 쪽](../scripts/known_desk.py), PR 리뷰 뒤 | 48 | 42 | 46 | 구조를 바꾸며 없앤 2곳 |
+| [웹 제어의 화면](../web/pages/src/control/) | 98 | 98곳 가운데 84 | 98 | 없음 |
 | [에피소드를 파일로](../scripts/draw_episode.py) | 84 | 30곳 가운데 27 | 84 | 없음 |
 | [사진과 3D 자세](../web/pages/src/log/run.jsx) | 164 | 54곳 가운데 49 | 163 | 바꿔도 결과가 같은 1곳 |
 | [모양으로 찾기](../scripts/bin_shapes.py) | 23 | 19 | 21 | 바꿔도 결과가 같은 2곳 |

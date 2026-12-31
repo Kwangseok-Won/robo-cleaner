@@ -10,7 +10,10 @@ const STAGES = {
 const EVENTS = {
   __proto__: null, selected: "고름", checked: "확인", rejected: "쓰지 않음", started: "시작", stopped: "멈춤", transition: "넘어감",
   requested: "판정 요청", unconfirmed: "답 없음", judged: "판정", error: "오류",
+  paused: "잠깐 멈춤", resumed: "이어서 움직임", interrupted: "중단",
 };
+// The reasons that scripts/web_control.py gives when a person had a hand in it. That is no failure of the robot.
+const BY_HAND = { __proto__: null, operator_stop: "사람이 멈춤", operator_lost: "연결이 끊겨 멈춤", operator_pause: "사람이 끼어듦" };
 const OUTCOMES = { __proto__: null, success: "성공", failure: "실패", indeterminate: "판정 불가" };
 const SAFETY = { __proto__: null, clear: "안전 위반 없음", violation: "안전 위반", unknown: "안전 확인 못 함" };
 export const nameOf = (stage) => STAGES[stage] ?? stage;
@@ -23,7 +26,7 @@ const isList = (fits) => (value) => Array.isArray(value) && value.every(fits);
 const NEEDED = { episode_id: isId, seq: isCount, sim_time_s: (value) => isNumber(value) && value >= 0, stage: isName, event: isName, reason: isWord };
 const OPTIONAL = {
   outcome: isWord, safety: isWord, next_stage: isWord, fault_stage: isWord,
-  bin_id: isNumber, attempt: isNumber, requests: isNumber, empty: isList(isNumber), fallen: isList(isWord),
+  bin_id: isNumber, asked_bin: isNumber, attempt: isNumber, requests: isNumber, empty: isList(isNumber), fallen: isList(isWord),
 };
 const isEvent = (event) => Object.entries(NEEDED).every(([field, fits]) => fits(event?.[field]))
   && Object.entries(OPTIONAL).every(([field, fits]) => (event[field] ?? null) === null || fits(event[field]));
@@ -54,6 +57,7 @@ const lastOf = (order) => order.findLast(({ event }) => event === "judged" || ev
 // goesOn: whether more events can come.
 function ending(order, goesOn) {
   const { event, reason, next_stage, outcome } = lastOf(order), stop = stopOf(order);
+  if (["judged", "stopped"].includes(event) && BY_HAND[reason]) return { state: "halt", word: BY_HAND[reason], reason };
   if (event === "judged") return { state: OUTCOMES[outcome] ? outcome : "indeterminate", word: OUTCOMES[outcome] ?? (outcome || OUTCOMES.indeterminate), reason };
   if (event === "error") return { state: "error", word: EVENTS.error, reason };
   if (stop) {
@@ -125,7 +129,7 @@ export function troubleOf(one) {
   // for the same one, but that was not the end. A log may also give no reason, and then a stop in another
   // stage than the judge names is not the reason either.
   const named = lastOf(order).fault_stage, says = (one) => (reason ? one.reason === reason : !named || one.stage === named);
-  const event = order.findLast((one) => says(one) && (one.event === "stopped" || one.next_stage === "STOP"))
+  const event = order.findLast((one) => says(one) && (["stopped", "paused"].includes(one.event) || one.next_stage === "STOP"))
     ?? order.find((one) => !reason && isUnsafe(one)) ?? (state === "cut" ? order.at(-1) : order.findLast((one) => one.reason === reason));
   const before = order.slice(0, order.indexOf(event)), time = event.sim_time_s;
   const stage = named || event.stage, stop = stopOf(order), first = stop === event ? undefined : stop; // where the robot stopped, if that is another event
@@ -160,11 +164,12 @@ const cells = (text) => [...text].reduce((sum, one) => sum + (/[가-힣]/.test(o
 const pad = (text, width) => text + " ".repeat(Math.max(1, width - cells(text)));
 
 const COLOURS = { __proto__: null, stopped: RED, error: RED, rejected: YELLOW, unconfirmed: YELLOW, success: GREEN, failure: RED, indeterminate: YELLOW };
-function detail({ event, reason, bin_id, empty, next_stage, attempt, requests, outcome, safety, fault_stage, fallen }) {
+function detail({ event, reason, bin_id, asked_bin, empty, next_stage, attempt, requests, outcome, safety, fault_stage, fallen }) {
   const chosen = ["selected", "checked", "transition"].includes(event);
   return [
     next_stage && `→ ${nameOf(next_stage)}`,
     chosen && bin_id && `${bin_id}번`,
+    ["selected", "stopped"].includes(event) && asked_bin && `사람이 ${asked_bin}번을 고름`,
     chosen && empty && (empty.length ? `빈 곳 ${empty.join(", ")}번` : "빈 곳 없음"),
     event === "started" && attempt > 1 && `${attempt}번째 시도`,
     event === "requested" && requests > 0 && `${requests}번째`,

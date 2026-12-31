@@ -1,22 +1,26 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
 import { createReadStream, fstatSync, openSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { request as ask } from "node:http";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream";
+import { json } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
 
 const ROOT = new URL("../../", import.meta.url);
 export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교", "log.html": "실행 로그" };
+// Only the server for development has this one. It moves a robot that listens to this computer alone.
+const HERE = { "control.html": "웹 제어" };
 
 // The same icon, name and links above every page. A page says <!-- header --> where they go.
 export const header = {
   name: "header",
   transformIndexHtml: {
     order: "pre",
-    handler(html, { path }) {
-      const links = Object.entries(PAGES).map(([file, name]) => {
+    handler(html, { path, server }) {
+      const links = Object.entries({ ...PAGES, ...(server && HERE) }).map(([file, name]) => {
         const here = path.endsWith(file) ? ' aria-current="page"' : "";
         return `<a href="./${file}"${here}>${name}</a>`;
       });
@@ -42,6 +46,18 @@ export const header = {
     }, true);
   </script>`);
     },
+  },
+};
+
+// A page of another site cannot read what is here, but it could hold a connection or show a page in a frame that nobody
+// sees. The browser says where a request comes from. From elsewhere only a link leads here, to a window of its own.
+export const guard = {
+  name: "guard",
+  configureServer({ middlewares }) {
+    middlewares.use(({ headers }, response, next) => {
+      const foreign = ["cross-site", "same-site"].includes(headers["sec-fetch-site"]);
+      if (foreign && headers["sec-fetch-dest"] !== "document") response.writeHead(403).end(); else next();
+    });
   },
 };
 
@@ -138,7 +154,7 @@ const OURS = /^(?:(?:https?|ssh|git):\/\/(?:[^/@]*@)?(?:www\.|ssh\.)?github\.com
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";
 const WRITERS = {
-  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc"].map((name) => [`scripts/${name}.py`, ""])),
+  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc", "web_control"].map((name) => [`scripts/${name}.py`, ""])),
   "scripts/stack_boxes.py": "check_rest", // the only function that they take from it
   "docker/judge_episode.py": "",
 };
@@ -320,6 +336,59 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL
       send();
       const timer = setInterval(send, 200);
       request.on("close", () => clearInterval(timer));
+    });
+  },
+});
+
+// While developing, the control page asks scripts/web_control.py through this server. Nothing is decided here: that
+// program looks at the page from which every command comes, and at what it asks for.
+// A browser opens six connections to a server at most, and the news of the robot would keep one for every page. So a
+// stop could wait for ever. All that a page says and hears goes through the socket that Vite keeps open to it anyway,
+// which does not count. Only the scenes come as files.
+const PATIENCE = 5000; // ms. The page has given up by then, see ANSWER in robot.js
+export const robot = (port = 8768) => ({
+  name: "robot",
+  configureServer({ middlewares, ws }) {
+    const program = { host: "127.0.0.1", port };
+    middlewares.use("/robot/model", ({ url, headers }, response) => {
+      const asked = ask({ ...program, path: `/model${url}`, headers }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        pipeline(answer, response, () => {}); // a program that breaks off ends the answer for the page as well
+      });
+      asked.on("error", () => { if (response.headersSent) response.destroy(); else response.writeHead(502).end(); }).end();
+      response.on("close", () => asked.destroy());
+    });
+    // What the browser says of the page that opens a socket. No page can change that.
+    const from = new WeakMap(), news = new WeakMap();
+    ws.on("connection", (socket, { headers }) => {
+      const own = ["host", "origin", "sec-fetch-site"].filter((name) => headers[name]).map((name) => [name, headers[name]]);
+      from.set(socket, Object.fromEntries(own));
+      socket.on("close", () => leave(socket)); // so the program notices at once when a page has gone
+    });
+    const leave = (socket) => { const last = news.get(socket); news.delete(socket); last?.destroy(); };
+    ws.on("robot:leave", (_, { socket }) => leave(socket));
+    ws.on("robot:join", (_, client) => {
+      const { socket } = client;
+      leave(socket);
+      const asked = ask({ ...program, path: "/state", headers: from.get(socket) }, (answer) => {
+        let rest = ""; // an empty line ends every view. A program that breaks off may leave half of one
+        answer.setEncoding("utf8").on("data", (part) => {
+          const all = (rest + part).split("\n\n");
+          rest = all.pop();
+          for (const one of all) client.send("robot:view", one.slice("data: ".length));
+        }).on("error", () => {}).on("close", end);
+      });
+      const end = () => { if (news.get(socket) === asked) { news.delete(socket); client.send("robot:gone"); } }; // it does not run, or it has just ended
+      news.set(socket, asked);
+      asked.on("error", end).end();
+    });
+    ws.on("robot:ask", ({ id, command }, client) => {
+      const told = (status, what) => client.send("robot:told", { id, status, what }), text = JSON.stringify(command);
+      const headers = { ...from.get(client.socket), "content-type": "application/json", "content-length": Buffer.byteLength(text) };
+      const asked = ask({ ...program, path: "/command", method: "POST", headers }, (answer) => json(answer).then((what) => told(answer.statusCode, what), () => told()));
+      asked.setTimeout(PATIENCE, () => asked.destroy());
+      asked.on("error", ({ code }) => told(code === "ECONNREFUSED" ? 502 : undefined)); // otherwise nobody knows whether it was heard
+      asked.end(text);
     });
   },
 });

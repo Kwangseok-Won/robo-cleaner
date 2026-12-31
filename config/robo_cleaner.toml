@@ -497,3 +497,24 @@ wide70 = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 70, size_p
 webcam = { ahead_m = 0.120, above_m = 0.750, turn_deg = 0, fovy_deg = 43, size_px = [640, 480] }  # Logitech C920
 near = { ahead_m = 0.200, above_m = 0.550, turn_deg = 0, fovy_deg = 53, size_px = [960, 720] }  # S8+ that need not see marks 1 to 4
 s8_here = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 53, size_px = [960, 720] }  # S8+ where docs/setup.md puts it, all its pixels used
+
+[web_control]  # scripts/web_control.py. docs/roadmap.md, stage 2-2, tentative
+port = 8768  # as in web/pages/plugins.js
+pages_port = 8766  # of web/pages/vite.config.js
+views_per_s = 25  # how often a page sees the arm
+press_s = 0.3  # a joint turns this long after the page has said that its button is held
+silent_s = 3.0  # the robot stops when the page that moves it is silent for longer
+turn_rad_s = 0.35  # about 20 degrees per second
+gripper_rad_s = 0.7
+ahead_periods = 3  # a joint stops when it would be too far by then
+clear_m = 0.005  # scripts/known_desk.py keeps the arm so far from all that the camera has shown
+nearer_m = 0.0002  # what is nearer already may only go away, but for so much nobody asks
+slip_m = 0.010  # so much deeper a box may hang in the jaws than when they took it
+grip_nm = 0.2  # load of jaws that take a box. One that they only push loads them with 0.08 at most
+drop_max_m = 0.030  # a box that falls deeper from the jaws may lie anywhere. Nobody can put it down lower than 0.025
+lag_max_rad = 0.01  # a joint that is farther behind meets something. A free one stays within 0.007
+full_force_rad = 0.003  # so far from its target a servo turns with all its force, docs/control.md
+late_max_s = 0.02  # what the robot makes up after something has held it up
+rest_rad_s = 0.02  # slower than this is at rest
+rest_s = 0.05  # when it stays so for as long
+rest_max_s = 1.0  # and nobody waits longer for it

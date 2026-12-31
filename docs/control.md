@@ -1,6 +1,6 @@
 # 제어 방식 · 사진에서 모터까지
 
-16일차 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02–R-05
+16일차 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 R-02–R-05
 
 [동작 설계](behavior.md) · [구동과 전원](drive.md) · [시스템 구조](architecture.md) · [파일럿 제안](pilot.md) · [외란에 강한 제어](robust_control.md) · [재는 코드](../scripts/check_control.py) · [테스트](../tests/integration/test_control.py)
 
@@ -40,7 +40,7 @@ flowchart TD
 | 모터 움직이기 | PD 위치 서보입니다. [아래의 식](#관절을-움직이는-식)을 씁니다 | 0.005초마다 | [`so101.xml`](../models/robotstudio_so101/so101.xml#L31-L39)의 `kp`와 `kv`, [`top_box.xml`](../scenes/top_box.xml)의 `timestep` |
 | 지켜보기 | 손끝이 작업 영역 안인지, 120초가 됐는지, 앞 스텝에서 실제 시간으로 2초 넘게 지났는지 봅니다. 같은 프로그램 안에서 보므로, 프로그램이 통째로 멎으면 감시도 멎습니다 | 0.005초마다 | [`trial`](../scripts/bin_motion.py), [`MotionGuard`](../scripts/bin_guard.py) |
 
-굴리기와 탑을 비롯한 다른 실험도 같은 `drive_stage`와 서보를 씁니다. 시작할 때 팔을 모델의 정해 둔 자세(키프레임)에 놓는 것을 빼면, 목표 각도를 쓰는 코드는 세 곳입니다. 여기와 [Scene v0의 카메라 보정](../scripts/find_blocks.py), 그리고 신경망을 가르치려고 [여러 에피소드를 한꺼번에 계산하는 코드](../scripts/pick_batch.py)입니다. 마지막 것은 배우는 시뮬레이션의 팔만 움직이고 로봇을 실행할 때는 쓰지 않습니다. `--control`로 [다른 제어기](robust_control.md#견준-제어기)를 골라도 목표 각도는 `drive_stage`가 씁니다.
+굴리기와 탑을 비롯한 다른 실험도 같은 `drive_stage`와 서보를 씁니다. 시작할 때 팔을 모델의 정해 둔 자세(키프레임)에 놓는 것을 빼면, 목표 각도를 쓰는 코드는 네 곳입니다. 여기와 [Scene v0의 카메라 보정](../scripts/find_blocks.py), 사람이 [웹 제어](web_pages.md#웹-제어)에서 관절을 하나씩 돌릴 때 쓰는 [프로그램](../scripts/web_control.py), 그리고 신경망을 가르치려고 [여러 에피소드를 한꺼번에 계산하는 코드](../scripts/pick_batch.py)입니다. 마지막 것은 배우는 시뮬레이션의 팔만 움직이고 로봇을 실행할 때는 쓰지 않습니다. `--control`로 [다른 제어기](robust_control.md#견준-제어기)를 골라도 목표 각도는 `drive_stage`가 씁니다.
 
 ## 관절을 움직이는 식
 

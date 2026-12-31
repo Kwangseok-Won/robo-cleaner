@@ -6,15 +6,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
-import { follow, header, reasons, settings, source } from "../plugins.js";
+import { follow, guard, header, reasons, robot, settings, source } from "../plugins.js";
 import config from "../vite.config.js";
 
 const file = fileURLToPath(import.meta.url);
 
-export async function start(log, port = 0, cacheDir = join(dirname(log), "vite")) {
+// arm: the port of the program that moves the robot, for the page that controls it.
+export async function start(log, port = 0, cacheDir = join(dirname(log), "vite"), arm = undefined) {
   const server = await createServer({
     configFile: false, root: join(dirname(file), ".."), base: "./", logLevel: "error", cacheDir,
-    plugins: [react(), header, source, settings, reasons, follow(pathToFileURL(log), pathToFileURL(join(dirname(log), "../results/runs/")))],
+    plugins: [guard, react(), header, source, settings, reasons, follow(pathToFileURL(log), pathToFileURL(join(dirname(log), "../results/runs/"))), ...(arm ? [robot(arm)] : [])],
     server: { ...config.server, port, strictPort: Boolean(port) },
   });
   await server.listen();
