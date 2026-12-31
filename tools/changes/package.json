@@ -1,6 +1,7 @@
 {
   "name": "robo-cleaner-changes",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "engines": {
     "node": "^22.23.5 || ^24.22.3 || >=26.13.1"
   },

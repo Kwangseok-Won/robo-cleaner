@@ -334,7 +334,8 @@ test("a finger reads the explanations, turns the view and still scrolls the page
   const send = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   const swipe = async (...path) => {
     const box = await page.locator(".stage").boundingBox();
-    const [x, y] = [box.x + box.width * 0.6, box.y + box.height * 0.3];
+    // The page may have glided on. A finger can only touch what the window still shows of the scene.
+    const [x, y] = [box.x + box.width * 0.6, Math.max(box.y + box.height * 0.3, 40)];
     await send("touchStart", { x, y });
     for (const [right, down] of path) await send("touchMove", { x: x + right, y: y + down });
     await send("touchEnd");

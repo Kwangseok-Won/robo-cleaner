@@ -44,6 +44,15 @@ export const header = {
   },
 };
 
+// Whoever uses these pages over a network may have their source (section 13 of LICENSE). A changed version that others
+// can open has to lead to its own.
+const SOURCE = "https://github.com/Kwangseok-Won/robo-cleaner";
+const terms = `<a href="${SOURCE}">소스 코드</a> · <a href="${SOURCE}/blob/main/LICENSE">AGPL-3.0-or-later</a>`;
+export const source = {
+  name: "source",
+  transformIndexHtml: () => [{ tag: "footer", attrs: { class: "wrap" }, children: terms, injectTo: "body" }],
+};
+
 const NAME = "virtual:settings", FILE = "config/robo_cleaner.toml";
 
 // The tables of the evaluations that the pages show.
