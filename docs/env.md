@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.21
+03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.22
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -26,6 +26,26 @@
 | [웹 화면](web_pages.md) | Node.js 20.19 이상이나 22.12 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />React, React Three Fiber, react-three-rapier, Three.js, Floating UI, D3, CodeMirror, Monaco Editor, xterm.js, Vite와 Playwright는 [package.json](../web/pages/package.json)에 정확한 버전으로 적습니다 |
 | 코드 작성 | AI 코딩 에이전트. 작업 지침은 [AGENTS.md](../AGENTS.md)에 있습니다 |
 | 저장소 | https://github.com/Kwangseok-Won/robo-cleaner |
+
+## 실물까지 움직일 PC
+
+**시뮬레이션에는 특별한 PC가 필요 없습니다.** 그래픽 카드가 없는 Linux(코어 4개)에서 에피소드 하나가 메모리 0.8GB와 4초를 썼습니다(12월 31일). 실물을 움직일 때는 계산보다 **USB 자리와 절전 설정**을 먼저 봅니다.
+
+아래는 17인치 노트북 [MSI Cyborg 17 B2RWX](https://www.msi.com/Laptop/Cyborg-17-B2RWX/Specification)를 예로 본 것입니다. 다른 PC를 쓰면 같은 항목을 그 제품의 사양에서 찾습니다.
+
+| 볼 것 | 이 프로젝트에 필요한 것 | Cyborg 17 B2RWX | 할 일 |
+| --- | --- | --- | --- |
+| **USB** | [모터 제어 보드](bom.md)에 한 자리. 휴대폰을 선으로 이으면 한 대에 한 자리씩 더 | **세 자리.** 왼쪽에 USB-A 하나, 오른쪽에 USB-A와 USB-C 하나씩 | 카메라 한 대로 시작하면 넉넉합니다. [휴대폰 세 대](camera.md#어떤-카메라로-시작하나)까지 이으면 네 자리가 필요하므로 전원을 따로 꽂는 USB 허브를 준비합니다 |
+| **절전** | 팔이 움직이는 동안 PC가 잠들지 않기 | 처음 설정으로는 전원을 꽂아 두어도 **10분 뒤 잠듦** | 팔을 움직이기 전에 절전을 끕니다. 그래도 [명령이 끊기면 멈추는지](risk.md#어느-상태에서-누가-막을까)는 따로 확인합니다 |
+| **메모리** | Docker의 ROS 2까지 함께 돌리려면 16GB를 권함 | 8GB 한 장 또는 두 장. 꽂는 자리는 두 개, 최대 96GB | Windows의 Docker가 쓰는 WSL 2는 [메모리의 절반](https://learn.microsoft.com/windows/wsl/wsl-config#wslconfig)까지만 받습니다. 8GB PC에서는 4GB입니다 |
+| **그래픽** | 로봇을 움직이는 데는 필요 없음. 강화학습이나 검출기를 가르칠 때만 NVIDIA GPU | GeForce RTX 5050(45W) 또는 5060(55W). 둘 다 8GB | 가르칠 때는 어댑터를 꽂습니다. [MuJoCo Warp](https://mujoco.readthedocs.io/en/stable/mjwarp/index.html)는 환경 여러 개를 한꺼번에 돌릴 때 쓰고, 한 에피소드는 지금처럼 CPU로 돌리는 편이 빠릅니다 |
+| **운영 체제** | v1.0은 Linux에서만 평가함 | 없음(FreeDOS) 또는 Windows 11 Home | FreeDOS 제품에는 Windows나 Ubuntu를 따로 설치합니다 |
+
+- **이름이 같아도 부품이 다릅니다.** [한국 사양서](https://storage-asset.msi.com/specSheet/kr/nb/Cyborg%2017%20B2RWEKG-053XKR.pdf)의 제품은 Core 5 210H와 RTX 5050에 메모리가 8GB이고 운영 체제가 없습니다. [미국 사양서](https://storage-asset.msi.com/specSheet/us/nb/Cyborg%2017%20B2RWFKG-067US.pdf)의 제품은 Core 9 270H와 RTX 5060에 16GB이고 Windows 11 Home이 들어 있습니다. 제품에 적힌 전체 모델명(예: `B2RWEKG-053XKR`)으로 확인합니다.
+- **Docker 안에서 모터 제어 보드에 명령을 보내려면 USB를 넘겨야 합니다.** WSL 2는 USB 장치를 바로 보지 못합니다. [usbipd-win](https://learn.microsoft.com/windows/wsl/connect-usb)으로 넘기거나, 보드에 명령을 보내는 부분만 Windows의 Python에서 돌립니다. 둘 다 아직 해 보지 않았습니다.
+- USB의 위치와 절전은 [설명서](https://download-2.msi.com/archive/mnu_exe/nb/MS-15Q3_MS-2613_MS-17U3_v1.0_English.pdf)의 2-10–2-12쪽과 3-8쪽에 있습니다. 이 설명서는 15, 16, 17인치를 함께 다루고 제품 이름을 적지 않았습니다. 17인치의 가로와 세로, 단자가 사양서와 같아서 같은 제품으로 봤습니다.
+
+바퀴를 단 뒤 로봇에 싣는 컴퓨터는 [로드맵의 5단계](roadmap.md#5단계-바퀴와-충전)에서 봅니다.
 
 ## ROS 2
 

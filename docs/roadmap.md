@@ -151,6 +151,7 @@
 | 실물 카메라로 위치 오차 재기 | 렌즈, 노출, 색의 기준이 시뮬레이션과 다릅니다 | 팔이 필요 없으므로 차터를 고치기 전에도 할 수 있습니다.<br />[실물 카메라로 먼저 확인하기](camera.md) |
 | 관절 영점 맞추기 | 0.5° 틀리면 위치가 최대 10mm 틀립니다 | 마커 카드로 영점까지 함께 보정합니다.<br />[카메라](vision.md#두-번째-시점이-필요해지면) |
 | 전원과 비상 정지 | 전원을 끊으면 팔이 처지거나 물건을 놓칩니다 | 용량, 배선, 낙하 방지를 정합니다.<br />[구동](drive.md#실물-서보와-전원) |
+| PC의 절전과 USB 자리 | 손대지 않은 노트북은 10분 만에 잠들 수 있습니다. 그러면 명령이 끊깁니다 | 절전을 끄고, 꽂을 것이 USB 자리보다 많으면 허브를 준비합니다.<br />[개발 환경](env.md#실물까지-움직일-pc) |
 
 <a id="4단계-웹-관제-모바일-원격제어와-알림"></a>
 
@@ -327,6 +328,11 @@ rosbridge 4.3.0과 Foxglove bridge 3.7.0이 Lyrical의 apt 저장소에 있는 �
   - [도킹 서버](https://docs.nav2.org/rolling/configuration_and_development/configuration_guide/core_servers/configuring_docking_server/)는 카메라가 찾은 충전기의 포즈를 받을 수 있습니다(`use_external_detection_pose`). 위에 적은 충전기의 마커를 그대로 쓸 수 있는지 확인합니다.
   - 속도 명령의 형식은 [Kilted부터 `TwistStamped`](https://docs.nav2.org/rolling/configuration_and_development/migration_guides/jazzy/Jazzy/)가 기본입니다. [남겨 둔 `cmd_vel`](architecture.md#뒤-단계를-막지-않으려고-고른-것)과 같습니다.
   - 읽은 안내에는 로봇 팔이 나오지 않습니다. 집고 놓는 일은 지금의 코드가 맡습니다.
+- **로봇에 싣는 컴퓨터도 이 단계에서 고릅니다.** 바퀴가 달리면 책상 위의 노트북과 선으로 이어 둘 수 없습니다. 후보는 [Jetson Orin Nano Super 개발 키트](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/)입니다. 팔을 책상에 고정한 동안에는 [노트북](env.md#실물까지-움직일-pc)이 그 일을 하므로 지금 사지 않습니다. 12월 31일에 자료만 읽었습니다.
+  - NVIDIA GPU, 메모리 8GB, 카메라를 바로 꽂는 자리 두 개와 USB-A 네 개가 있고 7–25W를 씁니다. [2023년의 소개 글](https://developer.nvidia.com/blog/develop-ai-powered-robots-smart-vision-systems-and-more-with-nvidia-jetson-orin-nano-developer-kit/)에 있는 40TOPS와 7–15W는 옛 값입니다. [2024년 12월](https://developer.nvidia.com/blog/nvidia-jetson-orin-nano-developer-kit-gets-a-super-boost/)에 소프트웨어 갱신으로 67TOPS가 됐고, 값은 499달러에서 249달러로 내렸습니다. 지금 파는 값은 확인하지 못했습니다.
+  - 전원은 19V입니다. 배터리로 쓰려면 전압을 맞추는 부품이 필요합니다. 읽은 자료에는 배터리로 쓰는 방법이 없었습니다.
+  - [JetPack 7.2.2](https://developer.nvidia.com/embedded/jetpack/downloads)의 운영 체제는 Ubuntu 24.04입니다. ROS 2 Lyrical은 지금처럼 컨테이너로 돌립니다. 지금 쓰는 `ros:lyrical-ros-base` 이미지와 MuJoCo 4.1.0, NumPy 2.5.5, OpenCV 5.1.0의 설치 파일은 이 컴퓨터의 CPU(arm64)용도 나와 있습니다. 돌려 보지는 않았습니다.
+  - [4단계](#4단계-육면체가-아닌-물건)의 검출기를 옮길 만합니다. Ultralytics는 가장 작은 YOLO26n이 [사진 한 장에 3.8ms](https://docs.ultralytics.com/guides/nvidia-jetson/) 걸린다고 적었습니다(TensorRT FP16, 640픽셀, 앞뒤 처리 제외). 실제로는 우리 사진과 컨테이너에서 다시 잽니다.
 
 ### 6단계: 집 안 정리와 심부름
 
