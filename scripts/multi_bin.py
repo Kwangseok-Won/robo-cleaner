@@ -251,6 +251,12 @@ def floor_center(gray, camera, center, heading):
     return middle
 
 
+def too_near(spot, center):
+    """Whether the open jaws may touch this bin when they come down for the box."""
+    beside = np.maximum(abs(spot - center) - HALF, 0)
+    return np.linalg.norm(beside) <= np.linalg.norm(stack.SIZE[:2]) / 2
+
+
 def sense(image, tag, ids, tower):
     """Use measured marker planes, never the positions used to build the scene."""
     height = stack.HEIGHT * (1 + tower)
@@ -272,12 +278,8 @@ def sense(image, tag, ids, tower):
     for a, b in combinations(centers.values(), 2):
         if np.max(abs(a - b)) <= 2 * HALF:
             raise ValueError("Overlapping bins")
-    for center in centers.values():
-        if (
-            np.linalg.norm(np.maximum(abs(spot - center) - HALF, 0))
-            <= np.linalg.norm(stack.SIZE[:2]) / 2
-        ):
-            raise ValueError("Box too near a bin")
+    if any(too_near(spot, center) for center in centers.values()):
+        raise ValueError("Box too near a bin")
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     empty = []
     for i in ids:

@@ -266,3 +266,123 @@ aim_m = [0.120, 0.000, 0.000]
 s8 = { fovy_deg = 53, position_m = [0.120, 0.000, 0.650] }
 s7 = { fovy_deg = 53, position_m = [0.650, 0.000, 0.620] }
 grand = { fovy_deg = 50, position_m = [0.120, -0.500, 0.880] }
+
+[bin_shapes]  # scripts/bin_shapes.py: bins without any print, from one to three pictures
+step_m = 0.005  # between two points of an edge that is looked for
+blur_px = 0.9
+slope_min = 3.0  # an edge changes the brightness by at least this much per pixel, 0 to 255
+# The search: places this far apart, and headings
+search_m = 0.008
+search_turn_deg = [-4, 0, 4]
+search_askew_deg = [-44, -36, -28, -20, -12, 12, 20, 28, 36, 44]  # for a bin that must not stand so
+reach_px = 9.0  # so far beside an edge a place still counts as near
+sight_min = 0.35  # of the edges that the best seen place has in sight
+alike_min = 0.45  # a place that is less like a bin is not looked at again
+slide_px = 4.0  # so far beside its edges a bin is moved at once
+close_px = 1.6  # an edge that is this near confirms the bin
+weak_share = 0.45  # with fewer confirmed edges the other side of a wall is not tried
+share_min = 0.68  # of all edges in sight that have to be there, and of those of every side
+side_min = 0.25
+# The inside of a bin, one pixel for every millimetre
+beside_wall_m = 0.005  # not looked at, because the edge of the wall is blurred
+beside_rim_m = 0.002  # the same for the rim in front of it
+floor_part_min = 0.10  # a picture that shows less of the floor is not asked
+floor_tint_max = 40  # largest difference between red, green and blue of the floor, 0 to 255
+floor_min = 90  # brightness of the floor
+floor_change_max = 0.12  # share of its brightness that belongs to noise and shading
+floor_spot_mm2 = 12  # different spots that are larger than that together are a thing
+floor_seen_min = 0.93  # of the floor without beside_wall_m that some picture has to show
+face_min_px = 8.0  # a wall that looks lower than that tells nothing about its lower edge
+face_points_min = 8  # a wall with fewer points of its lower edge in sight is not asked
+face_share_min = 0.4  # of the lower edge that every wall that is asked has to show
+beside_min = 0.05  # so much less of its edges has to be there one wall beside it
+# The box: the hues from yellow-green to deep pink, 0 to 179 as in OpenCV. So it is no wood
+# and nothing red, orange or yellow
+box_hue = [35, 170]
+box_edge_max_px = 1.2  # so far may its outline be from a box of the told height
+box_apart_max_m = 0.003  # between the places that two pictures give
+box_margin_px = 3
+
+[compare_marks]  # scripts/compare_marks.py, docs/fewer_marks.md. The released robot reads none of it.
+# The only reference on the table, from the base. An A4 sheet that lies flush with the far
+# edge and in the middle of the width needs no ruler for its direction.
+reference_m = [0.395, 0.000]
+sheet_m = [0.210, 0.297]
+sheet_marks_m = [[-0.070, 0.112], [0.070, 0.112], [0.070, -0.112], [-0.070, -0.112]]  # marks 1 to 4, as far apart as on page 2 of static/camera_check.pdf
+large_m = 0.150  # black side of the single large mark. The small one has marker_m
+margin = 1.25  # side of the paper divided by the black side, for the marks with a paper each
+border_min_px = 15  # a reference nearer to the edge of the picture does not fit this camera
+photo_blur_px = 0.7  # without --sharp, both as in World.photo() of scripts/find_blocks.py
+photo_noise = 2.0
+paper_level = 254  # brightness of the reference's paper in the usual light, 0 to 255
+# A side of a black square is measured between these parts of its length, across the edge
+# as far as this share of a cell of the mark
+side_part = [0.15, 0.85]
+side_reach = 0.6
+side_reach_max_px = 6.0
+# A picture is not used when
+reference_error_max_px = 1.0  # a corner of the reference is that far from where the pose puts it
+camera_off_max_m = 0.030  # the camera seems that far from where it was hung
+camera_turn_max_deg = 3.0  # or turned that much. C-02 knocks it by 10 mm and 1 degree per axis
+table_off_max_m = 0.002  # an edge of the table seems that far from its place
+table_off_phone_max_m = 0.003  # the same for the second and the third camera, farther away
+# The edges of the table are measured every table_step_m, this far to both sides. A knock
+# of the camera may hide 20 mm of camera_off_max_m
+table_reach_m = 0.050
+table_clear_m = 0.020  # so far nothing may be in the way, and the picture may not end
+table_sample_m = 0.0005  # between two places across the edge
+table_step_m = 0.005
+table_slope_min = 4.0  # an edge changes the brightness by at least this much per pixel
+table_places_min = 20
+# An edge is seen in whole pixels, and one of them is up to 2.5 mm on the table
+table_other_px = 3.0  # a place farther from most of the others shows another thing
+table_line_px = 1.0  # one this near the line through the others always counts
+table_ragged_max_m = 0.002  # half of the places are nearer to it, or it is no edge
+ring_px = [2, 6]  # of 640. So far outside its outline there has to be the table, not a bin
+# In a bin the ring has a share of this black and this white, 0 to 255, from the floor
+# pattern. Seeds 1000-1005 on four tables in three lights: 0.00 on the table, at least 0.18 in
+# a bin
+ring_dark_max = 80
+ring_bright_min = 170
+ring_share_max = 0.09
+# The floor patterns without a rim mark: how well a place has to match before it is checked
+pattern_match_min = 0.6
+pattern_turn_deg = [-4, -2, 0, 2, 4]
+pattern_mm_per_px = 1.0  # of the top view in which they are looked for
+# Camera places at which the hidden cells of the floor patterns are counted
+hidden_ahead_m = [0.000, 0.0388, 0.060, 0.080, 0.100, 0.120, 0.1325, 0.160, 0.200, 0.250]
+hidden_above_m = [0.450, 0.500, 0.550, 0.650, 0.750, 0.900, 1.100]
+cell_beside_m = 0.0019  # a cell counts as hidden when its middle or a point this far beside it is
+even_light = { sky = 1.4, power = 0.2 }  # --condition even: the light comes from all sides
+litter_thick_m = 0.001  # the dark thing of --fault corner, which lies half of that above the table
+cross_m = 0.012  # from the middle to the ends of the cross that --save draws into an empty bin
+thing_bright = [0.9, 0.5]  # of what lies in a bin: a little brighter than the bin, and grey
+
+[compare_marks.phone]  # the second and the third camera. Their places are in [bin_views]
+# The front one looks at a point farther out than there. Otherwise a knock moves the sheet,
+# which lies below it, out of its picture
+front = { view = "s7", aim_m = [0.200, 0.000, 0.000] }  # Galaxy S7 edge
+side = { view = "grand", aim_m = [0.120, 0.000, 0.000] }  # Galaxy Grand Max
+
+[compare_marks.thing]  # what somebody left in a bin. aside: 1 touches the wall, 0 is in the middle
+box = { size_m = [0.060, 0.040, 0.040], turn_deg = 20, aside = 0.5, round = false }
+flat = { size_m = [0.060, 0.040, 0.010], turn_deg = 20, aside = 0.5, round = false }
+pen = { size_m = [0.100, 0.014, 0.014], turn_deg = 0, aside = 1.0, round = true }
+thin = { size_m = [0.100, 0.008, 0.008], turn_deg = 0, aside = 1.0, round = true }
+slab = { size_m = [0.100, 0.100, 0.012], turn_deg = 0, aside = 0.0, round = false }  # nearly as large as the floor
+
+[compare_marks.table]  # red, green and blue of the table top, 1 is brightest. "wood" is that of scenes/table.xml
+white = [0.92, 0.92, 0.92]  # as the real AM7T-106MP looks in static/table_am7t-106mp.jpg
+grey = [0.60, 0.60, 0.60]
+dark = [0.45, 0.30, 0.20]  # dark wood
+
+[compare_marks.camera]  # lens ahead of the base and above the table. turn: about its own axis
+now = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 50, size_px = [640, 480] }  # as in scenes/
+crown = { ahead_m = 0.0388, above_m = 0.650, turn_deg = 0, fovy_deg = 50, size_px = [640, 480] }  # over the shoulder axis
+turned = { ahead_m = 0.120, above_m = 0.650, turn_deg = -90, fovy_deg = 50, size_px = [640, 480] }
+s8 = { ahead_m = 0.1325, above_m = 0.500, turn_deg = -90, fovy_deg = 53, size_px = [960, 720] }  # Galaxy S8+, over the middle of marks 1 to 4
+wide60 = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 60, size_px = [640, 480] }
+wide70 = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 70, size_px = [640, 480] }
+webcam = { ahead_m = 0.120, above_m = 0.750, turn_deg = 0, fovy_deg = 43, size_px = [640, 480] }  # Logitech C920
+near = { ahead_m = 0.200, above_m = 0.550, turn_deg = 0, fovy_deg = 53, size_px = [960, 720] }  # S8+ that need not see marks 1 to 4
+s8_here = { ahead_m = 0.120, above_m = 0.650, turn_deg = 0, fovy_deg = 53, size_px = [960, 720] }  # S8+ where docs/setup.md puts it, all its pixels used

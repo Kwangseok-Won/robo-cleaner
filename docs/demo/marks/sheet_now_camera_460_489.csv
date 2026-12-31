@@ -1,0 +1,31 @@
+marks,camera,phones,table,level,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+sheet,now,1,wood,5,,1,camera,,0,460,227ead4,5ee4be76-754b-48f9-b89b-67befafb0a7c,7,8,8,success,,,8.3,1,0.815,29.055,0.301,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,461,227ead4,a8d9390f-1e0c-445f-8aab-d82fb4df67e3,7 8,6,6,success,,,8.3,1,0.859,31.984,0.338,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,462,227ead4,09d3ed07-0739-46aa-bd0d-401a893e73dd,7 8,6,6,success,,,8.3,1,3.334,28.798,0.32,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,463,227ead4,79c10b2d-ceef-4acf-ae81-3e9c63a5a8e8,6 7,8,8,success,,,8.3,1,0.988,29.775,0.332,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,464,227ead4,7feba38f-4d07-4358-8cdb-7c90d8aec102,,6,6,success,,,8.3,1,1.817,29.504,0.309,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,465,227ead4,6c0a932c-6ebf-4528-beac-875f198da6f0,7 8,6,6,success,,,8.3,1,2.125,29.016,0.324,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,466,227ead4,5c9156e3-53fb-434c-b36f-86f914805786,6 8,7,7,success,,,8.3,1,1.544,29.791,0.311,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,467,227ead4,2703ac35-01ac-44ab-b0cd-630604a18410,7,6,6,success,,,8.3,1,0.544,31.982,0.326,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,468,227ead4,790b87a1-2b05-4222-9464-4a513c6156b6,7 8,6,6,success,,,8.3,1,2.663,28.74,0.348,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,469,227ead4,1d487503-9d96-45b1-b430-f70cf173b14c,6,8,8,success,,,8.3,1,0.948,32.007,0.322,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,470,227ead4,b808897f-2eea-4c57-aa65-afb27270a653,7,6,6,success,,,8.3,1,0.929,31.884,0.32,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,471,227ead4,6f4a55ed-7dcd-4ad8-a3ee-bbc3a6d0c646,,6,6,success,,,8.3,1,0.622,31.888,0.313,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,472,227ead4,972d5c61-8e65-4917-83ce-925813ddb284,6 8,7,7,success,,,8.3,1,2.767,32.027,0.317,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,473,227ead4,c673b2fb-6147-4130-b446-f4e3939db022,,6,6,success,,,8.3,1,2.767,30.299,0.326,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,474,227ead4,4f31778b-2b8a-4559-8e65-b0d2e47cd53e,7,6,6,success,,,8.3,1,0.933,31.852,0.351,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,475,227ead4,529291d1-4c15-4a98-946d-651cf8d179d9,6 7,8,8,success,,,8.3,1,2.817,29.738,0.291,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,476,227ead4,54897b66-e1de-44e4-8d9f-709a2e746f4e,7 8,6,6,success,,,8.3,1,0.587,31.941,0.329,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,477,227ead4,63af2f64-3e01-479b-bd03-caba650de38e,8,6,6,success,,,8.3,1,0.403,32.047,0.322,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,478,227ead4,4af265a0-af6c-4ed0-9d7a-d2089051c0cf,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,479,227ead4,529891e3-0d1d-46ab-aca2-6985e594fd33,7,6,6,success,,,8.3,1,0.377,31.796,0.329,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,480,227ead4,2ca091d3-3481-4b14-aa2b-84270a7be5b2,6 7,8,8,success,,,8.3,1,0.837,31.705,0.338,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,481,227ead4,ed37d977-6a4d-4f72-a9a9-cb55286aaed0,6 8,7,7,success,,,8.3,1,1.721,31.946,0.334,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,482,227ead4,17569b11-5cc2-4fe3-96c5-0d3e53012a5c,6 8,7,7,success,,,8.3,1,1.601,31.874,0.329,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,483,227ead4,6d9c19c0-fa2c-43cc-8ec5-394e894035b6,6,8,8,success,,,8.3,1,0.842,31.861,0.301,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,484,227ead4,3cc33a90-94f9-430d-9aaf-1eb7f41757e9,,6,6,success,,,8.3,1,0.433,31.92,0.313,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,485,227ead4,77d8a1f5-0a47-482c-b8e5-307175a32a5e,,6,6,success,,,8.3,1,2.09,29.932,0.334,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,486,227ead4,6acb3c64-a2eb-47a2-aac1-96f505797f81,6,8,8,success,,,8.3,1,1.162,29.255,0.341,1,1,1,1,1,1,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,487,227ead4,4bde9ad8-b919-4092-b79f-39ff081e5b79,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,488,227ead4,93756471-88a4-4d7a-be3e-2f56e703e501,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,a78db2d d2a4062 da91eef
+sheet,now,1,wood,5,,1,camera,,0,489,227ead4,77605718-e6ca-4856-aad7-acdfa098dec1,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,a78db2d d2a4062 da91eef

@@ -1,0 +1,31 @@
+marks,camera,phones,table,level,fault,photo,condition,error,trusted,seed,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all,files
+now,now,1,white,4,,1,camera,,0,8030,cc8fc69,f0fde5fd-cf47-4922-b156-c71670075c5f,8,6,6,success,,,7.3,1,3.777,24.601,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8031,cc8fc69,4ed13c40-4ef6-4dce-acd4-853051aa90d9,,6,6,success,,,7.3,1,3.353,24.414,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8032,cc8fc69,d1b49cdb-3d19-45f7-915e-28be5b4c1cb9,6 8,7,7,success,,,7.3,1,2.949,24.547,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8033,cc8fc69,9d25cffd-c4f9-4075-938b-7595a245e702,,6,6,success,,,7.3,1,3.185,24.203,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8034,cc8fc69,41cbac8d-856d-4ddc-a471-8bfdb60d7410,8,6,6,success,,,7.3,1,3.239,24.96,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8035,cc8fc69,341b91b7-4356-4ee8-a592-01ae8c3a7670,7,6,6,success,,,7.3,1,2.968,24.415,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8036,cc8fc69,e6ef01e4-2089-43ff-bc4b-7c8822af55c9,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8037,cc8fc69,ab106bbb-829b-4b79-9971-be1fd77ffac8,8,6,6,success,,,7.3,1,2.759,24.288,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8038,cc8fc69,9da504f5-3211-40e8-bebb-e351843b1aa5,8,6,6,success,,,7.3,1,2.99,24.369,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8039,cc8fc69,7b4edc1e-71fb-4f3a-b060-feafc7418cb4,6,8,8,success,,,7.3,1,2.899,22.34,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8040,cc8fc69,5c691b9d-4366-453c-ad1a-49ca84383594,6 7,8,8,success,,,7.3,1,2.638,22.642,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8041,cc8fc69,6e95e4d7-e30b-417a-85e6-4356f8a16e12,8,6,6,success,,,7.3,1,2.947,24.2,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8042,cc8fc69,aacd70ae-d5b9-4962-90e4-575272b642ca,7,6,6,success,,,7.3,1,3.69,24.347,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8043,cc8fc69,505dc17d-922a-462b-b13f-8e759f55f222,7,6,6,success,,,7.3,1,3.522,24.471,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8044,cc8fc69,61c87664-0718-40b7-8fe3-55fc8537256f,6,8,8,success,,,7.3,1,3.438,21.62,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8045,cc8fc69,29459123-a8e4-476b-a9e9-658efc30ac32,7 8,6,6,success,,,7.3,1,3.145,24.495,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8046,cc8fc69,8e9ef5dc-2cb0-4195-b77e-49fd180e0075,8,6,6,success,,,7.3,1,3.04,24.399,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8047,cc8fc69,d25ace1c-16a5-4e97-a137-9f8e39cac586,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8048,cc8fc69,ce3c9991-3af9-4824-9360-9a93ff70716f,,6,6,success,,,7.3,1,2.995,24.385,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8049,cc8fc69,511306cf-8a89-4e15-8600-802c829bc264,7,6 8,8,success,,,7.3,1,3.3,21.289,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8050,cc8fc69,54746bf1-8a7b-47ff-bf09-1db7f5259287,8,6,6,success,,,7.3,1,3.24,24.271,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8051,cc8fc69,c8bec6ba-2a35-47dd-871c-dc0608f3daf9,6 7,8,8,success,,,7.3,1,3.512,21.269,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8052,cc8fc69,bd82ac35-f9f1-48e2-8771-d51341ef80aa,6 7,8,8,success,,,7.3,1,3.109,22.588,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8053,cc8fc69,b12ff9cd-13c6-4e3b-b2ec-5ef1a21e2769,6 7,8,8,success,,,7.3,1,3.069,23.549,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8054,cc8fc69,87c88c24-dc64-45f2-8f6e-38515df6ebc1,7 8,6,6,success,,,7.3,1,2.587,24.427,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8055,cc8fc69,6fcab43e-656e-4c85-b549-401ea4db7af2,6,8,8,success,,,7.3,1,3.215,22.327,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8056,cc8fc69,845bb050-b2dc-4081-97a9-d570bf1c9a14,8,6,6,success,,,7.3,1,3.243,24.492,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8057,cc8fc69,0341194e-493f-4c21-9a12-8b429506aba7,6 8,7,7,success,,,7.3,1,2.887,24.392,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8058,cc8fc69,4641dd2a-e0c3-4bed-82bd-3ff157c42744,,6,6,success,,,7.3,1,3.116,22.812,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62
+now,now,1,white,4,,1,camera,,0,8059,cc8fc69,9157c4d4-e3e2-407d-bd7f-02e6f8b33f52,,8,8,success,,,7.3,1,2.739,22.308,,1,1,1,1,1,1,1,b14c4d9 a4352c2 9499a62

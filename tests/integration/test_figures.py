@@ -29,12 +29,106 @@ def scripts(monkeypatch):
         ("draw_eval", "day13", "eval_day13"),
         ("draw_eval", "day14", "eval_day14"),
         ("draw_ops", "day16", "ops_day16"),
+        ("draw_marks", "marks", "fewer_marks"),
     ],
 )
 def test_a_stored_picture_shows_its_tables(script, day, picture):
     drawn = import_module(script).draw(DEMO / day / "figure.json")
     stored = (IMAGES / f"{picture}.svg").read_text(encoding="utf-8")
     assert drawn == stored
+
+
+def test_an_unread_mark_and_a_lost_box_are_counted_apart(tmp_path):
+    """A picture in which only the box is missing says nothing against its marks."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet_only", "near")]
+    for row, unread in zip(own, ("", "1 2", ""), strict=False):
+        row |= {"box_mm": "", "bins_mm": "", "unread": unread}
+    with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+        table = csv.DictWriter(stream, rows[0])
+        table.writeheader()
+        table.writerows(rows)
+
+    def told(folder):
+        parts, _ = marks.draw_cameras(words["cameras"], folder, 500, 0)
+        return re.findall(r">(\d+)/30장 (못 읽음|읽고도 멈춤)<", "".join(parts))
+
+    before, after = told(DEMO / "marks"), told(tmp_path)
+    for line in (("1", "못 읽음"), ("2", "읽고도 멈춤")):
+        assert after.count(line) == before.count(line) + 1
+
+
+def test_a_picture_that_stops_the_robot_has_no_error_to_show():
+    """Its places are in the table all the same, but the robot goes to none of them."""
+    marks = import_module("draw_marks")
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    row = {"box_mm": "1.5", "bins_mm": "2 0.5", "found": "2", "empty_bins": "2"}
+    row |= {"reason": "", "unread": ""}
+    far = row | {"box_mm": "40", "reason": "Reference in a wrong place"}
+    torn = far | {"reason": "Reference not read: [1]", "unread": "1"}
+    rows = [row, far, torn, row | {"box_mm": "", "bins_mm": ""}]
+    assert marks.worst_of(rows) == [2]
+    told = marks.lost(rows, words["cameras"])
+    assert told == ["1/4장 못 읽음", "2/4장 읽고도 멈춤"]
+
+
+def test_the_cameras_tell_of_bins_that_nobody_saw_and_of_large_errors():
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    figure = words["cameras"]
+    rows = [
+        row
+        for row in marks.read(DEMO / "marks" / name)
+        if (row["marks"], row["camera"]) == ("sheet_only", "wide70")
+    ]
+    found, empty = (sum(int(r[k]) for r in rows) for k in ("found", "empty_bins"))
+    assert marks.lost(rows, figure) == [f"빈 곳 {found}/{empty}"] and found < empty
+    assert not marks.lost([row | {"found": row["empty_bins"]} for row in rows], figure)
+    parts, _ = marks.draw_cameras(figure, DEMO / "marks", 500, 0)
+    arrows = [part for part in parts if "l6 4l-6 4z" in part]
+    beyond = figure["ticks_mm"][-1]
+    assert [f"/ {max(marks.worst_of(rows)):.2f} mm" in arrow for arrow in arrows] == [1]
+    assert max(marks.worst_of(rows)) > beyond
+    with pytest.raises(ValueError, match="wide70"):  # half of all is beyond the scale
+        marks.draw_cameras(figure | {"ticks_mm": [0, 0.7]}, DEMO / "marks", 500, 0)
+
+
+def test_the_cameras_are_compared_on_every_layout_once(tmp_path):
+    """As many pictures as layouts are not enough, if one of them counts twice."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet_only", "near")]
+    (last,) = (r for r in own if (r["seed"], r["table"]) == ("489", own[0]["table"]))
+    last["seed"] = "460"
+    with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+        table = csv.DictWriter(stream, rows[0])
+        table.writeheader()
+        table.writerows(rows)
+    with pytest.raises(ValueError, match=r"near.*of the seeds \[460, 460, 461"):
+        marks.draw_cameras(words["cameras"], tmp_path, 500, 0)
+
+
+def test_the_cameras_are_compared_on_the_level_that_the_words_name(tmp_path):
+    """The table holds other levels too, and one of them alone is no substitute."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    five = [row for row in rows if row["level"] == "5"]
+    other = [row | {"level": "1", "box_mm": "1.2"} for row in five]
+
+    def drawn(table):
+        with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, table[0])
+            writer.writeheader()
+            writer.writerows(table)
+        return "".join(marks.draw_cameras(words["cameras"], tmp_path, 500, 0)[0])
+
+    both, alone = drawn([*rows, *other]), drawn(other)
+    assert both == drawn(five) and both.count("<g>") > 9
+    assert alone.count("<g>") == 0
 
 
 def test_own_tables_give_another_picture(tmp_path):

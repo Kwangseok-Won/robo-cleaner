@@ -1,0 +1,225 @@
+{
+  "title": "인쇄물을 한 장으로 줄이면, 카메라를 옮기면",
+  "note": "MuJoCo 시뮬레이션, 시드 460–489. 한 칸이 정리 한 번이고, 한 난이도에서 위아래로 나란한 칸은 같은 배치입니다.",
+  "legend": {
+    "pass": "안착",
+    "right_stop": "모두 차서 멈춤(맞음)",
+    "wrong_stop": "옮기지 못하고 멈춤",
+    "farther": "더 먼 곳에 놓음"
+  },
+  "strips": [
+    {
+      "title": "① 가장 쉬운 난이도부터",
+      "note": "흰 책상. 카메라는 매번 10mm와 1°까지 건드렸습니다.",
+      "count": "인쇄물",
+      "cells": "30회",
+      "rows": [
+        {
+          "group": "난이도 1 · 수납장 한 개와 상자 한 개",
+          "name": "지금의 마커",
+          "prints": "7",
+          "table": "now_now_white_level1_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_level1_camera_460_489.csv"
+        },
+        {
+          "group": "난이도 2 · 그 수납장이 이미 찼을 수도 있음",
+          "name": "지금의 마커",
+          "prints": "7",
+          "table": "now_now_white_level2_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_level2_camera_460_489.csv"
+        },
+        {
+          "group": "난이도 3 · 수납장 두 개",
+          "name": "지금의 마커",
+          "prints": "9",
+          "table": "now_now_white_level3_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_level3_camera_460_489.csv"
+        },
+        {
+          "group": "난이도 4 · 수납장 세 개",
+          "name": "지금의 마커",
+          "prints": "11",
+          "table": "now_now_white_level4_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_level4_camera_460_489.csv"
+        },
+        {
+          "group": "난이도 5 · 상자 두 개를 쌓은 탑에서 위의 것을 옮김",
+          "name": "지금의 마커",
+          "prints": "11",
+          "table": "now_now_white_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_camera_460_489.csv"
+        }
+      ]
+    },
+    {
+      "title": "② 빛과 책상이 달라지면",
+      "note": "난이도 5. 따뜻한 빛과 찬 빛에서도 둘 다 30회였습니다. 빛을 바꿀 때는 카메라를 건드리지 않았습니다.",
+      "count": "인쇄물",
+      "cells": "30회",
+      "rows": [
+        {
+          "group": "흰 책상, 어두운 빛(세기 25%)",
+          "name": "지금의 마커",
+          "prints": "11",
+          "table": "now_now_white_dim_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_white_dim_460_489.csv"
+        },
+        {
+          "group": "나무색 책상, 기본 빛",
+          "name": "지금의 마커",
+          "prints": "11",
+          "table": "now_now_camera_460_489.csv"
+        },
+        {
+          "name": "A4 한 장과 카메라 세 대",
+          "prints": "1",
+          "table": "sheet_only_s8_here_phones3_camera_460_489.csv"
+        }
+      ]
+    }
+  ],
+  "places": {
+    "title": "③ 정수리 위는 팔이 가립니다",
+    "notes": [
+      "시드 1000–1099의 배치 100개 가운데 접은 팔이나",
+      "벽이 바닥 체커보드를 가린 배치의 수"
+    ],
+    "table": "hidden_1000_1099.csv",
+    "ahead_m": [
+      0.0,
+      0.0388,
+      0.06,
+      0.08,
+      0.1,
+      0.12,
+      0.16,
+      0.2,
+      0.25
+    ],
+    "above": "높이",
+    "ahead": "받침에서 앞으로 나온 거리(mm)",
+    "marks": [
+      {
+        "ahead_m": 0.0388,
+        "above_m": 0.65,
+        "name": "정수리"
+      },
+      {
+        "ahead_m": 0.12,
+        "above_m": 0.65,
+        "name": "지금"
+      },
+      {
+        "ahead_m": 0.2,
+        "above_m": 0.55,
+        "name": "가까이"
+      }
+    ]
+  },
+  "cameras": {
+    "title": "④ 화각을 넓히면 더 틀립니다",
+    "left_px": 500,
+    "name_px": 176,
+    "notes": [
+      "난이도 5를 카메라 한 대로 봤습니다. 사진 한 장에서",
+      "가장 크게 틀린 위치. 왼쪽 끝이 중앙값, 점이 최댓값(mm).",
+      "지금 11장은 나무색 책상, A4 한 장은 흰 책상입니다"
+    ],
+    "table": "pictures.csv",
+    "level": 5,
+    "seeds": [
+      460,
+      489
+    ],
+    "axis": [
+      "화살표는 1.25mm보다 더 틀렸다는 뜻입니다. 선이 하나뿐이면 다른 쪽",
+      "인쇄물은 사진에서 잘리거나 가장자리에 15픽셀보다 가깝습니다."
+    ],
+    "ticks_mm": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25
+    ],
+    "unread_px": 126,
+    "unread": "{}/{}장 못 읽음",
+    "stopped": "{}/{}장 읽고도 멈춤",
+    "series": [
+      {
+        "marks": "now",
+        "table": "wood",
+        "name": "지금 11장"
+      },
+      {
+        "marks": "sheet_only",
+        "table": "white",
+        "name": "A4 한 장"
+      }
+    ],
+    "rows": [
+      {
+        "camera": "now",
+        "name": "지금(50°, 640×480)"
+      },
+      {
+        "camera": "s8_here",
+        "name": "S8+, 지금 자리"
+      },
+      {
+        "camera": "near",
+        "name": "S8+, 가까이(550mm)"
+      },
+      {
+        "camera": "s8",
+        "name": "S8+, 90° 돌림(500mm)"
+      },
+      {
+        "camera": "crown",
+        "name": "정수리 위"
+      },
+      {
+        "camera": "turned",
+        "name": "지금 자리에서 90° 돌림"
+      },
+      {
+        "camera": "wide60",
+        "name": "넓은 렌즈 60°"
+      },
+      {
+        "camera": "wide70",
+        "name": "넓은 렌즈 70°"
+      },
+      {
+        "camera": "webcam",
+        "name": "웹캠 43°, 750mm"
+      }
+    ],
+    "found": "빈 곳 {}/{}"
+  }
+}
