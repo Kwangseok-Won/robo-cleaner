@@ -14,7 +14,7 @@ async function load(id, signal) {
     return answer.arrayBuffer();
   };
   const PARTS = ["model.mjb", "frames.jsonl", "summary.json"], textOf = (bytes) => new TextDecoder().decode(bytes);
-  const [mj, record, ...parts] = await Promise.all([mujoco(), get("recording.json"), ...PARTS.map(get)]), { sha256 } = JSON.parse(textOf(record));
+  const [mj, record, ...parts] = await Promise.all([mujoco(), get("recording.json"), ...PARTS.map(get)]), { sha256 = {} } = JSON.parse(textOf(record)) ?? {};
   for (const [i, name] of PARTS.entries()) {
     if (hex(await crypto.subtle.digest("SHA-256", parts[i])) !== sha256[name]) throw new Error(`${name} is not as it was stored`);
   }
@@ -30,9 +30,12 @@ async function load(id, signal) {
 // poses are compared before the first one is drawn, because nobody sees each of them while a run plays.
 function compare(poses, view) {
   const near = (own, there) => own?.length === 3 && own.every((value, i) => Math.abs(value - there?.[i]) < 1e-6);
-  for (const { t, qpos, box, tip } of poses) {
+  let before = 0;
+  for (const [i, { t, qpos, box, tip }] of poses.entries()) {
+    if (!Number.isFinite(t) || t < before) throw new Error(`Pose ${i + 1} has a wrong time`); // a replay would never end
     const own = view.placesAt(qpos);
     if (!near(own.box, box) || !near(own.tip, tip)) throw new Error(`Pose at ${t} s does not fit the model`);
+    before = t;
   }
 }
 
@@ -46,6 +49,7 @@ export default function Poses({ id, at, back }) {
   const until = (all, time) => Math.max(0, all.findLastIndex(({ t }) => t <= time + 1e-9));
   useEffect(() => {
     const quit = new AbortController();
+    const end = () => { view.current?.end(); view.current = null; }; // it keeps the model, and one of few drawings
     load(id, quit.signal).then((run) => {
       try { view.current = viewOf(canvas.current); } catch (error) { run.model.delete(); throw error; }
       view.current.set(run.mj, run.model);
@@ -53,19 +57,19 @@ export default function Poses({ id, at, back }) {
       view.current.from(FIRST);
       setPoses(run.poses);
       setNow(until(run.poses, begin.current));
-    }).catch(({ message }) => { if (!quit.signal.aborted) setFault(message); });
-    return () => {
-      quit.abort();
-      view.current?.end();
-      view.current = null;
-    };
+    }).catch(({ message }) => {
+      if (quit.signal.aborted) return;
+      end();
+      setFault(message);
+    });
+    return () => { quit.abort(); end(); };
   }, [id]);
   useEffect(() => { if (poses) view.current.show(poses[now].qpos); }, [poses, now]);
   useEffect(() => {
     if (!playing) return;
     const begun = performance.now() - 1000 * poses[now].t;
     let next = requestAnimationFrame(function step(time) {
-      const index = until(poses, (time - begun) / 1000);
+      const index = Math.max(now, until(poses, (time - begun) / 1000)); // the first picture may have begun before the press
       setNow(index);
       if (index < poses.length - 1) next = requestAnimationFrame(step);
       else setPlaying(false);

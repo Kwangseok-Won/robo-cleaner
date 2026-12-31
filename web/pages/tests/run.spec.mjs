@@ -79,7 +79,7 @@ test("an episode shows its own photographs and nothing of the one before", async
   ]);
   expect(await colours(page)).toEqual([RED, BLUE, GREEN]);
   await expect(left.getByRole("img", { name: "놓은 뒤, 비스듬히 찍은 사진" })).toHaveCount(1);
-  await expect(left.getByRole("link").first()).toHaveAttribute("href", `./runs/${idOf("a")}/top.png`);
+  await expect(left.getByRole("link").first()).toHaveAttribute("href", RegExp(`^\\./runs/${idOf("a")}/top\\.png\\?`));
   await expect(left).toContainText("자세를 저장하지 않은 에피소드입니다. uv run --locked robo-cleaner --record로 실행하면");
 
   await choose(page, "b");
@@ -219,21 +219,65 @@ test("a record that somebody changes or takes away is read again", async ({ page
   utimesSync(log, Date.now() / 1000 - 20, Date.now() / 1000 - 20); // nobody writes any more
   const id = leave(folder, "a", "PASS", { photos: { top: [RED, 0] } }), file = join(dirname(folder), "results/runs", id, "episode.json"), whole = readFileSync(file);
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
-  const top = { top: [RED, 0] }, both = { ...top, settled: [GREEN, 8] }, taken = [/^집기 전, 위에서.*찍음$/, /^놓은 뒤, 비스듬히.*찍음$/];
-  const changes = [
-    [() => leave(folder, "a", "ERROR", { reason: full, photos: both }), `오류 · ${full}`, taken],
-    [() => rmSync(file), "오류 · episode.json 없음", [/저장함$/, /저장함$/]], // the photographs are still there
-    [() => leave(folder, "a", "PASS", { photos: top }), "성공", taken.slice(0, 1)],
-    [() => writeFileSync(file, whole.subarray(0, 90)), /^1\. aaaaaaaa · 오류 · episode\.json을 읽지 못함\(.*JSON.*\)$/, []],
-    [() => leave(folder, "a", "PASS", { photos: both }), "성공", taken],
+  const taken = [/^집기 전, 위에서.*찍음$/, /^놓은 뒤, 비스듬히.*찍음$/], broken = (why) => RegExp(`^1\\. aaaaaaaa · 오류 · episode\\.json을 읽지 못함\\(${why}\\)$`);
+  const saved = (name, seconds) => utimesSync(join(dirname(file), `${name}.png`), Date.parse(at) / 1000 + seconds, Date.parse(at) / 1000 + seconds);
+  const changes = [ // what is done, what the list says, and the photographs with their words
+    [() => leave(folder, "a", "ERROR", { reason: full, photos: { top: [BLUE, 0], settled: [GREEN, 8] } }), `오류 · ${full}`, [BLUE, GREEN], taken],
+    [() => { rmSync(file); saved("top", 0); saved("settled", 8); }, "오류 · episode.json 없음", [BLUE, GREEN], [/저장함$/, /저장함$/]], // they are still there
+    [() => leave(folder, "a", "PASS", { photos: { top: [GREEN, 0] } }), "성공", [GREEN], taken.slice(0, 1)],
+    [() => writeFileSync(file, whole.subarray(0, 90)), broken(".*JSON.*"), [], []],
+    [() => leave(folder, "a", "PASS", { photos: { top: [RED, 0] } }), "성공", [RED], taken.slice(0, 1)],
+    [() => writeFileSync(file, ""), broken(".*JSON.*"), [], []],
+    [() => leave(folder, "a", undefined, { photos: { top: [RED, 0] } }), broken("결과가 적혀 있지 않은 기록"), [RED], taken.slice(0, 1)],
+    [() => writeFileSync(file, "null"), broken("다른 에피소드의 기록"), [], []],
   ];
   await expect(last).toHaveText("1. aaaaaaaa · 성공");
-  await expect(panel(page).getByRole("figure")).toHaveText(taken.slice(0, 1));
-  for (const [change, words, figures] of changes) {
+  for (const [change, words, own, figures] of changes) {
     change();
     await expect(last).toHaveText(typeof words === "string" ? `1. aaaaaaaa · ${words}` : words);
     await expect(panel(page).getByRole("figure")).toHaveText(figures);
+    await expect.poll(() => colours(page)).toEqual(own);
+    await expect(panel(page).getByRole("alert")).toHaveCount(own.length ? 0 : 1);
   }
+  expect(await panel(page).getByRole("alert").textContent()).not.toMatch(/undefined|null/);
+});
+
+test("a record that is held for a moment again and again is not broken", async ({ serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a"));
+  const id = leave(folder, "a", "PASS"), read = fs.readFileSync, told = [];
+  let held = 0;
+  fs.readFileSync = (path, ...rest) => {
+    if (held && String(path).endsWith("episode.json")) { held--; throw Object.assign(new Error("in use"), { code: "EBUSY" }); }
+    return read(path, ...rest);
+  };
+  syncBuiltinESMExports();
+  try {
+    const all = heard(await serve(0), 6000);
+    for (let i = 0; i < 7; i++) {
+      await new Promise((done) => setTimeout(done, 700));
+      held = 1;
+      leave(folder, "a", "ERROR", { reason: `disk ${i}` });
+    }
+    for (const { ended } of await all) if (ended?.[id]) told.push(`${ended[id].status} ${ended[id].reason}`.trim());
+    expect(told).toEqual(["PASS", ..."0123456".split("").map((i) => `ERROR disk ${i}`)]);
+  } finally {
+    fs.readFileSync = read;
+    syncBuiltinESMExports();
+  }
+});
+
+test("a server that starts again tells anew how the runs have ended", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
+  const id = leave(folder, "a", "ERROR", { reason: "disk full", photos: { top: [RED, 0] } }), port = await serve(0), options = page.getByRole("combobox", { name: "에피소드" }).locator("option");
+  leave(folder, "b", "ERROR", { reason: "disk full" });
+  await page.goto(`http://127.0.0.1:${port}/log.html#now/aaaaaaaa`);
+  await expect(options).toHaveText(["모두", "1. aaaaaaaa · 오류 · disk full", "2. bbbbbbbb · 오류 · disk full"]);
+  await serve.stop();
+  await expect(page.getByText("개발 서버와 끊겼습니다.")).toBeVisible();
+  renameSync(join(dirname(folder), "results/runs", id), join(folder, "moved"));
+  await serve(port);
+  await expect(options).toHaveText(["모두", "1. aaaaaaaa · 성공", "2. bbbbbbbb · 오류 · disk full"]);
+  await expect(panel(page)).toHaveText("이 에피소드가 results/runs에 남긴 것이 없습니다. 방금 끝났다면 곧 나옵니다.");
 });
 
 test("a log comes whatever happens to the runs beside it", async ({ serve, folder }) => {
@@ -287,7 +331,7 @@ test("the log stays whatever happens to the photographs and poses", async ({ pag
 });
 
 test("a record that cannot be used leaves the page without photographs", async ({ page, serve, folder }) => {
-  writeFileSync(join(folder, "events.jsonl"), "abcdef".split("").map(good).join(""));
+  writeFileSync(join(folder, "events.jsonl"), "abcdef0".split("").map(good).join(""));
   const other = { path: `${idOf("a")}/top.png`, captured_at: at, sim_time_s: 0 }, file = (sign) => join(dirname(folder), "results/runs", idOf(sign), "episode.json");
   leave(folder, "a", "PASS", { photos: { top: [RED, 0] } });
   for (const sign of ["b", "c"]) leave(folder, sign, "PASS", { photos: { top: [RED, 0] } });
@@ -301,9 +345,10 @@ test("a record that cannot be used leaves the page without photographs", async (
   writeFileSync(file("b"), '{"episode_id": "b');
   writeFileSync(file("c"), readFileSync(file("a")));
   // Whatever else stands beside the path of its own photograph, it stays this one.
+  leave(folder, "0", "PASS", { photos: { top: [RED, undefined] } });
   writeFileSync(file("d"), JSON.stringify({ episode_id: idOf("d"), status: "PASS", photos: { top: other, settled: { ...other, path: `${idOf("d")}/settled.png`, id: idOf("a"), name: "top", saved: 1 }, "../secret": other } }));
   rmSync(file("e"));
-  for (const [sign, why] of [["b", /JSON/], ["c", "다른 에피소드의 기록"]]) {
+  for (const [sign, why] of [["b", /JSON/], ["0", "찍은 때가 적혀 있지 않은 사진"], ["c", "다른 에피소드의 기록"]]) {
     await choose(page, sign);
     await expect(panel(page).getByRole("alert")).toHaveText(/^사진과 자세를 읽지 못했습니다\(.+\)\.$/);
     await expect(panel(page)).toContainText(why);
@@ -410,9 +455,9 @@ test("a run plays as fast as the robot was, and begins where something went wron
   const judged = of("c", 0, "SELECT", "selected", { seq: 1 }) + of("c", 0.5, "carry", "started", { seq: 2 }) + of("c", 1, "settle", "started", { seq: 3 }) + of("c", 1, "FINISH", "judged", { seq: 4, outcome: "failure", reason: "Box fell off the desk", fault_stage: "carry", safety: "clear", fallen: ["box"] });
   writeFileSync(join(folder, "events.jsonl"), lost + judged + good("b"));
   const files = await recorded();
-  leave(folder, "a", "FAIL", { reason: "Lost grip at carry", files });
+  leave(folder, "a", "STOP", { reason: "Lost grip at carry", files });
   leave(folder, "b", "PASS", { files });
-  leave(folder, "c", "FAIL", { reason: "Box fell off the desk", files });
+  leave(folder, "c", "STOP", { reason: "Box fell off the desk", files });
   const port = await serve(0), left = panel(page), button = (name) => left.getByRole("button", { name, exact: true });
   await page.goto(`http://127.0.0.1:${port}/log.html#now/aaaaaaaa`);
   await expect(left.getByText(told(0.6, "운반", 2))).toBeVisible(); // the last pose until 0.62 s
@@ -475,22 +520,30 @@ test("poses that do not belong to the model are not shown", async ({ page, serve
     a: moved("box", 0, 0.001), b: moved("tip", 0, 2e-6), c: moved("box", 2, 2e-6), d: moved("tip", 1, 5e-7),
     e: (pose) => { pose.box = []; }, f: (pose) => { pose.tip.pop(); }, 1: (pose) => { delete pose.box; }, // nothing to compare
     2: (pose) => { pose.qpos.length = 4; }, // the box would keep the way in which it was turned before
+    3: (pose) => { delete pose.t; }, 4: (pose) => { pose.t = 0.1; }, // before the one before it
   };
+  await page.addInitScript(() => { // to see whether a drawing that nobody needs is given back
+    const own = HTMLCanvasElement.prototype.getContext;
+    window.drawings = new Set();
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { const got = own.call(this, kind, ...rest); if (/^webgl/.test(kind) && got && this.isConnected) window.drawings.add(got); return got; };
+  });
   writeFileSync(join(folder, "events.jsonl"), Object.keys(kinds).map(good).join(""));
   for (const [sign, change] of Object.entries(kinds)) leave(folder, sign, "PASS", { files: await recorded({ wrong: 4, change }) });
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
   for (const sign of Object.keys(kinds)) {
     await choose(page, sign);
     if (sign === "d") await expect(panel(page).getByText(told(0, "수납장 선택", 0))).toBeVisible();
-    else await expect(panel(page).getByRole("alert"), sign).toHaveText("자세를 그리지 못했습니다(0.2초의 자세가 모델과 맞지 않음).");
+    else await expect(panel(page).getByRole("alert"), sign).toHaveText(`자세를 그리지 못했습니다(${"34".includes(sign) ? "5번째 자세의 시각이 틀림" : "0.2초의 자세가 모델과 맞지 않음"}).`);
     await expect(panel(page).locator("canvas")).toHaveCount(sign === "d" ? 1 : 0);
+    const open = await page.evaluate(() => [...window.drawings].filter((one) => !one.isContextLost()).length);
+    expect(open, sign).toBe(sign === "d" ? 1 : 0);
   }
 });
 
 test("the poses begin where the log says by the time they are there", async ({ page, serve, folder }) => {
   const file = join(folder, "events.jsonl"), left = panel(page);
   writeFileSync(file, of("a", 0, "SELECT", "selected", { seq: 1 }) + of("a", 1, "FINISH", "judged", { seq: 3, outcome: "failure", reason: "Box fell off the desk", fault_stage: "carry", safety: "clear" }));
-  leave(folder, "a", "FAIL", { reason: "Box fell off the desk", files: await recorded() });
+  leave(folder, "a", "STOP", { reason: "Box fell off the desk", files: await recorded() });
   let go;
   const held = new Promise((done) => { go = done; });
   await page.route("**/frames.jsonl", async (route) => { await held; await route.continue(); });
@@ -618,9 +671,10 @@ test("the server gives nothing but what a run left for a page", async ({ serve, 
   expect(Number(headers["content-length"])).toBe(png(...RED).length);
   expect(text.length).toBeGreaterThan(20);
   expect((await ask(`/runs/${id}/model.mjb`)).text).toBe("model");
+  expect((await ask(`/runs/${id}/top.png?1`)).text).toBe(text); // another address for a picture that has changed
   expect(JSON.parse((await ask(`/runs/${id}`)).text)).toEqual({ record: readFileSync(join(dirname(folder), "results/runs", id, "episode.json"), "utf8"), recorded: true }); // no part is lost
   for (const path of [
-    `/runs/${id}/run_200.csv`, `/runs/${id}/episode.json`, `/runs/${id}/secret.png`, `/runs/${id}/settled.png`, `/runs/${id}/../latest.json`, `/runs/${id}/%2e%2e/latest.json`, `/runs/${id}/top.png?x`,
+    `/runs/${id}/run_200.csv`, `/runs/${id}/episode.json`, `/runs/${id}/secret.png`, `/runs/${id}/settled.png`, `/runs/${id}/../latest.json`, `/runs/${id}/%2e%2e/latest.json`, `/runs/${id}/run_200.csv?top.png`,
     "/runs/latest.json", "/runs/", "/runs", `/runs/${id}/`, `/runs/${id.toUpperCase()}/top.png`, `/runs/../logs/events.jsonl`,
   ]) expect([path, await ask(path)].map((one) => one.code ?? one)).toEqual([path, 404]);
   for (const method of ["POST", "PUT", "DELETE"]) expect((await ask(`/runs/${id}/top.png`, method)).code).toBe(404);
@@ -657,7 +711,7 @@ test("a link among the runs leads to no other file", async ({ serve, folder }) =
   for (const path of [`${own}/top.png`, `${own}/rescan_1.png`, `${whole}/top.png`, whole]) expect([path, await code(path)]).toEqual([path, 404]);
   expect(await (await fetch(`http://127.0.0.1:${port}/runs/${told}`)).json()).toEqual({ files: [], recorded: true }); // for a page, that run has no record
   const news = await heard(port, 1000); // it looks every 0.2 s, and tells it once
-  expect(news.map(({ ended }) => ended)).toEqual([{ [own]: { status: "PASS", reason: "" }, [told]: { status: "NONE", reason: "No episode.json" } }]);
+  expect(news.map(({ ended }) => ended)).toEqual([{ [own]: { status: "PASS", reason: "", stamp: expect.any(String) }, [told]: { status: "NONE", reason: "No episode.json", stamp: "" } }]);
   // The folder with all runs may be on another disk.
   renameSync(runs, join(folder, "moved"));
   symlinkSync(join(folder, "moved"), runs);

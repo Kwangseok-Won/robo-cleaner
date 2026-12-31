@@ -35,12 +35,15 @@ function useEvents(source) {
   useEffect(() => {
     if (import.meta.env.DEV && source === "now") {
       const stream = new EventSource("./events");
+      let first; // what comes first on a connection tells of every run that has ended, and not only of the last changes
+      stream.onopen = () => { first = true; };
       const own = (old) => (old.source === source ? old : {}); // and nothing of the record before
       stream.onmessage = ({ data }) => {
-        const { start, lines = [], error, ended } = JSON.parse(data);
+        const { start, lines = [], error, ended } = JSON.parse(data), all = first;
+        first = false;
         setState((old) => {
           const { run = 0, events, ended: known } = own(old), before = (!start && events) || [];
-          return { source, error, run: run + (start ? 1 : 0), ended: { ...known, ...ended }, events: [...before, ...parse(lines, before.at(-1))] };
+          return { source, error, run: run + (start ? 1 : 0), ended: { ...(!all && known), ...ended }, events: [...before, ...parse(lines, before.at(-1))] };
         });
       };
       stream.onerror = () => setState((old) => ({ ...own(old), source, lost: true }));

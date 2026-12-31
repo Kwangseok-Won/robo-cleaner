@@ -362,15 +362,17 @@ def test_the_page_shows_what_a_run_left_behind(page, address, tmp_path):
         frames = (folder / "frames.jsonl").read_text().splitlines()
         first, *_, last = map(json.loads, frames)
         time = left.get_by_role("slider", name="시각")
-        # It begins where something went wrong, or else at the beginning.
-        begins = first if outcome == "success" else None
-        expect(time).to_be_enabled(timeout=30_000)
-        if begins:
-            expect(told).to_have_text(re.compile(rf"^{begins['t']:.3f}초, "))
-        else:
+        # It begins at the beginning, or with the last pose before something went wrong.
+        begins = first["t"]
+        if outcome == "failure":
             (stop,) = [e for e in read(tmp_path) if e["episode_id"] == episode][-1:]
-            assert stop["reason"] == "Lost grip at carry"
-            assert stop["sim_time_s"] - float(told.inner_text().split("초")[0]) < 0.05
+            assert (stop["reason"], stop["event"]) == ("Lost grip at carry", "judged")
+            poses = map(json.loads, frames)
+            begins = max(p["t"] for p in poses if p["t"] <= stop["sim_time_s"] + 1e-9)
+            assert stop["sim_time_s"] - begins < 0.005
+        expect(time).to_be_enabled(timeout=30_000)
+        expect(told).to_have_text(re.compile(rf"^{begins:.3f}초, "))
+        if outcome == "failure":
             expect(told).to_contain_text(" 운반 단계")
         for index in (0, len(frames) // 2, len(frames) - 1):
             time.fill(str(index))

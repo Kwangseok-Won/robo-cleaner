@@ -168,21 +168,21 @@ export const reasons = {
 
 // What came to a file since the last call: its new lines, and whether it is another log than before.
 // All that it has read stays here, because another log may begin or end with the same words.
+const markOf = ({ ino, size, mtimeMs, ctimeMs } = {}) => [ino, size, mtimeMs, ctimeMs].join(); // another one when a file has changed
 const PART = 2 ** 22; // bytes. A long log goes to the page in parts, because no text can be longer than half a gigabyte
 const LATER = 2000; // ms. Some file systems tell the time in steps of two seconds, so a later change may have the same
 function tail(address) {
   const file = fileURLToPath(address);
   let key, old = Buffer.alloc(0), told = 0, another = true;
   return () => {
-    const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
+    const what = statSync(file, { throwIfNoEntry: false }), now = markOf(what);
     if (what && !what.isFile()) throw new Error("Not a file"); // to read a pipe could stop the server
     // A link could lead to any file of this computer.
     if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("A link to another folder");
-    const now = [ino, size, mtimeMs, ctimeMs].join();
     if (now !== key) {
       const bytes = what ? readFileSync(file) : Buffer.alloc(0), half = told > 0 && old[told - 1] !== 10; // it was told without its end
       if (half || !bytes.subarray(0, old.length).equals(old)) [another, told] = [true, 0];
-      [key, old] = [Date.now() - Math.max(mtimeMs, ctimeMs) > LATER ? now : undefined, bytes]; // not before it could be read
+      [key, old] = [Date.now() - Math.max(what?.mtimeMs, what?.ctimeMs) > LATER ? now : undefined, bytes]; // not before it could be read
     }
     // A line that is still being written waits for its end. When nobody has written for a while, it has none.
     const end = old.lastIndexOf("\n", told + PART) + 1, next = (end > told ? end : old.indexOf("\n", told + PART) + 1) || (now === key ? old.length : told);
@@ -205,37 +205,46 @@ function leftBy(folder, id, name = "") {
 }
 
 const TRIES = 5; // another program may hold a file for a moment, but not for a second
+const stampOf = (path) => { try { return markOf(statSync(path)); } catch { return ""; } };
 const timeOf = (path) => { try { return statSync(path).mtimeMs; } catch { return 0; } }; // it is not there, or nobody may ask
 // How runs have ended since the last call, by their names. The log cannot tell that a run went well but could
 // not store its record. A run writes that at its end, and latest.json behind it. So a run without a record is over
 // when another one has ended since, or when nobody has written to the log for a while.
 const WHILE = 10_000; // ms. To store a run takes a second or two
 const NONE = "No episode.json";
+const STATUS = ["PASS", "STOP", "ERROR"]; // as run() in scripts/multi_bin.py writes it
 function endings(folder, log) {
-  // By the names of the runs: what the page knows, or when the record was written that it knows, and how often it failed.
+  // What the page knows, by the names of the runs, and how often a record could not be read, by its stamp. Somebody
+  // may change a record or take it away, and then it has another one.
   const told = new Map(), failed = new Map();
   return () => {
     const ended = {};
     let names = [];
     try { names = readdirSync(folder); } catch { /* there was no run yet */ }
     const last = timeOf(join(folder, "latest.json")), quiet = Date.now() - timeOf(log) > WHILE;
-    const tell = (name, status, reason) => { if (told.get(name) !== status) { told.set(name, status); ended[name] = status ? { status, reason } : null; } };
+    const tell = (name, status, reason, stamp) => {
+      const what = status && `${status} ${stamp}`;
+      if (told.get(name) === what) return;
+      told.set(name, what);
+      ended[name] = status ? { status, reason, stamp } : null;
+    };
     for (const name of names) {
-      const written = timeOf(join(folder, name, "episode.json")); // somebody may change a record, or take it away
-      if (!RUN.test(name) || (written && told.get(name) === written) || !leftBy(folder, name)) continue;
+      const stamp = stampOf(join(folder, name, "episode.json"));
+      if (!RUN.test(name) || (stamp && told.get(name) === stamp) || !leftBy(folder, name)) continue;
       const path = leftBy(folder, name, "episode.json");
       try {
         if (!path) { // when it goes on after all, that counts no more
-          tell(name, quiet || last > timeOf(join(folder, name)) ? "NONE" : undefined, NONE);
+          tell(name, quiet || last > timeOf(join(folder, name)) ? "NONE" : undefined, NONE, "");
           continue;
         }
-        const { episode_id, status, stop_reason } = JSON.parse(readFileSync(path, "utf8"));
+        const { episode_id, status, stop_reason } = JSON.parse(readFileSync(path, "utf8")) ?? {};
         if (episode_id !== name) throw new Error("Record of another episode");
-        ended[name] = { status, reason: stop_reason ?? "" };
-        told.set(name, written);
+        if (!STATUS.includes(status)) throw new Error("Record without a result");
+        ended[name] = { status, reason: stop_reason ?? "", stamp };
+        told.set(name, stamp);
       } catch ({ code, message }) {
-        failed.set(name, (failed.get(name) ?? 0) + 1);
-        if (failed.get(name) >= TRIES) tell(name, "BROKEN", code ?? message);
+        failed.set(stamp, (failed.get(stamp) ?? 0) + 1);
+        if (failed.get(stamp) >= TRIES) tell(name, "BROKEN", code ?? message, stamp);
       }
     }
     return ended;
@@ -252,7 +261,7 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL
   configureServer({ middlewares }) {
     const folder = fileURLToPath(runs);
     middlewares.use("/runs", ({ method, url }, response) => {
-      const [, id, name] = LEFT.exec(url) ?? [], here = (name) => leftBy(folder, id, name), path = name && here(name);
+      const [, id, name] = LEFT.exec(url.split("?", 1)[0]) ?? [], here = (name) => leftBy(folder, id, name), path = name && here(name);
       const begin = (code, type, size) => response.writeHead(code, {
         "content-type": type, "content-length": size, "cache-control": "no-store",
         "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin",

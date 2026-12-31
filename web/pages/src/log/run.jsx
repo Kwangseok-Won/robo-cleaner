@@ -15,16 +15,19 @@ async function load(id, signal) {
   const answer = await fetch(`./runs/${id}`, { signal });
   if (!answer.ok) throw new Error((await answer.text()) || answer.status);
   const { record, files, recorded, lost } = await answer.json(); // lost: a part of the recording, if the run made one
-  if (!record) return { broken: true, photos: files.filter(([name]) => PHOTO.test(name)).map(([name, saved]) => ({ name, saved })).sort((a, b) => a.saved - b.saved) };
-  const { episode_id, photos } = JSON.parse(record);
+  signal.throwIfAborted(); // the record has changed in the meantime
+  if (record === undefined) return { broken: true, photos: files.filter(([name]) => PHOTO.test(name)).map(([name, saved]) => ({ name, saved })).sort((a, b) => a.saved - b.saved) };
+  const { episode_id, photos } = JSON.parse(record) ?? {};
   if (episode_id !== id) throw new Error("Record of another episode");
   const own = Object.entries(photos ?? {}).filter(([name, photo]) => PHOTO.test(name) && photo?.path === `${id}/${name}.png`);
+  if (own.some(([, { sim_time_s, captured_at }]) => !Number.isFinite(sim_time_s) || Number.isNaN(Date.parse(captured_at)))) throw new Error("Photograph without a time");
   // Nothing else in the record may say which photograph it is.
   return { recorded, lost, photos: own.map(([name, { sim_time_s, captured_at }]) => ({ name, sim_time_s, captured_at })).sort((a, b) => a.sim_time_s - b.sim_time_s) };
 }
 
-function Photo({ id, name, sim_time_s, captured_at, saved }) {
-  const [lost, setLost] = useState(false), title = titleOf(name), file = `./runs/${id}/${name}.png`;
+// stamp: another one when the record has changed. A browser keeps a picture by its address, and would show the old one.
+function Photo({ id, name, sim_time_s, captured_at, saved, stamp }) {
+  const [lost, setLost] = useState(false), title = titleOf(name), file = `./runs/${id}/${name}.png?${encodeURIComponent(saved ?? stamp)}`;
   return (
     <figure>
       {lost ? <p role="alert">사진을 읽지 못했습니다.</p> : <a href={file} target="_blank" rel="noreferrer"><img src={file} alt={`${title} 찍은 사진`} onError={() => setLost(true)} /></a>}
@@ -38,11 +41,12 @@ export default function Run({ one: { id, state, word }, ended, at, back }) {
   const [{ broken, recorded, lost, photos, error }, setLeft] = useState({});
   const over = Boolean(ended?.status) && word !== "진행 중";
   useEffect(() => {
+    setLeft({}); // the record may have changed, and what belongs to it as well
     if (!over) return;
     const quit = new AbortController();
     load(id, quit.signal).then(setLeft, ({ message }) => { if (!quit.signal.aborted) setLeft({ error: message }); });
     return () => quit.abort();
-  }, [id, over, ended]); // the server tells it anew when the record has changed
+  }, [id, over, ended?.status, ended?.stamp]);
   let what, none;
   if (broken) none = <>기록(<code>episode.json</code>)이 없습니다. 도중에 끝났거나 결과를 저장하지 못한 실행입니다.{photos.length > 0 && " 남은 사진만 보입니다."}</>;
   else if (lost) none = <><code>{lost}</code> 파일이 없어서 자세를 그리지 않습니다. 에피소드를 다시 기록해 주세요.</>;
@@ -58,7 +62,7 @@ export default function Run({ one: { id, state, word }, ended, at, back }) {
     what = (
       <>
         {broken || lost || !recorded ? <p className="none">{none}</p> : <Boundary fallback={failed}><Suspense fallback={wait}><Poses id={id} at={at} back={back} /></Suspense></Boundary>}
-        <div className="photos">{photos.map((photo) => <Photo key={photo.name} id={id} {...photo} />)}</div>
+        <div className="photos">{photos.map((photo) => <Photo key={photo.name} id={id} stamp={ended.stamp} {...photo} />)}</div>
       </>
     );
   }
