@@ -89,16 +89,7 @@ uv run --locked python src/run.py --seed 200 --condition layout
 
 1. **직전 정식판과 견줘 위의 표로 숫자를 정합니다.** 시험판을 고쳐 다시 낼 때도 여기서 시작합니다. 고친 것이 마커의 치수라서 다시 인쇄해야 한다면 1.1.0의 다음 시험판이 아니라 2.0.0의 첫 시험판입니다.
 2. **로봇의 동작을 바꿨으면 다시 평가합니다.** [30회 평가](eval.md)를 새 시드로도 합니다.
-3. **`uv version`으로 숫자를 올립니다.** `pyproject.toml`과 `uv.lock`이 함께 바뀝니다.
-
-   | 낼 것 | 명령 | 패키지의 버전 |
-   | --- | --- | --- |
-   | 정식판 | `uv version --bump minor` | 1.0.0 → 1.1.0 |
-   | 승인받기 전에 돌려 볼 시험판 | `uv version --bump minor --bump rc` | 1.0.0 → 1.1.0rc1 |
-   | 올릴 숫자가 그대로인 다음 시험판 | `uv version --bump rc` | 1.1.0rc1 → 1.1.0rc2 |
-   | 돌려 본 시험판을 정식판으로 | `uv version --bump stable` | 1.1.0rc2 → 1.1.0 |
-
-   둘째 숫자는 `minor`, 첫째는 `major`, 셋째는 `patch`입니다. 패키지에는 Python의 표기인 `1.1.0rc1`이 적히고, 태그는 SemVer의 표기로 `v1.1.0-rc.1`이라고 씁니다. 둘은 [같은 버전](https://packaging.python.org/en/latest/specifications/version-specifiers/#pre-release-separators)입니다.
+3. **정한 버전을 그대로 적습니다.** `uv version 1.1.0`은 `pyproject.toml`과 `uv.lock`의 버전을 함께 바꿉니다. 승인받기 전에 돌려 볼 시험판은 `uv version 1.1.0rc1`이고, 버전이 그대로면 다음 시험판은 `1.1.0rc2`입니다. 패키지에는 이렇게 Python의 표기로 적고, 태그는 SemVer의 표기로 `v1.1.0-rc.1`이라고 씁니다. 둘은 [같은 버전](https://packaging.python.org/en/latest/specifications/version-specifiers/#pre-release-separators)입니다.
 4. **문서를 맞춥니다.** 처음 두 가지에서 버전이나 태그가 틀리면 [버전 테스트](../tests/test_release.py)가 실패합니다. 평가한 커밋이 맞는지와 나머지는 직접 봅니다.
    - 이 문서의 제목과 [이번 버전](#이번-버전)의 처음 네 칸. 칸에는 값만 적습니다. **태그를 붙일 때**는 시험판이면 `바로`, 정식판이면 `PM이 승인하면`, 승인받았으면 그날(예: `2027-01-05`)입니다.
    - [산출물 목록](register.md)에 적힌 이 문서의 이름.
