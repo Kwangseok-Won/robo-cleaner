@@ -583,13 +583,25 @@ def front_matter_end(lines):
     return 0
 
 
-def inline_context(line):
+MARKUP = re.compile(
+    rb"\](?:\(|:)|<(?:[!?]|/?[a-zA-Z][a-zA-Z0-9-]*(?=[\s/>]|$)"
+    rb"|[a-zA-Z][a-zA-Z0-9+.\-]*:|[^\s<>@]+@)"
+)
+
+
+def inline_context(line, markup=False):
     """Mask complete single-line code spans before scanning for HTML openers."""
     width = start = 0
     visible = bytearray(line)
     for match in re.finditer(rb"`+", line):
         size = len(match[0])
         if width == size:
+            # The first tick may be literal inside a link title or attribute.
+            # Never hide an HTML opener on the strength of such a pair.
+            if HTML_START.search(line, start, match.end()) and (
+                markup or MARKUP.search(line, 0, start)
+            ):
+                raise PauseError("Ambiguous HTML inside a Markdown code span.")
             visible[start : match.end()] = b" " * (match.end() - start)
             width = 0
         elif not width:
@@ -697,9 +709,12 @@ def guard_code_spans(lines, edited):
         # A thematic break can interrupt lazy continuation text. A possible
         # Setext underline alone cannot end a containing quote or list item.
         rule = re.fullmatch(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?", line)
-        if not (depth or quoted or rule):
-            rule = re.fullmatch(rb" {0,3}(?:=+|-+)[ \t]*\n?", line)
-        boundary = heading or rule or item or not line.strip()
+        underline = not (depth or quoted) and re.fullmatch(
+            rb" {0,3}(?:=+|-+)[ \t]*\n?", line
+        )
+        # Even '---' can turn the entire preceding paragraph into a heading.
+        check(not (touched and underline), "Edit inside a Setext heading.")
+        boundary = heading or rule or underline or item or not line.strip()
         if i > last and (boundary or not touched):
             break
         # A top-level HTML block interrupts prose even when it closes on
@@ -727,11 +742,20 @@ def guard_code_spans(lines, edited):
                 line,
                 depth,
                 paragraph_start,
-                heading or rule or following or html_block,
+                heading or rule or underline or following or html_block,
                 item,
             )
+        # Indented code cannot interrupt prose. At a block boundary it keeps
+        # the next unindented line eligible to start a list at any number.
+        if (
+            paragraph_start
+            and not (depth or fence)
+            and re.match(rb"^(?: {4}| {0,3}\t)", line)
+        ):
+            check(i not in edited, "Edit inside a code block.")
+            continue
         paragraph_start = bool(
-            not line.strip() or heading or rule or fence or html_block
+            not line.strip() or heading or rule or underline or fence or html_block
         )
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
@@ -739,8 +763,8 @@ def guard_code_spans(lines, edited):
             tick_lines = 0
             html_end = pending_literal(line)
             continue
-        visible, unclosed = inline_context(line)
         if not fence and not following:
+            visible, unclosed = inline_context(line, markup and not boundary)
             html_end = pending_literal(visible)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
@@ -759,13 +783,7 @@ def guard_code_spans(lines, edited):
         touched |= i in edited
         # A link title or HTML attribute may contain literal backticks.
         # Do not pair those across potential span boundaries.
-        markup |= bool(
-            re.search(
-                rb"\](?:\(|:)|<(?:[!?]|/?[a-zA-Z][a-zA-Z0-9-]*(?=[\s/>]|$)"
-                rb"|[a-zA-Z][a-zA-Z0-9+.\-]*:|[^\s<>@]+@)",
-                line,
-            )
-        )
+        markup |= bool(MARKUP.search(line))
         tick_lines += b"`" in line
         ambiguous |= unclosed or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
@@ -827,7 +845,7 @@ def plain_text(line):
     return line.decode("utf-8")[:1].isalpha()
 
 
-def numbered_edits(before, left, right, body):
+def numbered_edits(before, left, right, body, original):
     """Recognize separate edits to two consecutive items in an anchored list."""
     mine = [i for i, (a, b) in enumerate(zip(before, left, strict=True)) if a != b]
     theirs = [i for i, (a, c) in enumerate(zip(before, right, strict=True)) if a != c]
@@ -840,7 +858,7 @@ def numbered_edits(before, left, right, body):
     # Require the original, unchanged first item, consecutive numbers and
     # identical markers. A stray "2." in a paragraph is not a new list.
     start = end + 1 - int(last[2])
-    if start < body or before.count(before[start]) != 1:
+    if start < body or original[before[start].removesuffix(b"\n")] != 1:
         return False
 
     def boundary(line):
@@ -894,7 +912,9 @@ def merge_markdown(old, local, remote, *, agents=False):
         guard_code_spans(additions, range(len(additions)))
         return remote + b"".join(left[1:])
     check(len(before) == len(left) == len(right), "Overlapping text edits.")
-    original = Counter(before)
+    # A duplicate at EOF may have no final newline. Preserve the actual
+    # terminators for the merge, but compare line content for uniqueness.
+    original = Counter(old.splitlines())
     result = []
     body = front_matter_end(before)
     edited = {
@@ -904,15 +924,18 @@ def merge_markdown(old, local, remote, *, agents=False):
     }
     for lines in (before, left, right):
         guard_code_spans(lines[body:], edited)
-    numbered = agents and numbered_edits(before, left, right, body)
+    numbered = agents and numbered_edits(before, left, right, body, original)
     for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
         if a != b or a != c:
             check(
                 i >= body
-                and original[a] == 1
+                and original[a.removesuffix(b"\n")] == 1
                 and (all(plain_text(line) for line in (a, b, c)) or numbered)
                 and (a in (b, c) or b == c)
-                and all(line == a or line not in original for line in (b, c)),
+                and all(
+                    line == a or line.removesuffix(b"\n") not in original
+                    for line in (b, c)
+                ),
                 "Ambiguous or competing Markdown edits.",
             )
         result.append(c if a == b else b)
@@ -1444,8 +1467,9 @@ def restore_file(slot, record, arrived, head, started, permissions):
         prefix = b""
         with captured.open("rb") as stream:
             fingerprint = hashlib.file_digest(stream, "sha256").digest()
+            before = os.fstat(stream.fileno())
             if os.name == "posix":
-                prefix = (os.fstat(stream.fileno()).st_mode & 0o666).to_bytes(2)
+                prefix = (before.st_mode & 0o666).to_bytes(2)
         intent = captured.name.encode() + b":" + fingerprint
         if not os.path.lexists(held):
             publish(held, b"changed" if os.path.lexists(path) else prefix + intent)
@@ -1480,6 +1504,13 @@ def restore_file(slot, record, arrived, head, started, permissions):
         check(rev("HEAD") == head, "Checkout changed during recovery.")
         try:
             target = safe_path(record["path"])
+            # Git checks may take long enough for a save or replacement.
+            # Do not adopt a different file on this or a subsequent retry.
+            if not matches(captured, (fingerprint, None)) or not os.path.samestat(
+                before, captured.lstat()
+            ):
+                publish(held, b"changed")
+                raise PauseError("New edit during sync.")
             check_mode(captured, limit)
             move(captured, target)
         except FileExistsError:

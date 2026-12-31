@@ -1940,6 +1940,55 @@ def test_late_save_resume_preserves_later_edits(
 
 
 @pytest.mark.parametrize("stop", ["original", "checkout"])
+@pytest.mark.parametrize("change", ["replace", "rewrite", "identical"])
+def test_late_save_rechecks_capture_after_ready(
+    helper, tmp_path, monkeypatch, stop, change
+):
+    monkeypatch.chdir(tmp_path)
+    slot = Path("backup")
+    slot.mkdir()
+    copies = {"base": b"base", "local": b"local", "incoming": b"remote"}
+    for key, data in copies.items():
+        (slot / key).write_bytes(data)
+    hashes = {key: hashlib.sha256(data).hexdigest() for key, data in copies.items()}
+    record = {"path": "guide.md", "hashes": hashes}
+    (slot / "clean").write_bytes(copies["base"])
+    (slot / "replacement").write_bytes(copies["local"])
+    captured = slot / stop
+    captured.write_bytes(b"late save")
+    restore = helper["restore_file"]
+    monkeypatch.setitem(restore.__globals__, "rev", lambda ref: "old")
+    args = slot, record, False, "old", False, {"guide.md": 0o666}
+
+    def interrupt():
+        raise InterruptedError
+
+    monkeypatch.setitem(restore.__globals__, "ready", interrupt)
+    with pytest.raises(InterruptedError):
+        restore(*args)
+    assert (slot / "manual-edit").is_file()
+    data = b"late save" if change == "identical" else b"new bytes"
+
+    def change_during_retry():
+        if change == "rewrite":
+            captured.write_bytes(data)
+        else:
+            other = slot / "other"
+            other.write_bytes(data)
+            other.replace(captured)
+
+    monkeypatch.setitem(restore.__globals__, "ready", change_during_retry)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not Path("guide.md").exists()
+    assert captured.read_bytes() == data
+    monkeypatch.setitem(restore.__globals__, "ready", lambda: None)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not Path("guide.md").exists() and captured.read_bytes() == data
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
 @pytest.mark.parametrize("initial", [0o600, 0o644])
 def test_late_save_checks_permissions_before_retry(
@@ -2744,6 +2793,35 @@ def test_link_or_html_tick_cannot_mask_a_code_span(helper, tmp_path, literal):
         )
 
 
+@pytest.mark.parametrize(
+    "prefix",
+    [b'[ref](url "`")', b'[ref](url\n"`")', b'<span title="`">'],
+)
+def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
+    base = b"See " + prefix + b" <!-- `\nFirst line\nSecond line\n-->\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("underline", [b"===", b"---", b"  -\t", b"   == "])
+def test_multiline_setext_heading_is_not_prose(helper, tmp_path, underline):
+    base = b"Allow\nvisitors\n" + underline
+    with pytest.raises(helper["PauseError"], match="heading"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"Allow", b"Deny"),
+            base.replace(b"visitors", b"staff"),
+            tmp_path,
+        )
+
+
 @pytest.mark.parametrize("rule", [b"***", b" _ _ _ ", b"  - - -", b"---", b"==="])
 def test_markdown_break_starts_a_new_paragraph(helper, tmp_path, rule):
     base = b"Unclosed `tick\n" + rule + b"\nFirst line\nSecond line\n"
@@ -3006,8 +3084,25 @@ def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
     assert result == base.replace(b"One", b"First").replace(b"Five", b"Last")
 
 
-def test_noninitial_number_cannot_interrupt_prose(helper, tmp_path):
-    base = b"Previous line\n2. literal number\nFirst line\nSecond line\n"
+@pytest.mark.parametrize(
+    "intro",
+    [b"    sample", b"\tsample", b"Part\n\n  \tsample\n    more", b"# H\n    sample"],
+)
+def test_numbered_list_after_indented_code(helper, tmp_path, intro):
+    base = intro + b"\n8. Prepare\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prose", [b"Previous line", b"Previous line\n    sample"])
+def test_noninitial_number_cannot_interrupt_prose(helper, tmp_path, prose):
+    base = prose + b"\n2. literal number\nFirst line\nSecond line\n"
     result = helper["combine"](
         "AGENTS.md",
         base,
@@ -3095,6 +3190,7 @@ def test_numbered_list_needs_a_unique_anchor(helper, tmp_path, prefix):
         (b"", b"8. Save\n"),
         (b"", b"4. Save\n1. Restart\n"),
         (b"", b"4) Save\n"),
+        (b"", b"\n## Other\n1. Check"),
     ],
 )
 def test_numbered_list_requires_a_continuous_run(helper, tmp_path, prefix, suffix):
