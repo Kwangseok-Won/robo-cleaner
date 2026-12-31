@@ -675,7 +675,7 @@ def pending_literal(line, closing=None, *, prose=False, mask=None):
 INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
 
 
-def mask_inline_literals(line, state, math):
+def mask_inline_literals(line, state, math, definition):
     """Hide code and quoted text from reference checks once the literal closes."""
     start = 0
     width, depth, quote = state
@@ -737,7 +737,7 @@ def mask_inline_literals(line, state, math):
         elif not literal:
             if token == b"](":
                 depth = 1
-            elif token == b"]:":
+            elif token == b"]:" and match.start() == definition:
                 depth = -2 if line[match.end() :].strip() else -3
             elif token.startswith(b"<") and len(token) > 1:
                 depth = -1
@@ -843,13 +843,28 @@ def list_depth(line, depth, after_blank, block, starts_item):
     return None if after_blank else depth
 
 
-def reference_start(source, line, start, index, last_edit):
+def definition_marker(line, continuing, can_start):
+    """Locate ]: only for a label at the beginning of a paragraph or definition."""
+    pos = 0
+    if not continuing:
+        opening = can_start and re.match(rb" {0,3}\[", line)
+        if not opening:
+            return False, None
+        pos = opening.end()
+    for bracket in re.finditer(rb"[][]", line[pos:]):
+        index = pos + bracket.start()
+        if not escaped(line, index):
+            return False, index if line.startswith(b"]:", index) else None
+    return True, None
+
+
+def reference_start(source, line, start, index, last_edit, definition):
     """Track possible reference labels, including shortcut links and definitions."""
     for bracket in re.finditer(rb"[][]", source):
         pos = bracket.start()
         # A definition can contain a literal HTML opener in the label and
         # its terminator in the title. Do not mask the intervening ]:.
-        if source[pos] != line[pos] and not source.startswith(b"]:", pos):
+        if source[pos] != line[pos] and pos != definition:
             continue
         if escaped(source, pos):
             continue
@@ -878,6 +893,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
     tick_lines = 0
     label = None
     last_edit = -1
+    defining = False
     math = raw_html = inline_html = False
     span = (0, 0, None)
     for i, line in enumerate(lines):
@@ -995,6 +1011,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
         paragraph_start = bool(not line.strip() or block or fence)
         if boundary or fence or following or html_block or raw_html:
             label = None
+            defining = False
             span = (0, 0, None)
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
@@ -1012,14 +1029,17 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             html_end = pending_literal(visible, prose=inline_html, mask=text)
             # A heading cannot start a span or a label in the next paragraph.
             if not (raw_html or heading):
-                span, math = mask_inline_literals(text, span, math)
+                # Definitions may be adjacent, but cannot interrupt prose.
+                can_start = i == paragraph or (span[1] == -2 and not span[2])
+                defining, definition = definition_marker(line, defining, can_start)
+                span, math = mask_inline_literals(text, span, math, definition)
                 # A tick in a closed title may leave an odd raw tick count.
                 unclosed = unclosed and b"`" in text
                 # A shortcut reference can be just [label]. Look beyond the
                 # last edit until its closing bracket or the end of the paragraph.
                 if i in edited:
                     last_edit = i
-                label = reference_start(line, text, label, i, last_edit)
+                label = reference_start(line, text, label, i, last_edit, definition)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed
