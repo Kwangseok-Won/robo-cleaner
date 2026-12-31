@@ -577,12 +577,16 @@ def front_matter_end(lines):
 def guard_code_spans(lines, edited):
     """Only auto-merge prose when its paragraph's code spans fit on one line."""
     fence = None
-    touched = ambiguous = False
+    touched = ambiguous = markup = False
+    tick_lines = 0
     for i, line in enumerate(lines):
         previous, fence = fence, fence_after(fence, line)
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
-        if previous or fence or heading or not line.strip():
-            touched = ambiguous = False
+        # Thematic breaks and setext underlines also end a paragraph.
+        rule = re.fullmatch(rb" {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*\n?", line)
+        if previous or fence or heading or rule or not line.strip():
+            touched = ambiguous = markup = False
+            tick_lines = 0
             continue
         # Matching an orphan backtick to an opener on a later line can
         # misclassify the code in between as independent sentences.
@@ -597,8 +601,12 @@ def guard_code_spans(lines, edited):
                     pos -= 1
                 width = size - (match.start() - pos) % 2
         touched |= i in edited
-        ambiguous |= bool(width)
-        check(not (ambiguous and touched), "Multiline or unclosed Markdown code span.")
+        # A link title or HTML attribute may contain literal backticks.
+        # Do not pair those across potential span boundaries.
+        markup |= b"](" in line or b"]:" in line or b"<" in line
+        tick_lines += b"`" in line
+        ambiguous |= bool(width) or (markup and tick_lines > 1)
+        check(not (ambiguous and touched), "Ambiguous Markdown code span.")
 
 
 def replace_bullet(old, local, remote):
@@ -1827,20 +1835,29 @@ def verify_signatures():
         options = iter(shlex.split(os.fsdecode(raw)))
     except ValueError as exc:
         raise PauseError("Check branch.main.mergeOptions.") from exc
+    needs_value = (
+        "--message",
+        "--file",
+        "--strategy",
+        "--strategy-option",
+        "--into-name",
+        "--cleanup",
+    )
     for option in options:
         if option == "--":
             break
-        if option in ("--verify-signatures", "--no-verify-signatures"):
-            required = option == "--verify-signatures"
+        # Git accepts unambiguous prefixes. --[no-]verify alone controls
+        # hooks and must never be treated as a signature policy.
+        if option.startswith("--verify-") and "--verify-signatures".startswith(option):
+            required = True
+        elif option.startswith("--no-verify-") and "--no-verify-signatures".startswith(
+            option
+        ):
+            required = False
         # A required short option can end a cluster (-qm MESSAGE).
         # An attached value (-qmMESSAGE) consumes no further argument.
-        elif re.fullmatch(r"-[nveq]*[mFsX]", option) or option in (
-            "--message",
-            "--file",
-            "--strategy",
-            "--strategy-option",
-            "--into-name",
-            "--cleanup",
+        elif re.fullmatch(r"-[nveq]*[mFsX]", option) or (
+            option.startswith("--") and any(k.startswith(option) for k in needs_value)
         ):
             next(options, None)
     return required
@@ -1851,7 +1868,10 @@ def advance(old, new, overlap, scheduled):
     # an unsigned tip. Git still enforces its trust policy during the merge.
     if scheduled and overlap and verify_signatures():
         try:
-            git("verify-commit", new)
+            # Unlike verify-commit, merge defaults to at least marginal trust.
+            level = git("config", "--default", "marginal", "--get", "gpg.minTrustLevel")
+            trust = os.fsdecode(level.removesuffix(b"\n"))
+            git("-c", f"gpg.minTrustLevel={trust}", "verify-commit", new)
         except subprocess.CalledProcessError as exc:
             raise PauseError("Cannot verify the incoming commit signature.") from exc
     edits = prepare(old, new, overlap)

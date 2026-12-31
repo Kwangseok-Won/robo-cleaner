@@ -2633,6 +2633,32 @@ def test_unmatched_tick_before_multiline_code(helper, tmp_path, prefix):
         )
 
 
+@pytest.mark.parametrize("literal", [b'[ref](url "`")', b'<span title="`">'])
+def test_link_or_html_tick_cannot_mask_a_code_span(helper, tmp_path, literal):
+    base = b"See " + literal + b" `call\nlambda x, y=0:\nx\nend` " + literal + b"\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b", y=0", b""),
+            base.replace(b"\nx\n", b"\nx+y\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("rule", [b"***", b" _ _ _ ", b"  - - -", b"---", b"==="])
+def test_markdown_break_starts_a_new_paragraph(helper, tmp_path, rule):
+    base = b"Unclosed `tick\n" + rule + b"\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result.endswith(b"\nOne line\nTwo line\n")
+
+
 def test_unmatched_run_does_not_hide_multiline_code(helper):
     with pytest.raises(helper["PauseError"], match="code span"):
         helper["guard_code_spans"]([b"First ``", b"Example `a", b"b`"], {1, 2})
@@ -3104,6 +3130,40 @@ def test_unsigned_merge_refusals_do_not_accumulate_backups(clones):
     assert git(local, "rev-parse", "HEAD") == target
 
 
+@pytest.mark.parametrize("trust", [None, "fully", "undefined"])
+def test_overlap_checks_the_merge_trust_threshold(helper, monkeypatch, trust):
+    # Model a valid signature from a key with undefined trust. No keyring needed.
+    checked = []
+    commands = helper["advance"].__globals__
+
+    def observe(*args):
+        if args[0] == "config":
+            if args[-1] == "merge.verifySignatures":
+                return b"true\n"
+            if args[-1] == "branch.main.mergeOptions":
+                return b"\n"
+            assert args[-1] == "gpg.minTrustLevel"
+            level = trust or args[args.index("--default") + 1]
+            return level.encode() + b"\n"
+        assert args[-2:] == ("verify-commit", "tip")
+        checked.append(args)
+        if args[:2] in (
+            ("-c", "gpg.minTrustLevel=marginal"),
+            ("-c", "gpg.minTrustLevel=fully"),
+        ):
+            raise subprocess.CalledProcessError(1, args)
+
+    def prepare(*args):
+        raise helper["PauseError"]("Reached preparation")
+
+    monkeypatch.setitem(commands, "git", observe)
+    monkeypatch.setitem(commands, "prepare", prepare)
+    reason = "Reached preparation" if trust == "undefined" else "Cannot verify"
+    with pytest.raises(helper["PauseError"], match=reason):
+        helper["advance"]("old", "tip", {"note.md"}, True)
+    assert len(checked) == 1
+
+
 def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
     local, upstream = editable_files
     git(local, "config", "merge.verifySignatures", "true")
@@ -3134,6 +3194,11 @@ def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
         ("true", "--no-verify-signatures -qm '--verify-signatures'", True),
         ("false", "--verify-signatures -vnm '--no-verify-signatures'", False),
         ("true", "-qmm --no-verify-signatures", True),
+        ("false", "--verify-sig", False),
+        ("true", "--no-verify-s", True),
+        ("true", "--no-verify-sig --mes '--verify-sig'", True),
+        ("false", "--verify", True),
+        ("true", "--no-verify", False),
     ],
 )
 def test_overlap_follows_branch_signature_options(
