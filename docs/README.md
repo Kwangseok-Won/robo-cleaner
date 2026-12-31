@@ -14,7 +14,7 @@
 - [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). 설치한 뒤에는 터미널을 새로 엽니다. uv가 이미 있으면 최신으로 올립니다. 공식 설치 파일로 깔았으면 `uv self update`, 패키지 관리자로 깔았으면 그 관리자(예: `pipx upgrade uv`)로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
 - Python 3.15, MuJoCo 4.1.0, NumPy 2.5.5. uv가 받으므로 따로 설치하지 않습니다([개발 환경 명세](env.md)).
 - 디스크 여유 약 1GB.
-- 화면이 없는 Linux에서는 `sudo apt update && sudo apt install libegl1 libgl1`로 그림 라이브러리를 설치합니다.
+- 화면이 없는 Linux에서는 그림 라이브러리도 설치합니다. Ubuntu와 Debian은 `sudo apt update && sudo apt install libegl1 libgl1`입니다. `apt`가 없는 배포판에서는 `libEGL.so.1`과 `libGL.so.1`이 든 패키지를 그 배포판의 방법으로 설치합니다.
 
 ## 설치 (처음 한 번)
 
