@@ -44,7 +44,12 @@ def told(text, row):
     (name,) = re.findall(r"^(\S+)\. ", line)
     (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", line)
     (tag,) = re.findall(r"태그\S* `(v[^`]*)`", line)
-    return name, commit[:7], tag
+    return name, commit, tag
+
+
+def same_commit(one, other):
+    """A name may be cut short, so the shorter one has to begin the longer one."""
+    return one.startswith(other) or other.startswith(one)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +94,22 @@ def test_only_one_row_tells_what_is_handed_over():
             told(text.replace(lost, ""), "버전")
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
-    assert told(whole, "코드") == ("v1.1.0", "0123456", "v1.1.0")
+    assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0")
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        ("b600e58", "b600e58", True),
+        ("b600e58", "b600e58a1c", True),
+        ("b600e58a1c", "b600e58", True),
+        ("1234567a", "1234567b", False),  # the first seven are the same
+        ("1234567a", "1234567bc", False),
+        ("1234567", "2345678", False),
+    ],
+)
+def test_two_names_of_one_commit(one, other, same):
+    assert same_commit(one, other) is same
 
 
 def test_the_documents_tell_the_version_of_the_package():
@@ -99,7 +119,8 @@ def test_the_documents_tell_the_version_of_the_package():
     (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
     row, handed = told(note, "버전"), told(register, "코드")
-    assert row[1:] == handed[1:] and row[-1] == tag_of(version())
+    assert same_commit(row[1], handed[1])
+    assert row[-1] == handed[-1] == tag_of(version())
     assert {title, row[0], handed[0], entry} <= names(version())
 
 
