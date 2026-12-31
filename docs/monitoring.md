@@ -410,9 +410,11 @@ claude --mcp-config web/compare/mcp.json
 | [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) 0.85 | JavaScript의 줄바꿈과 띄어쓰기를 맞추기 | 넣지 않았습니다. 돌려 보니 웹 코드 62개 파일 가운데 58개를 고쳐 5,500줄이 늘었습니다. 뜻은 그대로인데 이력과 리뷰에서 볼 것만 많아집니다. | 여러 사람이 웹 코드를 고치기 시작할 때입니다. 서식만 바꾸는 PR을 먼저 따로 냅니다. |
 | [Knip](https://github.com/webpro-nl/knip#coding-agents) 6.59와 [MCP 서버](https://knip.dev/blog/for-editors-and-agents#mcp-server) | 아무도 쓰지 않는 파일, 내보내기와 의존성 찾기 | 넣지 않았습니다. 한 번 돌려 보니 웹 화면에는 지울 것이 없었습니다. 비교 화면에서는 서버가 다른 폴더의 파일을 이어 주는 것을 몰라서 멀쩡한 것까지 알렸습니다. | 화면이나 의존성을 여럿 지운 뒤에 `npx`로 한 번 돌립니다. MCP 서버는 설정을 도와주는 것이라 그때도 없어도 됩니다. |
 | [Triton Inference Server](https://github.com/triton-inference-server) 2.76 | 학습한 모델을 서버로 띄워 여러 프로그램에 답하기 | 넣지 않았습니다. [보정 신경망](../models/correction/README.md)은 숫자 7,813개이고 로봇의 프로그램 안에서 0.01ms도 안 되어 답합니다. 서버로 옮기면 느려지고, 연결이 끊겼을 때 멈추는 방법도 따로 만들어야 합니다. | 큰 검출기 하나를 여러 로봇이 나눠 쓸 때입니다. 그래픽 카드가 없어도 돌지만, 앞으로의 지원은 [개발사의 안내](https://github.com/triton-inference-server)부터 확인합니다. |
+| [FastAPI의 OpenAPI 문서](https://fastapi.tiangolo.com/tutorial/first-steps/#openapi) 0.170 | 서버가 받는 명령과 답을 코드에서 뽑아, 다른 프로그램이 읽을 문서로 만들기 | [웹 제어](web_pages.md#웹-제어)에는 넣지 않았습니다. 같은 제어를 FastAPI로 옮겨 보니 Python 3.15에서 돌고 0.5초 안에 멈췄습니다. 그러나 어느 페이지에서 온 명령인지, 누가 움직이는 중인지, 멈추기 전에 보낸 명령인지 보는 코드는 그대로 직접 써야 했습니다. 패키지는 14개 늘고, 명령을 읽을 프로그램은 우리 화면 하나뿐입니다. [자세한 결과](#웹-제어를-fastapi로-옮겨-본-결과) | ROS 2 작업 노드처럼 다른 프로그램이 명령을 보낼 때입니다. 서버는 그대로 두고 명령의 문서부터 적습니다. 저장한 기록의 [조회 서버](#웹-관제를-시작할-때)는 계획대로 FastAPI로 만듭니다. |
+| [ONNX의 에이전트 지침](https://github.com/onnx/onnx/blob/main/CLAUDE.md) | 모든 에이전트가 읽는 지침 하나와, 필요할 때만 읽는 절차([.agents/skills](https://github.com/onnx/onnx/tree/main/.agents/skills))를 나누기 | 아직 나누지 않았습니다. 우리 [작업 지침](../AGENTS.md)은 29,949바이트이고, 지침을 [합쳐서 32KiB까지만](https://learn.chatgpt.com/docs/agent-configuration/agents-md) 읽는 에이전트가 있습니다. 그 가운데 31%가 PC의 자동 동기화라 그것부터 옮기면 넉넉해집니다. | 팀이 나누기로 정할 때입니다. `.agents/skills`를 찾지 않는 에이전트도 있으므로 언제 무엇을 읽을지는 작업 지침의 표에 적습니다. ONNX처럼 파일을 링크로 잇는 방법은 쓰지 않습니다. Windows의 Git은 설정에 따라 링크를 글자 한 줄로 받습니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh부터 Triton까지는 12월 31일에 봤습니다. OpenSearch, Stately와 Triton도 설치해 보지 않았습니다. Oxfmt, Knip과 websockify는 저장소 밖에서 돌려 봤습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh부터 ONNX까지는 12월 31일에 봤습니다. OpenSearch, Stately와 Triton도 설치해 보지 않았습니다. Oxfmt, Knip, websockify와 FastAPI는 저장소 밖에서 돌려 봤습니다. ONNX의 지침을 설명한 [DeepWiki 글](https://deepwiki.com/onnx/onnx/10.4-ai-agent-skills-and-instructions)은 요청이 많다는 답(429)만 와서 읽지 못했습니다.
 
 #### Zenoh를 지금 쓰지 않는 까닭
 
@@ -439,6 +441,21 @@ uvx --from duckdb-cli==2.0.1 duckdb -c "select reason, stage, count(distinct epi
 - **로컬로 띄우는 스크립트는 그대로 쓰지 않습니다.** [기본값](https://github.com/opensearch-project/opensearch-agent-skills/blob/main/skills/opensearch-skills/scripts/start_opensearch.sh)이 로그인을 끄고 포트 9200과 9600을 모든 네트워크 주소로 엽니다. 같은 Wi-Fi의 누구나 읽고 지울 수 있습니다. 데이터를 둘 볼륨도 없어 다시 띄우면 사라집니다. 쓰려면 포트 앞에 `127.0.0.1:`을 붙이고 볼륨을 더합니다.
 - **MCP 서버는 처음부터 지우는 일까지 합니다.** 기본으로 켜진 `GenericOpenSearchApiTool`이 모든 API를 부릅니다. `OPENSEARCH_SETTINGS_ALLOW_WRITE=false`로 쓰기를 끄고 필요한 도구만 켭니다.
 - **스킬은 MCP 서버가 없으면 `.mcp.json` 같은 에이전트의 설정 파일에 스스로 적어 넣습니다.** 먼저 물어보라는 말은 없습니다. 써 볼 때는 다른 폴더에서 합니다.
+
+#### 웹 제어를 FastAPI로 옮겨 본 결과
+
+[웹 제어의 서버](../scripts/web_control.py)에서 요청을 받는 부분만 FastAPI 0.170.8과 uvicorn 0.58.0으로 바꾼 사본을 만들어 같은 요청을 보냈습니다. 로봇을 움직이고 멈추는 코드는 그대로 두었습니다.
+
+| 본 것 | 지금(표준 라이브러리) | FastAPI 사본 |
+| --- | --- | --- |
+| 멈추기를 누르면 0.5초 안에 멈추는지 | 통과 | 통과 |
+| 요청을 받는 코드 | 95줄 | 164줄 |
+| 새로 설치하는 패키지 | 없음 | 14개, 11MB |
+| 팔이 움직일 때 Ctrl+C | 그 자리에서 멈추고 0.5초 뒤에 끝남 | 안내에 나온 대로 만들면 열린 화면을 기다리느라 3초 가까이 더 움직임 |
+
+- **안전에 필요한 검사는 대신해 주지 않습니다.** 들어 있는 기능(TrustedHostMiddleware, CORSMiddleware)만 켜고 다른 사이트의 주소(`Origin`)를 적은 명령을 보내니 그대로 실행했습니다. 브라우저가 먼저 물어보고 막아 주는 것에만 기대게 됩니다. 한 화면만 움직이게 하는 것과 멈추기 전에 보낸 명령을 버리는 것도 직접 써야 합니다.
+- **OpenAPI 문서는 명령의 모양만 적습니다.** 한 화면만 움직일 수 있다는 규칙, 0.5초와 3초 같은 시간과 명령의 순서는 설명 글로만 남길 수 있습니다. WebSocket은 문서에 나오지 않습니다.
+- **제어에 쓰게 되면 `/docs`, `/redoc`과 `/openapi.json`을 끕니다.** 두 화면은 [다른 사이트(cdn.jsdelivr.net)의 스크립트](https://github.com/fastapi/fastapi/blob/master/fastapi/openapi/docs.py)를 불러옵니다. 그 스크립트는 우리 서버의 주소에서 도므로 로봇을 움직일 수 있습니다. 종료할 때 기다리지 않게 `timeout_graceful_shutdown=0`도 줍니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 
