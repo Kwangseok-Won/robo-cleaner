@@ -687,16 +687,18 @@ def list_depth(line, depth, after_blank, block, starts_item):
 
 
 def guard_code_spans(lines, edited):
-    """Check each edited paragraph in context, up to its next boundary."""
+    """Check edited paragraphs and return the enclosing section for list edits."""
     last = max(edited, default=-1)
-    fence = title = html_end = ordered = None
+    fence = html_end = ordered = None
+    section = []
     touched = ambiguous = markup = False
     depth = None
     quoted = False
     paragraph_start = True
+    paragraph = 0
     tick_lines = 0
     for i, line in enumerate(lines):
-        heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
+        heading = re.match(rb" {0,3}(#{1,6})(?:[ \t\n]|$)", line)
         # A list can interrupt prose only with content, and an ordered
         # list can do so only at 1. Other numbers can belong to inline code.
         item = re.match(rb" {0,3}[-*+][ \t]+\S", line)
@@ -754,6 +756,19 @@ def guard_code_spans(lines, edited):
         ):
             check(i not in edited, "Edit inside a code block.")
             continue
+        if paragraph_start or heading:
+            paragraph = i
+        if (
+            i <= last
+            and not (fence or depth)
+            and (heading or (underline and not paragraph_start))
+        ):
+            # A repeated subheading alone cannot identify its parent section.
+            # Include every line of a Setext title, not just its underline.
+            level = len(heading[1]) if heading else (1 if b"=" in line else 2)
+            while section and section[-1][0] >= level:
+                section.pop()
+            section.append((level, lines[paragraph : i + 1]))
         paragraph_start = bool(
             not line.strip() or heading or rule or underline or fence or html_block
         )
@@ -773,8 +788,6 @@ def guard_code_spans(lines, edited):
         previous, fence = fence, following
         if previous or fence:
             check(i not in edited, "Edit inside a code block.")
-        elif heading and line.startswith(b"#") and i <= last:
-            title = line
         if previous or fence or boundary:
             touched = ambiguous = markup = False
             tick_lines = 0
@@ -791,7 +804,7 @@ def guard_code_spans(lines, edited):
             not ((depth or quoted) and i in edited and not item),
             "List continuation conflict.",
         )
-    return title
+    return section
 
 
 def replace_bullet(old, local, remote):

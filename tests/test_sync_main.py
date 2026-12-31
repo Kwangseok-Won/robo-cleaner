@@ -3126,6 +3126,35 @@ def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path, intr
     assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        b"Visitors\n===\n",
+        b"Visitors\nand staff\n---\n",
+        b"  # Visitors\n\n",
+        b"# Visitors\n## Rules\n",
+    ],
+)
+def test_bullet_must_stay_in_the_same_section(helper, tmp_path, heading):
+    base = heading + b"- Ask staff\n- Wait for reply\n"
+    local = base.replace(b"Ask staff", b"Grant access")
+    remote = base.replace(b"Visitors", b"Strangers").replace(
+        b"Wait for reply", b"Check ID"
+    )
+    with pytest.raises(helper["PauseError"], match="List context"):
+        helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+
+
+def test_bullet_allows_unchanged_setext_section(helper, tmp_path):
+    base = b"Old intro\n\nVisitors\nand staff\n===\n- Ask staff\n- Wait for reply\n"
+    local = base.replace(b"Ask staff", b"Grant access")
+    remote = base.replace(b"Old intro", b"New intro").replace(
+        b"Wait for reply", b"Check ID"
+    )
+    result = helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+    assert result == remote.replace(b"Ask staff", b"Grant access")
+
+
 def test_list_link_does_not_join_separate_inline_code_items(helper, tmp_path):
     base = b"- [Docs](guide.md)\n- Run `one`\n- Run `two`\n"
     result = helper["combine"](
