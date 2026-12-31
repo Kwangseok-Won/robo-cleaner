@@ -175,9 +175,9 @@ class Robot:
 
 
 @contextmanager
-def run(folder, seed, *through):
-    """One episode as a person starts it."""
-    command = [sys.executable, *through, ROOT / "src/run.py", "--seed", seed]
+def run(folder, seed, *through, more=()):
+    """One episode as a person starts it. more: options of the robot."""
+    command = [sys.executable, *through, ROOT / "src/run.py", "--seed", seed, *more]
     # What the robot complains about goes to a file. A pipe that is full would stop it.
     with (
         tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as errors,
@@ -324,3 +324,57 @@ def test_the_page_shows_what_the_robot_did(page, address, tmp_path):
     ours = f"https://github.com/Kwangseok-Won/robo-cleaner/blob/{commit}"
     link = f"{ours}/scripts/bin_motion.py#L{decided}"
     expect(code).to_have_attribute("href", link)
+
+
+def test_the_page_shows_what_a_run_left_behind(page, address, tmp_path):
+    """The photographs and the poses of one that goes well, one that loses the box while
+    it carries it, and one that stops before it moves. The page draws the poses with the
+    model of that very run."""
+    left = page.get_by_role("region", name="사진과 자세")
+    figures, told = left.get_by_role("figure"), left.locator(".poses > p")
+    runs = {
+        "success": ("200", ("--record",)),
+        "failure": ("204", ("--record", "--error", "height", "0.004")),
+        "stop": ("212", ("--record",)),
+    }
+    for outcome, (seed, more) in runs.items():
+        with run(tmp_path, seed, more=more) as robot:
+            _, result = robot.ends()
+        assert result["outcome"] == outcome
+        episode = result["episode_id"]
+        folder = tmp_path / "results/runs" / episode
+        photos = json.loads((folder / "episode.json").read_text())["photos"]
+        taken = [photo for photo in photos.values() if photo]
+        page.goto("about:blank")
+        page.goto(f"{address}log.html#now/{episode}")
+        expect(figures).to_have_count(len(taken))
+        for number, photo in enumerate(sorted(taken, key=lambda p: p["sim_time_s"])):
+            image = figures.nth(number).get_by_role("img")
+            time = f"시뮬레이션 {photo['sim_time_s']:.3f}초"
+            expect(figures.nth(number)).to_contain_text(time)
+            assert image.evaluate("i => i.decode().then(() => i.naturalWidth)") == 640
+        expect(left.get_by_role("alert")).to_have_count(0)
+        if outcome == "stop":
+            assert not (folder / "frames.jsonl").exists() and len(taken) == 1
+            expect(left).to_contain_text("팔이 움직이기 전에 멈춰서 자세가 없습니다.")
+            continue
+        assert len(taken) == 2 if outcome == "success" else len(taken) >= 1
+        frames = (folder / "frames.jsonl").read_text().splitlines()
+        first, *_, last = map(json.loads, frames)
+        time = left.get_by_role("slider", name="시각")
+        # It begins where something went wrong, or else at the beginning.
+        begins = first if outcome == "success" else None
+        expect(time).to_be_enabled(timeout=30_000)
+        if begins:
+            expect(told).to_have_text(re.compile(rf"^{begins['t']:.3f}초, "))
+        else:
+            (stop,) = [e for e in read(tmp_path) if e["episode_id"] == episode][-1:]
+            assert stop["reason"] == "Lost grip at carry"
+            assert stop["sim_time_s"] - float(told.inner_text().split("초")[0]) < 0.05
+            expect(told).to_contain_text(" 운반 단계")
+        for index in (0, len(frames) // 2, len(frames) - 1):
+            time.fill(str(index))
+            expect(told).to_contain_text(f"{json.loads(frames[index])['t']:.3f}초")
+        # The page compares the places of the box and of the fingertip with the record.
+        expect(told).to_contain_text(f"상자에 닿은 턱 {last['jaws']}개")
+        expect(left.get_by_role("alert")).to_have_count(0)

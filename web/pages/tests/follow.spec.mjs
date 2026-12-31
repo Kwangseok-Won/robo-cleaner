@@ -1,54 +1,16 @@
 // The log page while a robot runs. Only the server for development can do that.
 import { execFileSync } from "node:child_process";
-import fs, { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test as base } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readReasons } from "../plugins.js";
+import { event, heard, line, many, test, words } from "./following.mjs";
 import { root } from "./git.mjs";
-import { start } from "./live_server.mjs";
 
 const pages = fileURLToPath(new URL("..", import.meta.url));
-const test = base.extend({
-  folder: async ({}, use) => {
-    const folder = mkdtempSync(join(tmpdir(), "logs-"));
-    await use(folder);
-    rmSync(folder, { recursive: true });
-  },
-  serve: async ({ folder }, use) => {
-    let server;
-    const serve = async (port, file = join(folder, "events.jsonl")) => {
-      await server?.close();
-      server = await start(file, port, join(folder, "vite"));
-      return server.httpServer.address().port;
-    };
-    serve.stop = () => server.close();
-    await use(serve);
-    await server?.close();
-  },
-});
-
-// What the server sends to a page, until that is enough.
-async function heard(port, enough) {
-  const quit = new AbortController(), told = [], { body } = await fetch(`http://127.0.0.1:${port}/events`, { signal: quit.signal });
-  let rest = "";
-  for await (const part of body.pipeThrough(new TextDecoderStream())) {
-    const all = (rest + part).split("\n\n");
-    rest = all.pop();
-    for (const text of all) {
-      told.push(JSON.parse(text.slice("data: ".length)));
-      if (enough(told)) { quit.abort(); return told; }
-    }
-  }
-}
-const event = (episode, sim_time_s, stage, name = "started", more = {}) => ({ episode_id: episode.repeat(8), seq: 1, sim_time_s, stage, event: name, bin_id: 8, attempt: 1, reason: "", ...more });
-const line = (...all) => `${JSON.stringify(event(...all))}\n`;
-const many = (episode, count) => Array.from({ length: count }, (_, i) => line(episode, i, "carry")).join("");
-const words = (page) => page.locator(".xterm-rows > div").evaluateAll((all) => all.map((one) => one.textContent.replace(/[\s\u00a0]+/g, " ").trim()).filter(Boolean));
-
 test("a run that has just failed leads to the stage and to the line of code", async ({ page, serve, folder }) => {
   const port = await serve(0);
   // Only the judge tells the reason here, with the stage that failed.
@@ -203,7 +165,7 @@ test("an event that comes late does not hide a failure, and neither does a missi
   const file = join(folder, "events.jsonl"), judged = (episode, seq, more) => line(episode, 6, "FINISH", "judged", { seq, outcome: "failure", ...more });
   writeFileSync(file, line("a", 4, "lift") + judged("a", 3, { reason: "out_of_bounds", safety: "violation", fault_stage: "carry" }) + line("b", 4, "lift") + judged("b", 2, { safety: "clear" }));
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
-  const failed = page.locator(".troubled button"), place = page.getByRole("region").locator("p");
+  const failed = page.locator(".troubled button"), place = page.getByRole("region", { name: /곳$/ }).locator("p");
   await expect(failed).toHaveText(["1번 · 운반", "2번 · 종료"]);
   appendFileSync(file, line("a", 5, "carry", "started", { seq: 2 })); // of the first one
   await expect(page.getByText("에피소드 2개, 사건 5건. 실패 2.")).toBeVisible();
@@ -228,7 +190,7 @@ test("a violation and a robot that has stopped are told, whatever the judge says
   const file = join(folder, "events.jsonl"), judged = (episode, more) => line(episode, 6, "FINISH", "judged", more), of = (episode) => page.getByRole("combobox", { name: "에피소드" }).selectOption(episode.repeat(8));
   writeFileSync(file, judged("a", { safety: "violation" }) + judged("b", { safety: "violation", outcome: "success" }) + judged("c", { safety: "clear", outcome: "success" }));
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
-  const failed = page.locator(".troubled button"), place = page.getByRole("region").locator("p"), stop = { seq: 3, reason: "Lost grip at carry" };
+  const failed = page.locator(".troubled button"), place = page.getByRole("region", { name: /곳$/ }).locator("p"), stop = { seq: 3, reason: "Lost grip at carry" };
   await expect(page.getByText("에피소드 3개, 사건 3건. 성공 2, 판정 불가 1. 안전 위반 2.")).toBeVisible();
   await expect(failed).toHaveText(["1번 · 종료", "2번 · 종료"]);
   await expect.poll(async () => (await words(page)).filter((row) => /초/.test(row))).toEqual(["6.000초 종료 판정 안전 위반", "6.000초 종료 판정 성공 · 안전 위반", "6.000초 종료 판정 성공 · 안전 위반 없음"]);
