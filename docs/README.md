@@ -1,149 +1,150 @@
-# README · 책상 정리 로봇팔 v1.0
+# 문서 안내 · docs/에 무엇이 있나
 
-07 Deployment · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.1 · 관련 R-06
+16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.2
 
-[저장소 첫 화면](../README.md) · [한 페이지 요약](one_page.md) · [운영 절차](runbook.md) · [산출물 목록](register.md)
+[저장소 첫 화면](../README.md) · [한 페이지 요약](one_page.md) · [산출물 목록](register.md)
 
-**두 층으로 쌓은 상자에서 위 상자를 빈 수납장으로 옮기는 SO-101 로봇팔의 MuJoCo 시뮬레이션입니다.** 명령 한 줄로 한 에피소드를 실행하고 결과를 한 줄로 남깁니다. 실물 로봇팔에서는 실행하지 않았습니다.
+**`docs/`에 있는 문서마다 무엇이 적혀 있는지 한 줄로 적었습니다.** 설치와 실행은 [저장소 첫 화면](../README.md)에, 문서의 버전과 검토 상태는 [산출물 목록](register.md)에 있습니다. 처음이면 바로 아래 표를 위에서부터 읽습니다.
 
-이 문서대로 설치하고, 한 번 실행하고, 남은 기록을 찾아봅니다. 다른 문서를 찾으러 왔으면 [더 읽을 것](#더-읽을-것)으로 갑니다.
+## 먼저 볼 것
 
-## 필요한 것
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [한 페이지 요약](one_page.md) | 에피소드마다의 목표와 결과, 아직 안 되는 것 |
+| [빈 수납장 고르기](multi_bin.md) | 지금의 과제. 사진에서 빈 수납장을 찾아 고르는 순서와 실행 명령, 결과 |
+| [개발 이력](history.md) | 색 분류로 시작해 빈 수납장 선택에 이르기까지 날짜별로 바뀐 것과 그만둔 까닭 |
+| [외부 검토 가이드](review.md) | 만들지 않은 사람이 안착과 정지를 직접 실행하고 기록과 대조하는 순서 |
+| [로드맵](roadmap.md) | 책상에서 집 안까지 여섯 단계, 단계마다 먼저 확인할 것, 쉬운 것부터 늘어놓은 난이도 |
 
-- Windows 11이나 Linux. v1.0은 Linux에서만 평가했습니다.
-- [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). 설치한 뒤에는 터미널을 새로 엽니다. uv가 이미 있으면 최신으로 올립니다. 공식 설치 파일로 깔았으면 `uv self update`, 패키지 관리자로 깔았으면 그 관리자(예: `pipx upgrade uv`)로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
-- Python 3.15, MuJoCo 4.1.0, NumPy 2.5.5. uv가 받으므로 따로 설치하지 않습니다([개발 환경 명세](env.md)).
-- 디스크 여유 약 1GB.
-- 화면이 없는 Linux에서는 `sudo apt update && sudo apt install libegl1 libgl1`로 그림 라이브러리를 설치합니다.
+## 실행하고 운영하기
 
-## 설치 (처음 한 번)
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [운영 절차](runbook.md) | 매일 돌리는 순서, 멈추거나 실패한 까닭을 찾는 표, 결함 등록, 비상 정지 |
+| [릴리스 노트](release.md) | 지금 버전이 하는 일과 평가 결과, 알려진 문제, 다음 버전의 숫자를 정하는 법 |
+| [개발 환경](env.md) | Python과 패키지의 버전, ROS 2, 실물까지 움직일 PC |
+| [웹 화면](web_pages.md) | 브라우저로 소개 Scene, 평가 결과, 설정 비교와 실행 로그를 보는 법, 시뮬레이션의 로봇을 움직이는 법 |
+| [관제 화면 검토](monitoring.md) | 기록을 웹과 RViz 2에서 다시 보는 법, 검토한 도구마다 넣은 까닭과 넣지 않은 까닭 |
+| [라이선스](licenses.md) | AGPL에서 지킬 것 세 가지, YOLO·COCO·DINOv3를 함께 쓸 때의 조건, 우리가 만들지 않은 것 |
 
-1. 저장소를 받습니다. `git clone https://github.com/Kwangseok-Won/robo-cleaner.git`
-2. 폴더로 들어갑니다. `cd robo-cleaner`
-3. 환경을 만들고 패키지를 설치합니다. `uv sync --locked`
-4. 버전을 확인합니다. `uv run --locked python -c "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"`
+## 무엇을 만들지 정한 것
 
-마지막에 `4.1.0 2.5.5`가 나오면 됩니다.
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [문제 정의서](problem.md) | 누구의 어떤 불편을 푸는지, 왜 로봇이어야 하는지, 비슷한 제품 |
+| [팀 차터](charter.md) | 한 줄 목표와 범위, 플랫폼, 역할과 일하는 방식 |
+| [요구사항](requirements.md) | 동작마다의 합격 기준(R 번호)과 그것을 확인하는 테스트(T 번호) |
+| [기능 분해](functions.md) | 목표를 기능 열 가지(F 번호)로 나누고 이은 그림 |
+| [개념 설계](concept.md) | 로봇의 형태 후보 셋을 비교해 책상에 고정한 SO-101을 고른 까닭 |
+| [위험 목록](plan.md) | 개발과 테스트를 막을 수 있는 일과 대책 |
+| [위험성 평가](risk.md) | 물건을 떨어뜨리거나 부딪히지 않게 어느 상태에서 무엇이 막는지 |
+| [개발 계획](wbs.md) | 지금 할 일, 일차별 작업과 완료 기준, 무엇이 끝나야 다음을 시작하는지 |
 
-## 실행
+## 어떻게 만들었나
 
-화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [시스템 구조](architecture.md) | 블록 여섯 개가 주고받는 값(①–⑨), ROS 2 노드 설계, 안전 개념 |
+| [소프트웨어 구조](software.md) | 모듈과 함수마다의 입력과 출력, 한 에피소드에서 지킬 약속 |
+| [구조 대응표](structure.md) | 파일마다 놓을 폴더, 층 규칙, 처음 볼 때 읽는 순서 |
+| [코드 명세](spec/README.md) | 모듈 하나를 만드는 순서와 모듈마다의 명세 목록 |
+| [동작 설계](behavior.md) | 상태가 바뀌는 조건과 시간, 다시 고를 때와 멈출 때, 상자의 어느 변을 잡는지 |
+| [제어 방식](control.md) | 사진에서 모터까지 무엇이 얼마나 자주 도는지. PID, MPC, VLM과 다른 점 |
+| [Scene 구성표](scene.md) | 책상, 로봇, 상자와 수납장의 크기와 자리, 바꾸는 법 |
 
-```bash
-uv run --locked python src/run.py --seed 200 --condition layout
-```
+## 로봇과 카메라, 실물 준비
 
-- `--seed`는 물건의 배치를 정하는 번호입니다. 번호와 조건이 같으면 배치도 같습니다. `--condition layout`은 [30회 평가](eval.md#평가-조건)처럼 자리와 각도까지 조금씩 바꿉니다.
-- 한 번에 하나씩 실행합니다. 모든 실행이 같은 기록 파일에 씁니다.
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [기구 설계](mechanism.md) | 팔이 닿고 들어 올릴 수 있는 자리, 수납장과 띄울 거리 |
+| [구동과 전원](drive.md) | 관절이 버티는 무게, 실물 서보와 전원, 번호와 영점 맞추기, 처짐과 흔들림 |
+| [센서 설계](sensors.md) | 언제 찍고 무엇을 읽는지, 팔이 가리는 곳 |
+| [부품표](bom.md) | 살 것과 수량, 실물에서 확인할 것 |
+| [카메라로 위치 구하기](vision.md) | 고정 카메라 한 대로 잰 위치의 오차, 빛이 달라질 때, 목표가 아닌 물건을 거르는 법 |
+| [실물 카메라](camera.md) | 쓸 휴대전화 세 대, 종이를 인쇄해 카메라를 확인하는 법, 로봇에 달 카메라 후보 |
+| [조명과 카메라 수](bin_views.md) | 빛 열 가지와 카메라 1–3대에서 어느 수납장을 고르는지 |
+| [실물 준비](setup.md) | 상자와 수납장 만들기, 마커 인쇄와 배치, 책상에 놓는 자리 |
+| [카메라 설치 가이드](sensor_installation.md) | 줄자로 재는 순서, 렌즈 높이와 각도, 현장 점검표 |
 
-## 정상이면 이렇게 나옵니다
+## 동작 실험
 
-```json
-{"seed": 200, "condition": "layout", "bin_id": 7, "episode_id": "…", "outcome": "success", "elapsed_s": 8.3, "reason": "", "safety": "clear", "environment": "core"}
-```
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [상자 하나 옮기기](pick_place.md) | 첫 과제. 사진 한 장으로 상자를 집어 수납장에 넣기 |
+| [같은 상자 두 개 쌓기](stack_boxes.md) | 아래 상자를 고정하지 않고 위에 올리기 |
+| [맨 위 상자만 옮기기](top_box.md) | 두 층에서 위 상자만 들어 세 곳에 놓기 |
+| [손목 돌리기](wrist_place.md) | 상자를 든 채 손목을 돌려 방향을 바꿔 놓기 |
+| [굴리기](roll_stack.md) | 책상에서 90°나 180° 굴려 쌓거나 제자리로 되돌리기 |
+| [공중에서 뒤집기](air_turn.md) | 위 상자를 쥔 채 옆면과 밑면을 위로 돌리기 |
+| [탑의 높이](tower_height.md) | 몇 층까지 올릴 수 있는지. 5층에서 아래 상자가 밀립니다 |
+| [탑 옆으로 지나가기](tower_paths.md) | 두 층 탑을 건드리지 않고 돌거나 넘는 경로 |
+| [탑에 다리 놓기](tower_bridge.md) | 두 층 탑 두 개에 상자 하나를 걸치기 |
+| [마커 줄이기](fewer_marks.md) | 마커와 바닥 격자 11장을 A4 한 장으로 줄이면 무엇이 되고 안 되는지, 카메라를 달 자리 |
+| [외란에 강한 제어](robust_control.md) | 무르고 밀리는 팔에서 고전 보정과 강화학습을 견준 결과 |
+| [11일차 통합](integration.md) | 사진부터 안착까지 한 에피소드로 이은 과정, 영상과 단계별 기록 |
 
-`outcome`이 `success`면 [요구사항](requirements.md#빈-수납장-선택)을 지킨 에피소드입니다. 여기서는 위 상자를 7번 수납장에 놓았고 시뮬레이션의 시각으로 8.3초가 걸렸습니다. `episode_id`는 실행할 때마다 다릅니다. 앞에 나오는 `WARNING: Attaching a spec with an empty prefix …`는 신경 쓰지 않아도 됩니다.
+## 테스트와 평가
 
-상태 기록은 `logs/run_200.csv`에 남습니다. 단계마다 시작한 시각(초)이 한 줄씩 적힙니다.
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [테스트 목록](tests.md) | 요구사항마다 어느 테스트가 확인하는지, 테스트를 쓰고 검토하는 법 |
+| [30회 평가](eval.md) | 배치를 조금씩 바꾼 30회의 결과와 실패를 나눈 표 |
+| [결함 기록](defects.md) | 평가와 실험에서 찾은 결함 일곱 건의 재현 방법과 심각도 |
+| [결함 수정 기록](fixes.md) | 결함 다섯 건을 하나씩 고친 방법과 다시 잰 결과 |
+| [인수 테스트](uat.md) | 사용자가 하려던 일로 본 결과, 요구사항과 필요의 차이 |
+| [시뮬레이션의 한계](pilot.md) | 실물에서 생길 오차를 한 가지씩 넣은 결과와 파일럿 제안 |
+| [운영 리포트](ops_report.md) | 에피소드 21회를 7일로 나눠 돌리고 기록으로 고장을 찾은 과정 |
+
+## 관리와 기록
+
+| 문서 | 무엇이 적혀 있나 |
+| --- | --- |
+| [산출물 목록](register.md) | 문서마다의 버전, 작성과 검토 상태, 배포 묶음 |
+| [개발 기록](dev_log.md) | 날짜마다 무엇을 요청받아 어떻게 고쳤는지, 테스트의 첫 결과 |
+| [최종 정리](final.md) | 16일 동안 만든 것과 돌아보기, 다음 버전의 후보, 사람이 할 일 |
+
+글이 아닌 것은 폴더에 있습니다. [`img/`](img/)에는 문서에 쓴 그림과 영상이, [`demo/`](demo/)에는 근거로 남긴 실행 기록이 일차별로 있습니다.
 
 <details>
-<summary>시드 200의 단계 15개</summary>
+<summary>일차별로 찾기</summary>
 
-```csv
-t_s,state
-0.0,SELECT
-0.0,standby
-0.005,unfold
-1.505,prepare
-2.505,approach
-3.505,descend
-4.105,close
-4.505,hold
-4.605,lift
-5.205,carry
-6.405,lower
-7.005,release
-7.305,retreat
-7.805,settle
-8.3,FINISH
-```
-
-`SELECT`에서 수납장을 고르고 `FINISH`에서 판정합니다. 그 사이는 팔이 움직이는 순서입니다. [단계마다 하는 일](control.md#움직이는-동안에는-왜-더-뒤처지나)
+| 일차 | 주제 | 자료 |
+| --- | --- | --- |
+| 1 | 팀과 저장소 | [팀 차터](charter.md) · [산출물 목록](register.md) · [저장소 주소](register.md#repository) |
+| 2 | 문제 정의 | [문제 정의](problem.md) |
+| 3 | 성공 기준 | [요구사항](requirements.md) · [수납장 안착과 정지](tests.md#빈-수납장-선택) |
+| 4 | Scene과 구조 | [구성표](scene.md) · [Scene v0](../scenes/desk_v0.xml) · [시스템 구조](architecture.md) · [안전 개념](architecture.md#d08-안전-개념) |
+| 5 | 기능과 개념 | [기능 분해](functions.md) · [블록도](img/function_blocks.svg) · [개념 설계](concept.md) · [개발 환경](env.md) |
+| 6 | 기구 설계 | [집기 실험](mechanism.md) · [로봇과 Scene](scene.md#로봇과-scene을-합치기) · [도달 범위](img/reach.png) · [배치 조건](scene.md#구성표) |
+| 7 | 구동과 센서 | [구동과 전원](drive.md) · [센서](sensors.md) · [부품표](bom.md) · [촬영 조건](scene.md#구동과-촬영-조건) · [Eye-to-hand (Third-person) 카메라 영상](img/scene_v0_top.png) |
+| 8 | 동작과 위험 | [상태 전이](behavior.md) · [정지 기준](risk.md) · [위험 목록](plan.md) |
+| 9 | 개발 기준 | [시스템 구조](architecture.md) · [모듈과 함수](software.md) · [데이터 흐름 SVG](img/software_flow.svg)<br />[테스트와 추적표](tests.md) · [개발 계획](wbs.md) · [산출물 목록](register.md) |
+| 10 | 저장소 구조와 카메라 | [구조 대응표](structure.md) · [모듈을 만드는 순서와 명세](spec/README.md) · [설정 숫자](../config/robo_cleaner.toml)<br />[코드](../src/robo_cleaner/) · [테스트](../tests/) · [개발 기록](dev_log.md)<br />[카메라로 위치 구하기](vision.md) · [실물 카메라로 먼저 확인하기](camera.md) · [로드맵](roadmap.md) |
+| 11 | 통합과 데모 | [통합 기록](integration.md) · [영상](demo/day11/bin8.mp4) · [단계 CSV](demo/day11/logs/run_bin8.csv) · [판정 CSV](demo/day11/logs/results.csv) · [공통 실행기](spec/run.md) · [통합 테스트](tests.md#실행기와-코어-통합-결과) |
+| 11 | 비교 실험과 기록 | [외부 검토 가이드](review.md) · [시연과 난이도](integration.md) · [단계별 기록](integration.md#어느-단계에서-멈췄는지-남기기) · [공통 로거](spec/logger.md) · [U-09](../tests/unit/test_logger.py) · [I-04와 T-07](tests.md#i-04와-t-07-판정-및-기록-검증) · [ROS 2 검증 결과](tests.md#ros-2-서비스에서-i-04와-t-07-검증) · [관제 흐름도](monitoring.md) · [MuJoCo WASM 검증](monitoring.md#브라우저에서-자세-대조하기) · [RViz 2 재생](monitoring.md#rviz-2에서-한-에피소드-재생하기) |
+| 11 | 집기 전 재촬영 | [8번 선택 → 7번 우회 → 정지](multi_bin.md#집기-전-세-번-촬영하기) · [RViz 2 재생](../docker/README.md#재촬영과-집기-전-정지) |
+| 12 | 30회 평가와 결함 기록 | [평가 결과 23/30](eval.md) · [결함 여섯 건](defects.md) · [에피소드별 결과](demo/day12/layout.csv) · [평가 도구](../scripts/eval30.py) |
+| 13 | 결함 수정 · 지금의 v0.9.1 | [릴리스 노트](release.md) · [고친 결함 다섯 건](fixes.md) · 같은 시드와 새 시드에서 각 30/30 · [에피소드별 결과](demo/day13/) |
+| 14 | 인수 테스트와 파일럿 제안 | [사용자가 하는 일로 본 결과](uat.md) · [오차를 넣어 본 결과와 파일럿 제안](pilot.md) · 사진 잡음과 두 배 무거운 상자에는 30/30, 서보가 실물만큼 무르면 하나도 옮기지 못함 |
+| 15 | 설치 안내와 운영 절차 | [설치와 첫 실행](../README.md#처음-한-번) · [기록은 어디에 남나](../README.md#기록은-어디에-남나) · [매일 돌리는 순서와 증상별 대응](runbook.md) · [배포 묶음](register.md#배포-묶음) |
+| 16 | 7일 운영과 최종 정리 | [운영 리포트](ops_report.md) · [최종 정리](final.md) · [한 페이지 요약](one_page.md) · [마커를 A4 한 장까지 줄인 실험](fewer_marks.md) · 렌즈에 지문이 묻었다고 가정하고 기록으로 원인을 찾음 |
 
 </details>
 
-## 기록은 어디에 남나
+<details>
+<summary>요구사항, 테스트, 기능의 번호로 찾기 · Scene v0</summary>
 
-**`logs/`와 `results/`는 Git에 올리지 않습니다.** 없으면 실행할 때 생깁니다. 근거로 남길 기록만 골라 [`docs/demo/`](demo/)에 복사합니다.
+[인터페이스](architecture.md#인터페이스-표)는 ①–⑨로 표시합니다.
 
-```mermaid
-flowchart LR
-    run(["src/run.py --seed 200"]) --> line["화면에 한 줄<br/>outcome과 까닭"]
-    run --> logs
-    run --> runs
-    subgraph logs["logs/"]
-        states["run_200.csv<br/>단계마다 시작한 시각"]
-        events["events.jsonl<br/>무엇을 보고 무엇을 했나"]
-        verdicts["results.csv<br/>에피소드마다 한 줄"]
-    end
-    subgraph runs["results/runs/"]
-        photos["사진<br/>집기 전과 놓은 뒤"]
-        copies["출력과 단계의 사본"]
-    end
-    line -.->|"success가 아니면"| book["운영 절차에서<br/>까닭을 찾음"]
-    logs -.-> page["실행 로그 화면에서<br/>사진과 함께 봄"]
-    runs -.-> page
-```
+S 번호는 D08에서 안전 항목, D04에서 상태 전이 테스트를 가리킵니다.
 
-| 파일 | 무엇이 적히나 | 다시 실행하면 |
-| --- | --- | --- |
-| `logs/run_200.csv` | 단계마다 시작한 시각. 이름의 숫자는 시드입니다 | 시드가 같으면 새 결과로 바뀜 |
-| `logs/events.jsonl` | 한 줄에 사건 하나. 사진에서 찾은 자리, 고른 수납장, 단계의 시작, 멈춘 까닭 | 뒤에 이어 적음 |
-| `logs/results.csv` | 한 줄에 에피소드 하나. 판정기가 정한 결과와 까닭 | 뒤에 이어 적음 |
-| `results/runs/<episode_id>/` | `top.png`(집기 전), `settled.png`(놓은 뒤), `summary.json`(화면에 나온 한 줄), `run_200.csv`(단계의 사본), `episode.json`(시각과 사진 목록) | 폴더가 새로 생김 |
-| `results/runs/latest.json` | 마지막으로 끝난 에피소드의 `episode.json` | 새 결과로 바뀜 |
-| `MUJOCO_LOG.TXT` | MuJoCo가 낸 경고. 지금은 위의 `WARNING` 한 줄뿐이라 보지 않아도 됩니다 | 뒤에 이어 적음 |
+| 정리 조건 | D03 요구사항 | 확인 테스트 | D06 인터페이스 | D08 안전 개념 | 기능 | 형태 비교 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 빈 수납장에 안착하거나 집기 전 정지 | [수납장 선택](requirements.md#빈-수납장-선택) | [선택·재판단](tests.md#빈-수납장-선택) | ①, ②, ③, ⑥, ⑧ | S-04 | F-01, F-02, F-04, F-06, F-07 | 사용 |
+| "떨어뜨리지 않고" | R-02 | T-03 | ⑧ | S-02 | F-04, F-05, F-07 | |
+| "2분 안에" | R-03 | T-04 | ③, ⑧ | S-04 | F-03, F-05, F-07 | 사용 |
+| (실패해도 에피소드를 끝냄) | R-04 | T-05 | ④, ⑦, ⑨ | | F-08 | |
+| (안전) | R-05 | T-06 | ③, ④, ⑤, ⑦, ⑧ | S-01, S-03 | F-09 | 사용 |
+| (여러 에피소드의 기록) | R-06 | T-07 | ⑧, ⑨ | | F-10 | |
 
-**여러 파일을 잇는 것은 `episode_id`입니다.** 화면에 나온 ID로 `logs/events.jsonl`, `logs/results.csv`와 `results/runs/`에서 찾습니다. `logs/run_200.csv`에는 ID가 없습니다. 같은 시드를 다시 실행했으면 그 에피소드의 폴더에 있는 사본을 봅니다.
-
-성공하지 못해도 기록은 남습니다. 끝난 모습에 따라 남는 것이 다릅니다.
-
-| `outcome` | 종료 코드 | `logs/run_<시드>.csv` | `logs/results.csv` | `settled.png` |
-| --- | ---: | --- | --- | --- |
-| `success` · 상자를 놓음 | 0 | `FINISH`까지 | 한 줄 | 있음 |
-| `stop` · 집기 전에 멈춤 | 1 | `SELECT`만 | 없음 | 없음 |
-| `failure` · 움직이다가 실패함 | 1 | 멈춘 단계까지, 끝에 `FINISH` | 한 줄 | 없음 |
-| 없음 · `Episode error`가 나옴 | 2 | 지난번 결과가 그대로 있을 수 있음 | 대개 없음 | 대개 없음 |
-
-- 종료 코드는 실행한 바로 뒤에 봅니다. Linux는 `echo $?`, PowerShell은 `$LASTEXITCODE`입니다.
-- 빈 수납장이 없어서 나온 `stop`은 고장이 아니라 맞는 결과입니다. 판정할 동작이 없어서 `logs/results.csv`에는 적지 않습니다.
-- 멈춘 까닭은 [운영 절차의 표](runbook.md#멈추거나-실패하면)에서 찾습니다.
-- 상자를 집지 못하면 사진을 다시 찍습니다. 첫 번째 뒤에는 `rescan_1.png`, 두 번째 뒤에는 `rescan_2.png`가 같은 폴더에 남습니다.
-- [개발 서버](web_pages.md#열기)로 [실행 로그 화면](web_pages.md#실행하는-동안-보기)을 열면 사건과 사진을 나란히 봅니다. `--record`를 붙여 실행한 에피소드는 [3D 자세](web_pages.md#사진과-3d-자세-함께-보기)도 나옵니다.
-- 남에게 3D로 보이려면 처음부터 `--record`를 붙여 실행하고 [파일 하나로 만들어](monitoring.md#한-에피소드를-파일-하나로-만들기) 보냅니다.
-
-## Scene
-
-[`scenes/top_box.xml`](../scenes/top_box.xml)이 책상과 두 층으로 쌓은 상자입니다. 로봇은 [`models/`](../models/README.md)의 SO-101입니다. 수납장을 세 개로 늘리고 번호와 격자를 붙이는 것은 [`scripts/multi_bin.py`](../scripts/multi_bin.py)가 실행할 때 합니다. [실험별 배치](scene.md#실험별-배치)
-
-## 처음 설치 테스트에서 고친 것
-
-- 새 Ubuntu에서 실행이 끊겼습니다. 그림 라이브러리 두 개를 필요한 것에 더했습니다.
-- uv 0.11이 Python 3.15.0b4를 받았습니다. uv를 먼저 최신으로 올리게 했습니다.
-- 그림을 그리지 못하면 긴 오류가 나왔습니다. 한 줄로 줄이고 [대응 표](runbook.md#실행이-안-될-때)에 넣었습니다.
-
-만들지 않은 사람이 해 보는 테스트와 Windows에서 하는 테스트는 남아 있습니다.
-
-## 더 읽을 것
-
-| 하려는 일 | 볼 문서 |
-| --- | --- |
-| 무엇을 만들었는지 한눈에 보기 | [한 페이지 요약](one_page.md) · [읽는 순서](structure.md#처음-볼-때-읽는-순서) |
-| 매일 실행하고, 멈추면 까닭 찾기 | [운영 절차](runbook.md) |
-| 되는 것과 [알려진 문제](release.md#알려진-문제) 보기 | [릴리스 노트](release.md) · [30회 평가](eval.md) · [결함 기록](defects.md) |
-| 왜 이렇게 만들었는지 보기 | [요구사항](requirements.md) · [시스템 구조](architecture.md) · [제어 방식](control.md) · [개발 이력](history.md) |
-| 코드를 고치기 | [구조 대응표](structure.md) · [모듈을 만드는 순서](spec/README.md) · [테스트 목록](tests.md) |
-| 실물로 옮기기 | [실물 준비](setup.md) · [카메라](camera.md) · [구동과 전원](drive.md) · [PC](env.md#실물까지-움직일-pc) · [파일럿 제안](pilot.md) |
-| 브라우저로 보기 | [웹 화면](web_pages.md) · [관제 화면 검토](monitoring.md) |
-| 다음에 할 일 보기 | [로드맵](roadmap.md) |
-| 모든 문서와 버전 보기 | [산출물 목록](register.md) · [개발 기록](dev_log.md) |
+</details>

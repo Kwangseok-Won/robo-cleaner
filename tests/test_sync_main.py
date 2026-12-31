@@ -169,7 +169,7 @@ def test_scheduled_keeps_appended_rules_and_adjacent_bullets(clones):
         (upstream / path).write_bytes(incoming[path])
     git(upstream, "commit", "-qam", "Replace the last rule and edit the next bullet")
     for _ in range(2):
-        assert b"v3 OK" in scheduled(local)
+        assert b"v3.1 OK" in scheduled(local)
         assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
         assert git(local, "diff", "--cached", "--name-only") == b""
         assert git(local, "stash", "list") == b""
@@ -232,7 +232,7 @@ def test_unsafe_overlap_stops_before_backup(clones, name, base, mine, remote):
     git(upstream, "commit", "-qam", "Concurrent edit")
     before = git(local, "rev-parse", "HEAD")
     log = scheduled(local)
-    assert b"v3 PAUSED" in log and name.encode() in log
+    assert b"v3.1 PAUSED" in log and name.encode() in log
     assert git(local, "rev-parse", "HEAD") == before
     assert (local / name).read_bytes() == mine
     assert not (local / ".git/robo-cleaner-pending.json").exists()
@@ -277,7 +277,7 @@ def test_scheduled_merges_independent_edits_once(editable_files):
     (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
     git(upstream, "commit", "-qam", "Independent changes")
 
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
     assert git(local, "diff", "--cached", "--name-only") == b""
     assert git(local, "stash", "list") == b""
@@ -288,7 +288,7 @@ def test_scheduled_merges_independent_edits_once(editable_files):
         record["path"]: (batch / str(i) / "local").read_bytes()
         for i, record in enumerate(records)
     } == originals
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert list(backups.iterdir()) == [batch]
     assert (local / settings).read_bytes() == originals[settings].replace(
         b"desk_v0.xml", pattern
@@ -325,7 +325,7 @@ def test_scheduled_conflict_preserves_all_files(editable_files, case):
     git(upstream, "add", "-f", name)
     git(upstream, "commit", "-qam", "Competing changes")
     before = git(local, "rev-parse", "HEAD")
-    assert b"v3 PAUSED" in scheduled(local)
+    assert b"v3.1 PAUSED" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == before
     assert git(local, "diff", "--cached", "--name-only") == b""
     assert (local / name).read_bytes() == mine
@@ -390,7 +390,7 @@ def test_an_ended_rebase_does_not_stop_the_updates(clones):
     local, upstream = clones
     # Git leaves this behind when the last commit of a rebase had a conflict.
     (local / ".git/REBASE_HEAD").write_bytes(git(local, "rev-parse", "HEAD") + b"\n")
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
 
 
@@ -425,10 +425,10 @@ def test_a_file_that_git_cannot_replace_is_told_before_anything_changes(
         module = runpy.run_path(HELPER)
         module["run"](module["argparse"].Namespace(scheduled="git", install=False))
     log = (local / ".git/robo-cleaner-sync.log").read_bytes()
-    assert b"v3 PAUSED" in log and reason in log
+    assert b"v3.1 PAUSED" in log and reason in log
     assert git(local, "rev-parse", "HEAD") == head
     assert git(local, "status", "--porcelain") == b"M .gitignore"
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert (local / ".gitignore").read_bytes() == b"cache/\nmine/\n"
 
 
@@ -487,7 +487,7 @@ def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch,
         first.unlink()
     elif phase == "tamper":
         (slot / "merged").write_bytes(b"not the original merge\n")
-    assert b"v3 PAUSED" in scheduled(local)
+    assert b"v3.1 PAUSED" in scheduled(local)
     footer = b"Old" if phase == "before" else b"New"
     assert (local / "guide.md").read_bytes() == (
         b"# Personal\n\nContent\n\n" + footer + b" footer\n"
@@ -499,7 +499,7 @@ def test_pending_sync_recovers_only_unchanged_paths(editable_files, monkeypatch,
         assert not pending.exists()
         if phase == "before":
             assert first.read_bytes() == original
-        assert b"v3 OK" in scheduled(local)
+        assert b"v3.1 OK" in scheduled(local)
         assert first.read_bytes() == b"cache/\nout/\nprivate/\n"
         assert git(local, "rev-parse", "HEAD") == target
     else:
@@ -533,7 +533,7 @@ def test_refuse_rewritten_origin(clones):
     assert git(local, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.parametrize("version", ["V1", "V2", "V21", "V22"])
+@pytest.mark.parametrize("version", ["V1", "V2", "V21", "V22", "V3"])
 def test_explicit_upgrade_and_restore_preserve_private_workers(
     clones, monkeypatch, version
 ):
@@ -546,7 +546,7 @@ def test_explicit_upgrade_and_restore_preserve_private_workers(
     old = b"# old installer\n"
     older = [
         Path(f".git/robo-cleaner-scheduled.{name}.bak")
-        for name in ("v1", "before-v2.1", "before-v2.2")
+        for name in ("v1", "before-v2.1", "before-v2.2", "before-v3")
     ]
     for previous in older:
         previous.write_bytes(b"unrelated older backup")
@@ -660,10 +660,10 @@ def test_windows_task(clones):
         assert "Fast-forwarded" in log.read_text(encoding="utf-8")
         worker.write_bytes(previous)
         result = invoke(local, "scripts/sync_main.py", "--upgrade-task")
-        assert b"v3 OK" in result
+        assert b"v3.1 OK" in result
         assert worker.read_bytes() == (local / "scripts/sync_main.py").read_bytes()
         assert (
-            local / ".git/robo-cleaner-scheduled.before-v3.bak"
+            local / ".git/robo-cleaner-scheduled.before-v3.1.bak"
         ).read_bytes() == previous
         # Changing the tracked script must not change the task's executable code.
         script = local / "scripts/sync_main.py"
@@ -853,7 +853,7 @@ def test_the_log_keeps_what_happened_before(clones):
     assert len(lines) == 100
     assert lines[-2] == old and lines[-3] == b"first"
     (local / "incoming").unlink()
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert log.read_bytes().splitlines()[-2].partition(b" ")[2] in reason
 
 
@@ -862,11 +862,11 @@ def test_the_log_has_one_line_for_a_result(tmp_path, monkeypatch):
     Path(".git").mkdir()
     module = runpy.run_path(str(ROOT / "scripts/sync_main.py"))
     for _ in range(2):  # the same result again
-        module["write_log"]("v3 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits.")
+        module["write_log"]("v3.1 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits.")
     text = module["LOG"].read_text(encoding="utf-8")
     assert len(text.splitlines()) == 1
     assert text.partition(" ")[2] == (
-        r"v3 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits." + "\n"
+        r"v3.1 PAUSED 한글 a\u2028b\x85c\nd.md: Overlapping edits." + "\n"
     )
 
 
@@ -879,6 +879,9 @@ def test_the_log_has_one_line_for_a_result(tmp_path, monkeypatch):
         ("logs/\n", "a/", "cache/\n", "b/", "!cache/\n", True),
         ("logs/\n", ".venv/", "*\n", "", ".venv/\n", True),
         ("logs/\n", "out/", "!run.log\n", "", "logs/\ncache/\n", True),
+        ("\\#logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
+        (" #logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
+        ("!logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
     ],
 )
 def test_sync_scopes_nested_ignore_files(
@@ -905,6 +908,70 @@ def test_sync_scopes_nested_ignore_files(
         git(upstream, "rev-parse", "HEAD") if allow else before
     )
     assert mine.read_bytes() == local_text.encode()
+
+
+def test_parent_ignore_comments_preserve_nested_exception(clones):
+    local, upstream = clones
+    (upstream / "out").mkdir()
+    rules = b"*.log\n!docs/\n\\#logs/\nout/\n"
+    (upstream / ".gitignore").write_bytes(b"\xef\xbb\xbf# old\n" + rules)
+    (upstream / "out/.gitignore").write_bytes(b"!keep.log\n")
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Set up nested exception")
+    git(local, "pull", "-q", "--ff-only")
+    nested = local / "out/.gitignore"
+    nested.write_bytes(b"!keep.log\ncache/\n")
+    (local / "out/keep.log").write_bytes(b"hidden\n")
+    (upstream / ".gitignore").write_bytes(b"# new\n\n" + rules + b"  \n")
+    git(upstream, "commit", "-qam", "Edit only comments and blank lines")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert git(local, "check-ignore", "out/keep.log") == b"out/keep.log"
+    assert nested.read_bytes() == b"!keep.log\ncache/\n"
+
+
+def test_parent_ignore_filter_cannot_activate_nested_exception(clones):
+    local, upstream = clones
+    (local / ".git/info/attributes").write_bytes(b"/.gitignore filter=uncomment\n")
+    git(local, "config", "filter.uncomment.smudge", "sed 's/^#//'")
+    git(local, "config", "filter.uncomment.clean", "sed 's/^/#/'")
+    (upstream / "out").mkdir()
+    (upstream / ".gitignore").write_bytes(b"#*.log\n#out/\n")
+    (upstream / "out/.gitignore").write_bytes(b"cache/\n")
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Store filtered ignore rules")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    assert (local / ".gitignore").read_bytes() == b"*.log\nout/\n"
+    assert not git(local, "diff", "--name-only")
+    nested = local / "out/.gitignore"
+    nested.write_bytes(b"cache/\n!keep.log\n")
+    (local / "out/keep.log").write_bytes(b"hidden\n")
+    assert git(local, "check-ignore", "out/keep.log") == b"out/keep.log"
+    (upstream / ".gitignore").write_bytes(b"#*.log\n#cache/\n")
+    git(upstream, "commit", "-qam", "Change an active checkout rule")
+    assert b"PAUSED" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert git(local, "check-ignore", "out/keep.log") == b"out/keep.log"
+    assert nested.read_bytes() == b"cache/\n!keep.log\n"
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+def test_incoming_filter_blocks_parent_ignore_comment_shortcut(editable_files):
+    local, upstream = editable_files
+    git(local, "config", "filter.drop.smudge", "sed '/cache/d'")
+    nested = local / "cache/.gitignore"
+    nested.parent.mkdir()
+    nested.write_bytes(b"!keep.log\n")
+    old = git(local, "rev-parse", "HEAD")
+    (upstream / ".gitignore").write_bytes(b"cache/\n# updated\n")
+    with (upstream / ".gitattributes").open("ab") as attrs:
+        attrs.write(b"\n/.gitignore filter=drop\n")
+    git(upstream, "commit", "-qam", "Change ignore filter and comments")
+    assert b"Check checkout attributes for .gitignore" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert git(local, "check-ignore", "cache/keep.log") == b"cache/keep.log"
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
 
 
 def test_oversized_nested_rules_only_checked_when_relevant(editable_files):
@@ -962,6 +1029,264 @@ def interrupt_checkout(local, monkeypatch, at_merge):
     return old
 
 
+@pytest.mark.parametrize("change", ["head", "journal"])
+def test_recovery_checks_again_after_directory_cleanup(clones, monkeypatch, change):
+    local, _ = clones
+    interrupt_checkout(local, monkeypatch, lambda new: None)
+    recover = runpy.run_path(HELPER)["recover"]
+    namespace = recover.__globals__
+    prune = namespace["prune_checkout_dirs"]
+    journal = namespace["JOURNAL"]
+    raw = journal.read_bytes()
+    root = namespace["STORE"] / json.loads(raw)["batch"]
+    other = json.dumps(json.loads(raw) | {"batch": "f" * 32}).encode()
+
+    def change_during_cleanup(folder, manifest):
+        prune(folder, manifest)
+        if change == "head":
+            git(local, "update-ref", "HEAD", manifest["new"])
+        else:
+            namespace["publish"](journal, other)
+
+    namespace["prune_checkout_dirs"] = change_during_cleanup
+    with pytest.raises(namespace["PauseError"], match="Checkout changed"):
+        recover()
+    assert journal.read_bytes() == (raw if change == "head" else other)
+    assert not (root / "restored.json").exists()
+
+
+@pytest.mark.parametrize(
+    "keep", ["none", "existing", "late", "empty", "locked", "parent_file"]
+)
+def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
+    local, upstream = clones
+    assets = local / "assets"
+    if keep == "existing":
+        assets.mkdir()
+    incoming = upstream / "assets/icons/a"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_bytes(b"icon\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Introduce nested path")
+
+    def interrupted(new):
+        (assets / "icons").mkdir(parents=True)
+        if keep != "empty":
+            (assets / "icons/a").write_bytes(incoming.read_bytes())
+        if keep == "late":
+            (assets / ".local").write_bytes(b"local")
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    if keep in ("locked", "parent_file"):
+        rmdir = os.rmdir
+
+        def locked(path, *, dir_fd=None):
+            if Path(path).name == "icons":
+                raise PermissionError("Sharing violation")
+            return rmdir(path, dir_fd=dir_fd)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "rmdir", locked)
+            with pytest.raises(PermissionError):
+                runpy.run_path(HELPER)["recover"]()
+        assert (local / ".git/robo-cleaner-pending.json").exists()
+        if keep == "parent_file":
+            assets.rename(local / "saved")
+            assets.write_bytes(b"local file")
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    if keep == "parent_file":
+        assert not (local / ".git/robo-cleaner-pending.json").exists()
+        assert assets.read_bytes() == b"local file"
+        assert (local / "saved/icons").is_dir()
+        return
+    assert not (assets / "icons/a").exists()
+    if keep == "empty":
+        # No incoming file was observed here. The folder may be the user's.
+        assert (assets / "icons").is_dir()
+        return
+    assert not (assets / "icons").exists()
+    if keep == "late":
+        assert (assets / ".local").read_bytes() == b"local"
+    elif keep == "existing":
+        assert assets.is_dir()
+    else:
+        assert not assets.exists()
+        git(upstream, "rm", "-qr", "assets")
+        (upstream / "assets").write_bytes(b"file\n")
+        git(upstream, "add", "assets")
+        git(upstream, "commit", "-qm", "Replace folder with file")
+        assert b"Fast-forwarded" in scheduled(local)
+        assert assets.read_bytes() == b"file\n"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Needs POSIX directory descriptors")
+def test_prune_does_not_follow_a_swapped_parent(clones, monkeypatch):
+    local, upstream = clones
+    assets = local / "assets"
+    outside = local.parent / "outside"
+    (outside / "icons").mkdir(parents=True)
+    (upstream / "assets/icons").mkdir(parents=True)
+    (upstream / "assets/icons/a").write_bytes(b"icon")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Add nested icon")
+
+    def checkout(new):
+        (assets / "icons").mkdir(parents=True)
+        (assets / "icons/a").write_bytes(b"icon")
+
+    interrupt_checkout(local, monkeypatch, checkout)
+    rmdir = os.rmdir
+
+    def replace_after_check(path, *, dir_fd=None):
+        if Path(path).name == "icons":
+            assets.rename(local / "moved")
+            assets.symlink_to(outside, target_is_directory=True)
+        return rmdir(path, dir_fd=dir_fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rmdir", replace_after_check)
+        runpy.run_path(HELPER)["recover"]()
+    assert assets.is_symlink() and (outside / "icons").is_dir()
+    assert not (local / "moved/icons").exists()
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+@pytest.mark.parametrize("state", ["removed", "absent", "occupied"])
+def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
+    local, upstream = clones
+    # A manual removal of icons changes its parent's timestamps. That parent
+    # must be kept, so interrupt the next level up in this case alone.
+    parent = "assets/images" if state == "absent" else "assets"
+    incoming = upstream / parent / "icons/a"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_bytes(b"icon\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Add nested icon")
+    assets = local / "assets"
+    icons = local / parent / "icons"
+
+    def interrupted(new):
+        icons.mkdir(parents=True)
+        (icons / "a").write_bytes(incoming.read_bytes())
+
+    interrupt_checkout(local, monkeypatch, interrupted)
+    recover = runpy.run_path(HELPER)["recover"]
+    prune = recover.__globals__["prune_checkout_dirs"]
+    rmdir = os.rmdir
+
+    def lock_parent(path, *, dir_fd=None):
+        if Path(path).absolute() == assets:
+            raise PermissionError("Sharing violation")
+        return rmdir(path, dir_fd=dir_fd)
+
+    def before_pruning(root, manifest):
+        if state == "absent":
+            icons.rmdir()
+        if state == "occupied":
+            (icons / ".local").write_bytes(b"local")
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "rmdir", lock_parent)
+            prune(root, manifest)
+
+    recover.__globals__["prune_checkout_dirs"] = before_pruning
+    with pytest.raises(PermissionError):
+        recover()
+    if state == "absent":
+        assert icons.parent.is_dir() and not icons.exists()
+    if state == "occupied":
+        (icons / ".local").unlink()
+    else:
+        assert not icons.exists()
+        icons.mkdir()
+    assert b"Recovered" in scheduled(local)
+    assert icons.is_dir() and not list(icons.iterdir())
+
+
+@pytest.mark.parametrize(
+    "depth", ["direct", "ancestor", "child", "recreated", "unchanged"]
+)
+def test_delayed_first_prune_keeps_replaced_directories(clones, monkeypatch, depth):
+    local, upstream = clones
+    parent = "assets" if depth in ("direct", "recreated") else "assets/icons"
+    (upstream / parent).mkdir(parents=True)
+    (upstream / parent / "a").write_bytes(b"icon")
+    (upstream / "z").write_bytes(b"AB")
+    git(upstream, "add", "assets", "z")
+    git(upstream, "commit", "-qm", "Add assets and another file")
+
+    def interrupted(new):
+        (local / parent).mkdir(parents=True)
+        (local / parent / "a").write_bytes(b"icon")
+        (local / "z").write_bytes(b"A")
+
+    interrupt_checkout(local, monkeypatch, interrupted)
+    assert b"PAUSED" in scheduled(local)
+    assert not (local / parent / "a").exists()
+    replaced = local / (parent if depth == "child" else "assets")
+    if depth == "recreated":
+        replaced.rmdir()
+        replaced.mkdir()
+    elif depth != "unchanged":
+        replaced.rename(local / "earlier")
+        replaced.mkdir()
+    (local / "z").unlink()
+    assert b"Recovered" in scheduled(local)
+    if depth == "unchanged":
+        assert not (local / "assets").exists()
+    else:
+        assert replaced.is_dir() and not list(replaced.iterdir())
+        if depth != "recreated":
+            assert (local / "earlier").is_dir()
+
+
+@pytest.mark.parametrize("stop", ["before", "replace", "after"])
+def test_interrupted_prune_checks_directory_identity(clones, monkeypatch, stop):
+    local, upstream = clones
+    incoming = upstream / "assets/a"
+    incoming.parent.mkdir()
+    incoming.write_bytes(b"icon\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Introduce directory")
+    assets = local / "assets"
+
+    def checkout(new):
+        assets.mkdir()
+        (assets / "a").write_bytes(incoming.read_bytes())
+
+    interrupt_checkout(local, monkeypatch, checkout)
+    replacement = local / "private"
+    replacement.mkdir()
+    rmdir = os.rmdir
+
+    def interrupted(path, *, dir_fd=None):
+        if Path(path).absolute() == assets:
+            if stop == "after":
+                rmdir(path, dir_fd=dir_fd)
+            raise SystemExit
+        return rmdir(path, dir_fd=dir_fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rmdir", interrupted)
+        with pytest.raises(SystemExit):
+            runpy.run_path(HELPER)["recover"]()
+    if stop == "replace":
+        assets.rmdir()
+    if stop != "before":
+        replacement.rename(assets)
+    assert b"Recovered" in scheduled(local)
+    if stop != "before":
+        assert assets.is_dir()
+        return
+    assert not assets.exists()
+    git(upstream, "rm", "-qr", "assets")
+    (upstream / "assets").write_bytes(b"file\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Replace directory with file")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert assets.read_bytes() == b"file\n"
+
+
 @pytest.mark.parametrize("foreign", [False, True])
 def test_interrupted_checkout_with_new_index(editable_files, monkeypatch, foreign):
     local, upstream = editable_files
@@ -985,7 +1310,7 @@ def test_interrupted_checkout_with_new_index(editable_files, monkeypatch, foreig
         git(local, "add", "other.md")
         other.write_bytes(b"later edit\n")
         staged = git(local, "ls-files", "--stage", "-z")
-        assert b"v3 PAUSED" in scheduled(local)
+        assert b"v3.1 PAUSED" in scheduled(local)
         assert pending.is_file()
         assert git(local, "rev-parse", "HEAD") == old
         assert git(local, "ls-files", "--stage", "-z") == staged
@@ -1051,14 +1376,14 @@ def test_interrupted_checkout_rolls_back_exact_files(editable_files, monkeypatch
         assert windows.read_bytes() == b"A\r\nB\r\n"
 
     old = interrupt_checkout(local, monkeypatch, incomplete)
-    assert b"v3 PAUSED" in scheduled(local)
+    assert b"v3.1 PAUSED" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == old
     assert not git(local, "diff", "--cached", "--name-only")
     assert not (local / ".git/robo-cleaner-pending.json").exists()
     assert guide.read_bytes() == mine
     assert not windows.exists() and not added.exists()
 
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == target
     assert not git(local, "diff", "--cached", "--name-only")
     assert guide.read_bytes() == b"# Local\n\nContent\n\nNew footer\n"
@@ -1136,7 +1461,7 @@ def test_checkout_recreates_a_removed_parent_directory(editable_files, monkeypat
     assert git(local, "rev-parse", "HEAD") == old
     assert (local / name).read_bytes() == original
     assert not (local / ".git/robo-cleaner-pending.json").exists()
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert not (local / name).exists()
 
 
@@ -1173,7 +1498,7 @@ recover()
     assert note.read_bytes() == b"old\n" and not pending.exists()
     assert git(local, "rev-parse", "HEAD") == old
     assert not git(local, "diff", "--cached", "--name-only")
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
     assert note.read_bytes() == b"new\n"
 
@@ -1507,8 +1832,7 @@ def test_rollback_retries_incomplete_base_copy(clones, monkeypatch):
     assert note.read_bytes() == b"new\n"
 
 
-@pytest.mark.parametrize("stop", ["original", "checkout"])
-def test_interrupted_overlap_swap(editable_files, monkeypatch, stop):
+def interrupt_overlap_swap(editable_files, monkeypatch, stop, save):
     local, upstream = editable_files
     guide = local / "guide.md"
     mine = b"# Mine\n\nContent\n\nOld footer\n"
@@ -1523,6 +1847,8 @@ def test_interrupted_overlap_swap(editable_files, monkeypatch, stop):
 
     def interrupt(path, expected, proposed, archive):
         if archive.name == stop:
+            if save != "none":
+                path.write_bytes(b"late save")
             path.rename(archive)
             raise InterruptedError
         real_swap(path, expected, proposed, archive)
@@ -1533,10 +1859,280 @@ def test_interrupted_overlap_swap(editable_files, monkeypatch, stop):
     with pytest.raises((InterruptedError, namespace["PauseError"])):
         sync(False, True)
     assert not guide.exists()
+    return guide, mine, combined
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+@pytest.mark.parametrize("save", ["none", "before", "both"])
+def test_interrupted_overlap_swap(editable_files, monkeypatch, stop, save):
+    local, _ = editable_files
+    guide, mine, combined = interrupt_overlap_swap(
+        editable_files, monkeypatch, stop, save
+    )
+    if save != "none":
+        if save == "both":
+            guide.write_bytes(b"later save")
+        for _ in range(2):
+            assert b"PAUSED" in scheduled(local)
+            assert guide.read_bytes() == (
+                b"later save" if save == "both" else b"late save"
+            )
+            assert (local / ".git/robo-cleaner-pending.json").is_file()
+        return
     assert b"Recovered" in scheduled(local)
     assert guide.read_bytes() == (mine if stop == "original" else combined)
-    assert b"v3 OK" in scheduled(local)
+    assert b"v3.1 OK" in scheduled(local)
     assert guide.read_bytes() == combined
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+def test_late_save_retries_interrupted_marker(editable_files, monkeypatch, stop):
+    local, _ = editable_files
+    guide, mine, combined = interrupt_overlap_swap(
+        editable_files, monkeypatch, stop, "before"
+    )
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    slot = local / ".git/robo-cleaner-backups" / batch / "0"
+    recover = runpy.run_path(HELPER)["recover"]
+    create = recover.__globals__["new_file"]
+
+    def interrupt(path, data, **kwargs):
+        if path.name.partition(".")[0] == "manual-edit":
+            with path.open("xb"):
+                raise InterruptedError
+        create(path, data, **kwargs)
+
+    recover.__globals__["new_file"] = interrupt
+    with pytest.raises(recover.__globals__["PauseError"]):
+        recover()
+    assert not (slot / "manual-edit").exists() and not guide.exists()
+    assert (slot / stop).read_bytes() == b"late save"
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == b"late save"
+    guide.write_bytes(mine if stop == "original" else combined)
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists()
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+@pytest.mark.parametrize("phase", ["before", "after", "newer", "during"])
+def test_late_save_resume_preserves_later_edits(
+    editable_files, monkeypatch, stop, phase
+):
+    local, upstream = editable_files
+    guide, _, _ = interrupt_overlap_swap(editable_files, monkeypatch, stop, "before")
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    slot = local / ".git/robo-cleaner-backups" / batch / "0"
+    backup = slot / stop
+    assert backup.read_bytes() == b"late save"
+    if phase == "newer":
+        guide.write_bytes(b"newest save")
+    else:
+        recover = runpy.run_path(HELPER)["recover"]
+        namespace = recover.__globals__
+        move = namespace["move"]
+
+        def interrupt(source, destination):
+            if source.absolute() != backup:
+                return move(source, destination)
+            if phase == "after":
+                move(source, destination)
+            elif phase == "during":
+                guide.write_bytes(b"newest save")
+                return move(source, destination)
+            raise InterruptedError
+
+        namespace["move"] = interrupt
+        with pytest.raises(namespace["PauseError"]):
+            recover()
+    if phase == "before":
+        assert not guide.exists()
+        assert b"PAUSED" in scheduled(local)
+    if phase in ("newer", "during"):
+        assert b"PAUSED" in scheduled(local)
+        assert guide.read_bytes() == b"newest save"
+        guide.unlink()
+        assert b"PAUSED" in scheduled(local)
+        assert not guide.exists() and backup.read_bytes() == b"late save"
+    else:
+        assert guide.read_bytes() == b"late save"
+        incoming = (upstream / "guide.md").read_bytes()
+        guide.write_bytes(incoming)
+        assert b"PAUSED" in scheduled(local)
+        assert guide.read_bytes() == incoming
+    assert pending.is_file()
+
+
+@pytest.fixture(params=["original", "checkout"])
+def interrupted_late_save(helper, tmp_path, monkeypatch, request):
+    monkeypatch.chdir(tmp_path)
+    slot = Path("backup")
+    slot.mkdir()
+    copies = {"base": b"base", "local": b"local", "incoming": b"remote"}
+    for key, data in copies.items():
+        (slot / key).write_bytes(data)
+    hashes = {key: hashlib.sha256(data).hexdigest() for key, data in copies.items()}
+    record = {"path": "guide.md", "hashes": hashes}
+    (slot / "clean").write_bytes(copies["base"])
+    (slot / "replacement").write_bytes(copies["local"])
+    captured = slot / request.param
+    captured.write_bytes(b"late save")
+    restore = helper["restore_file"]
+    monkeypatch.setitem(restore.__globals__, "rev", lambda ref: "old")
+    args = slot, record, False, "old", False, {"guide.md": 0o666}
+
+    def interrupt():
+        raise InterruptedError
+
+    monkeypatch.setitem(restore.__globals__, "ready", interrupt)
+    with pytest.raises(InterruptedError):
+        restore(*args)
+    assert (slot / "manual-edit").is_file()
+    monkeypatch.setitem(restore.__globals__, "ready", lambda: None)
+    return restore, args, captured
+
+
+@pytest.mark.parametrize("occupied", [False, True])
+@pytest.mark.parametrize(
+    "interrupted_late_save, other",
+    [
+        ("original", b"new bytes"),
+        ("original", b"local"),
+        ("checkout", b"new bytes"),
+        ("checkout", b"base"),
+        ("checkout", b"remote"),
+    ],
+    indirect=["interrupted_late_save"],
+)
+def test_late_save_never_reuses_a_displaced_intent(
+    helper, interrupted_late_save, occupied, other
+):
+    restore, args, captured = interrupted_late_save
+    guide = Path("guide.md")
+    if occupied:
+        guide.write_bytes(b"worktree save")
+    captured.write_bytes(other)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    if occupied:
+        assert guide.read_bytes() == b"worktree save"
+        guide.unlink()
+    else:
+        assert not guide.exists()
+    assert captured.read_bytes() == other
+    captured.write_bytes(b"late save")
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not guide.exists() and captured.read_bytes() == b"late save"
+    assert (captured.parent / "manual-edit").read_bytes() == b"changed"
+
+
+def test_late_save_keeps_invalid_marker(helper, interrupted_late_save):
+    restore, args, captured = interrupted_late_save
+    marker = captured.parent / "manual-edit"
+    invalid = marker.read_bytes().replace(captured.name.encode(), b"bad-name", 1)
+    marker.write_bytes(invalid)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert marker.read_bytes() == invalid
+    assert not Path("guide.md").exists() and captured.read_bytes() == b"late save"
+
+
+@pytest.mark.parametrize("change", ["replace", "rewrite", "identical"])
+def test_late_save_rechecks_capture_after_ready(
+    helper, interrupted_late_save, monkeypatch, change
+):
+    restore, args, captured = interrupted_late_save
+    data = b"late save" if change == "identical" else b"new bytes"
+
+    def change_during_retry():
+        if change == "rewrite":
+            captured.write_bytes(data)
+        else:
+            other = captured.parent / "other"
+            other.write_bytes(data)
+            other.replace(captured)
+
+    monkeypatch.setitem(restore.__globals__, "ready", change_during_retry)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not Path("guide.md").exists()
+    assert captured.read_bytes() == data
+    monkeypatch.setitem(restore.__globals__, "ready", lambda: None)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not Path("guide.md").exists() and captured.read_bytes() == data
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("initial", [0o600, 0o644])
+def test_late_save_checks_permissions_before_retry(
+    editable_files, monkeypatch, stop, initial
+):
+    local, _ = editable_files
+    (local / "guide.md").chmod(initial)
+    guide, _, _ = interrupt_overlap_swap(editable_files, monkeypatch, stop, "before")
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    slot = local / ".git/robo-cleaner-backups" / batch / "0"
+    captured = slot / stop
+    # The editor can save a more restrictive file than the pre-sync copy.
+    captured.chmod(0o600)
+    recover = runpy.run_path(HELPER)["recover"]
+
+    def interrupt(source, destination):
+        assert source.absolute() == captured
+        raise InterruptedError
+
+    recover.__globals__["move"] = interrupt
+    with pytest.raises(recover.__globals__["PauseError"]):
+        recover()
+    assert (slot / "manual-edit").is_file() and not guide.exists()
+    if initial == 0o644:
+        # A digest alone cannot prove the permissions of the captured edit.
+        marker = slot / "manual-edit"
+        intent = marker.read_bytes()
+        marker.write_bytes(intent[2:])
+        assert b"PAUSED" in scheduled(local)
+        assert not guide.exists() and captured.read_bytes() == b"late save"
+        marker.write_bytes(intent)
+    captured.chmod(0o644)
+    assert b"PAUSED" in scheduled(local)
+    assert not guide.exists() and pending.exists()
+    assert captured.read_bytes() == b"late save"
+    captured.chmod(0o600)
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == b"late save"
+    assert guide.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+def test_late_save_accepts_manual_resolution(editable_files, monkeypatch, stop):
+    local, _ = editable_files
+    guide, mine, combined = interrupt_overlap_swap(
+        editable_files, monkeypatch, stop, "both"
+    )
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    backup = local / ".git/robo-cleaner-backups" / batch / "0" / stop
+    guide.write_bytes(b"newest save")
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == b"newest save"
+    target = mine if stop == "original" else combined
+    guide.write_bytes(target)
+    if os.name == "posix":
+        guide.chmod(0o700)
+        assert b"PAUSED" in scheduled(local)
+        assert guide.stat().st_mode & 0o777 == 0o700
+        guide.chmod(0o600)
+    before = guide.stat()
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists() and guide.read_bytes() == target
+    assert os.path.samestat(before, guide.stat())
+    assert backup.read_bytes() == b"late save"
 
 
 @pytest.mark.parametrize("fence", [b"```", b"~~~"])
@@ -1840,7 +2436,18 @@ def test_many_incoming_ignore_files_without_related_local_rules(clones, unrelate
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX umask and execute bits")
-def test_rollback_respects_private_executable_umask(editable_files, monkeypatch):
+@pytest.mark.parametrize(
+    "mask,mode,tamper",
+    [
+        (0o077, 0o700, False),
+        (0o022, 0o700, False),
+        (0o022, 0o600, False),
+        (0o022, 0o700, True),
+    ],
+)
+def test_rollback_respects_private_executable_umask(
+    editable_files, monkeypatch, mask, mode, tamper
+):
     local, upstream = editable_files
     name = "private.sh"
     path = local / name
@@ -1850,22 +2457,295 @@ def test_rollback_respects_private_executable_umask(editable_files, monkeypatch)
     git(upstream, "add", "--chmod=+x", name)
     git(upstream, "commit", "-qm", "Private executable")
     git(local, "pull", "-q", "--ff-only")
-    path.chmod(0o700)
+    if mode == 0o600:
+        git(local, "config", "core.fileMode", "false")
+    path.chmod(mode)
     git(upstream, "rm", name)
     git(upstream, "commit", "-qm", "Remove private executable")
     old = interrupt_checkout(local, monkeypatch, lambda new: path.unlink())
+    if tamper:
+        module = runpy.run_path(HELPER)
+        recover = module["recover"]
+
+        def stop_before_restore(src, dst):
+            if dst == Path(name):
+                raise InterruptedError
+            module["move"](src, dst)
+
+        monkeypatch.setitem(recover.__globals__, "move", stop_before_restore)
+        with pytest.raises(module["PauseError"]):
+            recover()
+        (base,) = (local / ".git/robo-cleaner-backups").glob("*/undo-*/base")
+        assert base.stat().st_mode & 0o777 == mode
+        base.chmod(0o600)
+        assert b"PAUSED" in scheduled(local)
+        assert not path.exists() and (local / ".git/robo-cleaner-pending.json").exists()
+        base.chmod(mode)
 
     # Set the mask only on the recovery worker, never on the pytest process.
     subprocess.run(
         [sys.executable, "-I", HELPER, "--scheduled"],
         cwd=local,
         check=True,
-        umask=0o077,
+        umask=mask,
     )
     assert not (local / ".git/robo-cleaner-pending.json").exists()
     assert git(local, "rev-parse", "HEAD") == old
     assert path.read_bytes() == original
-    assert path.stat().st_mode & 0o777 == 0o700
+    assert path.stat().st_mode & 0o777 == mode
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_pause_before_deleting_execute_only_file(clones):
+    local, upstream = clones
+    note = local / "note.md"
+    git(upstream, "update-index", "--chmod=+x", "note.md")
+    git(upstream, "commit", "-qm", "Track executable")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    # Git can report a clean worktree without reopening the executable.
+    git(local, "config", "core.trustctime", "false")
+    os.utime(note, (1, 1))
+    git(local, "update-index", "--refresh")
+    note.chmod(0o111)
+    git(upstream, "rm", "--cached", "note.md")
+    git(upstream, "commit", "-qm", "Remove executable")
+    status = scheduled(local)
+    assert b"PAUSED" in status and b"owner read permission" in status
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert note.stat().st_mode & 0o777 == 0o111
+    note.chmod(0o511)
+    assert b"Fast-forwarded" in scheduled(local)
+    assert not note.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("deleted", [True, False])
+def test_rollback_keeps_private_permissions(clones, monkeypatch, deleted):
+    local, upstream = clones
+    note = local / "note.md"
+    note.chmod(0o600)
+    if deleted:
+        git(upstream, "rm", "note.md")
+        git(upstream, "commit", "-qm", "Remove private document")
+
+    def checkout(new):
+        if deleted:
+            note.unlink()
+        else:
+            # Git replaces the original inode with one using the checkout umask.
+            note.write_bytes(b"new\n")
+            note.chmod(0o644)
+
+    old = interrupt_checkout(local, monkeypatch, checkout)
+    subprocess.run(
+        [sys.executable, "-I", HELPER, "--scheduled"],
+        cwd=local,
+        check=True,
+        umask=0o022,
+    )
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert note.read_bytes() == b"old\n"
+    assert note.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize(
+    "checkout_mode,expected",
+    [(0o644, 0o600), (0o444, 0o400), (0o400, 0o400), (0o700, None)],
+)
+def test_identical_overlap_permissions(clones, monkeypatch, checkout_mode, expected):
+    local, _ = clones
+    note = local / "note.md"
+    note.write_bytes(b"new\n")
+    note.chmod(0o600)
+
+    def checkout(new):
+        assert note.read_bytes() == b"old\n"
+        note.write_bytes(b"new\n")
+        note.chmod(checkout_mode)
+
+    old = interrupt_checkout(local, monkeypatch, checkout)
+    result = scheduled(local)
+    pending = local / ".git/robo-cleaner-pending.json"
+    if expected is None:
+        assert b"PAUSED" in result and pending.exists()
+        assert note.stat().st_mode & 0o777 == checkout_mode
+    else:
+        assert b"Recovered" in result and not pending.exists()
+        assert note.stat().st_mode & 0o777 == expected
+    assert git(local, "rev-parse", "HEAD") == old
+    assert note.read_bytes() == b"new\n"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("late", ["chmod", "symlink", "hardlink"])
+def test_identical_overlap_permission_race(helper, tmp_path, monkeypatch, late):
+    monkeypatch.chdir(tmp_path)
+    note, other = Path("note.md"), Path("other.md")
+    for path in (note, other):
+        path.write_bytes(b"new\n")
+        path.chmod(0o644)
+    before = note.lstat()
+
+    def change_file():
+        if late == "chmod":
+            note.chmod(0o400)
+        elif late == "symlink":
+            note.unlink()
+            note.symlink_to(other)
+        else:
+            os.link(note, "second.md")
+
+    restrict = helper["restrict_checkout"]
+    monkeypatch.setitem(restrict.__globals__, "ready", change_file)
+    monkeypatch.setitem(restrict.__globals__, "rev", lambda ref: "old")
+    with pytest.raises(helper["PauseError"]):
+        restrict(note, before, b"new\n", 0o600, "old")
+    assert other.stat().st_mode & 0o777 == 0o644
+    assert note.stat().st_mode & 0o777 == (0o400 if late == "chmod" else 0o644)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_identical_overlap_chmod_at_last_path_check(helper, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    note = Path("note.md")
+    note.write_bytes(b"new\n")
+    note.chmod(0o644)
+    before = note.lstat()
+    original = Path.lstat
+    changed = False
+
+    def narrow_at_lookup(path):
+        nonlocal changed
+        result = original(path)
+        if path == note and not changed:
+            note.chmod(0o600)
+            changed = True
+        return result
+
+    restrict = helper["restrict_checkout"]
+    monkeypatch.setitem(restrict.__globals__, "ready", lambda: None)
+    monkeypatch.setitem(restrict.__globals__, "rev", lambda ref: "old")
+    monkeypatch.setattr(Path, "lstat", narrow_at_lookup)
+    with pytest.raises(helper["PauseError"]):
+        restrict(note, before, b"new\n", 0o640, "old")
+    assert changed and note.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("mode", [0o700, 0o610, 0o1600])
+def test_overlap_pauses_before_snapshot_on_unusual_mode(clones, mode):
+    local, _ = clones
+    git(local, "config", "core.fileMode", "true")
+    old = git(local, "rev-parse", "HEAD")
+    note = local / "note.md"
+    # Owner execute alone is visible to Git. Other bits require a content edit.
+    if mode != 0o700:
+        note.write_bytes(b"new\n")
+    original = note.read_bytes()
+    note.chmod(mode)
+    assert b"PAUSED" in scheduled(local)
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert note.read_bytes() == original
+    assert note.stat().st_mode & 0o7777 == mode
+    assert git(local, "rev-parse", "HEAD") == old
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize(
+    "stage,outcome",
+    [
+        ("original", "merge"),
+        ("original", "identical"),
+        ("original", "rollback"),
+        ("checkout", "merge"),
+        ("checkout", "resume"),
+    ],
+)
+def test_overlap_keeps_same_content_private_save(
+    editable_files, monkeypatch, request, stage, outcome
+):
+    local, upstream = editable_files
+    guide = local / "guide.md"
+    other = b"# Guide\n\nContent\n\nNew footer\n"
+    mine = other if outcome == "identical" else b"# Mine\n\nContent\n\nOld footer\n"
+    guide.write_bytes(mine)
+    guide.chmod(0o644)
+    (upstream / "guide.md").write_bytes(other)
+    git(upstream, "commit", "-qam", "Footer update")
+    monkeypatch.chdir(local)
+    sync = runpy.run_path(HELPER)["sync"]
+    namespace = sync.__globals__
+    swap = namespace["swap"]
+    changed = False
+
+    def editor_save(path, expected, proposed, archive):
+        nonlocal changed
+        if archive.name == stage:
+            editor = path.with_suffix(".tmp")
+            editor.write_bytes(path.read_bytes())
+            editor.chmod(0o600)
+            editor.replace(path)
+            changed = True
+            if outcome == "resume":
+                path.rename(archive)
+                raise InterruptedError
+        swap(path, expected, proposed, archive)
+
+    def stop(new):
+        raise InterruptedError
+
+    namespace["swap"] = editor_save
+    previous = os.umask(0o022)
+    request.addfinalizer(lambda: os.umask(previous))
+    if outcome == "rollback":
+        namespace["fast_forward"] = stop
+        with pytest.raises(InterruptedError):
+            sync(False, True)
+    elif outcome == "resume":
+        with pytest.raises(namespace["PauseError"]):
+            sync(False, True)
+        assert not guide.exists()
+        assert b"Recovered" in scheduled(local)
+    else:
+        sync(False, True)
+    assert changed and not (local / ".git/robo-cleaner-pending.json").exists()
+    assert guide.stat().st_mode & 0o777 == 0o600
+    merged = mine.replace(b"Old footer", b"New footer")
+    assert guide.read_bytes() == (mine if outcome == "rollback" else merged)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_private_overlap_permissions(editable_files, monkeypatch):
+    local, upstream = editable_files
+    guide = local / "guide.md"
+    mine = b"# Local\n\nContent\n\nOld footer\n"
+    guide.write_bytes(mine)
+    guide.chmod(0o600)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Footer update")
+    old = interrupt_checkout(local, monkeypatch, lambda new: None)
+    assert guide.stat().st_mode & 0o777 == 0o600
+
+    for _ in range(2):
+        subprocess.run(
+            [sys.executable, "-I", HELPER, "--scheduled"],
+            cwd=local,
+            check=True,
+            umask=0o022,
+        )
+        assert guide.stat().st_mode & 0o777 == 0o600
+        if git(local, "rev-parse", "HEAD") == old:
+            assert guide.read_bytes() == mine
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert guide.read_bytes() == mine.replace(b"Old footer", b"New footer")
+    for saved in (local / ".git/robo-cleaner-backups").glob("*/0/local"):
+        assert saved.stat().st_mode & 0o077 == 0
 
 
 @pytest.mark.parametrize(
@@ -1929,6 +2809,609 @@ def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
     assert git(local, "rev-parse", "HEAD") == old
 
 
+@pytest.mark.parametrize(
+    "opening,closing",
+    [
+        (b"<pre>", b"</pre>"),
+        (b'<PRE class="py"><code>', b"</code></PRE>"),
+        (b"<script\n  type='text/plain'>", b"</script>"),
+        (b"<textarea>", b"</textarea>"),
+    ],
+)
+def test_literal_html_stops_manual_conflict_resolution(
+    helper, tmp_path, opening, closing
+):
+    base = b"\n".join((opening, b"import math", b"value = 2", closing, b""))
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"import math", b"import statistics"),
+            base.replace(b"value = 2", b"value = math.pi"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("delimiter", [b"`", b"``", b"````"])
+def test_multiline_code_span_is_not_adjacent_prose(helper, tmp_path, delimiter):
+    base = b"Example " + delimiter + b"lambda x, y=0:\nx" + delimiter + b"\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b", y=0", b""),
+            base.replace(b"\nx", b"\nx+y"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prefix", [b"# Heading `", b"## Heading `", b"Prior `"])
+def test_unmatched_tick_before_multiline_code(helper, tmp_path, prefix):
+    base = prefix + b"\nExample `call\nlambda x, y=0:\nx\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b", y=0", b""),
+            base.replace(b"\nx\n", b"\nx+y\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("literal", [b'[ref](url "`")', b'<span title="`">'])
+def test_link_or_html_tick_cannot_mask_a_code_span(helper, tmp_path, literal):
+    base = b"See " + literal + b" `call\nlambda x, y=0:\nx\nend` " + literal + b"\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b", y=0", b""),
+            base.replace(b"\nx\n", b"\nx+y\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [b'[ref](url "`")', b'[ref](url\n"`")', b'<span title="`">'],
+)
+def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
+    base = b"See " + prefix + b" <!-- `\nFirst line\nSecond line\n-->\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("underline", [b"===", b"---", b"  -\t", b"   == "])
+def test_multiline_setext_heading_is_not_prose(helper, tmp_path, underline):
+    base = b"Allow\nvisitors\n" + underline
+    with pytest.raises(helper["PauseError"], match="heading"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"Allow", b"Deny"),
+            base.replace(b"visitors", b"staff"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("rule", [b"***", b" _ _ _ ", b"  - - -", b"---", b"==="])
+def test_markdown_break_starts_a_new_paragraph(helper, tmp_path, rule):
+    base = b"Unclosed `tick\n" + rule + b"\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result.endswith(b"\nOne line\nTwo line\n")
+
+
+@pytest.mark.parametrize(
+    "nested",
+    [
+        b"- ~~~\n  ~~~\n",
+        b"1. ~~~example\n   ~~~\n",
+        b"> - ~~~\n  ~~~\n",
+        b"- item\n    ~~~\n  ~~~\n",
+        b"- ```\n  ```\n",
+    ],
+)
+def test_nested_fence_cannot_hide_following_block(helper, tmp_path, nested):
+    fence = b"```" if b"```" in nested else b"~~~"
+    base = nested + b"\n" + fence + b"\nx = 1\ny = x\n" + fence + b"\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"x = 1", b"z = 1"),
+            base.replace(b"y = x", b"y = x + 1"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("comparison", [b"1 < 2", b"a <= b", b"0 < n < 5"])
+def test_comparisons_do_not_start_html(helper, tmp_path, comparison):
+    base = comparison + b"\nFirst `a`\nSecond `b`\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == comparison + b"\nOne `a`\nTwo `b`\n"
+    )
+
+
+@pytest.mark.parametrize("start,end", [(b"2.", b"3."), (b"2)", b"3)"), (b"+", b"*")])
+def test_non_interrupting_list_marker_inside_code(helper, tmp_path, start, end):
+    first = start + (b" +" if len(start) > 1 else b"")
+    last = end + (b" )" if len(end) > 1 else b"")
+    base = b"Example `(\n" + first + b"\nvalue +\nint(1) +\n" + last + b"\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"value +", b"value /"),
+            base.replace(b"int(1)", b"int(0)"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("example", [b"`<!--`", b"``<?``", b"`<![CDATA[`"])
+def test_inline_example_does_not_start_an_html_block(helper, tmp_path, example):
+    prefix = b"Write " + example + b" to start.\n\n"
+    base = prefix + b"First line\nSecond line\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == prefix + b"One line\nTwo line\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        b"<!-- one ` -->\n",
+        b"Previous `example\n   <!-- one ` -->\n",
+        b"Previous `example\n<!-- one `\nmore -->\n",
+        b"Previous `example\n<?example ` ?>\n",
+        b"Previous `example\n<![CDATA[`]]>\n",
+    ],
+)
+def test_html_block_ends_the_paragraph(helper, tmp_path, prefix):
+    base = prefix + b"First line\nSecond line\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == prefix + b"One line\nTwo line\n"
+    )
+
+
+def test_inline_comment_cannot_hide_a_multiline_span(helper, tmp_path):
+    base = b"Example `here <!-- text -->\nFirst line\nSecond line\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "opening,closing", [(b"<!--", b"-->"), (b"<?", b"?>"), (b"<![CDATA[", b"]]>")]
+)
+def test_second_html_literal_on_closing_line_is_protected(
+    helper, tmp_path, opening, closing
+):
+    base = (
+        b"Text <!-- first\nend --> <!-- closed --> "
+        + opening
+        + b"\nFirst line\nSecond line\n"
+        + closing
+        + b"\n"
+    )
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("fence", [b"```", b"~~~"])
+@pytest.mark.parametrize("before", [True, False])
+def test_fenced_generic_is_not_literal_html(helper, tmp_path, fence, before):
+    code = fence + b"java\nList<Code> values;\n" + fence + b"\n"
+    prose = b"First line\nSecond line\n"
+    base = code + prose if before else prose + code
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
+def test_code_tags_outside_a_fence_still_pause(helper, tmp_path):
+    base = b"```java\nList<Code> a;\n```\n<code>\nFirst line\nSecond line\n</code>\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+def test_comment_fence_cannot_hide_real_code_block(helper, tmp_path):
+    base = b"<!--\n~~~\n-->\n\n~~~\nrate = 1\nprint(0)\n~~~\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"rate = 1", b"speed = 1"),
+            base.replace(b"print(0)", b"print(rate)"),
+            tmp_path,
+        )
+
+
+def test_later_indented_fence_does_not_block_prose(helper, tmp_path):
+    base = b"First line\nSecond line\n\n    ~~~\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == b"One line\nTwo line\n\n    ~~~\n"
+
+
+@pytest.mark.parametrize("marker", [b"1.", b"1)", b"8.", b"-", b"*", b"+"])
+def test_list_continuation_is_not_independent_prose(helper, tmp_path, marker):
+    base = marker + b" Prepare\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "intro",
+    [
+        b"1. Prepare\n\n   Safety rules",
+        b"- Prepare\n\n  Safety rules",
+        b"1) Prepare\n\n\n\tSafety rules",
+        b"1. Prepare\n   - Item\n\n   Safety rules",
+        b"1. Prepare\n\n   # Heading\n\n   Safety rules",
+        b"1. Prepare\n\n   <!-- note -->\n\n   Safety rules",
+        b"> 1. Prepare",
+        b">1) Prepare",
+        b"  > > - Prepare",
+        b"Intro\n> 1. Prepare\n>\n>    Safety rules",
+        b"> 1. Prepare\n> Read this",
+        b"> 1. Prepare\n> ===",
+        b"> 1. Prepare\n>\n>     Still in the item",
+        b"> Text\n>     # Still text",
+        b"> #Not a heading",
+        b"> # Heading\n8. Prepare",
+        b"> - #Not a heading",
+        b"> - ####### Not a heading",
+        b"> -# Heading",
+        b"> 1234567890. # Heading",
+        b"> Text\n> 8. # Still text",
+        b"> Text\n> 8. Text\n> 9. # Still text",
+        b"> - Read\n>   8. # Still text",
+        b"> - > Read\n>   > 8. # Still text",
+        b"> 1. Read\n>        # Still text",
+        b"> 1. Prepare\n>    8. # Still text",
+        b"> Text\n>     - # Still text",
+        b"> - > 2) Keep reading",
+        b"> - # Heading\n8. Prepare",
+    ],
+)
+def test_indented_second_paragraph_keeps_list_continuation(helper, tmp_path, intro):
+    base = intro + b"\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("intro", [b"> 1. Prepare", b"1. Prepare", b"> - Prepare"])
+@pytest.mark.parametrize("underline", [b"=", b"===", b"--"])
+def test_underline_in_lazy_continuation_does_not_end_item(
+    helper, tmp_path, intro, underline
+):
+    base = intro + b"\n" + underline + b"\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
+    base = b"1. One\n2. Two\n3. Three\n4. Four\n5. Five\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"One", b"First"),
+        base.replace(b"Five", b"Last"),
+        tmp_path,
+    )
+    assert result == base.replace(b"One", b"First").replace(b"Five", b"Last")
+
+
+@pytest.mark.parametrize(
+    "intro",
+    [b"    sample", b"\tsample", b"Part\n\n  \tsample\n    more", b"# H\n    sample"],
+)
+def test_numbered_list_after_indented_code(helper, tmp_path, intro):
+    base = intro + b"\n8. Prepare\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prose", [b"Previous line", b"Previous line\n    sample"])
+def test_noninitial_number_cannot_interrupt_prose(helper, tmp_path, prose):
+    base = prose + b"\n2. literal number\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
+@pytest.mark.parametrize("intro", [b"1. Prepare", b"> 1. Prepare", b"> plain quote"])
+def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path, intro):
+    base = intro + b"\nRead the instructions\n\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
+@pytest.mark.parametrize(
+    "intro",
+    [
+        b"> # Heading",
+        b"> - # Heading",
+        b">    +    ## Heading",
+        b"> *\t### Heading",
+        b"> 123456789) # Heading",
+        b"Intro\n> 8. ## Heading",
+        b"> Text\n> 01. # Heading",
+        b"> 1. Read\n> 2. # Heading",
+        b"> 7. Read\n> 8. # Heading",
+        b"> - Read\n>     # Heading",
+        b"> 1. Read\n>     - # Heading",
+        b"> - + 2) ## Heading",
+        b"  > > - > # Heading",
+        b"> -     sample",
+        b"> - ---",
+        b"> * * *",
+        b"  > >## Nested `",
+        b"> Text\n> ***",
+        b"> Text\n>",
+        b"> <!-- note ` -->",
+        b">     sample",
+    ],
+)
+def test_complete_quoted_block_does_not_absorb_prose(helper, tmp_path, intro):
+    base = intro + b"\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == intro + b"\nOne line\nTwo line\n"
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        b"Visitors\n===\n",
+        b"Visitors\nand staff\n---\n",
+        b"  # Visitors\n\n",
+        b"# Visitors\n## Rules\n",
+    ],
+)
+def test_bullet_must_stay_in_the_same_section(helper, tmp_path, heading):
+    base = heading + b"- Ask staff\n- Wait for reply\n"
+    local = base.replace(b"Ask staff", b"Grant access")
+    remote = base.replace(b"Visitors", b"Strangers").replace(
+        b"Wait for reply", b"Check ID"
+    )
+    with pytest.raises(helper["PauseError"], match="List context"):
+        helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+
+
+def test_bullet_allows_unchanged_setext_section(helper, tmp_path):
+    base = b"Old intro\n\nVisitors\nand staff\n===\n- Ask staff\n- Wait for reply\n"
+    local = base.replace(b"Ask staff", b"Grant access")
+    remote = base.replace(b"Old intro", b"New intro").replace(
+        b"Wait for reply", b"Check ID"
+    )
+    result = helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+    assert result == remote.replace(b"Ask staff", b"Grant access")
+
+
+def test_list_link_does_not_join_separate_inline_code_items(helper, tmp_path):
+    base = b"- [Docs](guide.md)\n- Run `one`\n- Run `two`\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"`one`", b"`first`"),
+        base.replace(b"`two`", b"`second`"),
+        tmp_path,
+    )
+    assert result == b"- [Docs](guide.md)\n- Run `first`\n- Run `second`\n"
+
+
+@pytest.mark.parametrize("delimiter", [b".", b")"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_numbered_list_link_allows_separate_code_items(
+    helper, tmp_path, delimiter, reverse
+):
+    base = b"1. [Docs](guide.md)\n2. Run `one`\n3. Run `two`\n"
+    base = base.replace(b". ", delimiter + b" ")
+    local = base.replace(b"`one`", b"`first`")
+    remote = base.replace(b"`two`", b"`second`")
+    if reverse:
+        local, remote = remote, local
+    result = helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+    assert result == base.replace(b"`one`", b"`first`").replace(b"`two`", b"`second`")
+
+
+@pytest.mark.parametrize("marker", [b"4.", b"2)"])
+def test_numbered_list_marker_changes_pause(helper, tmp_path, marker):
+    base = b"1. [Docs](guide.md)\n2. Run `one`\n3. Run `two`\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"2. Run", marker + b" Read"),
+            base.replace(b"`two`", b"`second`"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [b"", b"1. Heading\n\n1. Heading\n", b"1) Heading\n", b"1.     Heading\n"],
+)
+def test_numbered_list_needs_a_unique_anchor(helper, tmp_path, prefix):
+    base = prefix + b"2. Run one\n3. Run two\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"one", b"first"),
+            base.replace(b"two", b"second"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix, suffix",
+    [
+        (b"8. Prepare\n", b""),
+        (b"1. Prepare\n", b""),
+        (b"", b"8. Save\n"),
+        (b"", b"4. Save\n1. Restart\n"),
+        (b"", b"4) Save\n"),
+        (b"", b"\n## Other\n1. Check"),
+    ],
+)
+def test_numbered_list_requires_a_continuous_run(helper, tmp_path, prefix, suffix):
+    base = prefix + b"1. Check\n2. Start\n3. Finish\n" + suffix
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"Start", b"Begin"),
+            base.replace(b"Finish", b"End"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("boundary", [b"\n", b"## Steps\n"])
+def test_numbered_list_checks_the_whole_local_run(helper, tmp_path, boundary):
+    prefix = b"8. Prepare\n" + boundary + b"1. Check\n2. Verify\n"
+    suffix = b"5. Save\n" + boundary + b"1. Restart\n"
+    base = prefix + b"3. Start\n4. Finish\n" + suffix
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"Start", b"Begin"),
+        base.replace(b"Finish", b"End"),
+        tmp_path,
+    )
+    assert result == prefix + b"3. Begin\n4. End\n" + suffix
+
+
+def test_unmatched_run_does_not_hide_multiline_code(helper):
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["guard_code_spans"]([b"First ``", b"Example `a", b"b`"], {1, 2})
+
+
+def test_ordinary_single_line_code_spans_allow_prose(helper, tmp_path):
+    base = b"Using `x`\nNext ``a ` b``\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"Using", b"See"),
+        base.replace(b"Next", b"Read"),
+        tmp_path,
+    )
+    assert result == b"See `x`\nRead ``a ` b``\n"
+
+
+def test_literal_html_also_protects_list_items(helper, tmp_path):
+    base = b"<pre>\n- first\n- second\n</pre>\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"first", b"one"),
+            base.replace(b"second", b"two"),
+            tmp_path,
+        )
+
+
 def test_markdown_does_not_merge_yaml_as_plain_text(helper, tmp_path):
     base = b"---\nleft: A\nright: B\n---\n# Post\n"
     with pytest.raises(helper["PauseError"]):
@@ -1941,12 +3424,409 @@ def test_markdown_does_not_merge_yaml_as_plain_text(helper, tmp_path):
         )
 
 
-def test_repeated_sentence_in_separate_sections(helper, tmp_path):
+@pytest.mark.parametrize(
+    "prefix", [b"---\n```python\n...\n", b"---\n   ~~~\n---\n", b"+++\n```\n+++\n"]
+)
+def test_ambiguous_header_cannot_hide_code_or_list(helper, tmp_path, prefix):
+    base = prefix + b"a = b = 1\nprint(a)\n```\n"
+    with pytest.raises(helper["PauseError"], match="Ambiguous Markdown header"):
+        helper["combine"](
+            "article.md",
+            base,
+            base.replace(b"b = 1", b"1"),
+            base.replace(b"print(a)", b"print(b)"),
+            tmp_path,
+        )
+    items = prefix + b"# Rules\n- first\n- last\n```\n"
+    scratch = tmp_path / "items"
+    scratch.mkdir()
+    with pytest.raises(helper["PauseError"], match="Ambiguous Markdown header"):
+        helper["combine"](
+            "AGENTS.md",
+            items,
+            items.replace(b"first", b"one"),
+            items.replace(b"last", b"two"),
+            scratch,
+        )
+
+
+@pytest.mark.parametrize("suffix", [b"", b"\n", b" \t\n\n"])
+def test_repeated_sentence_in_separate_sections(helper, tmp_path, suffix):
     base = "# A\n대기\n\n# B\n대기\n".encode()
     mine = base.replace("대기".encode(), "완료".encode(), 1)
-    other = "# A\n대기\n\n# B\n취소\n".encode()
+    other = "# A\n대기\n\n# B\n취소\n".encode() + suffix
     merged = helper["combine"]("article.md", base, mine, other, tmp_path)
-    assert merged == "# A\n완료\n\n# B\n취소\n".encode()
+    assert merged == "# A\n완료\n\n# B\n취소\n".encode() + suffix
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        b"```inline```\n\n",
+        b"---\nexample: |\n  ```\n---\n",
+        b'+++\nexample = """\n```\n"""\n+++\n',
+    ],
+)
+def test_backticks_outside_blocks_cannot_hide_the_next_fence(helper, tmp_path, prefix):
+    base = prefix + b"```\na = b = 1\nprint(a)\n```\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "article.md",
+            base,
+            base.replace(b"b = 1", b"1"),
+            base.replace(b"print(a)", b"print(b)"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_rollback_respects_global_attributes(clones, monkeypatch, explicit):
+    local, upstream = clones
+    git(local, "config", "core.autocrlf", "false")
+    git(upstream, "rm", "-q", ".gitattributes")
+    git(upstream, "commit", "-qm", "Use global rules")
+    git(local, "pull", "-q", "--ff-only")
+    if explicit:
+        rules = local.parent / "my attributes"
+        git(local, "config", "core.attributesFile", rules.as_posix())
+    else:
+        config = local.parent / "config"
+        monkeypatch.setenv("XDG_CONFIG_HOME", config.as_posix())
+        rules = config / "git/attributes"
+        rules.parent.mkdir(parents=True)
+    rules.write_bytes(b"*.txt text eol=crlf\n")
+    name = "new.txt"
+    (upstream / name).write_bytes(b"A\n")
+    git(upstream, "add", name)
+    git(upstream, "commit", "-qm", "Add document")
+    path = local / name
+
+    def checkout_bytes():
+        return subprocess.check_output(
+            ["git", "cat-file", "--filters", f"--path={name}", f"origin/main:{name}"],
+            cwd=local,
+        )
+
+    def interrupted(new):
+        path.write_bytes(checkout_bytes())
+        assert path.read_bytes() == b"A\r\n"
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    rules.write_bytes(b"*.txt text eol=lf\n")
+    path.write_bytes(b"A\n")
+    assert checkout_bytes() == path.read_bytes()
+    assert b"Checkout settings changed" in scheduled(local)
+    assert path.read_bytes() == b"A\n"
+    assert (local / ".git/robo-cleaner-pending.json").is_file()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not git(local, "diff", "--cached", "--name-only")
+
+
+def test_stop_before_overlapping_ident_expansion(editable_files):
+    local, upstream = editable_files
+    (local / ".git/info/attributes").write_bytes(b"guide.md ident\n")
+    guide = local / "guide.md"
+    mine = guide.read_bytes().replace(b"Content", b"Local edit")
+    guide.write_bytes(mine)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\n$Id$\n")
+    git(upstream, "commit", "-qam", "Add an expanded ID")
+    old = git(local, "rev-parse", "HEAD")
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == mine
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+@pytest.mark.parametrize("source", ["relative", "absolute", "xdg"])
+def test_stop_before_updating_tracked_global_attributes(
+    editable_files, monkeypatch, source
+):
+    local, upstream = editable_files
+    if source == "xdg":
+        name = "config/git/attributes"
+        monkeypatch.setenv("XDG_CONFIG_HOME", (local / "config").as_posix())
+    else:
+        name = "rules"
+        (upstream / name).write_bytes(b"# old\n")
+        git(upstream, "add", name)
+        git(upstream, "commit", "-qm", "Track checkout rules")
+        git(local, "pull", "-q", "--ff-only")
+        path = name if source == "relative" else (local / name).as_posix()
+        git(local, "config", "core.attributesFile", path)
+    assert_attributes_change_pauses(local, upstream, name)
+
+
+def assert_attributes_change_pauses(local, upstream, name):
+    old = git(local, "rev-parse", "HEAD")
+    mine = b"# Local\n\nContent\n\nOld footer\n"
+    (local / "guide.md").write_bytes(mine)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    (upstream / name).parent.mkdir(parents=True, exist_ok=True)
+    (upstream / name).write_bytes(b"# new\n")
+    git(upstream, "add", name, "guide.md")
+    git(upstream, "commit", "-qm", "Change checkout rules and guide")
+    assert b"Incoming change to Git attributes" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert (local / "guide.md").read_bytes() == mine
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert not (local / ".git/robo-cleaner-backups").exists()
+
+
+@pytest.mark.parametrize(
+    "configured, added",
+    [
+        ("RULES", "rules"),
+        ("Config/Rules", "config/rules"),
+        ("Config/Rules", "config"),
+        ("Rules", "rules/child"),
+        ("RÉSUMÉ", "re\u0301sume\u0301"),
+        ("\u1fb4", "\u03b1\u0345\u0301"),
+        ("absolute", "rules"),
+    ],
+)
+def test_stop_before_adding_an_attributes_alias(editable_files, configured, added):
+    local, upstream = editable_files
+    if configured == "absolute":
+        configured = (local.with_name(local.name.upper()) / "RULES").as_posix()
+    git(local, "config", "core.attributesFile", configured)
+    assert_attributes_change_pauses(local, upstream, added)
+
+
+def test_similar_attributes_prefix_is_not_an_alias(clones):
+    local, upstream = clones
+    git(local, "config", "core.attributesFile", "RULES")
+    (upstream / "rules-extra").write_bytes(b"# unrelated\n")
+    git(upstream, "add", "rules-extra")
+    git(upstream, "commit", "-qm", "Add an unrelated file")
+    assert b"Fast-forwarded" in scheduled(local)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Case-sensitive path comparison")
+@pytest.mark.parametrize("alias", ["NOTE.md", "alias.md"])
+def test_checkout_rejects_an_alias_of_the_attributes_file(
+    clones, monkeypatch, helper, alias
+):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    git(local, "fetch", "origin")
+    git(local, "config", "core.attributesFile", alias)
+    Path("note.md").rename(alias)
+    # Include an alias that cannot be detected by folding the spelling.
+    fspath = Path.__fspath__
+
+    def lookup(path):
+        return alias if path == Path("note.md") else fspath(path)
+
+    monkeypatch.setattr(Path, "__fspath__", lookup)
+    assert Path(alias).samefile(Path("note.md"))
+    with pytest.raises(helper["PauseError"], match="Incoming change to Git attributes"):
+        helper["snapshot"]("HEAD", "origin/main", {})
+    assert not helper["STORE"].exists()
+    assert not helper["JOURNAL"].exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
+@pytest.mark.parametrize("remove", [False, True])
+@pytest.mark.parametrize("via", ["direct", "directory", "file"])
+def test_checkout_preserves_attribute_path_prefix(clones, remove, via):
+    local, upstream = clones
+    child = upstream / "foo/child"
+    if remove:
+        child.parent.mkdir()
+        child.write_bytes(b"keep\n")
+        git(upstream, "add", "foo/child")
+        git(upstream, "commit", "-qm", "Create pre-existing folder")
+        git(local, "pull", "-q", "--ff-only")
+        git(upstream, "rm", "-q", "foo/child")
+    else:
+        child.parent.mkdir()
+        child.write_bytes(b"new\n")
+        git(upstream, "add", "foo/child")
+    git(upstream, "commit", "-qm", "Change folder existence")
+    if via == "direct":
+        (local / "rules").write_bytes(b"*.txt ident\n")
+        rules = Path("foo/../rules")
+    else:
+        shared = local.parent / "cfg"
+        shared.mkdir()
+        (shared / "attributes").write_bytes(b"*.txt ident\n")
+        current = local.parent / "current"
+        current.symlink_to(local / "foo/../../cfg", target_is_directory=True)
+        rules = current / "attributes"
+        if via == "file":
+            rules = local.parent / "user-attributes"
+            rules.symlink_to("current/attributes")
+    git(local, "config", "core.attributesFile", rules.as_posix())
+    old = git(local, "rev-parse", "HEAD")
+    expected = b": set" if remove else b": unspecified"
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(expected)
+    assert b"Incoming change to Git attributes" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert (local / "foo").exists() == remove
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(expected)
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
+def test_attribute_alias_uses_git_spelling_for_deleted_children(clones):
+    local, upstream = clones
+    (upstream / "Docs").mkdir()
+    (upstream / "Docs/child").write_bytes(b"old\n")
+    git(upstream, "add", "Docs/child")
+    git(upstream, "commit", "-qm", "Create a traversal directory")
+    git(local, "pull", "-q", "--ff-only")
+    # Make the configured spelling traversable even on a case-sensitive host.
+    (local / "DOCS").mkdir(exist_ok=True)
+    (local / "rules").write_bytes(b"*.txt ident\n")
+    git(local, "config", "core.attributesFile", "DOCS/../rules")
+    git(upstream, "rm", "-q", "Docs/child")
+    git(upstream, "commit", "-qm", "Remove the last tracked child")
+    assert b"Incoming change to Git attributes" in scheduled(local)
+    assert (local / "Docs/child").read_bytes() == b"old\n"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
+@pytest.mark.parametrize("change", ["modify", "add", "remove"])
+def test_stable_attribute_path_prefix_allows_child_edits(clones, change):
+    local, upstream = clones
+    child = upstream / "foo/child"
+    child.parent.mkdir()
+    child.write_bytes(b"old\n")
+    sibling = upstream / "foo/sibling"
+    if change == "remove":
+        sibling.write_bytes(b"old\n")
+    git(upstream, "add", "foo")
+    git(upstream, "commit", "-qm", "Create attribute path prefix")
+    git(local, "pull", "-q", "--ff-only")
+    (local / "rules").write_bytes(b"*.txt ident\n")
+    git(local, "config", "core.attributesFile", "foo/../rules")
+    if change == "modify":
+        child.write_bytes(b"new\n")
+    elif change == "add":
+        sibling.write_bytes(b"new\n")
+    else:
+        sibling.unlink()
+    git(upstream, "add", "foo")
+    git(upstream, "commit", "-qm", "Edit files inside existing prefix")
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(b": set")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(b": set")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Needs symlink support")
+@pytest.mark.parametrize("source", ["explicit", "xdg"])
+def test_external_global_attributes_link_tracks_target(
+    clones, monkeypatch, helper, source
+):
+    local, upstream = clones
+    monkeypatch.chdir(local)
+    shared = local.parent / "shared"
+    shared.mkdir()
+    first, second = shared / "first", shared / "second"
+    first.write_bytes(b"*.txt ident\n")
+    second.write_bytes(first.read_bytes())
+    link = local.parent / "git/attributes"
+    link.parent.mkdir()
+    link.symlink_to("../shared/first")
+    if source == "xdg":
+        monkeypatch.setenv("XDG_CONFIG_HOME", local.parent.as_posix())
+    else:
+        git(local, "config", "core.attributesFile", link.as_posix())
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(b": set")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    before = helper["checkout_config"]()
+    link.unlink()
+    link.symlink_to(second)
+    after = helper["checkout_config"]()
+    assert after != before
+    second.write_bytes(b"# changed\n")
+    assert helper["checkout_config"]() != after
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Needs symlink support")
+@pytest.mark.parametrize(
+    "case", ["internal", "in_repo", "missing", "chain", "traverse"]
+)
+def test_global_attributes_link_requires_external_file(clones, case):
+    local, _ = clones
+    link = (local if case == "in_repo" else local.parent) / "attributes"
+    target = local.parent / "rules"
+    if case == "internal":
+        target = local / "other.md"
+    elif case == "chain":
+        shared = local.parent / "shared"
+        shared.write_bytes(b"# shared\n")
+        target.symlink_to(shared)
+    elif case != "missing":
+        target.write_bytes(b"# external\n")
+        if case == "traverse":
+            target = local / "scripts/../../rules"
+    link.symlink_to(target)
+    git(local, "config", "core.attributesFile", link.as_posix())
+    old = git(local, "rev-parse", "HEAD")
+    assert b"PAUSED" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+def test_checkout_detects_empty_global_attributes(clones, monkeypatch, helper):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    rules = local.parent / "empty"
+    git(local, "config", "core.attributesFile", rules.as_posix())
+    missing = helper["checkout_config"]()
+    rules.touch()
+    assert helper["checkout_config"]() != missing
+    rules.unlink()
+    assert helper["checkout_config"]() == missing
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX symlink traversal")
+@pytest.mark.parametrize("source", ["explicit", "xdg", "home"])
+def test_checkout_uses_configured_path_before_normalization(
+    clones, monkeypatch, helper, source
+):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    folder = local.parent / "actual"
+    (folder / "nested").mkdir(parents=True)
+    link = local.parent / "link"
+    link.symlink_to(folder / "nested", target_is_directory=True)
+    if source == "explicit":
+        git(local, "config", "core.attributesFile", str(link / "../rules"))
+        rules = folder / "rules"
+    elif source == "xdg":
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(link / ".."))
+        rules = folder / "git/attributes"
+    else:
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+        monkeypatch.setenv("HOME", str(link / ".."))
+        rules = folder / ".config/git/attributes"
+    missing = helper["checkout_config"]()
+    rules.parent.mkdir(parents=True, exist_ok=True)
+    rules.write_bytes(b"*.txt ident\n")
+    assert git(local, "check-attr", "ident", "--", "example.txt").endswith(b": set")
+    assert helper["checkout_config"]() != missing
+
+
+def test_unsupported_git_stops_before_creating_backups(tmp_path, monkeypatch, helper):
+    monkeypatch.chdir(tmp_path)
+    snapshot = helper["snapshot"]
+
+    def old_git(*args):
+        if args[0] == "var":
+            raise subprocess.CalledProcessError(129, args)
+        return b""
+
+    monkeypatch.setitem(snapshot.__globals__, "git", old_git)
+    Path(".git").mkdir()
+    with pytest.raises(helper["PauseError"], match=r"Git 2\.42"):
+        snapshot("old", "new", {})
+    assert not helper["STORE"].exists()
+    assert not helper["JOURNAL"].exists()
 
 
 def test_rollback_respects_core_eol_change_after_checkout(editable_files, monkeypatch):
@@ -2049,6 +3929,103 @@ def test_unsigned_merge_refusals_do_not_accumulate_backups(clones):
     assert git(local, "rev-parse", "HEAD") == target
 
 
+@pytest.mark.parametrize("trust", [None, "fully", "undefined"])
+def test_overlap_checks_the_merge_trust_threshold(helper, monkeypatch, trust):
+    # Model a valid signature from a key with undefined trust. No keyring needed.
+    checked = []
+    commands = helper["advance"].__globals__
+
+    def observe(*args):
+        if args[0] == "config":
+            if args[-1] == "merge.verifySignatures":
+                return b"true\n"
+            if args[-1] == "branch.main.mergeOptions":
+                return b"\n"
+            assert args[-1] == "gpg.minTrustLevel"
+            level = trust or args[args.index("--default") + 1]
+            return level.encode() + b"\n"
+        assert args[-2:] == ("verify-commit", "tip")
+        checked.append(args)
+        if args[:2] in (
+            ("-c", "gpg.minTrustLevel=marginal"),
+            ("-c", "gpg.minTrustLevel=fully"),
+        ):
+            raise subprocess.CalledProcessError(1, args)
+
+    def prepare(*args):
+        raise helper["PauseError"]("Reached preparation")
+
+    monkeypatch.setitem(commands, "git", observe)
+    monkeypatch.setitem(commands, "prepare", prepare)
+    reason = "Reached preparation" if trust == "undefined" else "Cannot verify"
+    with pytest.raises(helper["PauseError"], match=reason):
+        helper["advance"]("old", "tip", {"note.md"}, True)
+    assert len(checked) == 1
+
+
+def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
+    local, upstream = editable_files
+    git(local, "config", "merge.verifySignatures", "true")
+    edit = local / ".gitignore"
+    mine = b"cache/\nprivate/\n"
+    edit.write_bytes(mine)
+    (upstream / ".gitignore").write_bytes(b"cache/\nother/\n")
+    git(upstream, "commit", "-qam", "Change rules")
+    old = git(local, "rev-parse", "HEAD")
+    for _ in range(2):
+        assert b"PAUSED" in scheduled(local)
+        assert git(local, "rev-parse", "HEAD") == old
+        assert edit.read_bytes() == mine
+        assert not list((local / ".git/robo-cleaner-backups").glob("*"))
+    git(local, "config", "--unset", "merge.verifySignatures")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert edit.read_bytes() == b"cache/\nother/\nprivate/\n"
+
+
+@pytest.mark.parametrize(
+    "policy,options,allow",
+    [
+        ("true", "--no-verify-signatures", True),
+        ("false", "--verify-signatures", False),
+        ("false", '--no-verify-signatures "--verify-signatures"', False),
+        ("true", "--verify-signatures --no-verify-signatures", True),
+        ("true", "-m '--no-verify-signatures'", False),
+        ("true", "--no-verify-signatures -qm '--verify-signatures'", True),
+        ("false", "--verify-signatures -vnm '--no-verify-signatures'", False),
+        ("true", "-qmm --no-verify-signatures", True),
+        ("false", "--verify-sig", False),
+        ("true", "--no-verify-s", True),
+        ("true", "--no-verify-sig --mes '--verify-sig'", True),
+        ("false", "--verify", True),
+        ("true", "--no-verify", False),
+        ("false", r'"--verify\-signatures"', False),
+        ("true", r'"--no-verify\-signatures"', True),
+        ("false", r'--ver"ify\-sig"', False),
+        ("false", r"""-qm '--no-verify\-signatures' --verify-sig""", False),
+    ],
+)
+def test_overlap_follows_branch_signature_options(
+    editable_files, policy, options, allow
+):
+    local, upstream = editable_files
+    git(local, "config", "merge.verifySignatures", policy)
+    git(local, "config", "branch.main.mergeOptions", options)
+    old = git(local, "rev-parse", "HEAD")
+    mine = b"cache/\nprivate/\n"
+    (local / ".gitignore").write_bytes(mine)
+    (upstream / ".gitignore").write_bytes(b"cache/\nother/\n")
+    git(upstream, "commit", "-qam", "Add a rule")
+    if allow:
+        assert b"Fast-forwarded" in scheduled(local)
+        assert (local / ".gitignore").read_bytes() == b"cache/\nother/\nprivate/\n"
+    else:
+        assert b"PAUSED" in scheduled(local)
+        assert git(local, "rev-parse", "HEAD") == old
+        assert (local / ".gitignore").read_bytes() == mine
+        assert not (local / ".git/robo-cleaner-backups").exists()
+    assert git(local, "config", "branch.main.mergeOptions") == options.encode()
+
+
 def test_named_unset_filter_pauses_before_overlapping_edit(editable_files):
     local, upstream = editable_files
     # Both "-filter" and "filter=unset" are reported as "unset" by check-attr.
@@ -2074,3 +4051,44 @@ def test_named_unset_filter_pauses_before_overlapping_edit(editable_files):
     assert git(local, "rev-parse", "HEAD") == old
     assert not git(local, "diff", "--cached", "--name-only")
     assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+def test_parent_removal_cannot_enable_an_existing_nested_exception(clones):
+    local, upstream = clones
+    (upstream / "out").mkdir()
+    (upstream / ".gitignore").write_bytes(b"*.log\nout/\n")
+    (upstream / "out/.gitignore").write_bytes(b"!run.log\n")
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Ignore output directory and logs")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    nested = local / "out/.gitignore"
+    nested.write_bytes(b"!run.log\ncache/\n")
+    (local / "out/run.log").write_bytes(b"hidden\n")
+    assert git(local, "check-ignore", "out/run.log") == b"out/run.log"
+    (upstream / ".gitignore").write_bytes(b"*.log\n")
+    git(upstream, "commit", "-qam", "Track output directory")
+    assert b"Competing ignore rules." in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert git(local, "check-ignore", "out/run.log") == b"out/run.log"
+    assert nested.read_bytes() == b"!run.log\ncache/\n"
+
+
+def test_different_markdown_moves_do_not_duplicate_one_rule(helper, tmp_path):
+    base = b"# Pending\nrule\n\n# Allow\na\nb\nc\n\n# Deny\nd\ne\nf\n"
+    removed = base.replace(b"rule\n", b"")
+    local = removed.replace(b"# Allow\n", b"# Allow\nrule\n")
+    remote = removed.replace(b"# Deny\n", b"# Deny\nrule\n")
+    with pytest.raises(helper["PauseError"], match="Duplicated Markdown line"):
+        helper["combine"]("policy.md", base, local, remote, tmp_path)
+
+
+@pytest.mark.parametrize("pairs", [1, 2])
+def test_agents_prose_uses_the_normal_markdown_merge(helper, tmp_path, pairs):
+    base = b"# Start\nfirst\nsecond\n"
+    if pairs == 2:
+        base += b"\n# Other\nalpha\nbeta\ngamma\ndelta\n\n# End\nthird\nfourth\n"
+    local = base.replace(b"first", b"one").replace(b"third", b"three")
+    remote = base.replace(b"second", b"two").replace(b"fourth", b"four")
+    expected = local.replace(b"second", b"two").replace(b"fourth", b"four")
+    assert helper["combine"]("AGENTS.md", base, local, remote, tmp_path) == expected

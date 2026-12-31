@@ -24,8 +24,8 @@
       "turn": 60
     },
     {
-      "name": "v1.0 위에",
-      "alone": "v1.0만 쓸 때",
+      "name": "v0.9.1 위에",
+      "alone": "v0.9.1만 쓸 때",
       "runs": [
         "released_1.csv",
         "released_2.csv",

@@ -34,7 +34,7 @@ export function versionOf(id) {
 }
 // Two evaluations with the same text have one entry.
 export const idOf = (text) => versions.find((one) => one.text === text).id;
-// The page opens with what the fixes changed, from the first evaluation to v1.0. A clone without one of them has another
+// The page opens with what the fixes changed, from the first evaluation to v0.9.1. A clone without one of them has another
 // pair, of two texts if there are two. The present one may be the first one again.
-const other = versions.slice(1).find(({ names }) => names?.has("v1.0")) ?? versions.findLast(({ text }) => text !== versions[0].text);
+const other = versions.slice(1).find(({ names }) => names?.has("v0.9.1")) ?? versions.findLast(({ text }) => text !== versions[0].text);
 export const first = [versions[0], other ?? versions[0]];

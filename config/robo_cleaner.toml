@@ -259,7 +259,7 @@ encoder_steps = 4096
 load_step = 0.001
 
 [evaluation.together]  # --error together 1: an arm that is slightly bad in every way at once
-# Names and units of scripts/bin_errors.py. Tuned on seeds 1000-1029: v1.0 keeps all 30
+# Names and units of scripts/bin_errors.py. Tuned on seeds 1000-1029: v0.9.1 keeps all 30
 # episodes with any one of these, but only 4 with all of them, 3 of which are right stops.
 # The box (mass) and the camera (noise, lens, smudge) stay as they are.
 zero = 0.2  # assumed: a calibrated arm. docs/pilot.md begins with 0.25, which lost one box
@@ -268,8 +268,8 @@ height = -0.001  # docs/pilot.md: the same limit, downwards
 soft = 0.9  # docs/pilot.md. A real servo is worse, docs/drive.md estimates 0.982
 worn = 0.25  # assumed: half of what cost three boxes in docs/pilot.md
 play = 0.25  # half of the class "backlash" in models/robotstudio_so101/so101.xml
-late = 20  # assumed: one control cycle, control_period_s
-push = 10  # assumed: 1 kg leans on the gripper for push_s
+late = 20  # ms. Assumed: one control cycle, which control_period_s gives in seconds
+push = 10  # newtons. Assumed: 1 kg leans on the gripper for push_s
 
 [steady_arm]  # --control steady of scripts/eval30.py: scripts/steady_arm.py, without learning
 # models/correction/steady.npz was learned on top of these. With other values it is refused.
@@ -343,7 +343,7 @@ rate = 0.0003  # learning rate: goes down to 0 in a straight line
 # standard deviation of what is tried out, as a share of change_m and change_deg
 spread = [0.03, 0.03, 0.03, 0.1, 0.1]
 
-[learning.released]  # on top of v1.0 the way is longer
+[learning.released]  # on top of v0.9.1 the way is longer
 rate = 0.001
 spread = [0.065, 0.065, 0.065, 0.15, 0.15]
 
@@ -356,7 +356,7 @@ height = [-0.002, 0.002]  # docs/pilot.md
 worn = [0.0, 0.5]  # docs/pilot.md
 mass = [0.0, 0.2]  # docs/pilot.md, the smallest of the three sizes there
 uneven = [0.0, 0.2]  # assumed
-push = [0.0, 20.0]  # assumed: up to twice as hard as in [evaluation.together]
+push = [0.0, 20.0]  # newtons. Assumed: up to twice as hard as in [evaluation.together]
 base = [0.0, 0.004]  # docs/pilot.md: 2 mm with a ruler, and twice as much
 camera_m = [0.0, 0.0005]  # 58 photographs of the seeds 1000-1063 erred by 0.47 mm at most
 camera_deg = [-0.6, 0.6]  # the same: 95 of 100 by less than 0.53 degrees, the worst by 1.21
@@ -507,7 +507,11 @@ silent_s = 3.0  # the robot stops when the page that moves it is silent for long
 turn_rad_s = 0.35  # about 20 degrees per second
 gripper_rad_s = 0.7
 ahead_periods = 3  # a joint stops when it would be too far by then
-back_periods = 20  # at most, when it has met something all the same
+clear_m = 0.005  # scripts/known_desk.py keeps the arm so far from all that the camera has shown
+nearer_m = 0.0002  # what is nearer already may only go away, but for so much nobody asks
+slip_m = 0.010  # so much deeper a box may hang in the jaws than when they took it
+grip_nm = 0.2  # load of jaws that take a box. One that they only push loads them with 0.08 at most
+drop_max_m = 0.030  # a box that falls deeper from the jaws may lie anywhere. Nobody can put it down lower than 0.025
 lag_max_rad = 0.01  # a joint that is farther behind meets something. A free one stays within 0.007
 full_force_rad = 0.003  # so far from its target a servo turns with all its force, docs/control.md
 late_max_s = 0.02  # what the robot makes up after something has held it up

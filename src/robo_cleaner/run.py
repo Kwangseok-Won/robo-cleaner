@@ -17,7 +17,7 @@ LOGS = Path("logs")
 RUNS = Path("results/runs")
 # The fixed layout of day 11, then the conditions of scripts/bin_layout.py.
 CONDITIONS = ("fixed", "layout", "camera", "warm", "cold", "dim")
-# Other controllers than v1.0, and the script whose options() makes them.
+# Other controllers than v0.9.1, and the script whose options() makes them.
 CONTROLS = {"steady": "steady_arm", "learned": "learned_arm"}
 
 
@@ -116,7 +116,7 @@ def main(
 
     error: a name of scripts/bin_errors.py and its size, to see what it does. Several of
     them follow each other: ("zero", 0.25, "play", 0.25).
-    control: see controller(). Without it v1.0 drives the arm.
+    control: see controller(). Without it v0.9.1 drives the arm.
     An exception has the attribute episode_id when an episode had begun.
     """
     if type(seed) is not int or seed < 0:
@@ -212,7 +212,7 @@ def cli() -> int:
         nargs="+",
         action="extend",
         metavar="NAME",
-        help=f"instead of v1.0: {', '.join(CONTROLS)}. Its parts may follow",
+        help=f"instead of v0.9.1: {', '.join(CONTROLS)}. Its parts may follow",
     )
     args = parser.parse_args()
     if args.seed < 0:

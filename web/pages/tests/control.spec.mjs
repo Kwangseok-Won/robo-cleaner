@@ -1,28 +1,33 @@
 // The page that moves the robot. The program behind it, scripts/web_control.py, is played here: the test decides what
 // it tells and answers. tests/integration/test_web_control.py has the real one.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, get } from "node:http";
 import { join } from "node:path";
 import { devices, expect } from "@playwright/test";
 import { reasonOf, stateOf } from "../src/control/words.js";
 import { contrast } from "./contrast.mjs";
 import { ARM, EYES, mujoco, redIn, seenFrom } from "./drawn.mjs";
-import { test as base } from "./following.mjs";
+import { line, test as base } from "./following.mjs";
 import { start } from "./live_server.mjs";
 
 const pose = (x = 0.1, y = 0, z = 0.42) => [0, x, y, z, 1, 0, 0, 0]; // of the arm and of the box
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-let bytes;
-const model = () => (bytes ??= mujoco.then((mj) => {
-  const own = mj.MjModel.from_xml_string(ARM);
-  mj.mj_saveModel(own, "small.mjb", null);
-  own.delete();
-  return Buffer.from(mj.FS.readFile("small.mjb"));
-}));
+const models = new Map();
+const model = (scene = ARM) => {
+  if (!models.has(scene)) {
+    models.set(scene, mujoco.then((mj) => {
+      const own = mj.MjModel.from_xml_string(scene);
+      mj.mj_saveModel(own, "small.mjb", null);
+      own.delete();
+      return Buffer.from(mj.FS.readFile("small.mjb"));
+    }));
+  }
+  return models.get(scene);
+};
 
 async function play(port = 0) {
   const asked = [], open = new Map(), loaded = [], view = { state: "ready", stage: "", t: 0, words: "", model: 1, qpos: pose(), stops: 0, mine: true };
-  let answer = () => [200, {}], count = 0, broken = false, stuck = false, later;
+  let answer = () => [200, {}], count = 0, broken = false, stuck = false, later, scene;
   const server = createServer(async (request, response) => {
     const { url, headers } = request;
     if (stuck) return;
@@ -36,13 +41,13 @@ async function play(port = 0) {
       let text = "";
       for await (const part of request) text += part;
       const command = JSON.parse(text);
-      asked.push({ ...command, headers });
-      const [status, told] = await answer(command);
-      response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(told));
+      asked.push({ ...command, headers, at: Date.now() });
+      const [status, told] = await answer(command) ?? [];
+      if (status) response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(told)); else response.destroy(); // it was heard, but the answer is lost
     } else {
       loaded.push(url);
       await later;
-      if (broken) response.writeHead(500).end(); else response.end(await model());
+      if (broken) response.writeHead(500).end(); else response.end(await model(scene));
     }
   });
   await new Promise((done) => server.listen(port, "127.0.0.1", done));
@@ -52,12 +57,15 @@ async function play(port = 0) {
     asked, open, loaded, port: server.address().port,
     connections: () => new Promise((done) => server.getConnections((_, count) => done(count))),
     all: (what) => asked.filter((one) => one.do === what),
+    pages: () => count, // until now
     tell,
     answers(given) { answer = given; },
     breaks(now = true) { broken = now; },
     hangs(now = true) { stuck = now; },
     waits(until) { later = until; }, // with a scene
+    shows(xml) { scene = xml; }, // from now on
     hangUp() { for (const response of open.keys()) response.destroy(); },
+    halves() { for (const response of open.keys()) response.write('data: {"state": "mov', () => response.destroy()); },
     end: () => new Promise((done) => { clearInterval(clock); server.close(done); server.closeAllConnections(); }),
   };
 }
@@ -147,6 +155,20 @@ test("the stop button works at once, in every way and only once", async ({ desk,
   await expect(said(desk).first()).toContainText("멈춤");
 });
 
+test("a key on the stop button works as soon as it is down", async ({ desk, robot }) => {
+  let count = 0;
+  for (const key of ["Space", "Enter"]) {
+    await stop(desk).focus();
+    for (let i = 0; i < 4; i++) await desk.keyboard.down(key); // it repeats while it is held
+    count += 1;
+    await expect.poll(() => robot.all("stop").length, key).toBe(count);
+    await wait(300);
+    await desk.keyboard.up(key);
+    await wait(150);
+    expect(robot.all("stop"), key).toHaveLength(count); // the end of the press is no other stop
+  }
+});
+
 test("a stop is heard while a list or a menu of the browser is open", async ({ desk, robot }) => {
   // That one keeps the beginning of the press to itself, to close. Playwright cannot do so, and sends what is left.
   const count = async (number) => { await expect.poll(() => robot.all("stop").length).toBe(number); await wait(150); expect(robot.all("stop")).toHaveLength(number); };
@@ -171,9 +193,9 @@ test("a stop is heard while a list or a menu of the browser is open", async ({ d
 
 test("nothing in the page holds a stop back", async ({ desk, robot }) => {
   await desk.evaluate(() => { // by the clock of the page, so that a busy computer does not matter
-    const send = window.fetch;
+    const { send } = WebSocket.prototype;
     addEventListener("pointerdown", () => { window.pressed = performance.now(); }, true);
-    window.fetch = (path, options) => { if (options?.body?.includes('"stop"')) window.took ??= performance.now() - window.pressed; return send(path, options); };
+    WebSocket.prototype.send = function (text) { if (text.includes('"stop"')) window.took ??= performance.now() - window.pressed; return send.call(this, text); };
   });
   robot.tell({ state: "moving", stage: "carry", t: 5.2 });
   await stop(desk).click();
@@ -188,14 +210,43 @@ test("an error of the server for development does not lie over the stop button",
   await expect.poll(() => robot.all("stop").length).toBe(1);
 });
 
-test("a stop gets through, however many logs are open", async ({ desk, robot, pages }) => {
-  // A browser opens six connections to a server at most, and a log that is followed keeps one. Nobody sees more than
-  // one tab at a time. Playwright shows them all, so they are told that nobody looks.
-  const context = desk.context();
-  await context.addInitScript(() => { if (location.pathname === "/log.html") Object.defineProperty(document, "hidden", { value: true }); });
-  for (let i = 0; i < 6; i++) await (await context.newPage()).goto(`${pages}/log.html#now`);
+test("a stop gets through at once, however many pages are open", async ({ desk, robot, pages }) => {
+  // A browser opens six connections to a server at most. Playwright shows all pages, as windows side by side.
+  const context = desk.context(), others = [];
+  for (let i = 0; i < 7; i++) {
+    others.push(await context.newPage());
+    await others[i].goto(`${pages}/control.html`, { timeout: 60_000 });
+    await expect(now(others[i])).toHaveText("기다리고 있습니다.");
+  }
+  await expect.poll(() => robot.open.size).toBe(8); // all of them see the robot
+  for (const page of [desk, others[6]]) {
+    await page.evaluate(() => addEventListener("pointerdown", () => { window.pressed = Date.now(); }, true)); // the program has the same clock
+    const before = robot.all("stop").length;
+    await stop(page).click();
+    await expect.poll(() => robot.all("stop").length).toBe(before + 1);
+    expect(robot.all("stop").at(-1).at - await page.evaluate(() => window.pressed)).toBeLessThan(500);
+  }
+  // Every page still tells that it is there, and the robot waits for 3 s.
+  const heard = Date.now();
+  await expect.poll(() => new Set(robot.all("here").filter(({ at }) => at > heard).map(({ page }) => page)).size, { timeout: 2500 }).toBe(8);
+});
+
+test("a stop and all else gets through, however many logs are open", async ({ desk, robot, pages, folder }) => {
+  // Each of them keeps one of the six connections, so nothing is left for anybody who has to wait for one.
+  writeFileSync(join(folder, "events.jsonl"), line("a", 0, "standby"));
+  const context = desk.context(), logs = [];
+  for (let i = 0; i < 6; i++) {
+    logs.push(await context.newPage());
+    await logs[i].goto(`${pages}/log.html#now`, { waitUntil: "commit" });
+    await expect.poll(() => logs[i].evaluate(() => performance.getEntriesByType("resource").length)).toBeGreaterThan(0);
+  }
+  await expect.poll(() => desk.evaluate(() => Promise.race([fetch("./control.html").then(() => "free"), new Promise((done) => setTimeout(done, 1000, "taken"))])), { timeout: 60_000 }).toBe("taken");
   await stop(desk).click();
-  await expect.poll(() => robot.all("stop").length, { timeout: 2000 }).toBe(1);
+  await expect.poll(() => robot.all("stop").length, { timeout: 1000 }).toBe(1);
+  await button(desk, "시작").click();
+  await expect.poll(() => robot.all("start").length, { timeout: 1000 }).toBe(1);
+  const heard = robot.all("here").length;
+  await expect.poll(() => robot.all("here").length, { timeout: 2500 }).toBeGreaterThan(heard);
 });
 
 test("nothing but the stop button works while another page moves the robot", async ({ desk, robot }) => {
@@ -319,21 +370,22 @@ for (const [when, number] of [["at once", 1], ["after a while", 4]]) {
   });
 }
 
+const codeOf = (name) => readFileSync(new URL(`../../../scripts/${name}.py`, import.meta.url), "utf8");
 // The program speaks English, as all code of this repository does.
 test("the page has Korean words for everything that the program refuses", () => {
-  const code = readFileSync(new URL("../../../scripts/web_control.py", import.meta.url), "utf8");
+  const code = codeOf("web_control") + codeOf("known_desk");
   const said = [...code.matchAll(/(?:RefusedError\(\s*|words ?= ?|return )"([A-Z][^"]+)"/g)].map(([, words]) => words);
-  const touched = ["desk", "bin 6", "bin 7", "bin 8", "box", "lower box", "arm"].map((thing) => `Touches the ${thing}`);
-  for (const thing of touched) expect(code).toContain(`"${thing.slice(12)}"`);
-  expect(new Set(said).size).toBeGreaterThan(15);
+  const things = ["desk", "box", "lower box", "arm", "bin {number}"], touched = [...things.slice(0, 4), "bin 6", "bin 7", "bin 8"].map((thing) => `Touches the ${thing}`);
+  for (const thing of things) expect(code).toContain(`"${thing}"`);
+  expect(code).toContain('f"Touches the {');
+  expect(new Set(said).size).toBeGreaterThan(20);
   for (const words of [...said, ...touched]) expect(reasonOf(words), words).toMatch(/^[^A-Za-z]+$/);
   expect(reasonOf("Box fell off the desk")).toBe("Box fell off the desk"); // the robot says that, and the log as well
 });
 
 test("the page has words for every state that the program can be in", () => {
-  const code = readFileSync(new URL("../../../scripts/web_control.py", import.meta.url), "utf8");
-  const told = [...code.matchAll(/\bstate"?[=:] ?(".+)/g)].flatMap(([, rest]) => rest.split(",")[0].match(/(?<=")[a-z]+(?=")/g));
-  expect([...new Set(told)].sort()).toEqual(["broken", "looking", "moving", "paused", "ready", "starting", "stopping", "turning"]);
+  const told = [...codeOf("web_control").matchAll(/\bstate"?[=:] ?(".+)/g)].flatMap(([, rest]) => rest.split(",")[0].match(/(?<=")[a-z]+(?=")/g));
+  expect([...new Set(told)].sort()).toEqual(["broken", "looking", "moving", "paused", "ready", "restless", "starting", "stopping", "turning"]);
   for (const state of told) expect(stateOf({ state, stage: "carry", t: 1 }), state).toMatch(/^[^A-Za-z]+\.$/);
 });
 
@@ -488,6 +540,39 @@ test("a scene is not drawn before its first pose is known", async ({ page, pages
   await expect.poll(shapes).toBeGreaterThan(0);
 });
 
+// As on the real desk when the next episode has a box less. MuJoCo takes no longer pose than the model has.
+const MORE = ARM.replace("</worldbody>", '<body pos="0 0 3"><freejoint/><geom type="sphere" size=".01"/></body></worldbody>');
+test("a pose of the scene before does not end the drawing", async ({ page, pages, robot }) => {
+  await page.addInitScript(() => { // a pose waits for a second until it is drawn. By then the next scene is there
+    const own = window.requestAnimationFrame;
+    window.slow = 0;
+    window.requestAnimationFrame = (draw) => own(() => setTimeout(() => draw(performance.now()), window.slow));
+  });
+  robot.shows(MORE);
+  robot.tell({ qpos: [...pose(), 0, 0, 3, 1, 0, 0, 0] });
+  await page.goto(`${pages}/control.html`);
+  await fromAbove(page);
+  await drawnAt(page, 0.1, 0);
+  const errors = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  robot.shows(ARM);
+  await page.evaluate(() => { window.slow = 1000; });
+  robot.tell({ qpos: [...pose(0.15), 0, 0, 3, 1, 0, 0, 0] });
+  await wait(200);
+  robot.tell({ model: 2, qpos: null });
+  await expect.poll(() => robot.loaded.length).toBe(2);
+  await wait(1500);
+  await page.evaluate(() => { window.slow = 0; });
+  robot.tell({ qpos: pose(0.2, 0.2) });
+  await drawnAt(page, 0.2, 0.2);
+  expect(errors).toEqual([]);
+  // Whatever goes wrong with one pose, the next one is drawn. The program tells the wrong one again every second.
+  robot.tell({ qpos: [...pose(), 1] });
+  await expect.poll(() => errors.length).toBeGreaterThan(0);
+  robot.tell({ qpos: pose(0.2, -0.2) });
+  await drawnAt(page, 0.2, -0.2);
+});
+
 test("a scene that could not be loaded hides none after it", async ({ desk, robot }) => {
   robot.breaks();
   robot.tell({ model: 2 });
@@ -546,12 +631,52 @@ test("a start that nobody answers is taken back", async ({ desk, robot }) => {
   await expect.poll(() => robot.all("stop").length).toBe(1);
 });
 
+test("a page whose stop nobody confirms hangs up", async ({ desk, robot }) => {
+  // The robot stops when it loses the page that moves it. That needs no answer.
+  robot.answers(({ do: what }) => (["start", "stop"].includes(what) ? undefined : [200, {}]));
+  await button(desk, "시작").click();
+  await expect.poll(() => robot.all("stop").length).toBe(1);
+  await expect.poll(() => robot.open.size).toBe(0);
+  await expect(now(desk)).toHaveText("로봇 프로그램에 연결되지 않았습니다.");
+  await expect(now(desk)).toHaveText("기다리고 있습니다."); // and it comes back as another page
+  await stop(desk).click();
+  await expect(desk.getByRole("alert")).toHaveText("멈춤: 로봇 프로그램에 닿았는지 알 수 없습니다.");
+  await expect.poll(() => robot.open.size).toBe(0);
+  expect(new Set(robot.all("stop").map(({ page }) => page))).toEqual(new Set(["page 1", "page 2"]));
+});
+
+test("a program that breaks off in the middle of its news breaks nothing", async ({ desk, robot }) => {
+  robot.halves();
+  await expect(now(desk)).toHaveText("로봇 프로그램에 연결되지 않았습니다.");
+  await expect(now(desk)).toHaveText("기다리고 있습니다.");
+  await button(desk, "시작").click();
+  await expect.poll(() => robot.all("start").at(-1)?.page).toBe("page 2");
+});
+
+for (const [name, state, words] of [["시작", "ready", "시드 0 시작"], ["이어서 하기", "paused", "이어서 하기"]]) {
+  test(`${name} is taken back when its answer is lost`, async ({ desk, robot }) => {
+    // The program has heard it. Nobody may believe that the robot stands still, and it moves.
+    robot.answers(({ do: what }) => (["start", "go on"].includes(what) ? undefined : [200, {}]));
+    robot.tell({ state, stage: "carry", t: 5.2 });
+    await button(desk, name).click();
+    await expect.poll(() => robot.all("stop").length).toBe(1);
+    await expect(desk.getByRole("alert")).toHaveText(`${words}: 로봇 프로그램에 닿았는지 알 수 없습니다. 늦게 움직이지 않도록 멈춤을 보냈습니다.`);
+    await wait(300);
+    expect(robot.all("stop")).toHaveLength(1);
+    expect(robot.open.size).toBe(1); // that was enough, and the page stays
+  });
+}
+
 test("the page tells whether the program or its own server is gone", async ({ page, folder }) => {
   const robot = await play(), server = await start(join(folder, "events.jsonl"), 0, join(folder, "vite"), robot.port);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/control.html`);
   await expect(now(page)).toHaveText("기다리고 있습니다.");
   await expect.poll(() => robot.loaded.length).toBe(1); // the page has all of its scripts, also that of the drawing
-  await server.close();
+  robot.answers(() => new Promise(() => {}));
+  await button(page, "시작").click();
+  await expect.poll(() => robot.all("start").length).toBe(1);
+  await server.close(); // while somebody still waits for an answer
+  await expect(page.locator(".refused")).toHaveText("시드 0 시작: 개발 서버에 닿지 않았습니다.", { timeout: 1500 });
   await stop(page).click();
   await expect(page.locator(".refused")).toHaveText("멈춤: 개발 서버에 닿지 않았습니다.");
   await expect(now(page)).toHaveText("로봇 프로그램에 연결되지 않았습니다.");
@@ -601,7 +726,7 @@ test.describe("on a phone", () => {
 });
 
 test("another site shows no page of this computer in a frame, and only a link leads here", async ({ page, pages, robot }) => {
-  const paths = ["control.html", "robot/state"], frames = paths.map((path) => `<iframe src="${pages}/${path}"></iframe>`).join("");
+  const paths = ["control.html", "robot/model/1.mjb"], frames = paths.map((path) => `<iframe src="${pages}/${path}"></iframe>`).join("");
   const other = createServer((_, response) => response.writeHead(200, { "content-type": "text/html" }).end(`${frames}<a href="${pages}/control.html">a link</a>`));
   await new Promise((done) => other.listen(0, "127.0.0.1", done));
   for (const name of ["127.0.0.1", "localhost"]) { // for the browser the same site, and another one
@@ -615,13 +740,47 @@ test("another site shows no page of this computer in a frame, and only a link le
   other.close();
 });
 
-test("nothing stays open at a program that hangs when nobody waits for it any more", async ({ pages, robot }) => {
+test("nothing stays open at a program that hangs when nobody waits for it any more", async ({ page, pages, robot }) => {
   robot.hangs();
-  const before = await robot.connections(), asked = get(`${pages}/robot/state`);
+  const before = await robot.connections(), asked = get(`${pages}/robot/model/1.mjb`);
   asked.on("error", () => {});
   await expect.poll(robot.connections).toBe(before + 1);
   asked.destroy();
   await expect.poll(robot.connections).toBe(before);
+  await page.goto(`${pages}/control.html`);
+  await expect(now(page)).toHaveText("로봇 프로그램에 연결되지 않았습니다.");
+  await stop(page).click();
+  await expect.poll(robot.connections).toBe(before + 2); // for the news and for the stop
+  await page.close();
+  await expect.poll(robot.connections, { timeout: 10_000 }).toBe(before);
+});
+
+// A page of another site cannot open the socket, because it does not know the sign of Vite. If it could, the program
+// would still hear where it comes from.
+test("the program hears from which site a command comes", async ({ pages, robot, server }) => {
+  const open = async (origin, token) => {
+    const socket = new WebSocket(`${pages.replace("http", "ws")}/${token ? `?token=${token}` : ""}`, { protocols: "vite-hmr", headers: origin ? { origin } : {} });
+    const ready = await new Promise((done) => { socket.onopen = () => done(true); socket.onerror = () => done(false); });
+    const told = new Promise((done) => { socket.onmessage = ({ data }) => { const { event, data: what } = JSON.parse(data); if (event === "robot:told") done(what); }; });
+    if (ready) socket.send(JSON.stringify({ type: "custom", event: "robot:ask", data: { id: 7, command: { do: "stop" } } }));
+    return [ready, ready && await told, socket];
+  };
+  expect((await open("http://example.com"))[0]).toBe(false);
+  expect(robot.asked).toEqual([]);
+  robot.answers(() => [403, { words: "Only for pages of this computer" }]);
+  const [ready, told, socket] = await open("http://example.com", server.config.webSocketToken);
+  expect([ready, told]).toEqual([true, { id: 7, status: 403, what: { words: "Only for pages of this computer" } }]);
+  expect(robot.asked[0].headers).toMatchObject({ origin: "http://example.com", host: new URL(pages).host });
+  socket.close();
+  const [, , local] = await open(); // a program of this computer has no site, and it could ask the other one as well
+  expect(robot.asked[1].headers.origin).toBeUndefined();
+  for (let joined = 1; joined <= 3; joined++) {
+    local.send(JSON.stringify({ type: "custom", event: "robot:join" }));
+    await expect.poll(() => robot.pages()).toBe(joined);
+  }
+  await expect.poll(() => robot.open.size).toBe(1); // every page has one connection
+  local.close();
+  await expect.poll(() => robot.open.size).toBe(0);
 });
 
 test("every page of the server for development leads here", async ({ page, pages, robot }) => {

@@ -158,8 +158,8 @@ def check(verdict, event, results, goals):
 def evaluate(seed, condition, error=None, control=None):
     """Run one episode. Returns a line of the table.
 
-    Only another controller than v1.0 gets a column, so the lines of v1.0 stay as they
-    are in docs/demo/.
+    Only another controller than v0.9.1 gets a column, so the lines of v0.9.1 stay as
+    they are in docs/demo/.
     """
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
@@ -302,7 +302,7 @@ def main():
         nargs="+",
         action="extend",
         metavar="NAME",
-        help=f"instead of v1.0: {', '.join(run.CONTROLS)}. Its parts may follow",
+        help=f"instead of v0.9.1: {', '.join(run.CONTROLS)}. Its parts may follow",
     )
     parser.add_argument(
         "--out", type=Path, help="new CSV file, default one in results/eval/"

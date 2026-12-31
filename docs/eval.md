@@ -1,6 +1,6 @@
 # 30회 평가 · 배치를 흔들면 몇 번이나 성공하나
 
-05 Verification · 12일차 작성 · 16일차 · QA·운영 작성 · PM 검토 · 상태 작성 · v0.5 · 관련 R-02–R-06 / C-01, C-02
+05 Verification · 12일차 작성 · 16일차 · QA·운영 작성 · PM 검토 · 상태 작성 · v0.6 · 관련 R-02–R-06 / C-01, C-02
 
 [합격 기준](requirements.md#빈-수납장-선택) · [테스트 목록 D04](tests.md#조건-테스트와-여러-에피소드-비교) · [결함 기록](defects.md) · [에피소드별 결과](demo/day12/layout.csv) · [배치마다 보는 화면](web_pages.md#평가-화면) · [고친 뒤의 결과](fixes.md)
 
@@ -81,7 +81,7 @@ C-02는 같은 배치 30개에서 카메라나 빛을 바꿉니다. 네 조건 1
 
 ## 다시 해 보기
 
-화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다. 30회에 1분쯤 걸립니다. 지금의 코드로 실행하면 v1.0의 결과가 나옵니다. 이 문서의 결과를 보려면 `git checkout 0ff44ad`를 먼저 실행하고, 끝나면 `git checkout main`으로 돌아옵니다. 그때의 평가 도구는 같은 이름의 표를 덮어쓰므로 `results/eval/`의 이름을 먼저 바꿔 보관합니다.
+화면이 없는 Linux에서는 먼저 `export MUJOCO_GL=egl`을 실행합니다. 30회에 1분쯤 걸립니다. 지금의 코드로 실행하면 v0.9.1의 결과가 나옵니다. 이 문서의 결과를 보려면 `git checkout 0ff44ad`를 먼저 실행하고, 끝나면 `git checkout main`으로 돌아옵니다. 그때의 평가 도구는 같은 이름의 표를 덮어쓰므로 `results/eval/`의 이름을 먼저 바꿔 보관합니다.
 
 ```bash
 uv run --locked python scripts/eval30.py

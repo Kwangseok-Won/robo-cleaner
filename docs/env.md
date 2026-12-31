@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.24
+03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.25
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -16,7 +16,7 @@
 
 | 항목 | 이 저장소 |
 | --- | --- |
-| 운영 체제 | v1.0은 Linux에서 [설치하고](../README.md#처음-한-번) 평가했습니다. Windows 11에서는 [11일차의 코드](integration.md#전체-테스트에서-재현된-문제)까지 돌려 보았습니다.<br />Linux에서는 `--locked`를 붙인 [AGENTS.md](../AGENTS.md)의 명령으로 검사합니다 |
+| 운영 체제 | v0.9.1은 Linux에서 [설치하고](../README.md#처음-한-번) 평가했습니다. Windows 11에서는 [11일차의 코드](integration.md#전체-테스트에서-재현된-문제)까지 돌려 보았습니다.<br />Linux에서는 `--locked`를 붙인 [AGENTS.md](../AGENTS.md)의 명령으로 검사합니다 |
 | 파이썬 환경 | uv. Python 3.15입니다(`.python-version`).<br />`pyproject.toml`은 3.15 이상을 적습니다.<br />강의 예제(vol3)의 `pyproject.toml`과 다릅니다. |
 | 시뮬레이터 | MuJoCo 4.1.0입니다(`uv.lock`).<br />ROS 2 Lyrical을 씁니다. |
 | 주요 라이브러리 | numpy 2.5.5, opencv-python-headless 5.1.0.95입니다(`uv.lock`).<br />MuJoCo와 이 두 라이브러리는 `pyproject.toml`에도 정확한 버전으로 적습니다(10일차 교안 15쪽). 시뮬레이션의 수치가 버전에 따라 달라질 수 있습니다.<br />OpenCV는 10일차에 더했습니다. 마커를 읽고 사진에서 물건을 찾는 데 씁니다.<br />matplotlib과 scipy는 프로젝트의 uv 환경에 없습니다.<br />Docker 이미지에서 ROS 2가 쓰는 Python 3.14에는 numpy와 scipy가 들어 있습니다([docker/Dockerfile](../docker/Dockerfile), [docker/README.md](../docker/README.md)).<br />개발 도구는 pytest 9.2.0, ruff 0.17.8, [Playwright](https://playwright.dev/python/docs/intro) 1.66.1과 pytest-playwright 0.10.0입니다. 시뮬레이션에는 쓰지 않으므로 `dev` 그룹에 둡니다. Playwright는 [로봇과 실행 로그 화면을 함께 돌리는 테스트](../tests/integration/test_live_log.py)에 씁니다. 처음 한 번 `uv run --locked playwright install chromium`으로 브라우저를 받습니다. markdown-it-py 4.4.0은 [설치 가이드를 인쇄](../scripts/print_installation.py)할 때, openpyxl 3.1.5는 [카메라 조합표](bin_views.md#과제와-광량별-카메라-배치)를 읽고 쓸 때 씁니다 |
@@ -39,7 +39,7 @@
 | **절전** | 팔이 움직이는 동안 PC가 잠들지 않기 | 처음 설정으로는 전원을 꽂아 두어도 **10분 뒤 잠듦** | 팔을 움직이기 전에 절전을 끕니다. 그래도 [명령이 끊기면 멈추는지](risk.md#어느-상태에서-누가-막을까)는 따로 확인합니다 |
 | **메모리** | Docker의 ROS 2까지 함께 돌리려면 16GB를 권함 | 8GB 한 장 또는 두 장. 꽂는 자리는 두 개, 최대 96GB | Windows의 Docker가 쓰는 WSL 2는 처음 설정에서 [메모리의 절반](https://learn.microsoft.com/windows/wsl/wsl-config#wslconfig)까지만 받습니다. 8GB PC에서는 4GB입니다 |
 | **그래픽** | 로봇을 움직이는 데는 필요 없음. 강화학습이나 검출기를 가르칠 때만 NVIDIA GPU | GeForce RTX 5050(45W) 또는 5060(55W). 둘 다 8GB | 가르칠 때는 어댑터를 꽂습니다. [MuJoCo Warp](https://mujoco.readthedocs.io/en/stable/mjwarp/index.html)는 환경 여러 개를 한꺼번에 돌릴 때 쓰고, 한 에피소드는 지금처럼 CPU로 돌리는 편이 빠릅니다 |
-| **운영 체제** | v1.0은 Linux에서만 평가함 | 없음(FreeDOS) 또는 Windows 11 Home | FreeDOS 제품에는 Windows나 Ubuntu를 따로 설치합니다 |
+| **운영 체제** | v0.9.1은 Linux에서만 평가함 | 없음(FreeDOS) 또는 Windows 11 Home | FreeDOS 제품에는 Windows나 Ubuntu를 따로 설치합니다 |
 
 - **이름이 같아도 부품이 다릅니다.** [한국 사양서](https://storage-asset.msi.com/specSheet/kr/nb/Cyborg%2017%20B2RWEKG-053XKR.pdf)의 제품은 Core 5 210H와 RTX 5050에 메모리가 8GB이고 운영 체제가 없습니다. [미국 사양서](https://storage-asset.msi.com/specSheet/us/nb/Cyborg%2017%20B2RWFKG-067US.pdf)의 제품은 Core 9 270H와 RTX 5060에 16GB이고 Windows 11 Home이 들어 있습니다. 제품에 적힌 전체 모델명(예: `B2RWEKG-053XKR`)으로 확인합니다.
 - **Docker 안에서 모터 제어 보드에 명령을 보내려면 USB를 두 번 넘겨야 합니다.** 아직 해 보지 않았습니다. 보드에 명령을 보내는 부분만 Windows의 Python에서 돌리는 방법도 있습니다.

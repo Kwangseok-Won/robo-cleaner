@@ -1,10 +1,10 @@
 # 실물 카메라로 먼저 확인하기 · 어떤 카메라로 시작하나
 
-04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 D03 위치 오차
+04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.9 · 관련 D03 위치 오차
 
 [카메라 실험](vision.md) · [센서 설계](sensors.md) · [부품표](bom.md) · [로드맵](roadmap.md)
 
-**휴대전화 세 대를 카메라로 쓰기로 했습니다. Galaxy S8+ 한 대로 시작해 Galaxy S7 edge, Galaxy Grand Max를 차례로 더합니다.** S8+는 [설치 가이드](sensor_installation.md)에 따라 상판 위 650mm에서 수직 아래를 봅니다. 후면 카메라로 가로 4:3, 1배로 찍습니다. 세 대로 함께 보면 시뮬레이션에서는 [마커와 바닥 격자 11장이 A4 한 장으로 줄었습니다](fewer_marks.md).
+**Galaxy S8+ 한 대만 있으면 됩니다. Galaxy S7 edge와 Galaxy Grand Max는 선택 사항입니다.** 12월 31일에 그렇게 [바꿨습니다](release.md#v10의-조건). S8+는 [설치 가이드](sensor_installation.md)에 따라 상판 위 650mm에서 수직 아래를 봅니다. 후면 카메라로 가로 4:3, 1배로 찍습니다. 카메라를 더해도 [인쇄물은 더 줄지 않고](fewer_marks.md#카메라를-한-대씩-더하면), 수납장에 남은 물건을 덜 놓칩니다.
 
 [카메라 실험](vision.md)의 위치 오차는 MuJoCo가 그린 사진으로만 쟀습니다. 실제 렌즈와 빛에서도 블록을 5mm 안으로 찾는지는 팔이 없어도 확인할 수 있습니다. 종이 네 장을 인쇄해 사진을 찍고 명령 하나를 실행하면 블록마다 몇 mm 틀렸는지 나옵니다. 카메라마다 같은 방법으로 재면 기종도 견줄 수 있습니다.
 
@@ -24,9 +24,9 @@
 
 | 후보 | 세로 화각 | 초점·노출·색 고정 | 판단 |
 | --- | --- | --- | --- |
-| Galaxy S8+ | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g955n_dream2lteks_0/).<br />16:9 사진은 41°쯤 | [프로 모드](https://downloadcenter.samsung.com/content/UM/201902/20190228161118890/SM-G95X_UM_EU_Pie_Eng_Rev.1.0_190213.pdf)에서 모두 됩니다 | **첫 번째 카메라입니다.** 사진 파일만 옮기면 되고 살 것이 없습니다 |
-| Galaxy S7 edge | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g935f_hero2ltexx_0/).<br />초점 거리, 화소 간격, 사진 크기가 S8+와 같습니다 | [프로 모드](https://support.bell.ca/_web/Guides/User-Guides/Mobile/Samsung/Samsung-EN/GS7-edge-user-guide.pdf)에서 모두 됩니다 | **두 번째 카메라로 정했습니다.** 정면에서 상자의 높이를 확인합니다 |
-| Galaxy Grand Max | 4:3 사진 [42.5°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g720n0_grandmaxltekx_0/)에서 50° 사이.<br />[재기 전에는 모릅니다](#grand-max의-화각은-재-봐야-압니다) | 숫자로 정할 수 없습니다. 국내판의 Android가 [4.4.4까지](https://doc.samsungmobile.com/SM-G720N0/000089170327/kor.html)입니다.<br />이 버전에서 도는 [Open Camera 1.53.1](https://opencamera.org.uk/)로 노출과 초점을 [잠글 수 있는지](https://opencamera.org.uk/help.html) 확인합니다 | **세 번째 카메라로 정했습니다.** 옆에서 상자의 높이를 한 번 더 확인합니다 |
+| Galaxy S8+ | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g955n_dream2lteks_0/).<br />16:9 사진은 41°쯤 | [프로 모드](https://downloadcenter.samsung.com/content/UM/201902/20190228161118890/SM-G95X_UM_EU_Pie_Eng_Rev.1.0_190213.pdf)에서 모두 됩니다 | **이것만 있으면 됩니다.** 사진 파일만 옮기면 되고 살 것이 없습니다 |
+| Galaxy S7 edge | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g935f_hero2ltexx_0/).<br />초점 거리, 화소 간격, 사진 크기가 S8+와 같습니다 | [프로 모드](https://support.bell.ca/_web/Guides/User-Guides/Mobile/Samsung/Samsung-EN/GS7-edge-user-guide.pdf)에서 모두 됩니다 | 선택 사항 · 더한다면 두 번째. 정면에서 상자의 높이를 확인합니다 |
+| Galaxy Grand Max | 4:3 사진 [42.5°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g720n0_grandmaxltekx_0/)에서 50° 사이.<br />[재기 전에는 모릅니다](#grand-max의-화각은-재-봐야-압니다) | 숫자로 정할 수 없습니다. 국내판의 Android가 [4.4.4까지](https://doc.samsungmobile.com/SM-G720N0/000089170327/kor.html)입니다.<br />이 버전에서 도는 [Open Camera 1.53.1](https://opencamera.org.uk/)로 노출과 초점을 [잠글 수 있는지](https://opencamera.org.uk/help.html) 확인합니다 | 선택 사항 · 더한다면 세 번째. 옆에서 상자의 높이를 한 번 더 확인합니다 |
 | Raspberry Pi 2B·3 | [Camera Module 3은 41°](https://www.raspberrypi.com/documentation/accessories/camera.html) | [숫자로 정합니다](https://www.raspberrypi.com/documentation/accessories/camera-software.html) | 카메라 모듈을 사야 하고 Pi를 따로 꾸려야 합니다. 첫 확인에는 S8+가 빠릅니다 |
 
 - 세로 화각이 50°보다 좁으면 더 높이 답니다. 43°인 웹캠(C920)은 책상에서 [0.75m](vision.md#실물-웹캠으로-옮길-때) 위에 달면 됩니다. 41°도 시뮬레이션에서는 같은 높이에서 블록과 수납장을 모두 2mm 안으로 찾았습니다(배치 20개).
