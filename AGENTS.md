@@ -104,7 +104,7 @@ uv run --no-project --no-config --isolated --python 3.15 python -I -S scripts/sy
 - `git rev-list --left-right --count HEAD...origin/main`이 `0 0`이면 마지막으로 받은 커밋과 같습니다.
 - 보류가 계속되면 `git status -sb`와 `git log --oneline origin/main..HEAD`를 확인합니다. 작업 스케줄러에서 일시 중지하거나 재개할 수 있습니다.
 - 편집이 겹치면 `merge.verifySignatures`와 `branch.main.mergeOptions`의 명시적 검증 옵션을 확인합니다. 서명 옵션의 축약형과 훅 설정인 `--verify`를 구분합니다. 검증이 켜져 있으면 백업 전에 받을 커밋의 서명을 확인합니다. 키 신뢰 기준은 Git 병합 설정(`gpg.minTrustLevel`)을 따릅니다. 지정하지 않았으면 `marginal` 이상을 요구합니다. 검증에 실패하면 편집본을 그대로 둡니다.
-- Git이 사용자·시스템 속성 파일로 읽는 경로가 갱신 대상이면 백업 전에 멈춥니다. 기존 파일은 경로의 대소문자가 달라도 같은 파일인지 식별자로 대조합니다. POSIX에서는 심볼릭 링크의 대상에서 `..`로 통과하는 폴더도 확인합니다.
+- Git이 사용자·시스템 속성 파일로 읽는 경로가 갱신 대상이면 백업 전에 멈춥니다. 기존 파일은 식별자도 대조합니다. 아직 없는 파일과 상위 폴더도 경로의 대소문자와 유니코드 정규화 차이를 무시하고 비교합니다. 철자를 구분하는 파일시스템에서도 이런 차이만 있으면 보류합니다. POSIX에서는 심볼릭 링크의 대상에서 `..`로 통과하는 폴더도 확인합니다.
 - v3 복구 기록에는 파일 권한(`permissions`)이 없어 v3.1에서 읽으면 보류합니다. v3에서 `.git/robo-cleaner-pending.json`이 남았으면 기존 실행 사본으로 복구를 마친 뒤 교체합니다.
 - 사용자가 교체를 요청하면 위 명령의 마지막 옵션을 `--upgrade-task`로 바꿉니다. Python 3.15와 5분 주기 예약을 확인합니다. 확인된 v1·v2·v2.1·v2.2·v3 배포본만 교체하고 바로 한 번 동기화합니다.
 - 이전 실행 사본은 `.git/robo-cleaner-scheduled.before-v3.1.bak`에 보관합니다. 교체할 때와 내용이 같은 스크립트의 `--restore-task`로 실행 사본만 되돌립니다. 전에 만든 백업은 그대로 둡니다.

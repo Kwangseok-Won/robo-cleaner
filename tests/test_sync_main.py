@@ -3525,6 +3525,10 @@ def test_stop_before_updating_tracked_global_attributes(
         git(local, "pull", "-q", "--ff-only")
         path = name if source == "relative" else (local / name).as_posix()
         git(local, "config", "core.attributesFile", path)
+    assert_attributes_change_pauses(local, upstream, name)
+
+
+def assert_attributes_change_pauses(local, upstream, name):
     old = git(local, "rev-parse", "HEAD")
     mine = b"# Local\n\nContent\n\nOld footer\n"
     (local / "guide.md").write_bytes(mine)
@@ -3540,21 +3544,53 @@ def test_stop_before_updating_tracked_global_attributes(
     assert not (local / ".git/robo-cleaner-backups").exists()
 
 
+@pytest.mark.parametrize(
+    "configured, added",
+    [
+        ("RULES", "rules"),
+        ("Config/Rules", "config/rules"),
+        ("Config/Rules", "config"),
+        ("Rules", "rules/child"),
+        ("RÉSUMÉ", "re\u0301sume\u0301"),
+        ("\u1fb4", "\u03b1\u0345\u0301"),
+        ("absolute", "rules"),
+    ],
+)
+def test_stop_before_adding_an_attributes_alias(editable_files, configured, added):
+    local, upstream = editable_files
+    if configured == "absolute":
+        configured = (local.with_name(local.name.upper()) / "RULES").as_posix()
+    git(local, "config", "core.attributesFile", configured)
+    assert_attributes_change_pauses(local, upstream, added)
+
+
+def test_similar_attributes_prefix_is_not_an_alias(clones):
+    local, upstream = clones
+    git(local, "config", "core.attributesFile", "RULES")
+    (upstream / "rules-extra").write_bytes(b"# unrelated\n")
+    git(upstream, "add", "rules-extra")
+    git(upstream, "commit", "-qm", "Add an unrelated file")
+    assert b"Fast-forwarded" in scheduled(local)
+
+
 @pytest.mark.skipif(os.name != "posix", reason="Case-sensitive path comparison")
-def test_checkout_rejects_an_alias_of_the_attributes_file(clones, monkeypatch, helper):
+@pytest.mark.parametrize("alias", ["NOTE.md", "alias.md"])
+def test_checkout_rejects_an_alias_of_the_attributes_file(
+    clones, monkeypatch, helper, alias
+):
     local, _ = clones
     monkeypatch.chdir(local)
     git(local, "fetch", "origin")
-    git(local, "config", "core.attributesFile", "NOTE.md")
-    Path("note.md").rename("NOTE.md")
-    # Emulate a case-insensitive volume without changing the spelling in Git.
+    git(local, "config", "core.attributesFile", alias)
+    Path("note.md").rename(alias)
+    # Include an alias that cannot be detected by folding the spelling.
     fspath = Path.__fspath__
 
     def lookup(path):
-        return "NOTE.md" if path == Path("note.md") else fspath(path)
+        return alias if path == Path("note.md") else fspath(path)
 
     monkeypatch.setattr(Path, "__fspath__", lookup)
-    assert Path("NOTE.md").samefile(Path("note.md"))
+    assert Path(alias).samefile(Path("note.md"))
     with pytest.raises(helper["PauseError"], match="Incoming change to Git attributes"):
         helper["snapshot"]("HEAD", "origin/main", {})
     assert not helper["STORE"].exists()
@@ -3602,6 +3638,24 @@ def test_checkout_preserves_attribute_path_prefix(clones, remove, via):
     assert git(local, "check-attr", "ident", "--", "a.txt").endswith(expected)
     assert not (local / ".git/robo-cleaner-backups").exists()
     assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
+def test_attribute_alias_uses_git_spelling_for_deleted_children(clones):
+    local, upstream = clones
+    (upstream / "Docs").mkdir()
+    (upstream / "Docs/child").write_bytes(b"old\n")
+    git(upstream, "add", "Docs/child")
+    git(upstream, "commit", "-qm", "Create a traversal directory")
+    git(local, "pull", "-q", "--ff-only")
+    # Make the configured spelling traversable even on a case-sensitive host.
+    (local / "DOCS").mkdir(exist_ok=True)
+    (local / "rules").write_bytes(b"*.txt ident\n")
+    git(local, "config", "core.attributesFile", "DOCS/../rules")
+    git(upstream, "rm", "-q", "Docs/child")
+    git(upstream, "commit", "-qm", "Remove the last tracked child")
+    assert b"Incoming change to Git attributes" in scheduled(local)
+    assert (local / "Docs/child").read_bytes() == b"old\n"
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")

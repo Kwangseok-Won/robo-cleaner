@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import unicodedata
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
@@ -1248,6 +1249,13 @@ def attribute_prefixes(path):
             parent /= part
 
 
+def attribute_key(path):
+    """Compare possible aliases even before the checkout creates the file."""
+    # Reorder combining marks before case folding can turn one into a letter.
+    spelling = unicodedata.normalize("NFD", str(path))
+    return Path(unicodedata.normalize("NFC", spelling.casefold()))
+
+
 def checkout_config(*, revisions=()):
     """Record conversion settings without putting config values in the backup."""
     try:
@@ -1262,12 +1270,10 @@ def checkout_config(*, revisions=()):
             raise
         values = b""
     digest = hashlib.sha256(values)
-    root = Path.cwd().resolve()
-    incoming = (
-        {Path(n) for n in names(*CHANGED, *revisions, "--")} if revisions else set()
-    )
-    # On a case-insensitive POSIX volume different spellings can name one file.
-    # Keep the path checks below for additions and directory changes.
+    root = attribute_key(Path.cwd().resolve())
+    changes = names(*CHANGED, *revisions, "--") if revisions else ()
+    incoming = {Path(name): attribute_key(name) for name in changes}
+    # Spelling alone cannot identify every alias of an existing file.
     incoming_ids = set()
     for name in incoming:
         try:
@@ -1285,18 +1291,27 @@ def checkout_config(*, revisions=()):
             if os.name == "posix":
                 targets.update(attribute_prefixes(path))
             for target in targets:
-                if target == root or not target.is_relative_to(root):
+                key = attribute_key(target)
+                if key == root or not key.is_relative_to(root):
                     continue
-                relative = target.relative_to(root)
-                if not any(
-                    relative.is_relative_to(name) or name.is_relative_to(relative)
-                    for name in incoming
-                ):
+                relative = key.relative_to(root)
+                overlaps = [
+                    name
+                    for name, alias in incoming.items()
+                    if relative.is_relative_to(alias) or alias.is_relative_to(relative)
+                ]
+                if not overlaps:
                     continue
                 if target != resolved and target.is_dir():
                     # A traversal directory stays usable if no files are removed
                     # or an existing tracked child remains through the checkout.
-                    prefix = relative.as_posix()
+                    # Git pathspecs need the exact spelling in the tree.
+                    prefixes = {
+                        Path(*name.parts[: len(relative.parts)]).as_posix()
+                        for name in overlaps
+                    }
+                    check(len(prefixes) == 1, conflict)
+                    (prefix,) = prefixes
                     removed = names(
                         *CHANGED, "--diff-filter=D", *revisions, "--", prefix
                     )
@@ -1314,15 +1329,16 @@ def checkout_config(*, revisions=()):
             continue
         if path.is_symlink():
             reason = "Check the Git attributes link."
-            check(user_file and not path.parent.resolve().is_relative_to(root), reason)
+            parent = attribute_key(path.parent.resolve())
+            check(user_file and not parent.is_relative_to(root), reason)
             target = path.parent / path.readlink()
             check(ordinary(target), reason)
             resolved = path.resolve(strict=True)
             # Reject links through a directory the checkout could remove.
             check(
-                not resolved.is_relative_to(root)
+                not attribute_key(resolved).is_relative_to(root)
                 and not any(
-                    p.parent.resolve().is_relative_to(root)
+                    attribute_key(p.parent.resolve()).is_relative_to(root)
                     for p in target.parents
                     if p.name == ".."
                 ),
