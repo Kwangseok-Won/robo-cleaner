@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -286,6 +287,31 @@ def guard_ignore(old, new, incoming, dirty):
         if Path(n).parent in ancestors or not folders.isdisjoint(Path(n).parent.parents)
     }
     check(len(remote) <= 32, "Too many related ignore files.")
+    # A smudge driver can turn a blob comment into an active exclusion. Check
+    # both sources of attributes and refuse concurrent changes to those rules.
+    changed_attrs = {
+        Path(n).parent for n in incoming if Path(n).name.casefold() == ".gitattributes"
+    }
+    for name in remote:
+        reason = f"Check checkout attributes for {name}."
+        check(changed_attrs.isdisjoint(Path(name).parents), reason)
+        for source in ((), ("--cached",)):
+            attrs = git(
+                "check-attr",
+                *source,
+                "-z",
+                "filter",
+                "working-tree-encoding",
+                "ident",
+                "--",
+                name,
+            ).split(b"\0")[2::3]
+            check(
+                len(attrs) == 3
+                and no_conversion(attrs[:2])
+                and attrs[2] in (b"unset", b"unspecified"),
+                reason,
+            )
     remaining = 250_000
 
     def read(name, commit):
@@ -548,6 +574,32 @@ def front_matter_end(lines):
     return 0
 
 
+def guard_code_spans(lines, edited):
+    """A backtick string can span lines within a Markdown paragraph."""
+    fence = width = start = None
+    touched = False
+    for i, line in enumerate(lines):
+        previous, fence = fence, fence_after(fence, line)
+        if previous or fence or not line.strip():
+            check(not width or not touched, "Unclosed Markdown code span.")
+            width = None
+            continue
+        touched |= i in edited
+        for match in re.finditer(rb"`+", line):
+            size = len(match[0])
+            if width == size:
+                check(start == i or not touched, "Edit inside a multiline code span.")
+                width = None
+            elif width is None:
+                pos = match.start()
+                while pos and line[pos - 1] == ord("\\"):
+                    pos -= 1
+                size -= (match.start() - pos) % 2
+                if size:
+                    width, start, touched = size, i, i in edited
+    check(not width or not touched, "Unclosed Markdown code span.")
+
+
 def replace_bullet(old, local, remote):
     """Resolve one edited AGENTS.md item only if it is still unambiguous."""
     before, mine, after = (data.split(b"\n") for data in (old, local, remote))
@@ -568,6 +620,7 @@ def replace_bullet(old, local, remote):
     def section(lines, position):
         body = front_matter_end(lines)
         check(position >= body, "List inside front matter.")
+        guard_code_spans(lines[body:], {position - body})
         heading = None
         fence = None
         for line in lines[body:position]:
@@ -590,6 +643,8 @@ def replace_bullet(old, local, remote):
         "List context changed.",
     )
     after[j] = replacement
+    section(mine, i)
+    section(after, j)
     return b"\n".join(after)
 
 
@@ -628,12 +683,21 @@ def merge_markdown(old, local, remote):
             and not set(mine[1:]).intersection(theirs[1:]),
             "Ambiguous added paragraphs.",
         )
+        additions = right[1:] + left[1:]
+        guard_code_spans(additions, range(len(additions)))
         return remote + b"".join(left[1:])
     check(len(before) == len(left) == len(right), "Overlapping text edits.")
     original = Counter(before)
     result = []
     fence = None
     body = front_matter_end(before)
+    edited = {
+        i - body
+        for i, (a, b, c) in enumerate(zip(before, left, right, strict=True))
+        if a != b or a != c
+    }
+    for lines in (before, left, right):
+        guard_code_spans(lines[body:], edited)
     for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
         if a != b or a != c:
             check(
@@ -649,6 +713,7 @@ def merge_markdown(old, local, remote):
         if i >= body:
             fence = fence_after(fence, a)
         result.append(c if a == b else b)
+    guard_code_spans(result[body:], edited)
     return b"".join(result)
 
 
@@ -882,7 +947,7 @@ def swap(path, expected, proposed, archive):
 
 def attribute_files(settings):
     """Preserve link/../file traversal, which git var normalizes away."""
-    yield Path(".git/info/attributes")
+    yield Path(".git/info/attributes"), False
     explicit = any(
         item.startswith(b"core.attributesfile\n") for item in settings.split(b"\0")
     )
@@ -891,10 +956,10 @@ def attribute_files(settings):
             raw = git("config", "-z", "--path", "--get", "core.attributesFile")
             raw = raw.removesuffix(b"\0")
         elif key == "GIT_ATTR_GLOBAL" and os.environ.get("XDG_CONFIG_HOME"):
-            yield Path(os.environ["XDG_CONFIG_HOME"]) / "git/attributes"
+            yield Path(os.environ["XDG_CONFIG_HOME"]) / "git/attributes", True
             continue
         elif key == "GIT_ATTR_GLOBAL" and os.environ.get("HOME"):
-            yield Path(os.environ["HOME"]) / ".config/git/attributes"
+            yield Path(os.environ["HOME"]) / ".config/git/attributes", True
             continue
         else:
             # Git for Windows can supply a home directory even if HOME is unset.
@@ -907,7 +972,7 @@ def attribute_files(settings):
                     "Use Git 2.42 or later to verify attribute paths."
                 ) from exc
         if raw and raw != b"/dev/null":
-            yield Path(os.fsdecode(raw))
+            yield Path(os.fsdecode(raw)), key == "GIT_ATTR_GLOBAL"
 
 
 def checkout_config(*, revisions=()):
@@ -928,7 +993,7 @@ def checkout_config(*, revisions=()):
     incoming = (
         {Path(n) for n in names(*CHANGED, *revisions, "--")} if revisions else set()
     )
-    for path in attribute_files(values):
+    for path, user_file in attribute_files(values):
         if incoming:
             # The checkout must not invalidate its own recovery fingerprint.
             resolved = path.resolve()
@@ -968,6 +1033,24 @@ def checkout_config(*, revisions=()):
         except FileNotFoundError:
             digest.update(b"\0")
             continue
+        if path.is_symlink():
+            reason = "Check the Git attributes link."
+            check(user_file and not path.parent.resolve().is_relative_to(root), reason)
+            target = path.parent / path.readlink()
+            check(ordinary(target), reason)
+            resolved = path.resolve(strict=True)
+            # Reject links through a directory the checkout could remove.
+            check(
+                not resolved.is_relative_to(root)
+                and not any(
+                    p.parent.resolve().is_relative_to(root)
+                    for p in target.parents
+                    if p.name == ".."
+                ),
+                reason,
+            )
+            digest.update(b"\2" + os.fsencode(resolved) + b"\0")
+            path = resolved
         check(ordinary(path), "Check Git attributes.")
         with path.open("rb") as fp:
             digest.update(b"\1" + hashlib.file_digest(fp, "sha256").digest())
@@ -1116,13 +1199,22 @@ def restore_file(slot, record, arrived, head, started, permissions):
     def put_back_late_save(captured):
         # Persist the hold before moving. Only this exact captured edit can
         # resume the move. Once another save wins, preserve later deletions too.
+        prefix = b""
         with captured.open("rb") as stream:
             fingerprint = hashlib.file_digest(stream, "sha256").digest()
+            if os.name == "posix":
+                prefix = (os.fstat(stream.fileno()).st_mode & 0o666).to_bytes(2)
         intent = captured.name.encode() + b":" + fingerprint
         if not os.path.lexists(held):
-            new_file(held, b"changed" if os.path.lexists(path) else intent)
+            new_file(held, b"changed" if os.path.lexists(path) else prefix + intent)
         check(ordinary(held), "Check the manual edit marker.")
         state = held.read_bytes()
+        # An editor may have saved a stricter mode than the original file.
+        # Prefix the mode so a partial write cannot look like an older marker.
+        limit = mode
+        if os.name == "posix" and len(state) == len(intent) + 2:
+            limit &= int.from_bytes(state[:2])
+            state = state[2:]
         if os.path.lexists(path):
             if state == intent:
                 publish(held, b"changed")
@@ -1140,7 +1232,9 @@ def restore_file(slot, record, arrived, head, started, permissions):
         ready()
         check(rev("HEAD") == head, "Checkout changed during recovery.")
         try:
-            move(captured, safe_path(record["path"]))
+            target = safe_path(record["path"])
+            check_mode(captured, limit)
+            move(captured, target)
         except FileExistsError:
             publish(held, b"changed")
             raise
@@ -1447,6 +1541,19 @@ def undo_checkout(old, new, root, edited, permissions):
 
 def prune_checkout_dirs(root, manifest):
     """Remove only empty parents of files actually archived during rollback."""
+
+    def identity(path):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        if not info.st_ino or not folder(path):
+            return None
+        # The filesystem may reuse an inode. Also reject a changed directory.
+        return json.dumps(
+            [info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns]
+        ).encode()
+
     missing = set(manifest["missing_dirs"])
     if not missing:
         return
@@ -1459,7 +1566,8 @@ def prune_checkout_dirs(root, manifest):
             candidates.update(p for p in Path(name).parents if p.as_posix() in missing)
     for parent in sorted(candidates, key=lambda p: len(p.parts), reverse=True):
         name = parent.as_posix()
-        done = root / ("pruned-" + hashlib.sha256(name.encode()).hexdigest())
+        token = hashlib.sha256(name.encode()).hexdigest()
+        done = root / ("pruned-" + token)
         if os.path.lexists(done):
             check(
                 ordinary(done) and done.read_bytes() == name.encode(),
@@ -1467,17 +1575,21 @@ def prune_checkout_dirs(root, manifest):
             )
             continue
         path = safe_path(name)
-        # Reserve before rmdir. Even a stop just after removal must leave
-        # a new directory at the same path alone. Retry only a failed removal.
+        attempt = root / ("pruning-" + token)
+        current = identity(path)
+        if current is not None:
+            if not os.path.lexists(attempt):
+                new_file(attempt, current)
+            check(ordinary(attempt), "Check directory recovery marker.")
+            # Retry an interrupted removal only on the original directory.
+            # A missing, replaced or occupied path belongs to the user.
+            if attempt.read_bytes() == current == identity(safe_path(name)):
+                try:
+                    path.rmdir()
+                except OSError as exc:
+                    if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                        raise
         new_file(done, name.encode())
-        if folder(path):
-            # Atomic empty-only removal. Leave late saves and occupied folders.
-            try:
-                path.rmdir()
-            except OSError as exc:
-                if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
-                    done.unlink()
-                    raise
 
 
 def resume_index(old, new, attempted):
@@ -1622,17 +1734,42 @@ def recover():
     return batch
 
 
+def verify_signatures():
+    """Match explicit branch overrides for the preflight. Git enforces the merge."""
+    required = (
+        git("config", "--bool", "--default", "false", "--get", "merge.verifySignatures")
+        == b"true\n"
+    )
+    raw = git("config", "--default", "", "--get", "branch.main.mergeOptions")
+    try:
+        options = iter(shlex.split(os.fsdecode(raw)))
+    except ValueError as exc:
+        raise PauseError("Check branch.main.mergeOptions.") from exc
+    for option in options:
+        if option == "--":
+            break
+        if option in ("--verify-signatures", "--no-verify-signatures"):
+            required = option == "--verify-signatures"
+        elif option in (
+            "-m",
+            "--message",
+            "-F",
+            "--file",
+            "-s",
+            "--strategy",
+            "-X",
+            "--strategy-option",
+            "--into-name",
+            "--cleanup",
+        ):
+            next(options, None)
+    return required
+
+
 def advance(old, new, overlap, scheduled):
     # Avoid moving user edits and filling the backup store on every retry of
     # an unsigned tip. Git still enforces its trust policy during the merge.
-    if (
-        scheduled
-        and overlap
-        and git(
-            "config", "--bool", "--default", "false", "--get", "merge.verifySignatures"
-        )
-        == b"true\n"
-    ):
+    if scheduled and overlap and verify_signatures():
         try:
             git("verify-commit", new)
         except subprocess.CalledProcessError as exc:
