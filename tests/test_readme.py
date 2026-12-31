@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tomllib
 from datetime import datetime
-from itertools import groupby
+from itertools import combinations, groupby
 
 import cv2
 import numpy as np
@@ -126,15 +126,22 @@ def left_in(directory):
     return {path.relative_to(directory).as_posix(): path.read_bytes() for path in files}
 
 
+def pixels(data):
+    return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+
+
 def photographs(files, folder):
-    """When each photograph of this episode was taken. All of them can be looked at."""
+    """When each photograph of this episode was taken. All of them can be looked at, and
+    none is a copy of another one."""
     listed = json.loads(files[f"{folder}episode.json"])["photos"].values()
     times = {f"results/runs/{one['path']}": one["sim_time_s"] for one in listed if one}
     assert times.keys() == {name for name in files if name.endswith(".png")}
     for name in times:
         assert files[name].startswith(b"\x89PNG\r\n\x1a\n"), name
-        image = cv2.imdecode(np.frombuffer(files[name], np.uint8), cv2.IMREAD_COLOR)
+        image = pixels(files[name])
         assert image is not None and (image != image[0, 0]).any(), name
+    for one, other in combinations(times, 2):
+        assert not np.array_equal(*(pixels(files[name]) for name in (one, other)))
     return {name.removeprefix(folder): time for name, time in times.items()}
 
 
@@ -327,11 +334,13 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     assert process.returncode == int(code), process.stderr
     line = printed(process)
     assert line["outcome"] == outcome
+    assert (str(line["seed"]), line["condition"]) == (options[1], options[3])
     key = line["episode_id"]
 
     # Every stage begins when the guide says so, up to the one that failed.
-    written = (tmp_path / f"logs/run_{options[1]}.csv").read_text().split()
-    whole, end = block(GUIDE, "csv", "t_s,").split(), f"{line['elapsed_s']},FINISH"
+    written = (tmp_path / f"logs/run_{options[1]}.csv").read_text().splitlines()
+    whole = block(GUIDE, "csv", "t_s,").splitlines()
+    end = f"{line['elapsed_s']},FINISH"
     if outcome == "success":
         assert written == whole and steps == "`FINISH`까지"
     elif outcome == "stop":
@@ -378,6 +387,7 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     if outcome != "stop":  # the places from the photograph lie where the bins stand
         layout = bin_layout.draw(int(options[1]), options[3]).bins
         assert first["bins"].keys() == {str(number) for number in layout}
+        assert str(line["bin_id"]) in first["bins"]
         for number, (x, y, _) in layout.items():
             assert first["bins"][str(number)] == pytest.approx((x, y), abs=0.003)
     assert [stage for stage, _ in groupby(event["stage"] for event in events)] == seen
@@ -388,7 +398,10 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
 
 @render
 def test_every_missed_grasp_leaves_the_photograph_that_the_guide_names(tmp_path):
-    line = printed(launch(tmp_path, *SAME, *MISS))
+    code, *_ = row_of("`failure`")
+    process = launch(tmp_path, *SAME, *MISS)
+    line = printed(process)
+    assert (process.returncode, line["outcome"]) == (int(code), "failure")
     assert line["reason"] == "empty_grasp"
     taken = photographs(left_in(tmp_path), f"results/runs/{line['episode_id']}/")
     told = re.findall(r"`(rescan[^`]*)`", GUIDE)

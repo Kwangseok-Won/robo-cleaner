@@ -16,13 +16,13 @@ The rules of docs/roadmap.md for stage 2-2:
 - A joint turns only while its button is held. The page says so again and again, and the
   arm waits for the next press when it does not hear that in time.
 - Before a joint turns, this program looks where the arm would be: inside the workspace
-  (R-05), within the joint limits and without touching anything new. Only the jaws may
-  touch a box. When they have pushed one by some millimetres, they wait for a new press.
+  (R-05), within the joint limits and clear of all that the camera has shown. The rules
+  for that are in known_desk.py. Only the judge of an episode knows where things are.
 - Only pages of this computer may send commands.
 
 To stop or to pause, the targets stay where they are. The servos hold them, and the box
-stays in the jaws. This is no emergency stop. That one has to cut the power, whatever
-the software does.
+stays in the jaws. Nothing else begins before every joint rests. This is no emergency
+stop. That one has to cut the power, whatever the software does.
 """
 
 import argparse
@@ -34,24 +34,24 @@ import time
 from contextlib import contextmanager, suppress
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
 
 import bin_motion
+import cv2
 import mujoco as mj
 import multi_bin as bins
 import numpy as np
 from bin_guard import MotionError, MotionGuard, StartError
 from bin_record import BinRecord
-from pick_poc import JAWS, PERIOD, TIP, Workspace, touching
+from known_desk import JOINTS, LOWER, SETUP, UPPER, KnownDesk
+from pick_poc import PERIOD, Workspace
 
 from robo_cleaner import run as runner
-from robo_cleaner.config import load_config
 
-SETUP = load_config()["web_control"]
-JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")
-JOINTS = (*JOINTS, "gripper")
 # Reasons in the log. Someone has stopped the robot, its page has fallen silent, or it
 # went on after a pause.
 STOPPED, LOST, PAUSED = "operator_stop", "operator_lost", "operator_pause"
+IN_THE_BIN = ("release", "retreat", "settle")  # the stages after the box was put down
 
 
 class RefusedError(Exception):
@@ -117,6 +117,7 @@ class Desk:
         with self.news:
             if self.closed:
                 raise RefusedError("The program is about to end")
+            self._notice()
             if what == "stop":  # from everybody, whatever else the command says
                 self._stop(STOPPED)
                 return {"stops": self.stops}
@@ -134,13 +135,23 @@ class Desk:
             }.get(what)
             if not act:
                 raise RefusedError("Unknown command")
-            if what != "let go" and command.get("stops") != self.stops:
-                raise RefusedError("Stopped in the meantime")
-            if self.holder not in (None, page):
-                raise RefusedError("Another page moves the robot")
+            if what != "let go":  # this one moves nothing, so its number always counts
+                if command.get("stops") != self.stops:
+                    raise RefusedError("Stopped in the meantime")
+                if self.holder not in (None, page):
+                    raise RefusedError("Another page moves the robot")
             act(command)
             self.news.notify_all()
             return {"stops": self.stops}
+
+    def _notice(self):
+        """What is over by now stays over. A page that was silent for too long may be
+        heard again before the robot has looked at the time, and so may a button."""
+        now = self.clock()
+        if self.holder and now - self.heard[self.holder] > SETUP["silent_s"]:
+            self._stop(LOST)
+        if self.press and now >= self.press[2]:
+            self.release()
 
     def _ready(self):
         if self.view["state"] != "ready" or self.busy or self.job:
@@ -224,17 +235,13 @@ class Desk:
     def held(self):
         """Whether the button is still held, by what the page has said."""
         with self.news:
-            if self.press and self.clock() < self.press[2]:
-                return True
-            self.release()
-            return False
+            self._notice()
+            return self.press is not None
 
     def wish(self):
         """What the robot shall do at once: a reason to stop, "pause" or nothing."""
         with self.news:
-            last = self.heard.get(self.holder)
-            if self.holder and self.clock() - last > SETUP["silent_s"]:
-                self._stop(LOST)
+            self._notice()
             return self.asked or (None, None)
 
     def idle(self):
@@ -258,6 +265,8 @@ class Watched(BinRecord):
     def __init__(self, robot, target, photos=None, **options):
         super().__init__(photos, **options)
         self.robot, self.target, self.moves, self.paused = robot, target, False, False
+        self.lifted = None  # the angles of the joints before the arm lifted the box
+        robot.record = self
 
     def emit(self, stage, event, reason="", **details):
         """Nobody could tell later why the robot did not take the nearest bin."""
@@ -276,17 +285,22 @@ class Watched(BinRecord):
             self.stop = reason
             self.emit("SELECT", "stopped", reason)
             raise StartError(reason, self.episode_id)
+        self.robot.known.see(observation)
         super().selected(observation, number, model, data)
         self.moves = True  # before that nothing could be judged
 
-    def reselected(self, *observation, **options):
-        super().reselected(*observation, **options)
+    def reselected(self, observation, *number, **options):
+        if observation:
+            self.robot.known.see(observation)
+        super().reselected(observation, *number, **options)
         if reason := self._stopped():
             raise MotionError(reason)
 
     def observe(self, stage, model, data):
+        if stage == "lift" and self.lifted is None:
+            self.lifted = self.robot.joints()
         super().observe(stage, model, data)
-        self.robot.stepped(self, stage, model, data)
+        self.robot.stepped(self, stage)
 
     def held(self, stage, model, data):
         """One more step while the arm comes to rest."""
@@ -303,9 +317,17 @@ class Watched(BinRecord):
 class Robot:
     """The only one that moves the simulated arm. It runs in a thread of its own."""
 
+    # Why this program has no camera. When MuJoCo fails to draw a second time, it ends
+    # the whole program, so nobody asks for that again.
+    blind = ""
+
     def __init__(self, desk, speed=1.0):
         self.desk, self.speed = desk, speed
         self.model = self.data = None
+        self.known = None  # what the robot knows of its desk, see known_desk.py
+        self.eye = None  # the camera above it
+        self.record = None  # of the newest episode
+        self.restless = False  # whether a joint may still turn
         self.waited = 0.0  # seconds in which the simulation stood still
         self.begun = 0.0  # when its time was zero
         self.shown = -np.inf
@@ -319,30 +341,72 @@ class Robot:
                 job(self)
                 self.desk.idle()
                 self.desk.tell(state="ready")
+                self.look()  # a button that somebody presses meanwhile waits for it
         except Exception as error:
             words = f"{type(error).__name__}: {error}"
             self.desk.tell(state="broken", words=words)
             raise
+        finally:
+            self.close()
 
     def prepare(self):
         """A desk to look at before the first episode. The arm waits over its base."""
         model = bins.build("apriltag", bins.BIN_IDS, True, False)
         self.take(model, bins.start(model))
+        self.look()
         self.desk.tell(state="ready", words="")
 
     def take(self, model, data):
         """Show this scene from now on. Pages load the model once."""
+        self.close()  # the camera of the last one
         self.model, self.data = model, data
-        self.area = Workspace.from_model(model)
-        self.robot_parts = _behind(model, model.body("arm_mount").id)
-        names = [model.geom(i).name for i in range(model.ngeom)]
-        self.boxes = [name for name in names if _is_box(name)]
+        self.known = KnownDesk(Workspace.from_model(model))
         scene = np.empty(mj.mj_sizeModel(model), np.uint8)
         mj.mj_saveModel(model, None, scene)
         last = {n: old for n, old in self.scenes.items() if n == self.scene}
         self.scene += 1  # a page may still load the last one
         self.scenes = last | {self.scene: scene}
         self.show("", force=True, model=self.scene)
+
+    def close(self):
+        if self.eye:
+            self.eye.close()
+            self.eye = None
+
+    def look(self):
+        """Photograph the desk, so that the next movement by hand knows what stands
+        there. Only the robot moves anything in this simulation, so it does that as soon
+        as it rests. When the arm hides a mark, what it knows by then still counts. When
+        the jaws hold a box, nobody could tell how high its mark is."""
+        if self.blind or self.known.held:
+            return
+        try:
+            if not self.eye:
+                self.eye = mj.Renderer(self.model, bins.pick.HEIGHT, bins.pick.WIDTH)
+            image = bins.bin_capture.read(self.eye, self.data, str(uuid4()), 1)
+        except Exception as error:  # noqa: BLE001 - no graphics. An episode tells it
+            type(self).blind = f"{type(error).__name__}: {error}"
+            return
+        for tower in (True, False):  # by hand the upper box may have come down
+            with suppress(ValueError, cv2.error):
+                seen = bins.sense(image, "apriltag", bins.BIN_IDS, tower)
+                self.known.see(seen, tower)
+
+    def joints(self):
+        """What the encoders of the arm read."""
+        return self.data.qpos[: len(JOINTS)].copy()
+
+    def holds(self):
+        """Whether the jaws hold a box, by their angle and their load. None: that is not
+        clear. A box that they only push does not load them as much as one that leans on
+        the other jaw. When they open a little, one that they hold loads them less, too.
+        """
+        try:
+            empty = bin_motion._empty_hand(self.data)
+        except MotionError:
+            return None
+        load = -self.data.actuator_force[-1]
+        return not empty and (self.known.held is not None or load > SETUP["grip_nm"])
 
     def clock(self):
         """For the guard of the motion. It does not count the time of a pause."""
@@ -378,20 +442,29 @@ class Robot:
             outcome="",
             bin=target,
         )
+        if self.blind:
+            self.desk.tell(outcome="error", words=self.blind)
+            return
+        self.record = None
         try:
             with self.listening(target):
                 result = runner.main(seed, condition=condition)
         except Exception as error:  # noqa: BLE001 - told on the page
             words = str(error) or type(error).__name__
-            self.desk.tell(outcome="error", words=words)
-            self.desk.tell(episode=getattr(error, "episode_id", ""))
-            return
-        self.desk.tell(
-            episode=result["episode_id"],
-            outcome=result["outcome"],
-            bin=result["bin_id"],
-            words=result["reason"],
-        )
+            name = getattr(error, "episode_id", "")
+            self.desk.tell(episode=name, outcome="error", words=words)
+            failed = True
+        else:
+            self.desk.tell(
+                episode=result["episode_id"],
+                outcome=result["outcome"],
+                bin=result["bin_id"],
+                words=result["reason"],
+            )
+            by_hand = result["reason"] in (STOPPED, LOST, PAUSED)
+            failed = result["outcome"] == "failure" and not by_hand
+        self.calm()
+        self.learn(failed)
 
     @contextmanager
     def listening(self, target):
@@ -414,11 +487,11 @@ class Robot:
         finally:
             bins.start, bins.BinRecord, bins.run, bin_motion.MotionGuard = kept
 
-    def stepped(self, record, stage, model, data):
+    def stepped(self, record, stage):
         """The physics has made one step of an episode."""
         if not record.moves:  # the photograph is taken, and the time begins
             self.waited = 0.0
-            self.begun = time.monotonic() - data.time / (self.speed or 1)
+            self.begun = time.monotonic() - self.data.time / (self.speed or 1)
             self.desk.tell(episode=record.episode_id, bin=record.bin_id)
             self.show(stage)
             return
@@ -430,6 +503,10 @@ class Robot:
         if not reason:
             return
         still = self.rest(partial(record.held, stage), stage)
+        if still is None:  # that counts, whatever the person has wanted
+            reason = "arm_not_at_rest"  # it was stopped, but it still turns
+            record.emit(stage, "interrupted", reason)
+            raise MotionError(reason)
         took = {"real_s": round(still - asked, 3)}
         if reason == "pause":
             record.paused = True
@@ -442,17 +519,33 @@ class Robot:
         record.emit(stage, "interrupted", reason, **took)
         raise MotionError(reason)
 
-    def rest(self, watch, stage):
+    def learn(self, failed):
+        """What the episode has changed on the desk, by what the robot has done and by
+        what its jaws tell. When something went wrong, nobody knows."""
+        record, known = self.record, self.known
+        if record and record.lifted is not None:
+            known.grip(record.lifted)
+        if known.held and record.stage in IN_THE_BIN and self.holds() is False:
+            known.let_go(self.joints(), record.bin_id)
+        else:
+            known.feel(self.holds(), self.joints())
+        if failed:
+            known.lose(UPPER, LOWER)
+
+    def rest(self, watch=lambda *_: None, stage=""):
         """Keep the targets until every joint has come to rest for good, and tell when
-        that was. That is 0.2 s later at most."""
-        self.desk.tell(state="stopping")
+        that was. That is 0.2 s later at most. None: one still turns after rest_max_s,
+        and nobody knows for how long."""
+        self.desk.tell(state="restless" if self.restless else "stopping")
+        self.restless = True
         end, since = self.data.time + SETUP["rest_max_s"], None
         while self.data.time < end:
-            if abs(self.data.qvel[: len(JOINTS)]).max() > SETUP["rest_rad_s"]:
+            if self.turns():
                 since = None  # a joint that only turns round is slow for a moment
             elif since is None:
                 since = self.data.time, self.desk.clock()
             elif self.data.time - since[0] >= SETUP["rest_s"]:
+                self.restless = False
                 break
             mj.mj_step(self.model, self.data)
             mj.mj_forward(self.model, self.data)
@@ -460,7 +553,17 @@ class Robot:
             self.pace()
             self.show(stage)
         self.show(stage, force=True)
-        return since[1] if since else self.desk.clock()
+        return None if self.restless else since[1]
+
+    def turns(self):
+        """Whether a joint is faster than one at rest."""
+        return abs(self.data.qvel[: len(JOINTS)]).max() > SETUP["rest_rad_s"]
+
+    def calm(self):
+        """Nothing else begins before every joint has come to rest, however long that
+        takes. An episode that fails by itself ends in the middle of a movement."""
+        while (self.restless or self.turns()) and not self.desk.closed:
+            self.rest()
 
     def wait(self, stage):
         """The simulation stands still until the person goes on or stops."""
@@ -478,125 +581,50 @@ class Robot:
     def turn(self, joint, way):
         """Turn one joint for as long as its button is held."""
         self.desk.tell(state="turning", stage="", words="", episode="", outcome="")
-        model, data = self.model, self.data
-        self.waited, self.begun = 0.0, time.monotonic() - data.time
+        self.waited = 0.0
+        self.begun = time.monotonic() - self.data.time / (self.speed or 1)
         self.blocked()  # by the box that the jaws have held since the last episode
-        near, boxes = self.touching(data), self.loose()
-        ghost = mj.MjData(model)
+        now, words = self.joints(), ""
         speed = SETUP["gripper_rad_s" if joint == len(JOINTS) - 1 else "turn_rad_s"]
-        step, words = np.zeros(len(JOINTS)), ""
+        step = np.zeros(len(JOINTS))
         step[joint] = way * speed * PERIOD
         while not self.desk.wish()[0] and self.desk.held():
-            # The joints lag behind their targets and hang a little beside them.
-            goal = data.ctrl + SETUP["ahead_periods"] * step
-            if words := self.objection(goal, ghost, near):
+            goal = now.copy()  # the joint lags behind its target, and stops there
+            goal[joint] = (self.data.ctrl + SETUP["ahead_periods"] * step)[joint]
+            if words := self.known.objection(joint, now, goal):
                 break
             self.move(step)
             if self.blocked():
                 words = "Something is in the way"
                 break
-            if self.pushed(boxes):
-                words = "Pushes a box"
-                break
-            if new := self.touching(data) - near:
-                words = _named(new)
-                self.move_away(-step, near)
-                break
         self.desk.release()
-        self.rest(lambda *_: None, "")
+        if self.rest() is None:
+            words = "The arm does not come to rest"
+            self.calm()
+        self.known.feel(self.holds(), self.joints())
         self.desk.tell(words=words)
 
     def blocked(self):
         """Whether a joint does not follow its target. Then its servo turns with all its
         force already. A target farther away would only store a jump for later, when
         nobody holds the button any more, so it comes back."""
-        joints, force = self.data.qpos[: len(JOINTS)], SETUP["full_force_rad"]
+        joints, force = self.joints(), SETUP["full_force_rad"]
         if abs(self.data.ctrl - joints).max() <= SETUP["lag_max_rad"]:
             return False
         self.data.ctrl[:] = np.clip(self.data.ctrl, joints - force, joints + force)
         return True
 
-    def loose(self):
-        """Where the boxes are that the jaws do not hold."""
-        held = {n for n in self.boxes if touching(self.model, self.data, n)[0] >= JAWS}
-        return {n: self.data.geom(n).xpos.copy() for n in self.boxes if n not in held}
-
-    def pushed(self, boxes):
-        """Whether one of them is somewhere else, by as much as in no episode."""
-        most = bins.stack.STACK["support_shift_max_m"]
-        moved = (self.data.geom(n).xpos - before for n, before in boxes.items())
-        return any(np.linalg.norm(way) > most for way in moved)
-
     def move(self, step):
-        """Give the servos new targets and let them turn for one period."""
+        """Give the servos new targets and let them turn for one period. Jaws that hold
+        a box keep pressing it, or it would slip out little by little."""
         self.data.ctrl[:] += step
+        if self.known.held and not step[-1]:
+            self.data.ctrl[-1] = self.joints()[-1] - SETUP["full_force_rad"]
         for _ in range(round(PERIOD / self.model.opt.timestep)):
             mj.mj_step(self.model, self.data)
         mj.mj_forward(self.model, self.data)
         self.pace()
         self.show("")
-
-    def move_away(self, step, near):
-        """Turn back until the arm touches nothing new. That takes a few periods."""
-        for _ in range(SETUP["back_periods"]):
-            if not self.touching(self.data) - near:
-                break
-            self.move(step)
-
-    def objection(self, goal, ghost, near):
-        """Why the arm may not go there, or an empty text."""
-        low, high = self.model.actuator_ctrlrange.T
-        if not ((low <= goal) & (goal <= high)).all():
-            return "End of the joint"
-        ghost.qpos[:] = self.data.qpos
-        ghost.qpos[: len(goal)] = goal
-        mj.mj_kinematics(self.model, ghost)
-        mj.mj_comPos(self.model, ghost)
-        mj.mj_collision(self.model, ghost)
-        if not self.area.contains(ghost.site(TIP).xpos):
-            return "End of the workspace"
-        return _named(self.touching(ghost) - near)
-
-    def touching(self, data):
-        """What the arm touches: pairs of a part of it and something else. The jaws may
-        hold a box."""
-        pairs = set()
-        for contact in data.contact:
-            one, other = sorted(
-                (self.model.geom_bodyid[geom] for geom in contact.geom),
-                key=lambda body: body not in self.robot_parts,
-            )
-            if one not in self.robot_parts:
-                continue
-            names = self.model.body(one).name, self.model.body(other).name
-            if names[0] in JAWS and _is_box(names[1]):
-                continue
-            pairs.add(names)
-        return pairs
-
-
-def _behind(model, root):
-    """This body and all that it carries."""
-    parts = {root}
-    for body in range(root + 1, model.nbody):
-        if model.body_parentid[body] in parts:
-            parts.add(body)
-    return parts
-
-
-def _is_box(name):
-    """Bodies and geoms have the same names."""
-    return name in ("box", "support") or name.startswith("stored_")
-
-
-def _named(pairs):
-    """Words for what the arm would touch."""
-    things = {"world": "desk", "bin": "bin 6", "bin7": "bin 7", "bin8": "bin 8"}
-    things |= {"box": "box", "support": "lower box"}
-    for _, other in sorted(pairs):
-        thing = things.get(other, "box" if other.startswith("stored") else "arm")
-        return f"Touches the {thing}"
-    return ""
 
 
 class Handler(BaseHTTPRequestHandler):

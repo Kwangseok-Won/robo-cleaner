@@ -147,6 +147,27 @@ def test_anything_but_five_numbers_never_reaches_the_arm(steady, broken):
     np.testing.assert_allclose(sent, plan, atol=1e-12)
 
 
+def test_a_correction_gets_a_copy_of_the_plan(steady):
+    """Whatever it does to that, the plan is sent, and the jaws stay as planned."""
+    drive_stage = sys.modules["pick_poc"].drive_stage
+    model, data = scene()
+    plain = scene()[1]
+
+    def spoil(command, speed, acceleration):
+        for values in (command, speed, acceleration):
+            values[:] = 0
+        return np.zeros(5)
+
+    ways = zip(
+        drive_stage(model, plain, 0.4, READY, 4),
+        drive_stage(model, data, 0.4, READY, 4, correct=spoil),
+        strict=True,
+    )
+    for _ in ways:
+        np.testing.assert_array_equal(data.ctrl, plain.ctrl)
+    assert data.ctrl[5] == READY[5] != 0
+
+
 def test_a_correction_that_comes_too_late_is_not_sent(steady):
     """The watch looks before every step, but this one takes longer than it allows."""
     drive_stage, guards = (sys.modules[name] for name in ("pick_poc", "bin_guard"))

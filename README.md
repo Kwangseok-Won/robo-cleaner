@@ -88,7 +88,7 @@ flowchart LR
     subgraph logs["logs/"]
         states["run_200.csv<br/>단계마다 시작한 시각"]
         events["events.jsonl<br/>무엇을 보고 무엇을 했나"]
-        verdicts["results.csv<br/>에피소드마다 한 줄"]
+        verdicts["results.csv<br/>판정한 에피소드마다 한 줄"]
     end
     subgraph runs["results/runs/"]
         photos["사진<br/>집기 전과 놓은 뒤"]
@@ -103,7 +103,7 @@ flowchart LR
 | --- | --- | --- |
 | `logs/run_200.csv` | 단계마다 시작한 시각. 이름의 숫자는 시드입니다 | 시드가 같으면 새 결과로 바뀜 |
 | `logs/events.jsonl` | 한 줄에 사건 하나. 사진에서 찾은 자리, 고른 수납장, 단계의 시작, 멈춘 까닭 | 뒤에 이어 적음 |
-| `logs/results.csv` | 한 줄에 에피소드 하나. 판정기가 정한 결과와 까닭 | 뒤에 이어 적음 |
+| `logs/results.csv` | 판정한 에피소드마다 한 줄. 판정기가 정한 결과와 까닭. 집기 전에 멈추면 없습니다 | 뒤에 이어 적음 |
 | `results/runs/<episode_id>/` | `top.png`(집기 전), `settled.png`(놓은 뒤), `summary.json`(화면에 나온 한 줄), `run_200.csv`(단계의 사본), `episode.json`(시각과 사진 목록) | 폴더가 새로 생김 |
 | `results/runs/latest.json` | 마지막으로 끝난 에피소드의 `episode.json` | 새 결과로 바뀜 |
 | `MUJOCO_LOG.TXT` | MuJoCo가 낸 경고. 지금은 위의 `WARNING` 한 줄뿐이라 보지 않아도 됩니다 | 뒤에 이어 적음 |

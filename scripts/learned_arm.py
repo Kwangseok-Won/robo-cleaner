@@ -237,7 +237,6 @@ class LearnedArm:
             self.way, self.back = [], False
         answer = None if inputs is None else self.net(inputs)
         extra = self.correction.turn(answer)[0]
-        # A copy, because drive_stage() adds the correction to this very array.
         self.way.append((command[ARM].copy(), self.correction.offset[0]))
         return base + extra
 
@@ -261,10 +260,14 @@ def settings(below):
     return json.dumps({table: pick.CONFIG[table] for table in tables})
 
 
-def read(path):
-    """The network in a file, if it was learned with the settings that count now."""
+def read(path, below):
+    """The network in a file, if it was learned on this controller and with the settings
+    that count now. Both networks have the same size, so nothing else would tell."""
     with np.load(path, allow_pickle=False) as stored:
-        for table, then in json.loads(str(stored["settings"])).items():
+        learned = json.loads(str(stored["settings"]))
+        if learned.keys() != json.loads(settings(below)).keys():
+            raise ValueError(f"{path.name} was not learned on {below}")
+        for table, then in learned.items():
             now = pick.CONFIG[table]
             names = [k for k in {**then, **now} if then.get(k) != now.get(k)]
             if names:
@@ -282,7 +285,7 @@ def options(parts=()):
     below = parts[0] if parts else BELOW[0]
     if len(parts) > 1 or below not in BELOW:
         raise ValueError(f"The learned arm stands on one of: {', '.join(BELOW)}")
-    net = read(WEIGHTS / f"{below}.npz")
+    net = read(WEIGHTS / f"{below}.npz", below)
     if below == "released":
         return {"steer": LearnedArm(None, net)}
     rival = steady_arm.options()

@@ -159,6 +159,8 @@ def test_it_tells_how_soon_after_the_push_an_episode_was_lost(tool, tmp_path):
         for seed in range(500, 504)
     ]
     assert len(set(moments)) == 4 and all(2.5 < at < 7.0 for at in moments)
+    # The push begins with the step next to that moment, and episodes end after a step
+    moments = [round(round(at / 0.005) * 0.005, 9) for at in moments]
     ends = [moments[0] + 0.03, moments[1] + 0.19, moments[2] + 0.21, moments[3] - 0.01]
     change(
         tmp_path / "steady/push.csv",
@@ -193,6 +195,23 @@ def test_it_tells_how_soon_after_the_push_an_episode_was_lost(tool, tmp_path):
             lambda rows: [row | {"error": "zero 0.5"} for row in rows],
         )
     assert tool.Study(figure).after_push("push", "steady") == []
+
+
+@pytest.mark.parametrize(
+    ("drawn", "end", "after"),
+    [(3.999, "4.2", 0.2), (4.0024, "4.2", 0.2), (4.0026, "4.21", 0.205)],
+)
+def test_a_push_begins_with_a_step(tool, tmp_path, monkeypatch, drawn, end, after):
+    """Not at the moment that was drawn. That lies up to half a step beside it."""
+    figure = small(tmp_path, ["1111", "1111", "0111", "1111"])
+    change(
+        tmp_path / "steady/push.csv",
+        lambda rows: [rows[0] | {"elapsed_s": end}, *rows[1:]],
+    )
+    push = tool.bin_errors.Push(None, drawn)
+    faults = tool.bin_errors.prepare(500)._replace(push=lambda moves: push)
+    monkeypatch.setattr(tool.bin_errors, "prepare", lambda seed, *error: faults)
+    assert tool.Study(figure).after_push("push", "steady") == [after]
 
 
 def test_a_robot_that_moves_without_an_empty_bin_is_not_forgotten(tool, tmp_path):

@@ -4,6 +4,7 @@ import { createReadStream, fstatSync, openSync, readdirSync, readFileSync, realp
 import { request as ask } from "node:http";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream";
+import { json } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
@@ -153,7 +154,7 @@ const OURS = /^(?:(?:https?|ssh|git):\/\/(?:[^/@]*@)?(?:www\.|ssh\.)?github\.com
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";
 const WRITERS = {
-  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc"].map((name) => [`scripts/${name}.py`, ""])),
+  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc", "web_control"].map((name) => [`scripts/${name}.py`, ""])),
   "scripts/stack_boxes.py": "check_rest", // the only function that they take from it
   "docker/judge_episode.py": "",
 };
@@ -341,21 +342,53 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL
 
 // While developing, the control page asks scripts/web_control.py through this server. Nothing is decided here: that
 // program looks at the page from which every command comes, and at what it asks for.
+// A browser opens six connections to a server at most, and the news of the robot would keep one for every page. So a
+// stop could wait for ever. All that a page says and hears goes through the socket that Vite keeps open to it anyway,
+// which does not count. Only the scenes come as files.
+const PATIENCE = 5000; // ms. The page has given up by then, see ANSWER in robot.js
 export const robot = (port = 8768) => ({
   name: "robot",
-  configureServer({ middlewares }) {
-    middlewares.use("/robot", (request, response) => {
-      const { url: path, method, headers } = request;
-      const asked = ask({ host: "127.0.0.1", port, path, method, headers }, (answer) => {
+  configureServer({ middlewares, ws }) {
+    const program = { host: "127.0.0.1", port };
+    middlewares.use("/robot/model", ({ url, headers }, response) => {
+      const asked = ask({ ...program, path: `/model${url}`, headers }, (answer) => {
         response.writeHead(answer.statusCode, answer.headers);
         pipeline(answer, response, () => {}); // a program that breaks off ends the answer for the page as well
       });
-      asked.on("error", () => { // it does not run, or it has just ended
-        if (response.headersSent) response.destroy();
-        else response.writeHead(502, { "content-type": "application/json" }).end("{}");
+      asked.on("error", () => { if (response.headersSent) response.destroy(); else response.writeHead(502).end(); }).end();
+      response.on("close", () => asked.destroy());
+    });
+    // What the browser says of the page that opens a socket. No page can change that.
+    const from = new WeakMap(), news = new WeakMap();
+    ws.on("connection", (socket, { headers }) => {
+      const own = ["host", "origin", "sec-fetch-site"].filter((name) => headers[name]).map((name) => [name, headers[name]]);
+      from.set(socket, Object.fromEntries(own));
+      socket.on("close", () => leave(socket)); // so the program notices at once when a page has gone
+    });
+    const leave = (socket) => { const last = news.get(socket); news.delete(socket); last?.destroy(); };
+    ws.on("robot:leave", (_, { socket }) => leave(socket));
+    ws.on("robot:join", (_, client) => {
+      const { socket } = client;
+      leave(socket);
+      const asked = ask({ ...program, path: "/state", headers: from.get(socket) }, (answer) => {
+        let rest = ""; // an empty line ends every view. A program that breaks off may leave half of one
+        answer.setEncoding("utf8").on("data", (part) => {
+          const all = (rest + part).split("\n\n");
+          rest = all.pop();
+          for (const one of all) client.send("robot:view", one.slice("data: ".length));
+        }).on("error", () => {}).on("close", end);
       });
-      response.on("close", () => asked.destroy()); // so the program notices at once when a page has gone
-      request.pipe(asked);
+      const end = () => { if (news.get(socket) === asked) { news.delete(socket); client.send("robot:gone"); } }; // it does not run, or it has just ended
+      news.set(socket, asked);
+      asked.on("error", end).end();
+    });
+    ws.on("robot:ask", ({ id, command }, client) => {
+      const told = (status, what) => client.send("robot:told", { id, status, what }), text = JSON.stringify(command);
+      const headers = { ...from.get(client.socket), "content-type": "application/json", "content-length": Buffer.byteLength(text) };
+      const asked = ask({ ...program, path: "/command", method: "POST", headers }, (answer) => json(answer).then((what) => told(answer.statusCode, what), () => told()));
+      asked.setTimeout(PATIENCE, () => asked.destroy());
+      asked.on("error", ({ code }) => told(code === "ECONNREFUSED" ? 502 : undefined)); // otherwise nobody knows whether it was heard
+      asked.end(text);
     });
   },
 });
