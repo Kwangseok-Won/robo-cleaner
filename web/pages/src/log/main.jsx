@@ -37,7 +37,7 @@ function useEvents(source) {
       const own = (old) => (old.source === source ? old : {}); // and nothing of the record before
       let stream, first;
       // A browser opens six connections to a server at most. A page that nobody sees keeps none, or a few of them would
-      // leave none to the stop button of control.html.
+      // leave none to the next page that somebody opens.
       const listen = () => {
         stream?.close();
         if (document.hidden) return;
