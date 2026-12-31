@@ -673,6 +673,11 @@ def pending_literal(line, closing=None, *, prose=False, mask=None):
 # Track the source of a backtick separately from the conservative check for
 # edits in ambiguous paragraphs. A title or tag can end before the next span.
 INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
+NON_SPACE = re.compile(rb"\S")
+HTML_TAG_CONTEXT = -1
+REFERENCE_TITLE = -2
+REFERENCE_DESTINATION = -3
+LINK_DESTINATION = -4
 
 
 def mask_inline_literals(line, state, math, definition):
@@ -681,10 +686,16 @@ def mask_inline_literals(line, state, math, definition):
     width, depth, quote = state
     # Positive depth counts link parentheses. Tags and reference definitions
     # end at a different delimiter or on a new line without a title.
-    if depth == -3:
+    if depth == LINK_DESTINATION:
+        depth = 1
+    elif depth == REFERENCE_DESTINATION:
         # A definition may put both destination and title on subsequent lines.
-        depth = -2
-    elif depth == -2 and not quote and not line.lstrip().startswith((b'"', b"'", b"(")):
+        depth = REFERENCE_TITLE
+    elif (
+        depth == REFERENCE_TITLE
+        and not quote
+        and not line.lstrip().startswith((b'"', b"'", b"("))
+    ):
         depth = 0
     for match in INLINE_TOKEN.finditer(line):
         token = match[0]
@@ -698,12 +709,12 @@ def mask_inline_literals(line, state, math, definition):
             break
         # HTML attributes do not use Markdown escapes. In link titles and
         # destinations an escaped parenthesis cannot close the link early.
-        literal = depth != -1 and escaped(line, match.start())
+        literal = depth != HTML_TAG_CONTEXT and escaped(line, match.start())
         if quote:
             if not literal and token == quote:
                 line[start : match.end()] = b" " * (match.end() - start)
                 quote = None
-                if depth == -2:
+                if depth == REFERENCE_TITLE:
                     math = False
         elif depth:
             if literal:
@@ -711,10 +722,10 @@ def mask_inline_literals(line, state, math, definition):
             separated = (
                 not match.start() or line[match.start() - 1 : match.start()].isspace()
             )
-            if token in (b'"', b"'") and (depth == -1 or separated):
+            if token in (b'"', b"'") and (depth == HTML_TAG_CONTEXT or separated):
                 quote = token
                 start = match.start()
-            elif depth == -1:
+            elif depth == HTML_TAG_CONTEXT:
                 if token == b">":
                     depth = 0
                     math = False
@@ -736,11 +747,15 @@ def mask_inline_literals(line, state, math, definition):
             start = match.end() - width
         elif not literal:
             if token == b"](":
-                depth = 1
+                depth = 1 if NON_SPACE.search(line, match.end()) else LINK_DESTINATION
             elif token == b"]:" and match.start() == definition:
-                depth = -2 if line[match.end() :].strip() else -3
+                depth = (
+                    REFERENCE_TITLE
+                    if NON_SPACE.search(line, match.end())
+                    else REFERENCE_DESTINATION
+                )
             elif token.startswith(b"<") and len(token) > 1:
-                depth = -1
+                depth = HTML_TAG_CONTEXT
     return (width, depth, quote), math
 
 
@@ -978,12 +993,18 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                 and (math or not depth)
                 and re.fullmatch(rb" {0,3}\$\$[ \t]*\n?", line)
             ):
-                # A code span, title or quoted attribute may contain a literal
-                # delimiter. Keep protecting the text until its end is known.
-                width, _, quote = span
-                if not width and not quote:
+                # A reference destination ends at the line break. An inline
+                # destination still needs the closing parenthesis, optionally
+                # after a title. Until it closes, protect a possible formula.
+                width, context, quote = span
+                if context == LINK_DESTINATION:
+                    tail = lines[i + 1].lstrip() if i + 1 < len(lines) else b""
+                    if not tail.startswith((b")", b"(", b'"', b"'")):
+                        span = (0, 0, None)
+                elif context != REFERENCE_DESTINATION and not (width or quote):
                     span = (0, 0, None)
-                math = not math
+                if context != REFERENCE_DESTINATION:
+                    math = not math
                 depth = None
             check(not math or i not in edited, "Edit inside a math block.")
         # Indented code cannot interrupt prose. At a block boundary it keeps
@@ -1030,7 +1051,9 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             # A heading cannot start a span or a label in the next paragraph.
             if not (raw_html or heading):
                 # Definitions may be adjacent, but cannot interrupt prose.
-                can_start = i == paragraph or (span[1] == -2 and not span[2])
+                can_start = i == paragraph or (
+                    span[1] == REFERENCE_TITLE and not span[2]
+                )
                 defining, definition = definition_marker(line, defining, can_start)
                 span, math = mask_inline_literals(text, span, math, definition)
                 # A tick in a closed title may leave an odd raw tick count.
