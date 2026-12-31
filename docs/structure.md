@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.43 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.44 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -70,7 +70,8 @@
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | [7일 운영과 고장 찾기](ops_report.md) | [watch_pictures.py](../scripts/watch_pictures.py), [draw_ops.py](../scripts/draw_ops.py), [16일차 결과](demo/day16/) | 있음. 에피소드마다 남은 사진에서 흐려진 칸을 찾고, 결과와 함께 그림으로 그림. 제어와 판정에는 쓰지 않음 |
 | 파일 검사 | [검사 설정](../.pre-commit-config.yaml), [check_files.py](../scripts/check_files.py), [테스트](../tests/test_check_files.py) | 있음. 모든 PR에서 파일의 이름, JSON, 충돌 표시, 줄 끝의 공백과 개인 키를 봄. `logs/`와 `results/`의 파일을 올리면 막음 |
-| 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/README.md`](README.md), [`docs/runbook.md`](runbook.md), [테스트](../tests/test_readme.py) | 있음. 실행하면 어디에 무엇이 남는지와, 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
+| 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/runbook.md`](runbook.md), [테스트](../tests/test_readme.py) | 있음. 실행하면 어디에 무엇이 남는지와, 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
+| 문서마다의 설명 | [`docs/README.md`](README.md), [테스트](../tests/test_readme.py) | 있음. 문서를 더하거나 지우면 이 표도 고쳐야 테스트가 통과함 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | 폴더까지 Git에서 제외(교안 8쪽). 없으면 실행할 때 생기고, 근거로 남길 것만 `docs/demo/`에 복사함. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
 
@@ -105,7 +106,7 @@
 
 코드부터 읽지 않고 바깥에서 안으로 들어갑니다(10일차 교안 29쪽). 목표가 어떻게 바뀌어 왔는지는 [개발 이력](history.md)에 있습니다.
 
-1. [README](../README.md)에서 [수납장에 넣기](pick_place.md), [빈 수납장 선택](multi_bin.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md), [맨 위 상자만 옮기기](top_box.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
+1. [문서 안내](README.md#동작-실험)에 있는 순서대로 [수납장에 넣기](pick_place.md), [빈 수납장 선택](multi_bin.md), [손목 회전](wrist_place.md), [상자 두 개 쌓기](stack_boxes.md), [굴려 쌓기](roll_stack.md), [맨 위 상자만 옮기기](top_box.md)를 차례로 봅니다. 아래는 기존 모듈 설계를 읽는 순서입니다.
 2. 이 문서에서 인식, 이동, 판정 같은 모듈이 어느 층과 폴더에 있는지 봅니다.
 3. [`pyproject.toml`](../pyproject.toml)과 [`config/`](../config/robo_cleaner.toml)에서 의존성, 실행 명령의 이름, 바꿀 수 있는 숫자를 봅니다.
 4. [실행기](../src/robo_cleaner/run.py)가 [수납장 실험](../scripts/multi_bin.py)의 `run`을 부릅니다. [촬영](../scripts/bin_capture.py), [계획·이동](../scripts/bin_motion.py), [정지 감시](../scripts/bin_guard.py), [판정·기록](../scripts/bin_record.py) 순으로 읽습니다.
@@ -137,6 +138,27 @@
 - 숫자나 함수가 어디서 쓰이는지는 저장소 전체에서 찾습니다. 예를 들어 `git grep -n confidence_min`을 실행하거나 VS Code에서 `Ctrl+Shift+F`를 누릅니다.
 - 함수가 만들어진 곳은 VS Code에서 `F12`로, 누가 언제 왜 바꿨는지는 `git log --follow -p <파일>`과 `git blame <파일>`로 봅니다.
 - 에이전트에게 물은 답은 검색으로 확인합니다.
+
+## 저장소의 폴더
+
+1일차 교안 15쪽의 폴더에서 시작해 10일차 교안 8쪽의 표준 구조로 넓혔습니다.
+
+![1일차 교안 15쪽](../static/day1-page15.png)
+
+| 폴더 | 내용 |
+| --- | --- |
+| [src/robo_cleaner/](../src/robo_cleaner/) | 감지·판단·행동·안전·기록·연결 여섯 층 |
+| [config/](../config/) · [models/](../models/) · [scenes/](../scenes/) | 설정 숫자, 로봇 모델, 로봇이 없는 Scene XML |
+| [scripts/](../scripts/) | 실험, 평가와 동기화 도구 |
+| [tests/](../tests/) | 단위·전이·통합·시스템 테스트와 문서를 대조하는 테스트 |
+| [web/](../web/) | 브라우저 화면과 그 테스트 |
+| [docker/](../docker/) · [ros2/](../ros2/) | ROS 2가 든 이미지와 메시지 정의 |
+| [docs/](README.md) | 설계 문서, 명세, 그림과 실행 기록. 문서마다의 설명은 [문서 안내](README.md)에 있습니다 |
+| [static/](../static/) | 교안에서 참고한 그림과 인쇄할 PDF |
+| [tools/](../tools/) | 커밋 메시지와 PR 대화를 확인하는 도구 |
+| `logs/` · `results/` | 실행할 때 생기는 기록. git에는 올리지 않으므로 [처음 실행한 뒤](../README.md#기록은-어디에-남나)에 보입니다 |
+
+4일차부터 내려받아 쓰던 로봇 모델은 10일차 교안 10쪽에 따라 [`models/`](../models/README.md)에 뒀습니다. [로드맵](roadmap.md)은 교안이 요구하지 않는 문서입니다. 단계 번호는 [팀 차터](charter.md#범위)의 묶음 번호와 같습니다.
 
 ## 교안과 다르게 둔 것
 

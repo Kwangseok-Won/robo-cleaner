@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-16일차 · 상태 작성 · v0.87
+16일차 · 상태 작성 · v0.88
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -18,10 +18,10 @@
 | D02 | 팀 차터 | Project Charter | 01 | PM | 개인 | 작성 | v0.14 | [charter.md](charter.md) | 없음 |
 | D03 | 요구사항 명세 | Requirements Specification | 02 | PM | QA | 작성 | v0.28 | [requirements.md](requirements.md) | R-02–R-06 |
 | D04 | 테스트 목록과 요구사항 추적표 | Test Plan and Traceability Matrix | 03 | QA·운영 | 개인 | 작성 | v0.56 | [tests.md](tests.md) | R-02–R-06 |
-| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.76 | [wbs.md](wbs.md) | R-02–R-06 |
+| D05 | 개발 계획과 완료 기준 | Work Breakdown Structure | 03 | PM | 개인 | 작성 | v0.77 | [wbs.md](wbs.md) | R-02–R-06 |
 | D05 | 프로젝트 위험 목록 | Risk Register | 03 | PM | 개인 | 작성 | v0.13 | [plan.md](plan.md) | R-02–R-06 |
 | D06 | 시스템 구조 | System Architecture | 03 | 시뮬레이션 | 개발·QA | 작성 | v1.9 | [architecture.md](architecture.md),<br />[아키텍처 다이어그램](img/architecture.svg) | R-02–R-06 |
-| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.27 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
+| D07 | Scene 구성표 | Scene Specification | 03 | 시뮬레이션 | 개인 | 작성 | v0.28 | [scene.md](scene.md), [table.xml](../scenes/table.xml),<br />[top_box.xml](../scenes/top_box.xml), [roll_stack.xml](../scenes/roll_stack.xml), [stack_boxes.xml](../scenes/stack_boxes.xml), [pick_place.xml](../scenes/pick_place.xml), [desk_v0.xml](../scenes/desk_v0.xml) | R-02, R-05 |
 | D08 | 안전 개념 | Safety Concept | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.15 | [risk.md](risk.md) | R-02, R-03, R-05 |
 | 설계 ① | 기능 분해서 | Functional Decomposition | 03 | PM | QA | 작성 | v0.14 | [functions.md](functions.md),<br />[function_blocks.svg](img/function_blocks.svg) | R-02–R-06 |
 | 설계 ② | 개념 설계서 | Concept Design | 03 | PM | 팀 전원 | 작성 | v0.13 | [concept.md](concept.md) | R-03, R-05 |
@@ -34,7 +34,7 @@
 | 설계 ⑦⑨ | D06 소프트웨어 구조 | Software Architecture | 03 | 개발 | 팀 전원 | 작성 | v1.6 | [software.md](software.md),<br />[데이터 흐름 SVG](img/software_flow.svg) | R-02–R-06 |
 | 설계 ⑧ | 동작 설계 | Motion Design | 03 | 시뮬레이션 | 개발·QA | 작성 | v0.18 | [behavior.md](behavior.md),<br />[정상 동작과 재시도](img/behavior_flow.svg),<br />[정지와 판정](img/behavior_stop.svg) | R-02–R-06 |
 | 없음 | 제어 방식 | Control Approach | 04 | 개발·시뮬레이션 | QA | 작성 | v0.4 | [control.md](control.md), [재는 코드](../scripts/check_control.py), [테스트](../tests/integration/test_control.py) | R-02–R-05 |
-| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.43 | [structure.md](structure.md) | R-02–R-06 |
+| 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.44 | [structure.md](structure.md) | R-02–R-06 |
 | 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.16 | [모듈을 만드는 순서](spec/README.md),<br />[명세 양식](spec/_template.md), [점검표 양식](spec/_check_template.md),<br />[config.md](spec/config.md), [이전 판정 함수 철회](spec/judge.md), [sim.md](spec/sim.md), [로거 명세](spec/logger.md), [구현](../src/robo_cleaner/logging/logger.py), [U-09](../tests/unit/test_logger.py), [실행기 명세](spec/run.md), [실행기](../src/robo_cleaner/run.py), [인수 검사](../tests/integration/qa_run.py) | R-02–R-06 |
 | 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.8 | [vision.md](vision.md),<br />[보정과 결과 그림](img/camera_only.png) | 없음 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.8 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | 없음 |
@@ -42,10 +42,11 @@
 | 없음 | 30회 평가 | Evaluation Report | 05 | QA·운영 | PM | 작성 | v0.5 | [eval.md](eval.md), [평가 도구](../scripts/eval30.py), [배치](../scripts/bin_layout.py), [그림](img/eval_day12.svg),<br />[배치만 바꾼 30회](demo/day12/layout.csv), [카메라](demo/day12/camera.csv), [따뜻한 빛](demo/day12/warm.csv), [차가운 빛](demo/day12/cold.csv), [빛 25%](demo/day12/dim.csv), [사건 기록](demo/day12/events.jsonl) | R-02–R-06 |
 | 없음 | 결함 기록 | Defect Log | 05 | QA·운영 | 개발 | 작성 | v0.2 | [defects.md](defects.md) | R-02–R-06 |
 | 없음 | 결함 수정 기록 | Defect Fix Record | 05 | 개발 | QA | 작성 | v0.2 | [fixes.md](fixes.md), [그림](img/eval_day13.svg), [에피소드별 결과](demo/day13/), [결함 테스트](../tests/integration/test_defects.py) | R-02–R-06 |
-| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.6 | [release.md](release.md) | R-02–R-06 |
+| 없음 | v1.0 릴리스 노트 | Release Notes | 05 | QA | PM | 작성 | v0.7 | [release.md](release.md) | R-02–R-06 |
 | 없음 | 인수 테스트 | User Acceptance Test | 06 | PM | 사용자 역할 미정 | 작성 | v0.1 | [uat.md](uat.md), [테스트](../tests/integration/test_acceptance.py) | R-02–R-06 |
 | 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.3 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
-| 없음 | README | README | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.1 | [README.md](README.md), [테스트](../tests/test_readme.py) | R-06 |
+| 없음 | README | README | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.2 | [README.md](../README.md), [테스트](../tests/test_readme.py) | R-06 |
+| 없음 | 문서 안내 | Documentation Guide | 미정 | 개발 | QA | 작성 | v0.1 | [docs/README.md](README.md), [테스트](../tests/test_readme.py) | 없음 |
 | 없음 | 외란에 강한 제어 | Robust Control Study | 06 | 개발·시뮬레이션 | QA | 작성 | v0.1 | [robust_control.md](robust_control.md), [그림](img/robust_control.svg), [에피소드별 결과](demo/robust/), [고전 보정](../scripts/steady_arm.py), [견주는 코드](../scripts/compare_controls.py), [테스트](../tests/integration/test_compare_controls.py) | R-02–R-06 |
 | 없음 | 학습한 보정 | Learned Correction | 06 | 개발 | QA | 작성 | v0.1 | [설명과 가중치](../models/correction/README.md), [배우는 코드](../scripts/learn_correction.py), [여러 에피소드를 한꺼번에 실행하는 코드](../scripts/pick_batch.py), [팔에서 쓰는 코드](../scripts/learned_arm.py), [학습 곡선](img/learning.svg) | R-02–R-06 |
 | 없음 | 운영 절차 | Runbook | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.10 | [runbook.md](runbook.md) | R-02–R-06 |
@@ -65,8 +66,8 @@
 | 없음 | 탑의 높이 | Tower Height | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [tower_height.md](tower_height.md), [실험](../scripts/tower_height.py) | R-02, R-03, R-05 |
 | 없음 | 두 탑에 다리 놓기 | Tower Bridge | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [tower_bridge.md](tower_bridge.md), [실험](../scripts/tower_bridge.py) | R-02, R-03, R-05 |
 | 없음 | 맨 위 상자만 옮기기 | Top Box Transfer | 04 | 시뮬레이션·개발 | QA | 작성 | v0.1 | [top_box.md](top_box.md), [실험](../scripts/top_box.py), [영상](img/top_box.mp4) | R-02, R-03, R-05 |
-| 없음 | 손목 회전 | Wrist Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [wrist_place.md](wrist_place.md), [실험](../scripts/wrist_place.py), [영상](img/wrist.mp4) | R-02, R-03, R-05 |
-| 없음 | 굴리기와 복원 | Roll and Stack or Return | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [roll_stack.md](roll_stack.md), [실험](../scripts/roll_stack.py), [90° 영상](img/tilt_90.mp4), [180° 영상](img/tilt_180.mp4), [왕복 영상](img/return.mp4) | R-02, R-03, R-05 |
+| 없음 | 손목 회전 | Wrist Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [wrist_place.md](wrist_place.md), [실험](../scripts/wrist_place.py), [영상](img/wrist.mp4) | R-02, R-03, R-05 |
+| 없음 | 굴리기와 복원 | Roll and Stack or Return | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [roll_stack.md](roll_stack.md), [실험](../scripts/roll_stack.py), [90° 영상](img/tilt_90.mp4), [180° 영상](img/tilt_180.mp4), [왕복 영상](img/return.mp4) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 두 개 쌓기 | Box Stacking | 04 | 시뮬레이션·개발 | QA | 작성 | v0.2 | [stack_boxes.md](stack_boxes.md), [실험](../scripts/stack_boxes.py), [영상](img/stack_boxes.mp4), [마커](../static/stack_markers.pdf) | R-02, R-03, R-05 |
 | 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [sensor_installation.md](sensor_installation.md), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
 | 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.14 | [setup.md](setup.md), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg), [수납장용 인쇄본](../static/bin_markers.pdf) | R-05 |
@@ -91,7 +92,7 @@
 | 코드 | [이 저장소](https://github.com/Kwangseok-Won/robo-cleaner). [릴리스 노트](release.md#이번-버전)에 적힌 태그를 받습니다. 태그를 붙이기 전에는 이 버전의 마지막 커밋이고, 지금은 `main`입니다. 운영 절차에는 15일차 이후의 커밋이 필요합니다 |
 | 라이선스 | [AGPL-3.0-or-later](../LICENSE)와 [함께 쓸 수 있는 것](licenses.md) |
 | 환경 | [패키지 버전](../pyproject.toml)과 [잠근 목록](../uv.lock), [개발 환경 명세](env.md) |
-| 설치 안내 | [설치부터 기록 찾기까지](README.md), [저장소 첫 화면의 "처음 한 번"](../README.md#처음-한-번) |
+| 설치 안내 | [설치부터 기록 찾기까지](../README.md#처음-한-번) |
 | 운영 절차 | [매일 돌리는 순서와 증상별 대응](runbook.md) |
 | 알려진 문제 | [릴리스 노트](release.md#알려진-문제), [결함 기록](defects.md) |
 | 설계 근거 | [개발 기준](wbs.md#개발-기준)에 적은 문서와 버전 |

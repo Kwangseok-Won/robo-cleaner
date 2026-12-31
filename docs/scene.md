@@ -1,6 +1,6 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.27
+D07 · Scene 구성표 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.28
 
 ## 공통 [탁자](https://goods.g2b.go.kr:8053/search/productSearchView.do?goodsClsfcNo=5610170601&goodsIdntfcNo=24850531)
 
@@ -157,9 +157,12 @@ print(len(blocks), round(sum(m.body(n).mass[0] for n in blocks), 3))
 
 ![Eye-to-hand (Third-person) 카메라가 본 Scene v0. 팔을 받침 위로 접은 대기 자세라서 블록 다섯 개와 수납장 두 개가 가려지지 않습니다.](img/scene_v0_top.png)
 
-두 그림은 [scripts/render_scene.py](../scripts/render_scene.py) 로 그렸습니다.
+두 그림은 [scripts/render_scene.py](../scripts/render_scene.py) 로 그렸습니다. 첫째는 준비 자세(`ready`)이고 둘째는 대기 자세(`standby`)입니다.
 
-첫째는 준비 자세(`ready`)이고 둘째는 대기 자세(`standby`)입니다.
+```bash
+uv run --locked python scripts/render_scene.py --out overview.png
+uv run --locked python scripts/render_scene.py --key standby --camera top --width 640 --height 480 --out top.png
+```
 
 로봇이 있는 Scene을 뷰어로 열 때는 아래 명령을 실행합니다.
 
