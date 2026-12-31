@@ -198,3 +198,10 @@ test("a phone 390 pixels wide shows everything without sideways scrolling", asyn
   expect(wide).toEqual([]);
   for (const summary of await summaries.all()) await summary.click();
 });
+
+test("the page leads to its source and to the licence", async ({ viewer }) => {
+  const source = "https://github.com/Kwangseok-Won/robo-cleaner";
+  const links = viewer.getByRole("contentinfo").getByRole("link");
+  expect(await links.evaluateAll((all) => all.map((one) => [one.textContent, one.href])))
+    .toEqual([["소스 코드", source], ["AGPL-3.0-or-later", `${source}/blob/main/LICENSE`]]);
+});

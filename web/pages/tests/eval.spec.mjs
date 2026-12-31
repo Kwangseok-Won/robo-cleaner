@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { devices, expect, test as base } from "@playwright/test";
 import { csvParse } from "d3";
+import { PAGES } from "../plugins.js";
 import { contrast } from "./contrast.mjs";
 import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
@@ -415,6 +416,17 @@ test("nothing is wider than the screen", async ({ evaluation }) => {
       return [svg.querySelectorAll(".name").length, cut, covered];
     })).toEqual([7, [], []]);
     await runs(evaluation).selectOption("day12/layout");
+  }
+});
+
+test("every page leads to its source and to the licence", async ({ page }) => {
+  const source = "https://github.com/Kwangseok-Won/robo-cleaner";
+  for (const name of Object.keys(PAGES)) {
+    await page.goto(`/${name}`);
+    const links = page.getByRole("contentinfo").getByRole("link");
+    expect(await links.evaluateAll((all) => all.map((one) => [one.textContent, one.href])), name)
+      .toEqual([["소스 코드", source], ["AGPL-3.0-or-later", `${source}/blob/main/LICENSE`]]);
+    await expect(links.first()).toBeVisible();
   }
 });
 
