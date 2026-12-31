@@ -5,8 +5,8 @@ import {
   BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Float32BufferAttribute, MathUtils,
   Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3,
 } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { orbit } from "../orbit.js";
 import { anglesAt, buildArm, lastSecond, stageAt } from "./arm.js";
 import scene from "./scene.json";
 import { BINS } from "./state.js";
@@ -310,7 +310,7 @@ function Phone({ on }) {
 // The first view. A new scene comes back to it.
 function View({ round, dragged }) {
   const { camera, gl, invalidate, size: { width, height } } = useThree();
-  const orbit = useRef(null);
+  const turn = useRef(null);
   // A tall scene shows as much from side to side as one of 4:5, or marks at the sides are outside.
   useLayoutEffect(() => {
     camera.zoom = Math.min(1, width / height / 0.8);
@@ -318,44 +318,17 @@ function View({ round, dragged }) {
     invalidate();
   }, [camera, width, height]);
   useEffect(() => {
-    const controls = (orbit.current = new OrbitControls(camera, gl.domElement));
-    controls.enablePan = false;
-    controls.maxPolarAngle = 1.5; // never from below the desk
+    const { controls, end } = orbit(camera, gl.domElement, dragged);
+    turn.current = controls;
     controls.minDistance = 0.5;
     controls.maxDistance = 4;
     controls.addEventListener("change", () => invalidate());
-    // A finger that goes up or down scrolls the page, and one that goes sideways turns the view.
-    // The browser needs about 15 pixels to tell, so nothing turns before that.
-    const canvas = gl.domElement;
-    canvas.style.touchAction = "pan-y";
-    let from = null, undecided = false;
-    const down = ({ isPrimary, pointerType, clientX, clientY }) => {
-      if (!isPrimary) return;
-      from = [clientX, clientY];
-      dragged.current = false;
-      undecided = pointerType === "touch";
-      controls.rotateSpeed = undecided ? 0 : 1;
-    };
-    const move = ({ isPrimary, clientX, clientY }) => {
-      if (!isPrimary || !from) return;
-      const [right, below] = [Math.abs(clientX - from[0]), Math.abs(clientY - from[1])];
-      if (Math.max(right, below) > 5) dragged.current = true;
-      if (!undecided || Math.max(right, below) < 16) return;
-      undecided = false;
-      if (right > below) controls.rotateSpeed = 1;
-    };
-    canvas.addEventListener("pointerdown", down);
-    canvas.addEventListener("pointermove", move, true);
-    return () => {
-      canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("pointermove", move, true);
-      controls.dispose();
-    };
+    return end;
   }, [camera, gl]);
   useEffect(() => {
-    orbit.current.target.set(0.12, 0.05, 0.67);
+    turn.current.target.set(0.12, 0.05, 0.67);
     camera.position.set(1.14, -0.19, 1.37);
-    orbit.current.update();
+    turn.current.update();
     invalidate();
   }, [round]);
   return null;

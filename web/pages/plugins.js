@@ -1,7 +1,8 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { createReadStream, fstatSync, openSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { csvParse } from "d3";
 import { groupsOf } from "./src/eval/tables.js";
@@ -174,49 +175,142 @@ export const reasons = {
   },
 };
 
-// What came to a file since the last call: its new lines, and whether it is another log than before.
+// What came to a file since the last call: its new lines, whether it is another log than before, and whether that is all.
 // All that it has read stays here, because another log may begin or end with the same words.
+const markOf = ({ ino, size, mtimeMs, ctimeMs } = {}) => [ino, size, mtimeMs, ctimeMs].join(); // another one when a file has changed
 const PART = 2 ** 22; // bytes. A long log goes to the page in parts, because no text can be longer than half a gigabyte
 const LATER = 2000; // ms. Some file systems tell the time in steps of two seconds, so a later change may have the same
 function tail(address) {
   const file = fileURLToPath(address);
   let key, old = Buffer.alloc(0), told = 0, another = true;
   return () => {
-    const what = statSync(file, { throwIfNoEntry: false }), { ino, size, mtimeMs, ctimeMs } = what ?? {};
-    if (what && !what.isFile()) throw new Error("파일이 아님"); // to read a pipe could stop the server
+    const what = statSync(file, { throwIfNoEntry: false }), now = markOf(what);
+    if (what && !what.isFile()) throw new Error("Not a file"); // to read a pipe could stop the server
     // A link could lead to any file of this computer.
-    if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("다른 폴더의 파일로 가는 링크");
-    const now = [ino, size, mtimeMs, ctimeMs].join();
+    if (what && dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error("A link to another folder");
     if (now !== key) {
       const bytes = what ? readFileSync(file) : Buffer.alloc(0), half = told > 0 && old[told - 1] !== 10; // it was told without its end
       if (half || !bytes.subarray(0, old.length).equals(old)) [another, told] = [true, 0];
-      [key, old] = [Date.now() - Math.max(mtimeMs, ctimeMs) > LATER ? now : undefined, bytes]; // not before it could be read
+      [key, old] = [Date.now() - Math.max(what?.mtimeMs, what?.ctimeMs) > LATER ? now : undefined, bytes]; // not before it could be read
     }
     // A line that is still being written waits for its end. When nobody has written for a while, it has none.
     const end = old.lastIndexOf("\n", told + PART) + 1, next = (end > told ? end : old.indexOf("\n", told + PART) + 1) || (now === key ? old.length : told);
     const news = { start: another, lines: next > told ? old.toString("utf8", told, next).replace(/\n$/, "").split("\n") : [] };
     [told, another] = [next, false];
-    return news;
+    return { ...news, whole: told === old.length };
   };
 }
 
-// While developing, the log page follows the log of a run. It goes one way: nothing that a page sends
-// is read. The built pages have no such address, so a log never leaves this computer.
-const TRIES = 5; // another program may hold the file for a moment, but not for a second
-export const follow = (file = new URL("logs/events.jsonl", ROOT)) => ({
+// Every run has a folder of its own, with this name.
+const ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", RUN = RegExp(`^${ID}$`);
+// What it leaves there for a page: its photographs, and the parts of a recording when it made one.
+const RECORDING = ["frames.jsonl", "model.mjb", "summary.json", "recording.json"];
+const LEFT = RegExp(`^/(${ID})(?:/(${RECORDING.join("|").replaceAll(".", "\\.")}|(?:top|settled|rescan_\\d)\\.png))?$`);
+const TYPES = { __proto__: null, json: "application/json", jsonl: "text/plain; charset=utf-8", mjb: "application/octet-stream", png: "image/png" };
+// The path of a run, or of a file that it left in its folder. A link could lead to any file of this computer.
+function leftBy(folder, id, name = "") {
+  const path = join(folder, id, name);
+  try { return statSync(path).isFile() === Boolean(name) && realpathSync(path) === join(realpathSync(folder), id, name) ? path : undefined; } catch { /* it is not there */ }
+}
+
+const TRIES = 5; // another program may hold a file for a moment, but not for a second
+const stampOf = (path) => { try { return markOf(statSync(path)); } catch { return ""; } };
+const timeOf = (path) => { try { return statSync(path).mtimeMs; } catch { /* it is not there, or nobody may ask */ } };
+// What has changed among the runs since the last call, by their names: how a run ended as its record says, that there
+// is no record or none that anybody can read, or null when its folder is gone. A run without a record may still go
+// on. That follows from the log, and the page knows the log. See episodesOf() in events.js.
+const NONE = "No episode.json";
+const STATUS = ["PASS", "STOP", "ERROR"]; // as run() in scripts/multi_bin.py writes it
+function endings(folder) {
+  // What the page knows, and how often a record could not be read, by its stamp. A record that somebody changes has
+  // another one.
+  const told = new Map(), failed = new Map();
+  return () => {
+    const ended = {};
+    let names = [];
+    try { names = readdirSync(folder).filter((name) => RUN.test(name)); } catch ({ code }) { if (code !== "ENOENT") return ended; } // there was no run yet
+    const there = new Set(names);
+    for (const name of told.keys()) {
+      if (there.has(name)) continue;
+      told.delete(name);
+      ended[name] = null;
+    }
+    for (const name of names) {
+      const stamp = stampOf(join(folder, name, "episode.json")), known = told.get(name);
+      if ((known?.stamp === stamp && known.status !== "BROKEN") || !leftBy(folder, name)) continue;
+      let what = { status: "NONE", reason: NONE, stamp: "" };
+      try {
+        const path = leftBy(folder, name, "episode.json");
+        if (path) {
+          const { episode_id, status, stop_reason } = JSON.parse(readFileSync(path, "utf8")) ?? {}, reason = stop_reason ?? "";
+          if (episode_id !== name) throw new Error("Record of another episode");
+          if (!STATUS.includes(status)) throw new Error("Record without a result");
+          if (typeof reason !== "string") throw new Error("Record with a reason that is no text");
+          what = { status, reason, stamp };
+        }
+      } catch ({ code, message }) {
+        failed.set(stamp, (failed.get(stamp) ?? 0) + 1);
+        if (failed.get(stamp) < TRIES) continue;
+        what = { status: "BROKEN", reason: code ?? message, stamp };
+      }
+      if (JSON.stringify(what) === JSON.stringify(known)) continue; // it is a link, or still broken
+      told.set(name, what);
+      ended[name] = what;
+    }
+    return ended;
+  };
+}
+
+const WHILE = 10_000; // ms. A run stores its record a second or two behind the end of its log
+// While developing, the log page follows the log of a run and shows what the run left behind. It goes one way:
+// nothing that a page sends is read, except the name of a file. The built pages have no such address, so a run
+// never leaves this computer.
+export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL("results/runs/", ROOT)) => ({
   name: "follow",
+  // For the 3D view of a run. shapes.js lies beside another page, and MuJoCo has a file of its own beside its script.
+  config: () => ({ resolve: { dedupe: ["three"] }, optimizeDeps: { exclude: ["@mujoco/mujoco"] } }),
   configureServer({ middlewares }) {
+    const folder = fileURLToPath(runs);
+    middlewares.use("/runs", ({ method, url }, response) => {
+      const [, id, name] = LEFT.exec(url.split("?", 1)[0]) ?? [], here = (name) => leftBy(folder, id, name), path = name && here(name);
+      const begin = (code, type, size) => response.writeHead(code, {
+        "content-type": type, "content-length": size, "cache-control": "no-store",
+        "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin",
+      });
+      const answer = (code, type, text) => begin(code, type, Buffer.byteLength(text)).end(text);
+      if (method !== "GET" || !id || (name && !path)) return answer(404, "text/plain", "");
+      if (!leftBy(folder, id)) return answer(404, "text/plain; charset=utf-8", NONE);
+      try {
+        if (path) {
+          const fd = openSync(path); // its size and what is in it from one file, even if another one takes its place
+          begin(200, TYPES[name.split(".")[1]], fstatSync(fd).size);
+          return pipeline(createReadStream("", { fd }), response, () => {}); // a page that goes away ends it
+        }
+        // A run that broke off has no record, but its photographs may lie there. One without a time is gone by now.
+        const record = here("episode.json"), files = record ? undefined : readdirSync(join(folder, id))
+          .filter((name) => name.endsWith(".png") && LEFT.test(`/${id}/${name}`) && here(name))
+          .map((name) => [name.slice(0, -4), timeOf(join(folder, id, name))]).filter(([, saved]) => saved !== undefined);
+        // Whether it made a recording, and the first part of that which is not there. Every run has a summary.
+        const recorded = RECORDING.some((name) => name !== "summary.json" && here(name));
+        answer(200, "application/json", JSON.stringify({
+          record: record && readFileSync(record, "utf8"), files, recorded, lost: recorded ? RECORDING.find((name) => !here(name)) : undefined,
+        }));
+      } catch ({ code, message }) { answer(500, "text/plain; charset=utf-8", code ?? message); }
+    });
     middlewares.use("/events", (request, response) => {
       response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-      const news = tail(file);
-      let failed = 0, cause;
+      const news = tail(file), over = endings(folder);
+      let failed = 0, cause, ended = {}, still;
       const send = () => {
         let what;
         try {
-          what = news();
-          const again = failed >= TRIES; // the page still says that the file cannot be read
+          Object.assign(ended, over()); // before the log, or the last lines of a run could come behind its end
+          const { whole, ...own } = news(), quiet = (whole && Date.now() - timeOf(file) > WHILE) || undefined;
+          const again = failed >= TRIES, told = Object.keys(ended).length > 0; // the page still says that the file cannot be read
           [failed, cause] = [0];
-          if (!again && !what.start && !what.lines.length) return;
+          if (!again && !own.start && !own.lines.length && !told && quiet === still) return;
+          what = { ...own, quiet: still = quiet };
+          if (told) [what.ended, ended] = [ended, {}];
         } catch ({ code, message }) {
           if (++failed < TRIES || cause === (code ?? message)) return;
           what = { error: cause = code ?? message };
