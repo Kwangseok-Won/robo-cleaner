@@ -582,6 +582,24 @@ def front_matter_end(lines):
     return 0
 
 
+def inline_context(line):
+    """Mask complete single-line code spans before scanning for HTML openers."""
+    width = start = 0
+    visible = bytearray(line)
+    for match in re.finditer(rb"`+", line):
+        size = len(match[0])
+        if width == size:
+            visible[start : match.end()] = b" " * (match.end() - start)
+            width = 0
+        elif not width:
+            pos = match.start()
+            while pos and line[pos - 1] == ord("\\"):
+                pos -= 1
+            width = size - (match.start() - pos) % 2
+            start = match.end() - width
+    return visible, bool(width)
+
+
 def guard_code_spans(lines, edited):
     """Check each edited paragraph in context, up to its next boundary."""
     last = max(edited, default=-1)
@@ -590,29 +608,34 @@ def guard_code_spans(lines, edited):
     tick_lines = 0
     for i, line in enumerate(lines):
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
-        item = re.match(rb" {0,3}(?:[-*+]|[0-9]{1,9}[.)])(?:\s|$)", line)
+        # A list can interrupt prose only with content, and an ordered
+        # list can do so only at 1. Other numbers can belong to inline code.
+        item = re.match(rb" {0,3}(?:[-*+]|0{0,8}1[.)])[ \t]+\S", line)
         rule = re.fullmatch(rb" {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*\n?", line)
         boundary = heading or rule or item or not line.strip()
         if i > last and (boundary or not touched):
             break
         # A comment is not a Markdown block opener. Never let a fence inside
         # a multiline HTML literal change the meaning of the following text.
+        visible, unclosed = inline_context(line)
         if not fence and not html_end:
             for opening, closing in (
                 (b"<!--", b"-->"),
                 (b"<?", b"?>"),
                 (b"<![CDATA[", b"]]>"),
             ):
-                if line.rfind(opening) > line.rfind(closing):
+                if visible.rfind(opening) > visible.rfind(closing):
                     html_end = closing
                     break
+        elif html_end and html_end in line:
+            html_end = None
+            check(i not in edited, "Edit inside HTML.")
+            continue
         if html_end:
             check(
                 i not in edited and b"~~~" not in line and b"```" not in line,
                 "Ambiguous HTML or Markdown fence.",
             )
-            if html_end in line and line.rfind(html_end) > line.rfind(b"<!--"):
-                html_end = None
             continue
         previous, fence = fence, fence_after(fence, line)
         if previous or fence:
@@ -624,18 +647,6 @@ def guard_code_spans(lines, edited):
             tick_lines = 0
             if previous or fence or not item or rule:
                 continue
-        # Matching an orphan backtick to an opener on a later line can
-        # misclassify the code in between as independent sentences.
-        width = 0
-        for match in re.finditer(rb"`+", line):
-            size = len(match[0])
-            if width == size:
-                width = 0
-            elif not width:
-                pos = match.start()
-                while pos and line[pos - 1] == ord("\\"):
-                    pos -= 1
-                width = size - (match.start() - pos) % 2
         touched |= i in edited
         # A link title or HTML attribute may contain literal backticks.
         # Do not pair those across potential span boundaries.
@@ -647,7 +658,7 @@ def guard_code_spans(lines, edited):
             )
         )
         tick_lines += b"`" in line
-        ambiguous |= bool(width) or (markup and tick_lines > 1)
+        ambiguous |= unclosed or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
     return title
 
@@ -1287,7 +1298,7 @@ def restore_file(slot, record, arrived, head, started, permissions):
                 prefix = (os.fstat(stream.fileno()).st_mode & 0o666).to_bytes(2)
         intent = captured.name.encode() + b":" + fingerprint
         if not os.path.lexists(held):
-            new_file(held, b"changed" if os.path.lexists(path) else prefix + intent)
+            publish(held, b"changed" if os.path.lexists(path) else prefix + intent)
         check(ordinary(held), "Check the manual edit marker.")
         state = held.read_bytes()
         # An editor may have saved a stricter mode than the original file.
@@ -1499,7 +1510,7 @@ def track_checkout_parent(root, path, *, capture=False):
             if parent.parts:
                 marker = pruning_record(root, parent)
                 if not os.path.lexists(marker):
-                    new_file(marker, json.dumps(checkout_directory(parent)).encode())
+                    publish(marker, json.dumps(checkout_directory(parent)).encode())
     marker = pruning_record(root, path.parent)
     before = checkout_directory(path.parent)
     known = (
@@ -1635,7 +1646,7 @@ def undo_checkout(old, new, root, edited, permissions):
             except PauseError, OSError:
                 present.add(name)
         candidates = sorted((present | (dirty & changed)) - edited)
-        new_file(plan, json.dumps(candidates).encode())
+        publish(plan, json.dumps(candidates).encode())
     check(ordinary(plan), "Missing checkout recovery plan.")
     candidates = json.loads(plan.read_bytes())
     check(
@@ -1666,7 +1677,7 @@ def undo_checkout(old, new, root, edited, permissions):
                 attributes,
                 permissions,
             )
-            new_file(done, name.encode())
+            publish(done, name.encode())
         except PauseError as exc:
             failures.append(str(exc))
         except (OSError, subprocess.SubprocessError) as exc:
@@ -1711,7 +1722,7 @@ def prune_checkout_dirs(root, manifest):
             except OSError as exc:
                 if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
                     raise
-        new_file(done, name.encode())
+        publish(done, name.encode())
 
 
 def resume_index(old, new, attempted):
@@ -1783,7 +1794,7 @@ def recover():
         # written the entire index. Only a verified full checkout can resume.
         resume_index(old, new, attempted)
         ready()
-        new_file(phase, rev("HEAD").encode())
+        publish(phase, rev("HEAD").encode())
     ready()
     head = rev("HEAD")
     check(
@@ -1807,7 +1818,7 @@ def recover():
                 )
                 continue
             restore_file(slot, record, arrived, head, started, permissions)
-            new_file(done, token)
+            publish(done, token)
         except OSError as exc:
             pending.append(f"{i} ({access_error(record['path'], exc)})")
         except PauseError as exc:
@@ -1958,7 +1969,7 @@ def advance(old, new, overlap, scheduled):
         if not scheduled:
             check(not tracked_changes(), "Tracked changes found during fetch.")
         if root is not None:
-            new_file(
+            publish(
                 root / "merge-started", hashlib.sha256(JOURNAL.read_bytes()).digest()
             )
         try:

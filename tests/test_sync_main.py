@@ -1818,6 +1818,36 @@ def test_interrupted_overlap_swap(editable_files, monkeypatch, stop, save):
 
 
 @pytest.mark.parametrize("stop", ["original", "checkout"])
+def test_late_save_retries_interrupted_marker(editable_files, monkeypatch, stop):
+    local, _ = editable_files
+    guide, mine, combined = interrupt_overlap_swap(
+        editable_files, monkeypatch, stop, "before"
+    )
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    slot = local / ".git/robo-cleaner-backups" / batch / "0"
+    recover = runpy.run_path(HELPER)["recover"]
+    create = recover.__globals__["new_file"]
+
+    def interrupt(path, data, **kwargs):
+        if path.name.partition(".")[0] == "manual-edit":
+            with path.open("xb"):
+                raise InterruptedError
+        create(path, data, **kwargs)
+
+    recover.__globals__["new_file"] = interrupt
+    with pytest.raises(recover.__globals__["PauseError"]):
+        recover()
+    assert not (slot / "manual-edit").exists() and not guide.exists()
+    assert (slot / stop).read_bytes() == b"late save"
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == b"late save"
+    guide.write_bytes(mine if stop == "original" else combined)
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists()
+
+
+@pytest.mark.parametrize("stop", ["original", "checkout"])
 @pytest.mark.parametrize("phase", ["before", "after", "newer", "during"])
 def test_late_save_resume_preserves_later_edits(
     editable_files, monkeypatch, stop, phase
@@ -2720,6 +2750,37 @@ def test_comparisons_do_not_start_html(helper, tmp_path, comparison):
             tmp_path,
         )
         == comparison + b"\nOne `a`\nTwo `b`\n"
+    )
+
+
+@pytest.mark.parametrize("start,end", [(b"2.", b"3."), (b"2)", b"3)"), (b"+", b"*")])
+def test_non_interrupting_list_marker_inside_code(helper, tmp_path, start, end):
+    first = start + (b" +" if len(start) > 1 else b"")
+    last = end + (b" )" if len(end) > 1 else b"")
+    base = b"Example `(\n" + first + b"\nvalue +\nint(1) +\n" + last + b"\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"value +", b"value /"),
+            base.replace(b"int(1)", b"int(0)"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("example", [b"`<!--`", b"``<?``", b"`<![CDATA[`"])
+def test_inline_example_does_not_start_an_html_block(helper, tmp_path, example):
+    prefix = b"Write " + example + b" to start.\n\n"
+    base = prefix + b"First line\nSecond line\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == prefix + b"One line\nTwo line\n"
     )
 
 
