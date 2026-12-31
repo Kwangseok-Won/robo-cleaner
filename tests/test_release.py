@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+from typing import NamedTuple
 
 import pytest
 
@@ -37,14 +38,36 @@ def names(version):
     return {tag, tag.removesuffix(".0")} if whole else {tag}
 
 
+class Told(NamedTuple):
+    """What a row about the version says."""
+
+    name: str
+    commit: str  # the one that was evaluated
+    tag: str  # the one to set
+    waits: bool  # whether somebody has to approve before that
+
+
 def told(text, row):
-    """What this row of a table tells: the name of the version, the commit that was
-    evaluated, and the tag to set. Other places may have those of other versions."""
-    (line,) = re.findall(rf"^\| {row} \| (.*)$", text, re.MULTILINE)
-    (name,) = re.findall(r"^(\S+)\. ", line)
-    (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", line)
-    (tag,) = re.findall(r"태그\S* `(v[^`]*)`", line)
-    return name, commit[:7], tag
+    """Read this row of a table. Other places may tell of other versions."""
+    (line,) = re.findall(rf"^\| {row} \|.*$", text, re.MULTILINE)
+    # Two cells. Nobody would see a third one, because the heading has none for it.
+    _, _, words, _ = re.split(r"(?<!\\)\|", line)
+    (name,) = re.findall(r"^ (\S+)\. ", words)
+    (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", words)
+    (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
+    return Told(name, commit, tag, "승인하면" in words)
+
+
+def fits(row, version):
+    """Whether this row belongs to the version. A trial gets its tag to be tried out, so
+    it cannot wait until somebody has approved."""
+    waits = row.waits and "-" in row.tag
+    return row.name in names(version) and row.tag == tag_of(version) and not waits
+
+
+def same_commit(one, other):
+    """A name may be cut short, so the shorter one has to begin the longer one."""
+    return one.startswith(other) or other.startswith(one)
 
 
 @pytest.mark.parametrize(
@@ -81,15 +104,47 @@ def test_a_version_of_another_form_is_refused(version):
 
 
 def test_only_one_row_tells_what_is_handed_over():
-    row = "| 버전 | v1.0. 평가한 커밋은 `b600e58`이고, 태그 `v1.0.0`은 |"
+    row = "| 버전 | v1.0. 평가한 커밋은 `b600e58`이고, 태그 `v1.0.0`은 승인하면 |"
     text = f"{row}\n\n시험판은 태그 `v1.1.0-rc.1`입니다.\n"
-    assert told(text, "버전") == ("v1.0", "b600e58", "v1.0.0")
+    assert told(text, "버전") == ("v1.0", "b600e58", "v1.0.0", True)
     for lost in ("v1.0. ", "평가한 커밋은 ", "태그 `v1.0.0`은 ", "| 버전 "):
         with pytest.raises(ValueError, match="to unpack"):
             told(text.replace(lost, ""), "버전")
+    with pytest.raises(ValueError, match="to unpack"):  # a third cell is not shown
+        told(text.replace("v1.0. ", "v1.0. | "), "버전")
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
-    assert told(whole, "코드") == ("v1.1.0", "0123456", "v1.1.0")
+    assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
+
+
+@pytest.mark.parametrize(
+    ("version", "name", "tag", "waits", "fit"),
+    [
+        ("1.0.0", "v1.0", "v1.0.0", True, True),
+        ("1.0.0", "v1.0", "v1.0.0", False, True),  # it was approved
+        ("1.0.0", "v1.1", "v1.0.0", True, False),
+        ("1.0.0", "v1.0", "v1.0", True, False),
+        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", False, True),
+        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", True, False),
+    ],
+)
+def test_which_row_belongs_to_a_version(version, name, tag, waits, fit):
+    assert fits(Told(name, "b600e58", tag, waits), version) is fit
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        ("b600e58", "b600e58", True),
+        ("b600e58", "b600e58a1c", True),
+        ("b600e58a1c", "b600e58", True),
+        ("1234567a", "1234567b", False),  # the first seven are the same
+        ("1234567a", "1234567bc", False),
+        ("1234567", "2345678", False),
+    ],
+)
+def test_two_names_of_one_commit(one, other, same):
+    assert same_commit(one, other) is same
 
 
 def test_the_documents_tell_the_version_of_the_package():
@@ -99,8 +154,9 @@ def test_the_documents_tell_the_version_of_the_package():
     (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
     row, handed = told(note, "버전"), told(register, "코드")
-    assert row[1:] == handed[1:] and row[-1] == tag_of(version())
-    assert {title, row[0], handed[0], entry} <= names(version())
+    assert same_commit(row.commit, handed.commit)
+    assert fits(row, version()) and fits(handed, version())
+    assert {title, entry} <= names(version())
 
 
 def test_the_lock_file_has_the_same_version():
