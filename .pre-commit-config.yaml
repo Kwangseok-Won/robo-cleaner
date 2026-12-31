@@ -29,7 +29,7 @@ repos:
         name: No file that a run leaves behind
         entry: What is worth keeping is copied to docs/demo/
         language: fail
-        files: '^(logs|results)/'
+        files: '(?i)^(logs|results)/'
       - id: check-yaml
         name: YAML can be read
         entry: uvx --from pre-commit-hooks==6.0.0 check-yaml
