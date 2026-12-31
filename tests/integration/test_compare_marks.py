@@ -1323,11 +1323,21 @@ def test_the_stored_tables_say_what_the_document_promises():
             assert row["wrong"] == "0"
         if row["phones"] == "3" and row["fault"]:
             assert max(map(float, (row["box_mm"], *row["bins_mm"].split()))) < 2.5
+    # From above the near and the far edge of the table are in sight, but not its sides.
+    lies = [row for row in tables["faults"] if row["marks"] == "sheet_only"]
+    for row in lies:
+        _, way, far = row["fault"].split()
+        seen = way == "nearer" or (way == "moved" and row["phones"] == "3")
+        if seen and (way == "nearer" or float(far) > 0.002):
+            assert row["reason"], row
+    assert sum("nearer" in row["fault"] for row in lies) == 120
     things = [row for row in tables["things"] if row["phones"] == "3"]
     assert len(things) == 100 and not any(int(row["as_empty"]) for row in things)
-    for name in tables:
-        if name.startswith("sheet_only_s8_here_phones3"):
-            assert all(row["all"] == "1" for row in tables[name]), name
+    begins = "sheet_only_s8_here_phones3", "bare_s8_here_phones3"
+    one_sheet = [name for name in tables if name.startswith(begins)]
+    assert len(one_sheet) == 11  # and two of them without the plates for the old marks
+    for name in one_sheet:
+        assert all(row["all"] == "1" for row in tables[name]), name
 
 
 def almost(new, old, least):
