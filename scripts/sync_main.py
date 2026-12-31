@@ -590,14 +590,6 @@ MARKUP = re.compile(
 )
 
 
-# An ordinary closed link before a code example cannot own its opening tick.
-CLOSED_LINK = re.compile(rb"""\]\((?:[^()"'\\\n]|\\.|"[^"\\\n]*"|'[^'\\\n]*')*+\)""")
-
-
-def possible_title(line):
-    return bool(MARKUP.search(CLOSED_LINK.sub(b"", line)))
-
-
 def escaped(line, pos):
     """An odd run of immediately preceding backslashes escapes punctuation."""
     start = pos
@@ -606,17 +598,12 @@ def escaped(line, pos):
     return (pos - start) % 2 == 1
 
 
-def inline_context(line, markup, span_width):
-    """Mask code spans and keep scanning after a multiline span closes."""
-    width = start = 0
-    visible = bytearray(line)
-    ticks = re.finditer(rb"`+", line)
+def inline_context(line, markup=False):
+    """Mask complete single-line code spans before scanning for HTML openers."""
+    width = start = cursor = 0
     closing = None
-    if span_width:
-        closing = next((m for m in ticks if len(m[0]) == span_width), None)
-        if closing:
-            visible[: closing.end()] = b" " * closing.end()
-    for match in ticks:
+    visible = bytearray(line)
+    for match in re.finditer(rb"`+", line):
         size = len(match[0])
         if width == size:
             # The first tick may be literal inside a link title or attribute.
@@ -627,10 +614,16 @@ def inline_context(line, markup, span_width):
                 raise PauseError("Ambiguous HTML inside a Markdown code span.")
             visible[start : match.end()] = b" " * (match.end() - start)
             width = 0
+            cursor = match.end()
         elif not width:
+            # A tick in a comment cannot pair with one after its terminator.
+            closing = pending_literal(line[cursor : match.start()], closing, prose=True)
+            cursor = match.end()
+            if closing:
+                continue
             width = size - escaped(line, match.start())
             start = match.end() - width
-    return visible, width, start, bool(closing)
+    return visible, width
 
 
 HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>", b"<!": b">"}
@@ -675,6 +668,65 @@ def pending_literal(line, closing=None, *, prose=False, mask=None):
             return None
         start, pos = match.span()
         closing = None if prose and escaped(line, start) else HTML_END[match[0]]
+
+
+# Track the source of a backtick separately from the conservative check for
+# edits in ambiguous paragraphs. A title or tag can end before the next span.
+INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
+
+
+def math_context(line, state, math):
+    """Only a matched Markdown code span can cancel a display in an example."""
+    width, depth, quote = state
+    # Positive depth counts link parentheses. Tags and reference definitions
+    # end at a different delimiter or on a new line without a title.
+    if depth == -2 and not quote and not line.lstrip().startswith((b'"', b"'", b"(")):
+        depth = 0
+    for match in INLINE_TOKEN.finditer(line):
+        token = match[0]
+        if width:
+            if token.startswith(b"`") and len(token) == width:
+                width = 0
+                math = False
+            continue
+        if math:
+            break
+        # HTML attributes do not use Markdown escapes. In link titles and
+        # destinations an escaped parenthesis cannot close the link early.
+        literal = depth != -1 and escaped(line, match.start())
+        if quote:
+            if not literal and token == quote:
+                quote = None
+        elif depth:
+            if literal:
+                continue
+            separated = (
+                not match.start() or line[match.start() - 1 : match.start()].isspace()
+            )
+            if token in (b'"', b"'") and (depth == -1 or separated):
+                quote = token
+            elif depth == -1:
+                if token == b">":
+                    depth = 0
+            elif token.startswith(b"<"):
+                quote = b">"
+            elif depth == -2:
+                if separated and token == b"(":
+                    quote = b")"
+            elif token in (b"(", b"]("):
+                depth += 1
+            elif token == b")":
+                depth -= 1
+        elif token.startswith(b"`"):
+            width = len(token) - literal
+        elif not literal:
+            if token == b"](":
+                depth = 1
+            elif token == b"]:":
+                depth = -2
+            elif token.startswith(b"<") and len(token) > 1:
+                depth = -1
+    return (width, depth, quote), math
 
 
 def raw_html_after(line, active, paragraph_start):
@@ -813,8 +865,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
     label = None
     last_edit = -1
     math = raw_html = inline_html = False
-    span_width = 0
-    title = False
+    span = (0, 0, None)
     for i, line in enumerate(lines):
         if html_tags and i > last and not fence:
             break
@@ -913,8 +964,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
         paragraph_start = bool(not line.strip() or block or fence)
         if boundary or fence or following or html_block:
             label = None
-            span_width = 0
-            title = False
+            span = (0, 0, None)
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
@@ -924,28 +974,13 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             continue
         if not fence and not following and not quote_end:
             prior_markup = markup and not boundary
-            visible, width, start, closed = inline_context(
-                line, prior_markup, span_width
-            )
+            visible, width = inline_context(line, prior_markup)
             unclosed = bool(width)
             inline_html = not raw_html
             text = bytearray(line)
             html_end = pending_literal(visible, prose=inline_html, mask=text)
-            # Only a matched run can turn an apparent display delimiter back
-            # into a code example. Unclosed spans still protect their paragraph.
-            if closed:
-                span_width = 0
-                math = False
-            # A literal tick in a title, attribute or comment cannot cancel
-            # a genuine math block when another tick occurs in the formula.
-            if (
-                width
-                and not (math or raw_html or title)
-                and text[start] == ord("`")
-                and not possible_title(text[:start])
-            ):
-                span_width = width
-            title |= possible_title(text)
+            if not raw_html:
+                span, math = math_context(text, span, math)
             # A shortcut reference can be just [label]. Look up to its closing
             # bracket, including lines after the last edit in this paragraph.
             if i in edited:
