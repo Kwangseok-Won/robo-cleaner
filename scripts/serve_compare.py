@@ -15,6 +15,7 @@ FILES = {
     "/compare.js": WEB / "compare.js",
     "/compare.css": WEB / "compare.css",
     "/scene.js": WEB / "scene.js",
+    "/shapes.js": WEB / "shapes.js",
     "/chart.js": WEB / "chart.js",
     "/data/compare.json": DATA / "compare.json",
     "/data/model.mjb": DATA / "model.mjb",
