@@ -4,6 +4,7 @@ The conditions are those of docs/wbs.md for stage 2-2. Here the page is played, 
 robot is the real one. In web/pages/tests/control.spec.mjs it is the other way round.
 """
 
+import gc
 import http.client
 import json
 import os
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 from contextlib import suppress
 
 import mujoco as mj
@@ -109,9 +111,9 @@ def test_a_stop_reaches_the_robot_that_has_only_just_begun(desk):
     assert desk.next()
     assert desk.view["state"] == "ready"
     assert asks(desk, "start", page=0, **RUN) == BUSY
-    desk.now[0] = 5.0
+    desk.now[0] = 2.0
     asks(desk, "stop")
-    assert desk.wish() == ("operator_stop", 5.0)
+    assert desk.wish() == ("operator_stop", 2.0)
     desk.idle()
     assert desk.wish() == (None, None)
     assert asks(desk, "start", **RUN) == ""
@@ -166,9 +168,40 @@ def test_what_comes_late_from_a_button_turns_nothing(desk):
     assert asks(desk, "press", **BUTTON | {"press": 7}) == OVER
     assert asks(desk, "press", **BUTTON | {"press": 6}) == OVER
     assert asks(desk, "press", page=1, **BUTTON) == ""  # it counts for itself
-    assert asks(desk, "let go", press=1) == ELSEWHERE
+    assert asks(desk, "let go", press=1) == ""  # nor does it end that of another page
     assert asks(desk, "let go", page=1, press=2) == ""  # not this button
     assert desk.press
+
+
+def test_a_button_that_was_let_go_beside_another_page_turns_nothing_later(desk):
+    """Its page may not move the robot at that moment, but its number is over."""
+    asks(desk, "press", **BUTTON)
+    desk.next()
+    assert asks(desk, "let go", page=1, press=1) == ""
+    assert desk.held()  # that was not the button of this page
+    asks(desk, "let go", press=1)
+    desk.idle()
+    desk.tell(state="ready")
+    assert asks(desk, "press", page=1, **BUTTON) == OVER  # it was on its way for long
+    assert desk.job is desk.press is None
+
+
+def test_a_sign_of_life_that_comes_late_does_not_hide_the_silence(desk):
+    """The robot has not looked at the time since then."""
+    asks(desk, "start", **RUN)
+    desk.next()
+    desk.now[0] += SETUP["silent_s"] + 0.01
+    assert asks(desk, "here") == ""
+    assert desk.wish() == ("operator_lost", desk.now[0])
+    assert desk.holder is None
+
+
+def test_a_press_that_comes_late_does_not_go_on(desk):
+    asks(desk, "press", **BUTTON)
+    desk.next()
+    desk.now[0] += SETUP["press_s"] + 0.01
+    assert asks(desk, "press", **BUTTON) == OVER
+    assert not desk.held()
 
 
 def test_a_silent_page_is_noticed_and_a_page_that_leaves_at_once(desk):
@@ -346,6 +379,7 @@ def start(control, tmp_path, monkeypatch):
         assert server.server_address[0] == "127.0.0.1"  # for this computer alone
         page = Page(server.server_address[1])
         page.desk = desk
+        page.robot = weakref.proxy(server.RequestHandlerClass.robot)
         page.done()
         return page
 
@@ -357,6 +391,8 @@ def start(control, tmp_path, monkeypatch):
         listener.join(30)
         server.server_close()
         assert not worker.is_alive() and not listener.is_alive()
+    running.clear()
+    gc.collect()  # Python does not see that every scene takes some 100 MB
 
 
 @pytest.fixture
@@ -471,6 +507,38 @@ def test_a_pause_holds_the_box_and_the_episode_is_no_success(start, alive, tmp_p
 
 
 @needs_camera
+@pytest.mark.parametrize("what", ["stop", "pause"])
+def test_an_arm_that_does_not_come_to_rest_has_failed(
+    start, alive, tmp_path, control, monkeypatch, what
+):
+    """Whatever the person wanted. The page hears it, the log tells it, and nothing else
+    begins before every joint rests."""
+    monkeypatch.setitem(control.SETUP, "rest_max_s", 0.06)  # it never stops so soon
+    page, told = start(speed=1), []
+    tell = page.desk.tell
+
+    def listen(**view):
+        told.append((view.get("state"), page.robot.turns()))
+        tell(**view)
+
+    alive(page)
+    page.begin("start", **RUN)
+    page.until(lambda view: view["stage"] == "carry" and view["t"] > 5.5)
+    monkeypatch.setattr(page.desk, "tell", listen)
+    assert page.ask(what) == (200, "")
+    view = page.done()
+    assert (view["outcome"], view["words"]) == ("failure", "arm_not_at_rest")
+    states = [state for state, _ in told]
+    assert "restless" in states and "paused" not in states
+    assert ("ready", False) in told and ("ready", True) not in told
+    *_, interrupted, stopped, judged = events(tmp_path)
+    assert interrupted["event"] == "interrupted" and "real_s" not in interrupted
+    assert {one["reason"] for one in (interrupted, stopped, judged)} == {
+        "arm_not_at_rest"
+    }
+
+
+@needs_camera
 def test_a_full_bin_is_not_exchanged_for_another(start, alive, tmp_path):
     """The seed 0 fills bin 6. Without a target the robot takes 8, the nearest one."""
     page = start()
@@ -485,6 +553,7 @@ def test_a_full_bin_is_not_exchanged_for_another(start, alive, tmp_path):
     assert len(view["qpos"]) == len(before["qpos"]) + 7
     (told,) = events(tmp_path)
     assert (told["event"], told["asked_bin"]) == ("stopped", 6)
+    page.until(lambda _: page.robot.known.bins, 10)  # for the buttons of the joints
     for target, number in ((7, 7), (None, 8)):
         page.begin("start", **RUN | {"target": target})
         view = page.done()
@@ -544,13 +613,13 @@ def test_a_page_that_is_closed_stops_the_robot(start, alive, tmp_path):
     assert events(tmp_path)[-3]["event"] == "interrupted"
 
 
-@needs_camera
 def parts(control):
     """What the program exchanges in the runner for the time of an episode."""
     bins = control.bins
     return bins.start, bins.BinRecord, bins.run, control.bin_motion.MotionGuard
 
 
+@needs_camera
 def test_an_episode_that_breaks_is_told_and_the_next_one_runs(
     start, alive, tmp_path, control
 ):
@@ -635,6 +704,37 @@ def test_a_page_that_breaks_off_leaves_nothing_behind(start, capfd):
     assert "Traceback" not in capfd.readouterr().err
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="There is always a display")
+def test_a_computer_without_graphics_tells_it(tmp_path):
+    """MuJoCo ends the whole program when somebody asks it twice for a drawing."""
+    script = str(ROOT / "scripts/web_control.py")
+    own = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "MUJOCO_GL")}
+    how = {"cwd": tmp_path, "env": own, "stdout": subprocess.PIPE}
+    with subprocess.Popen(
+        [sys.executable, script, "--port", "0"], stderr=subprocess.DEVNULL, **how
+    ) as program:
+        try:
+            port = int(re.search(rb"127.0.0.1:(\d+)", program.stdout.readline())[1])
+            page = Page(port)
+            page.done()
+            for episode in range(3):
+                before = page.view["model"]
+                assert page.ask("start", **RUN | {"seed": episode}) == (200, "")
+                page.until(lambda view: view.get("outcome") == "error")
+                assert "OpenGL" in page.done()["words"]
+                assert page.view["model"] == before  # it did not even begin
+                page.ask("press", press=2 * episode + 1, joint="gripper", way=1)
+                page.until(lambda view: view.get("outcome") == "")
+                page.done()
+            low = {"joint": "shoulder_lift", "way": 1, "press": 9}
+            while page.view["words"] != UNSEEN:  # it comes down as far as it may
+                page.ask("press", **low)
+                time.sleep(0.05)
+        finally:
+            program.kill()
+
+
+@needs_camera
 def test_a_button_turns_its_joint_while_it_is_held(start):
     page = start(speed=1)
     before = page.view["qpos"]
@@ -654,19 +754,21 @@ def test_a_button_turns_its_joint_while_it_is_held(start):
     time.sleep(0.3)
     assert page.view["qpos"] == view["qpos"]
     # The page says nothing more. So the arm turns for the shortest time that there is.
-    page.begin("press", **button | {"press": 2})
+    while page.view["state"] != "turning":  # the robot looks at the desk before it
+        assert page.ask("press", **button | {"press": 2}) == (200, "")
+        time.sleep(0.02)
     more = view["qpos"][0] - page.done()["qpos"][0]
     assert 0 < more < SETUP["turn_rad_s"] * (SETUP["press_s"] + 0.2)
     assert page.ask("press", **button | {"press": 2})[1] == OVER
 
 
-# The arm by hand, without a page.
+# The arm by hand, without a page. Only these tests ask where everything really is.
 
 
 class Holding:
     """A person who holds a button until the arm stops by itself, or for a while."""
 
-    clock = staticmethod(time.monotonic)
+    clock, closed = staticmethod(time.monotonic), False
 
     def __init__(self, view):
         self.view, self.left = view, None
@@ -689,26 +791,90 @@ class Holding:
 
 @pytest.fixture(scope="module")
 def ready():
-    """The robot as the program shows it first."""
+    """The robot as the program shows it first, and what its camera sees then."""
     with pytest.MonkeyPatch.context() as patch:
         patch.syspath_prepend(str(ROOT / "scripts"))
         import web_control
 
         robot = web_control.Robot(Holding({}), 0)
         robot.prepare()
-    return robot
+    yield robot, robot.known
+    robot.close()
+    gc.collect()
 
 
 @pytest.fixture
 def arm(ready, control):
     """The robot before anybody has touched a button."""
-    ready.data = control.bins.start(ready.model)
-    ready.desk = Holding({})
-    return ready
+    robot, first = ready
+    robot.data, robot.desk = control.bins.start(robot.model), Holding({})
+    robot.known, robot.restless = control.KnownDesk(first.area), False
+    vars(robot.known).update(vars(first) | {"arm": None})
+    return robot
+
+
+@pytest.fixture
+def robot(control, tmp_path, monkeypatch):
+    """Another one, for episodes without a page. They are stored in an empty folder."""
+    monkeypatch.chdir(tmp_path)
+    robot = control.Robot(Holding({"state": "ready"}), 0)
+    yield robot
+    robot.close()
+    del robot
+    gc.collect()
 
 
 def tip(robot):
     return robot.data.site("gripperframe").xpos.copy()
+
+
+def touches(robot):
+    """What the arm really touches: pairs of a part of it and of something else."""
+    model, pairs = robot.model, set()
+    arm = {model.body("arm_mount").id}
+    for body in range(model.nbody):  # what it carries comes behind it
+        if model.body_parentid[body] in arm:
+            arm.add(body)
+    for contact in robot.data.contact:
+        bodies = (model.geom_bodyid[geom] for geom in contact.geom)
+        one, other = sorted(bodies, key=lambda body: body not in arm)
+        if one in arm:
+            pairs.add((model.body(one).name, model.body(other).name))
+    return pairs
+
+
+def is_box(name):
+    return name in ("box", "support") or name.startswith("stored_")
+
+
+def boxes(robot):
+    """Where the boxes really are."""
+    names = (robot.model.geom(i).name for i in range(robot.model.ngeom))
+    return {name: robot.data.geom(name).xpos.copy() for name in names if is_box(name)}
+
+
+def shift(robot, before):
+    """How far the box that has moved most is from there."""
+    now = boxes(robot)
+    return max(np.linalg.norm(now[name] - place) for name, place in before.items())
+
+
+def put(robot, xy, height, gap, heading=0.0):
+    """The hand looks down there, as if somebody had turned the arm that way."""
+    from pick_poc import waypoint
+
+    pick = sys.modules["multi_bin"].pick
+    there, area = [*xy, DESK + height], robot.known.area
+    angles = waypoint(pick.arm_model(pick.READY), there, heading, gap, workspace=area)
+    robot.data.qpos[:6] = robot.data.ctrl[:] = angles
+    mj.mj_forward(robot.model, robot.data)
+
+
+def turn(robot, joint, way, periods=None):
+    """The words of the program at the end."""
+    robot.desk.left = periods
+    robot.turn(joint, way)
+    return robot.desk.view["words"]
 
 
 def test_only_the_newest_two_scenes_stay(arm):
@@ -720,41 +886,241 @@ def test_only_the_newest_two_scenes_stay(arm):
 
 ENDS = ("End of the joint", "End of the workspace")
 WAYS = [(joint, way) for joint in range(6) for way in (-1, 1)]
+UNSEEN = "The camera has not shown what stands there"
 
 
+@needs_camera
 @pytest.mark.parametrize(("joint", "way"), WAYS)
 def test_a_button_that_is_held_too_long_stops_before_the_arm_is_wrong(arm, joint, way):
-    near = arm.touching(arm.data)
-    arm.turn(joint, way)
-    words = arm.desk.view["words"]
+    words = turn(arm, joint, way)
     assert words in ENDS or words.startswith("Touches the ")
-    assert arm.area.contains(tip(arm))
-    assert arm.touching(arm.data) <= near
+    assert arm.known.area.contains(tip(arm))
+    assert not touches(arm)
     low, high = arm.model.actuator_ctrlrange[joint]
     assert low <= arm.data.ctrl[joint] <= high
     # It is not caught there. The other button takes it back.
     before = arm.data.qpos[joint]
-    arm.desk.left = 5
-    arm.turn(joint, -way)
-    assert arm.desk.view["words"] == ""
+    assert turn(arm, joint, -way, 5) == ""
     assert (arm.data.qpos[joint] - before) * -way > 0.02
 
 
+def presses(robot, chance, count, monkeypatch):
+    """Many buttons one after another, as a person would try to reach something. What
+    the program says, and what the arm has touched meanwhile."""
+    said, wrong, inside = set(), [], []
+    for _ in range(count):
+        joint, way = WAYS[chance.integers(len(WAYS))]
+        before, holds = touches(robot), robot.known.held is not None
+        may = {"gripper", "moving_jaw_so101_v1"} if holds or joint == 5 else ()
+
+        def look(before=before, may=may, press=(joint, way)):
+            inside.append(robot.known.area.contains(tip(robot)))
+            for part, thing in touches(robot) - before:
+                if not (part in may and is_box(thing)):
+                    wrong.append((press, part, thing))
+
+        monkeypatch.setattr(robot, "pace", look)
+        said.add(turn(robot, joint, way, int(chance.integers(1, 60))))
+    assert all(inside) and len(inside) > 100
+    return said, wrong
+
+
+@needs_camera
 @pytest.mark.parametrize("seed", range(12))
 def test_no_row_of_buttons_brings_the_arm_out_of_its_place(arm, seed, monkeypatch):
-    """Many presses one after another, as a person would try to reach something."""
-    chance, near = np.random.default_rng(seed), arm.touching(arm.data)
-    boxes, said, inside = arm.data.qpos[6:].copy(), set(), []
-    monkeypatch.setattr(arm, "pace", lambda: inside.append(arm.area.contains(tip(arm))))
-    for _ in range(40):
-        joint, way = WAYS[chance.integers(len(WAYS))]
-        arm.desk.left = int(chance.integers(1, 60))
-        arm.turn(joint, way)
-        said.add(arm.desk.view["words"])
-        assert arm.touching(arm.data) <= near
-    assert all(inside) and len(inside) > 100
+    before = boxes(arm)
+    said, wrong = presses(arm, np.random.default_rng(seed), 40, monkeypatch)
+    assert not wrong
     assert len(said) > 1, "it has met nothing"
-    assert abs(arm.data.qpos[6:] - boxes).max() < 0.001
+    assert shift(arm, before) < 0.001
+
+
+@needs_camera
+@pytest.mark.parametrize("seed", range(1010, 1016))
+def test_nor_does_it_after_an_episode(robot, monkeypatch, seed):
+    """Everything stands elsewhere, and somebody stops the robot at any moment."""
+    chance = np.random.default_rng(seed)
+    stop_at(robot, chance.uniform(1.5, 8.2), monkeypatch)
+    robot.episode(seed, "layout", None)
+    robot.look()
+    robot.desk.wish = lambda: (None, None)
+    _, wrong = presses(robot, chance, 40, monkeypatch)
+    assert not wrong
+
+
+def stop_at(robot, seconds, monkeypatch):
+    """Somebody stops the next episode at this moment."""
+
+    def wish():
+        late = robot.data and robot.data.time >= seconds
+        return ("operator_stop", 0.0) if late else (None, None)
+
+    monkeypatch.setattr(robot.desk, "wish", wish)
+
+
+# The hand comes down behind the tower and turns towards it.
+BEHIND_THE_TOWER = ((1, 1, 4), (2, -1, 2), (3, 1, 9), (0, 1, 2))
+
+
+@needs_camera
+def test_the_hand_pushes_no_box_away(arm):
+    before = boxes(arm)
+    for joint, way, seconds in BEHIND_THE_TOWER:
+        words = turn(arm, joint, way, round(seconds / 0.02))
+    assert words == "Touches the box"
+    assert not touches(arm) and shift(arm, before) < 0.0005  # they settle
+
+
+@needs_camera
+def test_the_arm_knows_what_the_camera_has_shown_and_not_the_truth(arm):
+    """Somebody clears the desk behind its back. A real robot would not know it either,
+    and stops where the tower was."""
+    for name in ("box", "support"):
+        arm.data.joint(name + "_free").qpos[:3] = 5, 5, 1
+    mj.mj_forward(arm.model, arm.data)
+    for joint, way, seconds in BEHIND_THE_TOWER:
+        words = turn(arm, joint, way, round(seconds / 0.02))
+    assert words == "Touches the box"
+    # The other way round: it does not know of a box that has come since then.
+    arm.known.boxes, arm.known.arm = {}, None
+    assert turn(arm, 0, 1, 40) == ""
+
+
+def lowest(robot):
+    """How far the lowest part of the arm is above the desk, without its foot."""
+    model, data, low = robot.model, robot.data, []
+    for geom in range(model.ngeom):
+        body = model.geom_bodyid[geom]
+        if not model.geom_contype[geom] or body <= model.body("shoulder").id:
+            continue
+        if model.body_rootid[body] == model.body("arm_mount").id:
+            turned = data.geom_xmat[geom].reshape(3, 3)[2]
+            middle, half = model.geom_aabb[geom].reshape(2, 3)
+            low.append(data.geom_xpos[geom, 2] + turned @ middle - abs(turned) @ half)
+    return min(low) - DESK
+
+
+def test_without_a_photograph_the_arm_stays_above_everything(arm, control):
+    """Two boxes stand on each other, and nothing is higher."""
+    arm.known = control.KnownDesk(arm.known.area)
+    said = [turn(arm, joint, way, 400) for joint, way, _ in BEHIND_THE_TOWER]
+    assert UNSEEN in said
+    assert lowest(arm) > 2 * CONFIG["pick_place"]["box_size_m"][2]
+    assert turn(arm, 1, -1, 10) == ""  # it may always rise
+
+
+@needs_camera
+def test_a_bin_that_was_not_seen_as_empty_is_full(arm):
+    """The open hand comes down over bin 8, with another place for each of the two."""
+    deep = {}
+    for empty in (True, False):
+        arm.known.empty, arm.known.arm = (6, 7, 8) if empty else (6, 7), None
+        put(arm, arm.known.bins[8], 0.085, 0.5)
+        assert turn(arm, 1, 1) == "Touches the bin 8"
+        assert not touches(arm)
+        deep[empty] = tip(arm)[2] - DESK
+    assert deep[True] < deep[False] - 0.01
+    # The tip lies in the jaws. They end some millimetres below it.
+    assert deep[False] > CONFIG["bin_floor_height_m"] + 0.040
+
+
+@needs_camera
+def test_opening_jaws_push_no_box_away_and_closing_ones_may_touch_it(arm):
+    """The moving jaw stands beside the tower, and opens towards it."""
+    before, (x, y, _) = boxes(arm), boxes(arm)["box"]
+    put(arm, (x, y + 0.075), 0.060, 0.2, -np.pi / 2)
+    assert turn(arm, 5, 1) == "Touches the box"
+    assert not touches(arm) and shift(arm, before) < 0.0005
+    put(arm, (x - 0.007, y), 0.062, 0.9)  # both jaws around the box
+    assert turn(arm, 4, 1) == "Touches the box"
+    assert not touches(arm) and shift(arm, before) < 0.0005
+    assert turn(arm, 5, -1) == "Something is in the way"
+    assert arm.known.held and len(arm.known.boxes) == 1
+    assert turn(arm, 5, 1, 20) == ""
+    assert not arm.known.held and len(arm.known.boxes) == 2
+    assert believed(arm) < 0.004
+
+
+@needs_camera
+def test_a_box_that_a_jaw_has_pushed_stands_elsewhere(arm):
+    """Nobody takes it. The open jaws stand around it, and one of them closes a bit."""
+    before, (x, y, _) = boxes(arm), boxes(arm)["box"]
+    put(arm, (x - 0.012, y), 0.062, 0.9)
+    while shift(arm, before) < 0.006:
+        assert turn(arm, 5, -1, 1) == ""
+    assert not arm.known.held
+    assert believed(arm) < 0.0025
+    assert turn(arm, 5, 1, 20) == ""
+    pushed = boxes(arm)
+    for joint, way in WAYS[:10]:  # and no other joint may push it any farther
+        put(arm, (x - 0.012, y), 0.062, 0.9)
+        turn(arm, joint, way, 20)
+        assert shift(arm, pushed) < 0.0005, (joint, way)
+
+
+def believed(robot):
+    """How far the robot is wrong about the place of a box that it thinks it knows."""
+    truth, known = boxes(robot), robot.known
+    places = {name: box.middle for name, box in known.boxes.items()}
+    if known.held:
+        hand, (name, middle, _) = robot.data.body("gripper"), known.held
+        places[name] = hand.xpos + hand.xmat.reshape(3, 3) @ middle
+    names = {"box": "box", "lower box": "support"}
+    return max(np.linalg.norm(at - truth[names[n]]) for n, at in places.items())
+
+
+@needs_camera
+@pytest.mark.parametrize(
+    ("seconds", "stage", "held", "standing"),
+    [
+        (3.9, "descend", False, 2),
+        (4.55, "hold", True, 1),
+        (5.0, "lift", True, 1),
+        (6.0, "carry", True, 1),
+        (6.9, "lower", True, 1),
+        (7.2, "release", False, 2),
+        (7.6, "retreat", False, 2),
+        (99, "settle", False, 2),
+    ],
+)
+def test_after_an_episode_the_robot_knows_what_it_has_done(
+    robot, monkeypatch, seconds, stage, held, standing
+):
+    """The box is on the tower, in its jaws or in the bin that it has chosen. In the
+    jaws it hangs some millimetres lower than they took it."""
+    stop_at(robot, seconds, monkeypatch)
+    robot.episode(1003, "layout", None)
+    known = robot.known
+    assert robot.record.stage == stage
+    assert (known.held is not None, len(known.boxes)) == (held, standing)
+    assert not known.lost and believed(robot) < SETUP["slip_m"]
+    if stage in ("release", "retreat", "settle"):
+        spot = known.boxes["box"].place
+        assert np.linalg.norm(spot - known.bins[robot.record.bin_id]) < 0.001
+
+
+@needs_camera
+def test_after_an_episode_that_went_wrong_nobody_knows_where_the_boxes_are(
+    robot, control, monkeypatch
+):
+    """It ends in the middle of a movement. The arm still comes to rest before anything
+    else begins."""
+    begun, really = [], control.MotionGuard.check
+
+    def check(guard, *more):
+        if robot.data.time > 5.8:
+            begun.append(robot.turns())
+            raise control.MotionError("command_timeout")
+        really(guard, *more)
+
+    monkeypatch.setattr(control.MotionGuard, "check", check)
+    robot.episode(0, "fixed", None)
+    assert robot.desk.view["words"] == "command_timeout"
+    assert begun == [True] and not robot.turns()
+    assert robot.known.lost and robot.known.held
+    assert turn(robot, 0, 1, 10) == UNSEEN
+    before = tip(robot)[2]
+    assert turn(robot, 1, -1, 10) == "" and tip(robot)[2] > before + 0.01
 
 
 @pytest.fixture(scope="module")
@@ -766,38 +1132,38 @@ def stopped(tmp_path_factory):
         import web_control
 
         robot = web_control.Robot(Holding({"state": "ready"}), 0)
-        robot.desk.wish = lambda: (
-            ("operator_stop", 0.0) if robot.data.time > 5.35 else (None, None)
-        )
+        stop_at(robot, 5.35, patch)
         robot.episode(0, "fixed", None)
         assert robot.desk.view["words"] == "operator_stop"
     kind = mj.mjtState.mjSTATE_INTEGRATION
     state = np.empty(mj.mj_stateSize(robot.model, kind))
     mj.mj_getState(robot.model, robot.data, state, kind)
-    return robot, state
+    yield robot, state, dict(vars(robot.known))
+    robot.close()
 
 
 @pytest.fixture
 def carrying(stopped):
-    robot, state = stopped
+    robot, state, known = stopped
     mj.mj_setState(robot.model, robot.data, state, mj.mjtState.mjSTATE_INTEGRATION)
     mj.mj_forward(robot.model, robot.data)
-    robot.desk = Holding({})
+    robot.desk, robot.restless = Holding({}), False
+    vars(robot.known).update(known | {"arm": None})
     return robot
 
 
 @needs_camera
-def test_a_stop_while_the_robot_looks_again_moves_nothing(
-    control, tmp_path, monkeypatch
-):
-    """The first grasp counts as empty, and somebody stops at the second photograph."""
-    monkeypatch.chdir(tmp_path)
-    robot, first, at = control.Robot(Holding({"state": "ready"}), 0), [True], []
+def test_a_stop_while_the_robot_looks_again_moves_nothing(robot, control, monkeypatch):
+    """The first grasp counts as empty and has pushed the box. Somebody stops the robot
+    at the second photograph, which shows where the box is now."""
+    first, at = [True], []
     really, read = control.bin_motion._empty_hand, control.bins.bin_capture.read
 
     def looks(renderer, data, key, number):
         if number == 2:
             robot.desk.wish = lambda: ("operator_stop", 0.0)
+            data.joint("box_free").qpos[0] += 0.010
+            mj.mj_forward(robot.model, data)
             at.append(data.time)
         return read(renderer, data, key, number)
 
@@ -809,6 +1175,7 @@ def test_a_stop_while_the_robot_looks_again_moves_nothing(
     robot.episode(0, "fixed", None)
     assert robot.desk.view["words"] == "operator_stop"
     assert at == [robot.data.time]
+    assert believed(robot) < 0.002
 
 
 def drift(robot, seconds=0.3):
@@ -826,41 +1193,151 @@ def test_an_arm_that_was_stopped_stays_where_it_is(carrying):
 
 @needs_camera
 @pytest.mark.parametrize(("joint", "way"), [(2, 1), (5, -1)])
-def test_an_arm_that_something_blocks_stores_no_jump(carrying, joint, way):
-    """The box in the jaws meets the bin, and the jaws meet the box. A target that ran
-    on would move the arm later, when nobody holds the button."""
-    carrying.turn(joint, way)
-    assert carrying.desk.view["words"] == "Something is in the way"
+def test_an_arm_that_something_blocks_stores_no_jump(carrying, joint, way, monkeypatch):
+    """The box in the jaws meets the bin, which nobody has foreseen here, and the jaws
+    meet the box. A target that ran on would move the arm later, when nobody holds the
+    button."""
+    monkeypatch.setattr(carrying.known, "objection", lambda *_: "")
+    assert turn(carrying, joint, way) == "Something is in the way"
     assert drift(carrying) < 0.005
-    carrying.desk.left = 10
-    carrying.turn(0, -1)
-    assert carrying.desk.view["words"] == ""  # the other joints still turn
+    assert turn(carrying, 0, -1, 10) == ""  # the other joints still turn
     before = carrying.data.qpos[:5].copy()
-    carrying.desk.left = 15
-    carrying.turn(5, 1)  # the box comes free
+    turn(carrying, 5, 1, 15)  # the box comes free
     assert carrying.data.qpos[5] > 0.1 and drift(carrying) < 0.02
     assert abs(carrying.data.qpos[:5] - before).max() < 0.02
 
 
 @needs_camera
-def test_a_box_in_the_jaws_can_be_carried_by_hand(carrying):
+def test_a_box_in_the_jaws_can_be_carried_by_hand(carrying, control, monkeypatch):
     before = carrying.data.geom("box").xpos.copy()
-    carrying.desk.left = 25
-    carrying.turn(0, -1)
-    assert carrying.desk.view["words"] == ""
+    assert turn(carrying, 0, -1, 25) == ""
     assert 0.02 < np.linalg.norm(carrying.data.geom("box").xpos - before) < 0.05
     assert carrying.data.geom("box").xpos[2] == pytest.approx(before[2], abs=0.005)
+    assert carrying.known.held and believed(carrying) < SETUP["slip_m"]
+    # Nobody could tell how high its mark is, so no photograph is read.
+    monkeypatch.setattr(control.bins, "sense", lambda *_: pytest.fail("It was read"))
+    carrying.look()
 
 
-def test_the_hand_pushes_no_box_away(arm):
-    """It comes down behind the tower and turns towards it."""
-    before = {name: arm.data.geom(name).xpos.copy() for name in arm.boxes}
-    for joint, way, seconds in ((1, 1, 4), (2, -1, 2), (3, 1, 9), (0, 1, 2)):
-        arm.desk.left = round(seconds / 0.02)
-        arm.turn(joint, way)
-    assert arm.desk.view["words"] == "Pushes a box"
-    for name, place in before.items():
-        assert np.linalg.norm(arm.data.geom(name).xpos - place) < 0.008, name
+@needs_camera
+def test_the_jaws_keep_the_box_while_other_joints_turn(carrying):
+    """They press it all the time, as they do in an episode. Otherwise it slips out
+    little by little."""
+    for way in (-1, 1) * 5:
+        assert turn(carrying, 1, way, 30) == ""
+    assert carrying.known.held
+    assert believed(carrying) < SETUP["slip_m"] + SETUP["clear_m"]
+    assert drift(carrying) < 0.005  # and they store no jump
+
+
+def farther(robot):
+    """From above the lower box to the free desk behind it."""
+    assert turn(robot, 2, -1, 80) == ""
+
+
+@needs_camera
+def test_the_box_in_the_jaws_meets_nothing_either(carrying):
+    """It hangs lower than the hand. The arm comes down with it, first over the lower
+    box and then behind it."""
+    for go, thing, low in ((None, "lower box", 0.040), (farther, "desk", 0.0)):
+        if go:
+            go(carrying)
+        others = {name: at for name, at in boxes(carrying).items() if name != "box"}
+        assert turn(carrying, 1, 1) == f"Touches the {thing}"
+        assert shift(carrying, others) < 0.0001
+        gap = carrying.data.geom("box").xpos[2] - DESK - 0.020 - low
+        assert SETUP["clear_m"] < gap < SETUP["clear_m"] + SETUP["slip_m"] + 0.005
+        turn(carrying, 1, -1, 25)
+
+
+@needs_camera
+def test_a_box_that_falls_from_the_hand_may_lie_anywhere(carrying):
+    """From there on the arm may only rise, until it is above everything."""
+    farther(carrying)
+    turn(carrying, 1, 1)
+    turn(carrying, 1, -1, 8)
+    turn(carrying, 5, 1, 15)
+    assert carrying.known.lost and not carrying.known.held
+    for joint, way in ((0, 1), (0, -1), (1, 1), (2, 1), (4, 1), (5, 1)):
+        before = tip(carrying)
+        assert turn(carrying, joint, way, 5) == UNSEEN, (joint, way)
+        assert np.linalg.norm(tip(carrying) - before) < 0.0005
+    assert turn(carrying, 1, -1, 40) == ""
+    assert lowest(carrying) > 2 * CONFIG["pick_place"]["box_size_m"][2]
+    assert turn(carrying, 0, -1, 60) == ""
+    carrying.look()  # now the camera sees the box, which stands on the desk
+    assert not carrying.known.lost and believed(carrying) < 0.002
+    assert turn(carrying, 1, 1, 20) == ""
+
+
+@needs_camera
+def test_the_camera_finds_a_box_that_was_put_down(carrying):
+    """The arm comes down as far as it may, and then the robot knows where the box is.
+    Somebody pushes it later. The next photograph shows that, too."""
+    farther(carrying)
+    assert turn(carrying, 1, 1) == "Touches the desk"
+    turn(carrying, 5, 1, 15)
+    assert not carrying.known.held and not carrying.known.lost
+    assert believed(carrying) < 0.010
+    for joint in (1, 0):
+        assert turn(carrying, joint, -1, 60) == ""
+    carrying.data.joint("box_free").qpos[0] += 0.010
+    mj.mj_forward(carrying.model, carrying.data)
+    carrying.look()
+    assert believed(carrying) < 0.002
+
+
+@needs_camera
+def test_a_photograph_of_the_tower_finds_both_boxes(arm):
+    """Only the upper one has a mark, but something has to carry it. Once both have
+    moved, and once the robot knows nothing of them."""
+    for lost in ((), ("box", "lower box")):
+        for name in ("box", "support"):
+            arm.data.joint(name + "_free").qpos[1] += 0.025
+        mj.mj_forward(arm.model, arm.data)
+        arm.known.lose(*lost)
+        arm.look()
+        assert len(arm.known.boxes) == 2 and not arm.known.lost
+        assert believed(arm) < 0.002
+
+
+@needs_camera
+def test_who_takes_both_boxes_at_once_can_still_leave(arm):
+    """The wide open hand comes down so far that the jaws meet the lower box as well.
+    Nobody knows then whether it comes along."""
+    x, y, _ = boxes(arm)["box"]
+    put(arm, (x - 0.007, y), 0.085, 1.2)
+    assert turn(arm, 1, 1) == "Touches the box"
+    assert turn(arm, 5, -1) == "Something is in the way"
+    assert arm.known.held and arm.known.lost == {"lower box"}
+    before = tip(arm)[2]
+    assert turn(arm, 1, -1, 40) == "" and tip(arm)[2] > before + 0.020
+
+
+@needs_camera
+@pytest.mark.parametrize("ends", ["held", "wish"])
+def test_nothing_turns_any_more_when_the_button_is_let_go(arm, monkeypatch, ends):
+    """Nor after a stop. At that moment the arm meets something that nobody foresaw."""
+    at, over = [], {"held": lambda: False, "wish": lambda: ("operator_stop", 0.0)}
+
+    def pace():
+        if touches(arm) and not at:
+            setattr(arm.desk, ends, over[ends])
+            at.append(arm.data.ctrl.copy())
+
+    monkeypatch.setattr(arm.known, "objection", lambda *_: "")
+    monkeypatch.setattr(arm, "pace", pace)
+    turn(arm, 1, 1)
+    assert (arm.data.ctrl == at[0]).all()
+
+
+@needs_camera
+def test_an_arm_that_meets_something_unforeseen_stops_there(arm, monkeypatch):
+    """Its joints tell it: one of them does not follow."""
+    monkeypatch.setattr(arm.known, "objection", lambda *_: "")
+    assert turn(arm, 1, 1) == "Something is in the way"
+    assert abs(arm.data.ctrl - arm.data.qpos[:6]).max() < 2 * SETUP["full_force_rad"]
+    assert drift(arm) < 0.005
 
 
 def test_a_joint_that_turns_round_is_not_at_rest(arm, control, monkeypatch):
@@ -879,6 +1356,34 @@ def test_a_joint_that_turns_round_is_not_at_rest(arm, control, monkeypatch):
     arm.desk.clock = lambda: arm.data.time
     assert arm.rest(lambda *_: None, "") == pytest.approx(end + dt, abs=dt / 2)
     assert arm.data.time == pytest.approx(end + dt + tail, abs=1.5 * dt)
+
+
+def test_an_arm_that_still_turns_is_not_at_rest(arm, control, monkeypatch):
+    """However long somebody waits for it."""
+
+    def step(model, data):
+        data.time += model.opt.timestep
+        data.qvel[3] = 1.5 * SETUP["rest_rad_s"]
+
+    monkeypatch.setattr(control.mj, "mj_step", step)
+    begun = arm.data.time
+    assert arm.rest(lambda *_: None, "") is None
+    waited = pytest.approx(SETUP["rest_max_s"], abs=2 * arm.model.opt.timestep)
+    assert arm.data.time - begun == waited
+
+
+def test_a_joint_that_goes_on_after_its_button_is_told(arm, control, monkeypatch):
+    """And the robot waits until it rests."""
+    monkeypatch.setitem(control.SETUP, "rest_max_s", 0.06)
+    states, tell = [], arm.desk.tell
+
+    def listen(**view):
+        states.append(view.get("state"))
+        tell(**view)
+
+    monkeypatch.setattr(arm.desk, "tell", listen)
+    assert turn(arm, 0, 1, 20) == "The arm does not come to rest"
+    assert "restless" in states and not arm.turns() and not arm.restless
 
 
 def test_a_robot_that_breaks_says_so(control, monkeypatch):
@@ -900,15 +1405,6 @@ def test_the_robot_does_not_hurry_after_something_has_held_it_up(arm, monkeypatc
         arm.data.time += arm.model.opt.timestep
         arm.pace()
     assert time.monotonic() - begun > 0.07  # of 0.1 s
-
-
-def test_an_arm_that_meets_something_unforeseen_turns_back(arm, monkeypatch):
-    """The look ahead does not see the desk here, as if a joint hung far too low."""
-    monkeypatch.setattr(arm, "objection", lambda *_: "")
-    near = arm.touching(arm.data)
-    arm.turn(1, 1)
-    assert arm.desk.view["words"].startswith("Touches the ")
-    assert arm.touching(arm.data) <= near
 
 
 def test_the_buttons_turn_as_their_words_say(arm, control):
@@ -942,6 +1438,8 @@ def test_the_buttons_turn_as_their_words_say(arm, control):
         ("gripper", "벌리기", "오므리기"): lambda a, b: jaw(b) - jaw(a),
     }
 
+    away = np.full(2, 9.0)
+
     def tip_of(data):
         return data.site("gripperframe").xpos
 
@@ -951,16 +1449,17 @@ def test_the_buttons_turn_as_their_words_say(arm, control):
 
     for (name, more, less), measure in measures.items():
         for words, sign in ((more, 1), (less, -1)):
-            # The hand looks down in front of the robot, as before a grasp.
+            # The hand looks down in front of the robot, as before a grasp. Nothing else
+            # is there.
             arm.data = control.bins.start(arm.model)
+            arm.known.see(control.bins.Observation(away, 0.0, {6: away}, ()))
             for joint, angle in enumerate((0, -0.4, 0.6, 1.2, 1.57, 0.4)):
                 arm.data.qpos[joint] = arm.data.ctrl[joint] = angle
             mj.mj_forward(arm.model, arm.data)
             before = mj.MjData(arm.model)
             before.qpos[:] = arm.data.qpos
             mj.mj_forward(arm.model, before)
-            arm.desk.left = 10
-            arm.turn(control.JOINTS.index(name), ways.pop((name, words)))
+            turn(arm, control.JOINTS.index(name), ways.pop((name, words)), 10)
             assert sign * measure(before, arm.data) > 0.001, (name, words)
     assert not ways
 
