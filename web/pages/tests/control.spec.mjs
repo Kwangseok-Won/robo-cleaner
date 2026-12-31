@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer, get } from "node:http";
 import { join } from "node:path";
 import { devices, expect } from "@playwright/test";
-import { reasonOf } from "../src/control/words.js";
+import { reasonOf, stateOf } from "../src/control/words.js";
 import { contrast } from "./contrast.mjs";
 import { ARM, EYES, mujoco, redIn, seenFrom } from "./drawn.mjs";
 import { test as base } from "./following.mjs";
@@ -328,6 +328,13 @@ test("the page has Korean words for everything that the program refuses", () => 
   expect(new Set(said).size).toBeGreaterThan(15);
   for (const words of [...said, ...touched]) expect(reasonOf(words), words).toMatch(/^[^A-Za-z]+$/);
   expect(reasonOf("Box fell off the desk")).toBe("Box fell off the desk"); // the robot says that, and the log as well
+});
+
+test("the page has words for every state that the program can be in", () => {
+  const code = readFileSync(new URL("../../../scripts/web_control.py", import.meta.url), "utf8");
+  const told = [...code.matchAll(/\bstate"?[=:] ?(".+)/g)].flatMap(([, rest]) => rest.split(",")[0].match(/(?<=")[a-z]+(?=")/g));
+  expect([...new Set(told)].sort()).toEqual(["broken", "looking", "moving", "paused", "ready", "starting", "stopping", "turning"]);
+  for (const state of told) expect(stateOf({ state, stage: "carry", t: 1 }), state).toMatch(/^[^A-Za-z]+\.$/);
 });
 
 test("a button that was pressed before a stop turns nothing after it", async ({ desk, robot }) => {
