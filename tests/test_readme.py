@@ -23,6 +23,7 @@ def read(name):
 
 FRONT, GUIDE = read("README.md"), read("docs/README.md")
 RUN = "uv run --locked python src/run.py "
+SHOW = "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"
 SAME = "--seed", "200", "--condition", "layout"
 FAIL = "--error", "soft", "0.982"  # then the box turns, and the arm stops
 # A Wayland desktop is found in XDG_RUNTIME_DIR, even without WAYLAND_DISPLAY.
@@ -144,8 +145,9 @@ def test_both_pages_name_the_locked_versions():
     assert told == [(read(".python-version").strip(), *both)]
     # The last step of the installation shows them.
     *_, check = block(FRONT, "bash", "git clone ").splitlines()
-    shown = [sys.executable, "-c", shlex.split(check)[-1]]
-    assert subprocess.check_output(shown, encoding="utf-8").split() == [*both]
+    assert check == f'uv run --locked python -c "{SHOW}"'
+    shown = subprocess.check_output([sys.executable, "-c", SHOW], encoding="utf-8")
+    assert shown.split() == [*both]
 
 
 def test_both_pages_prepare_a_machine_without_a_display_in_the_same_way():
@@ -166,7 +168,8 @@ def test_both_pages_call_a_file_as_the_table_does():
     both = section(FRONT, "Getting Started") + GUIDE
     for name in re.findall(r"""[`"]((?:logs|results)/[^`"]*)[`"]""", both):
         name = name.replace("<시드>", "200")
-        assert any(file.startswith(name) for file in told), name
+        inside = name[-1] == "/" and any(file.startswith(name) for file in told)
+        assert name in told or inside, name
 
 
 @render
@@ -253,7 +256,11 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     absent = {path for path, cell in cells.items() if cell == "없음"}
     files = left_in(tmp_path)
     assert set(files) == told_files(key, options[1]) - absent
-    assert files[f"{folder}summary.json"].decode() == process.stdout
+    trace = f"run_{options[1]}.csv"
+    assert files[folder + trace] == files[f"logs/{trace}"]
+    # Windows ends the line in the file as well with two characters.
+    kept = files[f"{folder}summary.json"].decode().splitlines()
+    assert kept == process.stdout.splitlines()
     rows = rows_of(tmp_path / "logs/results.csv")
     judged = [(row["episode_id"], row["outcome"], row["reason"]) for row in rows]
     assert judged == [(key, outcome, line["reason"])] * {"한 줄": 1, "없음": 0}[verdict]
