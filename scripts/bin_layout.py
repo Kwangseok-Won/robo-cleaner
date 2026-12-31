@@ -6,8 +6,9 @@ config/robo_cleaner.toml.
 """
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations, product
+from typing import NamedTuple
 
 import mujoco as mj
 import multi_bin as bins
@@ -20,6 +21,23 @@ SETUP = bins.pick.CONFIG["evaluation"]
 CONDITIONS = ("layout", "camera", *PRESETS[1:])
 BOX = bins.stack.SIZE[:2] / 2
 TAB = bins.TASK["tab_m"] / 2
+
+
+class Level(NamedTuple):
+    """How much stands on the desk."""
+
+    bins: tuple[int, ...]
+    boxes: int  # that stand on each other, without those in the bins
+    full: bool  # whether a bin may hold a box already
+
+
+LEVELS = {  # each has one thing more on the desk than the one before
+    1: Level((6,), 1, full=False),
+    2: Level((6,), 1, full=True),
+    3: Level((6, 7), 1, full=True),
+    4: Level((6, 7, 8), 1, full=True),
+    5: Level((6, 7, 8), 2, full=True),
+}
 
 
 @dataclass(frozen=True)
@@ -102,6 +120,24 @@ def draw(seed, condition="layout"):
     knock = [rng.uniform(-limit, limit) for limit in (shift,) * 3 + (tilt,) * 3]
     camera = tuple(knock) if condition == "camera" else (0.0,) * 6
     return Layout(condition, tower, places, stored, camera)
+
+
+def of_level(layout, level):
+    """The same layout with the bins of this level only, see LEVELS."""
+    numbers, _, full = LEVELS[level]
+    places = {number: layout.bins[number] for number in numbers}
+    stored = {n: place for n, place in layout.stored.items() if full and n in places}
+    return replace(layout, bins=places, stored=stored)
+
+
+def turn_like_a_tower(model):
+    """A box that lies on the desk alone gets the direction of the boxes of a tower.
+
+    arrange() then moves and turns it as in the drawing of the layout.
+    """
+    place = model.joint("box_free").qposadr[0]
+    for pose in (model.qpos0, *model.key_qpos):
+        pose[place + 3 : place + 7] = np.sqrt([0.5, 0, 0, 0.5])
 
 
 def _turned(quat, heading):

@@ -72,6 +72,7 @@ import mujoco as mj
 import multi_bin as bins
 import numpy as np
 import pick_place as pick
+from bin_layout import LEVELS
 from bin_motion import body_name
 from pick_poc import default_workspace
 
@@ -123,22 +124,6 @@ SETS = {
 }
 
 
-@dataclass(frozen=True)
-class Level:
-    """What lies on the table."""
-
-    bins: tuple[int, ...]
-    boxes: int  # that stand on each other. The robot moves the upper one.
-    full: bool  # whether a bin may hold a box already
-
-
-LEVELS = {  # each has one thing more on the table than the one before
-    1: Level((6,), 1, full=False),
-    2: Level((6,), 1, full=True),
-    3: Level((6, 7), 1, full=True),
-    4: Level((6, 7, 8), 1, full=True),
-    5: Level((6, 7, 8), 2, full=True),
-}
 FAULTS = {  # what can be wrong with the reference, and what the size means
     "corner": "side of a dark square whose middle lies on one corner of it, in metres",
     "smudge": "blur of a fingerprint on the lens over its first mark, in pixels of 640",
@@ -271,16 +256,6 @@ def move_light(model, room):
     lamp.diffuse[:] *= room.power
     head.diffuse[:] *= room.sky
     head.ambient[:] *= room.sky
-
-
-def turn_like_a_tower(model):
-    """A box that lies on the table alone gets the direction of the boxes of a tower.
-
-    bin_layout.arrange() then moves and turns it as in the drawing of the layout.
-    """
-    place = model.joint("box_free").qposadr[0]
-    for pose in (model.qpos0, *model.key_qpos):
-        pose[place + 3 : place + 7] = np.sqrt([0.5, 0, 0, 0.5])
 
 
 def lay_reference(spec, name):
@@ -527,7 +502,7 @@ class Study:
             model = self.released["build"](*args, **options)
         place_camera(model, self.camera)
         if not self.tower:
-            turn_like_a_tower(model)
+            bin_layout.turn_like_a_tower(model)
         if self.color:
             model.geom("desk").rgba[:3] = self.color
         self.model, self.spoil = model, None

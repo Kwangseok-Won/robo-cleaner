@@ -65,9 +65,12 @@ def _disturb(model, rng, name, size):
     elif name == "base":
         # Moving the markers instead of the arm keeps the workspace where it is.
         way = rng.uniform(0, 2 * np.pi)
+        move = size * np.array([np.cos(way), np.sin(way)])
+        if mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY, "sheet") >= 0:  # plain_desk.py
+            model.body("sheet").pos[:2] += move
+            return
         for number in bins.pick.DESK_TAGS:
-            place = model.geom(f"marker_{number}").pos
-            place[:2] += size * np.array([np.cos(way), np.sin(way)])
+            model.geom(f"marker_{number}").pos[:2] += move
     elif name == "soft":
         gain[ARM, 0] *= 1 - size
         bias[ARM, :2] *= 1 - size  # with a wrong zero, or it would grow
@@ -87,8 +90,12 @@ def _disturb(model, rng, name, size):
         model.body("base").pos[2] += size
 
 
-def _spoiler(rng, name, size):
-    """A function that spoils one photograph after another, or None."""
+def _spoiler(rng, name, size, shape):
+    """A function that spoils one photograph after another, or None.
+
+    shape: width, height and camera matrix of the photographs.
+    """
+    width, height, matrix = shape
     if name == "noise":
 
         def spoil(image):
@@ -98,17 +105,21 @@ def _spoiler(rng, name, size):
         return spoil
     if name == "lens":
         bend = size * np.array(CAMERAS["webcam"].bend)
-        pixels = np.stack(np.meshgrid(np.arange(WIDTH), np.arange(HEIGHT)), axis=-1)
+        pixels = np.stack(np.meshgrid(np.arange(width), np.arange(height)), axis=-1)
         pixels = pixels.reshape(-1, 1, 2).astype(np.float64)
-        straight = cv2.undistortPoints(pixels, K, bend, P=K)
-        source = straight.reshape(HEIGHT, WIDTH, 2).astype(np.float32)
+        straight = cv2.undistortPoints(pixels, matrix, bend, P=matrix)
+        source = straight.reshape(height, width, 2).astype(np.float32)
         return lambda image: cv2.remap(image, source, None, cv2.INTER_LINEAR)
     if name == "smudge":
-        x, y, radius = SETUP["smudge_px"]
-        across, down = np.meshgrid(np.arange(WIDTH), np.arange(HEIGHT))
+        # Its place and its size are given in a picture of 640 x 480
+        x, y, radius, blur = (
+            number * width / WIDTH
+            for number in (*SETUP["smudge_px"], SETUP["smudge_blur_px"])
+        )
+        across, down = np.meshgrid(np.arange(width), np.arange(height))
         away = np.hypot(across - x, down - y) / radius
         share = size * np.clip(1.5 - away, 0, 1)[..., None]
-        blur, haze = SETUP["smudge_blur_px"], SETUP["smudge_haze"]
+        haze = SETUP["smudge_haze"]
 
         def spoil(image):
             soft = cv2.GaussianBlur(image, (0, 0), blur) * (1 - haze) + GREY * haze
@@ -219,18 +230,21 @@ def sizes(error):
     return found
 
 
-def prepare(seed, *error):
+def prepare(seed, *error, shape=None):
     """What puts these errors into one episode.
 
     The same seed gives the same draw, so a larger error only goes further.
+    shape: width, height and camera matrix of the photographs, those of the desk with
+    markers if nothing is given.
     """
+    shape = shape or (WIDTH, HEIGHT, K)  # not in the head: compare_marks.py swaps them
     size = sizes(error)
     names = list(ERRORS)
     draws = {n: np.random.default_rng((seed, names.index(n))) for n in names}
     found = [name for name in names if name in size]  # always in the same order
     # The light passes the lens and what is on it before the chip adds its noise.
     spoilers = [
-        _spoiler(draws[name], name, size[name])
+        _spoiler(draws[name], name, size[name], shape)
         for name in ("lens", "smudge", "noise")
         if name in size
     ]

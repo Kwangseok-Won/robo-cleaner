@@ -39,6 +39,7 @@ class BinRecord:
         self.time = 0.0
         self.stage = None
         self.bin_id = None
+        self.body = None  # number of the same bin in the scene. Only the judge has it
         self.steps = 0
         self.fallen = set()
         self.fault_stage = ""  # where the first fault was seen
@@ -68,8 +69,8 @@ class BinRecord:
         if not self.transitions or self.transitions[-1][1] != stage:
             self.transitions.append((self.time, stage))
 
-    def selected(self, observation, number, model, data):
-        self.bin_id = number
+    def selected(self, observation, number, model, data, body=None):
+        self.bin_id, self.body = number, number if body is None else body
         self.area = Workspace.from_model(model)
         self.step_s = model.opt.timestep
         names = (model.geom(i).name for i in range(model.ngeom))
@@ -120,7 +121,7 @@ class BinRecord:
             self.fault_stage = stage
         if stage in ("settle", "check"):
             try:
-                check_result(model, data, self.bin_id)
+                check_result(model, data, self.body)
             except MotionError as exc:
                 self.settle_error = str(exc)
                 self.fault_stage = self.fault_stage or stage

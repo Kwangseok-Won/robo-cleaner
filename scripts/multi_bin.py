@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from contextlib import nullcontext
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -126,12 +127,18 @@ def decorate(spec, body, tag, number):
         )
 
 
-def build(tag, ids, tower, swap, occupied=(), rebuild=None):
+def counts(plain):
+    """How many bins there may be. The marks of a single one are in pick_place.py."""
+    return (1, 2, 3) if plain else (2, 3)
+
+
+def build(tag, ids, tower, swap, occupied=(), rebuild=None, plain=None):
     """Construct a test fixture. The controller gets a photograph only.
 
     rebuild() may change the scene before it is compiled.
+    plain: the desk with one mark, see plain_desk.py. Without it there are eight.
     """
-    if tuple(ids) not in (BIN_IDS[:2], BIN_IDS):
+    if tuple(ids) not in [BIN_IDS[:count] for count in counts(plain)]:
         raise ValueError("Expected bins 6, 7 and optionally 8")
     if not set(occupied) <= set(ids) or len(occupied) != len(set(occupied)):
         raise ValueError("Invalid occupied bins")
@@ -155,7 +162,8 @@ def build(tag, ids, tower, swap, occupied=(), rebuild=None):
                     size=g.size,
                     rgba=g.rgba,
                 )
-        decorate(spec, body, tag, number)
+        if plain is None:
+            decorate(spec, body, tag, number)
         if number in occupied:
             name = f"stored_{number}"
             stored = spec.worldbody.add_body(
@@ -171,23 +179,26 @@ def build(tag, ids, tower, swap, occupied=(), rebuild=None):
                 friction=prototype.friction,
                 rgba=prototype.rgba,
             )
-    for number, xy in zip(pick.DESK_TAGS, pick.TASK["desk_xy_m"], strict=True):
+    if plain is None:
+        for number, xy in zip(pick.DESK_TAGS, pick.TASK["desk_xy_m"], strict=True):
+            pick.stick(
+                spec,
+                tag,
+                spec.worldbody,
+                number,
+                [*xy, pick.DESK + pick.PAPER / 2],
+                stack=False,
+            )
         pick.stick(
             spec,
             tag,
-            spec.worldbody,
-            number,
-            [*xy, pick.DESK + pick.PAPER / 2],
+            spec.body("box"),
+            pick.BOX,
+            [0, 0, (stack.HEIGHT + pick.PAPER) / 2],
             stack=False,
         )
-    pick.stick(
-        spec,
-        tag,
-        spec.body("box"),
-        pick.BOX,
-        [0, 0, (stack.HEIGHT + pick.PAPER) / 2],
-        stack=False,
-    )
+    else:
+        plain.furnish(spec)
     if rebuild is not None:
         rebuild(spec)
     return spec.compile()
@@ -394,6 +405,7 @@ def run(
     rested=False,
     steer=None,
     room=None,
+    plain=None,
 ):
     """Keep output optional, including for callers that expect an exception.
 
@@ -403,6 +415,7 @@ def run(
     push() gets the first moves. What it returns may push the arm after every step.
     rested: see start().
     steer: see trial() in bin_motion.py. room: see plan() in top_box.py.
+    plain: see build(). The bins get their numbers from the left then, from 1 on.
     """
     record = Episode(out) if out is not None else None
     trace = record_factory(record, sample=sample) if log else None
@@ -438,6 +451,7 @@ def run(
             rested,
             steer,
             room,
+            plain,
         )
     except (ValueError, RuntimeError) as exc:
         publish("STOP", reason=str(exc))
@@ -469,16 +483,18 @@ def _execute(
     rested=False,
     steer=None,
     room=None,
+    plain=None,
 ):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
-    if count not in (2, 3):
+    if count not in counts(plain):
         raise ValueError("Use two or three bins")
     ids = BIN_IDS[:count]
-    model = build(tag, ids, tower, swap, occupied, rebuild)
+    model = build(tag, ids, tower, swap, occupied, rebuild, plain)
     if arrange is not None:
         arrange(model)
     data = start(model, rested=True) if rested else start(model)
-    with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
+    size = plain.size if plain else (pick.HEIGHT, pick.WIDTH)
+    with mj.Renderer(model, *size) as renderer, plain or nullcontext():
         key = (
             trace.episode_id
             if trace
@@ -489,11 +505,16 @@ def _execute(
         area = Workspace.from_model(model)
 
         def scan(sequence, name):
-            image = bin_capture.read(renderer, data, key, sequence)
+            if plain:
+                image, joints = plain.photograph(renderer, model, data)
+            else:
+                image = bin_capture.read(renderer, data, key, sequence)
             if spoil is not None:
                 image = spoil(image)
             if record:
                 record.capture(name, image, data.time)
+            if plain:
+                return plain.sense(image, joints, tower)
             return sense(image, tag, ids, tower)
 
         try:
@@ -505,8 +526,13 @@ def _execute(
                 trace.stop = reason
                 trace.emit("SELECT", "stopped", reason)
             raise StartError(reason, key) from exc
+        body, judged = chosen, {}
+        if plain:  # the robot counts them by itself. The judge knows which one it is
+            goal = observation.bins[chosen]
+            body = plain.body(model, goal)
+            judged = {"body": body}
         if trace:
-            trace.selected(observation, chosen, model, data)
+            trace.selected(observation, chosen, model, data, **judged)
 
         def replan(attempt):
             # Stay on this clock. Never move on an old observation or after CHECK.
@@ -519,8 +545,9 @@ def _execute(
                 if attempt >= pick.CONFIG["decision"]["attempts_per_object"]:
                     if trace:
                         trace.reselected(fresh, chosen, photo=photo)
-                    return chosen, ()
-                number, next_moves = plan(fresh, chosen, tower, area, room)
+                    return body, ()
+                same = plain.again(fresh, goal) if plain else chosen
+                number, next_moves = plan(fresh, same, tower, area, room)
             except ValueError as exc:
                 if trace:
                     trace.reselected(None, None, reason=str(exc), photo=photo)
@@ -529,7 +556,7 @@ def _execute(
                 trace.reselected(fresh, number, photo=photo)
             if change_moves is not None:
                 next_moves = change_moves(next_moves)
-            return number, next_moves
+            return body, next_moves
 
         if change_moves is not None:
             moves = change_moves(moves)
@@ -550,7 +577,7 @@ def _execute(
                 data,
                 moves,
                 ids,
-                chosen,
+                body,
                 tower,
                 observe=observe,
                 replan=replan,
@@ -571,6 +598,8 @@ def _execute(
                 reason = decision["reason"] if decision else "judge_unavailable"
                 return model, data, {"unconfirmed": reason}
         result["empty"] = observation.empty
+        if plain:
+            result["target"] = chosen
         if record:
             renderer.update_scene(data, camera="overview")
             record.capture("settled", renderer.render(), data.time)

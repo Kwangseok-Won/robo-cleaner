@@ -11,6 +11,7 @@ Usage (from the repository root):
     uv run --locked python scripts/eval30.py --error zero 0.5    # docs/pilot.md
     uv run --locked python scripts/eval30.py --error zero 0.25 play 0.25 push 10
     uv run --locked python scripts/eval30.py --error together 1 --control steady
+    uv run --locked python scripts/eval30.py --marks one --level 1  # docs/one_mark.md
 """
 
 import argparse
@@ -147,7 +148,8 @@ def check(verdict, event, results, goals):
         return logged
     timeout = verdict["reason"] == "Episode timeout"
     return logged | {
-        "chosen": verdict["bin_id"] in goals,
+        # With one mark the robot counts the bins by itself
+        "chosen": verdict.get("layout_bin", verdict["bin_id"]) in goals,
         "settled": verdict["outcome"] == "success",
         "R-02": not event["fallen"],
         "R-03": verdict["elapsed_s"] <= LIMIT and not timeout,
@@ -155,16 +157,19 @@ def check(verdict, event, results, goals):
     }
 
 
-def evaluate(seed, condition, error=None, control=None):
+def evaluate(seed, condition, error=None, control=None, marks="all", level=5):
     """Run one episode. Returns a line of the table.
 
-    Only another controller than v1.0 gets a column, so the lines of v1.0 stay as they
-    are in docs/demo/.
+    Only what is not as in v1.0 gets a column, so the lines of v1.0 stay as they are in
+    docs/demo/. The bins have the numbers of the layout, whatever the robot calls them.
     """
     layout = bin_layout.draw(seed, condition)
+    if marks == "one":
+        layout = bin_layout.of_level(layout, level)
     goals = asked(layout)
+    case = {"condition": condition, "error": error, "control": control}
     try:
-        verdict = run.main(seed, condition=condition, error=error, control=control)
+        verdict = run.main(seed, **case, marks=marks, level=level)
         episode = verdict["episode_id"]
         record, events, results = records(episode, verdict["outcome"])
     except Exception as fault:
@@ -184,11 +189,12 @@ def evaluate(seed, condition, error=None, control=None):
         "condition": condition,
         "error": bin_errors.label(error or ()),
         **({"control": " ".join(control)} if control else {}),
+        **({"marks": marks, "level": level} if marks != "all" else {}),
         "code": code_version(),
         "episode_id": episode,
         "full_bins": " ".join(map(str, layout.occupied)),
         "asked": " ".join(map(str, goals)),
-        "bin": verdict["bin_id"] or "",
+        "bin": verdict.get("layout_bin", verdict["bin_id"]) or "",
         "outcome": verdict["outcome"],
         "reason": verdict["reason"],
         "stage": broke_off(verdict, events, results),
@@ -214,6 +220,8 @@ def report(rows):
     setting = f"{first['condition']} {first['error']}".strip()
     if "control" in first:
         setting += f", control {first['control']}"
+    if "marks" in first:
+        setting += f", marks {first['marks']}, level {first['level']}"
     print(f"\n{total} episodes, code {first['code']}, condition {setting}")
     for name, meaning in {**CHECKS, "all": "every line above"}.items():
         counted = [row[name] for row in rows if row[name] != ""]
@@ -304,6 +312,14 @@ def main():
         metavar="NAME",
         help=f"instead of v1.0: {', '.join(run.CONTROLS)}. Its parts may follow",
     )
+    parser.add_argument("--marks", choices=run.MARKS, default="all")
+    parser.add_argument(
+        "--level",
+        type=int,
+        choices=run.LEVELS,
+        default=5,
+        help="with --marks one, from 1 (one box and one bin) to 5 (a tower and three)",
+    )
     parser.add_argument(
         "--out", type=Path, help="new CSV file, default one in results/eval/"
     )
@@ -321,7 +337,11 @@ def main():
         run.controller(args.control)
     except ValueError as fault:
         parser.error(f"--control: {fault}")
+    if args.marks == "all" and args.level < 5:
+        parser.error("--level needs --marks one")
     words = [args.condition, str(first), str(last)]
+    if args.marks != "all":
+        words = [f"{args.marks}_mark", f"level{args.level}", *words]
     name = "_".join([*words, *(args.error or []), *(args.control or [])])
     path = Path(f"results/eval/{name}.csv")
     try:  # before the first episode runs
@@ -332,7 +352,7 @@ def main():
         parser.error(f"--out: {fault}")
     seeds = range(first, last + 1)
     own = os.fstat(stream.fileno())
-    setting = args.condition, error, args.control
+    setting = args.condition, error, args.control, args.marks, args.level
     try:
         with stream:
             rows = fill(stream, (evaluate(seed, *setting) for seed in seeds))

@@ -17,6 +17,10 @@ LOGS = Path("logs")
 RUNS = Path("results/runs")
 # The fixed layout of day 11, then the conditions of scripts/bin_layout.py.
 CONDITIONS = ("fixed", "layout", "camera", "warm", "cold", "dim")
+# all: eight marks and the floor patterns tell where everything is. one: a single mark
+# lies on the desk, see robo_cleaner.perception. The robot counts the bins from the left
+MARKS = ("all", "one")
+LEVELS = range(1, 6)  # from one box and one bin up to everything, scripts/bin_layout.py
 # Other controllers than v1.0, and the script whose options() makes them.
 CONTROLS = {"steady": "steady_arm", "learned": "learned_arm"}
 
@@ -34,18 +38,32 @@ def _experiment():
     return _load("multi_bin", "compare_episodes")
 
 
-def _fixture(seed, condition, error):
+def _fixture(seed, condition, error, marks="all", level=5):
     """The full bins and the changes to the scene, as options of multi_bin.run()."""
+    (layouts,) = _load("bin_layout")
+    stage = layouts.LEVELS[level]
+    moves, faults, photo = [], {}, {}
+    if marks == "one":
+        (plain,) = _load("plain_desk")
+        moves.append(plain.hang_phone)
+        faults = {"plain": plain.PlainDesk(), "count": len(stage.bins)}
+        faults["tower"], photo = stage.boxes == 2, {"shape": plain.SHAPE}
+    if stage.boxes == 1:
+        moves.append(layouts.turn_like_a_tower)
     if condition == "fixed":
-        occupied, moves = random.Random(seed).choice([(), (6,), (6, 8)]), []
+        occupied = random.Random(seed).choice([(), (6,), (6, 8)])
+        occupied = tuple(n for n in occupied if stage.full and n in stage.bins)
     else:
-        (layouts,) = _load("bin_layout")
         layout = layouts.draw(seed, condition)
-        occupied, moves = layout.occupied, [partial(layouts.arrange, layout=layout)]
-    faults = {}
+        if marks == "one":
+            layout = layouts.of_level(layout, level)
+        occupied = layout.occupied
+        moves.append(partial(layouts.arrange, layout=layout))
+        if marks == "one":  # nobody measures where the phone hangs and the sheet lies
+            moves.append(partial(plain.by_eye, layout=layout, seed=seed))
     if error:
         (errors,) = _load("bin_errors")
-        faults = errors.prepare(seed, *error)._asdict()
+        faults |= errors.prepare(seed, *error, **photo)._asdict()
         # As if the scene had been built that way.
         moves.insert(0, faults.pop("disturb"))
 
@@ -111,19 +129,27 @@ def main(
     condition: str = "fixed",
     error: tuple[str | float, ...] | None = None,
     control: tuple[str, ...] | None = None,
+    marks: str = "all",
+    level: int = 5,
 ) -> dict:
     """Choose the fixture only. All bin decisions come from the current image.
 
     error: a name of scripts/bin_errors.py and its size, to see what it does. Several of
     them follow each other: ("zero", 0.25, "play", 0.25).
     control: see controller(). Without it v1.0 drives the arm.
+    marks: see MARKS. level: see LEVELS. Only the desk with one mark has all of them.
     An exception has the attribute episode_id when an episode had begun.
     """
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
     if condition not in CONDITIONS:
         raise ValueError(f"Expected a condition from {CONDITIONS}")
-    fixture = _fixture(seed, condition, error) | controller(control)
+    if marks not in MARKS:
+        raise ValueError(f"Expected marks from {MARKS}")
+    if level not in LEVELS or (marks == "all" and level < 5):
+        raise ValueError("Expected a level from 1 to 5, and 5 without --marks one")
+    fixture = {"tower": True} | _fixture(seed, condition, error, marks, level)
+    fixture |= controller(control)
     bins, replay = _experiment()
     frames, begun = [], []
     summary = model = None
@@ -155,6 +181,8 @@ def main(
             }
         else:
             result = {**case, "bin_id": trace.bin_id, **trace.result}
+            if marks == "one":  # its number in the layout, which the robot never gets
+                result["layout_bin"] = trace.body
         line = _summarize(directory, result)
         if record and trace.result is not None:
             replay.save_frames(directory, model, frames, line)
@@ -167,10 +195,11 @@ def main(
         case["error"] = errors.label(error)
     if control:
         case["control"] = " ".join(control)
+    if marks != "all":
+        case |= {"marks": marks, "level": level}
     with _named(begun):
         try:
             _, _, metrics = bins.run(
-                tower=True,
                 out=RUNS,
                 log=True,
                 sample=sample if record else None,
@@ -214,6 +243,19 @@ def cli() -> int:
         metavar="NAME",
         help=f"instead of v1.0: {', '.join(CONTROLS)}. Its parts may follow",
     )
+    parser.add_argument(
+        "--marks",
+        choices=MARKS,
+        default="all",
+        help="all: on the desk, the box and the bins. one: a single one on the desk",
+    )
+    parser.add_argument(
+        "--level",
+        type=int,
+        choices=LEVELS,
+        default=5,
+        help="with --marks one, from 1 (one box and one bin) to 5 (a tower and three)",
+    )
     args = parser.parse_args()
     if args.seed < 0:
         parser.error("--seed must be non-negative")
@@ -228,6 +270,8 @@ def cli() -> int:
             condition=args.condition,
             error=error,
             control=args.control,
+            marks=args.marks,
+            level=args.level,
         )
     except Exception as exc:  # noqa: BLE001
         # A traceback would end with 1, the code of a verdict.
