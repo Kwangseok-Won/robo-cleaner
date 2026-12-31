@@ -4,7 +4,7 @@ import { FIRST, modelOf, mujoco, viewOf, VIEWS } from "../robot_view.js";
 
 // model: the number of the scene. qpos: the pose in it.
 export default function RobotView({ model: number, qpos, told }) {
-  const canvas = useRef(null), view = useRef(null), newest = useRef(null), drawing = useRef(false), side = useRef(FIRST);
+  const canvas = useRef(null), view = useRef(null), scene = useRef(0), newest = useRef(null), drawing = useRef(false), side = useRef(FIRST);
   const [shown, setShown] = useState(null), [fault, setFault] = useState(""), [from, setFrom] = useState(FIRST);
   useEffect(() => {
     if (!number) return;
@@ -19,6 +19,7 @@ export default function RobotView({ model: number, qpos, told }) {
         view.current.from(side.current);
       }
       view.current.set(mj, modelOf(mj, bytes)); // the scene before stays until the new one is here
+      scene.current = number;
       setShown(number);
       setFault("");
     };
@@ -30,15 +31,19 @@ export default function RobotView({ model: number, qpos, told }) {
   // once, and the program has to hear of this page, or it stops the robot.
   useEffect(() => {
     if (shown !== number || !qpos) return;
-    newest.current = qpos;
+    newest.current = { number, qpos };
     if (drawing.current) return;
     drawing.current = true;
     const next = () => {
       const asked = performance.now();
       requestAnimationFrame(() => {
-        view.current?.show(newest.current);
+        const { number: of, qpos: pose } = newest.current;
         newest.current = null;
-        setTimeout(() => { if (newest.current) next(); else drawing.current = false; }, performance.now() - asked);
+        try {
+          if (of === scene.current) view.current?.show(pose); // another scene may have come since then
+        } finally { // whatever happens, the next pose is drawn
+          setTimeout(() => { if (newest.current) next(); else drawing.current = false; }, performance.now() - asked);
+        }
       });
     };
     next();

@@ -198,7 +198,7 @@ uv run --locked python scripts/compare_controls.py docs/demo/robust/figure.json 
 - 둘째 줄은 신경망을 더한 팔로 에피소드 하나를 실행하고 결과를 한 줄로 출력합니다. `--control learned`를 빼면 v1.0은 같은 배치에서 위 상자를 쳐서 실패합니다.
 - 셋째 줄은 저장한 표에서 이 문서의 횟수, 신뢰구간과 p를 다시 계산하고 그림을 그립니다. 표와 문서가 다르면 [테스트](../tests/integration/test_compare_controls.py)가 실패합니다.
 - [에피소드별 결과](demo/robust/)의 폴더 이름은 `--control` 뒤에 적은 말이고, 파일 이름은 넣은 외란입니다. `learned_released`는 v1.0 위에 신경망을 더한 것입니다. 표의 `code`에 적힌 `5748bae+`는 그 커밋에 이 문서와 함께 올린 변경을 더한 코드라는 뜻입니다.
-- 더 실행한 372회의 표는 저장하지 않았습니다. `together 1`을 다시 세려면 [설정 파일](../config/robo_cleaner.toml)의 `choose_seeds`를 `[7000, 7399]`로, `choose_errors`를 `["together 1"]`로 바꾸고 `uv run --locked python scripts/learn_correction.py explain steady`를 실행합니다. `alone`이 고전 보정, `network`가 신경망을 더한 횟수입니다. 밀침을 뺀 횟수는 `together 1` 대신 나머지 일곱 가지의 이름과 크기를 적으면 나옵니다. 189회의 결과와 새 시드의 86회, 84회도 `choose_seeds`와 `choose_errors`만 바꾸면 같은 방법으로 셉니다. `path`는 목록 맨 앞에 오차가 없는 조건 `""`이 있어야 나옵니다. 없으면 `alone`과 같습니다.
+- 더 실행한 372회의 표는 저장하지 않았습니다. `together 1`을 다시 세려면 [설정 파일](../config/robo_cleaner.toml)의 `choose_seeds`를 `[7000, 7399]`로, `choose_errors`를 `["together 1"]`로 바꾸고 `uv run --locked python scripts/learn_correction.py explain steady --light`를 실행합니다. `--light`는 저장한 가중치를 [배울 때의 조건](../models/correction/README.md#다시-만들기)입니다. `alone`이 고전 보정, `network`가 신경망을 더한 횟수입니다. 밀침을 뺀 횟수는 `together 1` 대신 나머지 일곱 가지의 이름과 크기를 적으면 나옵니다. 189회의 결과와 새 시드의 86회, 84회도 `choose_seeds`와 `choose_errors`만 바꾸면 같은 방법으로 셉니다. `path`는 목록 맨 앞에 오차가 없는 조건 `""`이 있어야 나옵니다. 없으면 `alone`과 같습니다.
 
 설명에 쓴 횟수 가운데 셋은 아래 명령으로 다시 셀 수 있습니다.
 
