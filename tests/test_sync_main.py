@@ -2723,6 +2723,42 @@ def test_comparisons_do_not_start_html(helper, tmp_path, comparison):
     )
 
 
+def test_comment_fence_cannot_hide_real_code_block(helper, tmp_path):
+    base = b"<!--\n~~~\n-->\n\n~~~\nrate = 1\nprint(0)\n~~~\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"rate = 1", b"speed = 1"),
+            base.replace(b"print(0)", b"print(rate)"),
+            tmp_path,
+        )
+
+
+def test_later_indented_fence_does_not_block_prose(helper, tmp_path):
+    base = b"First line\nSecond line\n\n    ~~~\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == b"One line\nTwo line\n\n    ~~~\n"
+
+
+def test_list_link_does_not_join_separate_inline_code_items(helper, tmp_path):
+    base = b"- [Docs](guide.md)\n- Run `one`\n- Run `two`\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"`one`", b"`first`"),
+        base.replace(b"`two`", b"`second`"),
+        tmp_path,
+    )
+    assert result == b"- [Docs](guide.md)\n- Run `first`\n- Run `second`\n"
+
+
 def test_unmatched_run_does_not_hide_multiline_code(helper):
     with pytest.raises(helper["PauseError"], match="code span"):
         helper["guard_code_spans"]([b"First ``", b"Example `a", b"b`"], {1, 2})

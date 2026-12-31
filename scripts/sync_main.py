@@ -583,19 +583,47 @@ def front_matter_end(lines):
 
 
 def guard_code_spans(lines, edited):
-    """Only auto-merge prose when its paragraph's code spans fit on one line."""
-    fence = None
+    """Check each edited paragraph in context, up to its next boundary."""
+    last = max(edited, default=-1)
+    fence = title = html_end = None
     touched = ambiguous = markup = False
     tick_lines = 0
     for i, line in enumerate(lines):
-        previous, fence = fence, fence_after(fence, line)
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
-        # Thematic breaks and setext underlines also end a paragraph.
+        item = re.match(rb" {0,3}(?:[-*+]|[0-9]{1,9}[.)])(?:\s|$)", line)
         rule = re.fullmatch(rb" {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*\n?", line)
-        if previous or fence or heading or rule or not line.strip():
+        boundary = heading or rule or item or not line.strip()
+        if i > last and (boundary or not touched):
+            break
+        # A comment is not a Markdown block opener. Never let a fence inside
+        # a multiline HTML literal change the meaning of the following text.
+        if not fence and not html_end:
+            for opening, closing in (
+                (b"<!--", b"-->"),
+                (b"<?", b"?>"),
+                (b"<![CDATA[", b"]]>"),
+            ):
+                if line.rfind(opening) > line.rfind(closing):
+                    html_end = closing
+                    break
+        if html_end:
+            check(
+                i not in edited and b"~~~" not in line and b"```" not in line,
+                "Ambiguous HTML or Markdown fence.",
+            )
+            if html_end in line and line.rfind(html_end) > line.rfind(b"<!--"):
+                html_end = None
+            continue
+        previous, fence = fence, fence_after(fence, line)
+        if previous or fence:
+            check(i not in edited, "Edit inside a code block.")
+        elif heading and line.startswith(b"#") and i <= last:
+            title = line
+        if previous or fence or boundary:
             touched = ambiguous = markup = False
             tick_lines = 0
-            continue
+            if previous or fence or not item or rule:
+                continue
         # Matching an orphan backtick to an opener on a later line can
         # misclassify the code in between as independent sentences.
         width = 0
@@ -621,6 +649,7 @@ def guard_code_spans(lines, edited):
         tick_lines += b"`" in line
         ambiguous |= bool(width) or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
+    return title
 
 
 def replace_bullet(old, local, remote):
@@ -643,15 +672,7 @@ def replace_bullet(old, local, remote):
     def section(lines, position):
         body = front_matter_end(lines)
         check(position >= body, "List inside front matter.")
-        guard_code_spans(lines[body:], {position - body})
-        heading = None
-        fence = None
-        for line in lines[body:position]:
-            fence = fence_after(fence, line)
-            if not fence and line.startswith(b"#"):
-                heading = line
-        check(fence is None, "List item inside a code block.")
-        return heading
+        return guard_code_spans(lines[body:], {position - body})
 
     j = after.index(item)
     check(
@@ -712,7 +733,6 @@ def merge_markdown(old, local, remote):
     check(len(before) == len(left) == len(right), "Overlapping text edits.")
     original = Counter(before)
     result = []
-    fence = None
     body = front_matter_end(before)
     edited = {
         i - body
@@ -725,16 +745,12 @@ def merge_markdown(old, local, remote):
         if a != b or a != c:
             check(
                 i >= body
-                and not fence
                 and original[a] == 1
                 and all(plain_text(line) for line in (a, b, c))
                 and (a in (b, c) or b == c)
                 and all(line == a or line not in original for line in (b, c)),
                 "Ambiguous or competing Markdown edits.",
             )
-        # A changed line must be plain text, so all sides share the fences.
-        if i >= body:
-            fence = fence_after(fence, a)
         result.append(c if a == b else b)
     guard_code_spans(result[body:], edited)
     return b"".join(result)
