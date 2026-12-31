@@ -11,7 +11,7 @@
 ## 필요한 것
 
 - Windows 11이나 Linux. v1.0은 Linux에서만 평가했습니다.
-- [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). uv는 최신으로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
+- [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). 설치한 뒤에는 터미널을 새로 엽니다. uv가 이미 있으면 `uv self update`로 최신으로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
 - Python 3.15, MuJoCo 4.1.0, NumPy 2.5.5. uv가 받으므로 따로 설치하지 않습니다([개발 환경 명세](env.md)).
 - 디스크 여유 약 1GB.
 - 화면이 없는 Linux에서는 `sudo apt update && sudo apt install libegl1 libgl1`로 그림 라이브러리를 설치합니다.
@@ -27,11 +27,12 @@
 
 ## 실행
 
+화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
+
 ```bash
 uv run --locked python src/run.py --seed 200 --condition layout
 ```
 
-- 화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
 - `--seed`는 물건의 배치를 정하는 번호입니다. 번호와 조건이 같으면 배치도 같습니다. `--condition layout`은 [30회 평가](eval.md#평가-조건)처럼 자리와 각도까지 조금씩 바꿉니다.
 - 한 번에 하나씩 실행합니다. 모든 실행이 같은 기록 파일에 씁니다.
 
@@ -73,6 +74,8 @@ t_s,state
 
 ## 기록은 어디에 남나
 
+**`logs/`와 `results/`는 Git에 올리지 않습니다.** 없으면 실행할 때 생깁니다. 근거로 남길 기록만 골라 [`docs/demo/`](demo/)에 복사합니다.
+
 ```mermaid
 flowchart LR
     run(["src/run.py --seed 200"]) --> line["화면에 한 줄<br/>outcome과 까닭"]
@@ -101,7 +104,7 @@ flowchart LR
 | `results/runs/latest.json` | 마지막으로 끝난 에피소드의 `episode.json` | 새 결과로 바뀜 |
 | `MUJOCO_LOG.TXT` | MuJoCo가 낸 경고. 지금은 위의 `WARNING` 한 줄뿐이라 보지 않아도 됩니다 | 뒤에 이어 적음 |
 
-**여러 파일을 잇는 것은 `episode_id`입니다.** 화면에 나온 ID로 세 곳을 찾습니다. `logs/run_200.csv`에는 ID가 없습니다. 같은 시드를 다시 실행했으면 그 에피소드의 폴더에 있는 사본을 봅니다.
+**여러 파일을 잇는 것은 `episode_id`입니다.** 화면에 나온 ID로 `logs/events.jsonl`, `logs/results.csv`와 `results/runs/`에서 찾습니다. `logs/run_200.csv`에는 ID가 없습니다. 같은 시드를 다시 실행했으면 그 에피소드의 폴더에 있는 사본을 봅니다.
 
 성공하지 못해도 기록은 남습니다. 끝난 모습에 따라 남는 것이 다릅니다.
 
@@ -109,13 +112,15 @@ flowchart LR
 | --- | ---: | --- | --- | --- |
 | `success` · 상자를 놓음 | 0 | `FINISH`까지 | 한 줄 | 있음 |
 | `stop` · 집기 전에 멈춤 | 1 | `SELECT`만 | 없음 | 없음 |
-| `failure` · 움직이다가 실패함 | 1 | 멈춘 단계와 `FINISH` | 한 줄 | 없음 |
+| `failure` · 움직이다가 실패함 | 1 | 멈춘 단계까지, 끝에 `FINISH` | 한 줄 | 없음 |
 | 없음 · `Episode error`가 나옴 | 2 | 지난번 결과가 그대로 있을 수 있음 | 대개 없음 | 대개 없음 |
 
+- 종료 코드는 실행한 바로 뒤에 봅니다. Linux는 `echo $?`, PowerShell은 `$LASTEXITCODE`입니다.
 - 빈 수납장이 없어서 나온 `stop`은 고장이 아니라 맞는 결과입니다. 판정할 동작이 없어서 `logs/results.csv`에는 적지 않습니다.
 - 멈춘 까닭은 [운영 절차의 표](runbook.md#멈추거나-실패하면)에서 찾습니다.
-- 개발 서버로 [실행 로그 화면](web_pages.md#실행하는-동안-보기)을 열면 사건과 사진을 나란히 봅니다. `--record`를 붙여 실행한 에피소드는 [3D 자세](web_pages.md#사진과-3d-자세-함께-보기)도 나옵니다.
-- 이 기록은 Git에 올라가지 않습니다. 남에게 3D로 보이려면 처음부터 `--record`를 붙여 실행하고 [파일 하나로 만들어](monitoring.md#한-에피소드를-파일-하나로-만들기) 보냅니다.
+- 상자를 집지 못하면 사진을 다시 찍습니다. 첫 번째 뒤에는 `rescan_1.png`, 두 번째 뒤에는 `rescan_2.png`가 같은 폴더에 남습니다.
+- [개발 서버](web_pages.md#열기)로 [실행 로그 화면](web_pages.md#실행하는-동안-보기)을 열면 사건과 사진을 나란히 봅니다. `--record`를 붙여 실행한 에피소드는 [3D 자세](web_pages.md#사진과-3d-자세-함께-보기)도 나옵니다.
+- 남에게 3D로 보이려면 처음부터 `--record`를 붙여 실행하고 [파일 하나로 만들어](monitoring.md#한-에피소드를-파일-하나로-만들기) 보냅니다.
 
 ## Scene
 

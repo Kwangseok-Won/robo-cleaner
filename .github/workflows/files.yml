@@ -17,6 +17,11 @@ jobs:
         run: |
           pipx install uv==0.13.9
           uvx pre-commit==4.7.0 run --all-files
-      # Without a rendering backend. The tests that start the robot are skipped here.
+      # docs/README.md names these two for a machine without a display. Its test starts
+      # the robot, and skips that without them.
+      - name: Install what draws without a screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1
       - name: Test the check that is written here, and what the documents say
-        run: uv run --locked pytest -q tests/test_check_files.py tests/test_release.py tests/test_readme.py
+        run: MUJOCO_GL=egl uv run --locked pytest -q tests/test_check_files.py tests/test_release.py tests/test_readme.py

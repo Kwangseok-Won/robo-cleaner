@@ -23,16 +23,33 @@ def read(name):
 
 FRONT, GUIDE = read("README.md"), read("docs/README.md")
 RUN = "uv run --locked python src/run.py "
+SAME = "--seed", "200", "--condition", "layout"
+FAIL = "--error", "soft", "0.982"  # then the box turns, and the arm stops
+# A Wayland desktop is found in XDG_RUNTIME_DIR, even without WAYLAND_DISPLAY.
+SCREENS = "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "MUJOCO_GL"
 render = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
     reason="Requires a MuJoCo rendering backend",
 )
+linux = pytest.mark.skipif(sys.platform != "linux", reason="Others have a display")
+
+
+def section(text, heading):
+    """What stands below the heading that begins like this, up to the next one."""
+    whole = rf"^## {heading}[^\n]*\n(.*?)^## "
+    (one,) = re.findall(whole, text, re.MULTILINE | re.DOTALL)
+    return one
 
 
 def block(text, language, start):
-    """The one code block in this language that begins like this."""
+    """The first code block in this language that begins like this."""
     found = re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
-    (one,) = [code for code in found if code.startswith(start)]
+    return next(code for code in found if code.startswith(start))
+
+
+def command(text, start):
+    """The command that begins like this. A page may tell it more than once."""
+    (one,) = set(re.findall(rf"`({start} [^`]+)`", text))
     return one
 
 
@@ -44,9 +61,32 @@ def table(text, heading):
     return [[cell.strip() for cell in row] for row in cells]
 
 
+def row_of(outcome):
+    """What the guide says of this end, without its name."""
+    columns = "종료 코드 | `logs/run_<시드>.csv` | `logs/results.csv` | `settled.png` |"
+    assert f"| `outcome` | {columns}\n" in GUIDE
+    (row,) = [r for r in table(GUIDE, "`outcome`") if r[0].startswith(f"{outcome} · ")]
+    return row[1:]
+
+
 def names(cell):
     """The files that a cell names."""
     return [name for name in re.findall(r"`([^`]+)`", cell) if "." in name]
+
+
+def told_files(key, seed):
+    """Every file that the guide names, as this episode has to call it."""
+    told = set()
+    for file, what, _ in table(GUIDE, "파일"):
+        path = file.strip("`").replace("<episode_id>", key)
+        told |= {path + name for name in names(what)} if path[-1] == "/" else {path}
+    return {path.replace("run_200.csv", f"run_{seed}.csv") for path in told}
+
+
+def new_terminal(**settings):
+    """Nothing in it helps a machine without a display. Only these settings are made."""
+    kept = {name: value for name, value in os.environ.items() if name not in SCREENS}
+    return kept | settings
 
 
 def launch(directory, *options, **others):
@@ -61,27 +101,56 @@ def launch(directory, *options, **others):
     )
 
 
+def printed(process):
+    """The result is one line. Whoever reads it line by line can rely on that."""
+    (line,) = process.stdout.splitlines()
+    return json.loads(line)
+
+
 def left_in(directory):
+    """The files, with what is in them."""
     files = (path for path in directory.rglob("*") if path.is_file())
-    return {path.relative_to(directory).as_posix() for path in files}
+    return {path.relative_to(directory).as_posix(): path.read_bytes() for path in files}
 
 
-def states(path):
+def rows_of(path):
+    """The rows of a table that is there. Its heading and empty lines do not count."""
+    if not path.exists():
+        return []
     with path.open(encoding="utf-8", newline="") as stream:
-        return [row["state"] for row in csv.DictReader(stream)]
+        return list(csv.DictReader(stream))
+
+
+def events_of(directory):
+    lines = (directory / "logs/events.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
 
 
 def test_both_pages_install_in_the_same_way():
-    steps = re.findall(r"^\d+\. .*?`([^`]+)`$", GUIDE, re.MULTILINE)
+    lines = section(GUIDE, "설치")
+    steps = re.findall(r"^\d+\. [^`]*`([^`]+)`", lines, re.MULTILINE)
     assert steps == block(FRONT, "bash", "git clone ").splitlines()
 
 
 def test_both_pages_name_the_locked_versions():
     packages = tomllib.loads(read("uv.lock"))["package"]
     found = {one["name"]: one["version"] for one in packages}
-    line = f"`{found['mujoco']} {found['numpy']}`"
-    assert line in FRONT and line in GUIDE
-    assert f"MuJoCo {found['mujoco']}, NumPy {found['numpy']}" in GUIDE
+    both = found["mujoco"], found["numpy"]
+    for page in (FRONT, GUIDE):
+        assert "`{} {}`".format(*both) in page
+    told = re.findall(
+        r"^- Python (\S+), MuJoCo (\S+), NumPy (\S+?)[.,] ", GUIDE, re.MULTILINE
+    )
+    assert told == [(read(".python-version").strip(), *both)]
+    # The last step of the installation shows them.
+    *_, check = block(FRONT, "bash", "git clone ").splitlines()
+    shown = [sys.executable, "-c", shlex.split(check)[-1]]
+    assert subprocess.check_output(shown, encoding="utf-8").split() == [*both]
+
+
+def test_both_pages_prepare_a_machine_without_a_display_in_the_same_way():
+    for start in ("sudo apt", "export"):
+        assert command(FRONT, start) == command(GUIDE, start)
 
 
 def test_both_pages_run_the_same_episode():
@@ -89,76 +158,130 @@ def test_both_pages_run_the_same_episode():
         assert block(FRONT, language, start) == block(GUIDE, language, start)
 
 
+def test_both_pages_call_a_file_as_the_table_does():
+    """The table is compared with real runs. The chart and the sentences follow it."""
+    told = {file.strip("`") for file, *_ in table(GUIDE, "파일")}
+    chart = re.findall(r'\["(\w+\.\w+)<br/>', block(GUIDE, "mermaid", "flowchart"))
+    assert {f"logs/{name}" for name in chart} == {n for n in told if n[:5] == "logs/"}
+    both = section(FRONT, "Getting Started") + GUIDE
+    for name in re.findall(r"""[`"]((?:logs|results)/[^`"]*)[`"]""", both):
+        name = name.replace("<시드>", "200")
+        assert any(file.startswith(name) for file in told), name
+
+
 @render
 def test_a_run_prints_and_leaves_what_the_guide_tells(tmp_path):
     options = shlex.split(block(GUIDE, "bash", RUN).removeprefix(RUN))
-    process = launch(tmp_path, *options)
+    assert options == [*SAME]
+    # Without a display only the setting of the guide helps, as in a new terminal.
+    setting = command(GUIDE, "export").removeprefix("export ")
+    alone = sys.platform == "linux" and not os.getenv("DISPLAY")
+    env = new_terminal(**dict([setting.split("=")])) if alone else None
+    process = launch(tmp_path, *options, env=env)
     assert process.returncode == 0, process.stderr
-    line = json.loads(process.stdout)
-    key, line["episode_id"] = line["episode_id"], "…"
-    assert line == json.loads(block(GUIDE, "json", "{"))
-    trace = block(GUIDE, "csv", "t_s,state\n")
-    assert (tmp_path / "logs/run_200.csv").read_text(encoding="utf-8") == trace
+    line, files = printed(process), left_in(tmp_path)
+    assert line | {"episode_id": "…"} == json.loads(block(GUIDE, "json", "{"))
+    # Both pages say it again in words.
+    both = section(FRONT, "Getting Started") + section(GUIDE, "정상이면")
+    assert set(re.findall(r"(\d+)번 수납장", both)) == {str(line["bin_id"])}
+    assert set(re.findall(r"([\d.]+)초", both)) == {str(line["elapsed_s"])}
+    trace = block(GUIDE, "csv", "t_s,state\n").splitlines()
+    assert files["logs/run_200.csv"].decode().splitlines() == trace
+    assert f"시드 200의 단계 {len(trace) - 1}개" in GUIDE
+    # The guide says that nobody has to read this file, because only this is in it.
+    (known,) = set(re.findall(r"`WARNING: ([^`…]+)", GUIDE + FRONT))
+    warnings = files["MUJOCO_LOG.TXT"].decode().splitlines()
+    assert [text for text in warnings if text.strip() and known not in text] == []
 
-    told = set()
-    for file, what, _ in table(GUIDE, "파일"):
-        path = file.strip("`").replace("<episode_id>", key)
-        told |= {path + name for name in names(what)} if path[-1] == "/" else {path}
-    assert left_in(tmp_path) == told
+
+@render
+def test_a_second_run_keeps_or_replaces_what_the_guide_tells(tmp_path):
+    """The same seed, but another end. So the new record differs from the old one."""
+    old = printed(launch(tmp_path, *SAME))["episode_id"]
+    before = left_in(tmp_path)
+    new = printed(launch(tmp_path, *SAME, *FAIL))["episode_id"]
+    now = left_in(tmp_path)
+    own = {name for name in now if name.startswith(f"results/runs/{new}/")}
+    last = {
+        "logs/run_200.csv": "run_200.csv",
+        "results/runs/latest.json": "episode.json",
+    }
+    for file, _, again in table(GUIDE, "파일"):
+        path = file.strip("`").replace("<episode_id>", old)
+        if again == "뒤에 이어 적음":
+            assert now[path].startswith(before[path]) and now[path] != before[path]
+        elif again.endswith("새 결과로 바뀜"):
+            assert now[path] == now[f"results/runs/{new}/{last[path]}"] != before[path]
+        else:
+            assert again == "폴더가 새로 생김" and own and not own & set(before)
+            kept = {name for name in before if name.startswith(path)}
+            assert kept and all(now[name] == before[name] for name in kept)
 
 
 @render
 @pytest.mark.parametrize(
     ("outcome", "options"),
     [
-        ("success", ["--seed", "200"]),
-        ("stop", ["--seed", "103"]),  # all bins are full
-        ("failure", ["--seed", "200", "--error", "soft", "0.982"]),
+        ("success", SAME),
+        ("stop", ("--seed", "103", "--condition", "layout")),  # all bins are full
+        ("failure", (*SAME, *FAIL)),
     ],
 )
 def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
-    (row,) = [cells for cells in table(GUIDE, "`outcome`") if outcome in cells[0]]
-    _, code, steps, verdict, photo = row
-    process = launch(tmp_path, *options, "--condition", "layout")
+    code, steps, verdict, photo = row_of(f"`{outcome}`")
+    process = launch(tmp_path, *options)
     assert process.returncode == int(code), process.stderr
-    line = json.loads(process.stdout)
+    line = printed(process)
     assert line["outcome"] == outcome
+    key = line["episode_id"]
 
-    seen = states(tmp_path / f"logs/run_{options[1]}.csv")
+    seen = [row["state"] for row in rows_of(tmp_path / f"logs/run_{options[1]}.csv")]
     lines = block(GUIDE, "csv", "t_s,").split()
     whole = [line.split(",")[1] for line in lines[1:]]
     if outcome == "success":
-        assert seen == whole and "`FINISH`까지" in steps
+        assert seen == whole and steps == "`FINISH`까지"
     elif outcome == "stop":
-        assert seen == ["SELECT"] and "`SELECT`만" in steps
+        assert seen == ["SELECT"] and steps == "`SELECT`만"
     else:
         assert seen[-1] == "FINISH" and seen[:-1] == whole[: len(seen) - 1]
         assert "unfold" in seen[:-1] and len(seen) < len(whole)
-        assert "멈춘 단계와 `FINISH`" in steps
-    results = tmp_path / "logs/results.csv"
-    count = len(results.read_text().splitlines()) - 1 if results.exists() else 0
-    assert {"한 줄": 1, "없음": 0}[verdict] == count
-    folder = tmp_path / "results/runs" / line["episode_id"]
-    assert {"있음": True, "없음": False}[photo] is (folder / "settled.png").exists()
+        assert steps == "멈춘 단계까지, 끝에 `FINISH`"
+
+    # What the row does not tell is there after every end.
+    folder = f"results/runs/{key}/"
+    cells = {"logs/results.csv": verdict, f"{folder}settled.png": photo}
+    absent = {path for path, cell in cells.items() if cell == "없음"}
+    files = left_in(tmp_path)
+    assert set(files) == told_files(key, options[1]) - absent
+    assert files[f"{folder}summary.json"].decode() == process.stdout
+    rows = rows_of(tmp_path / "logs/results.csv")
+    judged = [(row["episode_id"], row["outcome"], row["reason"]) for row in rows]
+    assert judged == [(key, outcome, line["reason"])] * {"한 줄": 1, "없음": 0}[verdict]
+    assert photo in ("있음", "없음")
+
+    # What the table says of the events: the places, the bin, the stages and the reason.
+    first, *_ = events = events_of(tmp_path)
+    assert first["bin_id"] == line["bin_id"]
+    assert ("bins" in first) is (outcome != "stop")
+    assert [*dict.fromkeys(event["stage"] for event in events)] == seen
+    assert {event["episode_id"] for event in events} == {key}
+    assert line["reason"] in {event["reason"] for event in events}
+    assert bool(line["reason"]) is (outcome != "success")
 
 
 @render
-@pytest.mark.skipif(sys.platform != "linux", reason="Other systems have a display")
+@linux
 def test_an_error_leaves_what_the_guide_tells(tmp_path):
     """The first run is good. Then somebody opens a new terminal without a display."""
-    (row,) = [cells for cells in table(GUIDE, "`outcome`") if "없음" in cells[0]]
-    _, code, *cells = row
+    code, *cells = row_of("없음")
     assert cells == ["지난번 결과가 그대로 있을 수 있음", "대개 없음", "대개 없음"]
-    words = "--seed", "200", "--condition", "layout"
-    line = json.loads(launch(tmp_path, *words).stdout)
-    kept = [tmp_path / name for name in ("logs/run_200.csv", "logs/results.csv")]
-    before = [path.read_bytes() for path in kept]
-    screens = ("DISPLAY", "WAYLAND_DISPLAY", "MUJOCO_GL")
-    env = {name: value for name, value in os.environ.items() if name not in screens}
-    process = launch(tmp_path, *words, env=env)
+    old = printed(launch(tmp_path, *SAME))["episode_id"]
+    before = left_in(tmp_path)
+    process = launch(tmp_path, *SAME, env=new_terminal())
     assert process.returncode == int(code) and not process.stdout
     assert "Episode error: " in process.stderr
-    assert [path.read_bytes() for path in kept] == before
-    folders = {path for path in (tmp_path / "results/runs").iterdir() if path.is_dir()}
-    (own,) = folders - {tmp_path / "results/runs" / line["episode_id"]}
-    assert left_in(own) == {"episode.json"}
+    now = left_in(tmp_path)
+    for name in ("logs/run_200.csv", "logs/results.csv"):
+        assert now[name] == before[name]
+    (own,) = {path.parent.name for path in tmp_path.glob("results/runs/*/*")} - {old}
+    assert not (tmp_path / "results/runs" / own / "settled.png").exists()
