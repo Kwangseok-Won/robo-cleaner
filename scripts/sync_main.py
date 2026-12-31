@@ -667,23 +667,51 @@ def has_html_code(data):
 NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
 ATX_HEADING = re.compile(rb" {0,3}(#{1,6})(?:[ \t\n]|$)")
 THEMATIC_BREAK = re.compile(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?")
+QUOTE_PREFIX = re.compile(rb"(?: {0,3}> ?)+")
+QUOTED_ITEM = re.compile(rb" {0,3}(?:[-+*]|([0-9]{1,9})[.)])( +)(?=\S)")
 
 
-def quoted_block_ends(line, fresh):
-    """Only a paragraph can continue without its quote markers."""
+def quoted_block(line, continuing, previous):
+    """Return whether the block ended and the outer item's content column."""
     text = line.expandtabs(4)
-    markers = re.match(rb"(?: {0,3}> ?)+", text)
-    body = text[markers.end() :]
-    if not body.strip():
-        return True
-    if body.startswith(b"    "):
-        # Within an existing quote, this may be a list's second paragraph.
-        return fresh
-    return bool(
-        ATX_HEADING.match(body)
+    pos = QUOTE_PREFIX.match(text).end()
+    level = text.count(b">", 0, pos)
+    depth = previous[1] if previous and previous[0] == level else 0
+    if not text[pos:].strip():
+        return True, (level, depth)
+    if depth and text.startswith(b" " * depth, pos):
+        pos += depth
+    elif depth:
+        # An outdented marker starts a sibling, not text in the previous item.
+        continuing = False
+        depth = 0
+    if text.startswith(b"    ", pos):
+        # An empty quote line can separate two paragraphs of the same item.
+        return not continuing and not previous, (level, depth)
+    if THEMATIC_BREAK.fullmatch(text, pos):
+        return True, (level, depth)
+    while item := QUOTED_ITEM.match(text, pos):
+        # A number other than 1 cannot interrupt an open paragraph.
+        if continuing and item[1] and int(item[1]) != 1:
+            return False, (level, depth)
+        padding = len(item[2])
+        if not depth:
+            depth = item.start(2) - pos + (padding if padding <= 4 else 1)
+        if padding > 4:
+            return True, (level, depth)  # Indented code in the item.
+        continuing = False
+        pos = item.end()
+        if nested := QUOTE_PREFIX.match(text, pos):
+            pos = nested.end()
+    body = text[pos:]
+    ended = bool(
+        not body.strip()
+        or body.startswith(b"    ")
+        or ATX_HEADING.match(body)
         or THEMATIC_BREAK.fullmatch(body)
         or (HTML_START.match(body.lstrip(b" ")) and not pending_literal(body))
     )
+    return ended, (level, depth)
 
 
 def list_depth(line, depth, after_blank, block, starts_item):
@@ -714,6 +742,7 @@ def guard_code_spans(lines, edited):
     touched = ambiguous = markup = False
     depth = None
     quoted = False
+    quote_context = None
     paragraph_start = True
     paragraph = 0
     tick_lines = 0
@@ -757,11 +786,13 @@ def guard_code_spans(lines, edited):
         # keep a completed quoted block out of the document's heading stack.
         quote_end = False
         if not fence and re.match(rb" {0,3}>", line):
-            quote_end = quoted_block_ends(line, not i or not lines[i - 1].strip())
+            quote_end, quote_context = quoted_block(line, quoted, quote_context)
             quoted = not quote_end
             boundary = True
-        elif boundary or following or fence or html_block:
-            quoted = False
+        else:
+            quote_context = None
+            if boundary or following or fence or html_block:
+                quoted = False
         block = heading or rule or underline or html_block or quote_end
         if not fence:
             depth = list_depth(line, depth, paragraph_start, block or following, item)
