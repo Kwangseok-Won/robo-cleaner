@@ -249,6 +249,117 @@ camera_turn_deg = 1.0  # C-02: about x, y and z
 smudge_px = [300, 150, 90]  # middle and radius in the picture of 640 x 480
 smudge_blur_px = 1.6
 smudge_haze = 0.3  # share of grey light
+rest_s = 2.0  # --error play, or zero with others: the arm settles before the episode begins
+push_s = 0.1  # --error push: how long it lasts. Assumed, like the size of a push
+soon_s = 0.2  # scripts/compare_controls.py counts who was lost so soon after the push
+# Steps in one turn of an STS3215, https://bam.readthedocs.io/en/latest/usage/actuators.html
+encoder_steps = 4096
+# Step of its load register, of the full duty cycle. Assumed: all of it is the full torque
+# https://docs.waveshare.com/Memory_Map_Explanation/ST_Servo_Memory_Map_Explanation
+load_step = 0.001
+
+[evaluation.together]  # --error together 1: an arm that is slightly bad in every way at once
+# Names and units of scripts/bin_errors.py. Tuned on seeds 1000-1029: v1.0 keeps all 30
+# episodes with any one of these, but only 4 with all of them, 3 of which are right stops.
+# The box (mass) and the camera (noise, lens, smudge) stay as they are.
+zero = 0.2  # assumed: a calibrated arm. docs/pilot.md begins with 0.25, which lost one box
+base = 0.002  # docs/pilot.md: glued with a ruler. Largest error that step 2 there accepts
+height = -0.001  # docs/pilot.md: the same limit, downwards
+soft = 0.9  # docs/pilot.md. A real servo is worse, docs/drive.md estimates 0.982
+worn = 0.25  # assumed: half of what cost three boxes in docs/pilot.md
+play = 0.25  # half of the class "backlash" in models/robotstudio_so101/so101.xml
+late = 20  # assumed: one control cycle, control_period_s
+push = 10  # assumed: 1 kg leans on the gripper for push_s
+
+[steady_arm]  # --control steady of scripts/eval30.py: scripts/steady_arm.py, without learning
+# models/correction/steady.npz was learned on top of these. With other values it is refused.
+blend_s = 0.5  # the correction grows from nothing after the arm has unfolded
+lean_deg = 0.25  # against play, as much as the datasheet of the STS3215 allows to each side
+lean_load_nm = 0.02  # a joint that carries less may rest on either side of its play
+rise_m = 0.003  # how much higher than planned the open jaws come in above the tower
+room_m = 0.004  # beside the box while the open jaws go down
+soft_rad_nm = 0.0035  # give of a servo from which on the box does not slip in the jaws
+common_readings = 0.3  # what the servos have in common, against the readings of one joint
+
+[learned_arm]  # --control learned: scripts/learned_arm.py
+# The stored weights belong to every line of this table. After a change they are refused.
+# How far the network may go from the command below it, along each of three directions and
+# about each of two turns on its own. All of them together move the tip by up to 16 mm.
+# Where a joint reaches the end of its range, only that joint is cut. Above the tower and
+# the bins the plan has the wrist there, so it can be 37 mm and the tool 7 degrees.
+size_m = 0.008
+size_deg = 4.0  # turn and lean of the tool
+change_m = 0.002  # in one control cycle
+change_deg = 1.0
+# What counts as 1 in the inputs of the network. None of these is a limit.
+unit_m = 0.001  # at the fingertip
+unit_deg = 0.5  # turn and lean of the tool
+unit_jaw_rad = 0.01  # how far the moving jaw is from its command
+radius_m = [0.20, 0.05]  # of the tip around the shoulder: the middle, and what counts as 1
+height_m = [0.07, 0.03]  # the same for the tip above the desk
+load_factor = 5  # for the loads of the arm motors, which are small shares
+
+[learning]  # scripts/learn_correction.py
+first_layout = 4000  # seeds from here to the next line are only for learning
+last_layout = 6999  # docs/robust_control.md compared the controllers on those after it
+layouts = 1024
+episodes = 256  # side by side: 128 arms, each of them twice with opposite deviations
+turns = 100  # each of them ends with one lesson
+shelf = 4096  # arms that have unfolded and wait for an episode
+exam = 512  # of them, the same ones every time, without any deviation
+exam_every = 10
+absent = 0.5  # chance that an error is missing in an episode
+largest = 0.25  # chance that it is as large as it gets
+hidden = [64, 64]
+hidden_critic = [128, 128]
+near = [1.0, 1.0, 1.0, 1.0, 1.0]  # points for coming all the way to a limit, see pick_batch.py
+bonus = 3.0  # points for an episode that is kept
+failed = 1.0  # points that a lost one costs
+unlifted = 8.0  # and so many more if its box was not lifted at all
+effort = 0.002  # points for the largest change along one axis, in every cycle
+# The names before a colon are the usual ones of PPO.
+fade = 0.995  # discount (gamma): what a point in the next cycle is worth now
+trust = 0.9  # lambda of GAE: how much of what comes later counts itself, and not what the
+# critic (value function) expects
+rate_critic = 0.001  # learning rate of the critic
+rounds = 8  # epochs: through all that was tried out
+part = 4096  # minibatch: answers of one step
+clip = 0.2  # clip range: making an answer likelier by more than this share gains nothing
+apart = 0.03  # target KL divergence: a lesson ends when the answers have changed that much
+warm_up = 3  # turns in which only the critic learns
+# What counts as 1 for the critic, which also sees where everything really is.
+critic_m = 0.003  # how far a thing is from where it should be
+critic_grip_m = 0.01  # from the fingertip to the box
+critic_deg = 3.0  # how far a box leans or has turned
+critic_ahead_s = 0.5  # so long before a push its force begins to show
+choose_seeds = [1000, 1063]  # the only ones on which the weights are chosen
+choose_errors = [
+  "", "soft 0.982", "play 0.5", "height -0.002", "zero 0.5",
+  "together 1", "height 0.002",
+]
+
+[learning.steady]  # on top of scripts/steady_arm.py there is little left to gain
+rate = 0.0003  # learning rate: goes down to 0 in a straight line
+# standard deviation of what is tried out, as a share of change_m and change_deg
+spread = [0.03, 0.03, 0.03, 0.1, 0.1]
+
+[learning.released]  # on top of v1.0 the way is longer
+rate = 0.001
+spread = [0.065, 0.065, 0.065, 0.15, 0.15]
+
+[learning.ranges]  # sizes of scripts/bin_errors.py, from the smallest to the largest
+softer = [0.0, 4.007]  # natural logarithm of how many times: 1 to 55, docs/drive.md
+play = [0.0, 0.5]  # models/robotstudio_so101/so101.xml, class backlash
+late = [0.0, 40.0]  # assumed: up to two control cycles
+zero = [0.0, 0.5]  # docs/pilot.md
+height = [-0.002, 0.002]  # docs/pilot.md
+worn = [0.0, 0.5]  # docs/pilot.md
+mass = [0.0, 0.2]  # docs/pilot.md, the smallest of the three sizes there
+uneven = [0.0, 0.2]  # assumed
+push = [0.0, 20.0]  # assumed: up to twice as hard as in [evaluation.together]
+base = [0.0, 0.004]  # docs/pilot.md: 2 mm with a ruler, and twice as much
+camera_m = [0.0, 0.0005]  # 58 photographs of the seeds 1000-1063 erred by 0.47 mm at most
+camera_deg = [-0.6, 0.6]  # the same: 95 of 100 by less than 0.53 degrees, the worst by 1.21
 
 [picture_watch]  # scripts/watch_pictures.py. docs/ops_report.md
 tile_px = 80  # columns A to H and rows 1 to 6 of the picture

@@ -490,19 +490,19 @@ class Study:
             self.others[name] = renderer.render().copy()
         return image
 
-    def prepare(self, seed, name, size):
+    def prepare(self, seed, *error):
         """In the place of bin_errors.prepare(), for a picture and for an episode alike.
 
         The lens is exchanged by now, so the error fits this camera. "base" moves the
         marks 1 to 4 of the released scene. If another reference lies there, build()
         moves that one by the same draw, before anybody calibrates with it.
         """
-        disturb, spoil = self.released["prepare"](seed, name, size)
-        self.smear = spoil  # the first picture of "once" comes through the same lens
-        if name != "base" or not self.own:
-            return disturb, spoil
-        self.misplace = disturb
-        return (lambda model: None), spoil
+        faults = self.released["prepare"](seed, *error)
+        self.smear = faults.spoil  # the first picture of "once" has the same lens
+        if "base" not in bin_errors.sizes(error) or not self.own:
+            return faults
+        self.misplace = faults.disturb
+        return faults._replace(disturb=lambda model: None)
 
     def build(self, *args, **options):
         """The released scene with this camera and these marks."""
@@ -575,7 +575,7 @@ class Study:
             thick = {"smudge_blur_px": size * blocks.WIDTH / 640}
             thick["smudge_px"] = [u, v, bin_errors.SETUP["smudge_px"][2]]
             with patch.dict(bin_errors.SETUP, thick):
-                _, self.spoil = self.released["prepare"](0, "smudge", 1)
+                self.spoil = self.released["prepare"](0, "smudge", 1).spoil
         elif name == "shrunk":
             model.geom_pos[parts, :2] *= 1 - size
             model.geom_size[parts, :2] *= 1 - size
@@ -649,7 +649,7 @@ class Study:
         places = dict(enumerate(look.floors, 1))
         return bins.Observation(look.spot, look.yaw, places, tuple(places))
 
-    def plan(self, observation, target, tower, area):
+    def plan(self, observation, target, tower, area, room=None):
         """In the place of multi_bin.plan(). The robot chooses a place by its picture.
 
         Only the judge has to know which bin that is, so its number is looked up after
@@ -667,7 +667,7 @@ class Study:
             own = min(near, key=near.get, default=None)
             if own is None or near[own] > bins.HALF:  # no other bin is that near
                 raise ValueError("Selected bin is occupied or obscured")
-        number, moves = self.released["plan"](observation, own, tower, area)
+        number, moves = self.released["plan"](observation, own, tower, area, room)
         if target is None:
             self.goal = observation.bins[number]
             target = self.bin_at(self.goal)
@@ -1103,7 +1103,7 @@ def describe(study, condition, error):
         "fault": " ".join(study.fault_words()),
         "photo": int(study.photo),
         "condition": condition,
-        "error": "{} {:g}".format(*error) if error else "",
+        "error": bin_errors.label(error or ()),
     }
 
 
@@ -1126,15 +1126,16 @@ def compare(study, seed, condition, error=None, save=None, told=None):
     row = describe(study, condition, error) | {"told": told, "seed": seed}
     with study.running():
         layout, ids = bin_layout.draw(seed, condition), bins.BIN_IDS
-        disturb, spoil = bin_errors.prepare(seed, *error) if error else (None, None)
-        model = bins.build(TAG, ids, study.tower, False, layout.occupied)
-        if disturb:
-            disturb(model)
+        faults = bin_errors.prepare(seed, *(error or ()))
+        model = bins.build(
+            TAG, ids, study.tower, False, layout.occupied, faults.rebuild
+        )
+        faults.disturb(model)
         bin_layout.arrange(model, layout)
-        data = bins.start(model)
+        data = bins.start(model, faults.rested)
         with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
             image = bin_capture.read(renderer, data, "compare", 1).copy()
-        image = spoil(image) if spoil else image
+        image = faults.spoil(image) if faults.spoil else image
         photo, seen, reason = study.shown(image), None, ""
         try:
             seen = bins.sense(image, TAG, ids, told == 2)
@@ -1451,7 +1452,8 @@ def main():
                 raise ValueError(f"Only the first camera would get the {error[0]}")
             if args.what == "pictures" and error[0] not in SHOWN:
                 raise ValueError(f"No picture shows the error {error[0]}")
-            if error[0] == "base" and own and not args.trust:
+            # "together" has it as well
+            if "base" in bin_errors.sizes(error) and own and not args.trust:
                 raise ValueError(
                     "It moves the marks, not the arm. So the edges of the table would"
                     " tell the robot of it, which they cannot when the arm has moved"

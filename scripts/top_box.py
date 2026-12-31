@@ -75,11 +75,22 @@ def locate(image, destination, tag):
     return spot, yaw, goal
 
 
-def plan(destination, angle, observation, workspace, *, offset=None, tilt_max=0.0):
+def plan(
+    destination,
+    angle,
+    observation,
+    workspace,
+    *,
+    offset=None,
+    tilt_max=0.0,
+    room=None,
+):
     """Plan from the image, known dimensions and isolated arm kinematics.
 
     offset: correction of the release bias, for a route measured on its own.
     tilt_max: how far the tool may lean, in radians, where the wrist reaches its limit.
+    room: how far beside the middle the open jaws come down, in metres. Then they move
+    to the middle while they close, instead of pushing the box to the side.
     """
     spot, yaw, goal = observation
     turn = np.deg2rad(angle)
@@ -91,7 +102,8 @@ def plan(destination, angle, observation, workspace, *, offset=None, tilt_max=0.
         raise ValueError("Cannot plan at the shoulder axis")
     tangent = np.array([-radial[1], radial[0]]) / radius
     grip = GRASPS["wider"]
-    start = spot - TOP["grip_shift_m"] * np.array([np.cos(jaw), np.sin(jaw)])
+    beside = TOP["grip_shift_m"] if room is None else room
+    start = spot - beside * np.array([np.cos(jaw), np.sin(jaw)])
     z = pick.DESK + stack.HEIGHT / 2 + stack.STACK["release_offset_m"]
     if destination == "home":
         goal = spot
@@ -116,7 +128,7 @@ def plan(destination, angle, observation, workspace, *, offset=None, tilt_max=0.
                 raise
             return solve(pitch_offset=-tilt_max)
 
-    closed = target(start, low, jaw)
+    closed = target(start if room is None else spot, low, jaw)
     lifted = target(spot, high, jaw)
     above = target(goal, high, final)
     clear = target(goal, high, final, opened)

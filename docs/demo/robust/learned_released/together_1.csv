@@ -1,0 +1,101 @@
+seed,condition,error,control,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+500,layout,together 1,learned released,5748bae+,0276c066-81b3-41dd-8d1b-878763780fd9,6 8,7,7,failure,"Unexpected contact during release: bin7 geom 104, moving_jaw_so101_v1 geom 49",release,7.255,1,,,,1,0,1,1,1,1,0
+501,layout,together 1,learned released,5748bae+,9db31d0e-7f05-45af-8b1d-6c9e34a34011,7,6,6,success,,,8.3,1,4.652,31.338,0.268,1,1,1,1,1,1,1
+502,layout,together 1,learned released,5748bae+,cf7140d1-b0d3-49bd-a2b2-f2af50cf9524,6 8,7,7,success,,,8.3,1,2.732,26.062,0.267,1,1,1,1,1,1,1
+503,layout,together 1,learned released,5748bae+,38192a89-d299-4b82-8562-f189a0f02adc,8,6,6,failure,Not a vertical lift,lift,4.885,1,,,,1,0,1,1,1,1,0
+504,layout,together 1,learned released,5748bae+,0d14f810-0c0b-4271-a452-e3d41b268f3b,6 8,7,7,success,,,8.3,1,0.674,23.324,0.389,1,1,1,1,1,1,1
+505,layout,together 1,learned released,5748bae+,725d7f91-c8b5-4215-9568-beda70bc07df,,6,6,success,,,8.3,1,3.389,32.022,0.268,1,1,1,1,1,1,1
+506,layout,together 1,learned released,5748bae+,f7e0dc63-a435-49e1-8d27-c71a49b64f56,,6,6,success,,,8.3,1,4.023,30.119,0.333,1,1,1,1,1,1,1
+507,layout,together 1,learned released,5748bae+,9e51a6e3-10e3-43b5-aafb-f89ef9b83789,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+508,layout,together 1,learned released,5748bae+,e0d9dcda-d544-4cbb-af12-0031af2e32c2,8,6,6,failure,Not a vertical lift,close,4.44,1,,,,1,0,1,1,1,1,0
+509,layout,together 1,learned released,5748bae+,475f0aba-c9c0-4240-8c7f-ef50c63d11bc,,6,6,success,,,8.3,1,3.071,31.878,0.286,1,1,1,1,1,1,1
+510,layout,together 1,learned released,5748bae+,8379a8b7-3c81-47e8-b411-1f5b3e87a708,,6,6,success,,,8.3,1,4.236,31.405,0.325,1,1,1,1,1,1,1
+511,layout,together 1,learned released,5748bae+,b40f8cc7-864e-478e-9040-56bfec8aa74b,6 7,8,8,success,,,8.3,1,3.638,25.076,0.353,1,1,1,1,1,1,1
+512,layout,together 1,learned released,5748bae+,7c48ac30-d538-42b8-b934-604dbdf4f881,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+513,layout,together 1,learned released,5748bae+,670ff3cf-1b22-4834-b4e8-bf7e96483e29,,6,6,failure,Not a vertical lift,lift,4.7,1,,,,1,0,1,1,1,1,0
+514,layout,together 1,learned released,5748bae+,24a14804-aea8-441d-b585-25fb0cb749fd,6 7,8,8,success,,,8.3,1,1.506,25.089,0.329,1,1,1,1,1,1,1
+515,layout,together 1,learned released,5748bae+,a5bb6980-f1d8-455e-8dc4-482b6287af9e,6,8,8,failure,Not a vertical lift,lift,5.13,1,,,,1,0,1,1,1,1,0
+516,layout,together 1,learned released,5748bae+,3a8f23df-b3a4-4d81-aeb9-ee75fce30c41,7 8,6,6,failure,Upper box turned,lower,6.485,1,,,,1,0,1,1,1,1,0
+517,layout,together 1,learned released,5748bae+,71390769-8eab-4211-89da-e0ad6f2104bd,6,8,8,success,,,8.3,1,4.274,26.233,0.321,1,1,1,1,1,1,1
+518,layout,together 1,learned released,5748bae+,f234fd95-5040-45a6-ae39-77a781ad88e1,7,6 8,6,failure,Upper box turned,lower,6.84,1,,,,1,0,1,1,1,1,0
+519,layout,together 1,learned released,5748bae+,49e85453-b3dc-42c6-ac77-f77fd2d04983,6 8,7,7,failure,Upper box turned,lower,6.425,1,,,,1,0,1,1,1,1,0
+520,layout,together 1,learned released,5748bae+,200cfd14-12f6-4b01-b542-fcb38e8f4a75,6 7,8,8,success,,,8.3,1,4.522,26.064,0.295,1,1,1,1,1,1,1
+521,layout,together 1,learned released,5748bae+,05e14663-cbde-4c17-a489-9eac58528ffd,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+522,layout,together 1,learned released,5748bae+,32058331-2d43-4c81-a5f0-15bd7afaf7c5,,8,8,success,,,8.3,1,3.937,24.252,0.39,1,1,1,1,1,1,1
+523,layout,together 1,learned released,5748bae+,db748905-6939-4058-97c9-1e19a490fedd,6,8,8,success,,,8.3,1,4.863,28.135,0.311,1,1,1,1,1,1,1
+524,layout,together 1,learned released,5748bae+,fd1a9874-91c0-46d9-bde3-df5053d147c1,8,6,6,success,,,8.3,1,4.622,30.351,0.383,1,1,1,1,1,1,1
+525,layout,together 1,learned released,5748bae+,8bda4944-3b7d-4432-8e59-3fef73b91190,,6 8,6,failure,Upper box turned,lower,6.825,1,,,,1,0,1,1,1,1,0
+526,layout,together 1,learned released,5748bae+,876b42ce-342f-46f9-8b91-6637d82f2454,6 8,7,7,success,,,8.3,1,2.231,24.755,0.357,1,1,1,1,1,1,1
+527,layout,together 1,learned released,5748bae+,8c321e55-e5fa-475d-bcc2-69a81a925011,,8,8,success,,,8.3,1,4.015,27.14,0.392,1,1,1,1,1,1,1
+528,layout,together 1,learned released,5748bae+,a5f211ba-7fa8-425d-a096-3d0c06d5e44f,6 8,7,7,failure,"Unexpected contact during release: bin7 geom 104, moving_jaw_so101_v1 geom 49",release,7.27,1,,,,1,0,1,1,1,1,0
+529,layout,together 1,learned released,5748bae+,a8c89976-55f5-44ca-b3fb-c0b299c57877,7 8,6,6,success,,,8.3,1,4.443,29.693,0.395,1,1,1,1,1,1,1
+530,layout,together 1,learned released,5748bae+,afefa894-007e-44f6-8389-1f422b95f1cd,6,8,8,success,,,8.3,1,4.111,27.212,0.331,1,1,1,1,1,1,1
+531,layout,together 1,learned released,5748bae+,d07fd222-6787-4977-bfbd-8caf9ca1259e,7 8,6,6,success,,,8.3,1,4.108,31.712,0.244,1,1,1,1,1,1,1
+532,layout,together 1,learned released,5748bae+,cd49840d-50bb-40d3-b55f-5c53e41b54ca,7,6,6,failure,Not a vertical lift,close,4.225,1,,,,1,0,1,1,1,1,0
+533,layout,together 1,learned released,5748bae+,d8ebcfa3-1d59-4434-bf65-fce709e3bb6b,7,6,6,failure,Not a vertical lift,lift,5.065,1,,,,1,0,1,1,1,1,0
+534,layout,together 1,learned released,5748bae+,f6c91803-25d4-4947-8419-425565613c5f,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+535,layout,together 1,learned released,5748bae+,a0d0735b-f12e-4a31-88d8-64cc6173f61c,,8,8,success,,,8.3,1,2.277,25.647,0.285,1,1,1,1,1,1,1
+536,layout,together 1,learned released,5748bae+,5239aec9-0ca4-482f-bd7d-59cf7f24fbc5,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+537,layout,together 1,learned released,5748bae+,ca0fa527-28c5-4f40-8ee4-94ee18e8acfa,7,6,6,success,,,8.3,1,2.724,29.34,0.37,1,1,1,1,1,1,1
+538,layout,together 1,learned released,5748bae+,95890d14-021e-4e2b-a05c-df81e033fd11,,6,6,success,,,8.3,1,3.182,31.435,0.31,1,1,1,1,1,1,1
+539,layout,together 1,learned released,5748bae+,a1e3d1d7-5adf-4f2a-9102-ec380524abf9,,6,6,success,,,8.3,1,4.087,30.752,0.326,1,1,1,1,1,1,1
+540,layout,together 1,learned released,5748bae+,d2d6416a-2556-44a7-a54b-2b5502b8ff74,,6,6,success,,,8.3,1,3.444,30.086,0.388,1,1,1,1,1,1,1
+541,layout,together 1,learned released,5748bae+,08b426ea-45e3-4f50-be2b-bdd5d35ed873,7 8,6,6,failure,Upper box turned,lower,6.575,1,,,,1,0,1,1,1,1,0
+542,layout,together 1,learned released,5748bae+,bda3c916-8d60-4a58-ac88-26e7cce7a9a3,6,8,8,success,,,8.3,1,4.663,26.416,0.345,1,1,1,1,1,1,1
+543,layout,together 1,learned released,5748bae+,267eaa87-e305-48ba-8927-b4530d09ef06,,8,8,success,,,8.3,1,4.979,26.33,0.414,1,1,1,1,1,1,1
+544,layout,together 1,learned released,5748bae+,d595a1a1-468a-4c61-af55-967dc47e2f19,7 8,6,6,success,,,8.3,1,4.002,30.592,0.339,1,1,1,1,1,1,1
+545,layout,together 1,learned released,5748bae+,a8dab5fe-6010-4e02-969a-fd45ca26113e,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+546,layout,together 1,learned released,5748bae+,d89c945d-15d1-4df6-8c4e-761245e060ab,7 8,6,6,success,,,8.3,1,3.413,33.005,0.259,1,1,1,1,1,1,1
+547,layout,together 1,learned released,5748bae+,ac590f2e-7402-4b4c-ad77-68e2fb8a7e76,8,6,6,success,,,8.3,1,3.427,31.787,0.314,1,1,1,1,1,1,1
+548,layout,together 1,learned released,5748bae+,ac088597-ad79-438d-83b8-9a86c26ced78,6 7,8,8,success,,,8.3,1,0.89,25.884,0.287,1,1,1,1,1,1,1
+549,layout,together 1,learned released,5748bae+,b07529b6-1c92-4fb3-ab2f-864d77f080cb,6 8,7,7,failure,"Unexpected contact during release: bin7 geom 104, moving_jaw_so101_v1 geom 49",release,7.27,1,,,,1,0,1,1,1,1,0
+550,layout,together 1,learned released,5748bae+,3d564891-9ea2-4469-8ebd-796cadc282b8,7,8,8,success,,,8.3,1,3.978,25.301,0.367,1,1,1,1,1,1,1
+551,layout,together 1,learned released,5748bae+,48a9f37d-e8be-4090-b583-1b6df84df1ff,,8,8,success,,,8.3,1,4.754,27.7,0.263,1,1,1,1,1,1,1
+552,layout,together 1,learned released,5748bae+,c8fd84d1-dfb3-45fd-b720-2648faea012d,,6,6,success,,,8.3,1,2.985,32.253,0.31,1,1,1,1,1,1,1
+553,layout,together 1,learned released,5748bae+,97616e7c-5975-47f3-8359-7fc8dfdaef60,7,6,6,failure,Upper box turned,lower,6.59,1,,,,1,0,1,1,1,1,0
+554,layout,together 1,learned released,5748bae+,da6a28ab-1fb4-4d80-90ab-fe1e4d7ec537,7,6,6,failure,Not a vertical lift,lift,4.72,1,,,,1,0,1,1,1,1,0
+555,layout,together 1,learned released,5748bae+,6ef87146-4284-424b-94d9-03e2a4522ea4,7,6,6,success,,,8.3,1,3.992,29.568,0.403,1,1,1,1,1,1,1
+556,layout,together 1,learned released,5748bae+,aed96499-d3c2-4d7d-ade6-12bf70733617,6,8,8,success,,,8.3,1,3.159,27.3,0.339,1,1,1,1,1,1,1
+557,layout,together 1,learned released,5748bae+,759c0aea-dd21-44a8-8c46-ac671224e086,6,8,8,success,,,8.3,1,4.212,25.45,0.346,1,1,1,1,1,1,1
+558,layout,together 1,learned released,5748bae+,fb516c74-fb75-48b2-ac21-446be1cdab6d,6 7,8,8,failure,"Unexpected contact during release: bin8 geom 148, moving_jaw_so101_v1 geom 49",release,7.29,1,,,,1,0,1,1,1,1,0
+559,layout,together 1,learned released,5748bae+,c20276e3-feb3-46c0-b48a-e36a0f54653f,6 8,7,7,failure,Upper box turned,lower,6.615,1,,,,1,0,1,1,1,1,0
+560,layout,together 1,learned released,5748bae+,5db2bbff-4768-4edd-9fb0-64892d322e99,7 8,6,6,success,,,8.3,1,3.489,32.28,0.315,1,1,1,1,1,1,1
+561,layout,together 1,learned released,5748bae+,c2695202-bab7-4c91-a152-db5a1d3d5a2e,6,8,8,success,,,8.3,1,4.759,26.893,0.352,1,1,1,1,1,1,1
+562,layout,together 1,learned released,5748bae+,a6ce977a-61fc-41ad-bc8b-9e7d3510d59f,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+563,layout,together 1,learned released,5748bae+,5323ce31-52c5-455c-929b-cc66a5cda78e,6,8,8,success,,,8.3,1,3.808,26.715,0.386,1,1,1,1,1,1,1
+564,layout,together 1,learned released,5748bae+,aab4a426-0410-4014-bfa7-4f8e0485e970,,6,6,success,,,8.3,1,4.085,30.757,0.308,1,1,1,1,1,1,1
+565,layout,together 1,learned released,5748bae+,e4cd32cd-c7a8-4963-a4f9-227b854b952e,6,8,8,failure,"Unexpected contact during release: bin8 geom 147, moving_jaw_so101_v1 geom 49",release,7.295,1,,,,1,0,1,1,1,1,0
+566,layout,together 1,learned released,5748bae+,051188f2-af11-4f1f-88a5-5296bd14c59d,6 8,7,7,success,,,8.3,1,3.307,25.16,0.357,1,1,1,1,1,1,1
+567,layout,together 1,learned released,5748bae+,9e1df22e-b355-4c68-a05d-ea21b7967389,8,6,6,failure,Upper box turned,lower,6.99,1,,,,1,0,1,1,1,1,0
+568,layout,together 1,learned released,5748bae+,edf3e511-664e-401a-91a0-1a5cddc9b059,7 8,6,6,failure,Upper box turned,lower,6.43,1,,,,1,0,1,1,1,1,0
+569,layout,together 1,learned released,5748bae+,943361cb-ac15-449b-9488-ab230d7b1db9,7 8,6,6,failure,Upper box turned,lower,6.45,1,,,,1,0,1,1,1,1,0
+570,layout,together 1,learned released,5748bae+,dc81493c-bbcc-4d7a-8cf4-693002eb36f2,,6,6,success,,,8.3,1,3.283,29.031,0.401,1,1,1,1,1,1,1
+571,layout,together 1,learned released,5748bae+,ed582758-858d-47c4-aa0c-c489eee08aae,6,8,8,success,,,8.3,1,2.181,23.977,0.344,1,1,1,1,1,1,1
+572,layout,together 1,learned released,5748bae+,5ec47f52-4dca-46d3-b6b4-ca7406d67c55,8,6,6,success,,,8.3,1,4.073,30.583,0.337,1,1,1,1,1,1,1
+573,layout,together 1,learned released,5748bae+,f97c065a-81f9-4a37-9636-cfe750fefdab,8,6,6,failure,Not a vertical lift,close,4.16,1,,,,1,0,1,1,1,1,0
+574,layout,together 1,learned released,5748bae+,e594e2b6-ab19-4153-901c-6440e0462364,,6,6,success,,,8.3,1,3.063,31.271,0.318,1,1,1,1,1,1,1
+575,layout,together 1,learned released,5748bae+,156f6eb6-34e6-455a-8f01-89f90150adcb,7 8,6,6,failure,Upper box turned,lower,6.515,1,,,,1,0,1,1,1,1,0
+576,layout,together 1,learned released,5748bae+,6d3d2ff1-9937-48fa-a53b-d3286e69fbcd,7,6,6,failure,Not a vertical lift,lift,5.01,1,,,,1,0,1,1,1,1,0
+577,layout,together 1,learned released,5748bae+,3aff955a-3aaa-4f81-acaa-d9ca3d1ed891,7,6,6,success,,,8.3,1,3.283,30.621,0.388,1,1,1,1,1,1,1
+578,layout,together 1,learned released,5748bae+,044e5a0a-ffad-476e-b83e-a1c8065b781d,8,6,6,success,,,8.3,1,3.407,30.974,0.336,1,1,1,1,1,1,1
+579,layout,together 1,learned released,5748bae+,477af9b9-7bb6-44d6-a125-7b7a1eb8b0b1,,6,6,success,,,8.3,1,2.613,31.228,0.348,1,1,1,1,1,1,1
+580,layout,together 1,learned released,5748bae+,ccc69b56-fea1-461e-a6fd-8bc02286e3bc,7 8,6,6,success,,,8.3,1,3.027,32.347,0.267,1,1,1,1,1,1,1
+581,layout,together 1,learned released,5748bae+,b3c34b16-2112-4692-9f82-46e80943ae76,,6,6,success,,,8.3,1,3.905,31.563,0.315,1,1,1,1,1,1,1
+582,layout,together 1,learned released,5748bae+,7519f0c3-95d3-496d-928b-fddd130ae29e,7,8,8,success,,,8.3,1,2.428,25.1,0.313,1,1,1,1,1,1,1
+583,layout,together 1,learned released,5748bae+,67739204-3537-4000-89f7-e6477b34687d,8,6,6,success,,,8.3,1,4.709,30.611,0.37,1,1,1,1,1,1,1
+584,layout,together 1,learned released,5748bae+,955a46d5-a40b-40f7-becc-896ad48a8b70,,6,6,success,,,8.3,1,2.981,30.838,0.318,1,1,1,1,1,1,1
+585,layout,together 1,learned released,5748bae+,cd7e413b-7918-4a0e-a551-545518858ebf,,6,6,success,,,8.3,1,2.95,31.159,0.383,1,1,1,1,1,1,1
+586,layout,together 1,learned released,5748bae+,e5b9f512-a2a8-4d73-b809-ab353d108a51,,6 8,8,success,,,8.3,1,3.241,28.812,0.269,1,1,1,1,1,1,1
+587,layout,together 1,learned released,5748bae+,2f1c6e62-d5c3-4147-b4ce-cb446315e0e0,8,6,6,success,,,8.3,1,4.883,30.308,0.373,1,1,1,1,1,1,1
+588,layout,together 1,learned released,5748bae+,70a710d6-638e-422e-8682-fc351506dace,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+589,layout,together 1,learned released,5748bae+,9f95a616-e63a-4def-a16a-9c18cb881f19,8,6,6,failure,Not a vertical lift,lift,4.805,1,,,,1,0,1,1,1,1,0
+590,layout,together 1,learned released,5748bae+,9e34e02a-6fd4-4208-990f-f77c206b6b23,6 7,8,8,success,,,8.3,1,3.065,25.547,0.326,1,1,1,1,1,1,1
+591,layout,together 1,learned released,5748bae+,0d849643-1490-4a19-8400-f44d5a448294,6,8,8,success,,,8.3,1,4.025,26.14,0.337,1,1,1,1,1,1,1
+592,layout,together 1,learned released,5748bae+,60b398b0-7dad-41fb-8beb-448bcf6d4a02,6 8,7,7,failure,Upper box turned,lower,6.575,1,,,,1,0,1,1,1,1,0
+593,layout,together 1,learned released,5748bae+,f1f31fab-92ea-459d-9c98-c3cde0d53c67,8,6,6,failure,Off centre 5.54 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+594,layout,together 1,learned released,5748bae+,cc2165d9-4469-4079-9b88-98c4a75d1dc6,7,6,6,success,,,8.3,1,3.505,30.443,0.395,1,1,1,1,1,1,1
+595,layout,together 1,learned released,5748bae+,40a1f02c-01d3-4742-81cd-bade9f4a4fb4,7,8,8,failure,Not a vertical lift,lift,4.65,1,,,,1,0,1,1,1,1,0
+596,layout,together 1,learned released,5748bae+,6fb17e25-7cd0-43de-bd7b-4692870a9a1a,6,8,8,success,,,8.3,1,4.107,25.482,0.387,1,1,1,1,1,1,1
+597,layout,together 1,learned released,5748bae+,ad89b25d-a653-40a9-9ebd-def19eecc347,,6,6,success,,,8.3,1,3.323,31.257,0.342,1,1,1,1,1,1,1
+598,layout,together 1,learned released,5748bae+,70e2efb9-8aa8-4dea-86a4-9e64500a6b67,7,6,6,success,,,8.3,1,3.148,32.226,0.276,1,1,1,1,1,1,1
+599,layout,together 1,learned released,5748bae+,c0caf914-76aa-4561-b5c9-4bdd95799fd1,6,8,8,success,,,8.3,1,1.049,25.902,0.281,1,1,1,1,1,1,1

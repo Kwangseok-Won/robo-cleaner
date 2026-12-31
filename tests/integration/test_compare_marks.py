@@ -1591,7 +1591,7 @@ def test_a_retry_goes_to_the_measured_place_and_to_no_other(marks):
     study.model = marks.bins.build(marks.TAG, marks.bins.BIN_IDS, True, False)
     sixth, seventh, eighth = map(np.array, marks.bins.TASK["sites_m"])
 
-    def released_plan(observation, target, tower, area):
+    def released_plan(observation, target, tower, area, room):
         asked.append(target)
         return target or 1, "moves"
 

@@ -1,0 +1,38 @@
+{
+  "title": "학습 곡선 · 신경망을 더하면 몇 번 더 지키나",
+  "note": "배울 때처럼 오차를 뽑은 시뮬레이션 팔 512개로 열 번 배울 때마다 테스트했습니다. 선 하나가 한 번의 학습입니다.",
+  "range": [
+    -100,
+    150
+  ],
+  "words": {
+    "steps": "답해 본 횟수(백만 번)",
+    "chosen": "고른 학습",
+    "others": "다른 시드로 배운 두 번",
+    "step": 50
+  },
+  "fields": [
+    {
+      "name": "고전 보정 위에",
+      "alone": "고전 보정만 쓸 때",
+      "runs": [
+        "steady_1.csv",
+        "steady_2.csv",
+        "steady_3.csv"
+      ],
+      "chosen": "steady_2.csv",
+      "turn": 60
+    },
+    {
+      "name": "v1.0 위에",
+      "alone": "v1.0만 쓸 때",
+      "runs": [
+        "released_1.csv",
+        "released_2.csv",
+        "released_3.csv"
+      ],
+      "chosen": "released_3.csv",
+      "turn": 80
+    }
+  ]
+}

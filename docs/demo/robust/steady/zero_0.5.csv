@@ -1,0 +1,101 @@
+seed,condition,error,control,code,episode_id,full_bins,asked,bin,outcome,reason,stage,elapsed_s,attempts,center_error_mm,wall_gap_mm,lower_box_shift_mm,chosen,settled,R-02,R-03,R-05,R-06,all
+500,layout,zero 0.5,steady,5748bae+,fcd3c487-ec44-4383-a2a0-eff4cd31c810,6 8,7,7,failure,Off centre 7.91 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+501,layout,zero 0.5,steady,5748bae+,0a25a88f-020e-4ca6-899a-5f8eebc23b5c,7,6,6,failure,Not a vertical lift,close,4.205,1,,,,1,0,1,1,1,1,0
+502,layout,zero 0.5,steady,5748bae+,5f2ad5b2-3cca-4413-bddc-c6da7d2ceb9a,6 8,7,7,failure,Off centre 9.09 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+503,layout,zero 0.5,steady,5748bae+,1d569e90-9b96-4462-8fd5-210406d815f4,8,6,6,failure,Off centre 5.17 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+504,layout,zero 0.5,steady,5748bae+,7e879491-2bf2-4bee-911a-42ca509720e4,6 8,7,7,failure,Off centre 5.16 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+505,layout,zero 0.5,steady,5748bae+,b6e96732-0e38-4a99-972d-856524203cde,,6,6,failure,Off centre 5.30 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+506,layout,zero 0.5,steady,5748bae+,93ebc80e-bf7e-45ce-8383-c588e7b17237,,6,6,success,,,8.3,1,1.988,30.545,0.281,1,1,1,1,1,1,1
+507,layout,zero 0.5,steady,5748bae+,df42dd87-8b9b-4a60-9023-9c37ace7de9b,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+508,layout,zero 0.5,steady,5748bae+,2f7672f7-b99a-4341-a922-67b3adb3fa39,8,6,6,success,,,8.3,1,1.862,30.796,0.275,1,1,1,1,1,1,1
+509,layout,zero 0.5,steady,5748bae+,7eecb775-9d01-418c-85b2-797763072790,,6,6,success,,,8.3,1,1.573,30.221,0.303,1,1,1,1,1,1,1
+510,layout,zero 0.5,steady,5748bae+,46797423-61e0-4c8d-887f-1c416f59e6a5,,6,6,failure,Lost grip at carry,carry,6.135,1,,,,1,0,1,1,1,1,0
+511,layout,zero 0.5,steady,5748bae+,3ec41857-e3ad-4da5-a184-33340e889553,6 7,8,8,success,,,8.3,1,1.301,30.078,0.3,1,1,1,1,1,1,1
+512,layout,zero 0.5,steady,5748bae+,b59fe4c8-5cb2-493c-8e45-5cffb0e0e9a5,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+513,layout,zero 0.5,steady,5748bae+,c242ab03-d86a-49d5-9a09-165504cf1559,,6,6,success,,,8.3,1,1.477,30.781,0.319,1,1,1,1,1,1,1
+514,layout,zero 0.5,steady,5748bae+,84ded7f4-f085-43f9-96cc-fd5427fc16f3,6 7,8,8,success,,,8.3,1,1.268,32.125,0.292,1,1,1,1,1,1,1
+515,layout,zero 0.5,steady,5748bae+,c11a8def-4960-4c5d-ae0e-40b59d08d58d,6,8,8,success,,,8.3,1,3.212,32.147,0.269,1,1,1,1,1,1,1
+516,layout,zero 0.5,steady,5748bae+,cd74618f-7f04-4727-8efc-ec27a8241c42,7 8,6,6,success,,,8.3,1,1.804,31.894,0.309,1,1,1,1,1,1,1
+517,layout,zero 0.5,steady,5748bae+,28bc86ca-5903-415e-9dbc-3f32dccea950,6,8,8,failure,Not a vertical lift,close,4.155,1,,,,1,0,1,1,1,1,0
+518,layout,zero 0.5,steady,5748bae+,cc951343-e29d-403f-b95f-983887527148,7,6 8,6,success,,,8.3,1,3.429,32.013,0.306,1,1,1,1,1,1,1
+519,layout,zero 0.5,steady,5748bae+,73204db7-7377-4068-b5d5-09be1b9128ed,6 8,7,7,success,,,8.3,1,1.909,31.99,0.344,1,1,1,1,1,1,1
+520,layout,zero 0.5,steady,5748bae+,6fc3e362-fe12-49e2-89ea-33c20f608dbc,6 7,8,8,failure,Lost grip at lower,lower,6.855,1,,,,1,0,1,1,1,1,0
+521,layout,zero 0.5,steady,5748bae+,1d94d057-a526-4295-890c-eda4dc174c97,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+522,layout,zero 0.5,steady,5748bae+,52d58bc5-e046-4b0a-b943-92f216d13069,,8,8,success,,,8.3,1,2.233,29.482,0.407,1,1,1,1,1,1,1
+523,layout,zero 0.5,steady,5748bae+,7be7a007-c164-4431-a4c3-1dd3d0fdd8c1,6,8,8,failure,Off centre 5.75 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+524,layout,zero 0.5,steady,5748bae+,ad86de87-264e-4a22-bfae-6a1c8c5aaf25,8,6,6,success,,,8.3,1,2.231,30.643,0.274,1,1,1,1,1,1,1
+525,layout,zero 0.5,steady,5748bae+,cdc5b6d3-f718-4aee-bbba-5b102e57f0cd,,6 8,6,success,,,8.3,1,1.124,31.933,0.36,1,1,1,1,1,1,1
+526,layout,zero 0.5,steady,5748bae+,3981235c-37e1-4673-8c32-b9086f4e4c61,6 8,7,7,success,,,8.3,1,1.987,32.208,0.301,1,1,1,1,1,1,1
+527,layout,zero 0.5,steady,5748bae+,b930113e-f312-465c-8026-6b8f76beba22,,8,8,success,,,8.3,1,4.059,32.247,0.288,1,1,1,1,1,1,1
+528,layout,zero 0.5,steady,5748bae+,e4a7ff45-23fb-4f8b-93e2-e7176dfcb1f7,6 8,7,7,success,,,8.3,1,2.969,31.949,0.277,1,1,1,1,1,1,1
+529,layout,zero 0.5,steady,5748bae+,6c319e86-dc7f-4883-85a3-921ab34cc383,7 8,6,6,failure,Off centre 5.74 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+530,layout,zero 0.5,steady,5748bae+,7f0a1935-93f0-43d8-bd62-9d63e8872902,6,8,8,failure,Off centre 5.55 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+531,layout,zero 0.5,steady,5748bae+,c35f7371-92bf-4553-9998-fd8be3aa2855,7 8,6,6,failure,Off centre 5.72 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+532,layout,zero 0.5,steady,5748bae+,8fea6bc8-32a0-4259-ad03-464d2b4e4b65,7,6,6,success,,,8.3,1,0.982,31.679,0.346,1,1,1,1,1,1,1
+533,layout,zero 0.5,steady,5748bae+,967f71b5-dd4c-4384-a62a-6a69e11e14fe,7,6,6,failure,Off centre 5.95 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+534,layout,zero 0.5,steady,5748bae+,fd1f748f-4f77-4084-af9d-f4aa7c20fb16,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+535,layout,zero 0.5,steady,5748bae+,a963ea96-699a-486f-82ef-914491525ac5,,8,8,success,,,8.3,1,2.595,30.126,0.325,1,1,1,1,1,1,1
+536,layout,zero 0.5,steady,5748bae+,5b3e2152-4440-4d1d-a8c7-d3b58f090bb0,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+537,layout,zero 0.5,steady,5748bae+,aea8e34d-3d73-4e26-8d5a-d1db56f387b9,7,6,6,success,,,8.3,1,1.805,31.835,0.292,1,1,1,1,1,1,1
+538,layout,zero 0.5,steady,5748bae+,f99e8944-af9a-4b95-827a-a36968f785de,,6,6,success,,,8.3,1,1.208,31.685,0.303,1,1,1,1,1,1,1
+539,layout,zero 0.5,steady,5748bae+,cd050e87-4ff7-4f91-939d-b5f2fdc5e476,,6,6,success,,,8.3,1,2.312,31.701,0.31,1,1,1,1,1,1,1
+540,layout,zero 0.5,steady,5748bae+,69bfe9f8-322f-41eb-9652-15befc276db9,,6,6,success,,,8.3,1,1.253,31.657,0.318,1,1,1,1,1,1,1
+541,layout,zero 0.5,steady,5748bae+,fe3ef2e2-4eab-4e5a-b717-3f1e291f6677,7 8,6,6,success,,,8.3,1,1.581,31.258,0.417,1,1,1,1,1,1,1
+542,layout,zero 0.5,steady,5748bae+,65b22c05-9acd-439f-baaa-7ec3c6963729,6,8,8,success,,,8.3,1,4.007,30.286,0.31,1,1,1,1,1,1,1
+543,layout,zero 0.5,steady,5748bae+,dc51ed58-b61d-4e77-98af-80bfbae085a5,,8,8,success,,,8.3,1,1.159,31.358,0.509,1,1,1,1,1,1,1
+544,layout,zero 0.5,steady,5748bae+,b62199e1-fcaf-4791-9b09-0b7007b1323c,7 8,6,6,success,,,8.3,1,0.289,32.073,0.27,1,1,1,1,1,1,1
+545,layout,zero 0.5,steady,5748bae+,bb283df3-bc73-4af7-b0d3-d48afbb53256,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+546,layout,zero 0.5,steady,5748bae+,98bc5c57-35fa-4d24-9a8c-916e2e8db19f,7 8,6,6,success,,,8.3,1,2.77,30.889,0.318,1,1,1,1,1,1,1
+547,layout,zero 0.5,steady,5748bae+,1aecf15f-c105-4f70-8d4a-1d81fd03917a,8,6,6,success,,,8.3,1,4.409,32.184,0.339,1,1,1,1,1,1,1
+548,layout,zero 0.5,steady,5748bae+,4f991749-5fb7-4584-b567-12c8f76823f5,6 7,8,8,success,,,8.3,1,4.455,31.144,0.585,1,1,1,1,1,1,1
+549,layout,zero 0.5,steady,5748bae+,97c0acce-6d77-477a-b1a5-951b831e09d5,6 8,7,7,success,,,8.3,1,4.368,32.222,0.314,1,1,1,1,1,1,1
+550,layout,zero 0.5,steady,5748bae+,de2327b8-8d8a-4f10-b7f6-da3a5909fc96,7,8,8,failure,Lost grip at carry,carry,6.195,1,,,,1,0,1,1,1,1,0
+551,layout,zero 0.5,steady,5748bae+,18528d71-2919-48b1-97a3-20fdb653653a,,8,8,failure,Not a vertical lift,close,4.255,1,,,,1,0,1,1,1,1,0
+552,layout,zero 0.5,steady,5748bae+,bc9600f8-3e3a-4f8f-b15a-72133045bc4c,,6,6,success,,,8.3,1,0.99,30.707,0.285,1,1,1,1,1,1,1
+553,layout,zero 0.5,steady,5748bae+,f8c8d037-3623-46d0-8378-bbb746857054,7,6,6,success,,,8.3,1,1.381,31.609,0.282,1,1,1,1,1,1,1
+554,layout,zero 0.5,steady,5748bae+,25a5ec22-4803-4632-8b3d-ca79f49bef6d,7,6,6,success,,,8.3,1,2.113,29.571,0.305,1,1,1,1,1,1,1
+555,layout,zero 0.5,steady,5748bae+,5bc32e92-86dd-46c9-8853-62015d701375,7,6,6,success,,,8.3,1,4.245,29.396,0.585,1,1,1,1,1,1,1
+556,layout,zero 0.5,steady,5748bae+,392f0313-856e-48a9-990a-905c6814f437,6,8,8,success,,,8.3,1,3.903,30.1,0.3,1,1,1,1,1,1,1
+557,layout,zero 0.5,steady,5748bae+,f24b4864-01fd-409c-a191-84fd7b59b013,6,8,8,success,,,8.3,1,1.595,29.092,0.313,1,1,1,1,1,1,1
+558,layout,zero 0.5,steady,5748bae+,2f878ccc-94d7-4223-838a-40a68ce4c28e,6 7,8,8,failure,Off centre 5.18 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+559,layout,zero 0.5,steady,5748bae+,3a5cd0ad-9923-4ba0-9ed5-da61828f07a4,6 8,7,7,success,,,8.3,1,2.797,31.216,0.317,1,1,1,1,1,1,1
+560,layout,zero 0.5,steady,5748bae+,0ea47df4-2b8d-42b7-b4a9-4d5649e85364,7 8,6,6,success,,,8.3,1,0.365,30.915,0.317,1,1,1,1,1,1,1
+561,layout,zero 0.5,steady,5748bae+,348ef143-2635-44e3-9e24-be8cf3446b0a,6,8,8,failure,Off centre 5.48 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+562,layout,zero 0.5,steady,5748bae+,de204fa4-3edd-4e8d-9d43-96e81b53092d,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+563,layout,zero 0.5,steady,5748bae+,55096218-b3b0-45b0-a2c7-f6cb986404c0,6,8,8,failure,Off centre 5.41 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+564,layout,zero 0.5,steady,5748bae+,39c639c6-55ea-4f33-84b1-6228f8a4fe2f,,6,6,success,,,8.3,1,2.413,29.982,0.31,1,1,1,1,1,1,1
+565,layout,zero 0.5,steady,5748bae+,a6358cb1-d6d6-4e5f-a111-e1a835553bc8,6,8,8,failure,Upper box turned,carry,6.355,1,,,,1,0,1,1,1,1,0
+566,layout,zero 0.5,steady,5748bae+,7cb812bc-caac-44bb-b154-61d401d83e11,6 8,7,7,success,,,8.3,1,2.649,30.575,0.31,1,1,1,1,1,1,1
+567,layout,zero 0.5,steady,5748bae+,696a4567-750d-45c8-b6a9-c1c5eaae7b92,8,6,6,success,,,8.3,1,4.331,32.027,0.314,1,1,1,1,1,1,1
+568,layout,zero 0.5,steady,5748bae+,55467ff6-cfd9-4a27-9794-b802d82a62a3,7 8,6,6,success,,,8.3,1,1.262,28.792,0.3,1,1,1,1,1,1,1
+569,layout,zero 0.5,steady,5748bae+,2f748631-b107-4a14-95ef-71931bf8c115,7 8,6,6,success,,,8.3,1,1.417,31.974,0.293,1,1,1,1,1,1,1
+570,layout,zero 0.5,steady,5748bae+,90988c1e-f094-4889-9870-d5f2daf62275,,6,6,success,,,8.3,1,3.591,31.363,0.591,1,1,1,1,1,1,1
+571,layout,zero 0.5,steady,5748bae+,16425ff5-193b-45d4-877d-86ea510bca15,6,8,8,success,,,8.3,1,1.462,29.911,0.356,1,1,1,1,1,1,1
+572,layout,zero 0.5,steady,5748bae+,a18b9830-5c63-41a5-8f1a-d538e384319a,8,6,6,success,,,8.3,1,1.791,32.618,0.311,1,1,1,1,1,1,1
+573,layout,zero 0.5,steady,5748bae+,9575705a-aaf9-493e-b020-92c1e83fd7dc,8,6,6,failure,Not a vertical lift,close,4.185,1,,,,1,0,1,1,1,1,0
+574,layout,zero 0.5,steady,5748bae+,cf598d00-329a-4eba-a520-562ca33590d8,,6,6,success,,,8.3,1,1.431,32.037,0.306,1,1,1,1,1,1,1
+575,layout,zero 0.5,steady,5748bae+,db560def-8514-4d51-8425-bc95082dcd51,7 8,6,6,success,,,8.3,1,2.003,32.099,0.32,1,1,1,1,1,1,1
+576,layout,zero 0.5,steady,5748bae+,f5d975fa-50b1-4826-bed0-e251d34c9e48,7,6,6,success,,,8.3,1,1.827,30.998,0.483,1,1,1,1,1,1,1
+577,layout,zero 0.5,steady,5748bae+,c6b6d6cf-536c-4815-b730-e8bff2daf313,7,6,6,success,,,8.3,1,2.372,32.287,0.299,1,1,1,1,1,1,1
+578,layout,zero 0.5,steady,5748bae+,7e1abb0e-a547-481e-a7db-fdc0e32807a9,8,6,6,success,,,8.3,1,2.488,30.586,0.296,1,1,1,1,1,1,1
+579,layout,zero 0.5,steady,5748bae+,71bcbac0-4984-450d-836a-5e8ee469921a,,6,6,success,,,8.3,1,1.395,30.608,0.291,1,1,1,1,1,1,1
+580,layout,zero 0.5,steady,5748bae+,9bc055c0-fbe6-4b64-ac9a-4fd6cb0f425f,7 8,6,6,failure,Lost grip at carry,carry,6.095,1,,,,1,0,1,1,1,1,0
+581,layout,zero 0.5,steady,5748bae+,b4f44a97-af91-4b7a-a085-f081f593b79a,,6,6,failure,Not a vertical lift,close,4.195,1,,,,1,0,1,1,1,1,0
+582,layout,zero 0.5,steady,5748bae+,aabb4280-45c7-46a4-8be4-0c81e09f5940,7,8,8,success,,,8.3,1,0.397,32.195,0.3,1,1,1,1,1,1,1
+583,layout,zero 0.5,steady,5748bae+,87c38f70-baed-4c19-babf-a770a4704d39,8,6,6,success,,,8.3,1,2.137,29.543,0.307,1,1,1,1,1,1,1
+584,layout,zero 0.5,steady,5748bae+,8ea12b30-8ca0-4717-af4b-29375dfa3dea,,6,6,success,,,8.3,1,2.489,29.496,0.251,1,1,1,1,1,1,1
+585,layout,zero 0.5,steady,5748bae+,dc1faeb7-7e0e-4a55-be6c-3d54f99db7a1,,6,6,success,,,8.3,1,1.697,31.951,0.326,1,1,1,1,1,1,1
+586,layout,zero 0.5,steady,5748bae+,78539507-3714-4400-8804-d5ce8f6fb3b0,,6 8,8,failure,Lost grip at carry,carry,5.64,1,,,,1,0,1,1,1,1,0
+587,layout,zero 0.5,steady,5748bae+,585cfb83-a36b-4063-a0fa-9b4a54b0c8c7,8,6,6,success,,,8.3,1,1.861,31.981,0.308,1,1,1,1,1,1,1
+588,layout,zero 0.5,steady,5748bae+,d7086db9-08e5-491e-ae0b-9e475efefb36,6 7 8,,,stop,No empty bin,SELECT,0.0,0,,,,1,,1,1,1,,1
+589,layout,zero 0.5,steady,5748bae+,8d9e9a2f-4d4b-4977-a89c-44c311badae9,8,6,6,success,,,8.3,1,3.977,32.074,0.386,1,1,1,1,1,1,1
+590,layout,zero 0.5,steady,5748bae+,87559d29-5e6c-422a-8df2-51c3ee88fa27,6 7,8,8,success,,,8.3,1,2.889,30.019,0.319,1,1,1,1,1,1,1
+591,layout,zero 0.5,steady,5748bae+,6b54e208-fffb-48e9-8484-7ac46528ef56,6,8,8,success,,,8.3,1,1.306,32.094,0.357,1,1,1,1,1,1,1
+592,layout,zero 0.5,steady,5748bae+,0d52b6b9-8861-4d08-b3c6-56176fca2029,6 8,7,7,failure,Off centre 9.24 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+593,layout,zero 0.5,steady,5748bae+,8705522d-60fe-4011-b50f-18be84ae9393,8,6,6,success,,,8.3,1,2.264,32.295,0.312,1,1,1,1,1,1,1
+594,layout,zero 0.5,steady,5748bae+,4f6efd71-5e91-4883-9f9c-fb40a154515f,7,6,6,success,,,8.3,1,1.164,31.534,0.341,1,1,1,1,1,1,1
+595,layout,zero 0.5,steady,5748bae+,92962daa-4a16-461f-ac8d-d6ef68b18858,7,8,8,failure,Off centre 5.52 mm,settle,7.805,1,,,,1,0,1,1,1,1,0
+596,layout,zero 0.5,steady,5748bae+,a6d77848-ca9f-4d7f-a0e5-b5aff5bab316,6,8,8,success,,,8.3,1,1.626,32.304,0.278,1,1,1,1,1,1,1
+597,layout,zero 0.5,steady,5748bae+,5f04a4e1-54b5-4783-aeb6-df3351d25ca9,,6,6,success,,,8.3,1,1.659,31.021,0.281,1,1,1,1,1,1,1
+598,layout,zero 0.5,steady,5748bae+,e662663e-4c68-42f2-a042-4a83d10a4562,7,6,6,success,,,8.3,1,2.572,32.089,0.317,1,1,1,1,1,1,1
+599,layout,zero 0.5,steady,5748bae+,cea1d70a-e6a3-44c0-ba12-a5196af10e40,6,8,8,success,,,8.3,1,1.074,30.397,0.267,1,1,1,1,1,1,1
