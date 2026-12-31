@@ -2,7 +2,7 @@
 
 import re
 import tomllib
-from typing import NamedTuple
+from datetime import date
 
 import pytest
 
@@ -38,36 +38,41 @@ def names(version):
     return {tag, tag.removesuffix(".0")} if whole else {tag}
 
 
-class Told(NamedTuple):
-    """What a row about the version says."""
-
-    name: str
-    commit: str  # the one that was evaluated
-    tag: str  # the one to set
-    waits: bool  # whether somebody has to approve before that
+def cell(text, name):
+    """What stands beside this name in a table: one fact and nothing else."""
+    (found,) = re.findall(rf"^\| {name} \| (.*) \|$", text, re.MULTILINE)
+    return found
 
 
-def told(text, row):
-    """Read this row of a table. Other places may tell of other versions."""
-    (line,) = re.findall(rf"^\| {row} \|.*$", text, re.MULTILINE)
-    # Two cells. Nobody would see a third one, because the heading has none for it.
-    _, _, words, _ = re.split(r"(?<!\\)\|", line)
-    (name,) = re.findall(r"^ (\S+)\. ", words)
-    (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", words)
-    (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
-    return Told(name, commit, tag, "승인하면" in words)
+def in_time(tag, when):
+    """A trial gets its tag at once, because it is there to be tried out. A release
+    waits for an approval, or names the day of it."""
+    if "-" in tag:
+        return when == "바로"
+    if when == "PM이 승인하면":
+        return True
+    try:
+        return when == date.fromisoformat(when).isoformat()
+    except ValueError:
+        return False
 
 
-def fits(row, version):
-    """Whether this row belongs to the version. A trial gets its tag to be tried out, so
-    it cannot wait until somebody has approved."""
-    waits = row.waits and "-" in row.tag
-    return row.name in names(version) and row.tag == tag_of(version) and not waits
-
-
-def same_commit(one, other):
-    """A name may be cut short, so the shorter one has to begin the longer one."""
-    return one.startswith(other) or other.startswith(one)
+def wrong(note, register, guide, version):
+    """The places that do not fit this version."""
+    tag, called = tag_of(version), names(version)
+    (title,) = re.findall(r"\A# (.*) 릴리스 노트$", note, re.MULTILINE)
+    (entry,) = re.findall(r"^\| \S+ \| (.*?) 릴리스 노트 \|", register, re.MULTILINE)
+    (guided,) = re.findall(r"\A# README · .* (\S+)$", guide, re.MULTILINE)
+    fits = {
+        "title": title in called,
+        "register": entry in called,
+        "guide": guided in called,
+        "version": cell(note, "버전") in called,
+        "commit": re.fullmatch(r"`[0-9a-f]{7,40}`", cell(note, "평가한 커밋")),
+        "tag": cell(note, "저장소 태그") == f"`{tag}`",
+        "when": in_time(tag, cell(note, "태그를 붙일 때")),
+    }
+    return [place for place, good in fits.items() if not good]
 
 
 @pytest.mark.parametrize(
@@ -103,60 +108,71 @@ def test_a_version_of_another_form_is_refused(version):
         tag_of(version)
 
 
-def test_only_one_row_tells_what_is_handed_over():
-    row = "| 버전 | v1.0. 평가한 커밋은 `b600e58`이고, 태그 `v1.0.0`은 승인하면 |"
-    text = f"{row}\n\n시험판은 태그 `v1.1.0-rc.1`입니다.\n"
-    assert told(text, "버전") == ("v1.0", "b600e58", "v1.0.0", True)
-    for lost in ("v1.0. ", "평가한 커밋은 ", "태그 `v1.0.0`은 ", "| 버전 "):
-        with pytest.raises(ValueError, match="to unpack"):
-            told(text.replace(lost, ""), "버전")
-    with pytest.raises(ValueError, match="to unpack"):  # a third cell is not shown
-        told(text.replace("v1.0. ", "v1.0. | "), "버전")
-    # Any particle, and a longer name of the commit.
-    whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
-    assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
+def pages(name, tag, when):
+    """A release note, a list of the documents and a guide, as short as they can be."""
+    note = f"""# {name} 릴리스 노트
+
+| 버전 | {name} |
+| 평가한 커밋 | `b600e58` |
+| 저장소 태그 | `{tag}` |
+| 태그를 붙일 때 | {when} |
+
+시험판은 `v1.1.0-rc.1`처럼 씁니다.
+"""
+    entry = f"| 없음 | {name} 릴리스 노트 | Release Note |\n"
+    return note, entry, f"# README · SO-101 {name}\n\nv9.9.9\n"
 
 
 @pytest.mark.parametrize(
-    ("version", "name", "tag", "waits", "fit"),
+    ("version", "name", "tag", "when"),
     [
-        ("1.0.0", "v1.0", "v1.0.0", True, True),
-        ("1.0.0", "v1.0", "v1.0.0", False, True),  # it was approved
-        ("1.0.0", "v1.1", "v1.0.0", True, False),
-        ("1.0.0", "v1.0", "v1.0", True, False),
-        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", False, True),
-        ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", True, False),
+        ("1.0.0", "v1.0", "v1.0.0", "PM이 승인하면"),
+        ("1.0.0", "v1.0.0", "v1.0.0", "2027-01-05"),
+        ("1.0.1", "v1.0.1", "v1.0.1", "PM이 승인하면"),
+        ("1.1.0rc2", "v1.1.0-rc.2", "v1.1.0-rc.2", "바로"),
     ],
 )
-def test_which_row_belongs_to_a_version(version, name, tag, waits, fit):
-    assert fits(Told(name, "b600e58", tag, waits), version) is fit
+def test_pages_that_belong_to_a_version(version, name, tag, when):
+    assert wrong(*pages(name, tag, when), version) == []
 
 
 @pytest.mark.parametrize(
-    ("one", "other", "same"),
+    ("old", "new", "place"),
     [
-        ("b600e58", "b600e58", True),
-        ("b600e58", "b600e58a1c", True),
-        ("b600e58a1c", "b600e58", True),
-        ("1234567a", "1234567b", False),  # the first seven are the same
-        ("1234567a", "1234567bc", False),
-        ("1234567", "2345678", False),
+        ("# v1.0 ", "# v1.1 ", "title"),
+        ("| v1.0 릴리스", "| v1.1 릴리스", "register"),
+        ("SO-101 v1.0", "SO-101 v1.1", "guide"),
+        ("버전 | v1.0 ", "버전 | v1.1 ", "version"),
+        ("버전 | v1.0 ", "버전 | v1.0 <!-- v1.1 --> ", "version"),
+        ("버전 | v1.0 ", "버전 | v1.0 | v1.1 ", "version"),  # nobody sees a third cell
+        ("`b600e58`", "`b600e5`", "commit"),
+        ("`b600e58`", "", "commit"),
+        ("`v1.0.0`", "`v1.0`", "tag"),
+        ("`v1.0.0`", "`v1.0.1`", "tag"),
+        ("PM이 승인하면", "바로", "when"),
+        ("PM이 승인하면", "승인 완료", "when"),  # nobody can tell which day it was
+        ("PM이 승인하면", "2027-02-30", "when"),
+        ("PM이 승인하면", "2027-W01", "when"),  # Python takes it for its Monday
+        ("PM이 승인하면", "", "when"),
     ],
 )
-def test_two_names_of_one_commit(one, other, same):
-    assert same_commit(one, other) is same
+def test_the_place_that_somebody_forgot_is_told(old, new, place):
+    texts = pages("v1.0", "v1.0.0", "PM이 승인하면")
+    assert sum(text.count(old) for text in texts) == 1
+    assert wrong(*(text.replace(old, new) for text in texts), "1.0.0") == [place]
+
+
+@pytest.mark.parametrize("when", ["PM이 승인하면", "승인받은 뒤에 바로", ""])
+def test_a_trial_waits_for_nobody(when):
+    texts = pages("v1.1.0-rc.1", "v1.1.0-rc.1", when)
+    assert wrong(*texts, "1.1.0rc1") == ["when"]
 
 
 def test_the_documents_tell_the_version_of_the_package():
     """Who raises one of them has to raise the others. The tag that they name is the one
-    to set after the approval. Whether Git has that tag is not looked at."""
-    note, register = read("docs/release.md"), read("docs/register.md")
-    (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
-    (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
-    row, handed = told(note, "버전"), told(register, "코드")
-    assert same_commit(row.commit, handed.commit)
-    assert fits(row, version()) and fits(handed, version())
-    assert {title, entry} <= names(version())
+    to set. Whether Git has that tag is not looked at."""
+    pages = "docs/release.md", "docs/register.md", "docs/README.md"
+    assert wrong(*map(read, pages), version()) == []
 
 
 def test_the_lock_file_has_the_same_version():
