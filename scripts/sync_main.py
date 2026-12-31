@@ -530,6 +530,9 @@ def front_matter_end(lines):
         for i, line in enumerate(lines[1:], 1):
             if line.rstrip() == delim or (delim == b"---" and line.rstrip() == b"..."):
                 return i + 1
+            # A leading horizontal rule can precede a real code fence whose
+            # contents look like the end of a YAML or TOML header.
+            check(fence_after(None, line) is None, "Ambiguous Markdown header.")
         return len(lines)
     return 0
 
@@ -856,17 +859,23 @@ def swap(path, expected, proposed, archive):
 
 
 def attribute_files(settings):
-    """Ask Git for the actual paths, including XDG defaults and system overrides."""
+    """Preserve link/../file traversal, which git var normalizes away."""
     yield Path(".git/info/attributes")
     explicit = any(
         item.startswith(b"core.attributesfile\n") for item in settings.split(b"\0")
     )
     for key in ("GIT_ATTR_GLOBAL", "GIT_ATTR_SYSTEM"):
         if key == "GIT_ATTR_GLOBAL" and explicit:
-            # git var normalizes link/../file even when link is a symlink.
             raw = git("config", "-z", "--path", "--get", "core.attributesFile")
             raw = raw.removesuffix(b"\0")
+        elif key == "GIT_ATTR_GLOBAL" and os.environ.get("XDG_CONFIG_HOME"):
+            yield Path(os.environ["XDG_CONFIG_HOME"]) / "git/attributes"
+            continue
+        elif key == "GIT_ATTR_GLOBAL" and os.environ.get("HOME"):
+            yield Path(os.environ["HOME"]) / ".config/git/attributes"
+            continue
         else:
+            # Git for Windows can supply a home directory even if HOME is unset.
             try:
                 raw = git("var", key).removesuffix(b"\n")
             except subprocess.CalledProcessError as exc:
@@ -879,7 +888,7 @@ def attribute_files(settings):
             yield Path(os.fsdecode(raw))
 
 
-def checkout_config():
+def checkout_config(*, incoming=()):
     """Record conversion settings without putting config values in the backup."""
     try:
         values = git(
@@ -893,7 +902,27 @@ def checkout_config():
             raise
         values = b""
     digest = hashlib.sha256(values)
+    root = Path.cwd().resolve()
     for path in attribute_files(values):
+        if incoming:
+            # The checkout must not invalidate its own recovery fingerprint.
+            targets = {path.resolve()}
+            if os.name == "posix":
+                # Reading foo/../rules also depends on foo existing as a directory.
+                targets.update(
+                    p.parent.resolve() for p in path.parents if p.name == ".."
+                )
+            for target in targets:
+                if target == root or not target.is_relative_to(root):
+                    continue
+                relative = target.relative_to(root)
+                check(
+                    not any(
+                        relative.is_relative_to(name) or name.is_relative_to(relative)
+                        for name in incoming
+                    ),
+                    "Incoming change to Git attributes. Check the configured path.",
+                )
         digest.update(os.fsencode(path) + b"\0")
         try:
             path.lstat()
@@ -932,7 +961,8 @@ def checkout_permissions(old, new):
 
 
 def snapshot(old, new, edits):
-    config = checkout_config()
+    incoming = {Path(name) for name in names(*CHANGED, old, new, "--")}
+    config = checkout_config(incoming=incoming)
     missing_dirs = missing_parents(old, new)
     permissions = checkout_permissions(old, new)
     STORE.mkdir(exist_ok=True)
@@ -986,7 +1016,38 @@ def original_mode(permissions, name):
 def check_mode(path, mode):
     # Re-check on retries too. A saved copy may have changed since it was created.
     if os.name == "posix":
-        check(not path.stat().st_mode & 0o7777 & ~mode, "Check recovery permissions.")
+        actual = path.lstat().st_mode & 0o7777
+        check(
+            ordinary(path)
+            and not actual & ~mode
+            and (actual & 0o100) == (mode & 0o100),
+            "Check recovery permissions.",
+        )
+
+
+def restrict_checkout(path, before, desired, mode, head):
+    """Tighten only the verified checkout inode. Never chmod through a link."""
+    ready()
+    check(rev("HEAD") == head, "Checkout changed during recovery.")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    check(ordinary(safe_path(str(path))), "New edit during sync.")
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        fd = stream.fileno()
+        check(os.path.samestat(before, os.fstat(fd)), "New edit during sync.")
+        check(stream.read(len(desired) + 1) == desired, "New edit during sync.")
+        current = os.fstat(fd)
+        check(
+            ordinary(safe_path(str(path)))
+            and os.path.samestat(before, current)
+            and os.path.samestat(current, path.lstat())
+            and current.st_nlink == 1
+            and current.st_ctime_ns == before.st_ctime_ns
+            and current.st_mode == before.st_mode,
+            "Checkout permissions changed during recovery.",
+        )
+        os.fchmod(fd, current.st_mode & mode)
+        check(os.path.samestat(current, path.lstat()), "New edit during sync.")
+        check_mode(path, mode)
 
 
 def restore_file(slot, record, arrived, head, started, permissions):
@@ -1000,12 +1061,24 @@ def restore_file(slot, record, arrived, head, started, permissions):
     held = slot / "manual-edit"
 
     def put_back_late_save(captured):
-        # The worker stopped inside capture(), before its second digest check.
-        # Preserve the editor's actual file and never replace a subsequent save.
+        # Persist the hold before moving. Only this exact captured edit can
+        # resume the move. Once another save wins, preserve later deletions too.
+        with captured.open("rb") as stream:
+            fingerprint = hashlib.file_digest(stream, "sha256").digest()
+        intent = captured.name.encode() + b":" + fingerprint
+        if not os.path.lexists(held):
+            new_file(held, b"changed" if os.path.lexists(path) else intent)
+        check(ordinary(held) and held.read_bytes() == intent, "New edit during sync.")
+        if os.path.lexists(path):
+            publish(held, b"changed")
+            raise PauseError("New edit during sync.")
         ready()
         check(rev("HEAD") == head, "Checkout changed during recovery.")
-        move(captured, safe_path(record["path"]))
-        new_file(held, b"changed")
+        try:
+            move(captured, safe_path(record["path"]))
+        except FileExistsError:
+            publish(held, b"changed")
+            raise
         raise PauseError("New edit during sync.")
 
     saved = slot / "original"
@@ -1015,15 +1088,35 @@ def restore_file(slot, record, arrived, head, started, permissions):
             if (
                 not started
                 and not arrived
-                and not os.path.lexists(path)
-                and not os.path.lexists(held)
                 and ordinary(slot / "clean")
                 and (slot / "clean").read_bytes() == expected
             ):
                 put_back_late_save(saved)
             raise PauseError("Original changed.")
     temp, archive = slot / "replacement", slot / "checkout"
+    interrupted = ordinary(archive) and ordinary(temp) and temp.read_bytes() == desired
+    if interrupted and archive.read_bytes() not in (
+        expected,
+        verify_backup(slot, hashes, "incoming"),
+    ):
+        put_back_late_save(archive)
     if ordinary(path) and path.read_bytes() == desired:
+        # Git may already have written the same bytes with a wider umask.
+        # Leave tighter local permissions alone and pause on a manual chmod +x.
+        if os.name == "posix":
+            before = path.lstat()
+            actual = before.st_mode & 0o7777
+            if actual & ~mode:
+                check(
+                    (started or arrived)
+                    and ordinary(saved)
+                    and not os.path.lexists(held)
+                    and not os.path.lexists(archive)
+                    and not actual & ~0o666
+                    and desired == verify_backup(slot, hashes, "incoming"),
+                    "Check recovery permissions.",
+                )
+                restrict_checkout(path, before, desired, mode, head)
         return
     check(not os.path.lexists(held), "New edit during sync.")
     if not ordinary(path):
@@ -1042,17 +1135,7 @@ def restore_file(slot, record, arrived, head, started, permissions):
             check_mode(saved, mode)
             move(saved, safe_path(record["path"]))
             return
-        if (
-            not os.path.lexists(path)
-            and ordinary(archive)
-            and ordinary(temp)
-            and temp.read_bytes() == desired
-        ):
-            if archive.read_bytes() not in (
-                expected,
-                verify_backup(slot, hashes, "incoming"),
-            ):
-                put_back_late_save(archive)
+        if not os.path.lexists(path) and interrupted:
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
             check_mode(temp, mode)
@@ -1135,6 +1218,7 @@ def checkout_digest(commit, name, base=None, *, mode=None):
                         saved.flush()
                         os.fsync(saved.fileno())
                     check(matches(staged, expected), f"Check copy of {name}.")
+                    check_mode(staged, mode)
                     move(staged, base)
             check(matches(base, expected), f"Check saved base of {name}.")
             check_mode(base, mode)
