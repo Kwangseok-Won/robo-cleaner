@@ -2816,13 +2816,20 @@ def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
         (b'<PRE class="py"><code>', b"</code></PRE>"),
         (b"<script\n  type='text/plain'>", b"</script>"),
         (b"<textarea>", b"</textarea>"),
+        # Fences inside HTML comments do not enclose the intervening code.
+        (
+            b"<div>\n\\<!--\n~~~\n-->\n</div>\n\n<pre>",
+            b"</pre>\n\n<!--\n~~~\n-->",
+        ),
+        # A comment example inside indented code cannot hide a real fence.
+        (b"    <!--\n~~~\n-->\n~~~\n\n<pre>", b"</pre>\n\n<!--\n~~~\n-->"),
     ],
 )
 def test_literal_html_stops_manual_conflict_resolution(
     helper, tmp_path, opening, closing
 ):
     base = b"\n".join((opening, b"import math", b"value = 2", closing, b""))
-    with pytest.raises(helper["PauseError"], match="HTML"):
+    with pytest.raises(helper["PauseError"], match="literal HTML"):
         helper["combine"](
             "AGENTS.md",
             base,
@@ -2887,14 +2894,26 @@ def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
         )
 
 
-@pytest.mark.parametrize("prefix", [b"[Action]", b"", b"![Action]"])
-def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix):
+@pytest.mark.parametrize(
+    "prefix,label",
+    [
+        (b"[Action]", b"Set"),
+        (b"", b"Set"),
+        (b"![Action]", b"Set"),
+        (b'[ref](url "`") [go]', b"Set`"),
+        (b"Text <!-- note\nend --> [go]", b"Set"),
+    ],
+)
+def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix, label):
     # Both edits resolve independently. Their combination has no definition.
-    base = (
-        prefix + b"[Set\nlow\nspeed\nmode]\n\n"
-        b"[Set low speed mode]: /original\n"
-        b"[Set high speed mode]: /local\n"
-        b"[Set low torque mode]: /remote\n"
+    base = b"\n".join(
+        (
+            prefix + b"[" + label + b"\nlow\nspeed\nmode]\n",
+            b"[" + label + b" low speed mode]: /original",
+            b"[" + label + b" high speed mode]: /local",
+            b"[" + label + b" low torque mode]: /remote",
+            b"",
+        )
     )
     with pytest.raises(helper["PauseError"], match="reference"):
         helper["combine"](
@@ -2930,6 +2949,10 @@ def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
         b"$$\nf(x,y)=\nx\n$$\n",
         b"  $$\t\nf(x,y)=\nx\n  $$\t\n",
         b"<em>Formula</em>\n$$\nf(x,y)=\nx\n$$\n",
+        b'<div class="sample">\n$$\n</div>\n\n$$\nf(x,y)=\nx\n$$\n',
+        b"$$\n- x\n$$\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"1. $$\n   y\n   $$\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
         b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
     ],
 )
@@ -2955,6 +2978,11 @@ def test_display_math_is_not_prose(helper, tmp_path, base):
         b"<!--\n$$\n-->\n",
         b"<div>\n$$\n</div>\n\n",
         b"$$\nf(x)=\nx\n$$\n\n",
+        b"$$\n- x\n$$\n\n",
+        b"- $$\n  x\n  $$\n\n",
+        b"Example `start\n$$\nend`\n\n",
+        b"<em>Formula</em>\nWrite \\<!-- to start.\n\n",
+        b"Text <!-- note\nend --> Write \\<!-- to start.\n\n",
         b"Write \\<!-- to start.\n\n",
         b"Write " + b"\\" * 3 + b"<!-- to start.\n\n",
     ],
