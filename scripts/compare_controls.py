@@ -25,6 +25,7 @@ from pathlib import Path
 from statistics import NormalDist
 
 import bin_errors
+import multi_bin as bins
 from draw_eval import FONT, GRID, MARGIN, MUTED, WIDTH, read, save, svg, text
 from draw_learning import line
 from eval30 import CHECKS, kind
@@ -63,6 +64,12 @@ def look(control):
 def moves():
     """The first plan of any layout. The stages and their times are always the same."""
     return next(job.moves for job in map(planned, count()) if job is not None)
+
+
+@cache
+def step_s():
+    """The seconds of one step of the physics, the same in every scene."""
+    return bins.pick.load_spec(bins.pick.ROOT / "scenes/top_box.xml").option.timestep
 
 
 class Study:
@@ -138,14 +145,16 @@ class Study:
         """The seconds from the push to the end of every lost episode that has one.
 
         None for an episode that broke off with an error: nobody knows when it ended.
+        The push begins with a step of the physics, not at the moment that was drawn.
         """
-        found = []
+        found, dt = [], step_s()
         for row in self.lost(table, folder):
             error = bin_errors.read(row["error"].split())
             push = bin_errors.prepare(int(row["seed"]), *error).push
             if push is not None:
-                end = row["elapsed_s"]
-                found.append(float(end) - push(moves()).moment if end else None)
+                first, _ = push(moves()).steps(dt)
+                end = row["elapsed_s"] and round(float(row["elapsed_s"]) / dt)
+                found.append(round((end - first) * dt, 9) if end else None)
         return found
 
     def not_as_asked(self):
