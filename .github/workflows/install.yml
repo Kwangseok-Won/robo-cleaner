@@ -15,6 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         folder: [robo-cleaner, 내 로봇]  # a Korean user name is in every path of theirs
+    env:
+      GALLIUM_DRIVER: llvmpipe  # draw with the processor, not with Direct3D 12
     defaults:
       run:
         working-directory: ${{ matrix.folder }}
