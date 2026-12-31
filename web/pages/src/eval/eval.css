@@ -64,7 +64,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .dot[data-chosen] { opacity: 1; stroke: white; stroke-width: 1.5 }
 .ring { fill: none; stroke: #162f44; stroke-width: 1.5 }
 .name { text-anchor: middle; font-weight: 700 }
-@container (max-width: 300px) { .name { font-size: 10px } }
+@container (max-width: 300px) { .name { font-size: 9px } }
 .told { font-size: .9rem; min-height: 3em; margin-top: 6px }
 
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px }

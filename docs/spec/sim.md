@@ -34,7 +34,7 @@
 ## 하지 않는 것
 
 - 시간을 진행하거나 사진을 찍거나 블록을 무작위로 놓지 않습니다. W01에서 더합니다.
-- 블록, 수납장, 카메라의 위치를 제어 쪽에 넘기지 않습니다. 다만 돌려준 모델에는 모든 위치가 들어 있으므로 부르는 쪽이 지킵니다. 실제 좌표(⑧)는 판정만 받습니다. 지금은 [`bin_motion.py`](../../scripts/bin_motion.py)와 [`bin_record.py`](../../scripts/bin_record.py)이고, `logging/episode_judge.py`를 만들면 그리로 옮깁니다.
+- 블록, 수납장, 카메라의 위치를 제어 쪽에 넘기지 않습니다. 다만 돌려준 모델에는 모든 위치가 들어 있으므로 부르는 쪽이 지킵니다. 실제 좌표(⑧)는 판정만 씁니다. 지금은 [`bin_motion.py`](../../scripts/bin_motion.py)와 [`bin_record.py`](../../scripts/bin_record.py)이고, `logging/episode_judge.py`를 만들면 그리로 옮깁니다. `--control`로 고르는 보정도 시뮬레이션의 상태(`MjData`)를 통째로 받지만 관절 엔코더와 보낸 명령만 읽습니다. 신경망에 주는 모터의 부하는 엔코더와 마지막으로 보낸 명령으로 계산한 값입니다. 명령이 20ms보다 늦게 닿는 팔에서는 서보가 아직 이전 명령을 따르므로, [실제 서보가 알려 줄 부하와 다릅니다](../robust_control.md#이-결과만으로-알-수-없는-것). [고전 보정](../../tests/integration/test_steady_arm.py)과 [신경망](../../tests/integration/test_learned_arm.py)의 테스트가 숨은 값을 바꿔도 명령이 그대로인지 확인합니다.
 - 책상 마커와 마커 카드는 붙이지 않습니다. [카메라 실험](../../scripts/find_blocks.py)과 [수납장 실험](../../scripts/multi_bin.py)처럼 필요한 쪽이 `load_spec()`의 결과에 더합니다.
 - `tests/`를 고치지 않습니다.
 

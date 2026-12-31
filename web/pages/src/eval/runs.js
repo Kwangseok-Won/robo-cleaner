@@ -62,7 +62,7 @@ function read(file, name, short, version) {
 }
 
 // The version of the code that a run had. An old one that ran again with other seeds is no newer version.
-const versionIn = (title) => title.match(/^v1\.0에 오차를 넣음|v\d+\.\d+$/)?.[0];
+const versionIn = (title) => title.match(/^v[\d.]+에 오차를 넣음|v\d+(?:\.\d+)+$/)?.[0];
 export const groups = Object.entries(groupsOf(errors)).map(([title, runs]) => ({
   title, runs: runs.map(([file, name, short]) => read(file, name, short, short ?? versionIn(title) ?? file)),
 }));

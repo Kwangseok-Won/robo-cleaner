@@ -3,15 +3,18 @@
 import argparse
 import contextlib
 import csv
+import errno
 import hashlib
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import tomllib
+import unicodedata
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
@@ -23,7 +26,7 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-VERSION = "v3"
+VERSION = "v3.1"
 BACKUP = Path(f".git/robo-cleaner-scheduled.before-{VERSION}.bak")
 # Digest of the unmodified v1 scheduled copy, before overlap support.
 V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
@@ -38,6 +41,9 @@ V21 = {
 }
 V22 = {
     "16224e130d0b49ca4af8a50268b69368f078b39e1d61f46230bb22637df9ac62",
+}
+V3 = {
+    "6695071c2e19694bd8749d753c87c44ce3e08de8886c9ce9dd1299ef14a3658c",
 }
 BOM = b"\xef\xbb\xbf"
 CHANGED = ("diff", "--no-renames", "--name-only", "-z")
@@ -85,17 +91,20 @@ def folder(p):
     return p.is_dir() and not p.is_symlink() and not p.is_junction()
 
 
-def new_file(path, data):
-    with path.open("xb") as fp:
+def new_file(path, data, *, mode=0o666):
+    with open(path, "xb", opener=lambda p, flags: os.open(p, flags, mode)) as fp:
         fp.write(data)
         fp.flush()
         os.fsync(fp.fileno())
     check(path.read_bytes() == data, "File verification failed.")
 
 
-def publish(path, data):
+def publish(path, data, *, mode=None):
     temp = path.with_name(path.name + "." + uuid.uuid4().hex)
-    new_file(temp, data)
+    if mode is None:
+        new_file(temp, data)
+    else:
+        new_file(temp, data, mode=mode)
     os.replace(temp, path)
 
 
@@ -279,6 +288,31 @@ def guard_ignore(old, new, incoming, dirty):
         if Path(n).parent in ancestors or not folders.isdisjoint(Path(n).parent.parents)
     }
     check(len(remote) <= 32, "Too many related ignore files.")
+    # A smudge driver can turn a blob comment into an active exclusion. Check
+    # both sources of attributes and refuse concurrent changes to those rules.
+    changed_attrs = {
+        Path(n).parent for n in incoming if Path(n).name.casefold() == ".gitattributes"
+    }
+    for name in remote:
+        reason = f"Check checkout attributes for {name}."
+        check(changed_attrs.isdisjoint(Path(name).parents), reason)
+        for source in ((), ("--cached",)):
+            attrs = git(
+                "check-attr",
+                *source,
+                "-z",
+                "filter",
+                "working-tree-encoding",
+                "ident",
+                "--",
+                name,
+            ).split(b"\0")[2::3]
+            check(
+                len(attrs) == 3
+                and no_conversion(attrs[:2])
+                and attrs[2] in (b"unset", b"unspecified"),
+                reason,
+            )
     remaining = 250_000
 
     def read(name, commit):
@@ -303,12 +337,26 @@ def guard_ignore(old, new, incoming, dirty):
         check(remaining >= 0 and len(data) <= LIMIT, "Too many ignore rules.")
         return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
 
+    def patterns(data):
+        # A comment must start at column zero. Preserve escapes, negations,
+        # significant whitespace and rule order exactly as written.
+        return [
+            line
+            for line in data.split(b"\n")
+            if line.strip(b" ") and not line.startswith(b"#")
+        ]
+
     def adds_only(name, commit):
         before, after = read(name, old), read(name, commit)
+        if commit and patterns(before) == patterns(after):
+            return True
+        # Removing a parent exclusion can activate even a pre-existing exception
+        # in the local child. Check all its rules, not just the appended lines.
+        rules = after[len(before) :] if commit else after
         return (
             (not before or before.endswith(b"\n"))
             and after.startswith(before)
-            and b"\n!" not in (b"\n" + after[len(before) :])
+            and b"\n!" not in (b"\n" + rules)
         )
 
     # Appending plain rules cannot expose anything, even in ignored directories.
@@ -499,6 +547,15 @@ def merge_ignore(old, local, remote):
 
 
 def fence_after(fence, line):
+    # Only top-level fences can be tracked without a block parser. An opener
+    # after a list marker could turn its closer into a spurious new opener.
+    if not fence:
+        nested = re.match(
+            rb"^[ \t]*(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)+(?:`{3}|~{3})",
+            line,
+        )
+        indented = re.match(rb"^(?: {4}| {0,3}\t)[ \t]*(?:`{3}|~{3})", line)
+        check(not (nested or indented), "Check nested Markdown fences.")
     # Four spaces or a tab are code content, not a closing fence.
     stripped = line.rstrip(b" \t\n").lstrip(b" ")
     if len(line) - len(line.lstrip(b" ")) > 3 or stripped.startswith(b"\t"):
@@ -508,6 +565,9 @@ def fence_after(fence, line):
             return None
         return fence
     opening = re.match(rb"`{3,}|~{3,}", stripped)
+    # A backtick fence cannot have backticks in its info string.
+    if opening and stripped.startswith(b"`") and b"`" in stripped[opening.end() :]:
+        return None
     return opening[0] if opening else None
 
 
@@ -517,8 +577,281 @@ def front_matter_end(lines):
         for i, line in enumerate(lines[1:], 1):
             if line.rstrip() == delim or (delim == b"---" and line.rstrip() == b"..."):
                 return i + 1
+            # A leading horizontal rule can precede a real code fence whose
+            # contents look like the end of a YAML or TOML header.
+            check(fence_after(None, line) is None, "Ambiguous Markdown header.")
         return len(lines)
     return 0
+
+
+MARKUP = re.compile(
+    rb"\](?:\(|:)|<(?:[!?]|/?[a-zA-Z][a-zA-Z0-9-]*(?=[\s/>]|$)"
+    rb"|[a-zA-Z][a-zA-Z0-9+.\-]*:|[^\s<>@]+@)"
+)
+
+
+def inline_context(line, markup=False):
+    """Mask complete single-line code spans before scanning for HTML openers."""
+    width = start = 0
+    visible = bytearray(line)
+    for match in re.finditer(rb"`+", line):
+        size = len(match[0])
+        if width == size:
+            # The first tick may be literal inside a link title or attribute.
+            # Never hide an HTML opener on the strength of such a pair.
+            if HTML_START.search(line, start, match.end()) and (
+                markup or MARKUP.search(line, 0, start)
+            ):
+                raise PauseError("Ambiguous HTML inside a Markdown code span.")
+            visible[start : match.end()] = b" " * (match.end() - start)
+            width = 0
+        elif not width:
+            pos = match.start()
+            while pos and line[pos - 1] == ord("\\"):
+                pos -= 1
+            width = size - (match.start() - pos) % 2
+            start = match.end() - width
+    return visible, bool(width)
+
+
+HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>"}
+HTML_START = re.compile(b"|".join(map(re.escape, HTML_END)))
+HTML_CODE = re.compile(
+    rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
+    rb"(?=[\s/>]|$)",
+    re.IGNORECASE,
+)
+
+
+def pending_literal(line, closing=None):
+    """Consume HTML literals in order, including any after a terminator."""
+    pos = 0
+    while True:
+        if closing:
+            end = line.find(closing, pos)
+            if end < 0:
+                return closing
+            pos = end + len(closing)
+        match = HTML_START.search(line, pos)
+        if not match:
+            return None
+        closing = HTML_END[match[0]]
+        pos = match.end()
+
+
+def has_html_code(data):
+    """Ignore potential HTML tags only inside clearly closed Markdown fences."""
+    if not HTML_CODE.search(data):
+        return False
+    fence = closing = None
+    inside = False
+    for line in data.splitlines():
+        if not fence:
+            if HTML_CODE.search(line):
+                return True
+            if closing:
+                closing = pending_literal(line, closing)
+                continue
+            candidate = fence_after(None, line)
+            if not candidate:
+                closing = pending_literal(inline_context(line)[0])
+            fence = candidate
+        else:
+            inside |= bool(HTML_CODE.search(line))
+            fence = fence_after(fence, line)
+            if not fence:
+                inside = False
+    return inside
+
+
+NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
+ATX_HEADING = re.compile(rb" {0,3}(#{1,6})(?:[ \t\n]|$)")
+THEMATIC_BREAK = re.compile(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?")
+QUOTE_PREFIX = re.compile(rb"(?: {0,3}> ?)+")
+QUOTED_ITEM = re.compile(rb" {0,3}(?:[-+*]|([0-9]{1,9})[.)])( +)(?=\S)")
+
+
+def quoted_block(line, continuing, previous):
+    """Return whether the block ended and the outer item's content column."""
+    text = line.expandtabs(4)
+    pos = QUOTE_PREFIX.match(text).end()
+    level = text.count(b">", 0, pos)
+    depth = previous[1] if previous and previous[0] == level else 0
+    if not text[pos:].strip():
+        return True, (level, depth)
+    if depth and text.startswith(b" " * depth, pos):
+        pos += depth
+    elif depth:
+        # An outdented marker starts a sibling, not text in the previous item.
+        continuing = False
+        depth = 0
+    if text.startswith(b"    ", pos):
+        # An empty quote line can separate two paragraphs of the same item.
+        return not continuing and not previous, (level, depth)
+    if THEMATIC_BREAK.fullmatch(text, pos):
+        return True, (level, depth)
+    while item := QUOTED_ITEM.match(text, pos):
+        # A number other than 1 cannot interrupt an open paragraph.
+        if continuing and item[1] and int(item[1]) != 1:
+            return False, (level, depth)
+        padding = len(item[2])
+        if not depth:
+            depth = item.start(2) - pos + (padding if padding <= 4 else 1)
+        if padding > 4:
+            return True, (level, depth)  # Indented code in the item.
+        continuing = False
+        pos = item.end()
+        if nested := QUOTE_PREFIX.match(text, pos):
+            pos = nested.end()
+    body = text[pos:]
+    ended = bool(
+        not body.strip()
+        or body.startswith(b"    ")
+        or ATX_HEADING.match(body)
+        or THEMATIC_BREAK.fullmatch(body)
+        or (HTML_START.match(body.lstrip(b" ")) and not pending_literal(body))
+    )
+    return ended, (level, depth)
+
+
+def list_depth(line, depth, after_blank, block, starts_item):
+    """Track the outer item's content column across lazily continued paragraphs."""
+    if not line.strip():
+        return depth
+    text = line.expandtabs(4)
+    indent = len(text) - len(text.lstrip(b" "))
+    if depth and indent >= depth:
+        return depth
+    if block:
+        return None
+    if not depth and not after_blank and not starts_item:
+        return None
+    start = re.match(rb" {0,3}(?:[-+*]|[0-9]{1,9}[.)])( +|$)", text)
+    if start:
+        # More than four spaces after the marker indent code in the item.
+        padding = len(start[1])
+        return start.start(1) + (padding if 1 <= padding <= 4 else 1)
+    return None if after_blank else depth
+
+
+def guard_code_spans(lines, edited):
+    """Check edited paragraphs and return the enclosing section for list edits."""
+    last = max(edited, default=-1)
+    fence = html_end = ordered = None
+    section = []
+    touched = ambiguous = markup = False
+    depth = None
+    quoted = False
+    quote_context = None
+    paragraph_start = True
+    paragraph = 0
+    tick_lines = 0
+    for i, line in enumerate(lines):
+        heading = ATX_HEADING.match(line)
+        # A list can interrupt prose only with content, and an ordered
+        # list can do so only at 1. Other numbers can belong to inline code.
+        item = re.match(rb" {0,3}[-*+][ \t]+\S", line)
+        marker = NUMBERED.match(line) if not fence and not html_end else None
+        if marker and (int(marker[2]) == 1 or ordered == (marker[1], marker[3])):
+            item = marker
+            ordered = (marker[1], marker[3])
+        else:
+            ordered = None
+        # A thematic break can interrupt lazy continuation text. A possible
+        # Setext underline alone cannot end a containing quote or list item.
+        rule = THEMATIC_BREAK.fullmatch(line)
+        underline = not (depth or quoted) and re.fullmatch(
+            rb" {0,3}(?:=+|-+)[ \t]*\n?", line
+        )
+        # Even '---' can turn the entire preceding paragraph into a heading.
+        check(not (touched and underline), "Edit inside a Setext heading.")
+        boundary = heading or rule or underline or item or not line.strip()
+        if i > last and (boundary or not touched):
+            break
+        # A top-level HTML block interrupts prose even when it closes on
+        # the same line. Its contents cannot open a Markdown code span.
+        if html_end:
+            check(i not in edited, "Edit inside HTML.")
+            check(
+                b"~~~" not in line and b"```" not in line,
+                "Ambiguous HTML or Markdown fence.",
+            )
+            html_end = pending_literal(line, html_end)
+            continue
+        following = fence_after(fence, line)
+        html_block = not line.startswith(b"    ") and HTML_START.match(
+            line.lstrip(b" ")
+        )
+        # Preserve lazy continuation of quoted paragraphs and lists, but
+        # keep a completed quoted block out of the document's heading stack.
+        quote_end = False
+        if not fence and re.match(rb" {0,3}>", line):
+            quote_end, quote_context = quoted_block(line, quoted, quote_context)
+            quoted = not quote_end
+            boundary = True
+        else:
+            quote_context = None
+            if boundary or following or fence or html_block:
+                quoted = False
+        block = heading or rule or underline or html_block or quote_end
+        if not fence:
+            depth = list_depth(line, depth, paragraph_start, block or following, item)
+        # Indented code cannot interrupt prose. At a block boundary it keeps
+        # the next unindented line eligible to start a list at any number.
+        if (
+            paragraph_start
+            and not (depth or fence)
+            and re.match(rb"^(?: {4}| {0,3}\t)", line)
+        ):
+            check(i not in edited, "Edit inside a code block.")
+            continue
+        if paragraph_start or heading:
+            paragraph = i
+        if (
+            i <= last
+            and not (fence or depth)
+            and (heading or (underline and not paragraph_start))
+        ):
+            # A repeated subheading alone cannot identify its parent section.
+            # Include every line of a Setext title, not just its underline.
+            level = len(heading[1]) if heading else (1 if b"=" in line else 2)
+            while section and section[-1][0] >= level:
+                section.pop()
+            section.append((level, lines[paragraph : i + 1]))
+        paragraph_start = bool(not line.strip() or block or fence)
+        if not fence and html_block:
+            check(i not in edited, "Edit inside HTML.")
+            touched = ambiguous = markup = False
+            tick_lines = 0
+            html_end = pending_literal(line)
+            continue
+        if not fence and not following and not quote_end:
+            visible, unclosed = inline_context(line, markup and not boundary)
+            html_end = pending_literal(visible)
+            if html_end:
+                check(i not in edited, "Edit inside HTML.")
+                ambiguous |= unclosed
+                continue
+        previous, fence = fence, following
+        if previous or fence:
+            check(i not in edited, "Edit inside a code block.")
+        if previous or fence or boundary:
+            touched = ambiguous = markup = False
+            tick_lines = 0
+            if previous or fence or not item or rule:
+                continue
+        touched |= i in edited
+        # A link title or HTML attribute may contain literal backticks.
+        # Do not pair those across potential span boundaries.
+        markup |= bool(MARKUP.search(line))
+        tick_lines += b"`" in line
+        ambiguous |= unclosed or (markup and tick_lines > 1)
+        check(not (ambiguous and touched), "Ambiguous Markdown code span.")
+        check(
+            not ((depth or quoted) and i in edited and not item),
+            "List continuation conflict.",
+        )
+    return section
 
 
 def replace_bullet(old, local, remote):
@@ -539,15 +872,9 @@ def replace_bullet(old, local, remote):
     )
 
     def section(lines, position):
-        check(position >= front_matter_end(lines), "List inside front matter.")
-        heading = None
-        fence = None
-        for line in lines[:position]:
-            fence = fence_after(fence, line)
-            if not fence and line.startswith(b"#"):
-                heading = line
-        check(fence is None, "List item inside a code block.")
-        return heading
+        body = front_matter_end(lines)
+        check(position >= body, "List inside front matter.")
+        return guard_code_spans(lines[body:], {position - body})
 
     j = after.index(item)
     check(
@@ -562,6 +889,8 @@ def replace_bullet(old, local, remote):
         "List context changed.",
     )
     after[j] = replacement
+    section(mine, i)
+    section(after, j)
     return b"\n".join(after)
 
 
@@ -576,7 +905,46 @@ def plain_text(line):
     return line.decode("utf-8")[:1].isalpha()
 
 
-def merge_markdown(old, local, remote):
+def numbered_edits(before, left, right, body, original):
+    """Recognize separate edits to two consecutive items in an anchored list."""
+    mine = [i for i, (a, b) in enumerate(zip(before, left, strict=True)) if a != b]
+    theirs = [i for i, (a, c) in enumerate(zip(before, right, strict=True)) if a != c]
+    if len(mine) != 1 or len(theirs) != 1 or abs(mine[0] - theirs[0]) != 1:
+        return False
+    end = max(mine[0], theirs[0])
+    last = NUMBERED.match(before[end])
+    if not last or last[1] or int(last[2]) < 3:
+        return False
+    # Require the original, unchanged first item, consecutive numbers and
+    # identical markers. A stray "2." in a paragraph is not a new list.
+    start = end + 1 - int(last[2])
+    if start < body or original[before[start].removesuffix(b"\n")] != 1:
+        return False
+
+    def boundary(line):
+        return not line.strip(b" \t\r\n") or re.match(rb"^#{1,6}(?:[ \t\n]|$)", line)
+
+    # A second "1." can belong to the same list. Validate the entire run,
+    # including any unchanged items after the two edits.
+    if start > body and not boundary(before[start - 1]):
+        return False
+    for n, pos in enumerate(range(start, len(before)), 1):
+        if pos > end and boundary(before[pos]):
+            break
+        row = NUMBERED.match(before[pos])
+        if not row or row.groups() != (b"", str(n).encode(), last[3]):
+            return False
+        # Five padding spaces can introduce an indented code block.
+        if b"\t" in row[0] or row[0].endswith(b"     "):
+            return False
+        for line in (left[pos], right[pos]):
+            other = NUMBERED.match(line)
+            if not other or other[0] != row[0]:
+                return False
+    return True
+
+
+def merge_markdown(old, local, remote, *, agents=False):
     """Combine unambiguous adjacent edits only, never guess by word similarity."""
     before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
     if (
@@ -600,26 +968,38 @@ def merge_markdown(old, local, remote):
             and not set(mine[1:]).intersection(theirs[1:]),
             "Ambiguous added paragraphs.",
         )
+        additions = right[1:] + left[1:]
+        guard_code_spans(additions, range(len(additions)))
         return remote + b"".join(left[1:])
     check(len(before) == len(left) == len(right), "Overlapping text edits.")
-    original = Counter(before)
+    # A duplicate at EOF may have no final newline. Preserve the actual
+    # terminators for the merge, but compare line content for uniqueness.
+    original = Counter(old.splitlines())
     result = []
-    fence = None
     body = front_matter_end(before)
+    edited = {
+        i - body
+        for i, (a, b, c) in enumerate(zip(before, left, right, strict=True))
+        if a != b or a != c
+    }
+    for lines in (before, left, right):
+        guard_code_spans(lines[body:], edited)
+    numbered = agents and numbered_edits(before, left, right, body, original)
     for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
         if a != b or a != c:
             check(
                 i >= body
-                and not fence
-                and original[a] == 1
-                and all(plain_text(line) for line in (a, b, c))
+                and original[a.removesuffix(b"\n")] == 1
+                and (all(plain_text(line) for line in (a, b, c)) or numbered)
                 and (a in (b, c) or b == c)
-                and all(line == a or line not in original for line in (b, c)),
+                and all(
+                    line == a or line.removesuffix(b"\n") not in original
+                    for line in (b, c)
+                ),
                 "Ambiguous or competing Markdown edits.",
             )
-        # A changed line must be plain text, so all sides share the fences.
-        fence = fence_after(fence, a)
         result.append(c if a == b else b)
+    guard_code_spans(result[body:], edited)
     return b"".join(result)
 
 
@@ -635,6 +1015,10 @@ def check_markdown(old, local, remote, result):
         # Both sides can retain a different copy of a repeated sentence.
         # Accept only a complete, position-by-position three-way match.
         rows = [data.splitlines() for data in (old, local, remote, result)]
+        # Ignore trailing blank lines for alignment only. Keep the merged bytes.
+        for lines in rows:
+            while lines and not lines[-1].strip(b" \t"):
+                lines.pop()
         check(
             all(base[line] > 1 for line in missing)
             and len({len(lines) for lines in rows}) == 1
@@ -647,6 +1031,9 @@ def check_markdown(old, local, remote, result):
     for line in base:
         if not left[line] or not right[line]:
             check(not merged[line], "Removed Markdown line reappeared.")
+        elif base[line] == left[line] == right[line] == 1:
+            # A common deletion with two different destinations merges cleanly.
+            check(merged[line] <= 1, "Duplicated Markdown line after competing moves.")
 
 
 def combine(name, base, mine, other, scratch):
@@ -696,11 +1083,25 @@ def combine(name, base, mine, other, scratch):
         except subprocess.CalledProcessError as exc:
             if not markdown or not 1 <= exc.returncode <= 127:
                 raise PauseError("Overlapping text edits.") from None
-            if key_name == "agents.md":
-                check(exc.returncode == 1, "Multiple list conflicts.")
+            # The line-based fallbacks cannot distinguish raw HTML code from
+            # prose. Let Git's clean merges stand, but never guess in a conflict.
+            check(
+                not any(has_html_code(data) for data in (old, local, remote)),
+                "Markdown conflict with literal HTML.",
+            )
+            if (
+                key_name == "agents.md"
+                and exc.returncode == 1
+                and any(
+                    a != b and a.startswith(b"- ") and b.startswith(b"- ")
+                    for a, b in zip(old.splitlines(), local.splitlines(), strict=False)
+                )
+            ):
                 result = replace_bullet(old, local, remote)
             else:
-                result = merge_markdown(old, local, remote)
+                result = merge_markdown(
+                    old, local, remote, agents=key_name == "agents.md"
+                )
         if markdown:
             check_markdown(old, local, remote, result)
     if markdown:
@@ -751,12 +1152,16 @@ def prepare(old, new, overlap):
             "working-tree-encoding",
             "text",
             "eol",
+            "ident",
             "--",
             name,
         ).split(b"\0")[2::3]
         check(
-            no_conversion(attrs[:2]) and attrs[2] != b"unset" and attrs[3] == b"lf",
-            "Binary file, custom checkout filter or encoding.",
+            no_conversion(attrs[:2])
+            and attrs[2] != b"unset"
+            and attrs[3] == b"lf"
+            and attrs[4] in (b"unset", b"unspecified"),
+            "Binary file, custom checkout filter, ident or encoding.",
         )
         local = path.read_bytes()
         base = blob(old, name)
@@ -786,7 +1191,7 @@ def matches(path, expected):
         return False
     digest, executable = expected
     with path.open("rb") as stream:
-        if os.name != "nt":
+        if os.name != "nt" and executable is not None:
             mode = os.fstat(stream.fileno()).st_mode
             # Git tracks the owner bit. Even a group-only change on an
             # ordinary file is a user edit that a rollback must preserve.
@@ -817,13 +1222,72 @@ def capture(path, expected, archive):
 def swap(path, expected, proposed, archive):
     capture(path, (hashlib.sha256(expected).digest(), False), archive)
     try:
+        limit_replacement(proposed, archive)
         move(proposed, path)
     finally:
         if not os.path.lexists(path):
             move(archive, path)
 
 
-def checkout_config():
+def attribute_files(settings):
+    """Preserve link/../file traversal, which git var normalizes away."""
+    yield Path(".git/info/attributes"), False
+    explicit = any(
+        item.startswith(b"core.attributesfile\n") for item in settings.split(b"\0")
+    )
+    for key in ("GIT_ATTR_GLOBAL", "GIT_ATTR_SYSTEM"):
+        if key == "GIT_ATTR_GLOBAL" and explicit:
+            raw = git("config", "-z", "--path", "--get", "core.attributesFile")
+            raw = raw.removesuffix(b"\0")
+        elif key == "GIT_ATTR_GLOBAL" and os.environ.get("XDG_CONFIG_HOME"):
+            yield Path(os.environ["XDG_CONFIG_HOME"]) / "git/attributes", True
+            continue
+        elif key == "GIT_ATTR_GLOBAL" and os.environ.get("HOME"):
+            yield Path(os.environ["HOME"]) / ".config/git/attributes", True
+            continue
+        else:
+            # Git for Windows can supply a home directory even if HOME is unset.
+            try:
+                raw = git("var", key).removesuffix(b"\n")
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode == 1:  # No path, e.g. GIT_ATTR_NOSYSTEM.
+                    continue
+                raise PauseError(
+                    "Use Git 2.42 or later to verify attribute paths."
+                ) from exc
+        if raw and raw != b"/dev/null":
+            yield Path(os.fsdecode(raw)), key == "GIT_ATTR_GLOBAL"
+
+
+def attribute_prefixes(path):
+    """Include directories consumed by '..' inside POSIX link targets."""
+    parent = Path.cwd()
+    pending = list(reversed(path.parts))
+    links = 0
+    while pending:
+        part = pending.pop()
+        if part == "..":
+            yield parent
+            parent = parent.parent
+        elif part.startswith("/"):
+            parent = Path("/")
+        elif (parent / part).is_symlink():
+            links += 1
+            check(links <= 40, "Check the Git attributes link.")
+            # Relative targets start in the directory containing the link.
+            pending.extend(reversed((parent / part).readlink().parts))
+        else:
+            parent /= part
+
+
+def attribute_key(path):
+    """Compare possible aliases even before the checkout creates the file."""
+    # Reorder combining marks before case folding can turn one into a letter.
+    spelling = unicodedata.normalize("NFD", str(path))
+    return Path(unicodedata.normalize("NFC", spelling.casefold()))
+
+
+def checkout_config(*, revisions=()):
     """Record conversion settings without putting config values in the backup."""
     try:
         values = git(
@@ -837,15 +1301,128 @@ def checkout_config():
             raise
         values = b""
     digest = hashlib.sha256(values)
-    info = Path(".git/info/attributes")
-    if os.path.lexists(info):
-        check(ordinary(info), "Check local attributes.")
-        with info.open("rb") as fp:
-            digest.update(hashlib.file_digest(fp, "sha256").digest())
+    root = attribute_key(Path.cwd().resolve())
+    changes = names(*CHANGED, *revisions, "--") if revisions else ()
+    incoming = {Path(name): attribute_key(name) for name in changes}
+    # Spelling alone cannot identify every alias of an existing file.
+    incoming_ids = set()
+    for name in incoming:
+        try:
+            info = name.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if info.st_ino and stat.S_ISREG(info.st_mode):
+            incoming_ids.add((info.st_dev, info.st_ino))
+    conflict = "Incoming change to Git attributes. Check the configured path."
+    for path, user_file in attribute_files(values):
+        if incoming:
+            # The checkout must not invalidate its own recovery fingerprint.
+            resolved = path.resolve()
+            targets = {resolved}
+            if os.name == "posix":
+                targets.update(attribute_prefixes(path))
+            for target in targets:
+                key = attribute_key(target)
+                if key == root or not key.is_relative_to(root):
+                    continue
+                relative = key.relative_to(root)
+                overlaps = [
+                    name
+                    for name, alias in incoming.items()
+                    if relative.is_relative_to(alias) or alias.is_relative_to(relative)
+                ]
+                if not overlaps:
+                    continue
+                if target != resolved and target.is_dir():
+                    # A traversal directory stays usable if no files are removed
+                    # or an existing tracked child remains through the checkout.
+                    # Git pathspecs need the exact spelling in the tree.
+                    prefixes = {
+                        Path(*name.parts[: len(relative.parts)]).as_posix()
+                        for name in overlaps
+                    }
+                    check(len(prefixes) == 1, conflict)
+                    (prefix,) = prefixes
+                    removed = names(
+                        *CHANGED, "--diff-filter=D", *revisions, "--", prefix
+                    )
+                    if not removed or any(
+                        os.path.lexists(child)
+                        for child in names("ls-files", "-z", "--", prefix) - removed
+                    ):
+                        continue
+                raise PauseError(conflict)
+        digest.update(os.fsencode(path) + b"\0")
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            digest.update(b"\0")
+            continue
+        if path.is_symlink():
+            reason = "Check the Git attributes link."
+            parent = attribute_key(path.parent.resolve())
+            check(user_file and not parent.is_relative_to(root), reason)
+            target = path.parent / path.readlink()
+            check(ordinary(target), reason)
+            resolved = path.resolve(strict=True)
+            # Reject links through a directory the checkout could remove.
+            check(
+                not attribute_key(resolved).is_relative_to(root)
+                and not any(
+                    attribute_key(p.parent.resolve()).is_relative_to(root)
+                    for p in target.parents
+                    if p.name == ".."
+                ),
+                reason,
+            )
+            digest.update(b"\2" + os.fsencode(resolved) + b"\0")
+            path = resolved
+        check(ordinary(path), "Check Git attributes.")
+        with path.open("rb") as fp:
+            info = os.fstat(fp.fileno())
+            check((info.st_dev, info.st_ino) not in incoming_ids, conflict)
+            digest.update(b"\1" + hashlib.file_digest(fp, "sha256").digest())
     return digest.hexdigest()
 
 
+def missing_parents(old, new):
+    """Record only absent parents of incoming additions, never local folders."""
+    absent = set()
+    for name in names(*CHANGED, "--diff-filter=A", old, new, "--"):
+        for parent in safe_path(name).parents:
+            try:
+                parent.lstat()
+            except FileNotFoundError:
+                absent.add(parent.as_posix())
+            else:
+                break
+    return sorted(absent)
+
+
+def checkout_permissions(old, new, edits):
+    """Git's tree omits private read/write bits. Save them before checkout."""
+    modes = {}
+    if os.name == "posix":
+        for name in sorted(names(*CHANGED, "--diff-filter=a", old, new, "--")):
+            path = safe_path(name)
+            check(ordinary(path), f"Check permissions of {name}.")
+            mode = path.lstat().st_mode
+            # Rollback must reopen and verify the copy without adding access.
+            check(mode & 0o400, f"Check owner read permission of {name}.")
+            # Overlap replacements support only ordinary read/write bits.
+            # Refuse before creating a backup or a pending recovery journal.
+            check(
+                name not in edits or not mode & 0o7111,
+                f"Check local execute or special bits of {name}.",
+            )
+            modes[name] = mode & 0o777
+    return modes
+
+
 def snapshot(old, new, edits):
+    config = checkout_config(revisions=(old, new))
+    missing_dirs = missing_parents(old, new)
+    permissions = checkout_permissions(old, new, edits)
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
     batch = uuid.uuid4().hex
@@ -859,7 +1436,7 @@ def snapshot(old, new, edits):
         for field, content in zip(
             ("local", "base", "incoming", "merged"), data, strict=True
         ):
-            new_file(slot / field, content)
+            new_file(slot / field, content, mode=0o600)
             hashes[field] = hashlib.sha256(content).hexdigest()
         records.append({"path": name, "hashes": hashes})
     manifest = {
@@ -867,7 +1444,9 @@ def snapshot(old, new, edits):
         "old": old,
         "new": new,
         "files": records,
-        "checkout": checkout_config(),
+        "checkout": config,
+        "missing_dirs": missing_dirs,
+        "permissions": permissions,
     }
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
@@ -884,23 +1463,202 @@ def verify_backup(slot, hashes, key):
     return data
 
 
-def restore_file(slot, record, arrived, head, started):
+def original_mode(permissions, name):
+    if os.name != "posix":
+        return 0o777
+    mode = permissions.get(name)
+    check(type(mode) is int and 0 <= mode <= 0o777, f"Check saved mode of {name}.")
+    return mode
+
+
+def check_mode(path, mode):
+    # Re-check on retries too. A saved copy may have changed since it was created.
+    if os.name == "posix":
+        actual = path.lstat().st_mode & 0o7777
+        check(
+            ordinary(path)
+            and not actual & ~mode
+            and (actual & 0o100) == (mode & 0o100),
+            "Check recovery permissions.",
+        )
+
+
+def restrict_checkout(path, before, desired, mode, head):
+    """Tighten only the verified checkout inode. Never chmod through a link."""
+    ready()
+    check(rev("HEAD") == head, "Checkout changed during recovery.")
+    restrict_permissions(path, before, mode, desired)
+
+
+def limit_replacement(proposed, captured):
+    """A same-content editor save can narrow permissions just before capture."""
+    if os.name == "posix":
+        check(ordinary(captured), "Check the captured file.")
+        mode = captured.lstat().st_mode & 0o666
+        before = proposed.lstat()
+        if before.st_mode & 0o666 & ~mode:
+            check(not before.st_mode & 0o7111, "Check replacement permissions.")
+            restrict_permissions(proposed, before, mode)
+        check_mode(proposed, mode)
+
+
+def restrict_permissions(path, before, mode, desired=None):
+    # Only the worker's staged copies are outside the worktree.
+    def regular():
+        return ordinary(path if desired is None else safe_path(str(path)))
+
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    check(regular(), "New edit during sync.")
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        fd = stream.fileno()
+        check(os.path.samestat(before, os.fstat(fd)), "New edit during sync.")
+        if desired is not None:
+            check(stream.read(len(desired) + 1) == desired, "New edit during sync.")
+        after_read = os.fstat(fd)
+        check(
+            regular()
+            and os.path.samestat(before, after_read)
+            and os.path.samestat(after_read, path.lstat()),
+            "New edit during sync.",
+        )
+        # Re-read after the final path lookup. The inode can be unchanged
+        # while a concurrent chmod narrows access. POSIX has no atomic
+        # compare-and-chmod, so keep this check immediately before fchmod.
+        current = os.fstat(fd)
+        check(
+            os.path.samestat(before, current)
+            and current.st_nlink == 1
+            and current.st_ctime_ns == after_read.st_ctime_ns == before.st_ctime_ns
+            and current.st_mode == after_read.st_mode == before.st_mode,
+            "Checkout permissions changed during recovery.",
+        )
+        os.fchmod(fd, current.st_mode & mode)
+        check(os.path.samestat(current, path.lstat()), "New edit during sync.")
+        check_mode(path, mode)
+
+
+def restore_file(slot, record, arrived, head, started, permissions):
     path = safe_path(record["path"])
+    mode = original_mode(permissions, record["path"]) & 0o666
     hashes = record["hashes"]
     expected = verify_backup(slot, hashes, "incoming" if arrived else "base")
     desired = verify_backup(slot, hashes, "merged" if arrived else "local")
-    saved = slot / "original"
-    if os.path.lexists(saved):
-        check(
-            ordinary(saved)
-            and saved.read_bytes() == verify_backup(slot, hashes, "local"),
-            "Original changed.",
-        )
     # Once seen, a later save must never be mistaken for Git's work,
     # even if the user subsequently saves an exact copy of the remote file.
     held = slot / "manual-edit"
+
+    def put_back_late_save(captured):
+        # Persist the hold before moving. Only this exact captured edit can
+        # resume the move. Once another save wins, preserve later deletions too.
+        prefix = b""
+        with captured.open("rb") as stream:
+            fingerprint = hashlib.file_digest(stream, "sha256").digest()
+            before = os.fstat(stream.fileno())
+            if os.name == "posix":
+                prefix = (before.st_mode & 0o666).to_bytes(2)
+        source = captured.name.encode() + b":"
+        intent = source + fingerprint
+        if not os.path.lexists(held):
+            publish(held, b"changed" if os.path.lexists(path) else prefix + intent)
+        check(ordinary(held), "Check the manual edit marker.")
+        state = held.read_bytes()
+        # An editor may have saved a stricter mode than the original file.
+        # Require its recorded limit before resuming a POSIX move.
+        limit = mode
+        if os.name == "posix" and state != b"changed":
+            bits = int.from_bytes(state[:2])
+            check(
+                len(state) == len(intent) + 2 and not bits & ~0o666,
+                "Check saved edit permissions.",
+            )
+            limit &= bits
+            state = state[2:]
+        if state not in (intent, b"changed"):
+            # Once a different save is seen, returning to the old bytes
+            # must not reactivate the interrupted move.
+            check(
+                len(state) == len(intent) and state.startswith(source),
+                "Check the manual edit marker.",
+            )
+            publish(held, b"changed")
+            raise PauseError("New edit during sync.")
+        if os.path.lexists(path):
+            if state == intent:
+                publish(held, b"changed")
+            # The user can finish by saving the exact target. Never move
+            # either file, widen permissions or lose the captured backup.
+            check(
+                ordinary(path) and path.read_bytes() == desired,
+                "New edit during sync.",
+            )
+            check_mode(path, mode)
+            return
+        check(state == intent, "New edit during sync.")
+        ready()
+        check(rev("HEAD") == head, "Checkout changed during recovery.")
+        try:
+            target = safe_path(record["path"])
+            # Git checks may take long enough for a save or replacement.
+            # Do not adopt a different file on this or a subsequent retry.
+            if not matches(captured, (fingerprint, None)) or not os.path.samestat(
+                before, captured.lstat()
+            ):
+                publish(held, b"changed")
+                raise PauseError("New edit during sync.")
+            check_mode(captured, limit)
+            move(captured, target)
+        except FileExistsError:
+            publish(held, b"changed")
+            raise
+        raise PauseError("New edit during sync.")
+
+    # A pending move still needs validation if the captured edit now
+    # resembles the original local copy or a normal Git checkout.
+    pending_source = b""
+    if ordinary(held):
+        offset = 2 if os.name == "posix" else 0
+        pending_source = held.read_bytes()[offset:].partition(b":")[0]
+    saved = slot / "original"
+    if os.path.lexists(saved):
+        check(ordinary(saved), "Check the saved original.")
+        if (
+            saved.read_bytes() != verify_backup(slot, hashes, "local")
+            or pending_source == b"original"
+        ):
+            if (
+                not started
+                and not arrived
+                and ordinary(slot / "clean")
+                and (slot / "clean").read_bytes() == expected
+            ):
+                return put_back_late_save(saved)
+            raise PauseError("Original changed.")
+        if os.name == "posix":
+            mode &= saved.lstat().st_mode
     temp, archive = slot / "replacement", slot / "checkout"
+    interrupted = ordinary(archive) and ordinary(temp) and temp.read_bytes() == desired
+    if interrupted and (
+        archive.read_bytes() not in (expected, verify_backup(slot, hashes, "incoming"))
+        or pending_source == b"checkout"
+    ):
+        return put_back_late_save(archive)
     if ordinary(path) and path.read_bytes() == desired:
+        # Git may already have written the same bytes with a wider umask.
+        # Leave tighter local permissions alone and pause on a manual chmod +x.
+        if os.name == "posix":
+            before = path.lstat()
+            actual = before.st_mode & 0o7777
+            if actual & ~mode:
+                check(
+                    (started or arrived)
+                    and ordinary(saved)
+                    and not os.path.lexists(held)
+                    and not os.path.lexists(archive)
+                    and not actual & ~0o666
+                    and desired == verify_backup(slot, hashes, "incoming"),
+                    "Check recovery permissions.",
+                )
+                restrict_checkout(path, before, desired, mode, head)
         return
     check(not os.path.lexists(held), "New edit during sync.")
     if not ordinary(path):
@@ -916,18 +1674,14 @@ def restore_file(slot, record, arrived, head, started):
         ):
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
+            check_mode(saved, mode)
             move(saved, safe_path(record["path"]))
             return
-        if (
-            not os.path.lexists(path)
-            and ordinary(archive)
-            and ordinary(temp)
-            and temp.read_bytes() == desired
-            and archive.read_bytes()
-            in (expected, verify_backup(slot, hashes, "incoming"))
-        ):
+        if not os.path.lexists(path) and interrupted:
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
+            check_mode(temp, mode)
+            limit_replacement(temp, archive)
             move(temp, safe_path(record["path"]))
             return
         new_file(held, b"missing")
@@ -941,8 +1695,9 @@ def restore_file(slot, record, arrived, head, started):
         raise PauseError("New edit during sync.")
     check_replaceable(path, record["path"])
     if not os.path.lexists(temp):
-        publish(temp, desired)
+        publish(temp, desired, mode=mode)
     check(ordinary(temp) and temp.read_bytes() == desired, "Check saved replacement.")
+    check_mode(temp, mode)
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
     try:
@@ -966,7 +1721,7 @@ def fast_forward(new):
     )
 
 
-def checkout_digest(commit, name, base=None):
+def checkout_digest(commit, name, base=None, *, mode=None):
     """Hash Git's checkout representation on disk, with its EOL conversion."""
     entry = git("ls-tree", "-z", commit, "--", name)
     attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
@@ -982,9 +1737,12 @@ def checkout_digest(commit, name, base=None):
             "cat-file", "--filters", f"--path={name}", f"{commit}:{name}", stdout=stream
         )
         stream.seek(0)
-        executable = entry.startswith(b"100755 ")
+        # For the rollback copy check_mode enforces the original local bits.
+        # With core.fileMode=false they can differ from the tree's owner bit.
+        executable = entry.startswith(b"100755 ") if base is None else None
         expected = hashlib.file_digest(stream, "sha256").digest(), executable
         if base is not None:
+            # Never add access via the recovery process's more permissive umask.
             if not os.path.lexists(base):
                 stream.seek(0)
                 # Partial writes must not look like a completed base on retry.
@@ -997,18 +1755,66 @@ def checkout_digest(commit, name, base=None):
                         | getattr(os, "O_BINARY", 0)
                     )
                     # Apply the process umask at creation, including execute bits.
-                    fd = os.open(staged, flags, 0o777 if executable else 0o666)
+                    fd = os.open(staged, flags, mode)
                     with os.fdopen(fd, "wb") as saved:
                         shutil.copyfileobj(stream, saved)
                         saved.flush()
                         os.fsync(saved.fileno())
                     check(matches(staged, expected), f"Check copy of {name}.")
+                    check_mode(staged, mode)
                     move(staged, base)
             check(matches(base, expected), f"Check saved base of {name}.")
+            check_mode(base, mode)
         return expected
 
 
-def undo_path(old, new, name, slot, added, deleted, clean, attributes):
+def checkout_directory(path, *, dir_fd=None):
+    try:
+        info = os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    if not info.st_ino or not stat.S_ISDIR(info.st_mode):
+        return None
+    if os.name == "nt" and path.is_junction():
+        return None
+    key = [info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
+    return [key, info.st_ctime_ns, info.st_mtime_ns]
+
+
+def pruning_record(root, path):
+    return root / ("pruning-" + hashlib.sha256(path.as_posix().encode()).hexdigest())
+
+
+@contextlib.contextmanager
+def track_checkout_parent(root, path, *, capture=False, dir_fd=None):
+    """Pin ancestors before capture, even if other rollbacks postpone cleanup."""
+    if not path.parent.parts:
+        yield
+        return
+    if capture:
+        for parent in path.parents:
+            if parent.parts:
+                marker = pruning_record(root, parent)
+                if not os.path.lexists(marker):
+                    publish(marker, json.dumps(checkout_directory(parent)).encode())
+    marker = pruning_record(root, path.parent)
+    parent = path.parent if dir_fd is None else Path(".")
+    before = checkout_directory(parent, dir_fd=dir_fd)
+    known = (
+        before
+        and ordinary(marker)
+        and marker.read_bytes() == json.dumps(before).encode()
+    )
+    yield
+    # Our successful removal changes the direct parent's timestamps. Never
+    # adopt a replacement or a folder already changed before the operation.
+    if known:
+        after = checkout_directory(parent, dir_fd=dir_fd)
+        if after and after[0] == before[0]:
+            publish(marker, json.dumps(after).encode())
+
+
+def undo_path(old, new, name, slot, added, deleted, clean, attributes, permissions):
     """Resume a single rollback, including a stop between its two moves."""
     path = safe_path(name)
     record, archive, base = slot / "path", slot / "incoming", slot / "base"
@@ -1063,13 +1869,18 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
             new_file(staged / "path", name.encode())
             staged.rename(slot)
     if not added:
-        previous = checkout_digest(old, name, base)
+        mode = original_mode(permissions, name)
+        previous = checkout_digest(old, name, base, mode=mode)
     ready()
     check(rev("HEAD") == old, "Checkout changed during recovery.")
     safe_path(name)
     if not deleted and not captured:
         try:
-            capture(path, expected, archive)
+            if added:
+                with track_checkout_parent(slot.parent, path, capture=True):
+                    capture(path, expected, archive)
+            else:
+                capture(path, expected, archive)
         except BaseException as exc:
             if isinstance(exc, PauseError):
                 hold()
@@ -1086,10 +1897,11 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
             safe_path(name)
         check(not os.path.lexists(path), f"New edit in {name}.")
         check(matches(base, previous), "Checkout backup changed.")
+        check_mode(base, mode)
         move(base, path)
 
 
-def undo_checkout(old, new, root, edited):
+def undo_checkout(old, new, root, edited, permissions):
     """Archive only complete checkout files. Never remove a partial or later save."""
     changed = names(*CHANGED, old, new, "--")
     added = names(*CHANGED, "--diff-filter=A", old, new, "--")
@@ -1121,7 +1933,7 @@ def undo_checkout(old, new, root, edited):
             except PauseError, OSError:
                 present.add(name)
         candidates = sorted((present | (dirty & changed)) - edited)
-        new_file(plan, json.dumps(candidates).encode())
+        publish(plan, json.dumps(candidates).encode())
     check(ordinary(plan), "Missing checkout recovery plan.")
     candidates = json.loads(plan.read_bytes())
     check(
@@ -1150,14 +1962,82 @@ def undo_checkout(old, new, root, edited):
                 name in deleted,
                 clean,
                 attributes,
+                permissions,
             )
-            new_file(done, name.encode())
+            publish(done, name.encode())
         except PauseError as exc:
             failures.append(str(exc))
         except (OSError, subprocess.SubprocessError) as exc:
             failures.append(access_error(name, exc))
     if failures:
         raise PauseError(" ".join(failures[:3]))
+
+
+@contextlib.contextmanager
+def pruning_parent(path):
+    """Keep the same parent for the final identity check, removal and stamps."""
+    if os.name != "posix":
+        yield None
+        return
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_PATH", os.O_RDONLY)
+    # O_NOFOLLOW guards only the last component of each open.
+    with contextlib.ExitStack() as stack:
+        fd = None
+        for part in (".", *path.parent.parts):
+            fd = os.open(part, flags, dir_fd=fd)
+            stack.callback(os.close, fd)
+        yield fd
+
+
+def prune_checkout_dirs(root, manifest):
+    """Remove only empty parents of files actually archived during rollback."""
+    missing = set(manifest["missing_dirs"])
+    if not missing:
+        return
+    old, new = manifest["old"], manifest["new"]
+    candidates = set()
+    for name in names(*CHANGED, "--diff-filter=A", old, new, "--"):
+        token = hashlib.sha256((old + new + name).encode()).hexdigest()
+        slot = root / ("undo-" + token[:16])
+        if folder(slot) and ordinary(slot / "incoming"):
+            candidates.update(p for p in Path(name).parents if p.as_posix() in missing)
+    for parent in sorted(candidates, key=lambda p: len(p.parts), reverse=True):
+        name = parent.as_posix()
+        token = hashlib.sha256(name.encode()).hexdigest()
+        done = root / ("pruned-" + token)
+        if os.path.lexists(done):
+            check(
+                ordinary(done) and done.read_bytes() == name.encode(),
+                "Check directory recovery marker.",
+            )
+            continue
+        # A local file can replace an ancestor while cleanup is paused.
+        # Check from the root without following links into another tree.
+        if any(
+            p.parts and safe_path(p.as_posix()).is_file(follow_symlinks=False)
+            for p in reversed(parent.parents)
+        ):
+            publish(done, name.encode())
+            continue
+        path = safe_path(name)
+        attempt = pruning_record(root, path)
+        if ordinary(attempt):
+            stamp = attempt.read_bytes()
+            # An interruption before recording our own timestamp change can
+            # leave an empty folder. Never guess when its identity is unclear.
+            try:
+                with (
+                    pruning_parent(path) as fd,
+                    track_checkout_parent(root, path, dir_fd=fd),
+                ):
+                    target = safe_path(name) if fd is None else Path(path.name)
+                    current = checkout_directory(target, dir_fd=fd)
+                    if current and stamp == json.dumps(current).encode():
+                        os.rmdir(target, dir_fd=fd)
+            except OSError as exc:
+                if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                    raise
+        publish(done, name.encode())
 
 
 def resume_index(old, new, attempted):
@@ -1201,6 +2081,8 @@ def recover():
         "Check the backup index.",
     )
     old, new = manifest["old"], manifest["new"]
+    permissions = manifest.get("permissions")
+    check(isinstance(permissions, dict), "Check saved checkout permissions.")
     check(
         all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (old, new)),
         "Unexpected revision.",
@@ -1227,7 +2109,7 @@ def recover():
         # written the entire index. Only a verified full checkout can resume.
         resume_index(old, new, attempted)
         ready()
-        new_file(phase, rev("HEAD").encode())
+        publish(phase, rev("HEAD").encode())
     ready()
     head = rev("HEAD")
     check(
@@ -1250,8 +2132,8 @@ def recover():
                     "Check recovery marker.",
                 )
                 continue
-            restore_file(slot, record, arrived, head, started)
-            new_file(done, token)
+            restore_file(slot, record, arrived, head, started, permissions)
+            publish(done, token)
         except OSError as exc:
             pending.append(f"{i} ({access_error(record['path'], exc)})")
         except PauseError as exc:
@@ -1267,7 +2149,7 @@ def recover():
     if not arrived:
         edited = {entry["path"] for entry in manifest["files"]}
         if started:
-            undo_checkout(old, new, root, edited)
+            undo_checkout(old, new, root, edited, permissions)
         elif attempted:
             # A refusal and a partial checkout can have the same exit code.
             # Never move unowned files, even on the next retry.
@@ -1275,9 +2157,19 @@ def recover():
                 set(paths(old, new)) <= edited,
                 "Inspect local changes after failed merge.",
             )
+
+    def verify_pending():
+        check(
+            rev("HEAD") == head and ordinary(JOURNAL) and JOURNAL.read_bytes() == raw,
+            "Checkout changed.",
+        )
+
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
-    check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
+    if started and not arrived:
+        verify_pending()
+        prune_checkout_dirs(root, manifest)
     completed = root / ("applied.json" if arrived else "restored.json")
+    verify_pending()
     move(JOURNAL, completed)
     if attempted and not started and not arrived and not manifest["files"]:
         # Git refused before any file changed. Only discard this attempt's
@@ -1298,7 +2190,84 @@ def recover():
     return batch
 
 
+def branch_options(raw):
+    """Git's split_cmdline quotes the next byte even inside double quotes."""
+    args = []
+    word = bytearray()
+    quote = None
+    escaped = started = False
+    for ch in raw.removesuffix(b"\n"):
+        if escaped:
+            word.append(ch)
+            escaped = False
+        elif ch == ord("\\") and quote != ord("'"):
+            escaped = True
+        elif ch == quote:
+            quote = None
+        elif quote is None and ch in b"'\"":
+            quote = ch
+        elif quote is None and ch in b" \t\r\n":
+            if started:
+                args.append(os.fsdecode(bytes(word)))
+                word.clear()
+                started = False
+            continue
+        else:
+            word.append(ch)
+        started = True
+    check(not escaped and quote is None, "Check branch.main.mergeOptions.")
+    if started:
+        args.append(os.fsdecode(bytes(word)))
+    return iter(args)
+
+
+def verify_signatures():
+    """Match explicit branch overrides for the preflight. Git enforces the merge."""
+    required = (
+        git("config", "--bool", "--default", "false", "--get", "merge.verifySignatures")
+        == b"true\n"
+    )
+    raw = git("config", "--default", "", "--get", "branch.main.mergeOptions")
+    options = branch_options(raw)
+    needs_value = (
+        "--message",
+        "--file",
+        "--strategy",
+        "--strategy-option",
+        "--into-name",
+        "--cleanup",
+    )
+    for option in options:
+        if option == "--":
+            break
+        # Git accepts unambiguous prefixes. --[no-]verify alone controls
+        # hooks and must never be treated as a signature policy.
+        if option.startswith("--verify-") and "--verify-signatures".startswith(option):
+            required = True
+        elif option.startswith("--no-verify-") and "--no-verify-signatures".startswith(
+            option
+        ):
+            required = False
+        # A required short option can end a cluster (-qm MESSAGE).
+        # An attached value (-qmMESSAGE) consumes no further argument.
+        elif re.fullmatch(r"-[nveq]*[mFsX]", option) or (
+            option.startswith("--") and any(k.startswith(option) for k in needs_value)
+        ):
+            next(options, None)
+    return required
+
+
 def advance(old, new, overlap, scheduled):
+    # Avoid moving user edits and filling the backup store on every retry of
+    # an unsigned tip. Git still enforces its trust policy during the merge.
+    if scheduled and overlap and verify_signatures():
+        try:
+            # Unlike verify-commit, merge defaults to at least marginal trust.
+            level = git("config", "--default", "marginal", "--get", "gpg.minTrustLevel")
+            trust = os.fsdecode(level.removesuffix(b"\n"))
+            git("-c", f"gpg.minTrustLevel={trust}", "verify-commit", new)
+        except subprocess.CalledProcessError as exc:
+            raise PauseError("Cannot verify the incoming commit signature.") from exc
     edits = prepare(old, new, overlap)
     ready()
     check(
@@ -1313,7 +2282,7 @@ def advance(old, new, overlap, scheduled):
         for i, (name, (local, base, _, _)) in enumerate(edits.items()):
             path = safe_path(name)
             slot = root / str(i)
-            new_file(slot / "clean", base)
+            new_file(slot / "clean", base, mode=path.stat().st_mode & 0o666)
             swap(path, local, slot / "clean", slot / "original")
         ready()
         check(
@@ -1323,7 +2292,7 @@ def advance(old, new, overlap, scheduled):
         if not scheduled:
             check(not tracked_changes(), "Tracked changes found during fetch.")
         if root is not None:
-            new_file(
+            publish(
                 root / "merge-started", hashlib.sha256(JOURNAL.read_bytes()).digest()
             )
         try:
@@ -1526,7 +2495,8 @@ def replace_worker(restore):
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() in {V1, *V2, *V21, *V22}
+    supported = {V1, *V2, *V21, *V22, *V3}
+    old = hashlib.sha256(current).hexdigest() in supported
     check(old or current == source, "Different worker. Keep the existing copy.")
     if not restore and current == source:
         return
@@ -1535,7 +2505,7 @@ def replace_worker(restore):
     check(ordinary(BACKUP), "Missing or unsafe pre-upgrade backup.")
     saved = BACKUP.read_bytes()
     check(
-        hashlib.sha256(saved).hexdigest() in {V1, *V2, *V21, *V22}
+        hashlib.sha256(saved).hexdigest() in supported
         and (not old or current == saved),
         "Unexpected pre-upgrade backup.",
     )
@@ -1621,7 +2591,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--upgrade-task",
         action="store_true",
-        help="Upgrade a stock v1, v2, v2.1 or v2.2 worker.",
+        help="Upgrade a stock v1, v2, v2.1, v2.2 or v3 worker.",
     )
     mode.add_argument(
         "--restore-task", action="store_true", help="Restore the pre-upgrade worker."
