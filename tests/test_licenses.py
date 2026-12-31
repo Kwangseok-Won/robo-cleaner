@@ -1,4 +1,8 @@
-"""Every package tells the licence of the repository. Its text is the official one."""
+"""Every package tells the licence of the repository. Its text is the official one.
+
+This stays outside of tests/unit. The Docker image and mutmut run those tests in a copy
+that has only a part of the files.
+"""
 
 import json
 import tomllib
@@ -8,7 +12,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-ROOT = Path(__file__).parents[2]
+ROOT = Path(__file__).parents[1]
 OURS = "AGPL-3.0-or-later"
 # https://www.gnu.org/licenses/agpl-3.0.txt, as Ultralytics and others publish it too.
 TEXT = "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
