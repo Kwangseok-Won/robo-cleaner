@@ -4,3 +4,4 @@
 *.mp4 binary -eol
 *.mcap binary -eol
 *.pdf binary -eol
+*.npz binary -eol

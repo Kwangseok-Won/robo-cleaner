@@ -203,9 +203,18 @@ def touching(model, data, name=BLOCK):
     return bodies, geoms
 
 
-def drive_stage(model, data, duration, goal, steps, *, before_step=None):
-    """Interpolate joint commands. Yield after each physics step, before mj_forward."""
-    start = data.ctrl.copy()
+def drive_stage(
+    model, data, duration, goal, steps, *, before_step=None, start=None, correct=None
+):
+    """Interpolate joint commands. Yield after each physics step, before mj_forward.
+
+    correct(command, speed, acceleration) gets the plan of one control cycle and returns
+    what to add to the command of the five arm joints. The jaws always stay as planned,
+    because an empty hand shows in how far they are from their command. As data.ctrl is
+    not the plan any more, the next stage has to be told where the plan stands: start.
+    """
+    if start is None:
+        start = data.ctrl.copy()
     cycles = round(duration / PERIOD)
     for cycle in range(1, cycles + 1):
         u = cycle / cycles
@@ -213,7 +222,14 @@ def drive_stage(model, data, duration, goal, steps, *, before_step=None):
             if before_step is not None:
                 before_step()
             if step == 0:
-                data.ctrl[:] = start + u * u * (3 - 2 * u) * (goal - start)
+                command = start + u * u * (3 - 2 * u) * (goal - start)
+                if correct is not None:
+                    speed = 6 * u * (1 - u) / duration * (goal - start)
+                    acceleration = (6 - 12 * u) / duration**2 * (goal - start)
+                    arm = command[:5] + correct(command, speed, acceleration)
+                    low, high = model.actuator_ctrlrange[:5].T
+                    command[:5] = np.clip(arm, low, high)
+                data.ctrl[:] = command
             mj.mj_step(model, data)
             yield
 

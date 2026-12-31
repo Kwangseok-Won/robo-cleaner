@@ -30,7 +30,7 @@ def body_name(i):
     return "bin" if i == pick.DESTINATION else f"bin{i}"
 
 
-def _moves(spot, yaw, goal, tower, area):
+def _moves(spot, yaw, goal, tower, area, room):
     if not area.contains([*goal, area.top]):
         raise ValueError("Destination outside workspace")
     if tower:
@@ -40,7 +40,9 @@ def _moves(spot, yaw, goal, tower, area):
         offset = np.array([x, np.copysign(along, goal[1] - PAN[1])])
         lean = np.deg2rad(task["tilt_max_deg"])
         observed = spot, yaw, goal
-        return top_box.plan("bin", 0, observed, area, offset=offset, tilt_max=lean)
+        return top_box.plan(
+            "bin", 0, observed, area, offset=offset, tilt_max=lean, room=room
+        )
     heading = np.copysign(np.pi / 2, goal[1] - PAN[1])
     return pick.joint_targets(
         pick.arm_model(pick.READY),
@@ -53,8 +55,11 @@ def _moves(spot, yaw, goal, tower, area):
     )
 
 
-def plan(observation, target, tower, area):
-    """Use only the image and known workspace. An explicit ID never falls back."""
+def plan(observation, target, tower, area, room=None):
+    """Use only the image and known workspace. An explicit ID never falls back.
+
+    room: see top_box.plan(). Without a tower it changes nothing.
+    """
     centers, spot = observation.bins, observation.spot
     if target is not None:
         if target not in centers:
@@ -70,7 +75,7 @@ def plan(observation, target, tower, area):
         )
     for number in candidates:
         try:
-            moves = _moves(spot, observation.yaw, centers[number], tower, area)
+            moves = _moves(spot, observation.yaw, centers[number], tower, area, room)
         except ValueError, np.linalg.LinAlgError:
             continue
         return number, moves
@@ -199,8 +204,24 @@ def _path(data, area, moves, target, replan, guard):
             raise MotionError("Destination changed during retry")
 
 
-def trial(m, d, moves, ids, target, tower, *, observe=None, replan=None, guard=None):
-    """Drive actuators and monitor all free boxes at each physics step."""
+def trial(
+    m,
+    d,
+    moves,
+    ids,
+    target,
+    tower,
+    *,
+    observe=None,
+    replan=None,
+    guard=None,
+    steer=None,
+):
+    """Drive actuators and monitor all free boxes at each physics step.
+
+    steer(stage, m, d, command, speed, acceleration) may correct the planned command of
+    the arm in every control cycle, see drive_stage(). None of the checks knows of it.
+    """
     area = Workspace.from_model(m)
     dt = m.opt.timestep
     steps = round(PERIOD / dt)
@@ -234,9 +255,13 @@ def trial(m, d, moves, ids, target, tower, *, observe=None, replan=None, guard=N
     if not area.contains(d.site(TIP).xpos):
         raise MotionError("out_of_bounds")
     commands = _path(d, area, moves, target, replan, guard)
+    planned = d.ctrl.copy()
     for stage, duration, q, active in commands:
-        before_step = partial(permit_step, active)
-        for _ in drive_stage(m, d, duration, q, steps, before_step=before_step):
+        options = {"before_step": partial(permit_step, active)}
+        if steer is not None:
+            options |= {"start": planned, "correct": partial(steer, stage, m, d)}
+        planned = planned + (q - planned)  # to the last bit where v1.0 ends a stage
+        for _ in drive_stage(m, d, duration, q, steps, **options):
             mj.mj_forward(m, d)
             if observe is not None:
                 observe(stage, m, d)

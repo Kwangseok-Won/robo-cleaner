@@ -9,6 +9,8 @@ Usage (from the repository root):
     uv run --locked python scripts/eval30.py --condition camera  # C-02
     uv run --locked python scripts/eval30.py --seeds 104 104     # one episode again
     uv run --locked python scripts/eval30.py --error zero 0.5    # docs/pilot.md
+    uv run --locked python scripts/eval30.py --error zero 0.25 play 0.25 push 10
+    uv run --locked python scripts/eval30.py --error together 1 --control steady
 """
 
 import argparse
@@ -17,7 +19,7 @@ import json
 import os
 import re
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import suppress
 from itertools import count
 from pathlib import Path
@@ -153,12 +155,16 @@ def check(verdict, event, results, goals):
     }
 
 
-def evaluate(seed, condition, error=None):
-    """Run one episode. Returns a line of the table."""
+def evaluate(seed, condition, error=None, control=None):
+    """Run one episode. Returns a line of the table.
+
+    Only another controller than v1.0 gets a column, so the lines of v1.0 stay as they
+    are in docs/demo/.
+    """
     layout = bin_layout.draw(seed, condition)
     goals = asked(layout)
     try:
-        verdict = run.main(seed, condition=condition, error=error)
+        verdict = run.main(seed, condition=condition, error=error, control=control)
         episode = verdict["episode_id"]
         record, events, results = records(episode, verdict["outcome"])
     except Exception as fault:
@@ -176,7 +182,8 @@ def evaluate(seed, condition, error=None):
     return {
         "seed": seed,
         "condition": condition,
-        "error": "{} {:g}".format(*error) if error else "",
+        "error": bin_errors.label(error or ()),
+        **({"control": " ".join(control)} if control else {}),
         "code": code_version(),
         "episode_id": episode,
         "full_bins": " ".join(map(str, layout.occupied)),
@@ -205,6 +212,8 @@ def kind(row):
 def report(rows):
     total, first = len(rows), rows[0]
     setting = f"{first['condition']} {first['error']}".strip()
+    if "control" in first:
+        setting += f", control {first['control']}"
     print(f"\n{total} episodes, code {first['code']}, condition {setting}")
     for name, meaning in {**CHECKS, "all": "every line above"}.items():
         counted = [row[name] for row in rows if row[name] != ""]
@@ -223,6 +232,9 @@ def report(rows):
             faults[kind(row)].append(row["seed"])
     for name, seeds in sorted(faults.items(), key=lambda item: -len(item[1])):
         print(f"  FAIL {len(seeds)} x {name}: seeds {', '.join(map(str, seeds))}")
+    ends = Counter(row["stage"] or "the end" for row in rows if not row["all"])
+    for stage, times in ends.most_common():
+        print(f"  FAIL {times} x in {stage}")
 
 
 def place(path, *folders):
@@ -280,9 +292,15 @@ def main():
     parser.add_argument("--condition", choices=bin_layout.CONDITIONS, default="layout")
     parser.add_argument(
         "--error",
-        nargs=2,
-        metavar=("NAME", "SIZE"),
+        nargs="+",
+        metavar="NAME SIZE",
         help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
+    )
+    parser.add_argument(
+        "--control",
+        nargs="+",
+        metavar="NAME",
+        help=f"instead of v1.0: {', '.join(run.CONTROLS)}. Its parts may follow",
     )
     parser.add_argument(
         "--out", type=Path, help="new CSV file, default one in results/eval/"
@@ -294,11 +312,15 @@ def main():
     error = None
     if args.error:
         try:
-            error = args.error[0], float(args.error[1])
-            bin_errors.check(*error)
+            error = bin_errors.read(args.error)
         except ValueError as fault:
             parser.error(f"--error: {fault}")
-    name = "_".join([args.condition, str(first), str(last), *(args.error or [])])
+    try:
+        run.controller(args.control)
+    except ValueError as fault:
+        parser.error(f"--control: {fault}")
+    words = [args.condition, str(first), str(last)]
+    name = "_".join([*words, *(args.error or []), *(args.control or [])])
     path = Path(f"results/eval/{name}.csv")
     try:  # before the first episode runs
         if args.out:
@@ -308,9 +330,10 @@ def main():
         parser.error(f"--out: {fault}")
     seeds = range(first, last + 1)
     own = os.fstat(stream.fileno())
+    setting = args.condition, error, args.control
     try:
         with stream:
-            rows = fill(stream, (evaluate(s, args.condition, error) for s in seeds))
+            rows = fill(stream, (evaluate(seed, *setting) for seed in seeds))
     except BaseException:
         with suppress(OSError):  # it stays, and the first error is still the one to see
             made = Path(stream.name)

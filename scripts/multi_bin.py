@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import combinations
@@ -125,8 +126,11 @@ def decorate(spec, body, tag, number):
         )
 
 
-def build(tag, ids, tower, swap, occupied=()):
-    """Construct a test fixture. The controller gets a photograph only."""
+def build(tag, ids, tower, swap, occupied=(), rebuild=None):
+    """Construct a test fixture. The controller gets a photograph only.
+
+    rebuild() may change the scene before it is compiled.
+    """
     if tuple(ids) not in (BIN_IDS[:2], BIN_IDS):
         raise ValueError("Expected bins 6, 7 and optionally 8")
     if not set(occupied) <= set(ids) or len(occupied) != len(set(occupied)):
@@ -184,12 +188,31 @@ def build(tag, ids, tower, swap, occupied=()):
         [0, 0, (stack.HEIGHT + pick.PAPER) / 2],
         stack=False,
     )
+    if rebuild is not None:
+        rebuild(spec)
     return spec.compile()
 
 
-def start(model):
+def start(model, rested=False):
+    """The state in which an episode begins.
+
+    rested: the arm has been holding its posture for a while. With a wrong zero or play
+    it does not stand where it was told to. If it only went there now, its first
+    readings would give away what a real arm cannot know.
+    """
     data = mj.MjData(model)
     mj.mj_resetDataKeyframe(model, data, model.key("standby").id)
+    # MuJoCo fills the memory of a servo that gets its commands late with 0 rad.
+    for servo, count in enumerate(model.actuator_history[:, 0]):
+        if count:
+            held = np.full((count, 1), data.ctrl.copy()[servo])
+            mj.mj_initCtrlHistory(model, data, servo, None, held)
+    if rested:
+        later = copy(data)
+        seconds = pick.CONFIG["evaluation"]["rest_s"]
+        mj.mj_step(model, later, round(seconds / model.opt.timestep))
+        arm = model.jnt_qposadr[model.jnt_type == mj.mjtJoint.mjJNT_HINGE]
+        data.qpos[arm] = later.qpos[arm]
     mj.mj_forward(model, data)
     return data
 
@@ -364,11 +387,20 @@ def run(
     save_artifacts=None,
     arrange=None,
     spoil=None,
+    rebuild=None,
+    push=None,
+    rested=False,
+    steer=None,
+    room=None,
 ):
     """Keep output optional, including for callers that expect an exception.
 
+    rebuild() may change the scene before it is compiled.
     arrange() may move the fixture of the compiled model before the first photograph.
     spoil() may change every photograph from above before the robot sees it.
+    push() gets the first moves. What it returns may push the arm after every step.
+    rested: see start().
+    steer: see trial() in bin_motion.py. room: see plan() in top_box.py.
     """
     record = Episode(out) if out is not None else None
     trace = record_factory(record, sample=sample) if log else None
@@ -399,6 +431,11 @@ def run(
             change_moves,
             arrange,
             spoil,
+            rebuild,
+            push,
+            rested,
+            steer,
+            room,
         )
     except (ValueError, RuntimeError) as exc:
         publish("STOP", reason=str(exc))
@@ -425,15 +462,20 @@ def _execute(
     change_moves,
     arrange=None,
     spoil=None,
+    rebuild=None,
+    push=None,
+    rested=False,
+    steer=None,
+    room=None,
 ):
     """Set up an independent episode. Fixture occupancy is never passed to plan."""
     if count not in (2, 3):
         raise ValueError("Use two or three bins")
     ids = BIN_IDS[:count]
-    model = build(tag, ids, tower, swap, occupied)
+    model = build(tag, ids, tower, swap, occupied, rebuild)
     if arrange is not None:
         arrange(model)
-    data = start(model)
+    data = start(model, rested=True) if rested else start(model)
     with mj.Renderer(model, pick.HEIGHT, pick.WIDTH) as renderer:
         key = (
             trace.episode_id
@@ -454,7 +496,7 @@ def _execute(
 
         try:
             observation = scan(1, "top")
-            chosen, moves = plan(observation, target, tower, area)
+            chosen, moves = plan(observation, target, tower, area, room)
         except ValueError as exc:
             reason = str(exc) or type(exc).__name__  # the log needs one
             if trace:
@@ -476,7 +518,7 @@ def _execute(
                     if trace:
                         trace.reselected(fresh, chosen, photo=photo)
                     return chosen, ()
-                number, next_moves = plan(fresh, chosen, tower, area)
+                number, next_moves = plan(fresh, chosen, tower, area, room)
             except ValueError as exc:
                 if trace:
                     trace.reselected(None, None, reason=str(exc), photo=photo)
@@ -489,6 +531,17 @@ def _execute(
 
         if change_moves is not None:
             moves = change_moves(moves)
+        shove = None
+        if push is not None:
+            moves = list(moves)
+            shove = push(moves)
+
+        def observe(stage, model, data):
+            if trace:
+                trace.observe(stage, model, data)
+            if shove:
+                shove(model, data)
+
         try:
             result = trial(
                 model,
@@ -497,8 +550,9 @@ def _execute(
                 ids,
                 chosen,
                 tower,
-                observe=trace.observe if trace else None,
+                observe=observe,
                 replan=replan,
+                steer=steer,
             )
         except MotionError as exc:
             if trace:

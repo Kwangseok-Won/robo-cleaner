@@ -17,6 +17,8 @@ LOGS = Path("logs")
 RUNS = Path("results/runs")
 # The fixed layout of day 11, then the conditions of scripts/bin_layout.py.
 CONDITIONS = ("fixed", "layout", "camera", "warm", "cold", "dim")
+# Other controllers than v1.0, and the script whose options() makes them.
+CONTROLS = {"steady": "steady_arm", "learned": "learned_arm"}
 
 
 def _load(*names):
@@ -33,24 +35,39 @@ def _experiment():
 
 
 def _fixture(seed, condition, error):
-    """The bins to fill, then functions that move the fixture and spoil its photos."""
+    """The full bins and the changes to the scene, as options of multi_bin.run()."""
     if condition == "fixed":
         occupied, moves = random.Random(seed).choice([(), (6,), (6, 8)]), []
     else:
         (layouts,) = _load("bin_layout")
         layout = layouts.draw(seed, condition)
         occupied, moves = layout.occupied, [partial(layouts.arrange, layout=layout)]
-    spoil = None
-    if error is not None:
+    faults = {}
+    if error:
         (errors,) = _load("bin_errors")
-        disturb, spoil = errors.prepare(seed, *error)
-        moves.insert(0, disturb)  # as if the scene had been built that way
+        faults = errors.prepare(seed, *error)._asdict()
+        # As if the scene had been built that way.
+        moves.insert(0, faults.pop("disturb"))
 
     def arrange(model):
         for move in moves:
             move(model)
 
-    return occupied, arrange, spoil
+    return {"occupied": occupied, "arrange": arrange, **faults}
+
+
+def controller(control):
+    """Another controller for one episode, as options of multi_bin.run().
+
+    control: its name, and the parts of it that are to work. No part means all.
+    """
+    if not control:
+        return {}
+    name, *parts = control
+    if name not in CONTROLS:
+        raise ValueError(f"Unknown controller: {name}")
+    (module,) = _load(CONTROLS[name])
+    return module.options(parts)
 
 
 def _summarize(directory, result):
@@ -92,18 +109,21 @@ def main(
     *,
     record: bool = False,
     condition: str = "fixed",
-    error: tuple[str, float] | None = None,
+    error: tuple[str | float, ...] | None = None,
+    control: tuple[str, ...] | None = None,
 ) -> dict:
     """Choose the fixture only. All bin decisions come from the current image.
 
-    error: a name of scripts/bin_errors.py and its size, to see what it does.
+    error: a name of scripts/bin_errors.py and its size, to see what it does. Several of
+    them follow each other: ("zero", 0.25, "play", 0.25).
+    control: see controller(). Without it v1.0 drives the arm.
     An exception has the attribute episode_id when an episode had begun.
     """
     if type(seed) is not int or seed < 0:
         raise ValueError("Expected a non-negative integer seed")
     if condition not in CONDITIONS:
         raise ValueError(f"Expected a condition from {CONDITIONS}")
-    occupied, arrange, spoil = _fixture(seed, condition, error)
+    fixture = _fixture(seed, condition, error) | controller(control)
     bins, replay = _experiment()
     frames, begun = [], []
     summary = model = None
@@ -142,20 +162,21 @@ def main(
         summary = result
 
     case = {"seed": seed, "condition": condition}
-    if error is not None:
-        case["error"] = "{} {:g}".format(*error)
+    if error:
+        (errors,) = _load("bin_errors")
+        case["error"] = errors.label(error)
+    if control:
+        case["control"] = " ".join(control)
     with _named(begun):
         try:
             _, _, metrics = bins.run(
                 tower=True,
-                occupied=occupied,
                 out=RUNS,
                 log=True,
                 sample=sample if record else None,
                 record_factory=begin,
                 save_artifacts=save_artifacts,
-                arrange=arrange,
-                spoil=spoil,
+                **fixture,
             )
         except bins.StartError, bins.MotionError:
             # A stop and a failed move are finished episodes with a stored summary.
@@ -181,17 +202,30 @@ def cli() -> int:
     )
     parser.add_argument(
         "--error",
-        nargs=2,
-        metavar=("NAME", "SIZE"),
-        help="one error of the real world, see scripts/bin_errors.py",
+        nargs="+",
+        metavar="NAME SIZE",
+        help="errors of the real world, see scripts/bin_errors.py",
+    )
+    parser.add_argument(
+        "--control",
+        nargs="+",
+        metavar="NAME",
+        help=f"instead of v1.0: {', '.join(CONTROLS)}. Its parts may follow",
     )
     args = parser.parse_args()
     if args.seed < 0:
         parser.error("--seed must be non-negative")
     try:
-        error = args.error and (args.error[0], float(args.error[1]))
+        error = None
+        if args.error:
+            (errors,) = _load("bin_errors")
+            error = errors.read(args.error)
         result = main(
-            args.seed, record=args.record, condition=args.condition, error=error
+            args.seed,
+            record=args.record,
+            condition=args.condition,
+            error=error,
+            control=args.control,
         )
     except Exception as exc:  # noqa: BLE001
         # A traceback would end with 1, the code of a verdict.
