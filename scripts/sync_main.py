@@ -694,7 +694,11 @@ def guard_code_spans(lines, edited):
             ordered = (marker[1], marker[3])
         else:
             ordered = None
-        rule = re.fullmatch(rb" {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*\n?", line)
+        # A thematic break can interrupt lazy continuation text. A possible
+        # Setext underline alone cannot end a containing quote or list item.
+        rule = re.fullmatch(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?", line)
+        if not (depth or quoted or rule):
+            rule = re.fullmatch(rb" {0,3}(?:=+|-+)[ \t]*\n?", line)
         boundary = heading or rule or item or not line.strip()
         if i > last and (boundary or not touched):
             break

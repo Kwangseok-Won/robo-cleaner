@@ -2978,6 +2978,22 @@ def test_indented_second_paragraph_keeps_list_continuation(helper, tmp_path, int
         )
 
 
+@pytest.mark.parametrize("intro", [b"> 1. Prepare", b"1. Prepare", b"> - Prepare"])
+@pytest.mark.parametrize("underline", [b"=", b"===", b"--"])
+def test_underline_in_lazy_continuation_does_not_end_item(
+    helper, tmp_path, intro, underline
+):
+    base = intro + b"\n" + underline + b"\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
 def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
     base = b"1. One\n2. Two\n3. Three\n4. Four\n5. Five\n"
     result = helper["combine"](
