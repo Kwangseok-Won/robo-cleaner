@@ -33,9 +33,9 @@ def body_name(i):
 def _moves(spot, yaw, goal, tower, area, room):
     if not area.contains([*goal, area.top]):
         raise ValueError("Destination outside workspace")
+    task, way = pick.CONFIG["multi_bin"], np.sign(np.subtract(goal, (spot[0], PAN[1])))
     if tower:
         # The box lags behind the jaws while it is carried, so it lands short.
-        task = pick.CONFIG["multi_bin"]
         x, along = task["carry_offset_m"]
         offset = np.array([x, np.copysign(along, goal[1] - PAN[1])])
         lean = np.deg2rad(task["tilt_max_deg"])
@@ -48,7 +48,7 @@ def _moves(spot, yaw, goal, tower, area, room):
         pick.arm_model(pick.READY),
         spot,
         yaw,
-        goal,
+        goal + way * task["desk_offset_m"],
         "wider",
         workspace=area,
         place_yaw=heading,

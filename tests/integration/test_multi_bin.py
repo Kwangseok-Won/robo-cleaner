@@ -95,7 +95,8 @@ def test_selected_floor(bins, tag, count, tower, swap, occupied, target, expecte
     )
     assert model.neq == 0 and model.nu == 6
     assert metrics["target"] == expected
-    assert metrics["min_gap_mm"] > 0 and metrics["max_error_mm"] <= 5
+    # 5 mm is the limit. The plan knows how the jaws take the box along, so less is left
+    assert metrics["min_gap_mm"] > 0 and metrics["max_error_mm"] < 2.5
     assert metrics["settle_steps"] * model.opt.timestep == pytest.approx(0.5)
     assert touching(model, data, "box")[1] == {FLOORS[expected]}
     for i in occupied:

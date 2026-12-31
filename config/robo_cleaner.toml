@@ -333,6 +333,10 @@ corner_error_max_m = 0.0015  # a tenth of a cell. Worst of 110 empty bins: 0.44 
 # Aim beyond the middle: x, and y in the direction of the carry. Mean over 90 layouts of
 # scripts/bin_layout.py, seeds 1000-1095. No evaluation uses these seeds.
 carry_offset_m = [-0.002, 0.0035]
+# The same without another box below. It is gripped across, so it lags in x only, and the
+# jaw that opens takes it along in y. In the direction of the carry, mean over seeds
+# 1000-1095 of levels 1 and 4.
+desk_offset_m = [0.0018, -0.0025]
 tilt_max_deg = 1.0  # at the limit of the wrist, instead of giving the bin up
 # T-05: measured at the end of hold with the simulated 40 mm box.
 empty_angle_error_rad = 0.01
