@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+from datetime import date
 
 import pytest
 
@@ -43,20 +44,29 @@ def cell(text, name):
     return found
 
 
+def in_time(tag, when):
+    """A trial gets its tag at once, because it is there to be tried out. A release
+    waits for an approval, or names the day of it."""
+    if "-" in tag:
+        return when == "바로"
+    try:
+        return when == "PM이 승인하면" or bool(date.fromisoformat(when))
+    except ValueError:
+        return False
+
+
 def wrong(note, register, version):
-    """The places that do not fit this version. A trial gets its tag at once, because it
-    is there to be tried out. A release waits for an approval or names the day of it."""
+    """The places that do not fit this version."""
     tag, called = tag_of(version), names(version)
     (title,) = re.findall(r"\A# (.*) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (.*?) 릴리스 노트 \|", register, re.MULTILINE)
-    when = cell(note, "태그를 붙일 때")
     fits = {
         "title": title in called,
         "register": entry in called,
         "version": cell(note, "버전") in called,
         "commit": re.fullmatch(r"`[0-9a-f]{7,40}`", cell(note, "평가한 커밋")),
         "tag": cell(note, "저장소 태그") == f"`{tag}`",
-        "when": when == "바로" if "-" in tag else re.search("승인(?! 없이)", when),
+        "when": in_time(tag, cell(note, "태그를 붙일 때")),
     }
     return [place for place, good in fits.items() if not good]
 
@@ -112,7 +122,7 @@ def pages(name, tag, when):
     ("version", "name", "tag", "when"),
     [
         ("1.0.0", "v1.0", "v1.0.0", "PM이 승인하면"),
-        ("1.0.0", "v1.0.0", "v1.0.0", "2027년 1월 5일에 승인받아 바로 붙였습니다"),
+        ("1.0.0", "v1.0.0", "v1.0.0", "2027-01-05"),
         ("1.0.1", "v1.0.1", "v1.0.1", "PM이 승인하면"),
         ("1.1.0rc2", "v1.1.0-rc.2", "v1.1.0-rc.2", "바로"),
     ],
@@ -134,8 +144,8 @@ def test_pages_that_belong_to_a_version(version, name, tag, when):
         ("`v1.0.0`", "`v1.0`", "tag"),
         ("`v1.0.0`", "`v1.0.1`", "tag"),
         ("PM이 승인하면", "바로", "when"),
-        ("PM이 승인하면", "바로 붙입니다", "when"),
-        ("PM이 승인하면", "승인 없이 바로 붙입니다", "when"),
+        ("PM이 승인하면", "승인 완료", "when"),  # nobody can tell which day it was
+        ("PM이 승인하면", "2027-02-30", "when"),
         ("PM이 승인하면", "", "when"),
     ],
 )
