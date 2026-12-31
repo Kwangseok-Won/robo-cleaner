@@ -1,8 +1,8 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.19 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.20 · 관련 D04–D06, R-06 / T-07
 
-[외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
+[외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [한 에피소드를 파일로](#한-에피소드를-파일-하나로-만들기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
 **왜 8번 대신 7번을 골랐고, 그 뒤에는 왜 집지 않았나?** [같은 에피소드의 사진 세 장](integration.md#한-에피소드에서-사진-세-장으로-재판단하기)을 차례로 엽니다. 8번 바닥의 격자가 먼저 사라지고, 그 뒤에 테두리 마커도 사라집니다. 최종 화면에는 이전 선택을 지우고 정지 사유를 표시합니다.
 
@@ -91,6 +91,39 @@ flowchart TD
 - [실행 가이드](review.md#8번-안착과-운반-실패-비교하기)에 따라 파일을 만들고 npm 패키지를 설치한 뒤 `npm test --prefix web/compare`로 [모든 표본을 대조](../web/compare/verify.mjs)합니다. 성공 1,661개와 실패 1,071개에서 상자 중심은 같았고 손끝 좌표의 축별 최대 차이는 2.22 × 10⁻¹⁶m였습니다. 모델의 SHA-256과 버전, 물리 스텝 간격도 확인합니다.
 - 화면의 동작은 [브라우저 테스트](../web/compare/tests/) 27건으로 확인합니다. 사건 27건과 단계 12개를 모두 눌러 두 화면의 단계 이름, 시각과 턱 접촉 수를 기록과 대조합니다. 재생 속도와 멈춤, 시점 돌리기와 확대, 궤적 숨기기, 390px 너비도 봅니다. 그래프는 눈금으로 읽은 값을 모든 표본과 대조하고, 휴대폰을 흉내 내 손가락으로도 눌러 봅니다. 버전이나 모델이 다르거나 기록이 뒤섞였거나 표본이 1mm 어긋나면 화면을 감추고 까닭을 알려야 합니다. PR에서는 [같은 검사](../.github/workflows/web-compare.yml)가 기록을 새로 만들어 돌립니다. 그림은 두 화면이 제때 달라지고 멈추는지, 상자만 옮기거나 돌린 기록에서 함께 달라지는지 봅니다. 팔과 상자의 모양이 맞는지는 [실제 화면](img/compare_grip.png)과 눈으로 대조합니다.
 - [WSL 검사](../docker/README.md#wsl에서-8번-안착과-운반-실패-비교하기)에서는 두 에피소드의 사건 시각과 50ms 간격의 시각을 합쳐 179개 화면을 대조했습니다. 첫 사건을 놓치지 않도록 재생기를 일시 정지 상태로 열고 구독 연결을 확인한 뒤 시작합니다.
+
+## 한 에피소드를 파일 하나로 만들기
+
+[![내려오던 턱이 상자의 윗면에 걸린 채 멈춘 마지막 자세. 팔 위에 close: Not a vertical lift, 화면 아래에 시간 막대가 있다](img/episode_page.png)](img/episode_page.png)
+
+**방금 돌린 에피소드의 자세를 처음부터 끝까지 돌려 봅니다.** 3D 화면과 시간 막대가 든 HTML 파일 하나가 생깁니다. 서버도 인터넷도 필요 없어서 두 번 눌러 열거나 다른 사람에게 보낼 수 있습니다.
+
+```bash
+uv run --locked robo-cleaner --seed 200 --condition layout --record
+uv run scripts/draw_episode.py
+```
+
+1. 첫 줄은 에피소드를 실행하면서 [모델과 자세를 저장합니다](integration.md#시드로-한-에피소드-실행하기). `--record`를 빼거나 집기 전에 멈추면 자세가 남지 않습니다.
+2. 둘째 줄은 자세를 저장한 에피소드 가운데 가장 최근의 것을 `results/runs/<ID>/episode.html`로 만듭니다. 더 나중에 돌린 에피소드에 자세가 없으면 그렇다고 알립니다. 다른 에피소드는 뒤에 그 폴더를 적습니다. 처음 한 번은 필요한 패키지를 받습니다.
+3. 파일을 열고 시간 막대를 끌거나 왼쪽 칸에 시각을 적습니다. 끌면 돌아가고 휠로 확대합니다. 팔 위에 단계가 나오고, 실패한 에피소드의 마지막 자세에는 까닭이 함께 나옵니다.
+
+위의 그림은 팔 관절의 영점이 표준편차 1.5°로 틀린 시드 201입니다(`--error zero 1.5`). 내려오던 턱 하나가 상자의 윗면에 걸려 상자를 옆으로 6mm, 아래로 4mm 밀었습니다. 집기를 시작할 때 상자가 처음 자리에서 5mm 넘게 밀려 있어 멈췄습니다. 실행 로그에는 까닭과 시각만 있고, 턱이 어디에 걸렸는지는 여기서 보입니다.
+
+| 보려는 것 | 쓸 것 |
+| --- | --- |
+| 한 에피소드가 언제, 왜 멈췄는지 | [실행 로그](web_pages.md#실행-로그) |
+| 그때 팔과 상자가 어떤 자세였는지. 다른 사람에게 보여 주기 | 이 파일 |
+| 성공과 실패를 같은 시각에 나란히 보기 | [두 에피소드의 비교](#두-에피소드의-운반-비교하기) |
+| ROS 2의 영상, 좌표계와 함께 보기 | [RViz 2](#rviz-2에서-한-에피소드-재생하기) |
+
+- 자세는 20ms마다 하나와 마지막 하나를 넣습니다. 파일은 5MB쯤입니다. 저장한 것은 5ms마다이므로 그 사이의 순간은 [기록](integration.md#시드로-한-에피소드-실행하기)에서 봅니다.
+- 뒤에 `--contacts`를 붙이면 물체가 서로 닿은 곳이 함께 나옵니다.
+- 3D 화면은 [viser](https://viser.studio/main/) 1.1.1과 [mjviser](https://pypi.org/project/mjviser/) 0.0.17이 그립니다. mjviser는 상자의 면에 붙은 그림을 그리지 않아 마커를 따로 얹었습니다.
+- 이 스크립트만 `--locked` 없이 돌립니다. viser에는 `websockets` 17 미만이 필요해서 [잠금 파일](../uv.lock)의 17.4와 함께 설치되지 않습니다. uv가 스크립트의 첫머리에 적힌 버전으로 환경을 따로 만듭니다. mjviser는 Python 3.14까지만 지원한다고 적혀 있지만 3.15에서도 돌아가는 것을 테스트로 확인합니다.
+- 저장한 그대로가 아니면 파일을 만들지 않고 까닭을 알립니다. 자세가 하나라도 빠지면 실패한 까닭이 다른 순간의 자세에 붙기 때문입니다. `--record`는 모델, 자세와 결과 요약의 SHA-256을 에피소드 ID와 함께 `recording.json`에 남깁니다. 파일이 바뀌었거나 다른 에피소드의 것이 섞이면 여기서 걸립니다. 폴더의 이름과 요약의 ID도 그 ID와 같아야 합니다. 이 파일이 없는 12월 30일까지의 기록은 같은 시드로 다시 저장합니다.
+- 만들 자리에 파일이 이미 있으면 그대로 두고 알립니다. 이 스크립트가 전에 만든 페이지도 바꾸지 않으므로, 다시 그릴 때는 `--out`에 새 이름을 적습니다. 그리는 동안 다른 프로그램이 그 자리에 저장한 파일도 남습니다.
+- [테스트 29건](../tests/integration/test_draw_episode.py)이 실패한 에피소드를 실제로 돌려 만든 파일을 브라우저로 엽니다. 처음과 마지막 자세에서 마커 여섯 개와 집게 턱이 기록에서 계산한 자리에 있는지, 단계와 까닭이 나오는지, 밖의 주소나 서버에 붙으려 하지 않는지 봅니다.
+- 그래픽 카드가 없는 컴퓨터에서는 `Software WebGL rendering detected`라고 알리고 천천히 그립니다. 그래픽 카드가 있는 컴퓨터와 실제 휴대폰에서는 열어 보지 않았습니다.
 
 ## 브라우저에서 자세 대조하기
 
@@ -312,10 +345,12 @@ claude --mcp-config web/compare/mcp.json
 | --- | --- |
 | 웹 프로젝트 생성 | [pnpm test](https://pnpm.io/cli/test)로 웹 테스트를 실행합니다. 날짜와 단위를 바꾸는 함수는 [Vitest](https://vitest.dev/guide/), 화면의 흐름은 비교 화면처럼 Playwright로 확인합니다. 에이전트가 쓴 테스트는 [같은 표](tests.md#ai에게-맡기고-검토하기)로 검토합니다. [Prettier](https://prettier.io/docs/configuration.html#editorconfig)는 [기존 LF 설정](../.editorconfig)을 유지합니다. [Tailwind 클래스 정렬](https://tailwindcss.com/blog/automatic-class-sorting-with-prettier)을 쓰면 [정렬 플러그인을 마지막에](https://github.com/tailwindlabs/prettier-plugin-tailwindcss#compatibility-with-other-prettier-plugins) 둡니다. |
 | 웹 의존성 갱신 | [Browserslist DB 갱신](https://github.com/browserslist/update-db#why-you-need-to-call-it-regularly)은 지원 브라우저 자료, [npm-check-updates](https://github.com/raineorshine/npm-check-updates#config-file)는 패키지 버전을 다룹니다. 두 변경을 구분해 잠금 파일과 테스트를 검토합니다. |
+| 의존성 갱신을 자동으로 알릴 때 | [Renovate](https://docs.renovatebot.com/) 45.60을 파일을 바꾸지 않는 모드(`--platform=local`)로 돌려 봤습니다. 이 저장소의 의존성 108개를 찾았고 MuJoCo 4.2, NumPy 2.6과 Three.js 0.188처럼 새 버전이 나온 것을 가려냈습니다. 켜려면 GitHub Actions가 PR을 만들 수 있게 저장소 설정을 바꾸거나 앱을 설치해야 하므로 저장소 주인이 정합니다. MuJoCo, NumPy와 OpenCV는 [평가 결과](eval.md)가 버전에 따라 달라질 수 있어 자동 갱신에서 뺍니다. 직접 띄우는 [Community 서버](https://github.com/renovatebot/renovate#mend-renovate-community-self-hosted)는 늘 켜 둘 컴퓨터가 필요해서 이 크기의 저장소에는 맞지 않습니다. |
+| 테스트가 지나간 줄을 볼 때 | 서비스 없이 `uv run --locked --with pytest-cov==7.1.0 pytest -q tests/unit --cov=robo_cleaner --cov-branch --cov-report=term-missing`으로 봅니다. 12월 30일에 로거, 설정과 모델 읽기는 100%이고 실행기는 0%입니다. 실행기는 [통합 테스트](tests.md)에서만 돌기 때문입니다. [Codecov](https://docs.codecov.com/docs/frequently-asked-questions-1#how-much-does-codecov-self-hosted-cost)를 직접 띄우는 것은 무료이지만 PostgreSQL, Redis와 파일 저장소가 필요합니다. 지나갔다고 잡아내는 것은 아니므로 [일부러 망가뜨려 보기](tests.md#일부러-망가뜨려-보기)를 먼저 합니다. 실행하면 생기는 `.coverage`는 커밋하지 않습니다. |
 | 웹 패키지가 여러 개로 늘 때 | [pnpm Workspaces](https://pnpm.io/workspaces) 적용 범위를 정하고 반복 빌드 비용이 크면 [Turborepo](https://turborepo.dev/docs/reference/telemetry#disable)를 검토합니다. 사용 통계를 끄는 방법은 [Next.js](https://nextjs.org/telemetry#how-do-i-opt-out)의 `NEXT_TELEMETRY_DISABLED=1`과 `turbo telemetry disable`입니다. 로봇의 사건 기록과 별개입니다. |
-| OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙, [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |
+| OpenAPI 문서를 공유할 때 | [Spectral](https://stoplight.io/open-source/spectral)은 문서 규칙(6.17.1을 돌려 보니 규칙을 직접 적으면 JSON과 YAML도 검사하지만, 사건 기록 같은 JSON Lines는 배열로 바꿔야 읽습니다), [oasdiff](https://github.com/oasdiff/oasdiff)는 변경 전후의 호환성, [Schemathesis](https://pypi.org/project/schemathesis/)는 테스트 서버의 실제 응답을 확인합니다. 사진이 없을 때의 `null` 처리가 첫 비교 사례입니다. |
 | 커밋 전 파일 검사 | [lint-staged](https://github.com/lint-staged/lint-staged#installation-and-setup)는 스테이징한 파일 검사용입니다. [Husky](https://github.com/typicode/husky)와 pre-commit을 같은 복제본에 중복 설치하지 않습니다. [pre-commit.ci](https://pre-commit.ci/#pricing)와 [MegaLinter](https://megalinter.io/latest/)는 기존 CI가 놓치는 검사부터 정합니다. 문서만 바꾸는 PR의 파일은 아무도 보지 않아서, [moveit_visual_tools의 설정](https://github.com/moveit/moveit_visual_tools/tree/ros2#linting-pre-commit)에서 고치지 않고 찾기만 하는 검사를 골라 넣었습니다. |
-| 의존성 검사 확대 | [OSV-Scanner](https://google.github.io/osv-scanner/)는 소스 의존성의 알려진 취약점, [Socket CLI](https://docs.socket.dev/docs/socket-cli)는 새 패키지의 위험 신호를 검토할 후보입니다. 현재 이미지 검사와 겹치는 결과를 구분합니다. |
+| 의존성 검사 확대 | [OSV-Scanner](https://google.github.io/osv-scanner/)는 소스 의존성의 알려진 취약점, [Socket CLI](https://docs.socket.dev/docs/socket-cli)는 새 패키지의 위험 신호를 검토할 후보입니다. 대부분의 명령에 계정의 토큰이 필요하고 의존성 파일의 내용을 Socket에 올리므로, 쓸지는 저장소 주인이 정합니다. 설치할 때만 막는 [Socket Firewall](https://docs.socket.dev/docs/socket-firewall-free)은 계정이 필요 없지만 사용 기록을 늘 보냅니다. 둘 다 돌려 보지 않았습니다. 현재 이미지 검사와 겹치는 결과를 구분합니다. |
 | 배포 대상 변경 | 받는 쪽에서 요구하면 [SPDX](https://spdx.dev/) 형식을, 컨테이너 레지스트리에 직접 게시하면 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) 서명을 검토합니다. |
 | 버전 자동화 | [semantic-release](https://semantic-release.gitbook.io/semantic-release)와 [bump-everywhere](https://github.com/undergroundwires/bump-everywhere#gitops)는 보류합니다. 문서 개정 번호, Python 패키지 버전, 정수형 `docker-lyrical-vN` 태그의 변경 시점이 서로 다릅니다. |
 
@@ -348,9 +383,42 @@ claude --mcp-config web/compare/mcp.json
 | [CesiumJS](https://cesium.com/use-cases/digital-twins/) 1.148 | 지구본 위에 지형, 건물과 현장을 놓기 | 지금의 작업 공간은 책상 하나이고 지도 좌표가 없습니다. 3D 화면은 Three.js로 그립니다. | 여러 건물의 로봇을 지도에서 고를 때입니다. 기본으로 주는 지형과 건물을 쓰려면 Cesium ion 계정의 토큰이 필요합니다. |
 | [MSW](https://mswjs.io/guides/integrations/vitest) 3.0과 Vitest 5.1 | 브라우저가 보낸 요청을 가로채 꾸민 응답을 주기. SSE와 WebSocket도 됩니다 | 화면이 받는 것은 저장한 파일과 개발 서버가 보내는 사건뿐입니다. 파일은 Playwright의 `page.route()`로 바꾸고, 사건은 개발 서버를 실제로 띄워 [끊겼다 이어지는 것까지](web_pages.md#실행하는-동안-보기) 확인합니다. | 화면의 부품 하나만 Vitest로 검사하거나, 관제 서버의 사건이 늦고 뒤섞이는 순서를 꾸며야 할 때입니다. 안내한 방법은 Vitest Browser Mode 전용입니다. |
 | [Playwright Python](https://playwright.dev/python/docs/intro) 1.66 | pytest에서 브라우저를 열기 | **[실제 실행과 실행 로그의 대조](web_pages.md#실행-로그에서-확인한-것)에 씁니다.** 로봇을 돌리고 남은 사건을 읽는 일이 Python이라서 테스트 하나로 끝까지 볼 수 있습니다. 화면만 보는 테스트는 JavaScript로 계속 씁니다. | 화면과 로봇을 함께 돌려야 볼 수 있는 것이 더 생길 때입니다. 두 언어의 Playwright를 같은 버전으로 두어야 같은 브라우저를 씁니다. |
+| [viser](https://viser.studio/main/) 1.1과 [mjviser](https://pypi.org/project/mjviser/) 0.0 | Python만으로 브라우저에 3D 화면과 단추를 띄우기 | **[한 에피소드를 파일 하나로 만드는 데](#한-에피소드를-파일-하나로-만들기) 넣었습니다.** 실행 중인 에피소드를 보여 주는 것도 해 봤습니다. PC와 휴대폰 크기의 두 화면이 같은 자세를 봤고, 기다리지 않고 돌린 에피소드가 2.6–3.0초에서 3.3–4.8초로 길어졌습니다. | 웹에서 로봇을 움직일 때입니다([2-2단계](roadmap.md#2-2단계-웹에서-제어하기)). 따로 정하지 않으면 같은 네트워크의 누구나 접속할 수 있고 로그인이 없습니다. 접속한 페이지가 어느 사이트의 것인지도 확인하지 않습니다. 한 화면에서 고른 설정은 다른 화면에서도 바뀝니다. |
+| [MuJoCo Studio](https://pypi.org/project/mujoco-studio/) 4.1의 웹 화면 | 실행 중인 시뮬레이션을 브라우저에서 보고 만지기. MuJoCo 4.1.0과 함께 이미 설치됩니다 | 넣지 않았습니다. viser를 살피다가 알게 되어 소스만 읽었습니다. 단추와 글자를 그림으로 보내므로 화면 낭독기와 브라우저 테스트가 읽지 못합니다. | 웹에서 로봇을 움직일 때입니다. `private`을 켜면 같은 컴퓨터에서만 접속합니다. 한 화면만 조종하고 나머지는 보기만 하므로 [누구나 멈출 수 있어야 한다는 조건](roadmap.md#2-2단계-웹에서-제어하기)에 맞지 않습니다. 접속한 페이지가 어느 사이트의 것인지도 확인하지 않습니다. |
+| [drei](https://drei.docs.pmnd.rs/getting-started/introduction) 10.7 | React Three Fiber에서 시점 조작, 글자와 그림자를 미리 만든 부품으로 쓰기 | 넣지 않았습니다. 작은 화면을 두 가지로 만들어 보니 시점 조작이 열 줄에서 한 줄로 줄고, 설치하는 패키지는 42개 늘었습니다. [소개 Scene](web_pages.md#소개-scene)에 필요한 것은 이미 다 있습니다. | 그림자, 배경과 여러 시점처럼 직접 만들기 어려운 것이 필요할 때입니다. 압축한 모델과 배경 그림은 인터넷에서 받으므로 파일을 저장소에 두게 고칩니다. |
+| [noVNC](https://github.com/novnc/noVNC) 1.7 | 프로그램의 창을 브라우저에서 보고 만지기 | 넣지 않았습니다. RViz 2의 창을 웹에서 보는 후보입니다. | RViz 2를 웹에서 볼 때입니다([2-2단계](roadmap.md#2-2단계-웹에서-제어하기)). VNC 서버와 [websockify](https://github.com/novnc/websockify)가 함께 필요합니다. 창을 통째로 조종하게 되므로 보기만 할 때는 `view_only`를 켭니다. |
+| [libvirt](https://libvirt.org/)와 [SPICE](https://www.spice-space.org/) | 가상 머신을 만들고 그 화면을 멀리서 보기 | 쓸 곳이 없습니다. 이 프로젝트는 [컨테이너](../docker/README.md)로 돌리고 가상 머신은 쓰지 않습니다. | 데스크톱이 든 가상 머신을 나눠 줄 때입니다. |
+| [Zenoh](https://github.com/eclipse-zenoh/zenoh#language-support) 1.10 | 여러 컴퓨터의 프로그램끼리 자료를 주고받기. ROS 2의 통신(DDS)을 대신할 수도 있습니다 | 넣지 않았습니다. [2-2단계](roadmap.md#2-2단계-웹에서-제어하기)의 첫 화면은 브라우저와 MuJoCo가 한 PC에 있고, 브라우저는 Zenoh에 바로 붙지 못합니다. [까닭을 아래에 적었습니다](#zenoh를-지금-쓰지-않는-까닭). | ROS 2 작업 노드를 두 컴퓨터로 나누고 그 사이가 Wi-Fi일 때입니다. [ROS 색인](https://index.ros.org/p/rmw_zenoh_cpp/)에 Lyrical용 `rmw_zenoh_cpp` 0.10이 있습니다. 같은 Wi-Fi에서 DDS와 함께 재고 고릅니다. |
+| [OpenSearch의 에이전트 스킬](https://github.com/opensearch-project/opensearch-agent-skills)과 [MCP 서버](https://docs.opensearch.org/latest/ai-agent-integrations/mcp-server/index/) 0.12 | 검색 서버에 모은 로그를 에이전트가 찾고 묶기. 자주 나오는 오류, 평소와 다른 값과 느린 구간 | 넣지 않았습니다. 지금의 로그는 파일 하나이고, 서버 없이 [명령 한 줄](#opensearch를-지금-쓰지-않는-까닭)로 까닭과 단계별로 셉니다. | 여러 PC나 로봇의 로그를 한곳에 모으거나, ROS 2 노드마다 나뉜 로그를 시각으로 이어 볼 때입니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS와 MSW는 설치해 보지 않았습니다. perception_open3d, MoveIt Visual Tools와 MSW는 12월 30일에 확인했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh와 OpenSearch는 12월 31일에 봤습니다. OpenSearch도 설치해 보지 않았습니다.
+
+#### Zenoh를 지금 쓰지 않는 까닭
+
+[지원하는 언어](https://github.com/eclipse-zenoh/zenoh#language-support)와 [MQTT, Kafka, DDS와 비교한 글](https://zenoh.io/blog/2023-03-21-zenoh-vs-mqtt-kafka-dds/)을 읽고, Python 패키지(`eclipse-zenoh` 1.10.2)를 Linux 컴퓨터 한 대에서 돌려 봤습니다.
+
+- **브라우저에는 중계 프로그램이 필요합니다.** Rust, C, C++, Python, Kotlin, Java와 Go는 바로 씁니다. [TypeScript판](https://github.com/eclipse-zenoh/zenoh-ts)은 `zenohd`나 `zenoh-bridge-remote-api`에 WebSocket으로 붙습니다. 그 안내에는 로그인도, 어느 사이트의 페이지가 접속했는지 가리는 방법도 없습니다. [명령을 받기 전에 정한 것](roadmap.md#2-2단계-웹에서-제어하기)을 지키려면 그 앞에 서버를 하나 더 두어야 합니다.
+- **속도는 지금의 문제가 아닙니다.** 비교한 글에서 두 컴퓨터 사이의 지연은 Zenoh 13–41µs, DDS 37µs, MQTT 45µs, Kafka 81µs입니다. 가장 느린 Kafka도 멈추기의 한도인 0.5초에 견주면 6천분의 1이 안 됩니다. 우리가 한 컴퓨터 안에서 명령을 보내고 되돌려받으니 Zenoh는 0.045ms, HTTP는 0.109ms였습니다(1,000번의 중앙값). 비교한 글은 Zenoh를 만든 곳이 2023년에 0.7의 후보판으로 쟀고, Wi-Fi와 끊긴 연결, 보안은 다루지 않습니다.
+- **연결이 살아 있다는 표시로 멈출 때를 정하면 늦습니다.** 상대 프로그램을 끄니 1ms 만에 알렸지만, 켜 둔 채 멎게 하니 기본 설정으로 8.5초가 걸렸습니다. 무엇으로 연결하든 로봇이 마지막 명령을 받은 때부터 직접 시간을 잽니다.
+- **기본 설정은 열려 있습니다.** 모든 주소에서 접속을 받고 멀티캐스트로 주변의 프로그램을 찾습니다. 한 컴퓨터에서만 쓰려면 듣는 주소를 `127.0.0.1`로 바꾸고 찾기를 끕니다. IPv6가 없는 컴퓨터에서는 기본 설정으로 시작하지 못했습니다.
+
+#### OpenSearch를 지금 쓰지 않는 까닭
+
+에이전트 스킬은 에이전트에게 주는 지침이고, MCP 서버는 에이전트가 OpenSearch에 묻는 통로입니다. 로그는 OpenSearch에 따로 넣어야 합니다. 저장소의 스킬과 스크립트, MCP 서버의 문서를 읽었습니다.
+
+**지금은 파일에 바로 묻는 편이 간단합니다.** 로봇이 어느 단계에서 왜 자주 멈추는지는 저장소 루트에서 아래 명령으로 셉니다. [DuckDB](https://duckdb.org/)가 파일을 읽기만 하고 끝나므로 켜 둘 서버가 없습니다.
+
+```bash
+uvx --from duckdb-cli==2.0.1 duckdb -c "select reason, stage, count(distinct episode_id) as episodes from 'logs/events.jsonl' where event = 'stopped' group by all order by episodes desc"
+```
+
+[12일차 평가](demo/day12/events.jsonl)의 30회에서는 `No empty bin`이 `SELECT`에서 3회로 가장 많습니다. 이 기록을 되풀이해 만든 10,020회(사건 127,588건, 26MB)도 0.5초 안팎에 셌습니다. 판정기만 찾은 실패는 `judged` 사건의 `fault_stage`에 있습니다. 한 에피소드를 자세히 볼 때는 [실행 로그](web_pages.md#실행-로그)를 씁니다.
+
+- **서버를 켜 두어야 합니다.** 로그 분석 스킬은 켜져 있는 OpenSearch에 묻기만 합니다. [Docker 안내](https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/)는 메모리를 4GB 이상 주라고 하고, [로그를 넣는 안내](https://docs.opensearch.org/latest/observing-your-data/log-ingestion/)는 Fluent Bit, Data Prepper와 Dashboards를 함께 띄웁니다.
+- **로컬로 띄우는 스크립트는 그대로 쓰지 않습니다.** [기본값](https://github.com/opensearch-project/opensearch-agent-skills/blob/main/skills/opensearch-skills/scripts/start_opensearch.sh)이 로그인을 끄고 포트 9200과 9600을 모든 네트워크 주소로 엽니다. 같은 Wi-Fi의 누구나 읽고 지울 수 있습니다. 데이터를 둘 볼륨도 없어 다시 띄우면 사라집니다. 쓰려면 포트 앞에 `127.0.0.1:`을 붙이고 볼륨을 더합니다.
+- **MCP 서버는 처음부터 지우는 일까지 합니다.** 기본으로 켜진 `GenericOpenSearchApiTool`이 모든 API를 부릅니다. `OPENSEARCH_SETTINGS_ALLOW_WRITE=false`로 쓰기를 끄고 필요한 도구만 켭니다.
+- **스킬은 MCP 서버가 없으면 `.mcp.json` 같은 에이전트의 설정 파일에 스스로 적어 넣습니다.** 먼저 물어보라는 말은 없습니다. 써 볼 때는 다른 폴더에서 합니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 

@@ -92,30 +92,11 @@ runpy.run_path(sys.argv.pop(1), run_name="__main__")
 """
 
 
-@pytest.fixture(scope="session")
-def browser_type_launch_args(browser_type_launch_args):
-    """The same browser as in the tests of web/pages, when one is named."""
-    named = os.getenv("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
-    return browser_type_launch_args | ({"executable_path": named} if named else {})
-
-
-@pytest.fixture(scope="session")
-def browser(launch_browser):
-    try:
-        browser = launch_browser()
-    except playwright.Error as error:
-        if CI or "playwright install" not in str(error):
-            raise
-        pytest.skip("Requires uv run --locked playwright install chromium")
-    yield browser
-    browser.close()
-
-
 @pytest.fixture
-def address(tmp_path):
+def address(tmp_path, needs):
     """The server for development, which follows the log of a robot in tmp_path."""
     if not NODE:
-        (pytest.fail if CI else pytest.skip)("Requires Node.js in PATH")
+        needs("Node.js in PATH")
     log = tmp_path / "logs/events.jsonl"
     log.parent.mkdir()
     command = [NODE, "tests/live_server.mjs", log]
