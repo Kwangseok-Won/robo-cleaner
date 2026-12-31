@@ -566,9 +566,9 @@ test("a pose of the scene before does not end the drawing", async ({ page, pages
   robot.tell({ qpos: pose(0.2, 0.2) });
   await drawnAt(page, 0.2, 0.2);
   expect(errors).toEqual([]);
-  // Whatever goes wrong with one pose, the next one is drawn.
+  // Whatever goes wrong with one pose, the next one is drawn. The program tells the wrong one again every second.
   robot.tell({ qpos: [...pose(), 1] });
-  await expect.poll(() => errors.length).toBe(1);
+  await expect.poll(() => errors.length).toBeGreaterThan(0);
   robot.tell({ qpos: pose(0.2, -0.2) });
   await drawnAt(page, 0.2, -0.2);
 });
