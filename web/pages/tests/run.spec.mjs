@@ -272,6 +272,8 @@ test("a server that starts again tells anew how the runs have ended", async ({ p
   leave(folder, "b", "ERROR", { reason: "disk full" });
   await page.goto(`http://127.0.0.1:${port}/log.html#now/aaaaaaaa`);
   await expect(options).toHaveText(["모두", "1. aaaaaaaa · 오류 · disk full", "2. bbbbbbbb · 오류 · disk full"]);
+  await expect(page.locator(".xterm-rows")).toContainText("판정"); // the terminal has been loaded, and nobody asks for its script any more
+  await expect(panel(page).getByRole("figure")).toHaveCount(1);
   await serve.stop();
   await expect(page.getByText("개발 서버와 끊겼습니다.")).toBeVisible();
   renameSync(join(dirname(folder), "results/runs", id), join(folder, "moved"));
