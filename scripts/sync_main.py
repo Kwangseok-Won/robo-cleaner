@@ -664,6 +664,25 @@ def has_html_code(data):
 
 
 NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
+ATX_HEADING = re.compile(rb" {0,3}(#{1,6})(?:[ \t\n]|$)")
+THEMATIC_BREAK = re.compile(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?")
+
+
+def quoted_block_ends(line, fresh):
+    """Only a paragraph can continue without its quote markers."""
+    text = line.expandtabs(4)
+    markers = re.match(rb"(?: {0,3}> ?)+", text)
+    body = text[markers.end() :]
+    if not body.strip():
+        return True
+    if body.startswith(b"    "):
+        # Within an existing quote, this may be a list's second paragraph.
+        return fresh
+    return bool(
+        ATX_HEADING.match(body)
+        or THEMATIC_BREAK.fullmatch(body)
+        or (HTML_START.match(body.lstrip(b" ")) and not pending_literal(body))
+    )
 
 
 def list_depth(line, depth, after_blank, block, starts_item):
@@ -698,7 +717,7 @@ def guard_code_spans(lines, edited):
     paragraph = 0
     tick_lines = 0
     for i, line in enumerate(lines):
-        heading = re.match(rb" {0,3}(#{1,6})(?:[ \t\n]|$)", line)
+        heading = ATX_HEADING.match(line)
         # A list can interrupt prose only with content, and an ordered
         # list can do so only at 1. Other numbers can belong to inline code.
         item = re.match(rb" {0,3}[-*+][ \t]+\S", line)
@@ -710,7 +729,7 @@ def guard_code_spans(lines, edited):
             ordered = None
         # A thematic break can interrupt lazy continuation text. A possible
         # Setext underline alone cannot end a containing quote or list item.
-        rule = re.fullmatch(rb" {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*\n?", line)
+        rule = THEMATIC_BREAK.fullmatch(line)
         underline = not (depth or quoted) and re.fullmatch(
             rb" {0,3}(?:=+|-+)[ \t]*\n?", line
         )
@@ -733,20 +752,18 @@ def guard_code_spans(lines, edited):
         html_block = not line.startswith(b"    ") and HTML_START.match(
             line.lstrip(b" ")
         )
-        # Markdown permits omission of every quote marker on continuation
-        # lines. Protect the whole quoted paragraph, including nested lists.
+        # Preserve lazy continuation of quoted paragraphs and lists, but
+        # keep a completed quoted block out of the document's heading stack.
+        quote_end = False
         if not fence and re.match(rb" {0,3}>", line):
-            quoted = True
+            quote_end = quoted_block_ends(line, not i or not lines[i - 1].strip())
+            quoted = not quote_end
+            boundary = True
         elif boundary or following or fence or html_block:
             quoted = False
+        block = heading or rule or underline or html_block or quote_end
         if not fence:
-            depth = list_depth(
-                line,
-                depth,
-                paragraph_start,
-                heading or rule or underline or following or html_block,
-                item,
-            )
+            depth = list_depth(line, depth, paragraph_start, block or following, item)
         # Indented code cannot interrupt prose. At a block boundary it keeps
         # the next unindented line eligible to start a list at any number.
         if (
@@ -769,16 +786,14 @@ def guard_code_spans(lines, edited):
             while section and section[-1][0] >= level:
                 section.pop()
             section.append((level, lines[paragraph : i + 1]))
-        paragraph_start = bool(
-            not line.strip() or heading or rule or underline or fence or html_block
-        )
+        paragraph_start = bool(not line.strip() or block or fence)
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
             tick_lines = 0
             html_end = pending_literal(line)
             continue
-        if not fence and not following:
+        if not fence and not following and not quote_end:
             visible, unclosed = inline_context(line, markup and not boundary)
             html_end = pending_literal(visible)
             if html_end:
@@ -1251,6 +1266,17 @@ def checkout_config(*, revisions=()):
     incoming = (
         {Path(n) for n in names(*CHANGED, *revisions, "--")} if revisions else set()
     )
+    # On a case-insensitive POSIX volume different spellings can name one file.
+    # Keep the path checks below for additions and directory changes.
+    incoming_ids = set()
+    for name in incoming:
+        try:
+            info = name.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if info.st_ino and stat.S_ISREG(info.st_mode):
+            incoming_ids.add((info.st_dev, info.st_ino))
+    conflict = "Incoming change to Git attributes. Check the configured path."
     for path, user_file in attribute_files(values):
         if incoming:
             # The checkout must not invalidate its own recovery fingerprint.
@@ -1279,9 +1305,7 @@ def checkout_config(*, revisions=()):
                         for child in names("ls-files", "-z", "--", prefix) - removed
                     ):
                         continue
-                raise PauseError(
-                    "Incoming change to Git attributes. Check the configured path."
-                )
+                raise PauseError(conflict)
         digest.update(os.fsencode(path) + b"\0")
         try:
             path.lstat()
@@ -1308,6 +1332,8 @@ def checkout_config(*, revisions=()):
             path = resolved
         check(ordinary(path), "Check Git attributes.")
         with path.open("rb") as fp:
+            info = os.fstat(fp.fileno())
+            check((info.st_dev, info.st_ino) not in incoming_ids, conflict)
             digest.update(b"\1" + hashlib.file_digest(fp, "sha256").digest())
     return digest.hexdigest()
 
@@ -1483,7 +1509,8 @@ def restore_file(slot, record, arrived, head, started, permissions):
             before = os.fstat(stream.fileno())
             if os.name == "posix":
                 prefix = (before.st_mode & 0o666).to_bytes(2)
-        intent = captured.name.encode() + b":" + fingerprint
+        source = captured.name.encode() + b":"
+        intent = source + fingerprint
         if not os.path.lexists(held):
             publish(held, b"changed" if os.path.lexists(path) else prefix + intent)
         check(ordinary(held), "Check the manual edit marker.")
@@ -1499,15 +1526,22 @@ def restore_file(slot, record, arrived, head, started, permissions):
             )
             limit &= bits
             state = state[2:]
+        if state not in (intent, b"changed"):
+            # Once a different save is seen, returning to the old bytes
+            # must not reactivate the interrupted move.
+            check(
+                len(state) == len(intent) and state.startswith(source),
+                "Check the manual edit marker.",
+            )
+            publish(held, b"changed")
+            raise PauseError("New edit during sync.")
         if os.path.lexists(path):
             if state == intent:
                 publish(held, b"changed")
             # The user can finish by saving the exact target. Never move
             # either file, widen permissions or lose the captured backup.
             check(
-                state in (intent, b"changed")
-                and ordinary(path)
-                and path.read_bytes() == desired,
+                ordinary(path) and path.read_bytes() == desired,
                 "New edit during sync.",
             )
             check_mode(path, mode)
@@ -1531,10 +1565,19 @@ def restore_file(slot, record, arrived, head, started, permissions):
             raise
         raise PauseError("New edit during sync.")
 
+    # A pending move still needs validation if the captured edit now
+    # resembles the original local copy or a normal Git checkout.
+    pending_source = b""
+    if ordinary(held):
+        offset = 2 if os.name == "posix" else 0
+        pending_source = held.read_bytes()[offset:].partition(b":")[0]
     saved = slot / "original"
     if os.path.lexists(saved):
         check(ordinary(saved), "Check the saved original.")
-        if saved.read_bytes() != verify_backup(slot, hashes, "local"):
+        if (
+            saved.read_bytes() != verify_backup(slot, hashes, "local")
+            or pending_source == b"original"
+        ):
             if (
                 not started
                 and not arrived
@@ -1547,9 +1590,9 @@ def restore_file(slot, record, arrived, head, started, permissions):
             mode &= saved.lstat().st_mode
     temp, archive = slot / "replacement", slot / "checkout"
     interrupted = ordinary(archive) and ordinary(temp) and temp.read_bytes() == desired
-    if interrupted and archive.read_bytes() not in (
-        expected,
-        verify_backup(slot, hashes, "incoming"),
+    if interrupted and (
+        archive.read_bytes() not in (expected, verify_backup(slot, hashes, "incoming"))
+        or pending_source == b"checkout"
     ):
         return put_back_late_save(archive)
     if ordinary(path) and path.read_bytes() == desired:
@@ -2067,11 +2110,19 @@ def recover():
                 set(paths(old, new)) <= edited,
                 "Inspect local changes after failed merge.",
             )
+
+    def verify_pending():
+        check(
+            rev("HEAD") == head and ordinary(JOURNAL) and JOURNAL.read_bytes() == raw,
+            "Checkout changed.",
+        )
+
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
-    check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
     if started and not arrived:
+        verify_pending()
         prune_checkout_dirs(root, manifest)
     completed = root / ("applied.json" if arrived else "restored.json")
+    verify_pending()
     move(JOURNAL, completed)
     if attempted and not started and not arrived and not manifest["files"]:
         # Git refused before any file changed. Only discard this attempt's

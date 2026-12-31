@@ -1029,6 +1029,32 @@ def interrupt_checkout(local, monkeypatch, at_merge):
     return old
 
 
+@pytest.mark.parametrize("change", ["head", "journal"])
+def test_recovery_checks_again_after_directory_cleanup(clones, monkeypatch, change):
+    local, _ = clones
+    interrupt_checkout(local, monkeypatch, lambda new: None)
+    recover = runpy.run_path(HELPER)["recover"]
+    namespace = recover.__globals__
+    prune = namespace["prune_checkout_dirs"]
+    journal = namespace["JOURNAL"]
+    raw = journal.read_bytes()
+    root = namespace["STORE"] / json.loads(raw)["batch"]
+    other = json.dumps(json.loads(raw) | {"batch": "f" * 32}).encode()
+
+    def change_during_cleanup(folder, manifest):
+        prune(folder, manifest)
+        if change == "head":
+            git(local, "update-ref", "HEAD", manifest["new"])
+        else:
+            namespace["publish"](journal, other)
+
+    namespace["prune_checkout_dirs"] = change_during_cleanup
+    with pytest.raises(namespace["PauseError"], match="Checkout changed"):
+        recover()
+    assert journal.read_bytes() == (raw if change == "head" else other)
+    assert not (root / "restored.json").exists()
+
+
 @pytest.mark.parametrize(
     "keep", ["none", "existing", "late", "empty", "locked", "parent_file"]
 )
@@ -1939,11 +1965,8 @@ def test_late_save_resume_preserves_later_edits(
     assert pending.is_file()
 
 
-@pytest.mark.parametrize("stop", ["original", "checkout"])
-@pytest.mark.parametrize("change", ["replace", "rewrite", "identical"])
-def test_late_save_rechecks_capture_after_ready(
-    helper, tmp_path, monkeypatch, stop, change
-):
+@pytest.fixture(params=["original", "checkout"])
+def interrupted_late_save(helper, tmp_path, monkeypatch, request):
     monkeypatch.chdir(tmp_path)
     slot = Path("backup")
     slot.mkdir()
@@ -1954,7 +1977,7 @@ def test_late_save_rechecks_capture_after_ready(
     record = {"path": "guide.md", "hashes": hashes}
     (slot / "clean").write_bytes(copies["base"])
     (slot / "replacement").write_bytes(copies["local"])
-    captured = slot / stop
+    captured = slot / request.param
     captured.write_bytes(b"late save")
     restore = helper["restore_file"]
     monkeypatch.setitem(restore.__globals__, "rev", lambda ref: "old")
@@ -1967,13 +1990,68 @@ def test_late_save_rechecks_capture_after_ready(
     with pytest.raises(InterruptedError):
         restore(*args)
     assert (slot / "manual-edit").is_file()
+    monkeypatch.setitem(restore.__globals__, "ready", lambda: None)
+    return restore, args, captured
+
+
+@pytest.mark.parametrize("occupied", [False, True])
+@pytest.mark.parametrize(
+    "interrupted_late_save, other",
+    [
+        ("original", b"new bytes"),
+        ("original", b"local"),
+        ("checkout", b"new bytes"),
+        ("checkout", b"base"),
+        ("checkout", b"remote"),
+    ],
+    indirect=["interrupted_late_save"],
+)
+def test_late_save_never_reuses_a_displaced_intent(
+    helper, interrupted_late_save, occupied, other
+):
+    restore, args, captured = interrupted_late_save
+    guide = Path("guide.md")
+    if occupied:
+        guide.write_bytes(b"worktree save")
+    captured.write_bytes(other)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    if occupied:
+        assert guide.read_bytes() == b"worktree save"
+        guide.unlink()
+    else:
+        assert not guide.exists()
+    assert captured.read_bytes() == other
+    captured.write_bytes(b"late save")
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert not guide.exists() and captured.read_bytes() == b"late save"
+    assert (captured.parent / "manual-edit").read_bytes() == b"changed"
+
+
+def test_late_save_keeps_invalid_marker(helper, interrupted_late_save):
+    restore, args, captured = interrupted_late_save
+    marker = captured.parent / "manual-edit"
+    invalid = marker.read_bytes().replace(captured.name.encode(), b"bad-name", 1)
+    marker.write_bytes(invalid)
+    with pytest.raises(helper["PauseError"]):
+        restore(*args)
+    assert marker.read_bytes() == invalid
+    assert not Path("guide.md").exists() and captured.read_bytes() == b"late save"
+
+
+@pytest.mark.parametrize("change", ["replace", "rewrite", "identical"])
+def test_late_save_rechecks_capture_after_ready(
+    helper, interrupted_late_save, monkeypatch, change
+):
+    restore, args, captured = interrupted_late_save
     data = b"late save" if change == "identical" else b"new bytes"
 
     def change_during_retry():
         if change == "rewrite":
             captured.write_bytes(data)
         else:
-            other = slot / "other"
+            other = captured.parent / "other"
             other.write_bytes(data)
             other.replace(captured)
 
@@ -3042,6 +3120,11 @@ def test_list_continuation_is_not_independent_prose(helper, tmp_path, marker):
         b"  > > - Prepare",
         b"Intro\n> 1. Prepare\n>\n>    Safety rules",
         b"> 1. Prepare\n> Read this",
+        b"> 1. Prepare\n> ===",
+        b"> 1. Prepare\n>\n>     Still in the item",
+        b"> Text\n>     # Still text",
+        b"> #Not a heading",
+        b"> # Heading\n8. Prepare",
     ],
 )
 def test_indented_second_paragraph_keeps_list_continuation(helper, tmp_path, intro):
@@ -3124,6 +3207,29 @@ def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path, intr
         tmp_path,
     )
     assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
+@pytest.mark.parametrize(
+    "intro",
+    [
+        b"> # Heading",
+        b"  > >## Nested `",
+        b"> Text\n> ***",
+        b"> Text\n>",
+        b"> <!-- note ` -->",
+        b">     sample",
+    ],
+)
+def test_complete_quoted_block_does_not_absorb_prose(helper, tmp_path, intro):
+    base = intro + b"\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == intro + b"\nOne line\nTwo line\n"
 
 
 @pytest.mark.parametrize(
@@ -3432,6 +3538,27 @@ def test_stop_before_updating_tracked_global_attributes(
     assert (local / "guide.md").read_bytes() == mine
     assert not (local / ".git/robo-cleaner-pending.json").exists()
     assert not (local / ".git/robo-cleaner-backups").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Case-sensitive path comparison")
+def test_checkout_rejects_an_alias_of_the_attributes_file(clones, monkeypatch, helper):
+    local, _ = clones
+    monkeypatch.chdir(local)
+    git(local, "fetch", "origin")
+    git(local, "config", "core.attributesFile", "NOTE.md")
+    Path("note.md").rename("NOTE.md")
+    # Emulate a case-insensitive volume without changing the spelling in Git.
+    fspath = Path.__fspath__
+
+    def lookup(path):
+        return "NOTE.md" if path == Path("note.md") else fspath(path)
+
+    monkeypatch.setattr(Path, "__fspath__", lookup)
+    assert Path("NOTE.md").samefile(Path("note.md"))
+    with pytest.raises(helper["PauseError"], match="Incoming change to Git attributes"):
+        helper["snapshot"]("HEAD", "origin/main", {})
+    assert not helper["STORE"].exists()
+    assert not helper["JOURNAL"].exists()
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
