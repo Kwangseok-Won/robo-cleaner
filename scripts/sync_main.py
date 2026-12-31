@@ -675,8 +675,9 @@ def pending_literal(line, closing=None, *, prose=False, mask=None):
 INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
 
 
-def math_context(line, state, math):
-    """Cancel an apparent display only after the enclosing literal closes."""
+def mask_inline_literals(line, state, math):
+    """Hide code and quoted text from reference checks once the literal closes."""
+    start = 0
     width, depth, quote = state
     # Positive depth counts link parentheses. Tags and reference definitions
     # end at a different delimiter or on a new line without a title.
@@ -689,6 +690,7 @@ def math_context(line, state, math):
         token = match[0]
         if width:
             if token.startswith(b"`") and len(token) == width:
+                line[start : match.end()] = b" " * (match.end() - start)
                 width = 0
                 math = False
             continue
@@ -699,6 +701,7 @@ def math_context(line, state, math):
         literal = depth != -1 and escaped(line, match.start())
         if quote:
             if not literal and token == quote:
+                line[start : match.end()] = b" " * (match.end() - start)
                 quote = None
                 if depth == -2:
                     math = False
@@ -710,14 +713,17 @@ def math_context(line, state, math):
             )
             if token in (b'"', b"'") and (depth == -1 or separated):
                 quote = token
+                start = match.start()
             elif depth == -1:
                 if token == b">":
                     depth = 0
                     math = False
             elif token.startswith(b"<"):
                 quote = b">"
+                start = match.start()
             elif separated and token == b"(":
                 quote = b")"
+                start = match.start()
             elif depth > 0:
                 if token in (b"(", b"]("):
                     depth += 1
@@ -727,6 +733,7 @@ def math_context(line, state, math):
                         math = False
         elif token.startswith(b"`"):
             width = len(token) - literal
+            start = match.end() - width
         elif not literal:
             if token == b"](":
                 depth = 1
@@ -836,11 +843,8 @@ def list_depth(line, depth, after_blank, block, starts_item):
     return None if after_blank else depth
 
 
-def reference_start(source, line, visible, start, index, last_edit, markup):
+def reference_start(source, line, start, index, last_edit):
     """Track possible reference labels, including shortcut links and definitions."""
-    # A backtick in a title or attribute can create a false code span.
-    if markup or MARKUP.search(line):
-        visible = line
     for bracket in re.finditer(rb"[][]", source):
         pos = bracket.start()
         # A definition can contain a literal HTML opener in the label and
@@ -850,10 +854,8 @@ def reference_start(source, line, visible, start, index, last_edit, markup):
         if escaped(source, pos):
             continue
         if bracket[0] == b"[":
-            if visible[pos] == ord("["):
-                start = index
+            start = index
         elif start is not None:
-            # Backticks in the label and title can mask a real closing bracket.
             check(
                 start == index or last_edit < start,
                 "Edit inside a multiline reference label.",
@@ -1010,14 +1012,14 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             html_end = pending_literal(visible, prose=inline_html, mask=text)
             # A heading cannot start a span or a label in the next paragraph.
             if not (raw_html or heading):
-                span, math = math_context(text, span, math)
+                span, math = mask_inline_literals(text, span, math)
+                # A tick in a closed title may leave an odd raw tick count.
+                unclosed = unclosed and b"`" in text
                 # A shortcut reference can be just [label]. Look beyond the
                 # last edit until its closing bracket or the end of the paragraph.
                 if i in edited:
                     last_edit = i
-                label = reference_start(
-                    line, text, visible, label, i, last_edit, prior_markup
-                )
+                label = reference_start(line, text, label, i, last_edit)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed

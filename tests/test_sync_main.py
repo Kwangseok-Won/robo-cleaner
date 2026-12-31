@@ -3046,20 +3046,41 @@ def test_markdown_examples_leave_separate_prose_editable(helper, tmp_path, prefi
     assert result == prefix + b"One line\nTwo line\n"
 
 
+def test_markup_and_backticks_on_separate_lines_stay_ambiguous(helper, tmp_path):
+    base = (
+        b'Use <em title="`">x</em>.\nExample `[`.\n'
+        b"First line\nSecond line ends with ].\n"
+    )
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
 @pytest.mark.parametrize(
     "before,after",
     [
-        (b"Intro <!-- [ -->\n", b"End <!-- ] -->\n"),
-        (b"Use [\n", b"<div>]</div>\n"),
-        (b"<div>[</div>\n", b"<div>]</div>\n"),
-        (b"# Heading [\n", b"]\n"),
-        (b"", b"\n~~~\n<pre>\n~~~\n\n<!--\n~~~\n-->\n"),
+        (b"Read [guide](url), type `[`.\n", b" ends with ].\n"),
+        (b"Use <em>guide</em> then ``[``.\n", b" ends with ].\n"),
+        (b'Read [guide](url "`"), type `[`.\n', b" ends with ].\n"),
+        (b'Use <em title="`">x</em>. Example `[`.\n', b" ends with ].\n"),
+        (b'Read [guide](url "type [").\n', b" ends with ].\n"),
+        (b'Use <em title="[">x</em>.\n', b" ends with ].\n"),
+        (b"Intro <!-- [ -->\n", b"\nEnd <!-- ] -->\n"),
+        (b"Use [\n", b"\n<div>]</div>\n"),
+        (b"<div>[</div>\n", b"\n<div>]</div>\n"),
+        (b"# Heading [\n", b"\n]\n"),
+        (b"", b"\n\n~~~\n<pre>\n~~~\n\n<!--\n~~~\n-->\n"),
     ],
 )
-def test_html_comments_outside_prose_do_not_block_edits(
+def test_literal_examples_outside_prose_do_not_block_edits(
     helper, tmp_path, before, after
 ):
-    base = before + b"First line\nSecond line\n" + after
+    base = before + b"First line\nSecond line" + after
     result = helper["combine"](
         "AGENTS.md",
         base,
@@ -3067,7 +3088,7 @@ def test_html_comments_outside_prose_do_not_block_edits(
         base.replace(b"Second", b"Two"),
         tmp_path,
     )
-    assert result == before + b"One line\nTwo line\n" + after
+    assert result == before + b"One line\nTwo line" + after
 
 
 @pytest.mark.parametrize(
