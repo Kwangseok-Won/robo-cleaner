@@ -1087,13 +1087,16 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
 @pytest.mark.parametrize("state", ["removed", "absent", "occupied"])
 def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
     local, upstream = clones
-    incoming = upstream / "assets/icons/a"
+    # A manual removal of icons changes its parent's timestamps. That parent
+    # must be kept, so interrupt the next level up in this case alone.
+    parent = "assets/images" if state == "absent" else "assets"
+    incoming = upstream / parent / "icons/a"
     incoming.parent.mkdir(parents=True)
     incoming.write_bytes(b"icon\n")
     git(upstream, "add", "assets")
     git(upstream, "commit", "-qm", "Add nested icon")
     assets = local / "assets"
-    icons = assets / "icons"
+    icons = local / parent / "icons"
 
     def interrupted(new):
         icons.mkdir(parents=True)
@@ -1121,6 +1124,8 @@ def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
     recover.__globals__["prune_checkout_dirs"] = before_pruning
     with pytest.raises(PermissionError):
         recover()
+    if state == "absent":
+        assert icons.parent.is_dir() and not icons.exists()
     if state == "occupied":
         (icons / ".local").unlink()
     else:
@@ -1128,6 +1133,43 @@ def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
         icons.mkdir()
     assert b"Recovered" in scheduled(local)
     assert icons.is_dir() and not list(icons.iterdir())
+
+
+@pytest.mark.parametrize(
+    "depth", ["direct", "ancestor", "child", "recreated", "unchanged"]
+)
+def test_delayed_first_prune_keeps_replaced_directories(clones, monkeypatch, depth):
+    local, upstream = clones
+    parent = "assets" if depth in ("direct", "recreated") else "assets/icons"
+    (upstream / parent).mkdir(parents=True)
+    (upstream / parent / "a").write_bytes(b"icon")
+    (upstream / "z").write_bytes(b"AB")
+    git(upstream, "add", "assets", "z")
+    git(upstream, "commit", "-qm", "Add assets and another file")
+
+    def interrupted(new):
+        (local / parent).mkdir(parents=True)
+        (local / parent / "a").write_bytes(b"icon")
+        (local / "z").write_bytes(b"A")
+
+    interrupt_checkout(local, monkeypatch, interrupted)
+    assert b"PAUSED" in scheduled(local)
+    assert not (local / parent / "a").exists()
+    replaced = local / (parent if depth == "child" else "assets")
+    if depth == "recreated":
+        replaced.rmdir()
+        replaced.mkdir()
+    elif depth != "unchanged":
+        replaced.rename(local / "earlier")
+        replaced.mkdir()
+    (local / "z").unlink()
+    assert b"Recovered" in scheduled(local)
+    if depth == "unchanged":
+        assert not (local / "assets").exists()
+    else:
+        assert replaced.is_dir() and not list(replaced.iterdir())
+        if depth != "recreated":
+            assert (local / "earlier").is_dir()
 
 
 @pytest.mark.parametrize("stop", ["before", "replace", "after"])
@@ -1850,6 +1892,14 @@ def test_late_save_checks_permissions_before_retry(
     with pytest.raises(recover.__globals__["PauseError"]):
         recover()
     assert (slot / "manual-edit").is_file() and not guide.exists()
+    if initial == 0o644:
+        # A digest alone cannot prove the permissions of the captured edit.
+        marker = slot / "manual-edit"
+        intent = marker.read_bytes()
+        marker.write_bytes(intent[2:])
+        assert b"PAUSED" in scheduled(local)
+        assert not guide.exists() and captured.read_bytes() == b"late save"
+        marker.write_bytes(intent)
     captured.chmod(0o644)
     assert b"PAUSED" in scheduled(local)
     assert not guide.exists() and pending.exists()
@@ -2382,6 +2432,70 @@ def test_overlap_pauses_before_snapshot_on_unusual_mode(clones, mode):
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize(
+    "stage,outcome",
+    [
+        ("original", "merge"),
+        ("original", "identical"),
+        ("original", "rollback"),
+        ("checkout", "merge"),
+        ("checkout", "resume"),
+    ],
+)
+def test_overlap_keeps_same_content_private_save(
+    editable_files, monkeypatch, request, stage, outcome
+):
+    local, upstream = editable_files
+    guide = local / "guide.md"
+    other = b"# Guide\n\nContent\n\nNew footer\n"
+    mine = other if outcome == "identical" else b"# Mine\n\nContent\n\nOld footer\n"
+    guide.write_bytes(mine)
+    guide.chmod(0o644)
+    (upstream / "guide.md").write_bytes(other)
+    git(upstream, "commit", "-qam", "Footer update")
+    monkeypatch.chdir(local)
+    sync = runpy.run_path(HELPER)["sync"]
+    namespace = sync.__globals__
+    swap = namespace["swap"]
+    changed = False
+
+    def editor_save(path, expected, proposed, archive):
+        nonlocal changed
+        if archive.name == stage:
+            editor = path.with_suffix(".tmp")
+            editor.write_bytes(path.read_bytes())
+            editor.chmod(0o600)
+            editor.replace(path)
+            changed = True
+            if outcome == "resume":
+                path.rename(archive)
+                raise InterruptedError
+        swap(path, expected, proposed, archive)
+
+    def stop(new):
+        raise InterruptedError
+
+    namespace["swap"] = editor_save
+    previous = os.umask(0o022)
+    request.addfinalizer(lambda: os.umask(previous))
+    if outcome == "rollback":
+        namespace["fast_forward"] = stop
+        with pytest.raises(InterruptedError):
+            sync(False, True)
+    elif outcome == "resume":
+        with pytest.raises(namespace["PauseError"]):
+            sync(False, True)
+        assert not guide.exists()
+        assert b"Recovered" in scheduled(local)
+    else:
+        sync(False, True)
+    assert changed and not (local / ".git/robo-cleaner-pending.json").exists()
+    assert guide.stat().st_mode & 0o777 == 0o600
+    merged = mine.replace(b"Old footer", b"New footer")
+    assert guide.read_bytes() == (mine if outcome == "rollback" else merged)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
 def test_private_overlap_permissions(editable_files, monkeypatch):
     local, upstream = editable_files
     guide = local / "guide.md"
@@ -2502,6 +2616,19 @@ def test_multiline_code_span_is_not_adjacent_prose(helper, tmp_path, delimiter):
             base,
             base.replace(b", y=0", b""),
             base.replace(b"\nx", b"\nx+y"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prefix", [b"# Heading `", b"## Heading `", b"Prior `"])
+def test_unmatched_tick_before_multiline_code(helper, tmp_path, prefix):
+    base = prefix + b"\nExample `call\nlambda x, y=0:\nx\nend`\n"
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b", y=0", b""),
+            base.replace(b"\nx\n", b"\nx+y\n"),
             tmp_path,
         )
 
@@ -2693,7 +2820,8 @@ def test_stop_before_updating_tracked_global_attributes(
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
 @pytest.mark.parametrize("remove", [False, True])
-def test_checkout_preserves_attribute_path_prefix(clones, remove):
+@pytest.mark.parametrize("via", ["direct", "directory", "file"])
+def test_checkout_preserves_attribute_path_prefix(clones, remove, via):
     local, upstream = clones
     child = upstream / "foo/child"
     if remove:
@@ -2708,14 +2836,28 @@ def test_checkout_preserves_attribute_path_prefix(clones, remove):
         child.write_bytes(b"new\n")
         git(upstream, "add", "foo/child")
     git(upstream, "commit", "-qm", "Change folder existence")
-    (local / "rules").write_bytes(b"*.txt ident\n")
-    git(local, "config", "core.attributesFile", "foo/../rules")
+    if via == "direct":
+        (local / "rules").write_bytes(b"*.txt ident\n")
+        rules = Path("foo/../rules")
+    else:
+        shared = local.parent / "cfg"
+        shared.mkdir()
+        (shared / "attributes").write_bytes(b"*.txt ident\n")
+        current = local.parent / "current"
+        current.symlink_to(local / "foo/../../cfg", target_is_directory=True)
+        rules = current / "attributes"
+        if via == "file":
+            rules = local.parent / "user-attributes"
+            rules.symlink_to("current/attributes")
+    git(local, "config", "core.attributesFile", rules.as_posix())
     old = git(local, "rev-parse", "HEAD")
     expected = b": set" if remove else b": unspecified"
     assert git(local, "check-attr", "ident", "--", "a.txt").endswith(expected)
     assert b"Incoming change to Git attributes" in scheduled(local)
     assert git(local, "rev-parse", "HEAD") == old
     assert (local / "foo").exists() == remove
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(expected)
+    assert not (local / ".git/robo-cleaner-backups").exists()
     assert not (local / ".git/robo-cleaner-pending.json").exists()
 
 
@@ -2989,6 +3131,9 @@ def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
         ("false", '--no-verify-signatures "--verify-signatures"', False),
         ("true", "--verify-signatures --no-verify-signatures", True),
         ("true", "-m '--no-verify-signatures'", False),
+        ("true", "--no-verify-signatures -qm '--verify-signatures'", True),
+        ("false", "--verify-signatures -vnm '--no-verify-signatures'", False),
+        ("true", "-qmm --no-verify-signatures", True),
     ],
 )
 def test_overlap_follows_branch_signature_options(

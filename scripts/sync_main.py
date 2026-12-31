@@ -575,29 +575,30 @@ def front_matter_end(lines):
 
 
 def guard_code_spans(lines, edited):
-    """A backtick string can span lines within a Markdown paragraph."""
-    fence = width = start = None
-    touched = False
+    """Only auto-merge prose when its paragraph's code spans fit on one line."""
+    fence = None
+    touched = ambiguous = False
     for i, line in enumerate(lines):
         previous, fence = fence, fence_after(fence, line)
-        if previous or fence or not line.strip():
-            check(not width or not touched, "Unclosed Markdown code span.")
-            width = None
+        heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
+        if previous or fence or heading or not line.strip():
+            touched = ambiguous = False
             continue
-        touched |= i in edited
+        # Matching an orphan backtick to an opener on a later line can
+        # misclassify the code in between as independent sentences.
+        width = 0
         for match in re.finditer(rb"`+", line):
             size = len(match[0])
             if width == size:
-                check(start == i or not touched, "Edit inside a multiline code span.")
-                width = None
-            elif width is None:
+                width = 0
+            elif not width:
                 pos = match.start()
                 while pos and line[pos - 1] == ord("\\"):
                     pos -= 1
-                size -= (match.start() - pos) % 2
-                if size:
-                    width, start, touched = size, i, i in edited
-    check(not width or not touched, "Unclosed Markdown code span.")
+                width = size - (match.start() - pos) % 2
+        touched |= i in edited
+        ambiguous |= bool(width)
+        check(not (ambiguous and touched), "Multiline or unclosed Markdown code span.")
 
 
 def replace_bullet(old, local, remote):
@@ -939,6 +940,7 @@ def capture(path, expected, archive):
 def swap(path, expected, proposed, archive):
     capture(path, (hashlib.sha256(expected).digest(), False), archive)
     try:
+        limit_replacement(proposed, archive)
         move(proposed, path)
     finally:
         if not os.path.lexists(path):
@@ -975,6 +977,27 @@ def attribute_files(settings):
             yield Path(os.fsdecode(raw)), key == "GIT_ATTR_GLOBAL"
 
 
+def attribute_prefixes(path):
+    """Include directories consumed by '..' inside POSIX link targets."""
+    parent = Path.cwd()
+    pending = list(reversed(path.parts))
+    links = 0
+    while pending:
+        part = pending.pop()
+        if part == "..":
+            yield parent
+            parent = parent.parent
+        elif part.startswith("/"):
+            parent = Path("/")
+        elif (parent / part).is_symlink():
+            links += 1
+            check(links <= 40, "Check the Git attributes link.")
+            # Relative targets start in the directory containing the link.
+            pending.extend(reversed((parent / part).readlink().parts))
+        else:
+            parent /= part
+
+
 def checkout_config(*, revisions=()):
     """Record conversion settings without putting config values in the backup."""
     try:
@@ -999,10 +1022,7 @@ def checkout_config(*, revisions=()):
             resolved = path.resolve()
             targets = {resolved}
             if os.name == "posix":
-                # Reading foo/../rules also depends on foo existing as a directory.
-                targets.update(
-                    p.parent.resolve() for p in path.parents if p.name == ".."
-                )
+                targets.update(attribute_prefixes(path))
             for target in targets:
                 if target == root or not target.is_relative_to(root):
                     continue
@@ -1157,15 +1177,36 @@ def restrict_checkout(path, before, desired, mode, head):
     """Tighten only the verified checkout inode. Never chmod through a link."""
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
+    restrict_permissions(path, before, mode, desired)
+
+
+def limit_replacement(proposed, captured):
+    """A same-content editor save can narrow permissions just before capture."""
+    if os.name == "posix":
+        check(ordinary(captured), "Check the captured file.")
+        mode = captured.lstat().st_mode & 0o666
+        before = proposed.lstat()
+        if before.st_mode & 0o666 & ~mode:
+            check(not before.st_mode & 0o7111, "Check replacement permissions.")
+            restrict_permissions(proposed, before, mode)
+        check_mode(proposed, mode)
+
+
+def restrict_permissions(path, before, mode, desired=None):
+    # Only the worker's staged copies are outside the worktree.
+    def regular():
+        return ordinary(path if desired is None else safe_path(str(path)))
+
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    check(ordinary(safe_path(str(path))), "New edit during sync.")
+    check(regular(), "New edit during sync.")
     with os.fdopen(os.open(path, flags), "rb") as stream:
         fd = stream.fileno()
         check(os.path.samestat(before, os.fstat(fd)), "New edit during sync.")
-        check(stream.read(len(desired) + 1) == desired, "New edit during sync.")
+        if desired is not None:
+            check(stream.read(len(desired) + 1) == desired, "New edit during sync.")
         after_read = os.fstat(fd)
         check(
-            ordinary(safe_path(str(path)))
+            regular()
             and os.path.samestat(before, after_read)
             and os.path.samestat(after_read, path.lstat()),
             "New edit during sync.",
@@ -1210,10 +1251,15 @@ def restore_file(slot, record, arrived, head, started, permissions):
         check(ordinary(held), "Check the manual edit marker.")
         state = held.read_bytes()
         # An editor may have saved a stricter mode than the original file.
-        # Prefix the mode so a partial write cannot look like an older marker.
+        # Require its recorded limit before resuming a POSIX move.
         limit = mode
-        if os.name == "posix" and len(state) == len(intent) + 2:
-            limit &= int.from_bytes(state[:2])
+        if os.name == "posix" and state != b"changed":
+            bits = int.from_bytes(state[:2])
+            check(
+                len(state) == len(intent) + 2 and not bits & ~0o666,
+                "Check saved edit permissions.",
+            )
+            limit &= bits
             state = state[2:]
         if os.path.lexists(path):
             if state == intent:
@@ -1252,6 +1298,8 @@ def restore_file(slot, record, arrived, head, started, permissions):
             ):
                 return put_back_late_save(saved)
             raise PauseError("Original changed.")
+        if os.name == "posix":
+            mode &= saved.lstat().st_mode
     temp, archive = slot / "replacement", slot / "checkout"
     interrupted = ordinary(archive) and ordinary(temp) and temp.read_bytes() == desired
     if interrupted and archive.read_bytes() not in (
@@ -1298,6 +1346,7 @@ def restore_file(slot, record, arrived, head, started, permissions):
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
             check_mode(temp, mode)
+            limit_replacement(temp, archive)
             move(temp, safe_path(record["path"]))
             return
         new_file(held, b"missing")
@@ -1384,6 +1433,49 @@ def checkout_digest(commit, name, base=None, *, mode=None):
         return expected
 
 
+def checkout_directory(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not info.st_ino or not folder(path):
+        return None
+    key = [info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
+    return [key, info.st_ctime_ns, info.st_mtime_ns]
+
+
+def pruning_record(root, path):
+    return root / ("pruning-" + hashlib.sha256(path.as_posix().encode()).hexdigest())
+
+
+@contextlib.contextmanager
+def track_checkout_parent(root, path, *, capture=False):
+    """Pin ancestors before capture, even if other rollbacks postpone cleanup."""
+    if not path.parent.parts:
+        yield
+        return
+    if capture:
+        for parent in path.parents:
+            if parent.parts:
+                marker = pruning_record(root, parent)
+                if not os.path.lexists(marker):
+                    new_file(marker, json.dumps(checkout_directory(parent)).encode())
+    marker = pruning_record(root, path.parent)
+    before = checkout_directory(path.parent)
+    known = (
+        before
+        and ordinary(marker)
+        and marker.read_bytes() == json.dumps(before).encode()
+    )
+    yield
+    # Our successful removal changes the direct parent's timestamps. Never
+    # adopt a replacement or a folder already changed before the operation.
+    if known:
+        after = checkout_directory(path.parent)
+        if after and after[0] == before[0]:
+            publish(marker, json.dumps(after).encode())
+
+
 def undo_path(old, new, name, slot, added, deleted, clean, attributes, permissions):
     """Resume a single rollback, including a stop between its two moves."""
     path = safe_path(name)
@@ -1446,7 +1538,11 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes, permissio
     safe_path(name)
     if not deleted and not captured:
         try:
-            capture(path, expected, archive)
+            if added:
+                with track_checkout_parent(slot.parent, path, capture=True):
+                    capture(path, expected, archive)
+            else:
+                capture(path, expected, archive)
         except BaseException as exc:
             if isinstance(exc, PauseError):
                 hold()
@@ -1541,19 +1637,6 @@ def undo_checkout(old, new, root, edited, permissions):
 
 def prune_checkout_dirs(root, manifest):
     """Remove only empty parents of files actually archived during rollback."""
-
-    def identity(path):
-        try:
-            info = path.lstat()
-        except FileNotFoundError:
-            return None
-        if not info.st_ino or not folder(path):
-            return None
-        # The filesystem may reuse an inode. Also reject a changed directory.
-        return json.dumps(
-            [info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns]
-        ).encode()
-
     missing = set(manifest["missing_dirs"])
     if not missing:
         return
@@ -1575,20 +1658,19 @@ def prune_checkout_dirs(root, manifest):
             )
             continue
         path = safe_path(name)
-        attempt = root / ("pruning-" + token)
-        current = identity(path)
-        if current is not None:
-            if not os.path.lexists(attempt):
-                new_file(attempt, current)
-            check(ordinary(attempt), "Check directory recovery marker.")
-            # Retry an interrupted removal only on the original directory.
-            # A missing, replaced or occupied path belongs to the user.
-            if attempt.read_bytes() == current == identity(safe_path(name)):
-                try:
-                    path.rmdir()
-                except OSError as exc:
-                    if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
-                        raise
+        attempt = pruning_record(root, path)
+        if ordinary(attempt):
+            stamp = attempt.read_bytes()
+            # An interruption before recording our own timestamp change can
+            # leave an empty folder. Never guess when its identity is unclear.
+            try:
+                with track_checkout_parent(root, path):
+                    current = checkout_directory(safe_path(name))
+                    if current and stamp == json.dumps(current).encode():
+                        path.rmdir()
+            except OSError as exc:
+                if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                    raise
         new_file(done, name.encode())
 
 
@@ -1750,14 +1832,12 @@ def verify_signatures():
             break
         if option in ("--verify-signatures", "--no-verify-signatures"):
             required = option == "--verify-signatures"
-        elif option in (
-            "-m",
+        # A required short option can end a cluster (-qm MESSAGE).
+        # An attached value (-qmMESSAGE) consumes no further argument.
+        elif re.fullmatch(r"-[nveq]*[mFsX]", option) or option in (
             "--message",
-            "-F",
             "--file",
-            "-s",
             "--strategy",
-            "-X",
             "--strategy-option",
             "--into-name",
             "--cleanup",
