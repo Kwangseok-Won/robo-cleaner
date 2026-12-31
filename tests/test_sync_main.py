@@ -2297,6 +2297,32 @@ def test_rollback_respects_private_executable_umask(
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_pause_before_deleting_execute_only_file(clones):
+    local, upstream = clones
+    note = local / "note.md"
+    git(upstream, "update-index", "--chmod=+x", "note.md")
+    git(upstream, "commit", "-qm", "Track executable")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    # Git can report a clean worktree without reopening the executable.
+    git(local, "config", "core.trustctime", "false")
+    os.utime(note, (1, 1))
+    git(local, "update-index", "--refresh")
+    note.chmod(0o111)
+    git(upstream, "rm", "--cached", "note.md")
+    git(upstream, "commit", "-qm", "Remove executable")
+    status = scheduled(local)
+    assert b"PAUSED" in status and b"owner read permission" in status
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert note.stat().st_mode & 0o777 == 0o111
+    note.chmod(0o511)
+    assert b"Fast-forwarded" in scheduled(local)
+    assert not note.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
 @pytest.mark.parametrize("deleted", [True, False])
 def test_rollback_keeps_private_permissions(clones, monkeypatch, deleted):
     local, upstream = clones
@@ -2657,6 +2683,44 @@ def test_markdown_break_starts_a_new_paragraph(helper, tmp_path, rule):
         tmp_path,
     )
     assert result.endswith(b"\nOne line\nTwo line\n")
+
+
+@pytest.mark.parametrize(
+    "nested",
+    [
+        b"- ~~~\n  ~~~\n",
+        b"1. ~~~example\n   ~~~\n",
+        b"> - ~~~\n  ~~~\n",
+        b"- item\n    ~~~\n  ~~~\n",
+        b"- ```\n  ```\n",
+    ],
+)
+def test_nested_fence_cannot_hide_following_block(helper, tmp_path, nested):
+    fence = b"```" if b"```" in nested else b"~~~"
+    base = nested + b"\n" + fence + b"\nx = 1\ny = x\n" + fence + b"\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"x = 1", b"z = 1"),
+            base.replace(b"y = x", b"y = x + 1"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("comparison", [b"1 < 2", b"a <= b", b"0 < n < 5"])
+def test_comparisons_do_not_start_html(helper, tmp_path, comparison):
+    base = comparison + b"\nFirst `a`\nSecond `b`\n"
+    assert (
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+        == comparison + b"\nOne `a`\nTwo `b`\n"
+    )
 
 
 def test_unmatched_run_does_not_hide_multiline_code(helper):
@@ -3199,6 +3263,10 @@ def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
         ("true", "--no-verify-sig --mes '--verify-sig'", True),
         ("false", "--verify", True),
         ("true", "--no-verify", False),
+        ("false", r'"--verify\-signatures"', False),
+        ("true", r'"--no-verify\-signatures"', True),
+        ("false", r'--ver"ify\-sig"', False),
+        ("false", r"""-qm '--no-verify\-signatures' --verify-sig""", False),
     ],
 )
 def test_overlap_follows_branch_signature_options(

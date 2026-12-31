@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -546,6 +545,15 @@ def merge_ignore(old, local, remote):
 
 
 def fence_after(fence, line):
+    # Only top-level fences can be tracked without a block parser. An opener
+    # after a list marker could turn its closer into a spurious new opener.
+    if not fence:
+        nested = re.match(
+            rb"^[ \t]*(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)+(?:`{3}|~{3})",
+            line,
+        )
+        indented = re.match(rb"^(?: {4}| {0,3}\t)[ \t]*(?:`{3}|~{3})", line)
+        check(not (nested or indented), "Check nested Markdown fences.")
     # Four spaces or a tab are code content, not a closing fence.
     stripped = line.rstrip(b" \t\n").lstrip(b" ")
     if len(line) - len(line.lstrip(b" ")) > 3 or stripped.startswith(b"\t"):
@@ -603,7 +611,13 @@ def guard_code_spans(lines, edited):
         touched |= i in edited
         # A link title or HTML attribute may contain literal backticks.
         # Do not pair those across potential span boundaries.
-        markup |= b"](" in line or b"]:" in line or b"<" in line
+        markup |= bool(
+            re.search(
+                rb"\](?:\(|:)|<(?:[!?]|/?[a-zA-Z][a-zA-Z0-9-]*(?=[\s/>]|$)"
+                rb"|[a-zA-Z][a-zA-Z0-9+.\-]*:|[^\s<>@]+@)",
+                line,
+            )
+        )
         tick_lines += b"`" in line
         ambiguous |= bool(width) or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
@@ -1107,6 +1121,8 @@ def checkout_permissions(old, new, edits):
             path = safe_path(name)
             check(ordinary(path), f"Check permissions of {name}.")
             mode = path.lstat().st_mode
+            # Rollback must reopen and verify the copy without adding access.
+            check(mode & 0o400, f"Check owner read permission of {name}.")
             # Overlap replacements support only ordinary read/write bits.
             # Refuse before creating a backup or a pending recovery journal.
             check(
@@ -1824,6 +1840,37 @@ def recover():
     return batch
 
 
+def branch_options(raw):
+    """Git's split_cmdline quotes the next byte even inside double quotes."""
+    args = []
+    word = bytearray()
+    quote = None
+    escaped = started = False
+    for ch in raw.removesuffix(b"\n"):
+        if escaped:
+            word.append(ch)
+            escaped = False
+        elif ch == ord("\\") and quote != ord("'"):
+            escaped = True
+        elif ch == quote:
+            quote = None
+        elif quote is None and ch in b"'\"":
+            quote = ch
+        elif quote is None and ch in b" \t\r\n":
+            if started:
+                args.append(os.fsdecode(bytes(word)))
+                word.clear()
+                started = False
+            continue
+        else:
+            word.append(ch)
+        started = True
+    check(not escaped and quote is None, "Check branch.main.mergeOptions.")
+    if started:
+        args.append(os.fsdecode(bytes(word)))
+    return iter(args)
+
+
 def verify_signatures():
     """Match explicit branch overrides for the preflight. Git enforces the merge."""
     required = (
@@ -1831,10 +1878,7 @@ def verify_signatures():
         == b"true\n"
     )
     raw = git("config", "--default", "", "--get", "branch.main.mergeOptions")
-    try:
-        options = iter(shlex.split(os.fsdecode(raw)))
-    except ValueError as exc:
-        raise PauseError("Check branch.main.mergeOptions.") from exc
+    options = branch_options(raw)
     needs_value = (
         "--message",
         "--file",
