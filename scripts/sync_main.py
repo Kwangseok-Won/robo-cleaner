@@ -23,7 +23,7 @@ INSTALLED = Path(".git/robo-cleaner-sync.py")
 WORKER = Path(".git/robo-cleaner-scheduled.py")
 LOG = Path(".git/robo-cleaner-sync.log")
 TASK = "robo-cleaner-main-sync"
-VERSION = "v3"
+VERSION = "v3.1"
 BACKUP = Path(f".git/robo-cleaner-scheduled.before-{VERSION}.bak")
 # Digest of the unmodified v1 scheduled copy, before overlap support.
 V1 = "c5e5bffbccc4e0a49b006dea0abd7e9091b6fa746810f7037d88d57ebff5d06c"
@@ -38,6 +38,9 @@ V21 = {
 }
 V22 = {
     "16224e130d0b49ca4af8a50268b69368f078b39e1d61f46230bb22637df9ac62",
+}
+V3 = {
+    "6695071c2e19694bd8749d753c87c44ce3e08de8886c9ce9dd1299ef14a3658c",
 }
 BOM = b"\xef\xbb\xbf"
 CHANGED = ("diff", "--no-renames", "--name-only", "-z")
@@ -508,6 +511,9 @@ def fence_after(fence, line):
             return None
         return fence
     opening = re.match(rb"`{3,}|~{3,}", stripped)
+    # A backtick fence cannot have backticks in its info string.
+    if opening and stripped.startswith(b"`") and b"`" in stripped[opening.end() :]:
+        return None
     return opening[0] if opening else None
 
 
@@ -539,10 +545,11 @@ def replace_bullet(old, local, remote):
     )
 
     def section(lines, position):
-        check(position >= front_matter_end(lines), "List inside front matter.")
+        body = front_matter_end(lines)
+        check(position >= body, "List inside front matter.")
         heading = None
         fence = None
-        for line in lines[:position]:
+        for line in lines[body:position]:
             fence = fence_after(fence, line)
             if not fence and line.startswith(b"#"):
                 heading = line
@@ -618,7 +625,8 @@ def merge_markdown(old, local, remote):
                 "Ambiguous or competing Markdown edits.",
             )
         # A changed line must be plain text, so all sides share the fences.
-        fence = fence_after(fence, a)
+        if i >= body:
+            fence = fence_after(fence, a)
         result.append(c if a == b else b)
     return b"".join(result)
 
@@ -635,6 +643,10 @@ def check_markdown(old, local, remote, result):
         # Both sides can retain a different copy of a repeated sentence.
         # Accept only a complete, position-by-position three-way match.
         rows = [data.splitlines() for data in (old, local, remote, result)]
+        # Ignore trailing blank lines for alignment only. Keep the merged bytes.
+        for lines in rows:
+            while lines and not lines[-1].strip(b" \t"):
+                lines.pop()
         check(
             all(base[line] > 1 for line in missing)
             and len({len(lines) for lines in rows}) == 1
@@ -751,12 +763,16 @@ def prepare(old, new, overlap):
             "working-tree-encoding",
             "text",
             "eol",
+            "ident",
             "--",
             name,
         ).split(b"\0")[2::3]
         check(
-            no_conversion(attrs[:2]) and attrs[2] != b"unset" and attrs[3] == b"lf",
-            "Binary file, custom checkout filter or encoding.",
+            no_conversion(attrs[:2])
+            and attrs[2] != b"unset"
+            and attrs[3] == b"lf"
+            and attrs[4] in (b"unset", b"unspecified"),
+            "Binary file, custom checkout filter, ident or encoding.",
         )
         local = path.read_bytes()
         base = blob(old, name)
@@ -823,6 +839,30 @@ def swap(path, expected, proposed, archive):
             move(archive, path)
 
 
+def attribute_files(settings):
+    """Ask Git for the actual paths, including XDG defaults and system overrides."""
+    yield Path(".git/info/attributes")
+    explicit = any(
+        item.startswith(b"core.attributesfile\n") for item in settings.split(b"\0")
+    )
+    for key in ("GIT_ATTR_GLOBAL", "GIT_ATTR_SYSTEM"):
+        if key == "GIT_ATTR_GLOBAL" and explicit:
+            # git var normalizes link/../file even when link is a symlink.
+            raw = git("config", "-z", "--path", "--get", "core.attributesFile")
+            raw = raw.removesuffix(b"\0")
+        else:
+            try:
+                raw = git("var", key).removesuffix(b"\n")
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode == 1:  # No path, e.g. GIT_ATTR_NOSYSTEM.
+                    continue
+                raise PauseError(
+                    "Use Git 2.42 or later to verify attribute paths."
+                ) from exc
+        if raw and raw != b"/dev/null":
+            yield Path(os.fsdecode(raw))
+
+
 def checkout_config():
     """Record conversion settings without putting config values in the backup."""
     try:
@@ -837,15 +877,21 @@ def checkout_config():
             raise
         values = b""
     digest = hashlib.sha256(values)
-    info = Path(".git/info/attributes")
-    if os.path.lexists(info):
-        check(ordinary(info), "Check local attributes.")
-        with info.open("rb") as fp:
-            digest.update(hashlib.file_digest(fp, "sha256").digest())
+    for path in attribute_files(values):
+        digest.update(os.fsencode(path) + b"\0")
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            digest.update(b"\0")
+            continue
+        check(ordinary(path), "Check Git attributes.")
+        with path.open("rb") as fp:
+            digest.update(b"\1" + hashlib.file_digest(fp, "sha256").digest())
     return digest.hexdigest()
 
 
 def snapshot(old, new, edits):
+    config = checkout_config()
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
     batch = uuid.uuid4().hex
@@ -867,7 +913,7 @@ def snapshot(old, new, edits):
         "old": old,
         "new": new,
         "files": records,
-        "checkout": checkout_config(),
+        "checkout": config,
     }
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
@@ -889,16 +935,33 @@ def restore_file(slot, record, arrived, head, started):
     hashes = record["hashes"]
     expected = verify_backup(slot, hashes, "incoming" if arrived else "base")
     desired = verify_backup(slot, hashes, "merged" if arrived else "local")
-    saved = slot / "original"
-    if os.path.lexists(saved):
-        check(
-            ordinary(saved)
-            and saved.read_bytes() == verify_backup(slot, hashes, "local"),
-            "Original changed.",
-        )
     # Once seen, a later save must never be mistaken for Git's work,
     # even if the user subsequently saves an exact copy of the remote file.
     held = slot / "manual-edit"
+
+    def put_back_late_save(captured):
+        # The worker stopped inside capture(), before its second digest check.
+        # Preserve the editor's actual file and never replace a subsequent save.
+        ready()
+        check(rev("HEAD") == head, "Checkout changed during recovery.")
+        move(captured, safe_path(record["path"]))
+        new_file(held, b"changed")
+        raise PauseError("New edit during sync.")
+
+    saved = slot / "original"
+    if os.path.lexists(saved):
+        check(ordinary(saved), "Check the saved original.")
+        if saved.read_bytes() != verify_backup(slot, hashes, "local"):
+            if (
+                not started
+                and not arrived
+                and not os.path.lexists(path)
+                and not os.path.lexists(held)
+                and ordinary(slot / "clean")
+                and (slot / "clean").read_bytes() == expected
+            ):
+                put_back_late_save(saved)
+            raise PauseError("Original changed.")
     temp, archive = slot / "replacement", slot / "checkout"
     if ordinary(path) and path.read_bytes() == desired:
         return
@@ -923,9 +986,12 @@ def restore_file(slot, record, arrived, head, started):
             and ordinary(archive)
             and ordinary(temp)
             and temp.read_bytes() == desired
-            and archive.read_bytes()
-            in (expected, verify_backup(slot, hashes, "incoming"))
         ):
+            if archive.read_bytes() not in (
+                expected,
+                verify_backup(slot, hashes, "incoming"),
+            ):
+                put_back_late_save(archive)
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
             move(temp, safe_path(record["path"]))
@@ -1526,7 +1592,8 @@ def replace_worker(restore):
     source = reviewed_source()
     check(ordinary(WORKER), "Missing or unsafe scheduled worker.")
     current = WORKER.read_bytes()
-    old = hashlib.sha256(current).hexdigest() in {V1, *V2, *V21, *V22}
+    supported = {V1, *V2, *V21, *V22, *V3}
+    old = hashlib.sha256(current).hexdigest() in supported
     check(old or current == source, "Different worker. Keep the existing copy.")
     if not restore and current == source:
         return
@@ -1535,7 +1602,7 @@ def replace_worker(restore):
     check(ordinary(BACKUP), "Missing or unsafe pre-upgrade backup.")
     saved = BACKUP.read_bytes()
     check(
-        hashlib.sha256(saved).hexdigest() in {V1, *V2, *V21, *V22}
+        hashlib.sha256(saved).hexdigest() in supported
         and (not old or current == saved),
         "Unexpected pre-upgrade backup.",
     )
@@ -1621,7 +1688,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--upgrade-task",
         action="store_true",
-        help="Upgrade a stock v1, v2, v2.1 or v2.2 worker.",
+        help="Upgrade a stock v1, v2, v2.1, v2.2 or v3 worker.",
     )
     mode.add_argument(
         "--restore-task", action="store_true", help="Restore the pre-upgrade worker."
