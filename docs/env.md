@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.22
+03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.23
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -26,6 +26,62 @@
 | [웹 화면](web_pages.md) | Node.js 20.19 이상이나 22.12 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />React, React Three Fiber, react-three-rapier, Three.js, Floating UI, D3, CodeMirror, Monaco Editor, xterm.js, Vite와 Playwright는 [package.json](../web/pages/package.json)에 정확한 버전으로 적습니다.<br />MuJoCo WebAssembly 4.1.0은 개발 서버에서만 쓰므로 `devDependencies`에 둡니다. 로봇의 MuJoCo와 버전이 같아야 저장한 모델을 읽습니다 |
 | 코드 작성 | AI 코딩 에이전트. 작업 지침은 [AGENTS.md](../AGENTS.md)에 있습니다 |
 | 저장소 | https://github.com/Kwangseok-Won/robo-cleaner |
+
+## 실물까지 움직일 PC
+
+**시뮬레이션에는 특별한 PC가 필요 없습니다.** 그래픽 카드가 없는 Linux(코어 4개)에서 에피소드 하나가 메모리 0.8GB와 4초를 썼습니다(12월 31일). 실물을 움직일 때는 계산보다 **USB 자리와 절전 설정**을 먼저 봅니다.
+
+아래는 17인치 노트북 [MSI Cyborg 17 B2RWX](https://www.msi.com/Laptop/Cyborg-17-B2RWX/Specification)를 예로 본 것입니다. 다른 PC를 쓰면 같은 항목을 그 제품의 사양에서 찾습니다.
+
+| 볼 것 | 이 프로젝트에 필요한 것 | Cyborg 17 B2RWX | 할 일 |
+| --- | --- | --- | --- |
+| **USB** | [모터 제어 보드](bom.md)에 한 자리. 휴대폰을 선으로 이으면 한 대에 한 자리씩 더 | **세 자리.** 왼쪽에 USB-A 하나, 오른쪽에 USB-A와 USB-C 하나씩 | 카메라 한 대로 시작하면 넉넉합니다. [휴대폰 세 대](camera.md#어떤-카메라로-시작하나)까지 이으면 네 자리가 필요하므로 전원을 따로 꽂는 USB 허브를 준비합니다 |
+| **절전** | 팔이 움직이는 동안 PC가 잠들지 않기 | 처음 설정으로는 전원을 꽂아 두어도 **10분 뒤 잠듦** | 팔을 움직이기 전에 절전을 끕니다. 그래도 [명령이 끊기면 멈추는지](risk.md#어느-상태에서-누가-막을까)는 따로 확인합니다 |
+| **메모리** | Docker의 ROS 2까지 함께 돌리려면 16GB를 권함 | 8GB 한 장 또는 두 장. 꽂는 자리는 두 개, 최대 96GB | Windows의 Docker가 쓰는 WSL 2는 처음 설정에서 [메모리의 절반](https://learn.microsoft.com/windows/wsl/wsl-config#wslconfig)까지만 받습니다. 8GB PC에서는 4GB입니다 |
+| **그래픽** | 로봇을 움직이는 데는 필요 없음. 강화학습이나 검출기를 가르칠 때만 NVIDIA GPU | GeForce RTX 5050(45W) 또는 5060(55W). 둘 다 8GB | 가르칠 때는 어댑터를 꽂습니다. [MuJoCo Warp](https://mujoco.readthedocs.io/en/stable/mjwarp/index.html)는 환경 여러 개를 한꺼번에 돌릴 때 쓰고, 한 에피소드는 지금처럼 CPU로 돌리는 편이 빠릅니다 |
+| **운영 체제** | v1.0은 Linux에서만 평가함 | 없음(FreeDOS) 또는 Windows 11 Home | FreeDOS 제품에는 Windows나 Ubuntu를 따로 설치합니다 |
+
+- **이름이 같아도 부품이 다릅니다.** [한국 사양서](https://storage-asset.msi.com/specSheet/kr/nb/Cyborg%2017%20B2RWEKG-053XKR.pdf)의 제품은 Core 5 210H와 RTX 5050에 메모리가 8GB이고 운영 체제가 없습니다. [미국 사양서](https://storage-asset.msi.com/specSheet/us/nb/Cyborg%2017%20B2RWFKG-067US.pdf)의 제품은 Core 9 270H와 RTX 5060에 16GB이고 Windows 11 Home이 들어 있습니다. 제품에 적힌 전체 모델명(예: `B2RWEKG-053XKR`)으로 확인합니다.
+- **Docker 안에서 모터 제어 보드에 명령을 보내려면 USB를 두 번 넘겨야 합니다.** 아직 해 보지 않았습니다. 보드에 명령을 보내는 부분만 Windows의 Python에서 돌리는 방법도 있습니다.
+  1. Windows에서 WSL 2로 · WSL 2는 USB 장치를 바로 보지 못합니다. [usbipd-win](https://learn.microsoft.com/windows/wsl/connect-usb)으로 넘기고, WSL 2에서 보드의 장치 파일이 보이는지 확인합니다. 이름은 `/dev/ttyACM0`이나 `/dev/ttyUSB0`처럼 붙습니다. 그동안 Windows에서는 이 장치를 쓸 수 없습니다.
+  2. WSL 2에서 컨테이너로 · 컨테이너를 시작할 때 [`--device /dev/ttyACM0`](https://docs.docker.com/reference/cli/docker/container/run/#device)을 붙이고, 컨테이너의 사용자가 그 파일을 읽고 쓸 수 있게 합니다. 사용자를 `--user`로 바꿨으면 장치 파일의 그룹도 `--group-add`로 더합니다. `docker run --rm --device /dev/ttyACM0 robo-cleaner:lyrical ls -l /dev/ttyACM0`으로 Docker 엔진에서도 보이는지 먼저 봅니다. 지금의 [실행 스크립트](../scripts/docker.sh)는 장치를 넘기지 않습니다.
+  3. 컨테이너에는 만들 때 있던 장치만 들어갑니다. 선을 뽑았다 다시 꽂으면 1번부터 다시 합니다.
+- **PC가 잠들거나 프로그램이 멎으면 정지 명령도 보내지 못합니다.** 감시하는 코드가 같은 PC에 있기 때문입니다. 그동안 팔이 서 있을지, 상자를 계속 물고 있을지는 모터 제어 보드와 서보에 달렸고 아직 확인하지 않았습니다. 실물을 쓰기 전에 아래의 [PC 없이도 멈추는지 보는 시험](#pc-없이도-멈추는지-보는-시험)을 합니다.
+- **Linux에서는 PC가 잠든 시간을 로봇이 모릅니다.** 명령이 2초 끊기면 멈추는 [감시](../scripts/bin_guard.py)는 Python의 `time.monotonic()`으로 시간을 잽니다. 이 시계는 [Windows에서는 잠든 시간까지 세지만](https://learn.microsoft.com/windows/win32/sysinfo/acquiring-high-resolution-time-stamps) [Linux에서는 세지 않습니다](https://man7.org/linux/man-pages/man2/clock_gettime.2.html). 그래서 Linux PC에서는 깨어난 팔이 하던 움직임을 그대로 이어 갈 수 있습니다. Linux에서 실물에 명령을 보내는 코드는 잠든 시간도 세는 `CLOCK_BOOTTIME`을 써야 합니다. Windows의 Python에는 이 시계가 없으므로 `time.monotonic()`을 그대로 씁니다. WSL 2와 Docker 안의 프로그램은 Windows PC에서도 Linux의 시계를 쓰는데, WSL 2에서는 `CLOCK_BOOTTIME`도 잠든 시간을 [세지 않았다는 측정](https://github.com/danielcaceresinvest/jitbox/issues/3)이 있습니다(PC 한 대에서 두 번). 그래서 Windows PC에서는 명령을 보내는 부분을 Windows의 Python에서 돌립니다. 시뮬레이션에서 프로그램을 2.6초 세워 [`command_timeout`](runbook.md#움직이다가-실패했을-때)으로 멈추는 것은 확인했고, PC를 재워 보지는 않았습니다.
+- USB의 위치와 절전은 [설명서](https://download-2.msi.com/archive/mnu_exe/nb/MS-15Q3_MS-2613_MS-17U3_v1.0_English.pdf)의 2-10–2-12쪽과 3-8쪽에 있습니다. 이 설명서는 15, 16, 17인치를 함께 다루고 제품 이름을 적지 않았습니다. 17인치의 가로와 세로, 단자가 사양서와 같아서 같은 제품으로 봤습니다.
+
+바퀴를 단 뒤 로봇에 싣는 컴퓨터는 [로드맵의 5단계](roadmap.md#5단계-바퀴와-충전)에서 봅니다.
+
+### PC 없이도 멈추는지 보는 시험
+
+실물로 상자를 옮기기 전에 할 시험입니다. 명령이 끊기면 팔과 집게가 스스로 멈추는지, 다시 이어져도 저절로 움직이지 않는지 봅니다. **모터 제어 보드와 명령을 보내는 프로그램이 아직 없어서, 여기서는 무엇을 보여야 하는지만 정합니다.** 재는 방법과 순서는 둘을 정한 뒤 QA가 정합니다.
+
+| 시험 | 하는 일 | 통과 |
+| --- | --- | --- |
+| **1. 명령이 끊길 때** | 100mm쯤 떨어진 목표를 되풀이해 보내다가 절반쯤에서 USB 선을 뽑습니다. 프로그램을 세워서, PC를 재워서도 합니다. 그다음 선만 다시 꽂고 명령은 보내지 않습니다 | 마지막 명령부터 2초 안에, 목표에 닿기 전에 멈춥니다. 처진 것까지 더해 20mm를 넘지 않고 제힘으로 서 있습니다. 선을 다시 꽂아도 움직이지 않습니다 |
+| **2. 다시 이어질 때** | 평소처럼 조금씩 보내다가 2초 넘게 끊은 뒤 잇습니다 | 프로그램이 끊긴 것을 알아채고(`command_timeout`) 남은 목표를 버립니다. 팔과 집게는 움직이지 않습니다 |
+| **3. 프로그램이 알아채지 못할 때** | 프로그램의 [감시](../scripts/bin_guard.py)를 끄고 2번을 합니다 | 보드가 잠겨서, 남은 목표를 받고도 움직이지 않습니다. 잠금만 풀어도 움직이지 않고, 새 목표를 보내야 움직입니다 |
+| **4. 전원을 다시 넣을 때** | 비상 정지를 눌렀다 풉니다 | 느린 속도와 지금 각도를 정해 준 뒤 힘을 켤 때까지 움직이지 않습니다 |
+| **5. 상자를 물고 있을 때** | 옮길 상자를 물린 채 1번부터 4번까지 합니다 | 1번부터 3번까지는 끊어 둔 동안에도, 다시 잇거나 잠금을 푼 뒤에도 내려놓으라고 할 때까지 놓치지 않습니다. 4번에서는 상자가 받칠 것 위로만 떨어집니다 |
+
+**언제나 지킬 것**
+
+- 팔이 지나갈 자리 아래에 [받칠 것](drive.md#실물-서보와-전원)을 두고, 팔을 그 위에 내려놓은 다음 [비상 정지](runbook.md#비상-정지)부터 확인합니다. 턱 사이에 손을 넣지 않습니다.
+- 팔과 집게를 따로 봅니다. 팔만 보면, 명령이 끊겨도 계속 닫혀 손이 끼일 수 있는 집게를 찾지 못합니다.
+- 끊지 않으면 끝까지 가는 목표인지 먼저 봅니다. 도중에 서는 목표로 하면 스스로 멈추는 기능이 없어도 통과한 것처럼 보입니다.
+- 시험한 속도, 자세, 상자와 시간까지만 씁니다. 하나라도 바꾸거나 통과하지 못하면 고쳐서 다시 시험하고, 그 전에는 쓰지 않습니다.
+
+**절차를 쓸 때 빠뜨리기 쉬운 것.** 서보는 [부품표](bom.md)의 STS3215로 봤습니다.
+
+- **전원이 끊기면 서보가 속도 한계와 목표를 잊습니다.** [속도 한계](https://docs.waveshare.com/Memory_Map_Explanation/ST_Servo_Memory_Map_Explanation)는 50이 가장 느리고 0이 가장 빠른데, 다시 켜면 가장 빠른 값입니다. 실물 SO-101을 켠 직후의 목표는 지금 각도와 [70–269° 떨어져 있었습니다](https://github.com/strands-labs/robots/pull/4918). 힘이 꺼진 채 켜지는지 확인하고, 목표를 보내면 힘도 켜지므로 느린 속도부터 정합니다.
+- 비상 정지를 눌러도 프로그램은 모르고 계속 보냅니다. 전원을 다시 넣기 전에 프로그램을 끝내고 보드에 남은 목표도 버립니다.
+- 제때 섰어도 늦게 잠기거나 나중에 저절로 풀릴 수 있습니다. 2초를 갓 넘겼을 때와 1분, 10분 뒤를 모두 봅니다.
+- PC를 재우면 [화면이 먼저 꺼지고](https://learn.microsoft.com/windows-hardware/design/device-experiences/turning-off) 프로그램은 몇 초 더 보낼 수 있습니다. 그사이 목표까지 다 가면 시험이 되지 않습니다.
+- 시각과 거리에는 잰 오차를 불리한 쪽으로 넣습니다. 멈출 때까지의 시간과 거리에는 더하고, 끊어 둔 시간에서는 뺍니다. 남은 목표가 그 오차보다 훨씬 멀어야 움직였는지 알 수 있습니다. 위에서만 찍으면 처지는 것이 보이지 않습니다.
+- 서보는 70°C를 넘으면 힘을 풉니다. 물고 있는 힘은 상자의 무게와 표면에 따라 다르므로 옮길 상자마다 봅니다. 집게에 추를 묶어서는 알 수 없습니다.
+- Linux에서는 위에 적은 시계부터 바꿔야 PC를 재운 2번을 통과합니다.
+
+2초는 [명령이 끊겼을 때의 제한(S-03)](risk.md#어느-상태에서-누가-막을까)에서 가져왔습니다. 2초와 20mm는 잠정값이고 PM과 QA가 정합니다.
 
 ## ROS 2
 
