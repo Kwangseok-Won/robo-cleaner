@@ -2866,6 +2866,50 @@ def test_list_link_does_not_join_separate_inline_code_items(helper, tmp_path):
     assert result == b"- [Docs](guide.md)\n- Run `first`\n- Run `second`\n"
 
 
+@pytest.mark.parametrize("delimiter", [b".", b")"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_numbered_list_link_allows_separate_code_items(
+    helper, tmp_path, delimiter, reverse
+):
+    base = b"1. [Docs](guide.md)\n2. Run `one`\n3. Run `two`\n"
+    base = base.replace(b". ", delimiter + b" ")
+    local = base.replace(b"`one`", b"`first`")
+    remote = base.replace(b"`two`", b"`second`")
+    if reverse:
+        local, remote = remote, local
+    result = helper["combine"]("AGENTS.md", base, local, remote, tmp_path)
+    assert result == base.replace(b"`one`", b"`first`").replace(b"`two`", b"`second`")
+
+
+@pytest.mark.parametrize("marker", [b"4.", b"2)"])
+def test_numbered_list_marker_changes_pause(helper, tmp_path, marker):
+    base = b"1. [Docs](guide.md)\n2. Run `one`\n3. Run `two`\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"2. Run", marker + b" Read"),
+            base.replace(b"`two`", b"`second`"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [b"", b"1. Heading\n\n1. Heading\n", b"1) Heading\n", b"1.     Heading\n"],
+)
+def test_numbered_list_needs_a_unique_anchor(helper, tmp_path, prefix):
+    base = prefix + b"2. Run one\n3. Run two\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"one", b"first"),
+            base.replace(b"two", b"second"),
+            tmp_path,
+        )
+
+
 def test_unmatched_run_does_not_hide_multiline_code(helper):
     with pytest.raises(helper["PauseError"], match="code span"):
         helper["guard_code_spans"]([b"First ``", b"Example `a", b"b`"], {1, 2})

@@ -600,18 +600,27 @@ def inline_context(line):
     return visible, bool(width)
 
 
+NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
+
+
 def guard_code_spans(lines, edited):
     """Check each edited paragraph in context, up to its next boundary."""
     literals = ((b"<!--", b"-->"), (b"<?", b"?>"), (b"<![CDATA[", b"]]>"))
     last = max(edited, default=-1)
-    fence = title = html_end = None
+    fence = title = html_end = ordered = None
     touched = ambiguous = markup = False
     tick_lines = 0
     for i, line in enumerate(lines):
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
         # A list can interrupt prose only with content, and an ordered
         # list can do so only at 1. Other numbers can belong to inline code.
-        item = re.match(rb" {0,3}(?:[-*+]|0{0,8}1[.)])[ \t]+\S", line)
+        item = re.match(rb" {0,3}[-*+][ \t]+\S", line)
+        marker = NUMBERED.match(line) if not fence and not html_end else None
+        if marker and (int(marker[2]) == 1 or ordered == (marker[1], marker[3])):
+            item = marker
+            ordered = (marker[1], marker[3])
+        else:
+            ordered = None
         rule = re.fullmatch(rb" {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*\n?", line)
         boundary = heading or rule or item or not line.strip()
         if i > last and (boundary or not touched):
@@ -724,7 +733,36 @@ def plain_text(line):
     return line.decode("utf-8")[:1].isalpha()
 
 
-def merge_markdown(old, local, remote):
+def numbered_edits(before, left, right, body):
+    """Recognize separate edits to two consecutive items in an anchored list."""
+    mine = [i for i, (a, b) in enumerate(zip(before, left, strict=True)) if a != b]
+    theirs = [i for i, (a, c) in enumerate(zip(before, right, strict=True)) if a != c]
+    if len(mine) != 1 or len(theirs) != 1 or abs(mine[0] - theirs[0]) != 1:
+        return False
+    end = max(mine[0], theirs[0])
+    last = NUMBERED.match(before[end])
+    if not last or last[1] or int(last[2]) < 3:
+        return False
+    # Require the original, unchanged first item, consecutive numbers and
+    # identical markers. A stray "2." in a paragraph is not a new list.
+    start = end + 1 - int(last[2])
+    if start < body or before.count(before[start]) != 1:
+        return False
+    for n, pos in enumerate(range(start, end + 1), 1):
+        row = NUMBERED.match(before[pos])
+        if not row or row.groups() != (b"", str(n).encode(), last[3]):
+            return False
+        # Five padding spaces can introduce an indented code block.
+        if b"\t" in row[0] or row[0].endswith(b"     "):
+            return False
+        for line in (left[pos], right[pos]):
+            other = NUMBERED.match(line)
+            if not other or other[0] != row[0]:
+                return False
+    return True
+
+
+def merge_markdown(old, local, remote, *, agents=False):
     """Combine unambiguous adjacent edits only, never guess by word similarity."""
     before, left, right = (x.splitlines(keepends=True) for x in (old, local, remote))
     if (
@@ -762,12 +800,13 @@ def merge_markdown(old, local, remote):
     }
     for lines in (before, left, right):
         guard_code_spans(lines[body:], edited)
+    numbered = agents and numbered_edits(before, left, right, body)
     for i, (a, b, c) in enumerate(zip(before, left, right, strict=True)):
         if a != b or a != c:
             check(
                 i >= body
                 and original[a] == 1
-                and all(plain_text(line) for line in (a, b, c))
+                and (all(plain_text(line) for line in (a, b, c)) or numbered)
                 and (a in (b, c) or b == c)
                 and all(line == a or line not in original for line in (b, c)),
                 "Ambiguous or competing Markdown edits.",
@@ -878,7 +917,9 @@ def combine(name, base, mine, other, scratch):
             ):
                 result = replace_bullet(old, local, remote)
             else:
-                result = merge_markdown(old, local, remote)
+                result = merge_markdown(
+                    old, local, remote, agents=key_name == "agents.md"
+                )
         if markdown:
             check_markdown(old, local, remote, result)
     if markdown:
