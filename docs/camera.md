@@ -1,10 +1,10 @@
 # 실물 카메라로 먼저 확인하기 · 어떤 카메라로 시작하나
 
-04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.6 · 관련 D03 위치 오차
+04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 D03 위치 오차
 
 [카메라 실험](vision.md) · [센서 설계](sensors.md) · [부품표](bom.md) · [로드맵](roadmap.md)
 
-**Galaxy S8+ 한 대로 시작합니다.** [설치 가이드](sensor_installation.md)에 따라 상판 위 650mm에서 수직 아래를 봅니다. 후면 카메라로 가로 4:3, 1배로 찍습니다.
+**휴대전화 세 대를 카메라로 쓰기로 했습니다. Galaxy S8+ 한 대로 시작해 Galaxy S7 edge, Galaxy Grand Max를 차례로 더합니다.** S8+는 [설치 가이드](sensor_installation.md)에 따라 상판 위 650mm에서 수직 아래를 봅니다. 후면 카메라로 가로 4:3, 1배로 찍습니다.
 
 [카메라 실험](vision.md)의 위치 오차는 MuJoCo가 그린 사진으로만 쟀습니다. 실제 렌즈와 빛에서도 블록을 5mm 안으로 찾는지는 팔이 없어도 확인할 수 있습니다. 종이 네 장을 인쇄해 사진을 찍고 명령 하나를 실행하면 블록마다 몇 mm 틀렸는지 나옵니다. 카메라마다 같은 방법으로 재면 기종도 견줄 수 있습니다.
 
@@ -16,7 +16,7 @@
 
 왼쪽 넷이 인쇄할 종이입니다. 오른쪽은 MuJoCo로 그린 사진에서 찾은 결과입니다. 분홍 선이 블록의 실제 자리이고 검은 선이 찾은 자리입니다.
 
-[수납장 조명과 시점 실험](bin_views.md)은 아래 기종별 화각을 적용한 MuJoCo 실험입니다. S8+에 S6 Active를 추가한 뒤, 세 번째 카메라를 가정해 비교했습니다. 이 문서의 색 블록 사진 검사는 각 기기를 따로 평가합니다.
+[수납장 조명과 시점 실험](bin_views.md)은 아래 기종별 화각을 적용한 MuJoCo 실험입니다. S8+에 S7 edge와 Grand Max를 한 대씩 더해 비교했습니다. 이 문서의 색 블록 사진 검사는 각 기기를 따로 평가합니다.
 
 ## 어떤 카메라로 시작하나
 
@@ -24,18 +24,27 @@
 
 | 후보 | 세로 화각 | 초점·노출·색 고정 | 판단 |
 | --- | --- | --- | --- |
-| Galaxy S8+ | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g955n_dream2lteks_0/).<br />16:9 사진은 41°쯤 | [프로 모드](https://downloadcenter.samsung.com/content/UM/201902/20190228161118890/SM-G95X_UM_EU_Pie_Eng_Rev.1.0_190213.pdf)에서 모두 됩니다 | **먼저 씁니다.** 사진 파일만 옮기면 되고 살 것이 없습니다 |
-| Galaxy S6 Active | [43°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g890a_marinelteatt_0/).<br />센서가 16:9라 4:3으로 찍어도 같습니다 | 초점, ISO, 색은 기본 카메라 앱에서 됩니다.<br />셔터 속도는 [Open Camera](https://opencamera.org.uk/) 같은 앱이 필요할 수 있습니다 | S8+ 다음입니다. 더 높이 달아야 하고 Android가 7.0에서 멈췄습니다 |
-| Galaxy Grand Max | 4:3 사진 50°쯤 | 국내판의 순정 Android는 [4.4.4까지](https://doc.samsungmobile.com/SM-G720N0/000089170327/kor.html)라 노출 시간과 초점을 맞출 거리를 정할 수 없습니다 | 쓰지 않습니다. 지금 깔린 Nura([옛 postmarketOS](https://nura.eco/blog/2026/09/27/nura-rename/))에서는 [카메라가 동작하지 않습니다](https://wiki.nura.eco/wiki/Samsung_Galaxy_Grand_Max_(samsung-grandmax)) |
+| Galaxy S8+ | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g955n_dream2lteks_0/).<br />16:9 사진은 41°쯤 | [프로 모드](https://downloadcenter.samsung.com/content/UM/201902/20190228161118890/SM-G95X_UM_EU_Pie_Eng_Rev.1.0_190213.pdf)에서 모두 됩니다 | **첫 번째 카메라입니다.** 사진 파일만 옮기면 되고 살 것이 없습니다 |
+| Galaxy S7 edge | 4:3 사진 [53°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g935f_hero2ltexx_0/).<br />초점 거리, 화소 간격, 사진 크기가 S8+와 같습니다 | [프로 모드](https://support.bell.ca/_web/Guides/User-Guides/Mobile/Samsung/Samsung-EN/GS7-edge-user-guide.pdf)에서 모두 됩니다 | **두 번째 카메라로 정했습니다.** 정면에서 상자의 높이를 확인합니다 |
+| Galaxy Grand Max | 4:3 사진 [42.5°](https://www.camerafv5.com/devices/manufacturers/samsung/sm-g720n0_grandmaxltekx_0/)에서 50° 사이.<br />[재기 전에는 모릅니다](#grand-max의-화각은-재-봐야-압니다) | 숫자로 정할 수 없습니다. 국내판의 Android가 [4.4.4까지](https://doc.samsungmobile.com/SM-G720N0/000089170327/kor.html)입니다.<br />이 버전에서 도는 [Open Camera 1.53.1](https://opencamera.org.uk/)로 노출과 초점을 [잠글 수 있는지](https://opencamera.org.uk/help.html) 확인합니다 | **세 번째 카메라로 정했습니다.** 옆에서 상자의 높이를 한 번 더 확인합니다 |
 | Raspberry Pi 2B·3 | [Camera Module 3은 41°](https://www.raspberrypi.com/documentation/accessories/camera.html) | [숫자로 정합니다](https://www.raspberrypi.com/documentation/accessories/camera-software.html) | 카메라 모듈을 사야 하고 Pi를 따로 꾸려야 합니다. 첫 확인에는 S8+가 빠릅니다 |
 
 - 세로 화각이 50°보다 좁으면 더 높이 답니다. 43°인 웹캠(C920)은 책상에서 [0.75m](vision.md#실물-웹캠으로-옮길-때) 위에 달면 됩니다. 41°도 시뮬레이션에서는 같은 높이에서 블록과 수납장을 모두 2mm 안으로 찾았습니다(배치 20개).
-- S8+는 4:3으로 찍습니다. 16:9로 찍으면 위아래가 잘립니다.
+- 세 휴대전화 모두 4:3으로 찍습니다. 16:9로 찍으면 위아래가 잘립니다.
+- S7 edge의 표에는 세로 화각이 55.7°로 나옵니다. 같은 표의 초점 거리 4.2mm, 화소 간격 1.4µm와 사진 크기 4032 × 3024로 계산하면 53.5°이고, 가로 화각 67.8°와도 맞습니다. 그래서 S8+와 같은 53°로 봅니다.
 - 오래된 휴대전화는 쓰기 전에 배터리가 부풀지 않았는지 봅니다. 충전기에 꽂은 채 오래 두지 않습니다.
+
+### Grand Max의 화각은 재 봐야 압니다
+
+기기가 앱에 알려 주는 세로 화각은 42.5°이고 초점 거리는 3.7mm입니다. 1,300만 화소 센서에 흔한 1.12µm 화소로 보고 계산하면 50°입니다. 두 값이 7°쯤 다르므로 [체스보드](#어떻게-확인하나)로 잽니다.
+
+- [설치할 자리](sensor_installation.md#렌즈-높이와-각도-맞추기)는 어느 쪽이든 같습니다. 시뮬레이션에서 40°부터 56°까지 바꿔 가며 72장을 그리니 71장에서 상자의 높이를 2mm 안으로 쟀습니다. 한 장에서는 상자의 5번을 읽지 못해 멈췄습니다. 그린 사진(960 × 720픽셀)에서는 5번이 20픽셀쯤으로 작습니다.
+- 노출 시간을 정할 수 없으면 실내등 때문에 사진에 띠가 생길 수 있습니다. 띠가 보이면 등의 자리나 밝기를 바꿉니다.
+- 순정 Android를 그대로 씁니다. 렌즈와 저장한 사진이 정상인지 먼저 봅니다.
 
 ### 렌즈가 움직이는 휴대전화를 써도 되나
 
-S8+의 렌즈는 떨림을 줄이려고 떠 있습니다(광학식 손떨림 보정, OIS). 자동 초점이 움직여도 초점 거리가 조금 달라집니다. 렌즈가 움직이면 체스보드로 한 번 구해 둔 초점 거리와 왜곡(곧은 선이 휘어 찍히는 정도)이 맞지 않게 됩니다.
+S8+와 S7 edge의 렌즈는 떨림을 줄이려고 떠 있습니다(광학식 손떨림 보정, OIS). 자동 초점이 움직여도 초점 거리가 조금 달라집니다. 렌즈가 움직이면 체스보드로 한 번 구해 둔 초점 거리와 왜곡(곧은 선이 휘어 찍히는 정도)이 맞지 않게 됩니다.
 
 **그래도 이 방법에서는 오차가 작습니다.** 사진마다 종이의 마커(번호를 흑백 무늬로 적은 정사각형)로 카메라의 자리를 다시 구하므로 사진이 통째로 밀린 만큼은 대부분 카메라의 자리가 바뀐 것으로 처리됩니다. 남는 오차는 대략 `물건의 높이 × 밀린 픽셀 ÷ 초점 거리(픽셀)`입니다.
 

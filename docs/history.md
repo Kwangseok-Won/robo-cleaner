@@ -1,6 +1,6 @@
 # 개발 이력 · 색 분류에서 빈 수납장 선택까지
 
-16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02–R-06
+16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 R-02–R-06
 
 [개발 기록](dev_log.md) · [로드맵](roadmap.md) · [요구사항](requirements.md) · [v1.0 릴리스 노트](release.md) · [최종 정리](final.md)
 
@@ -95,6 +95,7 @@ flowchart TD
 | 12월 29일 밤–30일 | **통과하던 테스트를 다시 확인했습니다.** 코드를 일부러 망가뜨려 테스트가 잡는지 보고 빠진 확인을 더했습니다. 파일 검사도 모든 PR에서 돌립니다. [망가뜨려 보는 방법](tests.md#일부러-망가뜨려-보기) · [PR #79](https://github.com/Kwangseok-Won/robo-cleaner/pull/79) · [PR #81](https://github.com/Kwangseok-Won/robo-cleaner/pull/81) · [PR #82](https://github.com/Kwangseok-Won/robo-cleaner/pull/82) · [PR #86](https://github.com/Kwangseok-Won/robo-cleaner/pull/86)<br />까닭 · 처음부터 통과한 테스트는 무엇을 잡는지 알 수 없습니다. 문서만 바꾸는 PR에서는 커밋 메시지만 검사하고 있었습니다 |
 | 12월 30일 | **브라우저에서 눌러 보는 화면을 만들었습니다.** 비교 화면에 시간 그래프를 넣고 소개 Scene과 배치마다 보는 평가 화면을 더했습니다. [웹 화면](web_pages.md) · [PR #83](https://github.com/Kwangseok-Won/robo-cleaner/pull/83) · [PR #84](https://github.com/Kwangseok-Won/robo-cleaner/pull/84) · [PR #85](https://github.com/Kwangseok-Won/robo-cleaner/pull/85)<br />시간 그래프의 까닭 · 비교 화면이 한 시각의 접촉 수만 보여 줘서, 두 에피소드가 언제 갈렸는지 시각을 옮겨 가며 찾아야 했습니다 |
 | 12월 30일 | **웹 관제를 4단계에서 2단계로 올렸습니다.** 보기, 웹에서 제어, 휴대폰 알림으로 나누고 알림은 나중으로 미뤘습니다. 육면체가 아닌 물건은 4단계가 됐습니다. [로드맵](roadmap.md#2단계-웹-관제-모바일-원격제어와-알림) · [PR #99](https://github.com/Kwangseok-Won/robo-cleaner/pull/99)<br />까닭 · 팀 차터에서 먼저 바꾼 순서를 따랐습니다. 그 순서로 정한 까닭은 적혀 있지 않습니다 |
+| 12월 31일 | **두 번째와 세 번째 카메라를 Galaxy S7 edge와 Galaxy Grand Max로 정했습니다.** 앞에서는 Galaxy S6 Active와 가정한 세 번째 카메라로 적었습니다. [카메라 비교](camera.md#어떤-카메라로-시작하나) · [PR #102](https://github.com/Kwangseok-Won/robo-cleaner/pull/102)<br />까닭 · 가지고 있는 기종은 S7 edge입니다. Grand Max에는 다른 운영체제를 깐 적이 없어 순정 카메라를 씁니다 |
 
 ## 색 분류는 어디까지 했나
 

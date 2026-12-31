@@ -115,7 +115,7 @@ uv run --locked robo-cleaner --seed 0  # 시드 0은 6번을 채웁니다.
 
 **Sensor(vision)**: [설치 도면과 점검표](static/sensor_installation.pdf) · [인쇄용 마커와 바닥 격자](static/bin_markers.pdf)
 - 실물 카메라는 아직 설치하지 않았습니다.
-- 첫 설치는 [Samsung Galaxy S8+](https://en.wikipedia.org/wiki/Samsung_Galaxy_S8#Camera) 한 대입니다.
+- 첫 설치는 [Samsung Galaxy S8+](https://en.wikipedia.org/wiki/Samsung_Galaxy_S8#Camera) 한 대입니다. 두 번째는 Galaxy S7 edge, 세 번째는 Galaxy Grand Max로 [정했습니다](docs/camera.md#어떤-카메라로-시작하나).
 - 상판 위 0.650m에서 수직으로 내려다봅니다.
 
 [조명과 카메라 1–3대](docs/bin_views.md) · 8번 바닥에 그림자가 지면 7번을 골랐습니다. [집기 전 실험](scripts/bin_views.py) · [과제별 배치와 광량 표](static/camera_matrix.xlsx)

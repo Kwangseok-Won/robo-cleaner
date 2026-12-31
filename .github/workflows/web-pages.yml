@@ -7,6 +7,14 @@ on:
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py
+      # Chromium prints the installation guide as well. All that its test compares, with
+      # the settings and the script below:
+      - docs/sensor_installation.md
+      - docs/bin_views.md
+      - docs/img/sensor_*.svg
+      - docs/img/bin_view_*.png
+      - static/sensor_installation.pdf
+      - tests/integration/test_installation_guide.py
       # The robot writes what the log page shows. A run reads all of these.
       - config/robo_cleaner.toml
       - scenes/**
@@ -50,3 +58,5 @@ jobs:
         run: |
           uv run --locked playwright install --only-shell chromium
           MUJOCO_GL=egl uv run --locked pytest -q tests/integration/test_live_log.py
+      - name: Print the installation guide
+        run: uv run --locked pytest -q tests/integration/test_installation_guide.py
