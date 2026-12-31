@@ -1018,7 +1018,9 @@ def test_a_picture_that_stops_the_robot_says_so_in_the_table_of_things(
     study.thing = "box", 0.9
     row = marks.look_inside(study, SEED, "layout")
     assert row["reason"].startswith("Reference in a wrong place or size: table edge")
-    assert (row["bins"], row["as_empty"], row["not_found"]) == (3, 0, 0)
+    # Every bin seems to stand 10 mm from where it is, so none of them counts as found
+    assert (row["bins"], row["as_empty"]) == (3, 0)
+    assert (row["not_found"], row["wrong"]) == (3, 3)
 
     find = marks.shapes.find_bins
     monkeypatch.setattr(marks.shapes, "find_bins", lambda *views: find(*views)[1:])
