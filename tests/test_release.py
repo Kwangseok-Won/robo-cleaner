@@ -37,6 +37,14 @@ def names(version):
     return {tag, tag.removesuffix(".0")} if whole else {tag}
 
 
+def planned(text, row):
+    """The tag that a document promises, in this row of a table. Other places may name
+    the tags of other versions as an example."""
+    (line,) = re.findall(rf"^\| {row} \|.*$", text, re.MULTILINE)
+    (tag,) = re.findall(r"태그 `(v[^`]*)`", line)
+    return tag
+
+
 @pytest.mark.parametrize(
     ("version", "told"),
     [
@@ -69,6 +77,14 @@ def test_a_version_of_another_form_is_refused(version):
         tag_of(version)
 
 
+def test_an_example_is_not_the_tag_to_set():
+    text = "| 버전 | v1.0. 태그 `v1.0.0`은 |\n\n시험판은 태그 `v1.1.0-rc.1`입니다.\n"
+    assert planned(text, "버전") == "v1.0.0"
+    for wrong in (text.replace("태그 `v1.0.0`은 ", ""), text.replace("버전", "코드")):
+        with pytest.raises(ValueError, match="to unpack"):
+            planned(wrong, "버전")
+
+
 def test_the_documents_tell_the_version_of_the_package():
     """Who raises one of them has to raise the others. The tag that they name is the one
     to set after the approval. Whether Git has that tag is not looked at."""
@@ -77,8 +93,7 @@ def test_the_documents_tell_the_version_of_the_package():
     (row,) = re.findall(r"^\| 버전 \| (\S+)\. ", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
     assert {title, row, entry} <= names(version())
-    for text in (note, register):
-        assert set(re.findall(r"태그 `(v[^`]*)`", text)) == {tag_of(version())}
+    assert planned(note, "버전") == planned(register, "코드") == tag_of(version())
 
 
 def test_the_lock_file_has_the_same_version():

@@ -81,5 +81,10 @@ uv run --locked python src/run.py --seed 200 --condition layout
 - **로봇의 동작을 바꾸면 숫자를 올리기 전에 다시 평가합니다.** [30회 평가](eval.md)를 새 시드로도 하고, 이 문서에 결과와 평가한 커밋을 적습니다. 그다음에 패키지 버전과 태그를 함께 올립니다. `uv version --bump minor`는 `pyproject.toml`과 `uv.lock`의 버전을 함께 바꿉니다. `minor`는 둘째 숫자이고, 첫째는 `major`, 셋째는 `patch`입니다.
 - **한 번 붙인 태그는 옮기지 않습니다.** 태그를 붙인 뒤에 잘못을 찾으면 위의 표대로 숫자를 올려 새로 냅니다. 고친 것이 마커의 치수라서 다시 인쇄해야 한다면 1.0.1이 아니라 2.0.0입니다.
 - 승인받기 전에 돌려 볼 판은 위의 표에서 정한 숫자 뒤에 `--bump rc`를 붙여 만듭니다. 잘못만 고쳤으면 `uv version --bump patch --bump rc`, 할 수 있는 일이 늘었으면 `uv version --bump minor --bump rc`입니다. 뒤의 것이면 패키지에는 Python의 표기인 `1.1.0rc1`이 적히고, 태그는 SemVer의 표기로 `v1.1.0-rc.1`이라고 씁니다. 둘은 [같은 버전](https://packaging.python.org/en/latest/specifications/version-specifiers/#pre-release-separators)입니다. 승인받으면 `uv version --bump stable`로 1.1.0이 됩니다.
+- **숫자를 올릴 때 함께 고치는 곳입니다.** 시험판도 같습니다. 빠뜨리면 [버전 테스트](../tests/test_release.py)가 실패합니다.
+  1. `pyproject.toml`과 `uv.lock`. `uv version`이 둘 다 바꿉니다.
+  2. 이 문서의 제목과 **버전** 행. 행에는 새 이름과, 승인받으면 붙일 태그를 적습니다.
+  3. [산출물 목록](register.md)에 적힌 이 문서의 이름, [배포 묶음](register.md#배포-묶음)의 **코드** 행에 적힌 태그.
+  4. 다른 문서의 링크에 적힌 이름. 테스트가 보지 않으므로 `git grep "릴리스 노트"`로 찾습니다.
 - 커밋의 `feat`와 `fix`만 보고 숫자를 올리지 않습니다. 이 저장소의 `feat`는 대부분 실험이나 화면이라 로봇이 하는 일은 그대로입니다.
 - **따로 세는 번호**가 세 가지 있습니다. 문서의 개정 번호([읽는 법](register.md#읽는-법)), Docker 이미지의 `docker-lyrical-v4` 같은 태그, ROS 2 [서비스 정의](../ros2/robo_cleaner_interfaces/package.xml)의 0.1.0입니다. 0으로 시작하는 것은 아직 언제든 바뀔 수 있다는 뜻입니다.
