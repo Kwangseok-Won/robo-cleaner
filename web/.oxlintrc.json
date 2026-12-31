@@ -1,0 +1,8 @@
+{
+  "$schema": "./pages/node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-control-regex": "off",
+    "no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": true }]
+  }
+}

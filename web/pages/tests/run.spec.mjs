@@ -484,7 +484,7 @@ async function recorded({ wrong, change, last = 20, wait = 0, thing, assets = ""
     const at = i / 20, t = at < 0.5 ? at : at + wait, qpos = [at / 10, ...boxAt(at), Math.cos(TURN / 2), 0, 0, Math.sin(TURN / 2)];
     data.qpos.set(qpos);
     mj.mj_forward(model, data);
-    const pose = { t, stage: t < 0.5 ? "SELECT" : "carry", jaws: t < 0.5 ? 0 : 2, qpos, box: [...data.geom_xpos.slice(3 * box, 3 * box + 3)], tip: [...data.site_xpos] };
+    const pose = { t, stage: t < 0.5 ? "SELECT" : "carry", jaws: t < 0.5 ? 0 : 2, qpos, box: [...data.geom_xpos.subarray(3 * box, 3 * box + 3)], tip: [...data.site_xpos] };
     if (i === wrong) change(pose);
     return JSON.stringify(pose);
   });
@@ -680,7 +680,7 @@ test("poses that do not belong to the model are not shown", async ({ page, serve
   await page.addInitScript(() => { // to see whether a drawing that nobody needs is given back
     const own = HTMLCanvasElement.prototype.getContext;
     window.drawings = new Set();
-    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { const got = own.call(this, kind, ...rest); if (/^webgl/.test(kind) && got && this.isConnected) window.drawings.add(got); return got; };
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { const got = own.call(this, kind, ...rest); if (kind.startsWith("webgl") && got && this.isConnected) window.drawings.add(got); return got; };
   });
   writeFileSync(join(folder, "events.jsonl"), Object.keys(kinds).map(good).join(""));
   for (const [sign, change] of Object.entries(kinds)) leave(folder, sign, "PASS", { files: await recorded({ wrong: 4, change }) });

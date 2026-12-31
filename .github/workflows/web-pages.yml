@@ -5,6 +5,8 @@ on:
       # docker-check.yml compares what is stored when the code of the experiment changes.
       - web/pages/**
       - web/compare/shapes.js  # The 3D view of a run takes its shapes from there.
+      - web/.oxlintrc.json
+      - .node-version
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py
@@ -42,7 +44,7 @@ jobs:
           fetch-depth: 0 # the evaluation page has the settings of old commits
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Install uv and the libraries that draw without a screen
         run: |
@@ -55,6 +57,7 @@ jobs:
         working-directory: web/pages
         run: |
           npm ci --ignore-scripts
+          npm run lint
           npx playwright install --with-deps --only-shell chromium
           npm run test:browser
       - name: Follow a real run in the log page, from Python

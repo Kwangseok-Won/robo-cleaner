@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - tools/changes/**
+      - .node-version
       - .github/workflows/changes.yml
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --prefix tools/changes --ignore-scripts
       - run: npm --prefix tools/changes test
