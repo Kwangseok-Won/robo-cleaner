@@ -2816,13 +2816,20 @@ def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
         (b'<PRE class="py"><code>', b"</code></PRE>"),
         (b"<script\n  type='text/plain'>", b"</script>"),
         (b"<textarea>", b"</textarea>"),
+        # Fences inside HTML comments do not enclose the intervening code.
+        (
+            b"<div>\n\\<!--\n~~~\n-->\n</div>\n\n<pre>",
+            b"</pre>\n\n<!--\n~~~\n-->",
+        ),
+        # A comment example inside indented code cannot hide a real fence.
+        (b"    <!--\n~~~\n-->\n~~~\n\n<pre>", b"</pre>\n\n<!--\n~~~\n-->"),
     ],
 )
 def test_literal_html_stops_manual_conflict_resolution(
     helper, tmp_path, opening, closing
 ):
     base = b"\n".join((opening, b"import math", b"value = 2", closing, b""))
-    with pytest.raises(helper["PauseError"], match="HTML"):
+    with pytest.raises(helper["PauseError"], match="literal HTML"):
         helper["combine"](
             "AGENTS.md",
             base,
@@ -2877,6 +2884,277 @@ def test_link_or_html_tick_cannot_mask_a_code_span(helper, tmp_path, literal):
 )
 def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
     base = b"See " + prefix + b" <!-- `\nFirst line\nSecond line\n-->\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix,label",
+    [
+        (b"[Action]", b"Set"),
+        (b"", b"Set"),
+        (b"![Action]", b"Set"),
+        (b'[ref](url "`") [go]', b"Set`"),
+        (b"Text <!-- note\nend --> [go]", b"Set"),
+        (b"Read [guide](url[). [go]", b"Set"),
+        (b"Use <em title=[>guide</em>. [go]", b"Set"),
+        (b'Use <em title="start\n[\nend">guide</em>. [go]', b"Set"),
+        (b'Read [g](url "start\n[\nend"). [go]', b"Set"),
+    ],
+)
+def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix, label):
+    # Both edits resolve independently. Their combination has no definition.
+    base = b"\n".join(
+        (
+            prefix + b"[" + label + b"\nlow\nspeed\nmode]\n",
+            b"[" + label + b" low speed mode]: /original",
+            b"[" + label + b" high speed mode]: /local",
+            b"[" + label + b" low torque mode]: /remote",
+            b"",
+        )
+    )
+    with pytest.raises(helper["PauseError"], match="reference"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"\nlow\n", b"\nhigh\n"),
+            base.replace(b"\nspeed\n", b"\ntorque\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        b'[Set\nlow\nspeed\nmode`]: /guide "title`"\n',
+        b"[Set \\]\nlow\nspeed\nmode]: /guide\n",
+        b'[Set\nlow\nspeed\nmode <!--]: /guide "-->"\n',
+    ],
+)
+def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
+    with pytest.raises(helper["PauseError"], match="reference"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"high"),
+            base.replace(b"speed", b"torque"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        b"$$\nf(x,y)=\nx\n$$\n",
+        b"  $$\t\nf(x,y)=\nx\n  $$\t\n",
+        b"<em>Formula</em>\n$$\nf(x,y)=\nx\n$$\n",
+        b'<div class="sample">\n$$\n</div>\n\n$$\nf(x,y)=\nx\n$$\n',
+        b"$$\n<div>\n$$\n</div>\n\nf(x,y)=\nx\n$$\n",
+        b"<hr>\n<!-- note\n\nend -->\n# Formula\n$$\nf(x,y)=\nx\n$$\n",
+        b"<x + y>\n$$\nf(x,y)=\nx\n$$\n",
+        b"</x invalid>\n$$\nf(x,y)=\nx\n$$\n",
+        b"$$\n- x\n$$\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"1. $$\n   y\n   $$\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](url), example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read <em>guide</em>, example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](url_(path)), example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Example `first\nend` and `second\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Example `first\nend` and `second`\n$$\nf(x,y)=\nx\n$$\n",
+        b'[go](url "`")\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'[go](url\n"`")\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'Use <span title="`">x</span>\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b"Read <!-- ` -->\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
+        b'Read [guide](url "start\n$$\nend")\n\n$$\nf(x,y)=\nx\n$$\n',
+        b'Use <em title="start\n$$\nend">guide</em>\n\n$$\nf(x,y)=\nx\n$$\n',
+        b'Read [guide](url "unclosed\n$$\nf(x,y)=\nx\n$$\n',
+        b"See [guide](unfinished\n$$\nx)\nf(x,y)=\nx\n$$\n",
+        b"- Item\n\n  <div>example</div>\n# Formula\n$$\nf(x,y)=\nx\n$$\n",
+        b"1. Item\n\n   <div>example</div>\n$$\nf(x,y)=\nx\n$$\n",
+        b'[ref]:\n/guide "`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'[ref]:\n/guide\n"`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b"# Example `\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
+        b"## Example [go](url\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
+        b'[one]: /first\n[two]: /next "`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'[ref\nname]: /guide "`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b"[guide]: /help\n\nRead [guide]: `a\n$$\nb`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](\n$$\n).\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"[guide]:\n$$\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](\n$$\nx)\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read <https://example.org/it's>. Example `a\n$$\nb`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
+    ],
+)
+def test_display_math_is_not_prose(helper, tmp_path, base):
+    with pytest.raises(helper["PauseError"], match="math"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"f(x,y)", b"f(x)"),
+            base.replace(b"\nx\n", b"\nx+y\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        b"[Action][Set\nmode]\n\n[Set mode]: /guide\n\n",
+        b"Read [a](url) and [b](url).\n",
+        b"Open \\[ for an example.\n",
+        b"---\nprice: |\n  $$\n---\n",
+        b"~~~\n$$\n~~~\n",
+        b"<!--\n$$\n-->\n",
+        b'<!DOCTYPE html PUBLIC "start\n$$\nend" "about:legacy-compat">\n\n',
+        b"<![CDATA[\na > b\n$$\n]]>\n\n",
+        b'<x data-id="a > b" lang=en>\n$$\n</x>\n\n',
+        b"~~~\n<pre>\n~~~\n\n",
+        b"<div>\n$$\n</div>\n\n",
+        b"$$\nf(x)=\nx\n$$\n\n",
+        b"$$\n- x\n$$\n\n",
+        b"- $$\n  x\n  $$\n\n",
+        b"Example `start\n$$\nend`\n\n",
+        b"[guide]: /help\n\nRead [guide]: `a\n$$\nb`\n\n",
+        b"Read this\n[guide]: `start\n$$\nend`\n\n",
+        b"[word] and [guide]: `start\n$$\nend`\n\n",
+        b"Read [guide](\n$$\n).\n\n",
+        b"Read ![guide]( \n  $$ \n  ).\n\n",
+        b'Read [guide](\n$$\n "a title"\n).\n\n',
+        b"Read [guide](\n$$\n (a title)).\n\n",
+        b"[guide]:\n$$\n\n",
+        b'[guide]:\n$$\n "a title"\n\n',
+        b"Read <https://example.org/it's>. Example `start\n$$\nend`\n\n",
+        b"Read <https://example.org/it's>.\nExample ``start\n$$\nend``\n\n",
+        b"Read <mailto:it's@example.org>. Example `start\n$$\nend`\n\n",
+        b"Read [guide](url), example `start\n$$\nend`\n\n",
+        b'Read [guide](url "start\n$$\nend")\n\n',
+        b"Read [guide](url 'start\n$$\nend')\n\n",
+        b"Read [guide](url (start\n$$\nend))\n\n",
+        b'Use <em title="start\n$$\nend">guide</em>\n\n',
+        b'<em title="start\n$$\nend">guide</em>\n\n',
+        b'[guide]: /url "start\n$$\nend"\n\n',
+        b"Read <em>guide</em>, example `start\n$$\nend`\n\n",
+        b"Read [guide](url_(path)), example `start\n$$\nend`\n\n",
+        b"Read [guide](url_(a(b)c)).\nExample `start\n$$\nend`\n\n",
+        b'Read [guide](url\n"title ) `"), example `start\n$$\nend`\n\n',
+        b'Use <em title="a > `">x</em>.\nExample `start\n$$\nend`\n\n',
+        b"Read <!-- ` --> example `start\n$$\nend`\n\n",
+        b"Read [guide](it's_here). Example `start\n$$\nend`\n\n",
+        b'[guide]: url "`"\nRead [guide]. Example `start\n$$\nend`\n\n',
+        b"Read [guide](url).\nExample ``start\n$$\nend``\n\n",
+        b"Example `first\nend` and `second\n$$\nend`\n\n",
+        b"Read [guide](url). ``first\nend`` and `second\n$$\nend`\n\n",
+        b"Example `one\nend` and `two` then ``three\n$$\nend``\n\n",
+        b"<em>Formula</em>\nWrite \\<!-- to start.\n\n",
+        b"Text <!-- note\nend --> Write \\<!-- to start.\n\n",
+        b"Write \\<!-- to start.\n\n",
+        b"Write " + b"\\" * 3 + b"<!-- to start.\n\n",
+    ],
+)
+def test_markdown_examples_leave_separate_prose_editable(helper, tmp_path, prefix):
+    base = prefix + b"First line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == prefix + b"One line\nTwo line\n"
+
+
+def test_markup_and_backticks_on_separate_lines_stay_ambiguous(helper, tmp_path):
+    base = (
+        b'Use <em title="`">x</em>.\nExample `[`.\n'
+        b"First line\nSecond line ends with ].\n"
+    )
+    with pytest.raises(helper["PauseError"], match="code span"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (b'Use <em title="start\n[\nend">guide</em>.\n', b" ends with ].\n"),
+        (b'Read [g](url "start\n[\nend").\n', b" ends with ].\n"),
+        (b'[g]: url "start\n[\nend"\n', b" ends with ].\n"),
+        (b'Read [g](url\n"start [\nend").\n', b" ends with ].\n"),
+        (b"Use <em\ntitle=[\nlang=en>x</em>.\n", b" ends with ].\n"),
+        (b"Read [guide](url[).\n", b" ends with ].\n"),
+        (b"Read [guide](url_(path)[).\n", b" ends with ].\n"),
+        (b'Read [guide](url[ "title").\n', b" ends with ].\n"),
+        (b"Read ![guide](\nurl[).\n", b" ends with ].\n"),
+        (b"Read [guide](url[\n).\n", b" ends with ].\n"),
+        (b"Use <em title=[>guide</em>.\n", b" ends with ].\n"),
+        (b"Use <em title=[\nlang=en>guide</em>.\n", b" ends with ].\n"),
+        (b"Read <https://example.org/[>.\n", b" ends with ].\n"),
+        (b"[guide]: url[\n", b" ends with ].\n"),
+        (b"[guide]:\nurl[\n", b" ends with ].\n"),
+        (b"Read [guide](url), type `[`.\n", b" ends with ].\n"),
+        (b"Use <em>guide</em> then ``[``.\n", b" ends with ].\n"),
+        (b'Read [guide](url "`"), type `[`.\n', b" ends with ].\n"),
+        (b'Use <em title="`">x</em>. Example `[`.\n', b" ends with ].\n"),
+        (b'Read [guide](url "type [").\n', b" ends with ].\n"),
+        (b'Use <em title="[">x</em>.\n', b" ends with ].\n"),
+        (b"Intro <!-- [ -->\n", b"\nEnd <!-- ] -->\n"),
+        (b"Use [\n", b"\nEnd <!-- ]: -->\n"),
+        (b"Read this\n[\n", b"\nEnd <!-- ]: -->\n"),
+        (b"Use [\n", b"\n<div>]</div>\n"),
+        (b"<div>[</div>\n", b"\n<div>]</div>\n"),
+        (b"# Heading [\n", b"\n]\n"),
+        (b"", b"\n\n~~~\n<pre>\n~~~\n\n<!--\n~~~\n-->\n"),
+    ],
+)
+def test_literal_examples_outside_prose_do_not_block_edits(
+    helper, tmp_path, before, after
+):
+    base = before + b"First line\nSecond line" + after
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == before + b"One line\nTwo line" + after
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (b"<div>\nText \\<!--", b"-->\n</div>"),
+        (b"$$\n~~~txt\n$$", b"~~~"),
+        (b"$$\n<!--\n$$", b"-->"),
+    ],
+)
+def test_math_and_escapes_do_not_hide_literals(helper, tmp_path, before, after):
+    base = before + b"\nFirst line\nSecond line\n" + after + b"\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prefix", [b"\\" * 2, b"\\" * 4, b"\\<!-- then "])
+def test_unescaped_comment_opener_still_protects_edits(helper, tmp_path, prefix):
+    base = b"Text " + prefix + b"<!--\nFirst line\nSecond line\n-->\n"
     with pytest.raises(helper["PauseError"], match="HTML"):
         helper["combine"](
             "AGENTS.md",
