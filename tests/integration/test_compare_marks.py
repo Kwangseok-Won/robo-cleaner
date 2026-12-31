@@ -1070,6 +1070,23 @@ def test_a_bin_with_a_box_that_looks_empty_is_wrong_as_well(marks, name, monkeyp
     assert (row["bins"], row["as_empty"], row["wrong"]) == (2, 2, 1)
 
 
+@render
+def test_a_wrong_place_is_wrong_with_the_marks_of_now_too(marks, monkeypatch):
+    """The released program tells places as well, by the marks on the rims."""
+    seed = next(n for n in range(1000, 1100) if not full_bins(marks, n))
+    layout = marks.bin_layout.draw(seed, "layout")
+    spots = {number: np.array(place[:2]) for number, place in layout.bins.items()}
+    spots[6] += 0, 0.006  # 5 mm are allowed
+    spots[7] += 0, 0.004
+    answer = marks.bins.Observation(layout.tower[:2], 0, spots, (6, 7))
+    monkeypatch.setattr(marks.bins, "sense", lambda *_: answer)
+    study = marks.Study(table="white")
+    study.thing = "flat", 0.5
+    row = marks.look_inside(study, seed, "layout")
+    assert (row["reason"], row["bins"]) == ("", 3)
+    assert (row["as_empty"], row["not_found"], row["wrong"]) == (1, "", 1)
+
+
 def full_bins(marks, seed):
     return marks.bin_layout.draw(seed, "layout").occupied
 
@@ -1100,9 +1117,10 @@ def test_the_sum_of_the_things_tells_what_was_none_of_them(marks, capsys):
     names = {"marks": "sheet_only", "phones": 1, "table": "white", "thing": "box"}
     names |= {"camera": "s8_here", "level": 1, "bright": 0.9, "bins": 1}
     good = names | {"as_empty": 0, "not_found": 0, "wrong": 0, "reason": ""}
-    marks.report_things([good, good | {"not_found": 1, "wrong": 2}])
+    stops = good | {"as_empty": 1, "not_found": 1, "wrong": 1, "reason": "a doubt"}
+    marks.report_things([good, good | {"not_found": 1, "wrong": 2}, stops])
     told = capsys.readouterr().out.splitlines()[-1]
-    assert told.endswith(": 0 of 2, wrong 2, stops 0, not found 1")
+    assert told.endswith(": 0 of 2, wrong 2, stops 1, not found 1")
 
 
 def test_the_sum_leaves_out_what_the_robot_does_not_use(marks, capsys):
@@ -1468,15 +1486,18 @@ def stored_tables():
 
 
 def test_the_stored_tables_are_one_run_on_the_seeds_of_the_document():
-    """One committed version of the study, and no layout twice or left out."""
+    """One committed version of the study, and no layout twice or left out. What lies in
+    the bins was measured again, after a correction of how it is counted."""
     keys = "marks", "camera", "phones", "table", "level", "condition", "fault", "error"
     keys += "photo", "told", "trusted", "thing", "bright"
     tables = stored_tables()
     hidden = tables.pop("hidden_1000_1099")
     assert {row["layouts"] for row in hidden} == {"100"}
-    rows = [row for table in tables.values() for row in table]
-    ((code, _),) = {(row["code"], row["files"]) for row in (*hidden, *rows)}
-    assert "+" not in code  # nothing was changed after that commit
+    others = [table for name, table in tables.items() if name != "things"]
+    rest = [*hidden, *(row for table in others for row in table)]
+    for rows in (rest, tables["things"]):
+        ((code, _),) = {(row["code"], row["files"]) for row in rows}
+        assert "+" not in code  # nothing was changed after that commit
     for name, table in tables.items():
         groups = {}
         for row in table:
@@ -1515,6 +1536,8 @@ def test_the_stored_tables_say_what_the_document_promises():
     assert sum("nearer" in row["fault"] for row in lies) == 120
     things = [row for row in tables["things"] if row["phones"] == "3"]
     assert len(things) == 100 and not any(int(row["as_empty"]) for row in things)
+    # No place without a bin and no full one, whatever the number of phones
+    assert {row["wrong"] for row in tables["things"]} == {"0"}
     begins = "sheet_only_s8_here_phones3", "bare_s8_here_phones3"
     one_sheet = [name for name in tables if name.startswith(begins)]
     assert len(one_sheet) == 11  # and two of them without the plates for the old marks
