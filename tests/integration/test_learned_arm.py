@@ -2,7 +2,7 @@
 
 import os
 import sys
-from itertools import pairwise
+from itertools import pairwise, product
 
 import numpy as np
 import pytest
@@ -28,6 +28,7 @@ def learned():
         patch.syspath_prepend(str(ROOT / "scripts"))
         import eval30  # noqa: F401
         import learned_arm
+        import pick_batch  # noqa: F401
     return learned_arm
 
 
@@ -178,6 +179,48 @@ def test_every_answer_moves_the_tip_along_one_axis_and_no_farther(learned, axis)
     assert abs(steps[0, axis]) == pytest.approx(CHANGE[axis], rel=0.03)
 
 
+def test_at_the_end_of_its_range_a_joint_sends_the_tip_farther_away(learned):
+    """What the documents say about all limits together, on the plans of three layouts.
+
+    High above the tower and the bins the plan has the wrist at the end of its range.
+    drive_stage() cuts only what this joint cannot do. The others still make their part.
+    """
+    corners = np.array(list(product((-1, 1), repeat=5))) * SIZE
+    arms, one = learned.Arms(len(corners)), learned.Correction(1)
+    low, high = np.array(arms.model.actuator_ctrlrange[:5]).T
+    far = {"free": 0.0, "sent": 0.0}
+    for seed in (500, 501, 504):
+        for stage, _, goal in sys.modules["pick_batch"].planned(seed).moves:
+            if stage not in learned.ACTING:
+                continue
+            one.arms.place(goal[None])
+            extra = np.linalg.solve(one.arms.frame()[0], corners.T).T
+            postures = np.repeat(goal[None], len(corners), axis=0)
+            arms.place(postures)
+            planned = arms.tip.copy()
+            for kind, ends in (("free", (-9, 9)), ("sent", (low, high))):
+                postures[:, :5] = np.clip(goal[:5] + extra, *ends)
+                arms.place(postures)
+                way = np.linalg.norm(arms.tip - planned, axis=1).max()
+                far[kind] = max(far[kind], 1000 * way)
+    assert 14 < far["free"] <= 16.1
+    assert 30 < far["sent"] <= 37.3
+
+
+def test_an_axis_that_may_not_move_does_not_spoil_the_others(learned, monkeypatch):
+    """0 as a limit, for a network that shifts the tip but does not turn the tool."""
+    size, change = SIZE.copy(), CHANGE.copy()
+    size[3:] = change[3:] = 0
+    monkeypatch.setattr(learned, "SIZE", size)
+    monkeypatch.setattr(learned, "CHANGE", change)
+    correction = learned.Correction(1)
+    for _ in range(3):
+        inputs = correction.look("close", *[SIDE[None]] * 3, np.zeros((1, 6)))
+        assert np.isfinite(inputs).all()
+        correction.turn(np.ones((1, 5)))
+    np.testing.assert_allclose(correction.offset[0], 3 * change)
+
+
 def classical(learned):
     """The classical correction in the place of the network on top of v1.0.
 
@@ -228,17 +271,87 @@ def test_it_only_acts_from_the_approach_on_and_lets_go_at_the_end(learned):
     before = correction.offset.copy()
     np.testing.assert_allclose(before, SIZE[None])  # as far as it may go
     least = round((SIZE / CHANGE).max())
-    for stage in ("settle", "retry"):  # no jump, neither at the end nor on the way back
-        correction.offset = before.copy()
-        ways = []
-        while correction.offset.any() and len(ways) < 20:
-            assert correction.look(stage, *readings) is None
-            last = correction.offset.copy()
-            correction.turn(None)
-            ways.append(np.abs(correction.offset - last)[0])
-        assert len(ways) in (least, least + 1)  # one more for what rounding leaves
-        assert (np.array(ways) <= CHANGE + 1e-12).all()
+    ways = []
+    while correction.offset.any() and len(ways) < 20:  # no jump at the end
+        assert correction.look("settle", *readings) is None
+        last = correction.offset.copy()
+        correction.turn(None)
+        ways.append(np.abs(correction.offset - last)[0])
+    assert len(ways) in (least, least + 1)  # one more for what rounding leaves
+    assert (np.array(ways) <= CHANGE + 1e-12).all()
     assert not correction.turn(None).any()
+
+
+def test_with_an_empty_hand_it_goes_back_as_it_came(learned):
+    """Every posture of the plan gets the offset that it had on the way to the box.
+
+    It gets there gently, because the open jaws are still around the box at first.
+    """
+    model, data = scene()
+    data.ctrl[:] = data.qpos[:6] = SIDE
+    still, down = (np.zeros(6), np.zeros(6)), ABOVE + np.array([0, 0.1, 0.1, 0, 0, 0])
+    answers = {"approach": [0.05, 0, 0.1, 0, 0.1], "descend": [0, 0.1, -0.1, 0.1, 0]}
+    answers["close"] = [0, 0, 0, 0, 0]
+    answers["hold"] = [1.0, 0, 0, 0, 0]  # 2 mm in every cycle
+    seen = []
+    arm = learned.LearnedArm(None, lambda _: np.array([answers[seen[-1]]]))
+
+    def drive(stage, start, goal, cycles):
+        offsets = []
+        for k in range(1, cycles + 1):
+            seen.append(stage)
+            command = start + k / cycles * (goal - start)
+            arm(stage, model, data, command, *still)
+            offsets.append(arm.correction.offset[0].copy())
+            command += 1  # drive_stage() changes this array as well
+        return np.array(offsets)
+
+    shut = down - [0, 0, 0, 0, 0, 0.5]
+    drive("prepare", SIDE, SIDE, 3)
+    way = [drive("approach", SIDE, ABOVE, 20), drive("descend", ABOVE, down, 10)]
+    way.append(drive("close", down, shut, 5))
+    held = drive("hold", shut, shut, 3)[-1]
+    back = drive("retry", shut, down, 40)  # the jaws open
+    np.testing.assert_allclose(back, [held] * 40)  # so the last cycle counts, as it is
+    back = [drive("retry", down, ABOVE, 10), drive("retry", ABOVE, SIDE, 20)]
+    steps = np.abs(np.diff([held, *np.concatenate(back)], axis=0))
+    assert (steps <= CHANGE / 10 + 1e-12).all() and steps[0, 0] > 0
+    there = np.concatenate(way[:2])[:-1][::-1]
+    # Along the closing jaws there are 6 mm to make up. All others follow at once.
+    others = np.concatenate(back)[:-1, 1:]
+    np.testing.assert_allclose(others, there[:, 1:], atol=1e-9)
+    assert np.concatenate(back)[-1, 0] < held[0] - 0.005
+    # The second attempt has a way of its own.
+    first = drive("prepare", SIDE, SIDE, 9)
+    assert not first[-1].any() and len(arm.way) == 9
+
+
+@render
+@pytest.mark.parametrize(
+    ("words", "below"),
+    [("play 0.5", "released"), ("height -0.002", "released"), ("", "")],
+)
+def test_one_missed_grasp_does_not_turn_the_box_over(learned, words, below):
+    """The hand is empty once. On the way back the jaws pass over the tower again.
+
+    The network used to let go of its offset at once: with the jaws around the box, and
+    without the height that a loose or low arm needs above the tower.
+    """
+    bins, errors = run._experiment()[0], sys.modules["bin_errors"]
+    plans = []
+
+    def miss(moves):
+        plans.append(moves)
+        if len(plans) == 2:
+            return moves
+        return [
+            (s, t, np.append(q[:5], 0.7) if s != "unfold" else q) for s, t, q in moves
+        ]
+
+    fixture = run._fixture(1003, "layout", errors.read(words.split()))
+    options = run.controller(["learned", *below.split()])
+    *_, metrics = bins.run(tower=True, change_moves=miss, **fixture, **options)
+    assert len(plans) == 2 and metrics["max_error_mm"] < 5
 
 
 def test_a_new_episode_remembers_nothing(learned):

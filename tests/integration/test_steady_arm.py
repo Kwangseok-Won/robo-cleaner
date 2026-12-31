@@ -115,16 +115,25 @@ def test_a_correction_comes_on_top_of_the_plan_once_per_cycle(steady):
         [[0.01] * 5],
         0.01,
         None,
+        [None] * 5,
+        ["0.01"] * 5,
+        [0.01 + 1j] * 5,
+        [[0.01], [0.01, 0.01]],
+        np.linalg.LinAlgError("Singular matrix"),
     ],
 )
 def test_anything_but_five_numbers_never_reaches_the_arm(steady, broken):
-    """np.clip() lets NaN pass, and one number would count for all five joints."""
+    """np.clip() lets NaN pass, and one number would count for all five joints. NumPy
+    drops the imaginary part of a number. The last one has no answer at all."""
     drive_stage = sys.modules["pick_poc"].drive_stage
     model, data = scene()
     answers = [np.full(5, 0.01)] * 3 + [broken]
 
     def correct(*plan):
-        return answers.pop(0)
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     start, steps = data.ctrl.copy(), 0
     with pytest.raises(sys.modules["bin_guard"].MotionError, match="Unsafe correction"):
@@ -136,6 +145,30 @@ def test_anything_but_five_numbers_never_reaches_the_arm(steady, broken):
     plan = start + 0.15**2 * (3 - 2 * 0.15) * (READY - start)
     plan[ARM] += 0.01
     np.testing.assert_allclose(sent, plan, atol=1e-12)
+
+
+def test_a_correction_that_comes_too_late_is_not_sent(steady):
+    """The watch looks before every step, but this one takes longer than it allows."""
+    drive_stage, guards = (sys.modules[name] for name in ("pick_poc", "bin_guard"))
+    drive_stage, now = drive_stage.drive_stage, [0.0]
+    guard = guards.MotionGuard(CONFIG["safety"]["stop_after_s"], clock=lambda: now[0])
+    model, data = scene()
+    delays = [0.0, CONFIG["safety"]["stop_after_s"] - 0.1, 2.1]
+
+    def correct(*plan):
+        now[0] += delays.pop(0)
+        return np.zeros(5)
+
+    steps = 0
+    with pytest.raises(guards.MotionError, match="command_timeout"):
+        for _ in drive_stage(
+            model, data, 0.4, READY, 4, before_step=guard.check, correct=correct
+        ):
+            guard.progress()
+            steps += 1
+            sent = data.ctrl.copy()
+    assert steps == 8 and not delays
+    np.testing.assert_array_equal(data.ctrl, sent)
 
 
 @render
@@ -154,6 +187,32 @@ def test_a_broken_controller_ends_the_episode(steady, tmp_path, monkeypatch):
     found = [row[name] for name in ("outcome", "reason", "stage", "R-05", "all")]
     assert found == ["failure", "Unsafe correction", "descend", 1, 0]
     assert row["elapsed_s"] == pytest.approx((len(cycles) - 1) * CYCLE)
+
+
+LOW = ["height", "-0.002", "play", "0.25"]
+
+
+@render
+def test_after_an_empty_hand_the_jaws_pass_above_the_tower_again(steady):
+    """This arm is too low, and its gears are loose. Without the rise the jaws would
+    turn the upper box over on their way back.
+    """
+    bins, errors = run._experiment()[0], sys.modules["bin_errors"]
+    plans = []
+
+    def miss(moves):
+        plans.append(moves)
+        opened = next(goal for stage, _, goal in moves if stage == "descend")
+        shut = "close", "hold"
+        return [
+            (stage, seconds, opened if stage in shut and len(plans) == 1 else goal)
+            for stage, seconds, goal in moves
+        ]
+
+    fixture = run._fixture(1003, "layout", errors.read(LOW))
+    options = run.controller(["steady"])
+    *_, metrics = bins.run(tower=True, change_moves=miss, **fixture, **options)
+    assert len(plans) == 2 and metrics["max_error_mm"] < 5
 
 
 def follow(steady, model, data, arm, *stages):
@@ -551,6 +610,23 @@ def test_a_wrong_controller_is_refused_before_writing(
     assert stop.value.code == 2 and reason in capsys.readouterr().err
     assert Path("older.csv").read_text(encoding="utf-8") == "the only copy"
     assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_two_controllers_are_refused_and_none_of_them_is_dropped(
+    steady, tmp_path, monkeypatch, capsys
+):
+    """The same option twice counts as one list, here as in run.py."""
+    monkeypatch.chdir(tmp_path)
+    words = ["--control", "steady", "--control", "learned"]
+    for main, seeds in (
+        (sys.modules["eval30"].main, ["--seeds", "1003", "1003"]),
+        (run.cli, ["--seed", "1003"]),
+    ):
+        monkeypatch.setattr(sys, "argv", ["some.py", *seeds, *words])
+        with pytest.raises(SystemExit) as stop:
+            main()
+        assert stop.value.code == 2
+        assert "Unknown part of the steady arm: learned" in capsys.readouterr().err
 
 
 @render

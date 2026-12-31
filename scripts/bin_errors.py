@@ -139,7 +139,8 @@ def _rebuild(spec, play, late):
         for servo in spec.actuators:
             servo.delay = late / 1000
             # A command between two steps of the physics acts from the next one on.
-            servo.nsample = ceil(servo.delay / spec.option.timestep)
+            # Without round() 0.07 / 0.005 would be a little more than 14 whole steps.
+            servo.nsample = ceil(round(servo.delay / spec.option.timestep, 6))
 
 
 class Push(NamedTuple):
@@ -151,7 +152,7 @@ class Push(NamedTuple):
     def steps(self, dt):
         """The first step in which it acts, and the first one after it."""
         first = round(self.moment / dt)
-        return first, first + round(SETUP["push_s"] / dt)
+        return first, first + max(1, round(SETUP["push_s"] / dt))
 
     def __call__(self, model, data):
         """Between two steps, so a force that is set here acts in the next one."""
@@ -193,8 +194,11 @@ def read(words):
 
 
 def label(error):
-    """The words that read() takes, as they stand in the tables."""
-    return " ".join(f"{name} {size:g}" for name, size in batched(error, 2, strict=True))
+    """The words that read() takes, as they stand in the tables. No digit gets lost."""
+    return " ".join(
+        f"{name} {np.format_float_positional(size, trim='-')}"
+        for name, size in batched(error, 2, strict=True)
+    )
 
 
 def sizes(error):

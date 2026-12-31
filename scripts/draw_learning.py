@@ -105,7 +105,7 @@ def draw(path):
         parts += draw_field(field, curves, words, box, ends)
     y = TOP + HEIGHT + 44
     parts.append(text(MARGIN + LEFT, y, words["steps"], size=13, color=MUTED))
-    x = MARGIN + LEFT + width + APART
+    x = MARGIN + LEFT + (WIDTH - 2 * MARGIN + APART) / 2  # from the middle on
     for color, name in ((CHOSEN, words["chosen"]), (OTHER, words["others"])):
         parts.append(line([(x, y - 4), (x + 22, y - 4)], color, 2))
         parts.append(text(x + 30, y, name, size=13, color=INK))

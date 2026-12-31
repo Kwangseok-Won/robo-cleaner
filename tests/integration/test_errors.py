@@ -65,12 +65,14 @@ def test_no_error_gives_the_same_episode(modules, plain, tmp_path, monkeypatch, 
 def test_several_errors_reach_the_episode_and_its_line(
     modules, plain, tmp_path, monkeypatch, capsys
 ):
-    """All of them have size 0 here, so the rest of the line must stay."""
+    """All of them have size 0 here, so the rest of the line must stay. The option may
+    also come once for every error."""
     _, table = modules
     monkeypatch.chdir(tmp_path)
     words = ["zero", "0", "play", "0", "push", "0", "noise", "0"]
     seeds = ["--seeds", "1003", "1003"]
-    monkeypatch.setattr(sys, "argv", ["eval30.py", *seeds, "--error", *words])
+    options = ["--error", *words[:4], "--error", *words[4:]]
+    monkeypatch.setattr(sys, "argv", ["eval30.py", *seeds, *options])
     table.main()
     path = Path(f"results/eval/layout_1003_1003_{'_'.join(words)}.csv")
     with path.open(encoding="utf-8", newline="") as stream:
@@ -100,8 +102,9 @@ def test_the_arm_is_another_one_but_nobody_tells_the_controller(
 
     monkeypatch.setattr(bins.BinRecord, "observe", look)
     error = "play 0.25 late 20 push 10"
-    words = ["run.py", "--seed", "1003", "--condition", "layout", "--error"]
-    monkeypatch.setattr(sys, "argv", words + error.split())
+    words = ["run.py", "--seed", "1003", "--condition", "layout"]
+    words += ["--error", "play", "0.25", "late", "20", "--error", "push", "10"]
+    monkeypatch.setattr(sys, "argv", words)
     assert run.cli() == 0
     summary = json.loads(capsys.readouterr().out)
     assert (summary["error"], summary["outcome"]) == (error, "success")
@@ -199,9 +202,10 @@ def follow(errors, model):
     return np.array(angles)
 
 
-@pytest.mark.parametrize(("size", "steps"), [(20, 4), (12, 3), (100, 20)])
+@pytest.mark.parametrize(("size", "steps"), [(20, 4), (12, 3), (70, 14), (100, 20)])
 def test_a_late_servo_does_the_same_only_later(modules, size, steps):
-    """The physics counts in steps of 5 ms, so 12 ms become 15."""
+    """The physics counts in steps of 5 ms, so 12 ms become 15. In the numbers of the
+    computer 0.07 / 0.005 is a little more than 14, but still 14 steps and not 15."""
     errors, _ = modules
     plain, late = (follow(errors, build(errors, *e)) for e in ((), ("late", size)))
     # Without a memory of the time before, the servos would go to 0 rad at first. With
@@ -244,6 +248,16 @@ def test_the_seed_draws_the_direction_and_the_moment_of_a_push(modules):
     np.testing.assert_array_equal(forces(1099, 5, "zero", 1, "late", 20), seen)
 
 
+@pytest.mark.parametrize(("seconds", "steps"), [(0.1, 20), (0.005, 1), (0.002, 1)])
+def test_a_push_acts_for_at_least_one_step(modules, monkeypatch, seconds, steps):
+    """Without one it would stand in the table and nobody would have felt it."""
+    errors, _ = modules
+    monkeypatch.setitem(errors.SETUP, "push_s", seconds)
+    plan = errors.prepare(1003, "push", 10).push
+    first, last = plan((*move, None) for move in MOVES.items()).steps(0.005)
+    assert last - first == steps
+
+
 def wrong_zeros(model):
     """In degrees, the way in which the servos make use of them."""
     shift, gain = model.actuator_biasprm[:, 0], model.actuator_gainprm[:, 0]
@@ -265,6 +279,25 @@ def test_the_older_draws_stay_and_do_not_depend_on_other_errors(modules):
     for error in (("base", 0.003), together):
         moved = build(errors, *error).geom("marker_1").pos - marker
         np.testing.assert_allclose(moved, shift, atol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("error", "words"),
+    [
+        ((), ""),
+        (("late", 20.0), "late 20"),
+        (("late", 20.00001), "late 20.00001"),  # one step of the physics later
+        (("height", -0.002, "soft", 0.982), "height -0.002 soft 0.982"),
+        (("base", 1e-05), "base 0.00001"),
+        (("push", 1234567.0), "push 1234567"),
+        (("together", 1), "together 1"),
+        (("zero", 0.1 + 0.2), "zero 0.30000000000000004"),
+    ],
+)
+def test_the_words_in_a_table_lead_back_to_the_same_error(modules, error, words):
+    errors, _ = modules
+    assert errors.label(error) == words
+    assert errors.read(words.split()) == error
 
 
 def test_the_order_of_the_errors_does_not_matter(modules):

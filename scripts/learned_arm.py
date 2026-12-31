@@ -39,8 +39,15 @@ SIZE, CHANGE, UNIT = (  # of every axis. The unit is that of the inputs, not a l
     np.array([SETUP[f"{kind}_m"]] * 3 + [np.deg2rad(SETUP[f"{kind}_deg"])] * 2)
     for kind in ("size", "change", "unit")
 )
+GENTLE = CHANGE / 10  # in one cycle, while the jaws may still be around the box
 PAST = 3  # cycles that it remembers
 INPUTS = AXES * (PAST + 4) + 7 + len(ACTING)
+
+
+def shares(offset, limit):
+    """Every axis as a share of its limit. One that may not move at all has none."""
+    none = np.zeros_like(offset)
+    return np.divide(offset, limit, out=none, where=limit > 0)
 
 
 class Arms:
@@ -178,7 +185,7 @@ class Correction:
             at_the_tip((sent - angles)[:, ARM]),
             at_the_tip(moved),
             SETUP["load_factor"] * share[:, ARM],
-            self.offset / SIZE,
+            shares(self.offset, SIZE),
             np.stack(others, axis=1),
             np.eye(len(ACTING))[[ACTING.index(stage)] * self.count],
         ]
@@ -193,11 +200,16 @@ class Correction:
         if answer is None:
             if not self.offset.any():
                 return np.zeros((self.count, 5))
-            step = np.clip(-self.offset, -CHANGE, CHANGE)
-            self.arms.place(self.due)
-            self.frame = self.arms.frame()
-        else:
-            step = np.clip(answer, -1, 1) * CHANGE
+            return self.lead(0.0, CHANGE)
+        return self.move(np.clip(answer, -1, 1) * CHANGE)
+
+    def lead(self, goal, most):
+        """Bring the offset to this one, by so much in a cycle. No network is asked."""
+        self.arms.place(self.due)
+        self.frame = self.arms.frame()
+        return self.move(np.clip(goal - self.offset, -most, most))
+
+    def move(self, step):
         self.offset = np.clip(self.offset + step, -SIZE, SIZE)
         return np.linalg.solve(self.frame, self.offset[:, :, None])[:, :, 0]
 
@@ -208,6 +220,8 @@ class LearnedArm:
     def __init__(self, below, net):
         self.below, self.net = below, net
         self.correction = Correction(1)
+        self.way = []  # the plan and the offset of every cycle of this attempt
+        self.back = False
 
     def __call__(self, stage, model, data, command, speed, acceleration):
         """The one place that reads the arm: its encoders, its motors, the command."""
@@ -216,8 +230,26 @@ class LearnedArm:
             base = self.below(stage, model, data, command, speed, acceleration)
         seen = command, encoder(model, data), data.ctrl.copy(), load(model, data)
         inputs = self.correction.look(stage, *(values[None] for values in seen))
+        if stage == "retry":
+            self.back = True
+            return base + self.correction.lead(self.before(command), GENTLE)[0]
+        if self.back:  # another plan begins
+            self.way, self.back = [], False
         answer = None if inputs is None else self.net(inputs)
-        return base + self.correction.turn(answer)[0]
+        extra = self.correction.turn(answer)[0]
+        # A copy, because drive_stage() adds the correction to this very array.
+        self.way.append((command[ARM].copy(), self.correction.offset[0]))
+        return base + extra
+
+    def before(self, command):
+        """The offset that this posture of the plan had on the way to the box.
+
+        With an empty hand the arm goes back over the tower as it has come. No network
+        has learned that. What let the open jaws pass there on the way in should let
+        them pass once more. Of several cycles with this posture the last one counts.
+        """
+        postures, offsets = map(np.array, zip(*reversed(self.way), strict=True))
+        return offsets[np.linalg.norm(postures - command[ARM], axis=1).argmin()]
 
 
 def settings(below):
@@ -238,7 +270,8 @@ def read(path):
             if names:
                 others = f"other values of {', '.join(names)} in [{table}]"
                 raise ValueError(f"{path.name} was learned with {others}")
-        net = Net([stored[f"layer_{k}"] for k in range(6)])
+        count = sum(name.startswith("layer_") for name in stored.files)
+        net = Net([stored[f"layer_{k}"] for k in range(count)])
     if net.layers[0].shape[0] != INPUTS or net.layers[-1].shape != (AXES,):
         raise ValueError(f"{path.name} belongs to another network")
     return net

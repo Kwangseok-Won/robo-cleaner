@@ -202,9 +202,36 @@ def test_a_robot_that_moves_without_an_empty_bin_is_not_forgotten(tool, tmp_path
         lambda rows: [*rows[:-1], rows[-1] | {"outcome": "failure", "all": "0"}],
     )
     lines = list(tool.report(tool.Study(figure)))
-    assert [line for line in lines if "NO STOP" in line] == [
+    assert [line for line in lines if "seed 502" in line] == [
         "NO STOP in seed 502 of learned/push.csv"
     ]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "reason", "what"),
+    [
+        ("stop", "Unexpected markers", "STOP FOR ANOTHER REASON (Unexpected markers)"),
+        ("error", "disk full", "ERROR (disk full)"),
+        ("success", "", "NO STOP"),
+    ],
+)
+def test_a_wrong_end_without_an_empty_bin_is_called_by_its_name(
+    tool, tmp_path, outcome, reason, what
+):
+    """Only a robot that went on has moved. A stop for another reason is still one."""
+    figure = small(tmp_path, ["11", "11", "11", "11"])
+    wrong = {"outcome": outcome, "reason": reason, "all": "0"}
+    change(tmp_path / "learned/push.csv", lambda rows: [*rows[:-1], rows[-1] | wrong])
+    lines = list(tool.report(tool.Study(figure)))
+    assert [line for line in lines if "seed 502" in line] == [
+        f"{what} in seed 502 of learned/push.csv"
+    ]
+
+
+def test_without_a_layout_that_counts_there_is_nothing_to_compare(tool, tmp_path):
+    figure = small(tmp_path, ["", "", "", ""])
+    with pytest.raises(ValueError, match="None of these layouts has an empty bin"):
+        tool.Study(figure)
 
 
 @pytest.mark.parametrize(
@@ -228,6 +255,58 @@ def test_tables_that_do_not_belong_together_are_refused(tool, tmp_path, changes,
         tool.Study(figure)
 
 
+def test_the_order_of_errors_and_parts_makes_no_other_table(tool, tmp_path):
+    """The words stand in a table as somebody typed them."""
+    figure = small(tmp_path, ["01", "01", "01", "01"])
+    words = json.loads(figure.read_text(encoding="utf-8"))
+    words["controls"][2]["control"] = "steady sag lag"
+    words["conditions"].append({"name": "two", "table": "other"})
+    figure.write_text(json.dumps(words), encoding="utf-8")
+
+    def write_all(table, *errors):
+        """The same rows, with one error in two folders and another one in the rest."""
+        for number, folder in enumerate(FOLDERS):
+            new = {"error": errors[number // 2]}
+            if folder == "steady":
+                new["control"] = "steady lag sag"
+            path = tmp_path / folder / "push.csv"
+            with path.open(encoding="utf-8", newline="") as stream:
+                rows = [row | new for row in csv.DictReader(stream)]
+            write(path.with_name(f"{table}.csv"), rows)
+
+    write_all("push", "push 10 zero 0.5", "zero 0.50 push 10")
+    write_all("other", "push 10", "push 10")
+    study = tool.Study(figure)
+    assert len(study.kept("push", "steady")) == 1
+    # These two would count the same episodes as two conditions.
+    write_all("other", "zero 0.5 push 10", "zero 0.5 push 10")
+    with pytest.raises(ValueError, match="other errors than one alone"):
+        tool.Study(figure)
+
+
+@pytest.mark.parametrize("code", ["5748bae+", "unknown"])
+def test_code_that_no_commit_has_is_told(tool, tmp_path, code):
+    """Two such tables may come from different code although they name the same one."""
+    figure = small(tmp_path, ["01", "01", "01", "01"])
+    assert "no commit" not in "\n".join(tool.report(tool.Study(figure)))
+    for folder in FOLDERS:
+        change(
+            tmp_path / folder / "push.csv",
+            lambda rows: [row | {"code": code} for row in rows],
+        )
+    assert f"Code {code} is no commit" in "\n".join(tool.report(tool.Study(figure)))
+
+
+def test_pushes_of_another_length_are_not_counted_from_these_settings(
+    tool, tmp_path, monkeypatch
+):
+    figure = small(tmp_path, ["01", "01", "01", "01"])
+    tool.Study(figure)
+    monkeypatch.setitem(tool.bin_errors.SETUP, "push_s", 0.5)
+    with pytest.raises(ValueError, match=r"push_s was 0\.1 for these tables"):
+        tool.Study(figure)
+
+
 def test_a_layout_that_counts_twice_is_refused(tool, tmp_path):
     figure = small(tmp_path, ["01", "01", "01", "01"])
     change(tmp_path / "steady/push.csv", lambda rows: [*rows, rows[0]])
@@ -246,6 +325,19 @@ def test_the_dots_stand_where_the_axis_says(tool, tmp_path):
     for kept, line in zip((0, 5, 10, 7), lines, strict=True):
         found = [(float(x) - ends[0]) / (ends[1] - ends[0]) for x in line]
         assert found == pytest.approx(tool.interval(kept, 10), abs=0.001)
+
+
+def test_the_colour_belongs_to_the_controller_and_not_to_its_place(tool, tmp_path):
+    figure = small(tmp_path, ["01", "01", "01", "01"])
+    words = json.loads(figure.read_text(encoding="utf-8"))
+    dot = re.compile(r'<circle [^>]*fill="(#\w+)" stroke="(#\w+)"')
+    v10, steady, white = tool.V10, tool.STEADY, "#ffffff"
+    looks = [(white, v10), (v10, white), (white, steady), (steady, white)]
+    assert v10 != steady and dot.findall(tool.draw(figure)) == looks
+    for order in ((0, 2, 1, 3), (3, 0), (1,)):  # and it need not be four of them
+        some = words | {"controls": [words["controls"][k] for k in order], "pairs": []}
+        figure.write_text(json.dumps(some), encoding="utf-8")
+        assert dot.findall(tool.draw(figure)) == [looks[k] for k in order]
 
 
 def test_the_stored_picture_shows_the_stored_tables(tool, study):
@@ -316,4 +408,4 @@ def test_a_stored_episode_comes_out_again(tool, study, tmp_path, monkeypatch, fo
 def test_the_final_comparison_ran_once_on_the_seeds_of_the_plan(study):
     assert study.seeds == [str(seed) for seed in range(500, 600)]
     assert len(study.rows) == 32
-    assert study.moved_without_a_bin() == []
+    assert list(study.not_as_asked()) == []

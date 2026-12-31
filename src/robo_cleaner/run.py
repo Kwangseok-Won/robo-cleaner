@@ -203,12 +203,14 @@ def cli() -> int:
     parser.add_argument(
         "--error",
         nargs="+",
+        action="extend",
         metavar="NAME SIZE",
         help="errors of the real world, see scripts/bin_errors.py",
     )
     parser.add_argument(
         "--control",
         nargs="+",
+        action="extend",
         metavar="NAME",
         help=f"instead of v1.0: {', '.join(CONTROLS)}. Its parts may follow",
     )

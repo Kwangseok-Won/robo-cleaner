@@ -213,8 +213,8 @@ def drive_stage(
     what to add to the command of the five arm joints. The jaws always stay as planned,
     because an empty hand shows in how far they are from their command. As data.ctrl is
     not the plan any more, the next stage has to be told where the plan stands: start.
-    Anything but five numbers ends the motion before it reaches the arm. np.clip() would
-    let NaN pass, and one number would count for all five joints.
+    Anything but five real numbers ends the motion before it reaches the arm. np.clip()
+    would let NaN pass, and one number would count for all five joints.
     """
     if start is None:
         start = data.ctrl.copy()
@@ -229,9 +229,15 @@ def drive_stage(
                 if correct is not None:
                     speed = 6 * u * (1 - u) / duration * (goal - start)
                     acceleration = (6 - 12 * u) / duration**2 * (goal - start)
-                    extra = np.asarray(correct(command, speed, acceleration))
-                    if extra.shape != (5,) or not np.isfinite(extra).all():
+                    try:
+                        extra = np.asarray(correct(command, speed, acceleration))
+                    except ValueError as fault:  # a matrix without an answer as well
+                        raise MotionError("Unsafe correction") from fault
+                    real = extra.shape == (5,) and extra.dtype.kind in "iuf"
+                    if not (real and np.isfinite(extra).all()):
                         raise MotionError("Unsafe correction")
+                    if before_step is not None:  # it may have taken too long
+                        before_step()
                     low, high = model.actuator_ctrlrange[:5].T
                     command[:5] = np.clip(command[:5] + extra, low, high)
                 data.ctrl[:] = command

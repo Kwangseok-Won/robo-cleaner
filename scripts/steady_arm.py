@@ -27,9 +27,11 @@ from pick_poc import PAN, PERIOD, TIP
 
 SETUP = pick.CONFIG["steady_arm"]
 PARTS = ("sag", "lag", "lean", "rise", "grip", "landing")
-COMING = ("prepare", "approach")  # the open jaws are on their way over the tower
+# The open jaws are on their way over the tower, or go back over it with an empty hand.
+COMING = ("prepare", "approach", "retry")
 PLACING = ("lower", "release", "retreat", "settle")  # the arm is at the bin
 NEAR = 2  # cycles before and after, for the speed from readings in whole steps
+TINY = 1e-6  # stands for a setting of 0, by which nobody can divide
 
 
 class SteadyArm:
@@ -65,7 +67,7 @@ class SteadyArm:
             self.done = stage != "prepare"
             if self.give is None or self.done:
                 self.measure()
-        growth = PERIOD / SETUP["blend_s"]
+        growth = PERIOD / max(SETUP["blend_s"], PERIOD)
         self.share = min(1.0, self.share + growth)
         weight = self.weight(command)
         extra = np.zeros(5)
@@ -74,7 +76,7 @@ class SteadyArm:
         if "lag" in self.parts:
             extra += self.lag * speed[ARM] + self.swing * acceleration[ARM]
         if "lean" in self.parts:
-            side = np.clip(weight / SETUP["lean_load_nm"], -1, 1)
+            side = np.clip(weight / max(SETUP["lean_load_nm"], TINY), -1, 1)
             extra += np.deg2rad(SETUP["lean_deg"]) * side
         extra *= self.share
         if "rise" in self.parts:
@@ -115,7 +117,7 @@ class SteadyArm:
         lacking = lacking[middle]
         common = np.linalg.lstsq(causes.reshape(-1, 3), lacking.ravel())[0]
         usual = np.sqrt((causes**2).mean(axis=(0, 1)))
-        hint = SETUP["common_readings"] * np.diag(usual)
+        hint = max(SETUP["common_readings"], TINY) * np.diag(usual)
         found = []
         for joint in range(5):
             rows = np.vstack([causes[:, joint], hint])

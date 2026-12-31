@@ -3,7 +3,9 @@
 import csv
 import json
 import os
+import re
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -125,6 +127,60 @@ def test_a_lesson_follows_the_loss_of_ppo(school, monkeypatch):
             np.testing.assert_allclose(slope, other, atol=1e-6, err_msg=name)
 
 
+def test_a_lesson_with_few_answers_teaches_as_well(school, tried, monkeypatch):
+    """With less than half a part there was no step at all, and nobody was told."""
+    *_, kept = tried
+    monkeypatch.setitem(school.SETUP, "part", 3 * kept["on"].size)
+    monkeypatch.setitem(school.SETUP, "rounds", 1)
+    rng = np.random.default_rng(0)
+    widths = kept["inputs"].shape[-1], kept["truth"].shape[-1]
+    net, critic = (
+        school.fresh((wide, 8, last), rng, 0.5)
+        for wide, last in zip(widths, (school.AXES, 1), strict=True)
+    )
+    steps = dict.fromkeys(("net", "critic"), 0)
+
+    class Tool:
+        def __init__(self, name):
+            self.name = name
+
+        def step(self, slopes):
+            steps[self.name] += 1
+
+    tools = {name: Tool(name) for name in steps}
+    spread = np.zeros(school.AXES, np.float32)
+    school.learn(kept, net, critic, spread, tools, rng)
+    assert steps == {"net": 1, "critic": 1}
+
+
+@pytest.mark.parametrize(
+    ("settings", "why"),
+    [
+        ({"episodes": 5}, "episodes = 5 is no even number"),
+        ({"episodes": 0}, "episodes = 0 is no even number"),
+        ({"exam": 6}, "exam = 6 is no multiple of episodes = 4"),
+        ({"exam": 0}, "exam = 0 is no multiple of episodes = 4"),
+        ({"shelf": 10}, "shelf = 10 is no multiple of episodes = 4"),
+        ({"shelf": 4}, "shelf = 4 leaves too few arms beside exam = 4"),
+        ({"warm_up": 2}, "learns nothing in the turns of warm_up"),
+        ({"steady": {"spread": [0.1, 0]}}, "spread of steady: every axis"),
+        ({"ranges": RANGES | {"noise": [0, 9]}}, "Only a photograph would show noise"),
+    ],
+)
+def test_numbers_that_do_not_go_together_are_refused(
+    school, plans, tmp_path, monkeypatch, settings, why
+):
+    monkeypatch.setattr(school, "Classroom", lambda *_: pytest.fail("It has begun"))
+    for below in school.BELOW:
+        school.check_setup(below)  # those of the settings file are fine
+    for name, value in (SMALL | settings).items():
+        monkeypatch.setitem(school.SETUP, name, value)
+    monkeypatch.setattr(school, "RANGES", school.SETUP["ranges"])
+    with pytest.raises(ValueError, match=why):
+        school.train("steady", 1, tmp_path / "runs", plans[:2])
+    assert not (tmp_path / "runs").exists()
+
+
 def test_the_steps_lead_down_to_the_lowest_point(school):
     place = np.array([3.0, -2.0], np.float32)
     tool = school.Adam([place], 0.05)
@@ -193,6 +249,75 @@ def test_looking_ahead_stops_where_an_episode_ends(school):
     np.testing.assert_allclose(gain[:2, 1], [first + fade * trust * 1.75, 1.75])
 
 
+@pytest.mark.parametrize(
+    ("low", "high", "ends"),
+    [
+        (0.0, 0.5, {0.5: 1.0}),
+        (-0.002, 0.002, {-0.002: 0.5, 0.002: 0.5}),
+        (0.1, 0.5, {0.5: 1.0}),  # the smallest one is not as large as it gets
+        (-0.5, 0.0, {-0.5: 1.0}),
+        (0.0, 0.0, {}),
+    ],
+)
+def test_the_largest_error_is_the_one_farthest_from_nothing(school, low, high, ends):
+    rng = np.random.default_rng(0)
+    found = np.array([school.some_size(rng, low, high) for _ in range(4000)])
+    for size, share in ends.items():
+        expected = share * SETUP["largest"]
+        assert (found == size).mean() == pytest.approx(expected, abs=0.03)
+    absent = SETUP["absent"] if ends else 1.0
+    assert (found == 0).mean() == pytest.approx(absent, abs=0.03)
+    assert low <= found[found != 0].min(initial=high) and found.max() <= max(high, 0)
+
+
+def test_the_critic_always_sees_numbers(school, plans, monkeypatch):
+    """Even where nobody has some kind of error, or a push begins in this very step.
+
+    0 / 0 would go into the weights with the first lesson, and none of them recovers.
+    """
+    for name in ("softer", "play", "late", "worn", "mass", "height", "push"):
+        monkeypatch.setitem(school.RANGES, name, [0.0, 0.0])
+    monkeypatch.setitem(school.SETUP, "critic_ahead_s", 0.0)
+    room = school.Classroom("steady", 4)
+    room.shelf([[school.draw(4000 + k, 1, plans) for k in range(4)]])
+    room.take([0, 1, 2, 3], range(4))
+    room.episodes.pushed[1] = room.episodes.steps, room.episodes.steps + 20
+    seen = []
+
+    def answer(inputs):
+        seen.extend((inputs, room.teacher.look()))
+        return np.zeros((4, school.AXES))
+
+    room.cycle(answer)
+    assert len(seen) == 2 and all(np.isfinite(values).all() for values in seen)
+
+
+def test_weights_that_are_no_numbers_end_the_run(school, plans, tmp_path, monkeypatch):
+    """choose() would put them in the place of the good ones."""
+    for name, value in SMALL.items():
+        monkeypatch.setitem(school.SETUP, name, value)
+
+    def spoil(kept, net, critic, *_, **options):
+        critic.layers[0][0, 0] = np.nan
+        return {"known": 0.0, "apart": 0.0, "steps": 1}
+
+    monkeypatch.setattr(school, "learn", spoil)
+    with pytest.raises(ValueError, match="Lesson 1 gave weights that are no numbers"):
+        school.train("steady", 1, tmp_path, plans[:2])
+    assert not list(tmp_path.iterdir())  # and the name is free again
+
+
+@pytest.mark.parametrize("hidden", [[8], [8, 8, 8], [8, 8, 5]])
+def test_a_network_with_any_number_of_layers_comes_back(school, tmp_path, hidden):
+    """The last one would lose a layer without a word, because its sizes still fit."""
+    rng = np.random.default_rng(0)
+    net = school.fresh((school.INPUTS, *hidden, school.AXES), rng, 1.0)
+    path = tmp_path / "steady_1_001.npz"
+    school.store(path, net, "steady", spread=np.zeros(5))
+    inputs = rng.normal(size=(3, school.INPUTS)).astype(np.float32)
+    np.testing.assert_array_equal(school.read(path)(inputs), net(inputs))
+
+
 def test_every_episode_has_another_arm_from_the_ranges(school, plans):
     """Errors are missing in half of them, and as large as they get in a quarter."""
     jobs = [school.draw(number, 1, plans) for number in range(4000, 4400)]
@@ -232,8 +357,17 @@ def test_every_episode_has_another_arm_from_the_ranges(school, plans):
         assert len(set(np.round(found, 9))) > 80  # and many sizes in between
 
 
-def test_no_layout_of_an_evaluation_is_used_to_learn(plans):
-    assert SETUP["first_layout"] == 4000
+def test_no_layout_of_an_evaluation_is_used_to_learn(school, plans, monkeypatch):
+    assert SETUP["first_layout"] == 4000 and SETUP["last_layout"] == 6999
+    guide = (ROOT / "docs/robust_control.md").read_text(encoding="utf-8")
+    # The next ones served to compare the controllers.
+    assert re.search(r"시드 7000\W7399", guide)
+    monkeypatch.setattr(school, "LAST", plans[1].seed)
+    assert len(school.plans_of("steady", 2)) == 2
+    with pytest.raises(
+        ValueError, match="layouts = 3 is too many: only 2 of the seeds"
+    ):
+        school.plans_of("steady", 3)
     assert all(plan.layout.condition == "layout" for plan in plans)
     assert min(plan.seed for plan in plans) == 4000
     first, last = SETUP["choose_seeds"]
@@ -481,6 +615,15 @@ def test_two_runs_never_mix(school, trained, plans, monkeypatch):
     with pytest.raises(pytest.fail.Exception, match="It has begun"):
         school.train("steady", 1, other, plans[:2])
 
+    def meanwhile(*_):
+        """Another program starts the same run while this one still unfolds its arms."""
+        school.train("steady", 1, other, plans[:2])
+
+    monkeypatch.setattr(school, "Classroom", meanwhile)
+    with pytest.raises(ValueError, match=r"steady_1\.csv is from an earlier run"):
+        school.train("steady", 1, other, plans[:2])
+    assert not (other / "steady_1.csv").exists()  # nothing has come of either of them
+
 
 def test_the_arms_of_the_exam_serve_for_nothing_else(trained):
     """They are the first four on the shelf. The last lesson is the smallest one."""
@@ -541,7 +684,8 @@ def test_the_very_last_state_counts_where_networks_are_compared(
 @render
 def test_a_reaction_and_a_path_can_be_told_apart(school, tmp_path, monkeypatch, capsys):
     """A network that lets a soft arm go down onto the box, but not a healthy one."""
-    settings = {"choose_seeds": [1003, 1004], "choose_errors": ["", "soft 0.9"]}
+    settings = {"choose_seeds": [1003, 1004]}
+    settings["choose_errors"] = ["soft 0.9", "", "soft 0.9"]
     for name, value in settings.items():
         monkeypatch.setitem(school.SETUP, name, value)
     monkeypatch.setattr(school, "WEIGHTS", tmp_path)
@@ -557,16 +701,69 @@ def test_a_reaction_and_a_path_can_be_told_apart(school, tmp_path, monkeypatch, 
     school.store(tmp_path / "steady.npz", net, "steady")
     path = school.explain("steady")
     table = capsys.readouterr().out.splitlines()
-    kept = [line.split()[-4:] for line in table[1:3]]
-    assert kept == [["2", "2", "2", "2"], ["2", "0", "2", "2"]]
+    kept = [line.split()[-4:] for line in table[1:4]]
+    # There is no path before the arm without errors had its turn.
+    assert kept[0] == ["2", "0", "-", "2"]
+    assert kept[1:] == [["2", "2", "2", "2"], ["2", "0", "2", "2"]]
     assert np.abs([*path.values()]).max() < 2e-4
-    assert [line.split()[0] for line in table[5:]] == [*school.ACTING]
+    assert [line.split()[0] for line in table[6:]] == [*school.ACTING]
+
+
+def test_a_path_leaves_an_axis_alone_that_may_not_move(school, monkeypatch):
+    """0 / 0 would send every arm on a path of NaN, and explain() would count none."""
+    change = np.array([0.002, 0.002, 0.002, 0.0, 0.0])
+    monkeypatch.setattr(school, "CHANGE", change)
+
+    place = np.array([[0.001, 0, 0, 0, 0], [0, 0, 0.002, 0, 0]])
+    room = SimpleNamespace(
+        correction=SimpleNamespace(offset=place), episodes=SimpleNamespace(cycle=7)
+    )
+    answer = school.along({7: np.array([0.003, 0, 0, 0, 0])}, room)(None)
+    np.testing.assert_allclose(answer, [[1, 0, 0, 0, 0], [1.5, 0, -1, 0, 0]])
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        (["choose", "steady", "--seed", "2"], "--seed is only for train"),
+        (["explain", "steady", "--seed", "2"], "--seed is only for train"),
+        (["explain", "steady", "--out", "runs"], "explain reads the network in"),
+    ],
+)
+def test_an_option_that_would_do_nothing_is_refused(
+    school, monkeypatch, capsys, words, why
+):
+    """Otherwise it looks as if run 2 had been chosen, but it was another one."""
+    for name in ("choose", "explain"):
+        monkeypatch.setattr(school, name, lambda *_: pytest.fail("It has begun"))
+    monkeypatch.setattr(sys, "argv", ["learn_correction.py", *words])
+    with pytest.raises(SystemExit) as stop:
+        school.main()
+    assert stop.value.code == 2 and why in capsys.readouterr().err
+
+
+def test_the_options_of_a_run_reach_it(school, tmp_path, monkeypatch):
+    runs = []
+    monkeypatch.setattr(school, "train", lambda *words: runs.append(words))
+    monkeypatch.setattr(school, "choose", lambda *words: runs.append(words))
+    for words in (
+        ["train", "steady"],
+        ["train", "released", "--seed", "0", "--out", str(tmp_path)],
+        ["choose", "steady", "--out", str(tmp_path)],
+    ):
+        monkeypatch.setattr(sys, "argv", ["learn_correction.py", *words])
+        school.main()
+    assert runs == [
+        ("steady", 1, school.OUT),
+        ("released", 0, tmp_path),
+        ("steady", tmp_path),
+    ]
 
 
 def test_the_curves_show_what_the_correction_adds(tmp_path, monkeypatch):
     """Every run has its own arms, so only the difference to no correction counts."""
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    from draw_learning import CHOSEN, HEIGHT, TOP, draw, read
+    from draw_learning import CHOSEN, HEIGHT, MARGIN, TOP, WIDTH, draw, read
 
     turns = {"steady_1": [(4, 9), (12, 2)], "steady_2": [(3, 3), (5, 8)]}
     for name, exams in turns.items():
@@ -591,6 +788,9 @@ def test_the_curves_show_what_the_correction_adds(tmp_path, monkeypatch):
     )  # and -5 a quarter from the lower one
     assert ">+10</text>" in drawing and ">\N{MINUS SIGN}10</text>" in drawing
     assert "steady_1: +10" in drawing and "steady_2: -3" in drawing
+    # Every word stands in the picture, also when there is one field and not two.
+    placed = [float(x) for x in re.findall(r'<text x="([\d.]+)"', drawing)]
+    assert len(placed) > 10 and max(placed) < WIDTH - MARGIN + 1
     (tmp_path / "steady_2.csv").write_text("turn,steps,exam,gained,lost\n1,5,,,\n")
     with pytest.raises(ValueError, match="has no exam"):
         draw(path)

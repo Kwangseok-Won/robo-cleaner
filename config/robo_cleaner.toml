@@ -285,6 +285,8 @@ common_readings = 0.3  # what the servos have in common, against the readings of
 # The stored weights belong to every line of this table. After a change they are refused.
 # How far the network may go from the command below it, along each of three directions and
 # about each of two turns on its own. All of them together move the tip by up to 16 mm.
+# Where a joint reaches the end of its range, only that joint is cut. Above the tower and
+# the bins the plan has the wrist there, so it can be 37 mm and the tool 7 degrees.
 size_m = 0.008
 size_deg = 4.0  # turn and lean of the tool
 change_m = 0.002  # in one control cycle
@@ -298,7 +300,8 @@ height_m = [0.07, 0.03]  # the same for the tip above the desk
 load_factor = 5  # for the loads of the arm motors, which are small shares
 
 [learning]  # scripts/learn_correction.py
-first_layout = 4000  # seeds from here on are only for learning
+first_layout = 4000  # seeds from here to the next line are only for learning
+last_layout = 6999  # docs/robust_control.md compared the controllers on those after it
 layouts = 1024
 episodes = 256  # side by side: 128 arms, each of them twice with opposite deviations
 turns = 100  # each of them ends with one lesson

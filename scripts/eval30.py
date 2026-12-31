@@ -293,12 +293,14 @@ def main():
     parser.add_argument(
         "--error",
         nargs="+",
+        action="extend",
         metavar="NAME SIZE",
         help="; ".join(f"{name}: {size}" for name, size in bin_errors.ERRORS.items()),
     )
     parser.add_argument(
         "--control",
         nargs="+",
+        action="extend",
         metavar="NAME",
         help=f"instead of v1.0: {', '.join(run.CONTROLS)}. Its parts may follow",
     )

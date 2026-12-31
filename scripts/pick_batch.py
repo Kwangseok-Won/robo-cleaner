@@ -31,14 +31,15 @@ from typing import NamedTuple
 import bin_errors
 import bin_layout
 import bin_motion
+import eval30
 import mujoco as mj
 import multi_bin as bins
 import numpy as np
 from bin_errors import ARM
-from learned_arm import Arms
+from learned_arm import ACTING, Arms
 from mujoco.batch import Batch
 from pick_poc import PAN, PERIOD, RADIUS, TIP, Workspace, default_workspace
-from steady_arm import COMING, NEAR, PLACING
+from steady_arm import COMING, NEAR, PLACING, TINY
 from steady_arm import SETUP as STEADY
 
 from robo_cleaner import run
@@ -48,10 +49,13 @@ HALF = bins.stack.SIZE / 2
 UPRIGHT = np.cos(np.deg2rad(STACK["alignment_max_deg"]))
 WALL = bins.pick.DESK + bins.RIM
 STANDBY = np.array(bins.pick.CONFIG["posture_rad"]["standby"])
+LIMIT = bins.pick.CONFIG["episode_limit_s"]
+STAGES = ("unfold", "prepare", *ACTING, "settle")
 # What the layout and the errors of an episode change in the compiled scene.
 OWN = ("actuator_gainprm", "actuator_biasprm", "actuator_delay", "jnt_range")
 OWN += ("geom_friction", "body_pos", "body_quat", "body_mass", "body_inertia")
 OWN += ("body_subtreemass", "body_invweight0", "dof_invweight0")
+OWN += ("dof_M0",)  # MuJoCo C reads the inertia of a free box from here
 # It changes these as well, which do not matter without a photograph.
 OTHERS = ("geom_pos", "qpos0", "key_qpos", "cam_pos", "cam_quat", "cam_poscom0")
 OTHERS += ("light_poscom0",)
@@ -97,16 +101,18 @@ def photographed(seed, error=(), room=None):
 
 
 def planned(seed, room=None):
-    """The episode of a seed, planned as if the camera had read its layout exactly."""
+    """The episode of a seed, planned as if the camera had read its layout exactly.
+
+    None if all bins are full. Settings with which no plan exists raise a ValueError.
+    """
     layout = bin_layout.draw(seed)
     x, y, turn = layout.tower
     middles = {number: np.array(place[:2]) for number, place in layout.bins.items()}
     empty = tuple(number for number in middles if number not in layout.occupied)
-    seen = bins.Observation(np.array([x, y]), np.pi / 2 + turn, middles, empty)
-    try:
-        _, moves = bin_motion.plan(seen, None, True, default_workspace(), room)
-    except ValueError:  # all bins are full
+    if not empty:
         return None
+    seen = bins.Observation(np.array([x, y]), np.pi / 2 + turn, middles, empty)
+    _, moves = bin_motion.plan(seen, None, True, default_workspace(), room)
     return Job(seed, (), layout, moves)
 
 
@@ -184,7 +190,9 @@ class OnWarp:
             hint = "uv run --locked --with mujoco-warp==4.1.0 python scripts/..."
             raise ValueError(f"This engine needs MuJoCo Warp: {hint}") from fault
         self.warp = mujoco_warp
-        self.scene = mujoco_warp.put_model(model, dict.fromkeys(OWN, count))
+        # It works out the inertia of a box from its mass, and has no dof_M0.
+        self.own = [name for name in OWN if name != "dof_M0"]
+        self.scene = mujoco_warp.put_model(model, dict.fromkeys(self.own, count))
         # The scene allows few iterations. MuJoCo C stops there too and says nothing.
         kinds = mujoco_warp.OverflowType
         self.lost = int(kinds.ALL & ~(kinds.ITERATIONS | kinds.LS_ITERATIONS))
@@ -207,7 +215,7 @@ class OnWarp:
                 array.assign(values[name].astype(array.numpy().dtype))
 
     def begin(self):
-        self._send(self.scene, self.model, OWN)
+        self._send(self.scene, self.model, self.own)
 
     def look(self):
         self._send(self.worlds, self.data, STATE)
@@ -254,11 +262,15 @@ class Episodes:
 
     play, late: whether gears turn freely in any of these episodes, and the longest time
     that a command needs in them, in milliseconds.
+    light: every box keeps the inertia of the light one, whatever it weighs. This is
+    wrong, but the stored weights were taught so, see models/correction/README.md.
     """
 
     CLOCK = ("cycle", "steps", "last")  # the same for all of them at any moment
 
-    def __init__(self, count, *, play=False, late=0, engine="mujoco", threads=1):
+    def __init__(
+        self, count, *, play=False, late=0, light=False, engine="mujoco", threads=1
+    ):
         parts = [*(("play", 1) if play else ()), *(("late", late) if late else ())]
         rebuild = bin_errors.prepare(0, *parts).rebuild
 
@@ -266,7 +278,7 @@ class Episodes:
             rebuild(spec)
             _watch(spec)
 
-        self.count = count
+        self.count, self.light = count, light
         self.scene = scene = bins.build(
             "apriltag", bins.BIN_IDS, True, False, rebuild=prepare
         )
@@ -283,6 +295,7 @@ class Episodes:
         self.torque = scene.actuator_forcerange[:, 1]
         self.hinges = scene.jnt_qposadr[scene.jnt_type == mj.mjtJoint.mjJNT_HINGE]
         self.motors = scene.jnt_qposadr[scene.actuator_trnid[:, 0]]
+        self.speeds = scene.jnt_dofadr[scene.actuator_trnid[:, 0]]
         joints = [scene.joint(number) for number in range(scene.njnt)]
         self.gears = [joint.id for joint in joints if joint.name.endswith("_play")]
         box, low = scene.joint("box_free"), scene.joint("support_free")
@@ -312,6 +325,8 @@ class Episodes:
             scene.actuator_delay[:] = size.get("late", 0) / 1000
             for name in OWN:
                 self.model[name][i] = getattr(scene, name)
+            if self.light:
+                self.model["dof_M0"][i] = self.plain["dof_M0"]
             start = bins.start(scene)
             for name in ("qpos", "ctrl", "history"):
                 self.data[name][i] = getattr(start, name)
@@ -321,6 +336,9 @@ class Episodes:
         for name in ("time", "qvel", "qacc_warmstart", "xfrc_applied"):
             self.data[name][...] = 0
         self._schedule([job.moves for job in jobs])
+        late = self.model["actuator_delay"].max()
+        if late > self.seconds[self.stages.index("hold")]:
+            raise ValueError(f"The jaws do not hold for as long as {late:g} s")
         self._rest(np.flatnonzero(rested))
         self.engine.begin()
         self._first_look()
@@ -331,11 +349,12 @@ class Episodes:
 
     def _rest(self, who):
         """Let these arms settle first, see start() in scripts/multi_bin.py."""
-        if not len(who):
+        steps = round(bin_errors.SETUP["rest_s"] / self.dt)
+        if not len(who) or not steps:
             return
         self.engine.begin()
         before = {name: self.data[name].copy() for name in STATE}
-        self.engine.step(who, round(bin_errors.SETUP["rest_s"] / self.dt))
+        self.engine.step(who, steps)
         joints = np.ix_(who, self.hinges)
         settled = self.data["qpos"][joints]
         for name, values in before.items():
@@ -432,11 +451,18 @@ class Episodes:
         """One control cycle: send the command, step the physics, look at the boxes."""
         stage, (command, *_) = self.stage, self.plan()
         if extra is not None:
+            if np.shape(extra) != (self.count, 5):
+                raise ValueError("Expected five numbers for every arm")
+            fine = np.isfinite(extra).all(axis=1)  # others are not sent, as at the arm
+            self._fail(~fine, "Unsafe correction", stage)
+            extra = np.where(fine[:, None], extra, 0)
             low, high = self.lower[ARM], self.upper[ARM]
             command[:, ARM] = np.clip(command[:, ARM] + extra, low, high)
         self.data["ctrl"][:] = command
         first, last = self.pushed.T
         for _ in range(round(PERIOD / self.dt)):
+            late = round((self.steps + 1) * self.dt, 9) > LIMIT
+            self._fail(np.full(self.count, late), "Episode timeout", stage)
             on = (first <= self.steps) & (self.steps < last)
             self.data["xfrc_applied"][:, self.gripper, :3] = self.force * on[:, None]
             self.engine.step(np.flatnonzero(self.active))
@@ -546,15 +572,33 @@ class Episodes:
     def _end(self, stage):
         """What is asked once, at the end of a stage."""
         if stage == "hold":
-            torque = self.data["actuator_force"][:, -1]
-            empty = torque >= -bins.TASK["empty_torque_max_nm"]
+            empty, held = self._hand()
             self._fail(empty, "empty_grasp", stage)
+            self._fail(~held, "holding_unknown", stage)
         if stage == "lift":
             above = self.bottom - self.surface - TASK["lift_min_m"]
             self._near(LIFT, 1 - above / SPARE)
             now, share = self.active, np.clip(-above / TASK["lift_min_m"], 0, 1)
             self.missing[now] = share[now]
             self._fail(above < 0, "Incomplete lift", stage)
+
+    def _hand(self):
+        """_empty_hand() of scripts/bin_motion.py: surely empty, and surely not.
+
+        The torque that a step leaves is that of the moment before it, so this works out
+        the one of now. The jaws have held for longer than a command needs, see begin().
+        """
+        angle = self.data["qpos"][:, self.motors[-1]]
+        error = angle - self.sent[:, -1]
+        shift, *slopes = self.model["actuator_biasprm"][:, -1, :3].T
+        speed = self.data["qvel"][:, self.speeds[-1]]
+        torque = self.gain[:, -1] * self.sent[:, -1] + shift
+        torque += slopes[0] * angle + slopes[1] * speed
+        torque = np.clip(torque, -self.torque[-1], self.torque[-1])
+        near = np.abs(error) <= bins.TASK["empty_angle_error_rad"]
+        unloaded = bins.TASK["empty_torque_max_nm"]
+        empty = near & (np.abs(torque) <= unloaded)
+        return empty, (error > 0) & (torque < -unloaded)
 
 
 class SteadyArms:
@@ -601,10 +645,10 @@ class SteadyArms:
         if cycle < self.first:
             return np.zeros((episodes.count, 5))
         self.now.place(command)
-        growth = PERIOD / STEADY["blend_s"]
+        growth = PERIOD / max(STEADY["blend_s"], PERIOD)
         self.share = min(1.0, self.share + growth)
         weight = self.now.weight
-        side = np.clip(weight / STEADY["lean_load_nm"], -1, 1)
+        side = np.clip(weight / max(STEADY["lean_load_nm"], TINY), -1, 1)
         extra = self.give * weight
         extra += self.lag * speed[:, ARM] + self.swing * acceleration[:, ARM]
         extra += np.deg2rad(STEADY["lean_deg"]) * side
@@ -638,7 +682,8 @@ class SteadyArms:
         count = len(angles)
         common = _least(causes.reshape(count, -1, 3), lacking.reshape(count, -1))
         usual = np.sqrt((causes**2).mean(axis=(1, 2)))
-        hint = STEADY["common_readings"] * usual[:, :, None] * np.eye(3)
+        share = max(STEADY["common_readings"], TINY)
+        hint = share * usual[:, :, None] * np.eye(3)
         meant = np.einsum("nij,nj->ni", hint, np.maximum(common, 0))
         found = [
             _least(
@@ -677,7 +722,14 @@ class SteadyArms:
 def _least(causes, effects):
     """Least squares for many small problems of the same size."""
     q, r = np.linalg.qr(causes)
-    return np.linalg.solve(r, np.einsum("nki,nk->ni", q, effects)[:, :, None])[:, :, 0]
+    size = np.abs(np.diagonal(r, axis1=1, axis2=2))
+    good = size.min(axis=1) > 1e-10 * size.max(axis=1)
+    aim = np.einsum("nki,nk->ni", q, effects)[:, :, None]
+    found = np.empty(size.shape)
+    found[good] = np.linalg.solve(r[good], aim[good])[:, :, 0]
+    for i in np.flatnonzero(~good):  # an arm that has not moved, as in SteadyArm
+        found[i] = np.linalg.lstsq(causes[i], effects[i])[0]
+    return found
 
 
 class Shelf:
@@ -741,28 +793,35 @@ def simulate(episodes, jobs, correct=None, until="settle"):
     episodes.look_back()
 
 
-def report(title, episodes):
+def report(title, episodes, until="settle"):
     """How many episodes were kept, and where the others ended."""
     lost = Counter(zip(episodes.where, episodes.reason, strict=True))
     del lost["", ""]
     faults = [f"{n} x {why} in {stage}" for (stage, why), n in lost.most_common()]
     kept = f"{title}: kept {episodes.active.sum()} of {episodes.count}"
+    if until != "settle":
+        kept += f" until the end of {until}"
     print("; ".join([kept, *faults]), flush=True)
 
 
-def compare(jobs, until, engine="warp"):
-    """MuJoCo C and another engine with the commands of v1.0. Distances in mm."""
+def compare(jobs, until, engine="warp", steady=False):
+    """MuJoCo C and another engine with the same controller. Distances in mm."""
     pair = one, other = [for_jobs(jobs, engine=name) for name in ("mujoco", engine)]
-    for episodes in pair:
+    arms = [SteadyArms(episodes) if steady else None for episodes in pair]
+    for episodes, arm in zip(pair, arms, strict=True):
         episodes.begin(jobs)
+        if arm is not None:
+            arm.begin()
     apart, begun = {}, time.perf_counter()
     for k, *_ in one.schedule:
         stage = one.stages[k]
-        if k > one.stages.index(until) or one.over:
+        if k > one.stages.index(until) or (one.over and other.over):
             break
-        for episodes in pair:
-            episodes.advance()
+        for episodes, arm in zip(pair, arms, strict=True):
+            episodes.advance(arm() if arm is not None else None)
         both = one.active & other.active
+        if not both.any():
+            continue  # no pair is left to measure
         way = one.data["qpos"] - other.data["qpos"]
         tip = (one.data["site_xpos"] - other.data["site_xpos"])[:, one.tip]
         gaps = way[:, one.box][:, :3], way[:, one.low][:, :3], tip
@@ -784,9 +843,13 @@ def main():
     parser.add_argument(
         "--seeds", type=int, nargs=2, default=(1000, 1029), metavar=("FIRST", "LAST")
     )
-    parser.add_argument("--error", nargs="+", default=(), metavar="NAME SIZE")
+    parser.add_argument(
+        "--error", nargs="+", action="extend", default=[], metavar="NAME SIZE"
+    )
     parser.add_argument("--steady", action="store_true", help="scripts/steady_arm.py")
-    parser.add_argument("--until", default="settle", help="the last stage to run")
+    parser.add_argument(
+        "--until", choices=STAGES, default="settle", help="the last stage to run"
+    )
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--speed", action="store_true", help="steps per second as well")
     parser.add_argument(
@@ -797,13 +860,21 @@ def main():
     )
     args = parser.parse_args()
     first, last = args.seeds
+    if not 0 <= first <= last:
+        parser.error("--seeds needs two numbers, the smaller one first")
+    if args.engine != "mujoco" and (args.speed or args.threads != 1):
+        parser.error("--engine compares on one thread, without --speed or --threads")
     try:
         error = bin_errors.read(args.error)
         room = STEADY["room_m"] if args.steady else None
         found = [photographed(seed, error, room) for seed in range(first, last + 1)]
         jobs = [job for job in found if job is not None]
+        if stopped := len(found) - len(jobs):
+            print(f"{stopped} of {len(found)} stopped before the first move")
+        if not jobs:
+            return
         if args.engine != "mujoco":
-            compare(jobs, args.until, args.engine)
+            compare(jobs, args.until, args.engine, args.steady)
             return
         episodes = for_jobs(jobs, threads=args.threads)
     except ValueError as fault:
@@ -812,11 +883,16 @@ def main():
     begun = time.perf_counter()
     simulate(episodes, jobs, correct, args.until)
     seconds = time.perf_counter() - begun
-    report(bin_errors.label(error) or "no error", episodes)
+    report(bin_errors.label(error) or "no error", episodes, args.until)
+    goals = zip(episodes.target, jobs, strict=True)
+    wrong = sum(bins.BIN_IDS[k] not in eval30.asked(job.layout) for k, job in goals)
+    if wrong:
+        print(f"{wrong} of {len(jobs)} went to another bin than eval30.py asks for")
     if args.speed:
         whole = episodes.steps * episodes.dt
         steps = np.nan_to_num(episodes.ended, nan=whole).sum() / episodes.dt
-        print(f"{steps / seconds:,.0f} steps a second, all in, {args.threads} threads")
+        threads = episodes.engine.batch.nthread
+        print(f"{steps / seconds:,.0f} steps a second, all in, {threads} threads")
 
 
 if __name__ == "__main__":

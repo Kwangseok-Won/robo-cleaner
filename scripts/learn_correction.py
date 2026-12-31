@@ -21,6 +21,7 @@ import dataclasses
 import os
 import shutil
 import time
+from contextlib import contextmanager
 from itertools import pairwise
 from pathlib import Path
 
@@ -43,12 +44,13 @@ from learned_arm import (
     Net,
     read,
     settings,
+    shares,
 )
 
 SETUP = batch.bins.pick.CONFIG["learning"]
 RANGES = SETUP["ranges"]
 OUT = Path("results/learning")
-FIRST = SETUP["first_layout"]
+FIRST, LAST = SETUP["first_layout"], SETUP["last_layout"]
 NOTHING = "no error"  # in the tables
 
 
@@ -58,7 +60,8 @@ def some_size(rng, low, high):
     if share < SETUP["absent"]:
         return 0.0
     if share < SETUP["absent"] + SETUP["largest"]:
-        return high if rng.random() < 0.5 or not low else low
+        up = rng.random() < 0.5
+        return high if low >= 0 or (up and high > 0) else low
     return rng.uniform(low, high)
 
 
@@ -104,10 +107,11 @@ class Teacher:
         """After Episodes.begin()."""
         episodes, arms = self.episodes, self.correction.arms
         sizes = [bin_errors.sizes(job.error) for job in episodes.jobs]
-        most = [max(RANGES[name], key=abs) for name in self.HIDDEN[1:]]
+        # An error that nobody has here is 0, and so is its share of the largest one.
+        most = [max(RANGES[name], key=abs) or 1 for name in self.HIDDEN[1:]]
         hidden = np.array([[size.get(n, 0) for n in self.HIDDEN] for size in sizes])
         hidden[:, 0] = -np.log(1 - hidden[:, 0])
-        self.hidden = hidden / [RANGES["softer"][1], *most]
+        self.hidden = hidden / [RANGES["softer"][1] or 1, *most]
         self.zeros = (episodes.shift / episodes.gain)[:, ARM]
         # How far the plan aims beside the box and beside the middle of the bin.
         self.beside = []
@@ -137,9 +141,9 @@ class Teacher:
         first, last = episodes.pushed.T
         now = (first <= episodes.steps) & (episodes.steps < last)
         ahead = first > episodes.steps
-        early = round(SETUP["critic_ahead_s"] / episodes.dt)
+        early = max(1, round(SETUP["critic_ahead_s"] / episodes.dt))
         soon = np.clip(1 - (first - episodes.steps) / early, 0, 1)
-        push = turned(episodes.force[:, :2]) / RANGES["push"][1]
+        push = turned(episodes.force[:, :2]) / (RANGES["push"][1] or 1)
         unit, lean = SETUP["critic_m"], np.deg2rad(SETUP["critic_deg"])
         parts = [
             self.hidden,
@@ -210,7 +214,8 @@ class Classroom:
     """
 
     def __init__(self, below, count, play=True, late=RANGES["late"][1]):
-        self.episodes = batch.Episodes(count, play=bool(play), late=late)
+        # light: as the stored weights were taught. A next lesson does better without.
+        self.episodes = batch.Episodes(count, play=bool(play), late=late, light=True)
         self.below = batch.SteadyArms(self.episodes) if below == "steady" else None
         self.correction = Correction(count)
         self.teacher = Teacher(self.episodes, self.correction)
@@ -352,7 +357,7 @@ def learn(kept, net, critic, spread, tools, rng, *, only_critic=False):
     apart = [0.0]
     for _ in range(SETUP["rounds"]):
         order = rng.permutation(len(goal))
-        for k in range(0, len(goal) - part // 2, part):
+        for k in range(0, max(1, len(goal) - part // 2), part):
             i = order[k : k + part]
             seen = critic.run(truth[i])
             push = (seen[-1] - goal[i, None]) / len(i)
@@ -387,11 +392,52 @@ def plans_of(below, count):
     room = batch.STEADY["room_m"] if below == "steady" else None
     found, seed = [], FIRST
     while len(found) < count:
+        if seed > LAST:
+            few = f"only {len(found)} of the seeds {FIRST} to {LAST} have an empty bin"
+            raise ValueError(f"layouts = {count} is too many: {few}")
         job = batch.planned(seed, room)
         if job is not None:
             found.append(job)
         seed += 1
     return found
+
+
+def check_setup(below):
+    """Refuse numbers with which a run would count or teach something else than it says.
+
+    Every arm of a lesson has a twin. Every batch of an exam or of the shelf is full.
+    The arms of the exam serve for nothing else. Only a photograph shows some errors,
+    and nobody takes one here.
+    """
+    count, tests, shelf = (SETUP[name] for name in ("episodes", "exam", "shelf"))
+    if count < 2 or count % 2:
+        raise ValueError(f"episodes = {count} is no even number")
+    for name, number in (("exam", tests), ("shelf", shelf)):
+        if number < count or number % count:
+            raise ValueError(f"{name} = {number} is no multiple of episodes = {count}")
+    if shelf < tests + count // 2:
+        raise ValueError(f"shelf = {shelf} leaves too few arms beside exam = {tests}")
+    if SETUP["warm_up"] >= SETUP["turns"]:
+        raise ValueError("The network learns nothing in the turns of warm_up")
+    if min(SETUP[below]["spread"]) <= 0:
+        raise ValueError(f"spread of {below}: every axis has to be tried out a little")
+    if unseen := sorted(RANGES.keys() & {"noise", "lens", "smudge"}):
+        raise ValueError(f"Only a photograph would show {', '.join(unseen)}")
+
+
+@contextmanager
+def claimed(path):
+    """Take this name before the slow part, so that no other run can take it as well."""
+    try:
+        path.touch(exist_ok=False)
+    except FileExistsError:
+        words = "is from an earlier run. Move it, or set --out"
+        raise ValueError(f"{path} {words}") from None
+    try:
+        yield
+    finally:
+        if path.exists() and not path.stat().st_size:
+            path.unlink()  # not even one lesson ended
 
 
 def store(path, net, below, **others):
@@ -406,14 +452,21 @@ def train(below, seed, out, plans=None):
     It never mixes with an earlier run: choose() would also try the networks that a
     shorter one has not replaced.
     """
+    check_setup(below)
     out.mkdir(parents=True, exist_ok=True)
-    if old := [*out.glob(f"{below}_{seed}.csv"), *out.glob(f"{below}_{seed}_*.npz")]:
-        raise ValueError(f"{old[0]} is from an earlier run. Move it, or set --out")
+    for old in out.glob(f"{below}_{seed}_*.npz"):
+        raise ValueError(f"{old} is from an earlier run. Move it, or set --out")
+    with claimed(out / f"{below}_{seed}.csv"):
+        plans = plans or plans_of(below, SETUP["layouts"])
+        return lessons(below, seed, out, plans)
+
+
+def lessons(below, seed, out, plans):
+    """All turns of one run."""
     rng = np.random.default_rng((SETUP["first_layout"], seed))
     count, tests = SETUP["episodes"], SETUP["exam"]
     own = SETUP[below]
     room = Classroom(below, count)
-    plans = plans or plans_of(below, SETUP["layouts"])
     first = FIRST + seed * 1_000_000  # so that no two runs meet the same arm
     numbers = np.arange(SETUP["shelf"]) + first
     jobs = [draw(int(number), seed, plans) for number in numbers]
@@ -448,6 +501,9 @@ def train(below, seed, out, plans=None):
         tools["net"].rate = own["rate"] * (1 - turn / SETUP["turns"])
         found = learn(kept, net, critic, spread, tools, rng, only_critic=warm)
         steps += found["steps"]
+        weights = *net.layers, *critic.layers, spread
+        if not all(np.isfinite(part).all() for part in weights):
+            raise ValueError(f"Lesson {turn + 1} gave weights that are no numbers")
         row = {
             "turn": turn + 1,
             "steps": steps,
@@ -553,7 +609,7 @@ def along(path, school):
 
     def answer(inputs):
         place = school.correction.offset
-        return (path.get(school.episodes.cycle, place) - place) / CHANGE
+        return shares(path.get(school.episodes.cycle, place) - place, CHANGE)
 
     return answer
 
@@ -562,16 +618,19 @@ def explain(below):
     """Does the chosen network react to the arm, or has it only found a better path?
 
     To find out, every arm also gets the path that the network takes on average with an
-    arm without errors. It is the same for all, whatever their encoders say.
+    arm without errors. It is the same for all, whatever their encoders say. Before that
+    arm had its turn there is no path, and - stands in the table.
     """
     net, path = read(WEIGHTS / f"{below}.npz"), {}
     print("kept              alone  network  path  of")
     for words, school in examined(below):
         alone, _ = finish(school, silent(net))
         learned, _ = finish(school, net, None if words else path)
-        fixed, _ = finish(school, along(path, school))
+        fixed = finish(school, along(path, school))[0] if path else "-"
         words = words or NOTHING
-        print(f"{words:16} {alone:6} {learned:8} {fixed:5} {school.arms:3}", flush=True)
+        print(
+            f"{words:16} {alone:6} {learned:8} {fixed:>5} {school.arms:3}", flush=True
+        )
     episodes = school.episodes
     stages = [episodes.stages[k] for k, *_ in episodes.schedule]
     print("path of the tip, in mm and degrees")
@@ -588,14 +647,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("what", choices=("train", "choose", "explain"))
     parser.add_argument("below", choices=BELOW, help="the controller to stand on")
-    parser.add_argument("--seed", type=int, default=1, help="of a run")
-    parser.add_argument("--out", type=Path, default=OUT, help="folder of all runs")
+    parser.add_argument("--seed", type=int, help="of a run, only for train")
+    parser.add_argument(
+        "--out", type=Path, help="folder of all runs, for train and choose"
+    )
     args = parser.parse_args()
+    # An option that does nothing would look as if it had chosen the run.
+    if args.seed is not None and args.what != "train":
+        parser.error("--seed is only for train")
+    if args.out is not None and args.what == "explain":
+        parser.error("explain reads the network in models/correction/, not --out")
+    out = args.out or OUT
     try:
         if args.what == "train":
-            train(args.below, args.seed, args.out)
+            train(args.below, 1 if args.seed is None else args.seed, out)
         elif args.what == "choose":
-            choose(args.below, args.out)
+            choose(args.below, out)
         else:
             explain(args.below)
     except ValueError as fault:

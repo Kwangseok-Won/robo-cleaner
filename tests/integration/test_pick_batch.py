@@ -51,7 +51,8 @@ FRESH = [
     (("steady",), "together 1", (1003, 1008, 1023)),
     ((), "soft 0.982", (1004,)),
     ((), "zero 0.5", (1001, 1002, 1004)),
-    ((), "base 0.004 mass 1", (1006, 1007)),
+    ((), "base 0.004 mass 1", (1004, 1007)),
+    ((), "mass 3", (1001, 1002, 1003)),
 ]
 
 
@@ -140,11 +141,76 @@ def test_every_value_that_an_episode_changes_reaches_its_simulation(batch):
     before = {name: getattr(scene, name).copy() for name in names}
     episodes.begin([job])
     changed = {n for n in names if (getattr(scene, n) != before[n]).any()}
-    # dof_M0 only serves to compile a model.
-    assert changed <= {*batch.OWN, *batch.OTHERS, "dof_M0"}
+    assert changed <= {*batch.OWN, *batch.OTHERS}
     assert changed >= set(batch.OWN) - {"body_quat"}
     for name in batch.OWN:
         np.testing.assert_array_equal(episodes.model[name][0], getattr(scene, name))
+
+
+@pytest.mark.parametrize("light", [False, True])
+def test_a_heavy_box_falls_as_fast_as_a_light_one(batch, light):
+    """MuJoCo has the inertia of a free box in dof_M0, not in its mass. The lessons left
+    it out, so there a box four times as heavy falls four times as fast.
+    """
+    jobs = [
+        job._replace(error=("mass", m))
+        for m in (0.0, 1.0, 3.0)
+        for job in some(batch, 1, ())
+    ]
+    episodes = batch.Episodes(3, light=light)
+    episodes.begin(jobs)
+    height = episodes.data["qpos"][:, episodes.box.start + 2]
+    height += 0.3  # nothing is near
+    before = height.copy()
+    episodes.engine.step(np.arange(3), 20)
+    fall = before - height
+    np.testing.assert_allclose(fall / fall[0], [1, 2, 4] if light else 1, atol=1e-9)
+
+
+def test_only_full_bins_are_a_reason_to_have_no_plan(batch, monkeypatch):
+    """With other settings no layout may have one. Whoever looks for the next seed with
+    a plan would search for ever.
+    """
+    full = next(seed for seed in range(1000, 1050) if batch.planned(seed) is None)
+    layout = batch.bin_layout.draw(full)
+    assert set(layout.occupied) == set(batch.bins.BIN_IDS)
+
+    def refuse(*_):
+        raise ValueError("No reachable empty bin")
+
+    monkeypatch.setattr(batch.bin_motion, "plan", refuse)
+    assert batch.planned(full) is None
+    with pytest.raises(ValueError, match="No reachable empty bin"):
+        batch.planned(1000)
+
+
+def test_an_arm_may_begin_without_a_rest(batch, monkeypatch):
+    """A rest that is shorter than a step of the physics is none."""
+    jobs = some(batch, 2, ("zero", 0.3, "play", 0.25), ())
+    episodes = batch.for_jobs(jobs)
+    ends = []
+    for rest in (0.0, 0.002, 1.0):
+        monkeypatch.setitem(batch.bin_errors.SETUP, "rest_s", rest)
+        episodes.begin(jobs)
+        ends.append(episodes.data["qpos"].copy())
+    np.testing.assert_array_equal(ends[0], ends[1])
+    moved = np.abs(ends[0] - ends[2]).max(axis=1)
+    assert moved[0] > 1e-4 and moved[1] == 0  # only the arm with errors rests
+
+
+@render
+def test_the_time_of_an_episode_ends_here_as_well(batch, tmp_path, monkeypatch):
+    """No plan comes near to 120 s, but the setting may change."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setitem(batch.bins.pick.CONFIG, "episode_limit_s", 1.0)
+    monkeypatch.setattr(batch, "LIMIT", 1.0)
+    row = sys.modules["eval30"].evaluate(1000, "layout", (), ())
+    jobs = some(batch, 1, ())
+    episodes = batch.for_jobs(jobs)
+    batch.simulate(episodes, jobs)
+    ends = episodes.reason[0], episodes.where[0], episodes.ended[0]
+    assert ends == ("Episode timeout", "unfold", pytest.approx(1.0))
+    assert ends == (row["reason"], row["stage"], pytest.approx(row["elapsed_s"]))
 
 
 def test_an_episode_does_not_depend_on_its_neighbours(batch):
@@ -161,10 +227,12 @@ def test_an_episode_does_not_depend_on_its_neighbours(batch):
         np.testing.assert_array_equal(one, other)
 
 
-def test_the_batched_rival_is_the_one_that_drives_the_arm(batch):
-    """The same readings, one episode at a time and all together."""
+def corrections(batch, jobs, until="settle"):
+    """Those of all arms at once and those of one arm after the other, in every cycle.
+
+    Returns how far apart they were, how large, and both controllers.
+    """
     steady = sys.modules["steady_arm"]
-    jobs = some(batch, 4, *MANY, room=0.004)
     episodes = batch.for_jobs(jobs)
     together = batch.SteadyArms(episodes)
     alone = [steady.SteadyArm() for _ in jobs]
@@ -184,9 +252,63 @@ def test_the_batched_rival_is_the_one_that_drives_the_arm(batch):
         return extra
 
     both.begin = together.begin
-    batch.simulate(episodes, jobs, both)
+    batch.simulate(episodes, jobs, both, until)
+    return apart, largest, together, alone
+
+
+def test_the_batched_rival_is_the_one_that_drives_the_arm(batch):
+    """The same readings, one episode at a time and all together."""
+    jobs = some(batch, 4, *MANY, room=0.004)
+    apart, largest, together, alone = corrections(batch, jobs)
     assert len(apart) == 415 and max(apart) < 1e-12 and max(largest) > 0.1
     assert together.soft.tolist() == [arm.soft for arm in alone] == [1, 1, 0, 0]
+
+
+@pytest.mark.parametrize("name", ["blend_s", "lean_load_nm", "common_readings"])
+def test_a_setting_of_zero_breaks_neither_of_them(batch, monkeypatch, name):
+    """All of it at once, no dead zone, every joint on its own. Nobody divides by 0."""
+    monkeypatch.setitem(batch.STEADY, name, 0.0)
+    jobs = some(batch, 2, ("together", 1.0), room=0.004)
+    apart, largest, *_ = corrections(batch, jobs, "approach")
+    assert np.isfinite(largest).all() and max(apart) < 1e-9 and max(largest) > 0.01
+
+
+def test_an_arm_that_never_moved_stops_no_other_one(batch):
+    """Its readings say nothing, so the equations of its joints have no single answer.
+    The rival of the bench takes the smallest one, and so does this."""
+    jobs = some(batch, 3, ("zero", 5.0, "late", 20.0), ("soft", 0.9), room=0.004)
+    apart, largest, *_ = corrections(batch, jobs, "approach")
+    assert len(largest) == 175 and np.isfinite(largest).all() and max(apart) < 1e-9
+    causes = np.zeros((2, 6, 3))
+    causes[1] = np.arange(18).reshape(6, 3) ** 2
+    found = batch._least(causes, np.ones((2, 6)))
+    np.testing.assert_array_equal(found[0], 0)
+    np.testing.assert_allclose(
+        causes[1] @ found[1], causes[1] @ np.linalg.lstsq(causes[1], np.ones(6))[0]
+    )
+
+
+def test_a_broken_correction_is_not_sent_here_either(batch):
+    """MuJoCo would drop all commands of that arm, and another fault would be named."""
+    jobs = some(batch, 3, ())
+    episodes, calls = batch.for_jobs(jobs), []
+
+    def correct():
+        calls.append(episodes.stage)
+        extra = np.zeros((3, 5))
+        if calls.count("descend") == 10:
+            extra[1, 2] = np.nan
+        return extra
+
+    correct.begin = lambda: None
+    batch.simulate(episodes, jobs, correct, "close")
+    assert episodes.active.tolist() == [True, False, True]
+    assert (episodes.reason[1], episodes.where[1]) == ("Unsafe correction", "descend")
+    assert np.isfinite(episodes.data["ctrl"]).all()
+    episodes.begin(jobs)
+    for wrong in (np.zeros(3), np.zeros((3, 1)), np.zeros((1, 5)), np.zeros((3, 6))):
+        with pytest.raises(ValueError, match="Expected five numbers for every arm"):
+            episodes.advance(wrong)
 
 
 def test_a_moment_from_the_shelf_goes_on_as_if_nothing_had_happened(batch):
@@ -313,6 +435,41 @@ def test_the_very_last_state_counts_as_well(batch, monkeypatch):
     assert episodes.ended[0] == pytest.approx(last * episodes.dt)
 
 
+def test_the_jaws_say_the_same_as_on_the_bench(batch):
+    """Held, empty, or neither for sure: every answer of _empty_hand(), with the torque
+    of now. The one that MuJoCo has stored is still that of the step before."""
+    limits = CONFIG["multi_bin"]
+    jobs = some(batch, 2, ("late", 20.0), ())
+    episodes = batch.for_jobs(jobs)
+    episodes.begin(jobs)
+    scene = episodes.scene
+    bench = batch.mj.MjData(scene)
+    jaw, turn = scene.joint("gripper").qposadr[0], scene.joint("gripper").dofadr[0]
+    pull = scene.actuator_gainprm[-1, 0]
+    edge = limits["empty_torque_max_nm"] / pull
+    answers = set()
+    for error in (-0.2, -1.01 * edge, -0.99 * edge, 0, 0.99 * edge, 1.01 * edge, 0.2):
+        for speed in (-0.1, 0.0, 0.1):
+            for data, place in ((episodes.data, (1,)), (vars_of(bench), ())):
+                data["qpos"][(*place, jaw)] = data["ctrl"][(*place, -1)] + error
+                data["qvel"][(*place, turn)] = speed
+            batch.mj.mj_forward(scene, bench)
+            try:
+                expected = "empty" if batch.bin_motion._empty_hand(bench) else "held"
+            except batch.bin_motion.MotionError as fault:
+                expected = str(fault)
+            empty, held = (bool(answer[1]) for answer in episodes._hand())
+            found = "empty" if empty else "held" if held else "holding_unknown"
+            assert (found, error, speed) == (expected, error, speed)
+            answers.add(found)
+    assert answers == {"empty", "held", "holding_unknown"}
+
+
+def vars_of(data):
+    """The arrays of one MjData under the names that Episodes uses."""
+    return {name: getattr(data, name) for name in ("qpos", "qvel", "ctrl")}
+
+
 def test_an_empty_hand_and_a_low_lift_end_an_episode(batch):
     (job,) = some(batch, 1, ())
     aside = {"approach", "descend", "close", "hold", "lift", "carry"}
@@ -348,6 +505,18 @@ def test_plans_with_other_stages_do_not_go_together(batch):
         batch.for_jobs(jobs).begin(jobs[:1])
 
 
+def test_commands_must_arrive_while_the_jaws_hold(batch):
+    """Or the torque that tells an empty hand would belong to another command."""
+    for late, fits in ((100.0, True), (105.0, False)):
+        jobs = some(batch, 1, ("late", late))
+        episodes = batch.for_jobs(jobs)
+        if fits:
+            episodes.begin(jobs)
+            continue
+        with pytest.raises(ValueError, match=r"not hold for as long as 0\.105 s"):
+            episodes.begin(jobs)
+
+
 def follow(apart, same):
     assert same.all() and [*apart][-1] == "lift"
     free = [apart[stage][2] for stage in ("prepare", "approach", "descend")]
@@ -362,6 +531,107 @@ def test_two_engines_are_compared_step_by_step(batch, capsys):
     follow(apart, same)
     assert apart["lift"][2] > 0  # but not the same simulation twice
     assert "3 worlds, rounded against MuJoCo C" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("times", "same"), [((2.6, 3.1), True), ((2.6, None), False)])
+def test_both_engines_run_until_their_own_end(batch, monkeypatch, capsys, times, same):
+    """The same fault a little later is the same verdict. And where no pair is left,
+    there is nothing to measure: no distance is not a distance of 0."""
+    jobs, begin, left = some(batch, 1, ()), batch.Episodes.begin, list(times)
+
+    def pushed(episodes, jobs):
+        begin(episodes, jobs)
+        time = left.pop(0)
+        if time is not None:
+            force = np.array([0, 0, 300.0])
+            episodes.shove(0, batch.bin_errors.Push(force, time))
+
+    monkeypatch.setattr(batch.Episodes, "begin", pushed)
+    apart, verdicts = batch.compare(jobs, "settle", "rounded")
+    assert verdicts.tolist() == [same]
+    assert [*apart] == ["unfold", "prepare", "approach"]
+    printed = capsys.readouterr().out
+    assert (
+        f"the same verdict in {int(same)} of 1" in printed and "descend" not in printed
+    )
+
+
+def ask(batch, monkeypatch, capsys, words, found):
+    """What the command prints, with these episodes instead of photographed ones."""
+    jobs = iter(found)
+    monkeypatch.setattr(batch, "photographed", lambda *_: next(jobs))
+    monkeypatch.setattr(sys, "argv", ["pick_batch.py", *words.split()])
+    try:
+        batch.main()
+    except SystemExit as stop:
+        assert stop.code == 2
+    return "".join(capsys.readouterr())
+
+
+def test_the_command_tells_what_it_left_out(batch, monkeypatch, capsys):
+    """Episodes without a move, a box in another bin, and an end before the end."""
+    one, two = some(batch, 2, ())
+    asked, words = batch.eval30.asked, "--seeds 1000 1002"
+    other = {id(two.layout): [99]}
+    monkeypatch.setattr(
+        batch.eval30, "asked", lambda layout: other.get(id(layout)) or asked(layout)
+    )
+    said = ask(batch, monkeypatch, capsys, words, [one, None, two])
+    assert "1 of 3 stopped before the first move" in said
+    assert "no error: kept 2 of 2\n" in said
+    assert "1 of 2 went to another bin than eval30.py asks for" in said
+    other.clear()
+    words += " --until prepare --speed --threads 0"
+    said = ask(batch, monkeypatch, capsys, words, [one, two, None])
+    assert "no error: kept 2 of 2 until the end of prepare" in said
+    assert "another bin" not in said and " all in, 0 threads" not in said
+    said = ask(batch, monkeypatch, capsys, words, [None] * 3)
+    assert said.splitlines()[-1] == "3 of 3 stopped before the first move"
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        ("--seeds 1001 1000", "the smaller one first"),
+        ("--seeds -1 1", "the smaller one first"),
+        ("--until lfit", "invalid choice: 'lfit'"),
+        ("--engine rounded --speed", "without --speed or --threads"),
+        ("--engine rounded --threads 2", "without --speed or --threads"),
+    ],
+)
+def test_the_command_refuses_before_it_takes_a_photograph(
+    batch, monkeypatch, capsys, words, why
+):
+    assert why in ask(batch, monkeypatch, capsys, words, [])
+
+
+def test_the_stages_of_the_command_are_those_of_a_plan(batch):
+    (job,) = some(batch, 1, ())
+    assert tuple(stage for stage, *_ in job.moves) == batch.STAGES
+
+
+def test_two_engines_are_compared_with_the_controller_of_the_command(
+    batch, monkeypatch
+):
+    """--steady counts together with --engine as well."""
+    jobs, sent = some(batch, 2, ("soft", 0.9), room=0.004), []
+    advance = batch.Episodes.advance
+
+    def noted(episodes, extra=None):
+        advance(episodes, extra)
+        sent.append(extra)
+
+    monkeypatch.setattr(batch.Episodes, "advance", noted)
+    monkeypatch.setattr(batch, "photographed", lambda *_: jobs[len(sent) and 1])
+    command = "pick_batch.py --seeds 1000 1001 --until prepare --engine rounded"
+    for more, corrected in (("", False), (" --steady", True)):
+        sent.clear()
+        monkeypatch.setattr(sys, "argv", (command + more).split())
+        batch.main()
+        assert len(sent) == 2 * 125
+        assert all((extra is not None) == corrected for extra in sent)
+        if corrected:  # both engines, once the arm has measured itself
+            assert np.abs(sent[-1]).max() > 0.001 and np.abs(sent[-2]).max() > 0.001
 
 
 @pytest.mark.parametrize("worlds", [1, 3])

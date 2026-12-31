@@ -34,8 +34,7 @@ Z = NormalDist().inv_cdf(0.975)
 SOON = bin_errors.SETUP["soon_s"]  # seconds after a push
 NAME, CONTROL, TOTAL = 196, 128, 76  # columns: condition, controller and count
 TOP, ROW, APART, LEVEL = 112, 17, 14, 25  # LEVEL: percent between two lines
-# The same colour stands on the same controller. The dot is full with a network on top.
-LOOKS = (("#f47230", False), ("#f47230", True), ("#257de0", False), ("#257de0", True))
+V10, STEADY = "#f47230", "#257de0"  # the colour of what drives the arm
 
 
 def interval(kept, total):
@@ -51,6 +50,13 @@ def chance(gained, lost):
     differ = gained + lost
     tail = sum(comb(differ, k) for k in range(min(gained, lost) + 1))
     return min(1.0, 2 * tail / 2**differ)
+
+
+def look(control):
+    """Colour of the controller, and whether its dot is full: with a network on top."""
+    words = control.split()
+    steady = "steady" in words or words == ["learned"]  # which stands on that one
+    return STEADY if steady else V10, "learned" in words
 
 
 @cache
@@ -76,21 +82,32 @@ class Study:
                 if len(own) < len(rows) or (layouts and own != layouts):
                     raise ValueError(f"{where} has other layouts than the first table")
                 layouts = own
-                if {row.get("control", "") for row in rows} != {control["control"]}:
+                # Neither the parts of a controller nor the errors have an order.
+                names = {frozenset(row.get("control", "").split()) for row in rows}
+                if names != {frozenset(control["control"].split())}:
                     raise ValueError(f"{where} shows another controller")
                 codes |= {row["code"] for row in rows}
                 ways |= {row["condition"] for row in rows}
-                found |= {row["error"] for row in rows}
+                for words in {row["error"] for row in rows}:
+                    sizes = bin_errors.sizes(bin_errors.read(words.split()))
+                    found.add(frozenset(sizes.items()))
                 self.rows[table, folder] = {row["seed"]: row for row in rows}
             if len(found) > 1 or found & errors:
                 raise ValueError(f"The tables {table} have other errors than one alone")
             errors |= found
         if len(codes) > 1:
             raise ValueError(f"The tables come from different code: {sorted(codes)}")
+        (self.code,) = codes
         if len(ways) > 1:
             raise ValueError(f"The tables come from different --condition: {ways}")
+        # The tables do not tell when a push came. That follows from this setting.
+        now = bin_errors.SETUP["push_s"]
+        if (then := self.words.get("push_s", now)) != now:
+            raise ValueError(f"push_s was {then} for these tables and is {now} now")
         self.seeds = list(layouts)
         self.counted = [seed for seed, (_, asked) in layouts.items() if asked]
+        if not self.counted:
+            raise ValueError("None of these layouts has an empty bin")
 
     def kept(self, table, folder):
         """The layouts that count and whose episode kept every requirement."""
@@ -131,15 +148,21 @@ class Study:
                 found.append(float(end) - push(moves()).moment if end else None)
         return found
 
-    def moved_without_a_bin(self):
-        """Episodes that are left out although the robot did not stop as it should."""
+    def not_as_asked(self):
+        """Episodes that are left out although the robot did not stop as it should.
+
+        A stop for another reason is no movement, and nobody knows about an error.
+        """
         out = [seed for seed in self.seeds if seed not in self.counted]
-        return [
-            (*key, seed)
-            for key, rows in self.rows.items()
-            for seed in out
-            if rows[seed]["all"] != "1"
-        ]
+        for (table, folder), rows in self.rows.items():
+            for seed in out:
+                row = rows[seed]
+                if row["all"] != "1":
+                    what = {
+                        "stop": f"STOP FOR ANOTHER REASON ({row['reason']})",
+                        "error": f"ERROR ({row['reason']})",
+                    }.get(row["outcome"], "NO STOP")
+                    yield f"{what} in seed {seed} of {folder}/{table}.csv"
 
 
 def report(study):
@@ -149,8 +172,9 @@ def report(study):
         f"Seeds {study.seeds[0]}-{study.seeds[-1]}: {total} episodes count,"
         f" {out} more have no empty bin"
     )
-    for table, folder, seed in study.moved_without_a_bin():
-        yield f"NO STOP in seed {seed} of {folder}/{table}.csv"
+    if study.code == "unknown" or study.code.endswith("+"):
+        yield f"Code {study.code} is no commit. It may differ between the tables"
+    yield from study.not_as_asked()
     for table, condition in study.conditions.items():
         yield f"\n{condition['name']} · {table}"
         for folder in study.controls:
@@ -199,15 +223,16 @@ def draw(path):
         parts.append(text(MARGIN, y + 5, condition["name"], weight=strong))
         if "more" in condition:
             parts.append(text(MARGIN, y + 22, condition["more"], size=12, color=MUTED))
-        for (folder, control), look in zip(study.controls.items(), LOOKS, strict=True):
+        for folder, control in study.controls.items():
+            color, full = look(control["control"])
             kept = len(study.kept(table, folder))
             low, high = (100 * share for share in interval(kept, total))
             at = left + scale * 100 * kept / total
             hint = f"{condition['name']} · {control['name']}: {kept}/{total}"
             parts += [
                 f"<g><title>{escape(f'{hint}, {low:.0f}-{high:.0f} %')}</title>",
-                line([(left + scale * low, y), (left + scale * high, y)], look[0], 2),
-                mark(at, y, *look) + "</g>",
+                line([(left + scale * low, y), (left + scale * high, y)], color, 2),
+                mark(at, y, color, full) + "</g>",
                 text(left - 14, y + 4, control["name"], size=12, anchor="end"),
                 text(WIDTH - MARGIN, y + 5, f"{kept}/{total}", anchor="end"),
             ]
