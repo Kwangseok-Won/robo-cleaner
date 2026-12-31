@@ -47,7 +47,7 @@
 | 없음 | 시뮬레이션의 한계와 파일럿 제안 | Pilot Proposal | 06 | PM | 팀 전원 | 작성 | v0.3 | [pilot.md](pilot.md), [그림](img/eval_day14.svg), [오차별 결과](demo/day14/), [오차를 넣는 코드](../scripts/bin_errors.py) | R-02–R-06 |
 | 없음 | 외란에 강한 제어 | Robust Control Study | 06 | 개발·시뮬레이션 | QA | 작성 | v0.1 | [robust_control.md](robust_control.md), [그림](img/robust_control.svg), [에피소드별 결과](demo/robust/), [고전 보정](../scripts/steady_arm.py), [견주는 코드](../scripts/compare_controls.py), [테스트](../tests/integration/test_compare_controls.py) | R-02–R-06 |
 | 없음 | 학습한 보정 | Learned Correction | 06 | 개발 | QA | 작성 | v0.1 | [설명과 가중치](../models/correction/README.md), [배우는 코드](../scripts/learn_correction.py), [여러 에피소드를 한꺼번에 실행하는 코드](../scripts/pick_batch.py), [팔에서 쓰는 코드](../scripts/learned_arm.py), [학습 곡선](img/learning.svg) | R-02–R-06 |
-| 없음 | 운영 절차 | Runbook | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.8 | [runbook.md](runbook.md) | R-02–R-06 |
+| 없음 | 운영 절차 | Runbook | 07 | 시뮬레이션·운영 | 팀 전원 | 작성 | v0.9 | [runbook.md](runbook.md) | R-02–R-06 |
 | 없음 | 운영 리포트 | Operation Report | 08 | QA·운영 | 팀 전원 | 작성 | v0.2 | [ops_report.md](ops_report.md), [그림](img/ops_day16.svg), [에피소드별 결과](demo/day16/), [사진을 보는 도구](../scripts/watch_pictures.py) | R-02–R-06 |
 | 없음 | 최종 정리 | Project Closeout | 08 | 팀 전원 | 팀 전원 | 작성 | v0.1 | [final.md](final.md) | R-02–R-06 |
 | 없음 | 관제 화면 검토 | Monitoring Design Review | 미정 | 개발 | QA | 작성 | v0.22 | [monitoring.md](monitoring.md), [관제 흐름도](img/monitoring_flow.svg), [웹](img/compare_grip.png)과 [RViz 2](img/compare_rviz.png) 비교, [시간 그래프](img/compare_chart.png), [단계별 표](demo/bin_stages.csv), [사건 여섯 줄](demo/recheck.jsonl), [재촬영](../docker/demo/recheck.mcap), [첫 사진](demo/bin_top.mcap), [RViz 2 설정](demo/bin_top.rviz)과 [화면](img/bin_rviz2.png) | R-06 |
