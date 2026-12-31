@@ -70,13 +70,19 @@ export function viewOf(canvas) {
       tip = 3 * mj.mj_name2id(model, mjOBJ_SITE.value, "gripperframe");
     },
     from(name) { camera.position.set(...VIEWS[name]); controls.update(); draw(); },
-    // The value says where the box and the fingertip are then.
+    // Where the box and the fingertip are at a pose, without drawing it. One with fewer numbers is no pose of this model,
+    // and would leave a part of the last one.
+    placesAt(qpos) {
+      if (qpos?.length !== model.nq) return {};
+      data.qpos.set(qpos);
+      mj.mj_kinematics(model, data);
+      return { box: [...data.geom_xpos.slice(box, box + 3)], tip: [...data.site_xpos.slice(tip, tip + 3)] };
+    },
     show(qpos) {
       data.qpos.set(qpos);
-      mj.mj_forward(model, data);
+      mj.mj_kinematics(model, data);
       place(parts, data);
       draw();
-      return { box: [...data.geom_xpos.slice(box, box + 3)], tip: [...data.site_xpos.slice(tip, tip + 3)] };
     },
     end() {
       watch.disconnect();

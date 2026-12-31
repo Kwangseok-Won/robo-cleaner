@@ -71,12 +71,14 @@ export const wentWell = ({ state, unsafe }) => !unsafe && (state === "success" |
 // The log is written before the record of a run. So it cannot tell that the record could not be stored, nor that
 // the program broke off. `ended` has what the records say, by the names of the runs, and told what the log says.
 // A run without a verdict has the reason of the judge in its record as well, so nothing was lost there. A run that
-// has no record at all was lost if its log has an end, and otherwise it goes on or broke off, as the log says.
+// has no record, or one that nobody can read, was lost if its log has an end. Otherwise it goes on or broke off, as
+// the log says.
 const DONE = ["success", "failure", "indeterminate", "stop", "halt"];
 function lostOf(own, record) {
   const { status, reason } = record ?? {};
-  const lost = status === "NONE" ? DONE.includes(own.state) : status === "ERROR" && own.state !== "error" && reason !== own.reason;
-  return lost ? { state: "error", word: EVENTS.error, reason: said(reason), told: own } : own;
+  const lost = ["NONE", "BROKEN"].includes(status) ? DONE.includes(own.state) : status === "ERROR" && own.state !== "error" && reason !== own.reason;
+  const why = said(reason ?? "");
+  return lost ? { state: "error", word: EVENTS.error, reason: status === "BROKEN" ? `episode.json을 읽지 못함(${why})` : why, told: own } : own;
 }
 // follows: whether a robot may still write to this log. Then its newest episode can go on, and no other one, as
 // long as it has no record.

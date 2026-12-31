@@ -26,9 +26,20 @@ async function load(id, signal) {
   return { poses: textOf(lines).trimEnd().split("\n").map((line) => JSON.parse(line)), mj, model: modelOf(mj, bytes) };
 }
 
+// The record also has the places of the box and of the fingertip, and another model would put them elsewhere. All
+// poses are compared before the first one is drawn, because nobody sees each of them while a run plays.
+function compare(poses, view) {
+  const near = (own, there) => own?.length === 3 && own.every((value, i) => Math.abs(value - there?.[i]) < 1e-6);
+  for (const { t, qpos, box, tip } of poses) {
+    const own = view.placesAt(qpos);
+    if (!near(own.box, box) || !near(own.tip, tip)) throw new Error(`Pose at ${t} s does not fit the model`);
+  }
+}
+
 // at: when to begin, in seconds. back: the words of the button that leads there again.
 export default function Poses({ id, at, back }) {
-  const canvas = useRef(null), view = useRef(null);
+  const canvas = useRef(null), view = useRef(null), begin = useRef(at);
+  begin.current = at; // an event that comes late may still change it while the poses are loading
   const [poses, setPoses] = useState(null), [fault, setFault] = useState("");
   const [now, setNow] = useState(0), [playing, setPlaying] = useState(false), [from, setFrom] = useState(FIRST);
   // The last pose until then. Between two of them nobody knows more.
@@ -38,9 +49,10 @@ export default function Poses({ id, at, back }) {
     load(id, quit.signal).then((run) => {
       try { view.current = viewOf(canvas.current); } catch (error) { run.model.delete(); throw error; }
       view.current.set(run.mj, run.model);
+      compare(run.poses, view.current);
       view.current.from(FIRST);
       setPoses(run.poses);
-      setNow(until(run.poses, at));
+      setNow(until(run.poses, begin.current));
     }).catch(({ message }) => { if (!quit.signal.aborted) setFault(message); });
     return () => {
       quit.abort();
@@ -48,15 +60,7 @@ export default function Poses({ id, at, back }) {
       view.current = null;
     };
   }, [id]);
-  useEffect(() => {
-    if (!poses) return;
-    // The record also has the places of the box and of the fingertip. Another model would put them elsewhere.
-    const { t, qpos, ...told } = poses[now], near = (own, there) => there.every((value, i) => Math.abs(own[i] - value) < 1e-6);
-    const { box, tip } = view.current.show(qpos);
-    if (near(box, told.box) && near(tip, told.tip)) return;
-    setFault(`Pose at ${t} s does not fit the model`);
-    setPlaying(false);
-  }, [poses, now]);
+  useEffect(() => { if (poses) view.current.show(poses[now].qpos); }, [poses, now]);
   useEffect(() => {
     if (!playing) return;
     const begun = performance.now() - 1000 * poses[now].t;

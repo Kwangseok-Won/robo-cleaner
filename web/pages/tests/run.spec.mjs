@@ -213,6 +213,29 @@ test("a run that left no record at all is an error as soon as nothing more can c
   await expect(panel(page).getByRole("figure")).toHaveText(["집기 전, 위에서시뮬레이션 0.000초 · 12월 30일 13:05:06에 찍음"]);
 });
 
+test("a record that somebody changes or takes away is read again", async ({ page, serve, folder }) => {
+  const log = join(folder, "events.jsonl"), full = "[Errno 28] No space left on device", last = page.getByRole("combobox", { name: "에피소드" }).locator("option").last();
+  writeFileSync(log, good("a"));
+  utimesSync(log, Date.now() / 1000 - 20, Date.now() / 1000 - 20); // nobody writes any more
+  const id = leave(folder, "a", "PASS", { photos: { top: [RED, 0] } }), file = join(dirname(folder), "results/runs", id, "episode.json"), whole = readFileSync(file);
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  const top = { top: [RED, 0] }, both = { ...top, settled: [GREEN, 8] }, taken = [/^집기 전, 위에서.*찍음$/, /^놓은 뒤, 비스듬히.*찍음$/];
+  const changes = [
+    [() => leave(folder, "a", "ERROR", { reason: full, photos: both }), `오류 · ${full}`, taken],
+    [() => rmSync(file), "오류 · episode.json 없음", [/저장함$/, /저장함$/]], // the photographs are still there
+    [() => leave(folder, "a", "PASS", { photos: top }), "성공", taken.slice(0, 1)],
+    [() => writeFileSync(file, whole.subarray(0, 90)), /^1\. aaaaaaaa · 오류 · episode\.json을 읽지 못함\(.*JSON.*\)$/, []],
+    [() => leave(folder, "a", "PASS", { photos: both }), "성공", taken],
+  ];
+  await expect(last).toHaveText("1. aaaaaaaa · 성공");
+  await expect(panel(page).getByRole("figure")).toHaveText(taken.slice(0, 1));
+  for (const [change, words, figures] of changes) {
+    change();
+    await expect(last).toHaveText(typeof words === "string" ? `1. aaaaaaaa · ${words}` : words);
+    await expect(panel(page).getByRole("figure")).toHaveText(figures);
+  }
+});
+
 test("a log comes whatever happens to the runs beside it", async ({ serve, folder }) => {
   writeFileSync(join(folder, "events.jsonl"), good("a"));
   leave(folder, "a", "PASS");
@@ -277,7 +300,8 @@ test("a record that cannot be used leaves the page without photographs", async (
   // They change after the server has read how the runs ended.
   writeFileSync(file("b"), '{"episode_id": "b');
   writeFileSync(file("c"), readFileSync(file("a")));
-  writeFileSync(file("d"), JSON.stringify({ episode_id: idOf("d"), photos: { top: other, settled: { ...other, path: `${idOf("d")}/settled.png` }, "../secret": other } }));
+  // Whatever else stands beside the path of its own photograph, it stays this one.
+  writeFileSync(file("d"), JSON.stringify({ episode_id: idOf("d"), status: "PASS", photos: { top: other, settled: { ...other, path: `${idOf("d")}/settled.png`, id: idOf("a"), name: "top", saved: 1 }, "../secret": other } }));
   rmSync(file("e"));
   for (const [sign, why] of [["b", /JSON/], ["c", "다른 에피소드의 기록"]]) {
     await choose(page, sign);
@@ -285,11 +309,13 @@ test("a record that cannot be used leaves the page without photographs", async (
     await expect(panel(page)).toContainText(why);
     await expect(panel(page).locator("img, canvas")).toHaveCount(0);
   }
+  await expect(page.getByRole("combobox", { name: "에피소드" }).locator("option").nth(3)).toHaveText("3. cccccccc · 오류 · episode.json을 읽지 못함(다른 에피소드의 기록)");
+  await expect(page.getByRole("region", { name: "문제가 난 곳" }).locator("p")).toHaveText(["문제가 난 곳 로봇이 끝낸 뒤 결과를 저장할 때입니다. 로그에 남은 결과는 ‘성공’입니다.", "episode.json을 읽지 못함(다른 에피소드의 기록) 할 일"]);
   await choose(page, "e"); // it lost its record, but not its photograph
   await expect(panel(page)).toContainText("기록(episode.json)이 없습니다.");
   await expect(panel(page).getByRole("figure")).toHaveText(/^집기 전, 위에서.*에 저장함$/);
   await choose(page, "d"); // the photograph of another run is left out
-  await expect(panel(page).getByRole("figure")).toHaveCount(1);
+  await expect(panel(page).getByRole("figure")).toHaveText(["놓은 뒤, 비스듬히시뮬레이션 0.000초 · 12월 30일 13:05:06에 찍음"]);
   expect(await colours(page)).toEqual([GREEN]);
   await choose(page, "f");
   await expect(panel(page).getByRole("figure")).toHaveText("사진을 읽지 못했습니다.집기 전, 위에서시뮬레이션 0.000초 · 12월 30일 13:05:06에 찍음");
@@ -304,8 +330,8 @@ const ARM = `<mujoco><option timestep=".05"/><worldbody>
 </worldbody></mujoco>`;
 const boxAt = (t) => [0.05 + 0.2 * t, 0.15 - 0.3 * t, 0.42 + 0.1 * t];
 const mujoco = initialize();
-// wrong: the number of a pose with the box or the fingertip in another place, as in the record of another model.
-async function recorded({ wrong, what = "box", by = 0.001, last = 20 } = {}) {
+// wrong: the number of a pose that is changed, as in the record of another model.
+async function recorded({ wrong, change, last = 20 } = {}) {
   const mj = await mujoco, model = mj.MjModel.from_xml_string(ARM), data = new mj.MjData(model);
   const box = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, "box");
   mj.mj_saveModel(model, "arm.mjb", null);
@@ -313,9 +339,9 @@ async function recorded({ wrong, what = "box", by = 0.001, last = 20 } = {}) {
     const t = i / 20, qpos = [t / 10, ...boxAt(t), 1, 0, 0, 0];
     data.qpos.set(qpos);
     mj.mj_forward(model, data);
-    const places = { box: [...data.geom_xpos.slice(3 * box, 3 * box + 3)], tip: [...data.site_xpos] };
-    if (i === wrong) places[what][0] += by;
-    return JSON.stringify({ t, stage: t < 0.5 ? "SELECT" : "carry", jaws: t < 0.5 ? 0 : 2, qpos, ...places });
+    const pose = { t, stage: t < 0.5 ? "SELECT" : "carry", jaws: t < 0.5 ? 0 : 2, qpos, box: [...data.geom_xpos.slice(3 * box, 3 * box + 3)], tip: [...data.site_xpos] };
+    if (i === wrong) change(pose);
+    return JSON.stringify(pose);
   });
   const files = { "model.mjb": mj.FS.readFile("arm.mjb"), "frames.jsonl": `${frames.join("\n")}\n` };
   data.delete();
@@ -442,18 +468,38 @@ test("a run plays as fast as the robot was, and begins where something went wron
 });
 
 test("poses that do not belong to the model are not shown", async ({ page, serve, folder }) => {
-  // Whichever of the two is wrong, and by 2 micrometres already. Half of one is no reason.
-  const kinds = { a: { wrong: 4 }, b: { wrong: 4, what: "tip", by: 2e-6 }, c: { wrong: 4, by: 2e-6 }, d: { wrong: 4, what: "tip", by: 5e-7 } };
+  // Whichever of the two is wrong, and by 2 micrometres already. Half of one is no reason. Nobody has to look at
+  // that pose: a run that plays leaves some of them out.
+  const moved = (what, i, by) => (pose) => { pose[what][i] += by; };
+  const kinds = {
+    a: moved("box", 0, 0.001), b: moved("tip", 0, 2e-6), c: moved("box", 2, 2e-6), d: moved("tip", 1, 5e-7),
+    e: (pose) => { pose.box = []; }, f: (pose) => { pose.tip.pop(); }, 1: (pose) => { delete pose.box; }, // nothing to compare
+    2: (pose) => { pose.qpos.length = 4; }, // the box would keep the way in which it was turned before
+  };
   writeFileSync(join(folder, "events.jsonl"), Object.keys(kinds).map(good).join(""));
-  for (const [sign, how] of Object.entries(kinds)) leave(folder, sign, "PASS", { files: await recorded(how) });
+  for (const [sign, change] of Object.entries(kinds)) leave(folder, sign, "PASS", { files: await recorded({ wrong: 4, change }) });
   await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
   for (const sign of Object.keys(kinds)) {
     await choose(page, sign);
-    await expect(panel(page).getByText(told(0, "수납장 선택", 0))).toBeVisible();
-    await panel(page).getByRole("slider", { name: "시각" }).fill("4");
-    if (sign === "d") await expect(panel(page).getByText(told(0.2, "수납장 선택", 0))).toBeVisible();
+    if (sign === "d") await expect(panel(page).getByText(told(0, "수납장 선택", 0))).toBeVisible();
     else await expect(panel(page).getByRole("alert"), sign).toHaveText("자세를 그리지 못했습니다(0.2초의 자세가 모델과 맞지 않음).");
+    await expect(panel(page).locator("canvas")).toHaveCount(sign === "d" ? 1 : 0);
   }
+});
+
+test("the poses begin where the log says by the time they are there", async ({ page, serve, folder }) => {
+  const file = join(folder, "events.jsonl"), left = panel(page);
+  writeFileSync(file, of("a", 0, "SELECT", "selected", { seq: 1 }) + of("a", 1, "FINISH", "judged", { seq: 3, outcome: "failure", reason: "Box fell off the desk", fault_stage: "carry", safety: "clear" }));
+  leave(folder, "a", "FAIL", { reason: "Box fell off the desk", files: await recorded() });
+  let go;
+  const held = new Promise((done) => { go = done; });
+  await page.route("**/frames.jsonl", async (route) => { await held; await route.continue(); });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(left.getByRole("button", { name: "처음" })).toBeVisible(); // nobody knows when the stage began
+  appendFileSync(file, of("a", 0.5, "carry", "started", { seq: 2 })); // the line comes late
+  await expect(left.getByRole("button", { name: "그 단계의 처음" })).toBeVisible();
+  go();
+  await expect(left.getByText(told(0.5, "운반", 2))).toBeVisible();
 });
 
 test("a recording is drawn only as the robot stored it", async ({ page, serve, folder }) => {
@@ -469,12 +515,13 @@ test("a recording is drawn only as the robot stored it", async ({ page, serve, f
     f: [{ "recording.json": "{" }, /JSON/],
     1: [{ "recording.json": undefined }, no("recording.json")], // from before the robot wrote one
     2: [{ "model.mjb": undefined }, no("model.mjb")],
-    3: [{ "frames.jsonl": undefined }, "자세를 저장하지 않은 에피소드입니다."],
+    3: [{ "frames.jsonl": undefined }, no("frames.jsonl")],
     4: [{ "summary.json": undefined }, no("summary.json")],
     5: [{ "summary.json": summaryOf("5").replace("success", "failure") }, is("summary.json")],
     6: [{ ...other, "recording.json": proofOf("6", other) }, "summary.json은 다른 에피소드의 것"], // somebody changed the ID
+    7: [{ "model.mjb": undefined, "frames.jsonl": undefined, "recording.json": undefined }, "자세를 저장하지 않은 에피소드입니다."],
   };
-  const absent = "1234"; // a part that was never there is no fault
+  const absent = "12347"; // the page asks for no part that is not there
   writeFileSync(join(folder, "events.jsonl"), [...Object.keys(damaged), "0"].map(good).join(""));
   for (const [sign, [change]] of Object.entries(damaged)) {
     const id = leave(folder, sign, "PASS", { photos: { top: [RED, 0] }, files });
@@ -571,7 +618,7 @@ test("the server gives nothing but what a run left for a page", async ({ serve, 
   expect(Number(headers["content-length"])).toBe(png(...RED).length);
   expect(text.length).toBeGreaterThan(20);
   expect((await ask(`/runs/${id}/model.mjb`)).text).toBe("model");
-  expect(JSON.parse((await ask(`/runs/${id}`)).text)).toEqual({ record: readFileSync(join(dirname(folder), "results/runs", id, "episode.json"), "utf8") }); // no part is lost
+  expect(JSON.parse((await ask(`/runs/${id}`)).text)).toEqual({ record: readFileSync(join(dirname(folder), "results/runs", id, "episode.json"), "utf8"), recorded: true }); // no part is lost
   for (const path of [
     `/runs/${id}/run_200.csv`, `/runs/${id}/episode.json`, `/runs/${id}/secret.png`, `/runs/${id}/settled.png`, `/runs/${id}/../latest.json`, `/runs/${id}/%2e%2e/latest.json`, `/runs/${id}/top.png?x`,
     "/runs/latest.json", "/runs/", "/runs", `/runs/${id}/`, `/runs/${id.toUpperCase()}/top.png`, `/runs/../logs/events.jsonl`,
@@ -580,6 +627,10 @@ test("the server gives nothing but what a run left for a page", async ({ serve, 
   expect((await ask(`/runs/${id}/top.png`, "GET", { host: "evil.example" })).code).toBe(403); // a name that leads to this computer
   expect(await ask(`/runs/${idOf("b")}`)).toMatchObject({ code: 404, text: "No episode.json" });
   const lost = async () => JSON.parse((await ask(`/runs/${idOf("b")}`)).text).lost;
+  leave(folder, "b", "PASS", { files: { "summary.json": "{}" } }); // it made no recording
+  expect(JSON.parse((await ask(`/runs/${idOf("b")}`)).text)).toMatchObject({ recorded: false });
+  expect(await lost()).toBeUndefined();
+  rmSync(join(dirname(folder), "results/runs", idOf("b"), "summary.json"));
   leave(folder, "b", "PASS", { files: { "frames.jsonl": "{}\n" } }); // nobody can draw them without the model
   expect(await lost()).toBe("model.mjb");
   leave(folder, "b", "PASS", { files: { "model.mjb": "model" } });
@@ -604,7 +655,7 @@ test("a link among the runs leads to no other file", async ({ serve, folder }) =
   const port = await serve(0), code = async (path) => (await fetch(`http://127.0.0.1:${port}/runs/${path}`)).status;
   expect(await code(`${own}/settled.png`)).toBe(200);
   for (const path of [`${own}/top.png`, `${own}/rescan_1.png`, `${whole}/top.png`, whole]) expect([path, await code(path)]).toEqual([path, 404]);
-  expect(await (await fetch(`http://127.0.0.1:${port}/runs/${told}`)).json()).toEqual({ files: [] }); // for a page, that run has no record
+  expect(await (await fetch(`http://127.0.0.1:${port}/runs/${told}`)).json()).toEqual({ files: [], recorded: true }); // for a page, that run has no record
   const news = await heard(port, 1000); // it looks every 0.2 s, and tells it once
   expect(news.map(({ ended }) => ended)).toEqual([{ [own]: { status: "PASS", reason: "" }, [told]: { status: "NONE", reason: "No episode.json" } }]);
   // The folder with all runs may be on another disk.

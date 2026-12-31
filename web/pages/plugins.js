@@ -212,7 +212,8 @@ const timeOf = (path) => { try { return statSync(path).mtimeMs; } catch { return
 const WHILE = 10_000; // ms. To store a run takes a second or two
 const NONE = "No episode.json";
 function endings(folder, log) {
-  const told = new Map(), failed = new Map(); // by the names of the runs: what the page knows, and how often it failed
+  // By the names of the runs: what the page knows, or when the record was written that it knows, and how often it failed.
+  const told = new Map(), failed = new Map();
   return () => {
     const ended = {};
     let names = [];
@@ -220,7 +221,8 @@ function endings(folder, log) {
     const last = timeOf(join(folder, "latest.json")), quiet = Date.now() - timeOf(log) > WHILE;
     const tell = (name, status, reason) => { if (told.get(name) !== status) { told.set(name, status); ended[name] = status ? { status, reason } : null; } };
     for (const name of names) {
-      if (!RUN.test(name) || told.get(name) === "read" || !leftBy(folder, name)) continue;
+      const written = timeOf(join(folder, name, "episode.json")); // somebody may change a record, or take it away
+      if (!RUN.test(name) || (written && told.get(name) === written) || !leftBy(folder, name)) continue;
       const path = leftBy(folder, name, "episode.json");
       try {
         if (!path) { // when it goes on after all, that counts no more
@@ -230,7 +232,7 @@ function endings(folder, log) {
         const { episode_id, status, stop_reason } = JSON.parse(readFileSync(path, "utf8"));
         if (episode_id !== name) throw new Error("Record of another episode");
         ended[name] = { status, reason: stop_reason ?? "" };
-        told.set(name, "read");
+        told.set(name, written);
       } catch ({ code, message }) {
         failed.set(name, (failed.get(name) ?? 0) + 1);
         if (failed.get(name) >= TRIES) tell(name, "BROKEN", code ?? message);
@@ -265,9 +267,11 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL
       try {
         // A run that broke off has no record, but its photographs may lie there.
         const record = here("episode.json"), files = record ? undefined : readdirSync(join(folder, id)).filter((name) => name.endsWith(".png") && LEFT.test(`/${id}/${name}`) && here(name));
-        // And the first part of its recording that is not there, so that a page asks for no such file.
+        // Whether it made a recording, and the first part of that which is not there. Every run has a summary.
+        const recorded = RECORDING.some((name) => name !== "summary.json" && here(name));
         answer(200, "application/json", JSON.stringify({
-          record: record && readFileSync(record, "utf8"), files: files?.map((name) => [name.slice(0, -4), timeOf(here(name))]), lost: RECORDING.find((name) => !here(name)),
+          record: record && readFileSync(record, "utf8"), files: files?.map((name) => [name.slice(0, -4), timeOf(here(name))]),
+          recorded, lost: recorded ? RECORDING.find((name) => !here(name)) : undefined,
         }));
       } catch ({ code, message }) { answer(500, "text/plain; charset=utf-8", code ?? message); }
     });
