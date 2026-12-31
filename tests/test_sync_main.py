@@ -2950,6 +2950,29 @@ def test_list_continuation_is_not_independent_prose(helper, tmp_path, marker):
         )
 
 
+@pytest.mark.parametrize(
+    "intro",
+    [
+        b"1. Prepare\n\n   Safety rules",
+        b"- Prepare\n\n  Safety rules",
+        b"1) Prepare\n\n\n\tSafety rules",
+        b"1. Prepare\n   - Item\n\n   Safety rules",
+        b"1. Prepare\n\n   # Heading\n\n   Safety rules",
+        b"1. Prepare\n\n   <!-- note -->\n\n   Safety rules",
+    ],
+)
+def test_indented_second_paragraph_keeps_list_continuation(helper, tmp_path, intro):
+    base = intro + b"\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"], match="List continuation"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
 def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
     base = b"1. One\n2. Two\n3. Three\n4. Four\n5. Five\n"
     result = helper["combine"](
@@ -2960,6 +2983,18 @@ def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
         tmp_path,
     )
     assert result == base.replace(b"One", b"First").replace(b"Five", b"Last")
+
+
+def test_noninitial_number_cannot_interrupt_prose(helper, tmp_path):
+    base = b"Previous line\n2. literal number\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
 
 
 def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path):

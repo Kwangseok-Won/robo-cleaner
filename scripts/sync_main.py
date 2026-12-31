@@ -654,12 +654,33 @@ def has_html_code(data):
 NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
 
 
+def list_depth(line, depth, after_blank, block, starts_item):
+    """Track the outer item's content column across lazily continued paragraphs."""
+    if not line.strip():
+        return depth
+    text = line.expandtabs(4)
+    indent = len(text) - len(text.lstrip(b" "))
+    if depth and indent >= depth:
+        return depth
+    if block:
+        return None
+    if not depth and not after_blank and not starts_item:
+        return None
+    start = re.match(rb" {0,3}(?:[-+*]|[0-9]{1,9}[.)])( +|$)", text)
+    if start:
+        # More than four spaces after the marker indent code in the item.
+        padding = len(start[1])
+        return start.start(1) + (padding if 1 <= padding <= 4 else 1)
+    return None if after_blank else depth
+
+
 def guard_code_spans(lines, edited):
     """Check each edited paragraph in context, up to its next boundary."""
     last = max(edited, default=-1)
     fence = title = html_end = ordered = None
     touched = ambiguous = markup = False
-    in_item = False
+    depth = None
+    paragraph_start = True
     tick_lines = 0
     for i, line in enumerate(lines):
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
@@ -686,24 +707,32 @@ def guard_code_spans(lines, edited):
             )
             html_end = pending_literal(line, html_end)
             continue
-        if (
-            not fence
-            and HTML_START.match(line.lstrip(b" "))
-            and not line.startswith(b"    ")
-        ):
+        following = fence_after(fence, line)
+        html_block = not line.startswith(b"    ") and HTML_START.match(
+            line.lstrip(b" ")
+        )
+        if not fence:
+            depth = list_depth(
+                line,
+                depth,
+                paragraph_start,
+                heading or rule or following or html_block,
+                item,
+            )
+        paragraph_start = bool(
+            not line.strip() or heading or rule or fence or html_block
+        )
+        if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
             tick_lines = 0
-            in_item = False
             html_end = pending_literal(line)
             continue
         visible, unclosed = inline_context(line)
-        following = fence_after(fence, line)
         if not fence and not following:
             html_end = pending_literal(visible)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
-                in_item |= bool(item or marker)
                 ambiguous |= unclosed
                 continue
         previous, fence = fence, following
@@ -711,12 +740,6 @@ def guard_code_spans(lines, edited):
             check(i not in edited, "Edit inside a code block.")
         elif heading and line.startswith(b"#") and i <= last:
             title = line
-        # Unindented text can be a lazy continuation of a list item.
-        # Only the dedicated list checks can merge items during fallback.
-        if previous or fence or heading or rule or not line.strip():
-            in_item = False
-        elif item or marker:
-            in_item = True
         if previous or fence or boundary:
             touched = ambiguous = markup = False
             tick_lines = 0
@@ -735,7 +758,7 @@ def guard_code_spans(lines, edited):
         tick_lines += b"`" in line
         ambiguous |= unclosed or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
-        check(not (in_item and i in edited and not item), "List continuation conflict.")
+        check(not (depth and i in edited and not item), "List continuation conflict.")
     return title
 
 
