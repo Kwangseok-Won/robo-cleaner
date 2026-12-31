@@ -286,7 +286,7 @@ test("a record that somebody changes or takes away is read again", async ({ page
   await expect(panel(page).getByRole("figure")).toHaveText(taken.slice(0, 1));
 });
 
-test("a record that is held for a moment again and again is not broken", async ({ serve, folder }) => {
+test("a record that another program holds is broken only while that goes on for long", async ({ serve, folder }) => {
   writeFileSync(join(folder, "events.jsonl"), good("a"));
   const id = leave(folder, "a", "PASS"), read = fs.readFileSync, told = [];
   let held = 0;
@@ -296,14 +296,17 @@ test("a record that is held for a moment again and again is not broken", async (
   };
   syncBuiltinESMExports();
   try {
-    const all = heard(await serve(0), 6000);
+    const all = heard(await serve(0), 10_000);
     for (let i = 0; i < 7; i++) {
       await new Promise((done) => setTimeout(done, 700));
       held = 1;
       leave(folder, "a", "ERROR", { reason: `disk ${i}` });
     }
+    await new Promise((done) => setTimeout(done, 700));
+    held = 8; // times that the server looks, and it looks five times a second
+    leave(folder, "a", "STOP", { reason: "the last one" });
     for (const { ended } of await all) if (ended?.[id]) told.push(`${ended[id].status} ${ended[id].reason}`.trim());
-    expect(told).toEqual(["PASS", ..."0123456".split("").map((i) => `ERROR disk ${i}`)]);
+    expect(told).toEqual(["PASS", ..."0123456".split("").map((i) => `ERROR disk ${i}`), "BROKEN EBUSY", "STOP the last one"]);
   } finally {
     fs.readFileSync = read;
     syncBuiltinESMExports();
