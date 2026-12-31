@@ -1,6 +1,6 @@
 # D07 Scene 구성표: 책상 정리 로봇팔
 
-D07 · Scene 구성표 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.28
+D07 · Scene 구성표 · 11일차 준비 · 시뮬레이션 작성 · 개인 검토 · 상태 작성 · v0.29
 
 ## 공통 [탁자](https://goods.g2b.go.kr:8053/search/productSearchView.do?goodsClsfcNo=5610170601&goodsIdntfcNo=24850531)
 
@@ -74,7 +74,7 @@ D07 · Scene 구성표 · 11일차 준비 · 시뮬레이션 작성 · 개인 �
 
 6일차에 배치 조건을, 7일차에 구동과 촬영 조건을 보완했습니다. 10일차에는 위 카메라를 깊이가 없는 일반 카메라로 바꾸고, Scene 파일에서 로봇을 떼어 `models/`로 옮겼습니다.
 
-[기본 수납](pick_place.md)·쌓기·손목 회전·굴리기 문서의 사진과 영상은 탁자를 바꾸기 전 기록입니다. [빈 수납장 선택](multi_bin.md) 사진과 아래 [Scene v0 그림](#scene-그림)은 [AM7T-106MP](setup.md#am7t-106mp-배치)에서 얻었습니다.
+실험 문서의 사진과 아래 [Scene v0 그림](#scene-그림)은 지금의 탁자([AM7T-106MP](setup.md#am7t-106mp-배치))에서 얻었습니다. [쌓기](stack_boxes.md)·[손목 회전](wrist_place.md)·[굴리기](roll_stack.md) 문서의 영상 다섯 개와 굴리기의 확대 그림 두 장만 탁자를 바꾸기 전 기록입니다.
 
 Scene 파일의 단위는 길이 m, 질량 kg입니다.
 

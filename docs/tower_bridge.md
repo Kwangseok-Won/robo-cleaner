@@ -1,12 +1,14 @@
 # 두 층 탑 두 개에 다리 상자 걸치기
 
-04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.1 · 관련 R-02, R-03, R-05
+04 Development · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.2 · 관련 R-02, R-03, R-05
 
 [실험 코드](../scripts/tower_bridge.py) · [설정](../config/robo_cleaner.toml) · [통합 테스트](../tests/integration/test_tower_bridge.py) · [기본 쌓기](stack_boxes.md)
 
 **SO-101이 상판에서 상자 한 개를 집어 두 탑에 걸쳤습니다.** 높이 80mm인 두 탑을 미리 쌓아 두고 시작합니다. [MuJoCo Scene](../scenes/stack_boxes.xml)에 같은 색의 60 × 40 × 40mm 상자 다섯 개를 둡니다. 각각 100g이며 모두 자유롭게 움직입니다.
 
 ![두 꼭대기와 다리의 긴 변을 독립적으로 돌린 여덟 가지 안착 결과. 열은 두 꼭대기의 방향, 행은 다리의 방향입니다.](img/bridge_cases.png)
+
+12월 24일에 지금의 탁자([AM7T-106MP](setup.md#am7t-106mp-배치))에서 실행한 여덟 결과를 한 장에 모았습니다. 12월 31일에 Linux에서 다시 실행한 오차도 그림에 적힌 값과 같았습니다. 12월 28일 Windows에서는 두 꼭대기가 90°이고 다리가 0°인 배치가 안착 속력 기준을 조금 넘어 [실패했습니다](integration.md#전체-테스트에서-재현된-문제).
 
 ## 어느 방향이 더 어려운가
 
