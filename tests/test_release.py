@@ -49,8 +49,10 @@ def in_time(tag, when):
     waits for an approval, or names the day of it."""
     if "-" in tag:
         return when == "바로"
+    if when == "PM이 승인하면":
+        return True
     try:
-        return when == "PM이 승인하면" or bool(date.fromisoformat(when))
+        return when == date.fromisoformat(when).isoformat()
     except ValueError:
         return False
 
@@ -150,6 +152,7 @@ def test_pages_that_belong_to_a_version(version, name, tag, when):
         ("PM이 승인하면", "바로", "when"),
         ("PM이 승인하면", "승인 완료", "when"),  # nobody can tell which day it was
         ("PM이 승인하면", "2027-02-30", "when"),
+        ("PM이 승인하면", "2027-W01", "when"),  # Python takes it for its Monday
         ("PM이 승인하면", "", "when"),
     ],
 )

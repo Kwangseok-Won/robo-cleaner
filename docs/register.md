@@ -85,7 +85,7 @@
 
 | 넘겨줄 것 | 어디에 있나 |
 | --- | --- |
-| 코드 | [이 저장소](https://github.com/Kwangseok-Won/robo-cleaner)의 `main`. 버전, 13일차에 평가한 커밋과 붙일 태그는 [릴리스 노트](release.md#이번-버전)에 있습니다. 운영 절차에는 15일차 이후의 커밋이 필요합니다 |
+| 코드 | [이 저장소](https://github.com/Kwangseok-Won/robo-cleaner). [릴리스 노트](release.md#이번-버전)에 적힌 태그를 받습니다. 태그를 붙이기 전에는 이 버전의 마지막 커밋이고, 지금은 `main`입니다. 운영 절차에는 15일차 이후의 커밋이 필요합니다 |
 | 라이선스 | [AGPL-3.0-or-later](../LICENSE)와 [함께 쓸 수 있는 것](licenses.md) |
 | 환경 | [패키지 버전](../pyproject.toml)과 [잠근 목록](../uv.lock), [개발 환경 명세](env.md) |
 | 설치 안내 | [설치부터 기록 찾기까지](README.md), [저장소 첫 화면의 "처음 한 번"](../README.md#처음-한-번) |
