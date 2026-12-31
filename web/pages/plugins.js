@@ -154,7 +154,7 @@ const OURS = /^(?:(?:https?|ssh|git):\/\/(?:[^/@]*@)?(?:www\.|ssh\.)?github\.com
 // write logs/events.jsonl, and the ways in which they give a reason.
 const REASONS = "virtual:reasons";
 const WRITERS = {
-  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc"].map((name) => [`scripts/${name}.py`, ""])),
+  ...Object.fromEntries(["bin_motion", "multi_bin", "bin_guard", "bin_record", "bin_capture", "pick_place", "pick_poc", "web_control"].map((name) => [`scripts/${name}.py`, ""])),
   "scripts/stack_boxes.py": "check_rest", // the only function that they take from it
   "docker/judge_episode.py": "",
 };

@@ -51,7 +51,6 @@ from robo_cleaner import run as runner
 # Reasons in the log. Someone has stopped the robot, its page has fallen silent, or it
 # went on after a pause.
 STOPPED, LOST, PAUSED = "operator_stop", "operator_lost", "operator_pause"
-UNREST = "arm_not_at_rest"  # a failure of the arm: it was stopped, but it still turns
 IN_THE_BIN = ("release", "retreat", "settle")  # the stages after the box was put down
 
 
@@ -505,8 +504,9 @@ class Robot:
             return
         still = self.rest(partial(record.held, stage), stage)
         if still is None:  # that counts, whatever the person has wanted
-            record.emit(stage, "interrupted", UNREST)
-            raise MotionError(UNREST)
+            reason = "arm_not_at_rest"  # it was stopped, but it still turns
+            record.emit(stage, "interrupted", reason)
+            raise MotionError(reason)
         took = {"real_s": round(still - asked, 3)}
         if reason == "pause":
             record.paused = True
