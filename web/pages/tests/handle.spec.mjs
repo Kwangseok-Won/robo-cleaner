@@ -197,9 +197,9 @@ test("a reader keeps the first line of the settings while they get another heigh
   });
   for (const down of [0, 777, 3000]) {
     await scroller.evaluate((one, down) => { one.scrollTop = down; }, down);
-    let before = await first();
+    let before;
     const same = async () => {
-      await page.waitForTimeout(100); // CodeMirror measures its lines a moment later, and on a slow computer later still
+      await page.evaluate(async () => { for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); }); // CodeMirror measures and draws its lines in one of the next pictures
       await expect.poll(first, { message: `${down}`, timeout: 2000 }).toEqual(before);
     };
     await expect(async () => { before = await first(); await same(); }).toPass();

@@ -563,13 +563,19 @@ test("in every picture the numbers belong to their lines, and the first line sta
   await page.setViewportSize({ width: 1280, height: 860 });
   await openWith(page, long(3000));
   await expect.poll(async () => (await numbered(page))[0]).toEqual([1, ["에피소드 a"]]);
-  // What the terminal shows in each picture while something is done. A message comes right behind the picture.
+  // What the terminal shows in each picture while something is done. The observer that was made last is called behind all
+  // that happens before a picture, if its element has another size than in the one before.
   const during = async (act) => {
     await page.evaluate(() => {
-      const { port1, port2 } = new MessageChannel(), rows = document.querySelector(".xterm-rows").children;
+      const rows = document.querySelector(".xterm-rows").children, probe = document.body.appendChild(document.createElement("i"));
       const pictures = window.pictures = [];
-      port1.onmessage = () => pictures.push([...rows].map((row) => [row.dataset.line, row.textContent.replaceAll("\u00a0", " ").trim()]));
-      (function next() { if (window.pictures !== pictures) return; port2.postMessage(0); requestAnimationFrame(next); })();
+      probe.style.cssText = "position: fixed; height: 1px";
+      new ResizeObserver(() => pictures.push([...rows].map((row) => [row.dataset.line, row.textContent.replaceAll("\u00a0", " ").trim()]))).observe(probe);
+      (function next() {
+        if (window.pictures !== pictures) return probe.remove();
+        probe.style.width = `${1 + pictures.length % 2}px`;
+        requestAnimationFrame(next);
+      })();
     });
     await act();
     await page.waitForTimeout(100);
