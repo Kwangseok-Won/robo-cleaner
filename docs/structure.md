@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.38 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.39 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -47,7 +47,7 @@
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
 | [평가 화면](web_pages.md#평가-화면) | [화면](../web/pages/src/eval/), [배치 기록](../scripts/record_layouts.py), [브라우저 테스트](../web/pages/tests/eval.spec.mjs) | 있음. 저장한 30회 평가 40개를 배치마다 보고 그때의 설정 파일을 읽음. 새로 실행하거나 판정하지 않음 |
 | [설정 비교](web_pages.md#설정-비교) | [화면](../web/pages/src/compare/), [브라우저 테스트](../web/pages/tests/settings.spec.mjs) | 있음. PC 전용. 평가를 돌린 설정과 지금의 설정 가운데 두 개를 나란히 읽음. 고치지 않음 |
-| [실행 로그](web_pages.md#실행-로그) | [화면](../web/pages/src/log/), [이어 보는 코드](../web/pages/plugins.js), [브라우저 테스트](../web/pages/tests/log.spec.mjs), [로봇을 돌려 대조하는 테스트](../tests/integration/test_live_log.py) | 있음. 저장한 사건 기록 다섯 개를 읽음. 개발 서버에서는 `logs/events.jsonl`을 실행하는 동안 이어서 봄. 입력은 받지 않음 |
+| [실행 로그](web_pages.md#실행-로그) | [화면](../web/pages/src/log/), [이어 보는 코드](../web/pages/plugins.js), [브라우저 테스트](../web/pages/tests/log.spec.mjs), [사진과 자세의 테스트](../web/pages/tests/run.spec.mjs), [로봇을 돌려 대조하는 테스트](../tests/integration/test_live_log.py) | 있음. 저장한 사건 기록 다섯 개를 읽음. 개발 서버에서는 `logs/events.jsonl`을 실행하는 동안 이어서 보고, `results/runs`의 사진과 자세를 함께 봄. 입력은 받지 않음 |
 | [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py), [ROS 2 없이 하는 테스트](../tests/integration/test_judge_service.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
 | [단색 상자 한 개 옮기기](pick_place.md) | [scripts/pick_place.py](../scripts/pick_place.py)와 [scenes/pick_place.xml](../scenes/pick_place.xml) | 있음. 한 상자와 한 수납장을 마커로 찾아 운반 |

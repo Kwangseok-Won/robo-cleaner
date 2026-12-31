@@ -1,6 +1,6 @@
 # 개발 환경 명세: 책상 정리 로봇팔
 
-03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.21
+03 Design · 10일차 개정 · 15일차 · 개발 작성 · 개인 검토 · 상태 작성 · v0.22
 
 양식은 5일차 교안 22쪽의 예시문을 따랐습니다.
 
@@ -23,7 +23,7 @@
 | 모델 파일 | MJCF. SO-101 모델은 [`models/robotstudio_so101/`](../models/README.md)에, [실험별 작업 환경](scene.md#실험별-배치)은 `scenes/`에 있습니다. [table.xml](../scenes/table.xml)은 공통 탁자와 바닥입니다.<br />둘을 합친 Scene은 MuJoCo 4.1.0에서 검사했습니다(`scripts/check_scene.py`) |
 | 웹 비교 화면 | Node.js 20 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />MuJoCo WebAssembly, Three.js, Observable Plot, D3와 Playwright는 [package.json](../web/compare/package.json)에 정확한 버전으로 적습니다 |
 | [에피소드를 파일로 만드는 스크립트](monitoring.md#한-에피소드를-파일-하나로-만들기) | viser 1.1.1, mjviser 0.0.17과 MuJoCo 4.1.0입니다. 버전은 [스크립트](../scripts/draw_episode.py)의 첫머리에 적고, 받을 날짜도 12월 30일로 고정했습니다. uv가 실행할 때 환경을 따로 만듭니다. `uv.lock`에는 없습니다 |
-| [웹 화면](web_pages.md) | Node.js 20.19 이상이나 22.12 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />React, React Three Fiber, react-three-rapier, Three.js, Floating UI, D3, CodeMirror, Monaco Editor, xterm.js, Vite와 Playwright는 [package.json](../web/pages/package.json)에 정확한 버전으로 적습니다 |
+| [웹 화면](web_pages.md) | Node.js 20.19 이상이나 22.12 이상입니다. 자동 검사는 24.22.3으로 합니다.<br />React, React Three Fiber, react-three-rapier, Three.js, Floating UI, D3, CodeMirror, Monaco Editor, xterm.js, Vite와 Playwright는 [package.json](../web/pages/package.json)에 정확한 버전으로 적습니다.<br />MuJoCo WebAssembly 4.1.0은 개발 서버에서만 쓰므로 `devDependencies`에 둡니다. 로봇의 MuJoCo와 버전이 같아야 저장한 모델을 읽습니다 |
 | 코드 작성 | AI 코딩 에이전트. 작업 지침은 [AGENTS.md](../AGENTS.md)에 있습니다 |
 | 저장소 | https://github.com/Kwangseok-Won/robo-cleaner |
 
