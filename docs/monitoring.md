@@ -360,7 +360,7 @@ claude --mcp-config web/compare/mcp.json
 [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/server-installation/introduction)는 코드를 읽고 결함, 보안 문제와 고치기 어려운 곳을 찾아 주는 서버입니다. 12월 31일에 26.12판을 Docker로 띄워 이 저장소의 코드 16,431줄과 테스트를 검사했습니다. 사용 통계를 끄고 작업하던 컴퓨터 안에서만 돌려 코드를 밖으로 보내지 않았습니다.
 
 - **본 것 가운데 고칠 결함은 없었습니다.** 기본 규칙은 12건(Python 0, JavaScript 11, Dockerfile 1)을 찾았고, 하나씩 코드와 대조했습니다. 한글 낱말을 정렬하는 곳을 숫자 정렬의 실수로 보거나, 일부러 `type`을 적지 않은 찾기 단추를 잘못이라고 한 것들입니다. 규칙이 가장 많은 설정에서는 484건이 나왔고, 규칙마다 골라 대조했습니다. 216건은 테스트의 `assert`를 하나씩 나누라는 것이었습니다. 쓸 만한 것은 쓰지 않는 함수 인자 하나였습니다.
-- **그대로 따르면 안 되는 것도 있었습니다.** 이 저장소는 계산이 틀려 숫자가 아닌 값(NaN)이 나와도 멈추도록 `if not error <= limit`이라고 씁니다. `error > limit`으로 바꾸라는 지적이 9건 있었는데, 바꾸면 NaN이 그대로 통과합니다.
+- **그대로 따르면 안 되는 것도 있었습니다.** 계산이 틀려 숫자가 아닌 값(NaN)이 나와도 멈추도록 `if not error <= limit`이라고 쓴 곳이 있습니다. 그 가운데 9곳을 `error > limit`으로 바꾸라고 했는데, 바꾸면 NaN이 그대로 통과합니다.
 - **서버를 켜 두어야 합니다.** 뜨는 데 1분 30초, 검사에 50–70초가 걸렸고 메모리를 3.2GB 썼습니다. 디스크의 10%가 비어 있지 않으면 뜨지 않습니다. 이번에는 그만큼 비어 있지 않아 데이터를 메모리에 두고 돌렸습니다. 함께 든 데이터베이스는 시험용이라 계속 쓰려면 PostgreSQL 같은 것을 따로 둡니다.
 - **PR은 검사하지 못합니다.** 무료판은 `main` 하나만 보고, PR과 다른 브랜치는 [Developer Edition부터](https://www.sonarsource.com/blog/sonarqube-compare-editions/)입니다. 우리는 PR에서 고치므로 가장 필요한 때에 쓸 수 없습니다.
 - 기본 설정은 익명 사용 통계를 Sonar에 보냅니다. `SONAR_TELEMETRY_ENABLE=false`로 끕니다. 지원한다고 적힌 Python은 [3.14까지](https://docs.sonarsource.com/sonarqube-community-build/analyzing-source-code/languages/python)이지만 이 저장소의 3.15 코드도 오류 없이 읽었습니다.

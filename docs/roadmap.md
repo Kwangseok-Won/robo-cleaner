@@ -329,7 +329,7 @@ rosbridge 4.3.0과 Foxglove bridge 3.7.0이 Lyrical의 apt 저장소에 있는 �
   - 읽은 안내에는 로봇 팔이 나오지 않습니다. 집고 놓는 일은 지금의 코드가 맡습니다.
 - **로봇에 싣는 컴퓨터도 이 단계에서 고릅니다.** 바퀴가 달리면 책상 위의 노트북과 선으로 이어 둘 수 없습니다. 후보는 [Jetson Orin Nano Super 개발 키트](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/)입니다. 팔을 책상에 고정한 동안에는 [노트북](env.md#실물까지-움직일-pc)이 그 일을 하므로 지금 사지 않습니다. 12월 31일에 자료만 읽었습니다.
   - NVIDIA GPU, 메모리 8GB, 카메라를 바로 꽂는 자리 두 개와 USB-A 네 개가 있고 7–25W를 씁니다. [2023년의 소개 글](https://developer.nvidia.com/blog/develop-ai-powered-robots-smart-vision-systems-and-more-with-nvidia-jetson-orin-nano-developer-kit/)에 있는 40TOPS와 7–15W는 옛 값입니다. [2024년 12월](https://developer.nvidia.com/blog/nvidia-jetson-orin-nano-developer-kit-gets-a-super-boost/)에 소프트웨어 갱신으로 67TOPS가 됐고, 값은 499달러에서 249달러로 내렸습니다. 지금 파는 값은 확인하지 못했습니다.
-  - 전원은 19V입니다. 배터리로 쓰려면 전압을 맞추는 부품이 필요합니다. 읽은 자료에는 배터리로 쓰는 방법이 없었습니다.
+  - 함께 오는 어댑터는 19V이고, 전원 단자는 9–20V를 받는다고 [NVIDIA가 답했습니다](https://forums.developer.nvidia.com/t/powering-the-nano-orin/366665). 배터리의 전압이 이 범위를 벗어나면 맞추는 부품이 필요합니다. 읽은 자료에는 배터리로 쓰는 방법이 없었습니다.
   - [JetPack 7.2.2](https://developer.nvidia.com/embedded/jetpack/downloads)의 운영 체제는 Ubuntu 24.04입니다. ROS 2 Lyrical은 지금처럼 컨테이너로 돌립니다. 지금 쓰는 `ros:lyrical-ros-base` 이미지와 MuJoCo 4.1.0, NumPy 2.5.5, OpenCV 5.1.0의 설치 파일은 이 컴퓨터의 CPU(arm64)용도 나와 있습니다. 돌려 보지는 않았습니다.
   - [4단계](#4단계-육면체가-아닌-물건)의 검출기를 옮길 만합니다. Ultralytics는 가장 작은 YOLO26n이 [사진 한 장에 3.8ms](https://docs.ultralytics.com/guides/nvidia-jetson/) 걸린다고 적었습니다(TensorRT FP16, 640픽셀, 앞뒤 처리 제외). 실제로는 우리 사진과 컨테이너에서 다시 잽니다.
 
