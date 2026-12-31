@@ -2950,9 +2950,18 @@ def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
         b"  $$\t\nf(x,y)=\nx\n  $$\t\n",
         b"<em>Formula</em>\n$$\nf(x,y)=\nx\n$$\n",
         b'<div class="sample">\n$$\n</div>\n\n$$\nf(x,y)=\nx\n$$\n',
+        b"$$\n<div>\n$$\n</div>\n\nf(x,y)=\nx\n$$\n",
+        b"<hr>\n<!-- note\n\nend -->\n# Formula\n$$\nf(x,y)=\nx\n$$\n",
+        b"<x + y>\n$$\nf(x,y)=\nx\n$$\n",
+        b"</x invalid>\n$$\nf(x,y)=\nx\n$$\n",
         b"$$\n- x\n$$\n\n$$\nf(x,y)=\nx\n$$\n",
         b"1. $$\n   y\n   $$\n\n$$\nf(x,y)=\nx\n$$\n",
         b"Example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b"Read [guide](url), example `start\n$$\nend`\n\n$$\nf(x,y)=\nx\n$$\n",
+        b'[go](url "`")\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'[go](url\n"`")\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'Use <span title="`">x</span>\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b"Read <!-- ` -->\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
         b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
     ],
 )
@@ -2976,11 +2985,17 @@ def test_display_math_is_not_prose(helper, tmp_path, base):
         b"---\nprice: |\n  $$\n---\n",
         b"~~~\n$$\n~~~\n",
         b"<!--\n$$\n-->\n",
+        b'<!DOCTYPE html PUBLIC "start\n$$\nend" "about:legacy-compat">\n\n',
+        b"<![CDATA[\na > b\n$$\n]]>\n\n",
+        b'<x data-id="a > b" lang=en>\n$$\n</x>\n\n',
+        b"~~~\n<pre>\n~~~\n\n",
         b"<div>\n$$\n</div>\n\n",
         b"$$\nf(x)=\nx\n$$\n\n",
         b"$$\n- x\n$$\n\n",
         b"- $$\n  x\n  $$\n\n",
         b"Example `start\n$$\nend`\n\n",
+        b"Read [guide](url), example `start\n$$\nend`\n\n",
+        b"Read [guide](url).\nExample ``start\n$$\nend``\n\n",
         b"<em>Formula</em>\nWrite \\<!-- to start.\n\n",
         b"Text <!-- note\nend --> Write \\<!-- to start.\n\n",
         b"Write \\<!-- to start.\n\n",
@@ -2997,6 +3012,27 @@ def test_markdown_examples_leave_separate_prose_editable(helper, tmp_path, prefi
         tmp_path,
     )
     assert result == prefix + b"One line\nTwo line\n"
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (b"Intro <!-- [ -->\n", b"End <!-- ] -->\n"),
+        (b"", b"\n~~~\n<pre>\n~~~\n\n<!--\n~~~\n-->\n"),
+    ],
+)
+def test_html_comments_outside_prose_do_not_block_edits(
+    helper, tmp_path, before, after
+):
+    base = before + b"First line\nSecond line\n" + after
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == before + b"One line\nTwo line\n" + after
 
 
 @pytest.mark.parametrize(

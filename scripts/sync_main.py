@@ -590,6 +590,14 @@ MARKUP = re.compile(
 )
 
 
+# An ordinary closed link before a code example cannot own its opening tick.
+CLOSED_LINK = re.compile(rb"""\]\((?:[^()"'\\\n]|\\.|"[^"\\\n]*"|'[^'\\\n]*')*+\)""")
+
+
+def possible_title(line):
+    return bool(MARKUP.search(CLOSED_LINK.sub(b"", line)))
+
+
 def escaped(line, pos):
     """An odd run of immediately preceding backslashes escapes punctuation."""
     start = pos
@@ -616,11 +624,11 @@ def inline_context(line, markup=False):
         elif not width:
             width = size - escaped(line, match.start())
             start = match.end() - width
-    return visible, width
+    return visible, width, start
 
 
-HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>"}
-HTML_START = re.compile(b"|".join(map(re.escape, HTML_END)))
+HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>", b"<!": b">"}
+HTML_START = re.compile(rb"<!--|<\?|<!\[CDATA\[|<!(?=[A-Z])")
 # GFM HTML blocks (types 6 and 7) continue until a blank line. Only the
 # block-level names can interrupt a paragraph or have text after the tag.
 BLOCK_TAGS = frozenset(
@@ -630,8 +638,13 @@ BLOCK_TAGS = frozenset(
     b"menuitem nav noframes ol optgroup option p param search section source summary "
     b"table tbody td tfoot th thead title tr track ul".split()
 )
-HTML_TAG = re.compile(rb" {0,3}</?([a-zA-Z][a-zA-Z0-9-]*)(?=[\s>]|/>|$)")
-TAG_END = re.compile(rb"""(?:[^'"<>]|"[^"]*"|'[^']*')*>[ \t]*\n?""")
+HTML_TAG = re.compile(rb" {0,3}<(/?)([a-zA-Z][a-zA-Z0-9-]*)(?=[\s>]|/>|$)")
+TAG_END = re.compile(
+    rb"(?:[ \t]+[a-zA-Z_:][a-zA-Z0-9:._-]*"
+    rb"""(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^\x00-\x20"'=<>`]+))?)*+"""
+    rb"[ \t]*/?>[ \t]*\n?"
+)
+CLOSE_TAG_END = re.compile(rb"[ \t]*>[ \t]*\n?")
 HTML_CODE = re.compile(
     rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
     rb"(?=[\s/>]|$)",
@@ -639,33 +652,35 @@ HTML_CODE = re.compile(
 )
 
 
-def pending_literal(line, closing=None, *, prose=False):
-    """Consume HTML literals in order, including any after a terminator."""
-    pos = 0
+def pending_literal(line, closing=None, *, prose=False, mask=None):
+    """Consume HTML literals and optionally hide their contents from inline scans."""
+    pos = start = 0
     while True:
         if closing:
             end = line.find(closing, pos)
+            if mask is not None:
+                stop = len(line) if end < 0 else end + len(closing)
+                mask[start:stop] = b" " * (stop - start)
             if end < 0:
                 return closing
             pos = end + len(closing)
         match = HTML_START.search(line, pos)
         if not match:
             return None
-        pos = match.end()
-        closing = None if prose and escaped(line, match.start()) else HTML_END[match[0]]
+        start, pos = match.span()
+        closing = None if prose and escaped(line, start) else HTML_END[match[0]]
 
 
 def raw_html_after(line, active, paragraph_start):
     if active:
         return bool(line.strip())
     tag = HTML_TAG.match(line)
-    return bool(
-        tag
-        and (
-            tag[1].lower() in BLOCK_TAGS
-            or (paragraph_start and TAG_END.fullmatch(line, tag.end()))
-        )
-    )
+    if not tag:
+        return False
+    if tag[2].lower() in BLOCK_TAGS:
+        return True
+    ending = CLOSE_TAG_END if tag[1] else TAG_END
+    return paragraph_start and bool(ending.fullmatch(line, tag.end()))
 
 
 def has_html_code(data):
@@ -677,7 +692,9 @@ def has_html_code(data):
         body = front_matter_end(lines)
         if any(HTML_CODE.search(line) for line in lines[:body]):
             return True
-        guard_code_spans(lines[body:], set(), scan_html=True)
+        content = lines[body:]
+        tags = {i for i, line in enumerate(content) if HTML_CODE.search(line)}
+        guard_code_spans(content, set(), html_tags=tags)
     except PauseError:
         return True
     return False
@@ -775,10 +792,9 @@ def reference_start(line, visible, start, index, last_edit, markup):
     return start
 
 
-def guard_code_spans(lines, edited, *, scan_html=False):
+def guard_code_spans(lines, edited, *, html_tags=frozenset()):
     """Check edited paragraphs and return the enclosing section for list edits."""
-    last = len(lines) if scan_html else max(edited, default=-1)
-    fenced_tag = False
+    last = max(html_tags or edited, default=-1)
     fence = html_end = ordered = None
     section = []
     touched = ambiguous = markup = False
@@ -792,10 +808,12 @@ def guard_code_spans(lines, edited, *, scan_html=False):
     last_edit = -1
     math = raw_html = inline_html = False
     span_width = 0
+    title = False
     for i, line in enumerate(lines):
-        if scan_html and HTML_CODE.search(line):
+        if html_tags and i > last and not fence:
+            break
+        if i in html_tags:
             check(fence, "HTML outside a code fence.")
-            fenced_tag = True
         heading = ATX_HEADING.match(line)
         # A list can interrupt prose only with content, and an ordered
         # list can do so only at 1. Other numbers can belong to inline code.
@@ -815,27 +833,24 @@ def guard_code_spans(lines, edited, *, scan_html=False):
         # Even '---' can turn the entire preceding paragraph into a heading.
         check(not (touched and underline), "Edit inside a Setext heading.")
         boundary = heading or rule or underline or item or not line.strip()
-        if i > last and (boundary or not touched):
+        if i > last and not html_tags and (boundary or not touched):
             break
         # A top-level HTML block interrupts prose even when it closes on
         # the same line. Its contents cannot open a Markdown code span.
         if html_end:
+            if not line.strip():
+                raw_html = False
             check(i not in edited, "Edit inside HTML.")
             check(
                 b"~~~" not in line and b"```" not in line,
                 "Ambiguous HTML or Markdown fence.",
             )
-            if inline_html and html_end in line:
-                # Resume the original paragraph after the inline literal.
-                tail = line.partition(html_end)[2]
-                visible, width = inline_context(tail, markup)
-                label = reference_start(tail, visible, label, i, last_edit, markup)
-                html_end = pending_literal(visible, prose=True)
-                ambiguous |= bool(width)
-                markup |= bool(MARKUP.search(tail))
-            else:
+            if not inline_html or html_end not in line:
                 html_end = pending_literal(line, html_end)
-            continue
+                continue
+            # Keep a nonempty inline prefix so the tail cannot start a block.
+            line = b"..." + line.partition(html_end)[2]
+            html_end = None
         following = fence_after(fence, line)
         if not fence:
             raw_html = raw_html_after(line, raw_html, paragraph_start)
@@ -859,8 +874,10 @@ def guard_code_spans(lines, edited, *, scan_html=False):
             depth = list_depth(line, depth, paragraph_start, block or following, item)
             # An item's delimiter belongs to the list. Once a top-level
             # display starts, a minus sign in the formula is not a list.
-            if (math or not (raw_html or depth)) and re.fullmatch(
-                rb" {0,3}\$\$[ \t]*\n?", line
+            if (
+                not raw_html
+                and (math or not depth)
+                and re.fullmatch(rb" {0,3}\$\$[ \t]*\n?", line)
             ):
                 math = not math
                 depth = None
@@ -891,6 +908,7 @@ def guard_code_spans(lines, edited, *, scan_html=False):
         if boundary or fence or following or html_block:
             label = None
             span_width = 0
+            title = False
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
@@ -900,32 +918,37 @@ def guard_code_spans(lines, edited, *, scan_html=False):
             continue
         if not fence and not following and not quote_end:
             prior_markup = markup and not boundary
-            visible, width = inline_context(line, prior_markup)
+            visible, width, start = inline_context(line, prior_markup)
             unclosed = bool(width)
+            inline_html = not raw_html
+            text = bytearray(line)
+            html_end = pending_literal(visible, prose=inline_html, mask=text)
             # Only a matched run can turn an apparent display delimiter back
             # into a code example. Unclosed spans still protect their paragraph.
             if span_width:
                 if any(len(m[0]) == span_width for m in re.finditer(rb"`+", line)):
                     span_width = 0
                     math = False
-            elif width and not (
-                math or raw_html or prior_markup or MARKUP.search(line)
+            # A literal tick in a title, attribute or comment cannot cancel
+            # a genuine math block when another tick occurs in the formula.
+            elif (
+                width
+                and not (math or raw_html or title)
+                and text[start] == ord("`")
+                and not possible_title(text[:start])
             ):
                 span_width = width
+            title |= possible_title(text)
             # A shortcut reference can be just [label]. Look up to its closing
             # bracket, including lines after the last edit in this paragraph.
             if i in edited:
                 last_edit = i
-            label = reference_start(line, visible, label, i, last_edit, prior_markup)
-            inline_html = not raw_html
-            html_end = pending_literal(visible, prose=inline_html)
+            label = reference_start(text, visible, label, i, last_edit, prior_markup)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed
                 continue
         previous, fence = fence, following
-        if not fence:
-            fenced_tag = False
         if previous or fence:
             check(i not in edited, "Edit inside a code block.")
         if previous or fence or boundary:
@@ -944,7 +967,7 @@ def guard_code_spans(lines, edited, *, scan_html=False):
             not ((depth or quoted) and i in edited and not item),
             "List continuation conflict.",
         )
-    check(not fenced_tag, "HTML inside an unclosed fence.")
+    check(not (html_tags and fence), "HTML inside an unclosed fence.")
     return section
 
 
