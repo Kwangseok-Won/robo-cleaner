@@ -2930,6 +2930,7 @@ def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix, label)
     [
         b'[Set\nlow\nspeed\nmode`]: /guide "title`"\n',
         b"[Set \\]\nlow\nspeed\nmode]: /guide\n",
+        b'[Set\nlow\nspeed\nmode <!--]: /guide "-->"\n',
     ],
 )
 def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
@@ -2966,6 +2967,16 @@ def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
         b'[go](url\n"`")\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
         b'Use <span title="`">x</span>\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
         b"Read <!-- ` -->\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
+        b'Read [guide](url "start\n$$\nend")\n\n$$\nf(x,y)=\nx\n$$\n',
+        b'Use <em title="start\n$$\nend">guide</em>\n\n$$\nf(x,y)=\nx\n$$\n',
+        b'Read [guide](url "unclosed\n$$\nf(x,y)=\nx\n$$\n',
+        b"See [guide](unfinished\n$$\nx)\nf(x,y)=\nx\n$$\n",
+        b"- Item\n\n  <div>example</div>\n# Formula\n$$\nf(x,y)=\nx\n$$\n",
+        b"1. Item\n\n   <div>example</div>\n$$\nf(x,y)=\nx\n$$\n",
+        b'[ref]:\n/guide "`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b'[ref]:\n/guide\n"`"\n$$\nf`x\n\nf(x,y)=\nx\n$$\n',
+        b"# Example `\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
+        b"## Example [go](url\n$$\nf`x\n\nf(x,y)=\nx\n$$\n",
         b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
     ],
 )
@@ -2999,6 +3010,12 @@ def test_display_math_is_not_prose(helper, tmp_path, base):
         b"- $$\n  x\n  $$\n\n",
         b"Example `start\n$$\nend`\n\n",
         b"Read [guide](url), example `start\n$$\nend`\n\n",
+        b'Read [guide](url "start\n$$\nend")\n\n',
+        b"Read [guide](url 'start\n$$\nend')\n\n",
+        b"Read [guide](url (start\n$$\nend))\n\n",
+        b'Use <em title="start\n$$\nend">guide</em>\n\n',
+        b'<em title="start\n$$\nend">guide</em>\n\n',
+        b'[guide]: /url "start\n$$\nend"\n\n',
         b"Read <em>guide</em>, example `start\n$$\nend`\n\n",
         b"Read [guide](url_(path)), example `start\n$$\nend`\n\n",
         b"Read [guide](url_(a(b)c)).\nExample `start\n$$\nend`\n\n",
@@ -3033,6 +3050,9 @@ def test_markdown_examples_leave_separate_prose_editable(helper, tmp_path, prefi
     "before,after",
     [
         (b"Intro <!-- [ -->\n", b"End <!-- ] -->\n"),
+        (b"Use [\n", b"<div>]</div>\n"),
+        (b"<div>[</div>\n", b"<div>]</div>\n"),
+        (b"# Heading [\n", b"]\n"),
         (b"", b"\n~~~\n<pre>\n~~~\n\n<!--\n~~~\n-->\n"),
     ],
 )

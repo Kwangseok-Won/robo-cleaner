@@ -676,11 +676,14 @@ INLINE_TOKEN = re.compile(MARKUP.pattern + rb"""|`+|[()'"<>]""")
 
 
 def math_context(line, state, math):
-    """Only a matched Markdown code span can cancel a display in an example."""
+    """Cancel an apparent display only after the enclosing literal closes."""
     width, depth, quote = state
     # Positive depth counts link parentheses. Tags and reference definitions
     # end at a different delimiter or on a new line without a title.
-    if depth == -2 and not quote and not line.lstrip().startswith((b'"', b"'", b"(")):
+    if depth == -3:
+        # A definition may put both destination and title on subsequent lines.
+        depth = -2
+    elif depth == -2 and not quote and not line.lstrip().startswith((b'"', b"'", b"(")):
         depth = 0
     for match in INLINE_TOKEN.finditer(line):
         token = match[0]
@@ -689,7 +692,7 @@ def math_context(line, state, math):
                 width = 0
                 math = False
             continue
-        if math:
+        if math and not depth:
             break
         # HTML attributes do not use Markdown escapes. In link titles and
         # destinations an escaped parenthesis cannot close the link early.
@@ -697,6 +700,8 @@ def math_context(line, state, math):
         if quote:
             if not literal and token == quote:
                 quote = None
+                if depth == -2:
+                    math = False
         elif depth:
             if literal:
                 continue
@@ -708,22 +713,25 @@ def math_context(line, state, math):
             elif depth == -1:
                 if token == b">":
                     depth = 0
+                    math = False
             elif token.startswith(b"<"):
                 quote = b">"
-            elif depth == -2:
-                if separated and token == b"(":
-                    quote = b")"
-            elif token in (b"(", b"]("):
-                depth += 1
-            elif token == b")":
-                depth -= 1
+            elif separated and token == b"(":
+                quote = b")"
+            elif depth > 0:
+                if token in (b"(", b"]("):
+                    depth += 1
+                elif token == b")":
+                    depth -= 1
+                    if not depth:
+                        math = False
         elif token.startswith(b"`"):
             width = len(token) - literal
         elif not literal:
             if token == b"](":
                 depth = 1
             elif token == b"]:":
-                depth = -2
+                depth = -2 if line[match.end() :].strip() else -3
             elif token.startswith(b"<") and len(token) > 1:
                 depth = -1
     return (width, depth, quote), math
@@ -828,14 +836,18 @@ def list_depth(line, depth, after_blank, block, starts_item):
     return None if after_blank else depth
 
 
-def reference_start(line, visible, start, index, last_edit, markup):
+def reference_start(source, line, visible, start, index, last_edit, markup):
     """Track possible reference labels, including shortcut links and definitions."""
     # A backtick in a title or attribute can create a false code span.
     if markup or MARKUP.search(line):
         visible = line
-    for bracket in re.finditer(rb"[][]", line):
+    for bracket in re.finditer(rb"[][]", source):
         pos = bracket.start()
-        if escaped(line, pos):
+        # A definition can contain a literal HTML opener in the label and
+        # its terminator in the title. Do not mask the intervening ]:.
+        if source[pos] != line[pos] and not source.startswith(b"]:", pos):
+            continue
+        if escaped(source, pos):
             continue
         if bracket[0] == b"[":
             if visible[pos] == ord("["):
@@ -910,6 +922,16 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             html_end = None
         following = fence_after(fence, line)
         if not fence:
+            # A raw block in a list cannot lazily continue outside its item.
+            if (
+                raw_html
+                and depth
+                and line.strip()
+                and not line.expandtabs(4).startswith(b" " * depth)
+            ):
+                raw_html = False
+                depth = None
+                paragraph_start = True
             raw_html = raw_html_after(line, raw_html, paragraph_start)
             check(not (raw_html and following), "Ambiguous HTML or Markdown fence.")
         html_block = not line.startswith(b"    ") and HTML_START.match(
@@ -928,7 +950,9 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                 quoted = False
         block = heading or rule or underline or html_block or quote_end
         if not fence:
-            depth = list_depth(line, depth, paragraph_start, block or following, item)
+            depth = list_depth(
+                line, depth, paragraph_start, block or following or raw_html, item
+            )
             # An item's delimiter belongs to the list. Once a top-level
             # display starts, a minus sign in the formula is not a list.
             if (
@@ -936,6 +960,11 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                 and (math or not depth)
                 and re.fullmatch(rb" {0,3}\$\$[ \t]*\n?", line)
             ):
+                # A code span, title or quoted attribute may contain a literal
+                # delimiter. Keep protecting the text until its end is known.
+                width, _, quote = span
+                if not width and not quote:
+                    span = (0, 0, None)
                 math = not math
                 depth = None
             check(not math or i not in edited, "Edit inside a math block.")
@@ -962,7 +991,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                 section.pop()
             section.append((level, lines[paragraph : i + 1]))
         paragraph_start = bool(not line.strip() or block or fence)
-        if boundary or fence or following or html_block:
+        if boundary or fence or following or html_block or raw_html:
             label = None
             span = (0, 0, None)
         if not fence and html_block:
@@ -979,13 +1008,16 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             inline_html = not raw_html
             text = bytearray(line)
             html_end = pending_literal(visible, prose=inline_html, mask=text)
-            if not raw_html:
+            # A heading cannot start a span or a label in the next paragraph.
+            if not (raw_html or heading):
                 span, math = math_context(text, span, math)
-            # A shortcut reference can be just [label]. Look up to its closing
-            # bracket, including lines after the last edit in this paragraph.
-            if i in edited:
-                last_edit = i
-            label = reference_start(text, visible, label, i, last_edit, prior_markup)
+                # A shortcut reference can be just [label]. Look beyond the
+                # last edit until its closing bracket or the end of the paragraph.
+                if i in edited:
+                    last_edit = i
+                label = reference_start(
+                    line, text, visible, label, i, last_edit, prior_markup
+                )
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed
