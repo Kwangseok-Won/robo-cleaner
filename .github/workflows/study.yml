@@ -1,0 +1,50 @@
+name: Study
+on:
+  push:
+    branches: [claude/evaluate]
+
+permissions:
+  contents: read
+
+jobs:
+  photographs:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "height 1000", run: "python scripts/try_desk.py height --seeds 1000 1009 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "height 1010", run: "python scripts/try_desk.py height --seeds 1010 1019 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "height 1020", run: "python scripts/try_desk.py height --seeds 1020 1029 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "height 1030", run: "python scripts/try_desk.py height --seeds 1030 1039 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "light 1000", run: "python scripts/try_desk.py light --seeds 1000 1009 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "light 1010", run: "python scripts/try_desk.py light --seeds 1010 1019 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "light 1020", run: "python scripts/try_desk.py light --seeds 1020 1029 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "light 1030", run: "python scripts/try_desk.py light --seeds 1030 1039 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "thing 1000", run: "python scripts/try_desk.py thing --seeds 1000 1009 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "thing 1010", run: "python scripts/try_desk.py thing --seeds 1010 1019 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "thing 1020", run: "python scripts/try_desk.py thing --seeds 1020 1029 --workers 4 --out rows && cat rows/*.csv"}
+          - {name: "thing 1030", run: "python scripts/try_desk.py thing --seeds 1030 1039 --workers 4 --out rows && cat rows/*.csv"}
+    env:
+      MUJOCO_GL: egl
+      LP_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+          python3 -m pip install --break-system-packages uv==0.13.9
+          uv sync --locked
+      - name: Take photographs and look at them
+        run: |
+          export PATH=$PWD/.venv/bin:$PATH
+          echo BEGIN
+          { ${{ matrix.run }} ; } 2> errors.txt || { tail -n 5 errors.txt; false; }
+          echo END
