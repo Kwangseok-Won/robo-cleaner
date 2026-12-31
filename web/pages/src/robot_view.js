@@ -47,6 +47,7 @@ export function viewOf(canvas) {
     renderer.render(scene, camera);
   };
   controls.addEventListener("change", draw);
+  canvas.addEventListener("webglcontextrestored", draw); // the graphics driver has started again
   const watch = new ResizeObserver(() => requestAnimationFrame(draw)); // drawing gives the canvas another size
   watch.observe(canvas);
   let mj, model, data, parts, box, tip;

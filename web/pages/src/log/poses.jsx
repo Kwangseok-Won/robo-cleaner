@@ -1,5 +1,5 @@
 // The poses of a recorded run in 3D. The record has the angles of the joints.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FIRST, modelOf, mujoco, viewOf, VIEWS } from "../robot_view.js";
 import { nameOf } from "./events.js";
 import { said } from "./words.js";
@@ -47,16 +47,19 @@ export default function Poses({ id, at, back }) {
   const [now, setNow] = useState(0), [playing, setPlaying] = useState(false), [from, setFrom] = useState(FIRST);
   // The last pose until then. Between two of them nobody knows more.
   const until = (all, time) => Math.max(0, all.findLastIndex(({ t }) => t <= time + 1e-9));
-  useEffect(() => {
+  // It ends the drawing while the canvas is still in the page, where the controls have a listener as well.
+  useLayoutEffect(() => {
     const quit = new AbortController();
     const end = () => { view.current?.end(); view.current = null; }; // it keeps the model, and one of few drawings
     load(id, quit.signal).then((run) => {
       try { view.current = viewOf(canvas.current); } catch (error) { run.model.delete(); throw error; }
+      view.current.from(FIRST);
       view.current.set(run.mj, run.model);
       compare(run.poses, view.current);
-      view.current.from(FIRST);
+      const first = until(run.poses, begin.current);
+      view.current.show(run.poses[first].qpos); // or the first picture would have all parts in one heap
       setPoses(run.poses);
-      setNow(until(run.poses, begin.current));
+      setNow(first);
     }).catch(({ message }) => {
       if (quit.signal.aborted) return;
       end();

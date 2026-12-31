@@ -16,16 +16,17 @@ const idOf = (sign) => `${sign.repeat(8)}-0000-4000-8000-000000000000`;
 const at = "2026-12-30T04:05:06.789+00:00"; // 13:05:06 in Seoul
 test.use({ timezoneId: "Asia/Seoul" });
 
-// A picture of one colour.
-function png(...colour) {
+// A picture of one colour, and one with these colours in its lines, from the upper one on.
+const png = (...colour) => picture(Array(3).fill(Array(4).fill(colour)));
+function picture(lines) {
   const part = (name, data) => {
     const body = Buffer.concat([Buffer.from(name), data]), long = Buffer.alloc(4), sum = Buffer.alloc(4);
     long.writeUInt32BE(data.length);
     sum.writeUInt32BE(crc32(body));
     return Buffer.concat([long, body, sum]);
   };
-  const head = Buffer.from([0, 0, 0, 4, 0, 0, 0, 3, 8, 2, 0, 0, 0]), row = Buffer.from([0, ...Array(4).fill(colour).flat()]);
-  return Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), part("IHDR", head), part("IDAT", deflateSync(Buffer.concat([row, row, row]))), part("IEND", Buffer.alloc(0))]);
+  const head = Buffer.from([0, 0, 0, lines[0].length, 0, 0, 0, lines.length, 8, 2, 0, 0, 0]), rows = lines.map((line) => Buffer.from([0, ...line.flat()]));
+  return Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), part("IHDR", head), part("IDAT", deflateSync(Buffer.concat(rows))), part("IEND", Buffer.alloc(0))]);
 }
 
 // What the runner tells of an episode, and what save_frames() in scripts/compare_episodes.py writes beside it.
@@ -299,8 +300,8 @@ test("a record that somebody changes or takes away is read again", async ({ page
     await expect(panel(page).getByRole("figure")).toHaveText(figures);
     await expect.poll(() => colours(page)).toEqual(own);
     await expect(panel(page).getByRole("alert")).toHaveCount(own.length ? 0 : 1);
+    if (!own.length) expect(await panel(page).getByRole("alert").textContent(), words).not.toMatch(/undefined|null/);
   }
-  expect(await panel(page).getByRole("alert").textContent()).not.toMatch(/undefined|null/);
   // Somebody moves the whole folder away and puts it back.
   leave(folder, "a", "STOP", { reason: "Lost grip at carry", photos: { top: [RED, 0] } });
   await expect(panel(page).getByRole("figure")).toHaveText(taken.slice(0, 1));
@@ -475,29 +476,34 @@ const ARM = `<mujoco><option timestep=".05"/><worldbody>
   <body pos="0 0 .45"><joint type="slide" axis="0 0 1"/><geom type="cylinder" size=".02 .05" rgba=".2 .3 .8 1"/><site name="gripperframe" pos="0 0 .06"/></body>
   <body><freejoint/><geom name="box" type="box" size=".03 .02 .02" rgba="1 0 0 1"/></body>
 </worldbody></mujoco>`;
-const boxAt = (t) => [0.05 + 0.2 * t, 0.15 - 0.3 * t, 0.42 + 0.1 * t];
+const boxAt = (t) => [0.05 + 0.2 * t, 0.15 - 0.3 * t, 0.42 + 0.1 * t], topOf = (t) => boxAt(t).with(2, 0.44 + 0.1 * t);
+const TURN = Math.PI / 6; // the box, to the left as seen from above
 const mujoco = initialize();
-// wrong: the number of a pose that is changed, as in the record of another model.
-async function recorded({ wrong, change, last = 20 } = {}) {
-  const mj = await mujoco, model = mj.MjModel.from_xml_string(ARM), data = new mj.MjData(model);
+// wrong: the number of a pose that is changed, as in the record of another model. wait: seconds before it carries.
+// thing: another red one in the place of the box, which is grey then, and what it needs.
+async function recorded({ wrong, change, last = 20, wait = 0, thing, assets = "" } = {}) {
+  const mj = await mujoco, files = new mj.MjVFS();
+  files.addBuffer("paper.png", new Uint8Array(PAPER));
+  const own = thing ? ARM.replace("1 0 0 1", ".5 .5 .5 1").replace("<worldbody>", `<asset>${assets}</asset><worldbody>${thing}`) : ARM;
+  const model = mj.MjModel.from_xml_string(own, files), data = new mj.MjData(model);
   const box = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, "box");
   mj.mj_saveModel(model, "arm.mjb", null);
   const frames = Array.from({ length: last + 1 }, (_, i) => {
-    const t = i / 20, qpos = [t / 10, ...boxAt(t), 1, 0, 0, 0];
+    const at = i / 20, t = at < 0.5 ? at : at + wait, qpos = [at / 10, ...boxAt(at), Math.cos(TURN / 2), 0, 0, Math.sin(TURN / 2)];
     data.qpos.set(qpos);
     mj.mj_forward(model, data);
     const pose = { t, stage: t < 0.5 ? "SELECT" : "carry", jaws: t < 0.5 ? 0 : 2, qpos, box: [...data.geom_xpos.slice(3 * box, 3 * box + 3)], tip: [...data.site_xpos] };
     if (i === wrong) change(pose);
     return JSON.stringify(pose);
   });
-  const files = { "model.mjb": mj.FS.readFile("arm.mjb"), "frames.jsonl": `${frames.join("\n")}\n` };
-  data.delete();
-  model.delete();
-  return files;
+  for (const one of [data, model, files]) one.delete();
+  return { "model.mjb": mj.FS.readFile("arm.mjb"), "frames.jsonl": `${frames.join("\n")}\n` };
 }
+// A paper that is red in its first corner, where a line of text would begin.
+const PAPER = picture(Array.from({ length: 8 }, (_, line) => Array.from({ length: 8 }, (_, i) => (line < 4 && i < 4 ? [255, 0, 0] : [230, 230, 230]))));
 const told = (t, stage, jaws) => `${t.toFixed(3)}초, ${stage} 단계. 상자에 닿은 턱 ${jaws}개`;
 const drawing = (page) => panel(page).getByRole("img", { name: /^3D로 그린 로봇과 책상\. / });
-// The middle of all that is red in the drawing, in its pixels, and how much that is.
+// The middle of all that is red in the drawing, in its pixels, how much that is, and how its longer side is turned.
 async function redIn(page) {
   const picture = (await drawing(page).screenshot({ animations: "disabled" })).toString("base64");
   return page.evaluate(async (data) => {
@@ -505,19 +511,22 @@ async function redIn(page) {
     const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
     pen.drawImage(image, 0, 0);
     const { data: rgb } = pen.getImageData(0, 0, image.width, image.height);
-    let count = 0, x = 0, y = 0;
-    for (let i = 0; i < rgb.length; i += 4) if (rgb[i] > 110 && rgb[i + 1] < 70 && rgb[i + 2] < 70) { count++; x += (i / 4) % image.width; y += Math.floor(i / 4 / image.width); }
-    return { count, x: x / count, y: y / count, width: image.width, height: image.height };
+    const all = [];
+    for (let i = 0; i < rgb.length; i += 4) if (rgb[i] > 110 && rgb[i + 1] < 70 && rgb[i + 2] < 70) all.push([(i / 4) % image.width, Math.floor(i / 4 / image.width)]);
+    const mean = (of) => all.reduce((sum, one) => sum + of(...one), 0) / all.length, x = mean((u) => u), y = mean((_, v) => v);
+    const turned = Math.atan2(2 * mean((u, v) => (u - x) * (y - v)), mean((u) => (u - x) ** 2) - mean((_, v) => (v - y) ** 2)) / 2;
+    return { count: all.length, x, y, turned, width: image.width, height: image.height };
   }, picture);
 }
-// Where the top of the box has to appear when somebody looks from there.
+const EYES = { 비스듬히: [0.765, -0.316, 0.967], 위에서: [0.126, -0.001, 1.36], 옆에서: [0.126, -0.84, 0.62], 앞에서: [0.97, 0, 0.62] };
+// Where a point has to appear when somebody looks from there.
 function seenFrom(eye, [x, y, z], { width, height }) {
   const camera = new PerspectiveCamera(40, width / height, 0.01, 5);
   camera.up.set(0, 0, 1);
   camera.position.set(...eye);
   camera.lookAt(0.126, 0, 0.496);
   camera.updateMatrixWorld();
-  const there = new Vector3(x, y, z + 0.02).project(camera);
+  const there = new Vector3(x, y, z).project(camera);
   return [(there.x + 1) / 2 * width, (1 - there.y) / 2 * height];
 }
 
@@ -533,13 +542,15 @@ test("the poses of a run are drawn where MuJoCo has them, at every time and from
     await time.fill(String(index));
     await expect(time).toHaveAttribute("aria-valuetext", words);
     await expect(drawing(page)).toHaveAccessibleName(`3D로 그린 로봇과 책상. ${words}`);
-    const red = await redIn(page), [x, y] = seenFrom([0.126, -0.001, 1.36], boxAt(index / 20), red);
+    const red = await redIn(page), [x, y] = seenFrom(EYES.위에서, topOf(index / 20), red);
     expect(red.count).toBeGreaterThan(300);
     expect(Math.hypot(red.x - x, red.y - y), words).toBeLessThan(8); // some of its sides are in sight as well
+    expect(Math.abs(red.turned - TURN), words).toBeLessThan(0.15);
   }
-  const above = await redIn(page);
-  await left.getByRole("combobox", { name: "보는 곳" }).selectOption("앞에서");
-  await expect.poll(async () => Math.abs((await redIn(page)).y - above.y)).toBeGreaterThan(20);
+  for (const [name, eye] of Object.entries(EYES).toReversed()) {
+    await left.getByRole("combobox", { name: "보는 곳" }).selectOption(name);
+    await expect.poll(async () => { const red = await redIn(page), [x, y] = seenFrom(eye, topOf(1), red); return Math.hypot(red.x - x, red.y - y); }, name).toBeLessThan(20); // more of its sides
+  }
   await time.press("ArrowLeft"); // one pose back
   await expect(left.getByText(told(0.95, "운반", 2))).toBeVisible();
   // A mouse turns it, and the poses stay.
@@ -552,11 +563,85 @@ test("the poses of a run are drawn where MuJoCo has them, at every time and from
   await expect(left.getByText(told(0.95, "운반", 2))).toBeVisible();
 });
 
+test("every kind of shape is drawn as MuJoCo draws it", async ({ page, serve, folder }) => {
+  // MuJoCo's own renderer has shown the same model with every one of them. The first number is what is red, in m² as
+  // seen from above, then its middle, and at last how its longer side is turned.
+  const other = '<mesh name="other" vertex="0 0 0 .3 0 0 0 .3 0 0 0 .3"/>', red = 'rgba="1 0 0 1"', green = '<material name="own" rgba="0 .8 0 1"/>', box = (more) => `<geom type="box" size=".05 .03 .01" pos=".25 -.15 .41" ${more}/>`;
+  const kinds = {
+    a: [`<geom type="mesh" mesh="wedge" pos=".1 -.2 .4" ${red}/>`, `${other}<mesh name="wedge" vertex="0 0 0 .15 0 0 0 .05 0 0 0 .01"/>`, 0.00375, [0.15, -0.183, 0.403], -0.15],
+    b: ['<geom type="box" size=".06 .06 .001" pos=".25 .15 .401" euler="0 0 90" material="paper"/>', '<texture name="paper" type="2d" file="paper.png"/><material name="paper" texture="paper"/>', 0.0036, [0.22, 0.12, 0.402]], // the corner in which its print begins
+    c: [`<geom type="cylinder" size=".02 .06" pos=".25 -.15 .42" euler="90 0 0" ${red}/>`, "", 0.0048, [0.25, -0.15, 0.43], Math.PI / 2],
+    d: [box('material="own"'), green.replace("0 .8 0 1", "1 0 0 1"), 0.006, [0.25, -0.15, 0.42], 0],
+    e: [box(`material="own" ${red}`), green, 0.006, [0.25, -0.15, 0.42], 0], // its own colour comes first
+    f: [box('material="own" rgba="0 .8 0 1"'), green.replace("0 .8 0 1", "1 0 0 1"), 0],
+    1: [box('rgba="1 0 0 0"'), "", 0], // nobody can see it
+    2: [box(`group="3" ${red}`), "", 0], // it is there for the contacts only
+  };
+  writeFileSync(join(folder, "events.jsonl"), Object.keys(kinds).map(good).join(""));
+  for (const [sign, [thing, assets]] of Object.entries(kinds)) leave(folder, sign, "PASS", { files: await recorded({ thing, assets }) });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  for (const [sign, [, , size, place, turned]] of Object.entries(kinds)) {
+    await choose(page, sign);
+    await panel(page).getByRole("combobox", { name: "보는 곳" }).selectOption("위에서");
+    const seen = await redIn(page);
+    if (!size) { expect(seen.count, sign).toBe(0); continue; }
+    const [x, y] = seenFrom(EYES.위에서, place, seen), metre = seen.height / 2 / Math.tan(Math.PI / 9) / (EYES.위에서[2] - place[2]);
+    expect(Math.hypot(seen.x - x, seen.y - y), sign).toBeLessThan(8);
+    expect(seen.count / metre ** 2 / size, sign).toBeGreaterThan(0.8);
+    expect(seen.count / metre ** 2 / size, sign).toBeLessThan(1.25);
+    if (turned !== undefined) expect(Math.abs(Math.sin(seen.turned - turned)), sign).toBeLessThan(0.1);
+  }
+});
+
+test("the first picture has every part in its place, and one comes back after the graphics driver", async ({ page, serve, folder }) => {
+  await page.addInitScript(() => { // what the page has drawn when it draws a shape for the first time
+    const own = WebGL2RenderingContext.prototype, { drawElements } = own;
+    own.drawElements = function (...rest) {
+      own.drawElements = drawElements;
+      queueMicrotask(() => {
+        const { drawingBufferWidth: width, drawingBufferHeight: height } = this, rgb = new Uint8Array(4 * width * height), all = [];
+        this.readPixels(0, 0, width, height, this.RGBA, this.UNSIGNED_BYTE, rgb);
+        for (let i = 0; i < rgb.length; i += 4) if (rgb[i] > 110 && rgb[i + 1] < 70 && rgb[i + 2] < 70) all.push([(i / 4) % width, height - 1 - Math.floor(i / 4 / width)]);
+        window.first = { width, height, all };
+      });
+      return drawElements.apply(this, rest);
+    };
+  });
+  writeFileSync(join(folder, "events.jsonl"), good("a"));
+  leave(folder, "a", "PASS", { files: await recorded() });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(panel(page).getByText(told(0, "수납장 선택", 0))).toBeVisible();
+  const { all, ...size } = await page.evaluate(() => window.first), mean = (i) => all.reduce((sum, one) => sum + one[i], 0) / all.length, [x, y] = seenFrom(EYES.비스듬히, topOf(0), size);
+  expect(all.length).toBeGreaterThan(300);
+  expect(Math.hypot(mean(0) - x, mean(1) - y)).toBeLessThan(20);
+  // A computer that wakes up, or a new driver: the browser takes the drawing away and gives an empty one back.
+  await drawing(page).evaluate(async (canvas) => {
+    const lose = canvas.getContext("webgl2").getExtension("WEBGL_lose_context"), happens = (what) => new Promise((done) => canvas.addEventListener(what, () => setTimeout(done), { once: true }));
+    const [lost, back] = [happens("webglcontextlost"), happens("webglcontextrestored")];
+    lose.loseContext();
+    await lost;
+    lose.restoreContext();
+    await back;
+  });
+  await expect.poll(async () => (await redIn(page)).count).toBeGreaterThan(300);
+});
+
+test("the poses of a changed record are read again", async ({ page, serve, folder }) => {
+  const time = panel(page).getByRole("slider", { name: "시각" });
+  writeFileSync(join(folder, "events.jsonl"), good("a"));
+  leave(folder, "a", "PASS", { files: await recorded() });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(time).toHaveAttribute("max", "20");
+  leave(folder, "a", "PASS", { files: await recorded({ last: 12 }) });
+  await expect(time).toHaveAttribute("max", "12");
+});
+
 test("a run plays as fast as the robot was, and begins where something went wrong", async ({ page, serve, folder }) => {
   const lost = of("a", 0, "SELECT", "selected", { seq: 1 }) + of("a", 0.5, "carry", "started", { seq: 2 }) + of("a", 0.62, "carry", "stopped", { seq: 3, reason: "Lost grip at carry" }) + of("a", 0.62, "FINISH", "judged", { seq: 4, outcome: "failure", reason: "Lost grip at carry", safety: "clear" });
   const judged = of("c", 0, "SELECT", "selected", { seq: 1 }) + of("c", 0.5, "carry", "started", { seq: 2 }) + of("c", 1, "settle", "started", { seq: 3 }) + of("c", 1, "FINISH", "judged", { seq: 4, outcome: "failure", reason: "Box fell off the desk", fault_stage: "carry", safety: "clear", fallen: ["box"] });
-  writeFileSync(join(folder, "events.jsonl"), lost + judged + good("b"));
+  writeFileSync(join(folder, "events.jsonl"), lost + judged + good("b") + good("d"));
   const files = await recorded();
+  leave(folder, "d", "PASS", { files: await recorded({ wait: 60 }) });
   leave(folder, "a", "STOP", { reason: "Lost grip at carry", files });
   leave(folder, "b", "PASS", { files });
   leave(folder, "c", "STOP", { reason: "Box fell off the desk", files });
@@ -600,6 +685,7 @@ test("a run plays as fast as the robot was, and begins where something went wron
   const held = await left.locator(".poses > p").textContent();
   await page.waitForTimeout(300);
   await expect(left.locator(".poses > p")).toHaveText(held);
+  await choose(page, "d"); // this one has stood still for a minute before
   await left.getByRole("slider", { name: "시각" }).fill("16");
   const shown = await left.locator(".poses > p").evaluate((line) => {
     const words = [line.textContent];
@@ -607,11 +693,11 @@ test("a run plays as fast as the robot was, and begins where something went wron
     window.words = words;
     return words[0];
   });
-  expect(shown).toBe(told(0.8, "운반", 2));
-  await button("재생").click(); // and it goes on from there
-  await expect(left.getByText(told(1, "운반", 2))).toBeVisible();
+  expect(shown).toBe(told(60.8, "운반", 2));
+  await button("재생").click(); // and it goes on from there, at once
+  await expect(left.getByText(told(61, "운반", 2))).toBeVisible();
   const times = await page.evaluate(() => window.words.map(parseFloat));
-  expect(Math.min(...times)).toBe(0.8);
+  expect(Math.min(...times)).toBe(60.8);
 });
 
 test("poses that do not belong to the model are not shown", async ({ page, serve, folder }) => {
@@ -728,6 +814,10 @@ test("many runs can be opened one after another", async ({ page, serve, folder }
   }
   expect((await redIn(page)).count).toBeGreaterThan(300);
   expect(messages.filter((text) => /too many|context lost/i.test(text))).toEqual([]);
+  // What listens to the keys of the page holds its drawing, with the model in it.
+  const tools = await page.context().newCDPSession(page), { result: { objectId } } = await tools.send("Runtime.evaluate", { expression: "document" });
+  const { listeners } = await tools.send("DOMDebugger.getEventListeners", { objectId });
+  expect(listeners.filter(({ type }) => type === "keydown")).toHaveLength(1);
 });
 
 test("photographs and poses fit on a phone, and a finger can still scroll", async ({ browser, serve, folder }) => {

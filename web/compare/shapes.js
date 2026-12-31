@@ -32,6 +32,12 @@ function markerTexture(m, id) {
   return map;
 }
 
+// As MuJoCo does it: the colour that a shape was given itself comes before that of its material.
+function colourOf(model, id) {
+  const own = [...model.geom_rgba.subarray(4 * id, 4 * id + 4)], mat = model.geom_matid[id];
+  return mat < 0 || own.some((part, i) => part !== [0.5, 0.5, 0.5, 1][i]) ? own : [...model.mat_rgba.subarray(4 * mat, 4 * mat + 4)];
+}
+
 // Everything that a camera sees, one mesh for every shape of the model.
 export function objects(mj, model) {
   const types = mj.mjtGeom;
@@ -40,7 +46,8 @@ export function objects(mj, model) {
   for (let i = 0; i < model.ngeom; i++) {
     // SO-101 collision proxies (3, 4) and the room floor are outside this view.
     const type = model.geom_type[i];
-    if (model.geom_group[i] > 2 || type === types.mjGEOM_PLANE.value) continue;
+    const colour = colourOf(model, i);
+    if (model.geom_group[i] > 2 || type === types.mjGEOM_PLANE.value || !colour[3]) continue;
     const [x, y, z] = model.geom_size.subarray(3 * i, 3 * i + 3);
     let geometry;
     if (type === types.mjGEOM_MESH.value) geometry = robotMesh(model, model.geom_dataid[i]);
@@ -51,8 +58,7 @@ export function objects(mj, model) {
     else throw Error("Unsupported visual geometry " + type);
 
     const mat = model.geom_matid[i];
-    const color = new THREE.Color().fromArray(mat < 0 ? model.geom_rgba : model.mat_rgba, 4 * (mat < 0 ? i : mat));
-    color.convertSRGBToLinear();
+    const color = new THREE.Color().fromArray(colour).convertSRGBToLinear();
     const rgb = roles.mjNTEXROLE.value * mat + roles.mjTEXROLE_RGB.value;
     const texture = mat < 0 ? -1 : model.mat_texid[rgb];
     const mesh = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({
