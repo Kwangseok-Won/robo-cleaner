@@ -10,7 +10,7 @@ export const test = base.extend({
     const folder = join(mkdtempSync(join(tmpdir(), "run-")), "logs");
     mkdirSync(folder);
     await use(folder);
-    rmSync(dirname(folder), { recursive: true });
+    rmSync(dirname(folder), { recursive: true, maxRetries: 10 }); // Vite may still write there for a moment
   },
   serve: async ({ folder }, use) => {
     let server;
