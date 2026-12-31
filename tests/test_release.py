@@ -1,4 +1,4 @@
-"""docs/release.md: the package, the release note and the tag have one version."""
+"""docs/release.md: the package, its lock file and the documents tell one version."""
 
 import re
 import tomllib
@@ -7,9 +7,6 @@ import pytest
 from packaging.version import Version
 
 from robo_cleaner.config import ROOT
-
-# Three numbers without a zero before them. No other word than rc is used behind them.
-TAG = r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-rc\.[1-9]\d*)?"
 
 
 def read(name):
@@ -20,37 +17,57 @@ def version():
     return tomllib.loads(read("pyproject.toml"))["project"]["version"]
 
 
-def belongs(tag, version):
-    """uv writes 1.1.0-rc.1 as 1.1.0rc1. For Python that is the same version."""
-    return bool(re.fullmatch(TAG, tag)) and Version(tag) == Version(version)
+def tag_of(version):
+    """uv writes 1.1.0-rc.1 as 1.1.0rc1. The tag is always written as semantic
+    versioning wants it, with three numbers. No other word than rc is used."""
+    number = Version(version)
+    major, minor, patch = number.release
+    tag = f"v{major}.{minor}.{patch}"
+    if number.pre:
+        tag += f"-rc.{number.pre[1]}"
+    if Version(tag) != number:
+        raise ValueError(f"No tag for this version: {version}")
+    return tag
+
+
+def names(version):
+    """What the documents may call it. v1.1 stands for v1.1.0, and for no other one."""
+    tag = tag_of(version)
+    whole = tag.endswith(".0") and "-" not in tag
+    return {tag, tag.removesuffix(".0")} if whole else {tag}
 
 
 @pytest.mark.parametrize(
-    ("tag", "version", "right"),
+    ("version", "told"),
     [
-        ("v1.0.0", "1.0.0", True),
-        ("v1.1.0-rc.1", "1.1.0rc1", True),
-        ("v1.0", "1.0.0", False),
-        ("1.0.0", "1.0.0", False),
-        ("v1.01.0", "1.1.0", False),
-        ("v1.1.0rc1", "1.1.0rc1", False),
-        ("v1.1.0", "1.1.0rc1", False),
-        ("v1.0.1", "1.0.0", False),
+        ("1.0.0", {"v1.0.0", "v1.0"}),
+        ("1.0.1", {"v1.0.1"}),
+        ("1.0.10", {"v1.0.10"}),
+        ("2.0.0", {"v2.0.0", "v2.0"}),
+        ("1.1.0rc1", {"v1.1.0-rc.1"}),
+        ("1.1.0-rc.1", {"v1.1.0-rc.1"}),
     ],
 )
-def test_a_tag_is_written_as_semantic_versioning_wants_it(tag, version, right):
-    assert belongs(tag, version) == right
+def test_what_the_documents_may_call_a_version(version, told):
+    assert names(version) == told
 
 
-def test_the_note_and_the_tag_belong_to_the_version_of_the_package():
-    """Who raises one of them has to raise the others."""
-    number = Version(version())
-    assert len(number.release) == 3
-    note = f"# v{number.major}.{number.minor} 릴리스 노트\n"
-    assert read("docs/release.md").startswith(note)
-    for name in ("docs/release.md", "docs/register.md"):
-        (tag,) = set(re.findall(r"태그 `(v[^`]*)`", read(name)))
-        assert belongs(tag, version()), name
+@pytest.mark.parametrize("version", ["1.0", "1.0.0.1", "1.1.0a1", "1.0.0.post1"])
+def test_a_version_of_another_form_is_refused(version):
+    with pytest.raises(ValueError):
+        tag_of(version)
+
+
+def test_the_documents_tell_the_version_of_the_package():
+    """Who raises one of them has to raise the others. The tag that they name is the one
+    to set after the approval. Whether Git has that tag is not looked at."""
+    note, register = read("docs/release.md"), read("docs/register.md")
+    (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
+    (row,) = re.findall(r"^\| 버전 \| (\S+)\. ", note, re.MULTILINE)
+    (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
+    assert {title, row, entry} <= names(version())
+    for text in (note, register):
+        assert set(re.findall(r"태그 `(v[^`]*)`", text)) == {tag_of(version())}
 
 
 def test_the_lock_file_has_the_same_version():

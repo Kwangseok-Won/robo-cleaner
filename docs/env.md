@@ -37,7 +37,7 @@
 | --- | --- | --- | --- |
 | **USB** | [모터 제어 보드](bom.md)에 한 자리. 휴대폰을 선으로 이으면 한 대에 한 자리씩 더 | **세 자리.** 왼쪽에 USB-A 하나, 오른쪽에 USB-A와 USB-C 하나씩 | 카메라 한 대로 시작하면 넉넉합니다. [휴대폰 세 대](camera.md#어떤-카메라로-시작하나)까지 이으면 네 자리가 필요하므로 전원을 따로 꽂는 USB 허브를 준비합니다 |
 | **절전** | 팔이 움직이는 동안 PC가 잠들지 않기 | 처음 설정으로는 전원을 꽂아 두어도 **10분 뒤 잠듦** | 팔을 움직이기 전에 절전을 끕니다. 그래도 [명령이 끊기면 멈추는지](risk.md#어느-상태에서-누가-막을까)는 따로 확인합니다 |
-| **메모리** | Docker의 ROS 2까지 함께 돌리려면 16GB를 권함 | 8GB 한 장 또는 두 장. 꽂는 자리는 두 개, 최대 96GB | Windows의 Docker가 쓰는 WSL 2는 [메모리의 절반](https://learn.microsoft.com/windows/wsl/wsl-config#wslconfig)까지만 받습니다. 8GB PC에서는 4GB입니다 |
+| **메모리** | Docker의 ROS 2까지 함께 돌리려면 16GB를 권함 | 8GB 한 장 또는 두 장. 꽂는 자리는 두 개, 최대 96GB | Windows의 Docker가 쓰는 WSL 2는 처음 설정에서 [메모리의 절반](https://learn.microsoft.com/windows/wsl/wsl-config#wslconfig)까지만 받습니다. 8GB PC에서는 4GB입니다 |
 | **그래픽** | 로봇을 움직이는 데는 필요 없음. 강화학습이나 검출기를 가르칠 때만 NVIDIA GPU | GeForce RTX 5050(45W) 또는 5060(55W). 둘 다 8GB | 가르칠 때는 어댑터를 꽂습니다. [MuJoCo Warp](https://mujoco.readthedocs.io/en/stable/mjwarp/index.html)는 환경 여러 개를 한꺼번에 돌릴 때 쓰고, 한 에피소드는 지금처럼 CPU로 돌리는 편이 빠릅니다 |
 | **운영 체제** | v1.0은 Linux에서만 평가함 | 없음(FreeDOS) 또는 Windows 11 Home | FreeDOS 제품에는 Windows나 Ubuntu를 따로 설치합니다 |
 
