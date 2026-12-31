@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.44 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.45 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -48,7 +48,7 @@
 | [소개 Scene](web_pages.md#소개-scene) | [화면](../web/pages/src/intro/), [Scene 기록](../scripts/record_intro.py), [브라우저 테스트](../web/pages/tests/intro.spec.mjs) | 있음. 수납장을 채우거나 비우고 로봇에게 맡겨 고르는 규칙을 봄. 팔은 MuJoCo의 관절 각도를 재생하고 상자는 Rapier로 움직이므로 실험 결과로 쓰지 않음 |
 | [평가 화면](web_pages.md#평가-화면) | [화면](../web/pages/src/eval/), [배치 기록](../scripts/record_layouts.py), [브라우저 테스트](../web/pages/tests/eval.spec.mjs) | 있음. 저장한 30회 평가 40개를 배치마다 보고 그때의 설정 파일을 읽음. 새로 실행하거나 판정하지 않음 |
 | [설정 비교](web_pages.md#설정-비교) | [화면](../web/pages/src/compare/), [브라우저 테스트](../web/pages/tests/settings.spec.mjs) | 있음. PC 전용. 평가를 돌린 설정과 지금의 설정 가운데 두 개를 나란히 읽음. 고치지 않음 |
-| [웹 제어](web_pages.md#웹-제어) | [로봇을 움직이는 프로그램](../scripts/web_control.py), [화면](../web/pages/src/control/), [로봇의 테스트](../tests/integration/test_web_control.py), [브라우저 테스트](../web/pages/tests/control.spec.mjs) | 있음. 개발 서버에서만 엶. 화면은 명령을 보내기만 하고 로봇 쪽에서 검사함. v1.0의 실행기를 그대로 부름 |
+| [웹 제어](web_pages.md#웹-제어) | [로봇을 움직이는 프로그램](../scripts/web_control.py), [로봇이 아는 책상](../scripts/known_desk.py), [화면](../web/pages/src/control/), [로봇의 테스트](../tests/integration/test_web_control.py), [브라우저 테스트](../web/pages/tests/control.spec.mjs) | 있음. 개발 서버에서만 엶. 화면은 명령을 보내기만 하고 로봇 쪽에서 검사함. 관절을 하나씩 돌릴 때 물건의 자리는 사진과 로봇이 한 일로만 앎. v0.9.1의 실행기를 그대로 부름 |
 | [실행 로그](web_pages.md#실행-로그) | [화면](../web/pages/src/log/), [이어 보는 코드](../web/pages/plugins.js), [브라우저 테스트](../web/pages/tests/log.spec.mjs), [사진과 자세의 테스트](../web/pages/tests/run.spec.mjs), [로봇을 돌려 대조하는 테스트](../tests/integration/test_live_log.py) | 있음. 저장한 사건 기록 다섯 개를 읽음. 개발 서버에서는 `logs/events.jsonl`을 실행하는 동안 이어서 보고, `results/runs`의 사진과 자세를 함께 봄. 입력은 받지 않음 |
 | [ROS 2 판정 서비스](architecture.md#판정-서비스-실험) | [JudgeEpisode.srv](../ros2/robo_cleaner_interfaces/srv/JudgeEpisode.srv), [MuJoCo 실행](../scripts/judge_trial.py), [서비스와 결과 토픽](../docker/judge_episode.py), [검사](../docker/check_judge.py), [ROS 2 없이 하는 테스트](../tests/integration/test_judge_service.py) | 종료 요청·응답, 결과 발행·구독과 공통 기록을 연결한 부분 실험 |
 | [집기 전 재촬영](tests.md#집기-전-재촬영과-재판단) | [bin_recheck.py](../scripts/bin_recheck.py) | 있음. 8번 선택, 7번 우회, 집기 전 정지를 공통 로거로 기록함. [RViz 2](../docker/README.md#재촬영과-집기-전-정지)에서 사진과 전이를 함께 재생 |
@@ -59,7 +59,7 @@
 | 숫자를 읽는 코드 | [`src/robo_cleaner/config.py`](../src/robo_cleaner/config.py) | 있음 |
 | 공통 실행기 | [`src/run.py`](../src/run.py) → [`robo_cleaner/run.py`](../src/robo_cleaner/run.py) | [시드로 수납 실행](integration.md#시드로-한-에피소드-실행하기) · [통합 결과](tests.md#실행기와-코어-통합-결과) |
 | [30회 평가](eval.md) | [eval30.py](../scripts/eval30.py), [bin_layout.py](../scripts/bin_layout.py), [bin_errors.py](../scripts/bin_errors.py), [draw_eval.py](../scripts/draw_eval.py), [12일차 결과](demo/day12/), [13일차 결과](demo/day13/), [14일차 결과](demo/day14/) | 있음. 시드로 배치를 정해 실행기를 30번 실행하고 요구사항마다 셈. 배치와 오차를 정하는 코드는 테스트에만 쓰고 제어에 넘기지 않음 |
-| [외란에 강한 제어](robust_control.md) | [steady_arm.py](../scripts/steady_arm.py), [learned_arm.py](../scripts/learned_arm.py)와 [가중치](../models/correction/README.md), [pick_batch.py](../scripts/pick_batch.py), [learn_correction.py](../scripts/learn_correction.py), [compare_controls.py](../scripts/compare_controls.py), 학습 곡선을 그리는 [draw_learning.py](../scripts/draw_learning.py), [결과](demo/robust/) | 있음. v1.0 대신 고를 수 있는 보정 두 가지와 배우는 코드, 같은 배치에서 견주는 코드. `--control`을 붙일 때만 쓰고 v1.0은 그대로 둠 |
+| [외란에 강한 제어](robust_control.md) | [steady_arm.py](../scripts/steady_arm.py), [learned_arm.py](../scripts/learned_arm.py)와 [가중치](../models/correction/README.md), [pick_batch.py](../scripts/pick_batch.py), [learn_correction.py](../scripts/learn_correction.py), [compare_controls.py](../scripts/compare_controls.py), 학습 곡선을 그리는 [draw_learning.py](../scripts/draw_learning.py), [결과](demo/robust/) | 있음. v0.9.1 대신 고를 수 있는 보정 두 가지와 배우는 코드, 같은 배치에서 견주는 코드. `--control`을 붙일 때만 쓰고 v0.9.1은 그대로 둠 |
 | 11일차 한 에피소드 | [기존 비교 실험](../scripts/compare_episodes.py), [영상과 기록](demo/day11/) | 고정 배치에서 첫 번째 안착을 추출. [동일 조건으로 다시 실행](integration.md#한-에피소드의-영상과-기록) |
 | [모듈 표](software.md#모듈과-함수)의 파일 하나 | `docs/spec/<모듈>.md` | [명세 목록](spec/README.md#명세-목록)에 있음 |
 | [인터페이스 표](architecture.md#인터페이스-표)의 데이터와 단위 | 그 명세의 "함수" 칸 | 위와 같음 |

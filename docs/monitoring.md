@@ -1,6 +1,6 @@
 # 관제 화면에서 에피소드 따라가기
 
-11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.25 · 관련 D04–D06, R-06 / T-07
+11일차 준비 · 개발 작성 · QA 검토 · 상태 작성 · v0.26 · 관련 D04–D06, R-06 / T-07
 
 [외부 검토](review.md) · [소개 Scene](web_pages.md) · [안착 성공과 운반 실패 비교](#두-에피소드의-운반-비교하기) · [한 에피소드를 파일로](#한-에피소드를-파일-하나로-만들기) · [MuJoCo WASM](#브라우저에서-자세-대조하기) · [RViz 2 재생](#rviz-2에서-한-에피소드-재생하기) · [DevTools](#화면을-되감을-때) · [개발 도구와 배포](#개발-도구와-배포) · [도구 검토](#관제에-쓸-도구를-더-검토한-결과)
 
@@ -276,12 +276,12 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | --- | --- | --- |
 | 조회 서버 | [FastAPI](https://fastapi.tiangolo.com/#without-fastapi-cloud-cli)로 저장된 목록·상세·사진을 조회합니다. | 화면에서 파일 경로를 직접 받지 않고 ID와 사진 종류를 확인합니다. 클라우드 CLI를 제외한 설치 옵션은 `fastapi[standard-no-fastapi-cloud-cli]`입니다. |
 | 데이터베이스 변경 | Python에서 DB를 쓰기 시작할 때 [Alembic](https://alembic.sqlalchemy.org/en/latest/)으로 이력을 관리합니다. | 파일 조회 단계에서는 DB가 필요 없습니다. [Drizzle과 Zod](https://orm.drizzle.team/docs/zod)는 TypeScript가 DB 스키마를 소유할 때 다시 봅니다. |
-| PC·모바일 화면 | [Next.js](https://nextjs.org/docs/app/guides/ai-agents)와 React, [shadcn/ui](https://ui.shadcn.com/), pnpm을 사용합니다. | 좁은 화면에서도 ID·정지 사유·사진을 함께 봅니다. 사용법은 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 제공합니다. |
+| PC·모바일 화면 | [Next.js](#nextjs로-시작할-때)와 React, [shadcn/ui](https://ui.shadcn.com/), pnpm을 사용합니다. | 좁은 화면에서도 ID·정지 사유·사진을 함께 봅니다. 사용법은 팀이 검토한 [MDX](https://mdxjs.com/) 원고로 제공합니다. |
 | 표 | [TanStack Table](https://tanstack.com/table/latest/docs/overview)과 [AG Grid Community](https://www.ag-grid.com/react-data-grid/community-vs-enterprise/) 중 하나를 고릅니다. | 같은 기록으로 시간순 정렬, 정지 사유 필터, 키보드로 행 선택, 모바일 상세 보기를 비교합니다. [shadcn/ui 표 예제](https://ui.shadcn.com/docs/components/data-table)는 TanStack Table을 씁니다. |
 | 시계열 | [TanStack Charts](https://tanstack.com/charts/latest/docs/overview)와 비교 화면에서 쓰는 [Observable Plot](#관제에-쓸-도구를-더-검토한-결과) 가운데 하나를 고릅니다. TanStack Charts의 React 진입점은 `@tanstack/charts/react`입니다. | `roll.csv`에서 처음 75°를 넘긴 표본(4.135초, 75.530°)을 찾고 누락 구간을 선으로 잇지 않는지 봅니다. [shadcn/ui Chart](https://ui.shadcn.com/docs/components/chart)는 Recharts 기반이므로 같은 그래프에 두 라이브러리를 붙이지 않습니다. |
 | 사진 설명 | [Floating UI](https://floating-ui.com/docs/react)의 `@floating-ui/react-dom`으로 표시 위치를 계산합니다. [소개 Scene의 설명](web_pages.md#설명을-띄우는-방법)에서 먼저 써 보았습니다. | 화면 가장자리와 확대 상태에서도 선택한 마커와 설명이 맞는지 확인합니다. 중요한 사유는 터치나 키보드로도 읽을 수 있게 둡니다. |
 
-구현 전에는 설치한 버전의 [FastAPI](https://fastapi.tiangolo.com/ai-development/), [Next.js](https://nextjs.org/docs/app/guides/ai-agents), [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills) 지침을 확인합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)를 고른 경우 구현은 `ag-dev`, 업그레이드 검토는 `ag-update`를 참고합니다. [Charts의 AI Authoring](https://tanstack.com/charts/latest/docs/guides/ai-authoring)은 자료형·축·표현과 결과를 확인할 때 씁니다. 저장소 [작업 지침](../AGENTS.md)은 유지합니다.
+구현 전에는 설치한 버전의 [FastAPI](https://fastapi.tiangolo.com/ai-development/), [Next.js](#nextjs로-시작할-때), [TanStack Table](https://tanstack.com/table/latest/docs/agent-skills) 지침을 확인합니다. [AG Grid](https://www.ag-grid.com/react-data-grid/skills/)를 고른 경우 구현은 `ag-dev`, 업그레이드 검토는 `ag-update`를 참고합니다. [Charts의 AI Authoring](https://tanstack.com/charts/latest/docs/guides/ai-authoring)은 자료형·축·표현과 결과를 확인할 때 씁니다. 저장소 [작업 지침](../AGENTS.md)은 유지합니다.
 
 ## 개발 도구와 배포
 
@@ -292,6 +292,7 @@ ros2 bag play docs/demo/bin_top.mcap --delay 2 --wait-for-all-acked 1000
 | Python | [pytest](https://docs.pytest.org/en/stable/explanation/goodpractices.html#choosing-a-test-layout)와 Ruff를 [잠긴 환경](../pyproject.toml)에서 실행합니다. [pre-commit 설정](../.pre-commit-config.yaml)은 자동 수정 없이 Ruff와 파일 검사를 실행합니다. 내 PC에 훅으로 설치하는 것은 선택 사항이고, [PR에서는 늘](../.github/workflows/files.yml) 돌립니다. |
 | 웹 화면 | [비교 화면](#두-에피소드의-운반-비교하기)을 [Playwright](https://playwright.dev/docs/intro) 1.66.1로 확인합니다. 반복하는 검사는 `npm run test:browser`, 에이전트가 화면을 직접 볼 때는 같은 패키지에 든 [CLI나 MCP](#에이전트로-화면-열어-보기)를 씁니다. |
 | 웹 화면의 코드 | [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) 1.98.0이 코드를 실행하지 않고 읽어서 쓰지 않는 가져오기와 흔한 실수를 찾습니다. [웹 화면](../.github/workflows/web-pages.yml)과 [비교 화면](../.github/workflows/web-compare.yml)의 PR 검사가 `npm run lint`를 실행합니다. [설정](../web/.oxlintrc.json)은 두 폴더가 함께 쓰고, 찾기만 하고 고치지는 않습니다. |
+| 웹 화면의 개발 서버 | [Vite](https://vite.dev/config/server-options.html) 8.4.6으로 `npm run dev`를 켭니다. 브라우저에서 난 오류와 경고를 터미널에도 적습니다. 원래는 에이전트가 켰을 때만 적는데, 사람이 켜도 적도록 [설정](../web/pages/vite.config.js)에서 `forwardConsole`을 켰습니다. 같은 폴더에서 하나 더 켜려고 하면 먼저 켠 서버의 주소와 번호(PID)를 알리고 멈춥니다. |
 | Node.js 버전 | 자동 검사 네 개가 [.node-version](../.node-version) 한 줄을 함께 읽습니다. [fnm, nodenv, n과 mise도 읽는](https://github.com/shadowspawn/node-version-usage) 파일이고 nvm은 읽지 않습니다. 화면을 열기만 할 때 필요한 [최소 버전](env.md)은 더 낮습니다. |
 | 커밋과 변경 이력 | [commitlint](../tools/changes/README.md#커밋-메시지-검사하기)로 PR의 새 커밋을 검사합니다. [Commitizen](https://github.com/commitizen/cz-cli)과 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog)를 [선택 도구](../tools/changes/README.md)로 사용합니다. 이 폴더의 [CI](../.github/workflows/changes.yml)는 npm을 유지합니다. |
 | Docker 배포 | [Trivy](https://www.trivy.dev/)로 HIGH·CRITICAL 보고서와 [CycloneDX](https://cyclonedx.org/) 구성 명세서(SBOM)를 [따로 생성](../docker/release_scan.sh)합니다. 발견 건수는 공개하며 그 수로 배포를 차단하지 않습니다. |
@@ -406,10 +407,25 @@ claude --mcp-config web/compare/mcp.json
 | [Knip](https://github.com/webpro-nl/knip#coding-agents) 6.59와 [MCP 서버](https://knip.dev/blog/for-editors-and-agents#mcp-server) | 아무도 쓰지 않는 파일, 내보내기와 의존성 찾기 | 넣지 않았습니다. 한 번 돌려 보니 웹 화면에는 지울 것이 없었습니다. 비교 화면에서는 서버가 다른 폴더의 파일을 이어 주는 것을 몰라서 멀쩡한 것까지 알렸습니다. | 화면이나 의존성을 여럿 지운 뒤에 `npx`로 한 번 돌립니다. MCP 서버는 설정을 도와주는 것이라 그때도 없어도 됩니다. |
 | [Triton Inference Server](https://github.com/triton-inference-server) 2.76 | 학습한 모델을 서버로 띄워 여러 프로그램에 답하기 | 넣지 않았습니다. [보정 신경망](../models/correction/README.md)은 숫자 7,813개이고 로봇의 프로그램 안에서 0.01ms도 안 되어 답합니다. 서버로 옮기면 느려지고, 연결이 끊겼을 때 멈추는 방법도 따로 만들어야 합니다. | 큰 검출기 하나를 여러 로봇이 나눠 쓸 때입니다. 그래픽 카드가 없어도 돌지만, 앞으로의 지원은 [개발사의 안내](https://github.com/triton-inference-server)부터 확인합니다. |
 | [FastAPI의 OpenAPI 문서](https://fastapi.tiangolo.com/tutorial/first-steps/#openapi) 0.170 | 서버가 받는 명령과 답을 코드에서 뽑아, 다른 프로그램이 읽을 문서로 만들기 | [웹 제어](web_pages.md#웹-제어)에는 넣지 않았습니다. 같은 제어를 FastAPI로 옮겨 보니 Python 3.15에서 돌고, 멈추기를 누르면 0.5초 안에 멈췄습니다. 그러나 기본 설정에서는 서버를 끌 때 팔이 3초쯤 더 움직였습니다. 어느 페이지에서 온 명령인지, 누가 움직이는 중인지, 멈추기 전에 보낸 명령인지 보는 코드는 그대로 직접 써야 했습니다. 패키지는 14개 늘고, 명령을 읽을 프로그램은 우리 화면 하나뿐입니다. [자세한 결과](#웹-제어를-fastapi로-옮겨-본-결과) | ROS 2 작업 노드처럼 다른 프로그램이 명령을 보낼 때입니다. 서버는 그대로 두고 명령의 문서부터 적습니다. 저장한 기록의 [조회 서버](#웹-관제를-시작할-때)는 계획대로 FastAPI로 만듭니다. |
-| [ONNX의 에이전트 지침](https://github.com/onnx/onnx/blob/main/CLAUDE.md) | 모든 에이전트가 읽는 지침 하나와, 필요할 때만 읽는 절차([.agents/skills](https://github.com/onnx/onnx/tree/main/.agents/skills))를 나누기 | 아직 나누지 않았습니다. 우리 [작업 지침](../AGENTS.md)은 29,949바이트이고, 지침을 [합쳐서 32KiB까지만](https://learn.chatgpt.com/docs/agent-configuration/agents-md) 읽는 에이전트가 있습니다. 그 가운데 31%가 PC의 자동 동기화라 그것부터 옮기면 넉넉해집니다. | 팀이 나누기로 정할 때입니다. `.agents/skills`를 찾지 않는 에이전트도 있으므로 언제 무엇을 읽을지는 작업 지침의 표에 적습니다. ONNX처럼 파일을 링크로 잇는 방법은 쓰지 않습니다. Windows의 Git은 설정에 따라 링크를 글자 한 줄로 받습니다. |
+| [Next.js](https://nextjs.org/docs)와 [에이전트용 스킬](https://www.skills.sh/vercel/next.js), [MCP 서버](https://nextjs.org/docs/app/guides/mcp) | 서버가 함께 있는 React 화면을 만들고, 에이전트가 그 버전의 문서와 개발 서버의 오류를 읽기 | 아직 넣지 않았습니다. [지금의 화면](web_pages.md)은 서버 없이 열리는 파일이라 Vite로 충분합니다. 새로 나온 기능 가운데 브라우저의 오류를 터미널에 적기와 개발 서버를 하나만 켜기는 [지금 쓰는 Vite에도 있습니다](#현재-저장소에서-쓰는-것). | 저장한 기록을 서버에서 [조회하는 화면](#웹-관제를-시작할-때)을 만들 때입니다. [그때 할 일](#nextjs로-시작할-때)을 적어 뒀습니다. |
+| [ONNX의 에이전트 지침](https://github.com/onnx/onnx/blob/main/CLAUDE.md) | 모든 에이전트가 읽는 지침 하나와, 필요할 때만 읽는 절차([.agents/skills](https://github.com/onnx/onnx/tree/main/.agents/skills))를 나누기 | 아직 나누지 않았습니다. 우리 [작업 지침](../AGENTS.md)은 29,949바이트이고, 지침을 [합쳐서 32KiB까지만](https://learn.chatgpt.com/docs/agent-configuration/agents-md) 읽는 에이전트가 있습니다. 그 가운데 31%가 PC의 자동 동기화라 그것부터 옮기면 넉넉해집니다. | 팀이 나누기로 정할 때입니다. `.agents/skills`를 찾지 않는 에이전트도 있으므로 언제 무엇을 읽을지는 작업 지침의 표에 적습니다. ONNX처럼 파일을 링크로 잇는 방법은 쓰지 않습니다. Windows의 Git은 설정에 따라 링크를 글자 한 줄로 받습니다. 꼭 지킬 규칙과 문서의 자리는 나눈 뒤에도 작업 지침에 남깁니다. [까닭](#nextjs로-시작할-때)은 아래에 적었습니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh부터 ONNX까지는 12월 31일에 봤습니다. OpenSearch, Stately와 Triton도 설치해 보지 않았습니다. Oxfmt, Knip, websockify와 FastAPI는 저장소 밖에서 돌려 봤습니다. ONNX의 지침을 설명한 [DeepWiki 글](https://deepwiki.com/onnx/onnx/10.4-ai-agent-skills-and-instructions)은 요청이 많다는 답(429)만 와서 읽지 못했습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh부터 ONNX까지는 12월 31일에 봤습니다. OpenSearch, Stately, Triton과 Next.js도 설치해 보지 않았습니다. Oxfmt, Knip, websockify와 FastAPI는 저장소 밖에서 돌려 봤습니다. ONNX의 지침을 설명한 [DeepWiki 글](https://deepwiki.com/onnx/onnx/10.4-ai-agent-skills-and-instructions)은 요청이 많다는 답(429)만 와서 읽지 못했습니다.
+
+#### Next.js로 시작할 때
+
+[저장한 기록을 조회하는 화면](#웹-관제를-시작할-때)을 만들 때 할 일입니다. 12월 31일에 공식 안내를 읽고 적었고, 설치해 보지는 않았습니다. 버전이 바뀌면 안내부터 다시 봅니다.
+
+1. **`web/` 아래에 폴더를 따로 만듭니다.** [16.2부터](https://nextjs.org/blog/next-16-2-ai#ai-ready-project-setup) 새 프로젝트를 만들면 `AGENTS.md`와, 그것을 읽으라는 한 줄짜리 `CLAUDE.md`가 함께 생깁니다. [16.5부터는](https://nextjs.org/docs/app/guides/ai-agents) `next dev`를 켤 때마다 `AGENTS.md`에서 표시해 둔 구역을 다시 적습니다. 그 구역은 고치지 말고 함께 커밋하고, 우리 규칙은 구역 밖에 적습니다. 저장소 루트의 [작업 지침](../AGENTS.md)에 섞이지 않는지 첫 실행에서 확인합니다.
+2. **[사용 통계를 끕니다](https://nextjs.org/telemetry#how-do-i-opt-out).** PC마다 `npx next telemetry disable`을 한 번 실행하고, GitHub Actions와 Docker에는 `NEXT_TELEMETRY_DISABLED=1`을 넣습니다. 안내에 따르면 명령의 이름, 버전, CPU 수와 운영체제, 빌드에 걸린 시간과 페이지 수를 모읍니다. 환경 변수, 파일의 경로와 내용, 로그는 모으지 않는다고 합니다. `NEXT_TELEMETRY_DEBUG=1`로 실행하면 보내지 않고 무엇을 보낼지만 보여 줍니다.
+3. **MCP 서버는 필요할 때만 켭니다.** [`next-devtools-mcp`](https://nextjs.org/docs/app/guides/mcp)는 개발 서버의 `/_next/mcp`에 붙어 오류, 로그와 페이지 목록을 읽습니다. 이 주소는 기본으로 열려 있으므로 개발 서버를 `127.0.0.1`에서만 켭니다. 안내의 `@latest` 대신 버전을 적고, [Playwright처럼](#에이전트로-화면-열어-보기) 저장소에 `.mcp.json`을 두지 않습니다.
+4. **스킬은 그 일을 할 때만 받습니다.** 안내는 지식을 스킬이 아니라 함께 설치되는 `node_modules/next/dist/docs/`의 문서에서 읽으라고 합니다. [스킬 아홉 개](https://www.skills.sh/vercel/next.js)는 캐시를 바꾸거나 묶음을 줄이는 것 같은 절차입니다. 처음에는 화면을 고치고 확인하는 `next-dev-loop` 하나면 됩니다. skills.sh는 여러 사람이 올린 스킬을 모아 보여 주는 곳입니다. 명령으로 바로 받지 말고 내용을 먼저 읽습니다.
+5. **목록에서 상세로 넘어갈 때 기다리게 되면 [즉시 이동](https://nextjs.org/docs/app/guides/instant-navigation#ai-workflow)을 씁니다.** `cacheComponents`와 `partialPrefetching`을 켜고, 링크를 눌렀을 때 바로 보여야 할 것을 `@next/playwright`의 `instant()`로 먼저 테스트합니다. 그 테스트가 실패하는 것을 본 뒤에 고칩니다.
+
+[16.3의 개선](https://nextjs.org/blog/next-16-3-ai-improvements)은 위의 문서와 스킬, 고칠 방법을 함께 알려 주는 오류, 더 작아진 MCP 서버입니다. 문서 주소 끝에 `.md`를 붙이면 글만 볼 수도 있습니다.
+
+**작업 지침을 나눌 때도 쓸모 있는 결과가 있습니다.** Next.js는 `AGENTS.md`에 문서의 자리를 적어 둔 것과 적지 않은 것을 [견줬습니다](https://nextjs.org/evals/agents-md)(12월 12일). 지금 재는 18가지 구성 가운데 10가지에서 성공한 과제가 7–18%p 늘었고 8가지는 같았습니다. 줄어든 것은 없습니다. 네 번 해서 한 번만 되어도 성공으로 셌고 Next.js의 과제만 봤으므로, 우리 저장소에서도 그만큼 나아진다는 뜻은 아닙니다. 그래도 꼭 지킬 규칙과 문서의 목록은 늘 읽는 지침에 남기고, 가끔 쓰는 절차만 따로 두는 쪽이 안전합니다.
 
 #### Zenoh를 지금 쓰지 않는 까닭
 

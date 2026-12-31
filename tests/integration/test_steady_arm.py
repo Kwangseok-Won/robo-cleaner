@@ -46,7 +46,7 @@ def scene(*error, seed=5):
 
 
 def released(model, data, duration, goal, steps):
-    """drive_stage() as it was in v1.0, before it could correct anything."""
+    """drive_stage() as it was in v0.9.1, before it could correct anything."""
     start = data.ctrl.copy()
     cycles = round(duration / CYCLE)
     for cycle in range(1, cycles + 1):
@@ -145,6 +145,27 @@ def test_anything_but_five_numbers_never_reaches_the_arm(steady, broken):
     plan = start + 0.15**2 * (3 - 2 * 0.15) * (READY - start)
     plan[ARM] += 0.01
     np.testing.assert_allclose(sent, plan, atol=1e-12)
+
+
+def test_a_correction_gets_a_copy_of_the_plan(steady):
+    """Whatever it does to that, the plan is sent, and the jaws stay as planned."""
+    drive_stage = sys.modules["pick_poc"].drive_stage
+    model, data = scene()
+    plain = scene()[1]
+
+    def spoil(command, speed, acceleration):
+        for values in (command, speed, acceleration):
+            values[:] = 0
+        return np.zeros(5)
+
+    ways = zip(
+        drive_stage(model, plain, 0.4, READY, 4),
+        drive_stage(model, data, 0.4, READY, 4, correct=spoil),
+        strict=True,
+    )
+    for _ in ways:
+        np.testing.assert_array_equal(data.ctrl, plain.ctrl)
+    assert data.ctrl[5] == READY[5] != 0
 
 
 def test_a_correction_that_comes_too_late_is_not_sent(steady):
@@ -576,7 +597,7 @@ def test_an_empty_hand_goes_back_and_tries_again(steady):
     options = {"arrange": soft, "change_moves": miss_once, **steady.options()}
     _, _, metrics = bins.run(tower=True, **options)
     assert len(plans) == 2 and metrics["max_error_mm"] < 3
-    # 17.0 s like v1.0, and 0.4 s for the way from the middle of the box to its side.
+    # 17.0 s like v0.9.1, and 0.4 s for the way from the middle of the box to its side.
     assert metrics["time_s"] == 17.4
 
 
@@ -634,7 +655,7 @@ def test_two_controllers_are_refused_and_none_of_them_is_dropped(
 def test_it_moves_the_box_where_the_released_controller_cannot(
     steady, tmp_path, monkeypatch, capsys, error
 ):
-    """At 1/55 of the stiffness, or too low and loose, v1.0 turns the box over."""
+    """At 1/55 of the stiffness, or too low and loose, v0.9.1 turns the box over."""
     monkeypatch.chdir(tmp_path)
     table = sys.modules["eval30"]
     rows = {}
@@ -652,7 +673,7 @@ def test_it_moves_the_box_where_the_released_controller_cannot(
     assert corrected["control"] == "steady"
     assert "control steady" in capsys.readouterr().out
 
-    # The lines of v1.0 have the columns of the stored tables and no other.
+    # The lines of v0.9.1 have the columns of the stored tables and no other.
     stored = ROOT / "docs/demo/day14/none.csv"
     with stored.open(encoding="utf-8") as stream:
         assert list(plain) == next(csv.reader(stream))

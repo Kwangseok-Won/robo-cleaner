@@ -45,7 +45,7 @@ def steps_until(jobs, stage):
     return round(sum(seconds for _, seconds, _ in moves[: last + 1]) / 0.005)
 
 
-# v1.0 and the rival, on arms with which they fail in several stages, and on good ones.
+# v0.9.1 and the rival, on arms that make them fail in several stages, and on good ones.
 FRESH = [
     ((), "", (1003, 1005)),
     (("steady",), "together 1", (1003, 1008, 1023)),
@@ -408,10 +408,42 @@ def test_contacts_count_only_where_the_bench_allows_them(batch):
     assert says("lower", box=(2, 1), **loose) == "Lost grip"
     assert says("release", box=(4, 1), **{chosen: (4, 1)}) == ""
     assert says("release", box=(4, 1), **{other: (4, 1)}) == "Unexpected contact"
-    assert says("settle", box=(4, 1), **{chosen: (4, 1)}) == ""
-    assert says("settle").startswith("Invalid support")
-    held = {chosen: (4, 1), "box": (5, 1), "arm": (1, 1), "fixed_jaw": (1, 1)}
-    assert says("settle", **held).startswith("Invalid support")
+    lies = {"box": (4, 1), chosen: (4, 1), "low_desk": (4, 1)}
+    assert says("settle", **lies) == ""
+    wrong = "Invalid support or gripper contact on "
+    assert says("settle", low_desk=(4, 1)) == wrong + "box"
+    held = lies | {"box": (5, 1), "arm": (1, 1), "fixed_jaw": (1, 1)}
+    assert says("settle", **held) == wrong + "box"
+    # The lower box has to stand on the desk by itself, as the bench asks as well
+    assert says("settle", **lies | {"low_desk": (4, 0)}) == wrong + "support"
+    for jaw in ("low_fixed_jaw", "low_moving_jaw"):
+        assert says("settle", **lies, **{jaw: (1, 1)}) == wrong + "support"
+        assert says("settle", **lies, **{jaw: (1, 0)}) == ""
+
+
+@pytest.mark.parametrize("name", ["box", "support"])
+@pytest.mark.parametrize("part", [0, 5])
+def test_both_boxes_have_to_lie_still(batch, monkeypatch, name, part):
+    """As fast as the bench allows, and a little faster. In metres or radians per s."""
+    jobs = some(batch, 2, ())
+    episodes = batch.for_jobs(jobs)
+    episodes.begin(jobs)
+    joint = episodes.scene.joint(f"{name}_free")
+    first = episodes.box.start
+    episodes.data["qpos"][:, first : first + 2] = episodes.middle
+    limit = CONFIG["pick_place"]["rest_speed_m_s"]
+    limit /= 1 if part < 3 else np.linalg.norm(batch.HALF)
+    episodes.data["qvel"][:, joint.dofadr[0] + part] = np.array([0.99, 1.01]) * limit
+    episodes._look("settle")
+    assert episodes.reason.tolist() == ["", f"{name} is still moving"]
+    # The bench says the same. Only the speed counts here, so the contacts are given
+    stack, bench = batch.bins.stack, batch.mj.MjData(episodes.scene)
+    monkeypatch.setattr(stack, "touching", lambda *_: (set(), {"desk"}))
+    bench.qvel[:] = episodes.data["qvel"][0]
+    stack.check_rest(episodes.scene, bench, name, "desk")
+    bench.qvel[:] = episodes.data["qvel"][1]
+    with pytest.raises(RuntimeError, match=f"^{name} is still moving$"):
+        stack.check_rest(episodes.scene, bench, name, "desk")
 
 
 def test_the_very_last_state_counts_as_well(batch, monkeypatch):
@@ -515,6 +547,23 @@ def test_commands_must_arrive_while_the_jaws_hold(batch):
             continue
         with pytest.raises(ValueError, match=r"not hold for as long as 0\.105 s"):
             episodes.begin(jobs)
+
+
+def test_the_rounding_engine_rounds_before_every_step(batch, monkeypatch):
+    """An arm with play settles for 400 steps before its episode begins."""
+    jobs = some(batch, 1, ("play", 0.25))
+    episodes = batch.for_jobs(jobs, engine="rounded")
+    plain, steps = batch.OnThreads.step, []
+
+    def watched(engine, who, times=1):
+        rounded = [engine.data[name] for name in batch.STATE]
+        exact = all((one == one.astype(np.float32)).all() for one in rounded)
+        steps.append((times, exact))
+        plain(engine, who, times)
+
+    monkeypatch.setattr(batch.OnThreads, "step", watched)
+    episodes.begin(jobs)
+    assert steps == [(1, True)] * 400
 
 
 def follow(apart, same):

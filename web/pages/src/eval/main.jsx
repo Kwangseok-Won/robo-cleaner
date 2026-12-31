@@ -11,7 +11,8 @@ import { all, groups, history, nameOf, STATES, versions } from "./runs.js";
 // The address keeps the choice, so a link can lead to one episode: #day13/fix2_layout/107
 function fromAddress() {
   const [day, name, seed] = location.hash.slice(1).split("/");
-  const run = all.find((one) => one.file === `${day}/${name}`) ?? all[0];
+  // An address from before December 31 has the name that v0.9.1 had until then.
+  const file = `${day}/${name}`.replace("/v10_", "/v091_"), run = all.find((one) => one.file === file) ?? all[0];
   return [run, (run.rows.find((row) => row.seed === seed) ?? first(run)).seed];
 }
 // Open with an episode that has something to tell.

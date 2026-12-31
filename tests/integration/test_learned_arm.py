@@ -222,7 +222,7 @@ def test_an_axis_that_may_not_move_does_not_spoil_the_others(learned, monkeypatc
 
 
 def classical(learned):
-    """The classical correction in the place of the network on top of v1.0.
+    """The classical correction in the place of the network on top of v0.9.1.
 
     So it moves the tip from the approach on only, and no farther than a network may.
     """
@@ -244,7 +244,7 @@ def classical(learned):
 @render
 @pytest.mark.parametrize("seed", [1003, 1005])
 def test_the_limit_alone_loses_the_softest_arm(learned, monkeypatch, seed):
-    """The network on v1.0 kept none of these arms. That does not tell what it learned.
+    """The network on v0.9.1 kept none of these arms. That does not tell what it knows.
 
     The classical correction saves them all. If it may go no farther than the network,
     it loses them as well. With 16 mm instead of 8 it saves them again.
@@ -373,11 +373,24 @@ def test_a_network_of_another_size_is_refused(learned, tmp_path):
     good = {"settings": learned.settings("released"), **layers}
     np.savez(tmp_path / "good.npz", **good)
     inputs = np.ones((1, learned.INPUTS), np.float32)
-    answer = learned.read(tmp_path / "good.npz")(inputs)
+    answer = learned.read(tmp_path / "good.npz", "released")(inputs)
     np.testing.assert_array_equal(answer, network(learned)(inputs))
     np.savez(tmp_path / "bad.npz", **good | {"layer_0": layers["layer_0"][:-1]})
     with pytest.raises(ValueError, match="belongs to another network"):
-        learned.read(tmp_path / "bad.npz")
+        learned.read(tmp_path / "bad.npz", "released")
+
+
+def test_a_network_from_another_controller_is_refused(learned, tmp_path, monkeypatch):
+    """Both networks have the same size, so a wrong name would not show otherwise."""
+    monkeypatch.setattr(learned, "WEIGHTS", tmp_path)
+    for below, other in (learned.BELOW, learned.BELOW[::-1]):
+        layers = {f"layer_{k}": one for k, one in enumerate(network(learned).layers)}
+        path = tmp_path / f"{below}.npz"
+        np.savez(path, settings=learned.settings(other), **layers)
+        with pytest.raises(ValueError, match=f"npz was not learned on {below}$"):
+            learned.options((below,))
+        np.savez(path, settings=learned.settings(below), **layers)
+        assert learned.options((below,))["steer"].net.layers[-1].shape == (5,)
 
 
 @pytest.mark.parametrize(
@@ -397,10 +410,10 @@ def test_the_stored_weights_are_refused_with_other_settings(
 ):
     """They were learned with one scale of the inputs and on top of one rival.
 
-    v1.0 has no part of the rival, so the weights on top of v1.0 stay good then.
+    v0.9.1 has no part of the rival, so the weights on top of v0.9.1 stay good then.
     """
     for below in learned.BELOW:
-        assert len(learned.read(learned.WEIGHTS / f"{below}.npz").layers) == 6
+        assert len(learned.read(learned.WEIGHTS / f"{below}.npz", below).layers) == 6
     monkeypatch.setitem(learned.pick.CONFIG[table], name, value)
     for below in learned.BELOW:
         if below not in refused:

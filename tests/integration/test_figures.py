@@ -249,7 +249,7 @@ def test_a_line_has_the_seeds_of_the_numbers_beside_it(tmp_path, table):
     figure = tmp_path / "day13/figure.json"
     draw = import_module("draw_eval").draw
     assert draw(figure) == draw(DEMO / "day13/figure.json")
-    other = "day13/v10_new_layout.csv" if "day12" in table else "day12/layout.csv"
+    other = "day13/v091_new_layout.csv" if "day12" in table else "day12/layout.csv"
     shutil.copy(DEMO / other, tmp_path / table)
     with pytest.raises(ValueError, match="has other seeds"):
         draw(figure)

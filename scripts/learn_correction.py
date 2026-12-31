@@ -24,6 +24,7 @@ import time
 from contextlib import contextmanager
 from itertools import pairwise
 from pathlib import Path
+from uuid import uuid4
 
 # The matrices are small. One thread adds them up in the same order on every machine.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -211,11 +212,11 @@ class Classroom:
 
     No network changes anything before the approach. So the arms unfold once, and every
     episode takes one of them from the shelf and gets a new push.
+    light: every box falls like the light one. Only the stored weights were taught so.
     """
 
-    def __init__(self, below, count, play=True, late=RANGES["late"][1]):
-        # light: as the stored weights were taught. A next lesson does better without.
-        self.episodes = batch.Episodes(count, play=bool(play), late=late, light=True)
+    def __init__(self, below, count, play=True, late=RANGES["late"][1], light=False):
+        self.episodes = batch.Episodes(count, play=bool(play), late=late, light=light)
         self.below = batch.SteadyArms(self.episodes) if below == "steady" else None
         self.correction = Correction(count)
         self.teacher = Teacher(self.episodes, self.correction)
@@ -446,7 +447,7 @@ def store(path, net, below, **others):
     np.savez(path, settings=settings(below), **layers, **others)
 
 
-def train(below, seed, out, plans=None):
+def train(below, seed, out, plans=None, light=False):
     """One run. Writes the learning curve and the network every now and then.
 
     It never mixes with an earlier run: choose() would also try the networks that a
@@ -458,15 +459,15 @@ def train(below, seed, out, plans=None):
         raise ValueError(f"{old} is from an earlier run. Move it, or set --out")
     with claimed(out / f"{below}_{seed}.csv"):
         plans = plans or plans_of(below, SETUP["layouts"])
-        return lessons(below, seed, out, plans)
+        return lessons(below, seed, out, plans, light)
 
 
-def lessons(below, seed, out, plans):
+def lessons(below, seed, out, plans, light):
     """All turns of one run."""
     rng = np.random.default_rng((SETUP["first_layout"], seed))
     count, tests = SETUP["episodes"], SETUP["exam"]
     own = SETUP[below]
-    room = Classroom(below, count)
+    room = Classroom(below, count, light=light)
     first = FIRST + seed * 1_000_000  # so that no two runs meet the same arm
     numbers = np.arange(SETUP["shelf"]) + first
     jobs = [draw(int(number), seed, plans) for number in numbers]
@@ -521,7 +522,8 @@ def lessons(below, seed, out, plans):
             row |= {"exam": int(now.sum()), "gained": int((now & ~plain).sum())}
             row["lost"] = int((plain & ~now).sum())
             path = out / f"{below}_{seed}_{turn + 1:03}.npz"
-            store(path, net, below, spread=spread, run=seed, turn=turn + 1)
+            facts = {"spread": spread, "run": seed, "turn": turn + 1, "light": light}
+            store(path, net, below, **facts)
         row["seconds"] = round(time.perf_counter() - begun, 1)
         rows.append(row)
         with (out / f"{below}_{seed}.csv").open("w", newline="") as stream:
@@ -532,7 +534,7 @@ def lessons(below, seed, out, plans):
     return net
 
 
-def examined(below):
+def examined(below, light=False):
     """The arms on which a network is chosen, one kind of error after the other.
 
     Their plans come from photographs. The arms have unfolded and stand on the shelf.
@@ -544,7 +546,8 @@ def examined(below):
         found = [batch.photographed(s, error, room) for s in range(first, last + 1)]
         jobs = [job for job in found if job is not None]
         size = bin_errors.sizes(error)
-        school = Classroom(below, len(jobs), size.get("play", 0), size.get("late", 0))
+        parts = size.get("play", 0), size.get("late", 0)
+        school = Classroom(below, len(jobs), *parts, light)
         if school.shelf([jobs]) < len(jobs):
             raise ValueError("An episode ended before the network could act")
         yield words, school
@@ -571,7 +574,7 @@ def silent(net):
     return Net([np.zeros_like(layer) for layer in net.layers])
 
 
-def choose(below, folder):
+def choose(below, folder, light=False):
     """Try every stored network of this kind on photographed episodes.
 
     The seeds serve for nothing but choosing. The one that keeps most of the episodes
@@ -584,9 +587,10 @@ def choose(below, folder):
     alone = Path("none")  # the controller below without a correction
     rows = {path: {"network": path.stem} for path in (alone, *paths)}
     points = dict.fromkeys(rows, 0.0)
-    for words, school in examined(below):
+    for words, school in examined(below, light):
         for path, row in rows.items():
-            net = silent(read(paths[0])) if path == alone else read(path)
+            net = read(paths[0] if path == alone else path, below)
+            net = silent(net) if path == alone else net
             row[words or NOTHING], missed = finish(school, net)
             points[path] += missed
         print(f"{words or NOTHING}: {school.arms} episodes", flush=True)
@@ -599,7 +603,13 @@ def choose(below, folder):
         writer.writeheader()
         writer.writerows(rows.values())
     WEIGHTS.mkdir(parents=True, exist_ok=True)
-    shutil.copy(best, WEIGHTS / f"{below}.npz")
+    # The network in use stays until the whole new one lies beside it
+    new = WEIGHTS / f"{below}.npz.{uuid4()}"
+    try:
+        shutil.copy(best, new)
+        new.replace(WEIGHTS / f"{below}.npz")
+    finally:
+        new.unlink(missing_ok=True)
     print(f"Chose {best.stem}: {rows[best]['sum']}, without {rows[alone]['sum']}")
     return best
 
@@ -614,16 +624,16 @@ def along(path, school):
     return answer
 
 
-def explain(below):
+def explain(below, light=False):
     """Does the chosen network react to the arm, or has it only found a better path?
 
     To find out, every arm also gets the path that the network takes on average with an
     arm without errors. It is the same for all, whatever their encoders say. Before that
     arm had its turn there is no path, and - stands in the table.
     """
-    net, path = read(WEIGHTS / f"{below}.npz"), {}
+    net, path = read(WEIGHTS / f"{below}.npz", below), {}
     print("kept              alone  network  path  of")
-    for words, school in examined(below):
+    for words, school in examined(below, light):
         alone, _ = finish(school, silent(net))
         learned, _ = finish(school, net, None if words else path)
         fixed = finish(school, along(path, school))[0] if path else "-"
@@ -651,6 +661,12 @@ def main():
     parser.add_argument(
         "--out", type=Path, help="folder of all runs, for train and choose"
     )
+    parser.add_argument(
+        "--light",
+        action="store_true",
+        help="every box falls like the light one, as when the stored weights were"
+        " taught. To repeat them, not for new ones",
+    )
     args = parser.parse_args()
     # An option that does nothing would look as if it had chosen the run.
     if args.seed is not None and args.what != "train":
@@ -660,11 +676,12 @@ def main():
     out = args.out or OUT
     try:
         if args.what == "train":
-            train(args.below, 1 if args.seed is None else args.seed, out)
+            seed = 1 if args.seed is None else args.seed
+            train(args.below, seed, out, light=args.light)
         elif args.what == "choose":
-            choose(args.below, out)
+            choose(args.below, out, args.light)
         else:
-            explain(args.below)
+            explain(args.below, args.light)
     except ValueError as fault:
         parser.error(str(fault))
 

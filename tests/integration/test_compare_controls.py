@@ -16,7 +16,7 @@ CHECKS = ("chosen", "settled", "R-02", "R-03", "R-05", "R-06")
 DEMO = ROOT / "docs/demo/robust"
 GUIDE = ROOT / "docs/robust_control.md"
 FOLDERS = {
-    "v1.0": "",
+    "released": "",
     "learned_released": "learned released",
     "steady": "steady",
     "learned": "learned",
@@ -132,7 +132,7 @@ def test_only_layouts_with_an_empty_bin_count_and_pairs_are_of_one_layout(
     assert study.pair("push", "steady", "learned") == (2, 0, 0.5)
     assert study.pair("push", "learned", "steady") == (0, 2, 0.5)
     assert study.pair("push", "steady", "learned_released") == (5, 5, 1)
-    assert study.pair("push", "v1.0", "learned_released") == (5, 0, 0.0625)
+    assert study.pair("push", "released", "learned_released") == (5, 0, 0.0625)
     lines = "\n".join(tool.report(study))
     assert "10 episodes count, 1 more have no empty bin" in lines
     assert "steady -> learned: +2 -0, p = 0.5" in lines
@@ -159,6 +159,8 @@ def test_it_tells_how_soon_after_the_push_an_episode_was_lost(tool, tmp_path):
         for seed in range(500, 504)
     ]
     assert len(set(moments)) == 4 and all(2.5 < at < 7.0 for at in moments)
+    # The push begins with the step next to that moment, and episodes end after a step
+    moments = [round(round(at / 0.005) * 0.005, 9) for at in moments]
     ends = [moments[0] + 0.03, moments[1] + 0.19, moments[2] + 0.21, moments[3] - 0.01]
     change(
         tmp_path / "steady/push.csv",
@@ -193,6 +195,23 @@ def test_it_tells_how_soon_after_the_push_an_episode_was_lost(tool, tmp_path):
             lambda rows: [row | {"error": "zero 0.5"} for row in rows],
         )
     assert tool.Study(figure).after_push("push", "steady") == []
+
+
+@pytest.mark.parametrize(
+    ("drawn", "end", "after"),
+    [(3.999, "4.2", 0.2), (4.0024, "4.2", 0.2), (4.0026, "4.21", 0.205)],
+)
+def test_a_push_begins_with_a_step(tool, tmp_path, monkeypatch, drawn, end, after):
+    """Not at the moment that was drawn. That lies up to half a step beside it."""
+    figure = small(tmp_path, ["1111", "1111", "0111", "1111"])
+    change(
+        tmp_path / "steady/push.csv",
+        lambda rows: [rows[0] | {"elapsed_s": end}, *rows[1:]],
+    )
+    push = tool.bin_errors.Push(None, drawn)
+    faults = tool.bin_errors.prepare(500)._replace(push=lambda moves: push)
+    monkeypatch.setattr(tool.bin_errors, "prepare", lambda seed, *error: faults)
+    assert tool.Study(figure).after_push("push", "steady") == [after]
 
 
 def test_a_robot_that_moves_without_an_empty_bin_is_not_forgotten(tool, tmp_path):
@@ -351,7 +370,7 @@ def test_the_document_has_the_numbers_of_the_tables(tool, study):
     how many of the lost episodes ended right after the push."""
     guide = GUIDE.read_text(encoding="utf-8")
     lines = guide.splitlines()
-    first = [line.startswith("| 조건 | v1.0") for line in lines].index(True)
+    first = [line.startswith("| 조건 | v0.9.1") for line in lines].index(True)
     shown = [
         [cell.strip(" *") for cell in line.strip("|").split("|")]
         for line in lines[first + 2 : first + 2 + len(study.conditions)]
@@ -380,7 +399,7 @@ def test_the_answer_at_the_top_has_the_numbers_of_the_tables(study):
         f"신경망을 더하면 {kept['learned']}회",
         f"{gained}회를 더 해내는 대신 {lost}회를 새로 놓쳤습니다",
         f"p = {p:.2g}",
-        f"v1.0은 같은 {len(study.counted)}회에서 {kept['v1.0']}회만",
+        f"v0.9.1은 같은 {len(study.counted)}회에서 {kept['released']}회만",
     ):
         assert words in answer, words
 
