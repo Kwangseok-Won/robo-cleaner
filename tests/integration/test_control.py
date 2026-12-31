@@ -428,8 +428,8 @@ def test_the_search_for_writers_knows_every_way(line, writes):
     assert writers(tree) == ({"move"} if writes else set())
 
 
-def test_only_two_files_write_targets():
-    """Nobody else sends a command to the servos."""
+def test_only_these_files_write_targets():
+    """Nobody else sends a command to the servos, and the guide names them all."""
     found = {
         (path.relative_to(ROOT).as_posix(), name)
         for folder in ("src", "scripts", "docker")
@@ -440,6 +440,8 @@ def test_only_two_files_write_targets():
         ("scripts/pick_poc.py", "drive_stage"),
         ("scripts/find_blocks.py", "World.start"),
         ("scripts/find_blocks.py", "World.move"),
+        ("scripts/web_control.py", "Robot.blocked"),
+        ("scripts/web_control.py", "Robot.move"),
     }
     assert all(f"(../{path})" in GUIDE for path, _ in found)
 
