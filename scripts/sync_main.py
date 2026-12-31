@@ -310,8 +310,19 @@ def guard_ignore(old, new, incoming, dirty):
         check(remaining >= 0 and len(data) <= LIMIT, "Too many ignore rules.")
         return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
 
+    def patterns(data):
+        # A comment must start at column zero. Preserve escapes, negations,
+        # significant whitespace and rule order exactly as written.
+        return [
+            line
+            for line in data.split(b"\n")
+            if line.strip(b" ") and not line.startswith(b"#")
+        ]
+
     def adds_only(name, commit):
         before, after = read(name, old), read(name, commit)
+        if commit and patterns(before) == patterns(after):
+            return True
         # Removing a parent exclusion can activate even a pre-existing exception
         # in the local child. Check all its rules, not just the appended lines.
         rules = after[len(before) :] if commit else after
@@ -721,6 +732,17 @@ def combine(name, base, mine, other, scratch):
         except subprocess.CalledProcessError as exc:
             if not markdown or not 1 <= exc.returncode <= 127:
                 raise PauseError("Overlapping text edits.") from None
+            # The line-based fallbacks cannot distinguish raw HTML code from
+            # prose. Let Git's clean merges stand, but never guess in a conflict.
+            literal = re.compile(
+                rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
+                rb"(?=[\s/>]|$)",
+                re.IGNORECASE,
+            )
+            check(
+                not any(literal.search(data) for data in (old, local, remote)),
+                "Markdown conflict with literal HTML.",
+            )
             if (
                 key_name == "agents.md"
                 and exc.returncode == 1
@@ -888,7 +910,7 @@ def attribute_files(settings):
             yield Path(os.fsdecode(raw))
 
 
-def checkout_config(*, incoming=()):
+def checkout_config(*, revisions=()):
     """Record conversion settings without putting config values in the backup."""
     try:
         values = git(
@@ -903,10 +925,14 @@ def checkout_config(*, incoming=()):
         values = b""
     digest = hashlib.sha256(values)
     root = Path.cwd().resolve()
+    incoming = (
+        {Path(n) for n in names(*CHANGED, *revisions, "--")} if revisions else set()
+    )
     for path in attribute_files(values):
         if incoming:
             # The checkout must not invalidate its own recovery fingerprint.
-            targets = {path.resolve()}
+            resolved = path.resolve()
+            targets = {resolved}
             if os.name == "posix":
                 # Reading foo/../rules also depends on foo existing as a directory.
                 targets.update(
@@ -916,12 +942,25 @@ def checkout_config(*, incoming=()):
                 if target == root or not target.is_relative_to(root):
                     continue
                 relative = target.relative_to(root)
-                check(
-                    not any(
-                        relative.is_relative_to(name) or name.is_relative_to(relative)
-                        for name in incoming
-                    ),
-                    "Incoming change to Git attributes. Check the configured path.",
+                if not any(
+                    relative.is_relative_to(name) or name.is_relative_to(relative)
+                    for name in incoming
+                ):
+                    continue
+                if target != resolved and target.is_dir():
+                    # A traversal directory stays usable if no files are removed
+                    # or an existing tracked child remains through the checkout.
+                    prefix = relative.as_posix()
+                    removed = names(
+                        *CHANGED, "--diff-filter=D", *revisions, "--", prefix
+                    )
+                    if not removed or any(
+                        os.path.lexists(child)
+                        for child in names("ls-files", "-z", "--", prefix) - removed
+                    ):
+                        continue
+                raise PauseError(
+                    "Incoming change to Git attributes. Check the configured path."
                 )
         digest.update(os.fsencode(path) + b"\0")
         try:
@@ -949,22 +988,28 @@ def missing_parents(old, new):
     return sorted(absent)
 
 
-def checkout_permissions(old, new):
+def checkout_permissions(old, new, edits):
     """Git's tree omits private read/write bits. Save them before checkout."""
     modes = {}
     if os.name == "posix":
         for name in sorted(names(*CHANGED, "--diff-filter=a", old, new, "--")):
             path = safe_path(name)
             check(ordinary(path), f"Check permissions of {name}.")
-            modes[name] = path.stat().st_mode & 0o777
+            mode = path.lstat().st_mode
+            # Overlap replacements support only ordinary read/write bits.
+            # Refuse before creating a backup or a pending recovery journal.
+            check(
+                name not in edits or not mode & 0o7111,
+                f"Check local execute or special bits of {name}.",
+            )
+            modes[name] = mode & 0o777
     return modes
 
 
 def snapshot(old, new, edits):
-    incoming = {Path(name) for name in names(*CHANGED, old, new, "--")}
-    config = checkout_config(incoming=incoming)
+    config = checkout_config(revisions=(old, new))
     missing_dirs = missing_parents(old, new)
-    permissions = checkout_permissions(old, new)
+    permissions = checkout_permissions(old, new, edits)
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
     batch = uuid.uuid4().hex
@@ -1035,14 +1080,22 @@ def restrict_checkout(path, before, desired, mode, head):
         fd = stream.fileno()
         check(os.path.samestat(before, os.fstat(fd)), "New edit during sync.")
         check(stream.read(len(desired) + 1) == desired, "New edit during sync.")
-        current = os.fstat(fd)
+        after_read = os.fstat(fd)
         check(
             ordinary(safe_path(str(path)))
-            and os.path.samestat(before, current)
-            and os.path.samestat(current, path.lstat())
+            and os.path.samestat(before, after_read)
+            and os.path.samestat(after_read, path.lstat()),
+            "New edit during sync.",
+        )
+        # Re-read after the final path lookup. The inode can be unchanged
+        # while a concurrent chmod narrows access. POSIX has no atomic
+        # compare-and-chmod, so keep this check immediately before fchmod.
+        current = os.fstat(fd)
+        check(
+            os.path.samestat(before, current)
             and current.st_nlink == 1
-            and current.st_ctime_ns == before.st_ctime_ns
-            and current.st_mode == before.st_mode,
+            and current.st_ctime_ns == after_read.st_ctime_ns == before.st_ctime_ns
+            and current.st_mode == after_read.st_mode == before.st_mode,
             "Checkout permissions changed during recovery.",
         )
         os.fchmod(fd, current.st_mode & mode)
@@ -1068,10 +1121,22 @@ def restore_file(slot, record, arrived, head, started, permissions):
         intent = captured.name.encode() + b":" + fingerprint
         if not os.path.lexists(held):
             new_file(held, b"changed" if os.path.lexists(path) else intent)
-        check(ordinary(held) and held.read_bytes() == intent, "New edit during sync.")
+        check(ordinary(held), "Check the manual edit marker.")
+        state = held.read_bytes()
         if os.path.lexists(path):
-            publish(held, b"changed")
-            raise PauseError("New edit during sync.")
+            if state == intent:
+                publish(held, b"changed")
+            # The user can finish by saving the exact target. Never move
+            # either file, widen permissions or lose the captured backup.
+            check(
+                state in (intent, b"changed")
+                and ordinary(path)
+                and path.read_bytes() == desired,
+                "New edit during sync.",
+            )
+            check_mode(path, mode)
+            return
+        check(state == intent, "New edit during sync.")
         ready()
         check(rev("HEAD") == head, "Checkout changed during recovery.")
         try:
@@ -1091,7 +1156,7 @@ def restore_file(slot, record, arrived, head, started, permissions):
                 and ordinary(slot / "clean")
                 and (slot / "clean").read_bytes() == expected
             ):
-                put_back_late_save(saved)
+                return put_back_late_save(saved)
             raise PauseError("Original changed.")
     temp, archive = slot / "replacement", slot / "checkout"
     interrupted = ordinary(archive) and ordinary(temp) and temp.read_bytes() == desired
@@ -1099,7 +1164,7 @@ def restore_file(slot, record, arrived, head, started, permissions):
         expected,
         verify_backup(slot, hashes, "incoming"),
     ):
-        put_back_late_save(archive)
+        return put_back_late_save(archive)
     if ordinary(path) and path.read_bytes() == desired:
         # Git may already have written the same bytes with a wider umask.
         # Leave tighter local permissions alone and pause on a manual chmod +x.
@@ -1393,13 +1458,25 @@ def prune_checkout_dirs(root, manifest):
         if folder(slot) and ordinary(slot / "incoming"):
             candidates.update(p for p in Path(name).parents if p.as_posix() in missing)
     for parent in sorted(candidates, key=lambda p: len(p.parts), reverse=True):
-        path = safe_path(parent.as_posix())
+        name = parent.as_posix()
+        done = root / ("pruned-" + hashlib.sha256(name.encode()).hexdigest())
+        if os.path.lexists(done):
+            check(
+                ordinary(done) and done.read_bytes() == name.encode(),
+                "Check directory recovery marker.",
+            )
+            continue
+        path = safe_path(name)
+        # Reserve before rmdir. Even a stop just after removal must leave
+        # a new directory at the same path alone. Retry only a failed removal.
+        new_file(done, name.encode())
         if folder(path):
             # Atomic empty-only removal. Leave late saves and occupied folders.
             try:
                 path.rmdir()
             except OSError as exc:
                 if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                    done.unlink()
                     raise
 
 

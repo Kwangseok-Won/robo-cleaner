@@ -879,6 +879,9 @@ def test_the_log_has_one_line_for_a_result(tmp_path, monkeypatch):
         ("logs/\n", "a/", "cache/\n", "b/", "!cache/\n", True),
         ("logs/\n", ".venv/", "*\n", "", ".venv/\n", True),
         ("logs/\n", "out/", "!run.log\n", "", "logs/\ncache/\n", True),
+        ("\\#logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
+        (" #logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
+        ("!logs/\n", "out/", "!run.log\n", "", "#logs/\n", False),
     ],
 )
 def test_sync_scopes_nested_ignore_files(
@@ -905,6 +908,26 @@ def test_sync_scopes_nested_ignore_files(
         git(upstream, "rev-parse", "HEAD") if allow else before
     )
     assert mine.read_bytes() == local_text.encode()
+
+
+def test_parent_ignore_comments_preserve_nested_exception(clones):
+    local, upstream = clones
+    (upstream / "out").mkdir()
+    rules = b"*.log\n!docs/\n\\#logs/\nout/\n"
+    (upstream / ".gitignore").write_bytes(b"\xef\xbb\xbf# old\n" + rules)
+    (upstream / "out/.gitignore").write_bytes(b"!keep.log\n")
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Set up nested exception")
+    git(local, "pull", "-q", "--ff-only")
+    nested = local / "out/.gitignore"
+    nested.write_bytes(b"!keep.log\ncache/\n")
+    (local / "out/keep.log").write_bytes(b"hidden\n")
+    (upstream / ".gitignore").write_bytes(b"# new\n\n" + rules + b"  \n")
+    git(upstream, "commit", "-qam", "Edit only comments and blank lines")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert git(local, "check-ignore", "out/keep.log") == b"out/keep.log"
+    assert nested.read_bytes() == b"!keep.log\ncache/\n"
 
 
 def test_oversized_nested_rules_only_checked_when_relevant(editable_files):
@@ -1015,6 +1038,52 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
         git(upstream, "commit", "-qm", "Replace folder with file")
         assert b"Fast-forwarded" in scheduled(local)
         assert assets.read_bytes() == b"file\n"
+
+
+@pytest.mark.parametrize("state", ["removed", "absent", "occupied"])
+def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
+    local, upstream = clones
+    incoming = upstream / "assets/icons/a"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_bytes(b"icon\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Add nested icon")
+    assets = local / "assets"
+    icons = assets / "icons"
+
+    def interrupted(new):
+        icons.mkdir(parents=True)
+        (icons / "a").write_bytes(incoming.read_bytes())
+
+    interrupt_checkout(local, monkeypatch, interrupted)
+    recover = runpy.run_path(HELPER)["recover"]
+    prune = recover.__globals__["prune_checkout_dirs"]
+    rmdir = Path.rmdir
+
+    def lock_parent(path):
+        if path.absolute() == assets:
+            raise PermissionError("Sharing violation")
+        return rmdir(path)
+
+    def before_pruning(root, manifest):
+        if state == "absent":
+            icons.rmdir()
+        if state == "occupied":
+            (icons / ".local").write_bytes(b"local")
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "rmdir", lock_parent)
+            prune(root, manifest)
+
+    recover.__globals__["prune_checkout_dirs"] = before_pruning
+    with pytest.raises(PermissionError):
+        recover()
+    if state == "occupied":
+        (icons / ".local").unlink()
+    else:
+        assert not icons.exists()
+        icons.mkdir()
+    assert b"Recovered" in scheduled(local)
+    assert icons.is_dir() and not list(icons.iterdir())
 
 
 @pytest.mark.parametrize("foreign", [False, True])
@@ -1665,6 +1734,32 @@ def test_late_save_resume_preserves_later_edits(
     assert pending.is_file()
 
 
+@pytest.mark.parametrize("stop", ["original", "checkout"])
+def test_late_save_accepts_manual_resolution(editable_files, monkeypatch, stop):
+    local, _ = editable_files
+    guide, mine, combined = interrupt_overlap_swap(
+        editable_files, monkeypatch, stop, "both"
+    )
+    pending = local / ".git/robo-cleaner-pending.json"
+    batch = json.loads(pending.read_bytes())["batch"]
+    backup = local / ".git/robo-cleaner-backups" / batch / "0" / stop
+    guide.write_bytes(b"newest save")
+    assert b"PAUSED" in scheduled(local)
+    assert guide.read_bytes() == b"newest save"
+    target = mine if stop == "original" else combined
+    guide.write_bytes(target)
+    if os.name == "posix":
+        guide.chmod(0o700)
+        assert b"PAUSED" in scheduled(local)
+        assert guide.stat().st_mode & 0o777 == 0o700
+        guide.chmod(0o600)
+    before = guide.stat()
+    assert b"Recovered" in scheduled(local)
+    assert not pending.exists() and guide.read_bytes() == target
+    assert os.path.samestat(before, guide.stat())
+    assert backup.read_bytes() == b"late save"
+
+
 @pytest.mark.parametrize("fence", [b"```", b"~~~"])
 def test_do_not_combine_adjacent_code_inside_fences(helper, tmp_path, fence):
     src = fence + b"python\na = b = 1\nprint(a)\n" + fence + b"\n"
@@ -2114,6 +2209,53 @@ def test_identical_overlap_permission_race(helper, tmp_path, monkeypatch, late):
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_identical_overlap_chmod_at_last_path_check(helper, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    note = Path("note.md")
+    note.write_bytes(b"new\n")
+    note.chmod(0o644)
+    before = note.lstat()
+    original = Path.lstat
+    changed = False
+
+    def narrow_at_lookup(path):
+        nonlocal changed
+        result = original(path)
+        if path == note and not changed:
+            note.chmod(0o600)
+            changed = True
+        return result
+
+    restrict = helper["restrict_checkout"]
+    monkeypatch.setitem(restrict.__globals__, "ready", lambda: None)
+    monkeypatch.setitem(restrict.__globals__, "rev", lambda ref: "old")
+    monkeypatch.setattr(Path, "lstat", narrow_at_lookup)
+    with pytest.raises(helper["PauseError"]):
+        restrict(note, before, b"new\n", 0o640, "old")
+    assert changed and note.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("mode", [0o700, 0o610, 0o1600])
+def test_overlap_pauses_before_snapshot_on_unusual_mode(clones, mode):
+    local, _ = clones
+    git(local, "config", "core.fileMode", "true")
+    old = git(local, "rev-parse", "HEAD")
+    note = local / "note.md"
+    # Owner execute alone is visible to Git. Other bits require a content edit.
+    if mode != 0o700:
+        note.write_bytes(b"new\n")
+    original = note.read_bytes()
+    note.chmod(mode)
+    assert b"PAUSED" in scheduled(local)
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert not (local / ".git/robo-cleaner-backups").exists()
+    assert note.read_bytes() == original
+    assert note.stat().st_mode & 0o7777 == mode
+    assert git(local, "rev-parse", "HEAD") == old
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
 def test_private_overlap_permissions(editable_files, monkeypatch):
     local, upstream = editable_files
     guide = local / "guide.md"
@@ -2200,6 +2342,41 @@ def test_rollback_keeps_other_execute_bits(clones, monkeypatch, execute):
     assert b"PAUSED" in scheduled(local)
     assert note.read_bytes() == b"new\n" and note.stat().st_mode & execute
     assert git(local, "rev-parse", "HEAD") == old
+
+
+@pytest.mark.parametrize(
+    "opening,closing",
+    [
+        (b"<pre>", b"</pre>"),
+        (b'<PRE class="py"><code>', b"</code></PRE>"),
+        (b"<script\n  type='text/plain'>", b"</script>"),
+        (b"<textarea>", b"</textarea>"),
+    ],
+)
+def test_literal_html_stops_manual_conflict_resolution(
+    helper, tmp_path, opening, closing
+):
+    base = b"\n".join((opening, b"import math", b"value = 2", closing, b""))
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"import math", b"import statistics"),
+            base.replace(b"value = 2", b"value = math.pi"),
+            tmp_path,
+        )
+
+
+def test_literal_html_also_protects_list_items(helper, tmp_path):
+    base = b"<pre>\n- first\n- second\n</pre>\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"first", b"one"),
+            base.replace(b"second", b"two"),
+            tmp_path,
+        )
 
 
 def test_markdown_does_not_merge_yaml_as_plain_text(helper, tmp_path):
@@ -2384,6 +2561,35 @@ def test_checkout_preserves_attribute_path_prefix(clones, remove):
     assert git(local, "rev-parse", "HEAD") == old
     assert (local / "foo").exists() == remove
     assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX parent traversal")
+@pytest.mark.parametrize("change", ["modify", "add", "remove"])
+def test_stable_attribute_path_prefix_allows_child_edits(clones, change):
+    local, upstream = clones
+    child = upstream / "foo/child"
+    child.parent.mkdir()
+    child.write_bytes(b"old\n")
+    sibling = upstream / "foo/sibling"
+    if change == "remove":
+        sibling.write_bytes(b"old\n")
+    git(upstream, "add", "foo")
+    git(upstream, "commit", "-qm", "Create attribute path prefix")
+    git(local, "pull", "-q", "--ff-only")
+    (local / "rules").write_bytes(b"*.txt ident\n")
+    git(local, "config", "core.attributesFile", "foo/../rules")
+    if change == "modify":
+        child.write_bytes(b"new\n")
+    elif change == "add":
+        sibling.write_bytes(b"new\n")
+    else:
+        sibling.unlink()
+    git(upstream, "add", "foo")
+    git(upstream, "commit", "-qm", "Edit files inside existing prefix")
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(b": set")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert git(local, "check-attr", "ident", "--", "a.txt").endswith(b": set")
 
 
 def test_checkout_detects_empty_global_attributes(clones, monkeypatch, helper):
