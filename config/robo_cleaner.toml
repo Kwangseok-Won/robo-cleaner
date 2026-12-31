@@ -385,6 +385,7 @@ slope_min = 3.0  # an edge changes the brightness by at least this much per pixe
 # The search: places this far apart, and headings
 search_m = 0.008
 search_turn_deg = [-4, 0, 4]
+search_askew_deg = [-44, -36, -28, -20, -12, 12, 20, 28, 36, 44]  # for a bin that must not stand so
 reach_px = 9.0  # so far beside an edge a place still counts as near
 sight_min = 0.35  # of the edges that the best seen place has in sight
 alike_min = 0.45  # a place that is less like a bin is not looked at again
@@ -400,13 +401,14 @@ floor_part_min = 0.10  # a picture that shows less of the floor is not asked
 floor_tint_max = 40  # largest difference between red, green and blue of the floor, 0 to 255
 floor_min = 90  # brightness of the floor
 floor_change_max = 0.12  # share of its brightness that belongs to noise and shading
-floor_spot_mm2 = 12  # a different spot larger than that is a thing
+floor_spot_mm2 = 12  # different spots that are larger than that together are a thing
 floor_seen_min = 0.93  # of the floor without beside_wall_m that some picture has to show
 face_min_px = 8.0  # a wall that looks lower than that tells nothing about its lower edge
-face_points_min = 8
-face_share_min = 0.4  # of the lower edge of every other wall that has to be there
+face_points_min = 8  # a wall with fewer points of its lower edge in sight is not asked
+face_share_min = 0.4  # of the lower edge that every wall that is asked has to show
 beside_min = 0.05  # so much less of its edges has to be there one wall beside it
-# The box: any hue but that of a wooden table, 0 to 179 as in OpenCV
+# The box: the hues from yellow-green to deep pink, 0 to 179 as in OpenCV. So it is no wood
+# and nothing red, orange or yellow
 box_hue = [35, 170]
 box_edge_max_px = 1.2  # so far may its outline be from a box of the told height
 box_apart_max_m = 0.003  # between the places that two pictures give
@@ -443,7 +445,7 @@ table_sample_m = 0.0005  # between two places across the edge
 table_step_m = 0.005
 table_slope_min = 4.0  # an edge changes the brightness by at least this much per pixel
 table_places_min = 20
-# An edge is seen in whole pixels, and one of them is up to 2 mm on the table
+# An edge is seen in whole pixels, and one of them is up to 2.5 mm on the table
 table_other_px = 3.0  # a place farther from most of the others shows another thing
 table_line_px = 1.0  # one this near the line through the others always counts
 table_ragged_max_m = 0.002  # half of the places are nearer to it, or it is no edge

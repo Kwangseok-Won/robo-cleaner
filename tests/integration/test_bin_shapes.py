@@ -378,6 +378,17 @@ def test_a_picture_in_which_something_touches_the_box_is_not_asked(shapes, poses
     assert pictures == 1 and np.linalg.norm(box[:2] - BOX[:2]) < 0.0007
 
 
+def test_one_picture_of_three_is_not_enough_for_a_box(shapes, poses):
+    """With two of them nobody can say which one is right, so the first one decides."""
+    bare = [Drawing(shapes, pose).view() for pose in poses]
+    seen = [Drawing(shapes, pose).box(BOX).view() for pose in poses]
+    assert shapes.find_box([seen[0], bare[1]], [], 1)[1] == 1
+    for views in ([*seen[:2], bare[2]], [seen[0], bare[1], seen[2]]):
+        assert shapes.find_box(views, [], 1)[1] == 2
+    with pytest.raises(ValueError, match="Only one picture shows the box"):
+        shapes.find_box([seen[0], *bare[1:]], [], 1)
+
+
 def test_pictures_that_show_the_box_in_two_places_stop_the_robot(shapes, poses):
     """Somebody moved a camera or the box between the pictures."""
     first = Drawing(shapes, poses[0]).box(BOX).view()
@@ -385,6 +396,20 @@ def test_pictures_that_show_the_box_in_two_places_stop_the_robot(shapes, poses):
         second = Drawing(shapes, poses[1]).box(np.add(BOX, (far, 0, 0))).view()
         with pytest.raises(ValueError, match="show the box in different places"):
             shapes.find_box([first, second], [], 1)
+
+
+@pytest.mark.parametrize("turn", [90, 45, 15])
+def test_pictures_that_show_the_box_turned_in_two_ways_stop_the_robot(
+    shapes, poses, turn
+):
+    """Its middle stays where it is, so the places alone tell nothing."""
+    first = Drawing(shapes, poses[0]).box(BOX).view()
+    second = Drawing(shapes, poses[1]).box(np.add(BOX, (0, 0, np.deg2rad(turn))))
+    second = second.view()
+    boxes = [shapes.find_box([view], [], 1)[0] for view in (first, second)]
+    assert np.linalg.norm(boxes[0][:2] - boxes[1][:2]) < 0.001
+    with pytest.raises(ValueError, match="do not show one and the same box"):
+        shapes.find_box([first, second], [], 1)
 
 
 @pytest.mark.parametrize(("away", "stops"), [(0.0012, False), (0.0022, True)])

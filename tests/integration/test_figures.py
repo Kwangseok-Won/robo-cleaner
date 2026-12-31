@@ -95,6 +95,22 @@ def test_the_cameras_tell_of_bins_that_nobody_saw_and_of_large_errors():
         marks.draw_cameras(figure | {"ticks_mm": [0, 0.7]}, DEMO / "marks", 500, 0)
 
 
+def test_the_cameras_are_compared_on_every_layout_once(tmp_path):
+    """As many pictures as layouts are not enough, if one of them counts twice."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    own = [r for r in rows if (r["marks"], r["camera"]) == ("sheet_only", "near")]
+    (last,) = (r for r in own if (r["seed"], r["table"]) == ("489", own[0]["table"]))
+    last["seed"] = "460"
+    with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+        table = csv.DictWriter(stream, rows[0])
+        table.writeheader()
+        table.writerows(rows)
+    with pytest.raises(ValueError, match=r"near.*of the seeds \[460, 460, 461"):
+        marks.draw_cameras(words["cameras"], tmp_path, 500, 0)
+
+
 def test_the_cameras_are_compared_on_the_level_that_the_words_name(tmp_path):
     """The table holds other levels too, and one of them alone is no substitute."""
     marks, name = import_module("draw_marks"), "pictures.csv"

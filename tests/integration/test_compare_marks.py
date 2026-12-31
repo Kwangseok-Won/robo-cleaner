@@ -758,6 +758,28 @@ def test_two_boxes_on_the_table_leave_the_choice_to_people(marks):
 
 
 @render
+@pytest.mark.parametrize("phones", [1, 2, 3])
+def test_only_three_phones_tell_a_sheet_of_paper_from_the_box(marks, phones):
+    """From above it looks like the top of the box, if it is as much larger as that is
+    nearer to the camera. The document tells of this limit of one and two phones."""
+
+    def flatten(model):
+        box, start = model.geom("box"), model.joint("box_free").qposadr[0]
+        box.size[:] = *(1.08 * box.size[:2]), 0.001  # 65 mm by 43 mm
+        for pose in (model.qpos0, *model.key_qpos):
+            pose[start : start + 3] = 0.17, -0.07, marks.pick.DESK + 0.001
+
+    study = marks.Study("sheet_only", "s8_here", level=1, phones=phones, table="white")
+    with study.running():
+        if phones < 3:
+            look(marks, SEED, flatten, tower=False)
+            assert study.look.sure == 1
+        else:
+            with pytest.raises(ValueError, match="Only one picture shows the box"):
+                look(marks, SEED, flatten, tower=False)
+
+
+@render
 def test_a_small_thing_on_the_pattern_makes_a_bin_full(marks):
     """It hides one black cell at the edge, so all inner corners still fit."""
     bins, layout = marks.bins, marks.bin_layout.draw(FULL, "camera")
@@ -783,6 +805,56 @@ def test_a_box_without_a_colour_fills_a_bin_without_a_pattern(marks, brightness,
     paint(brightness, 0.04)
     row = marks.compare(marks.Study("sheet_only", "s8_here"), FULL, "camera")
     assert (row["reason"], row["wrong"]) == ("", 0)
+
+
+@render
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize(
+    ("name", "camera"), [("now", "now"), ("sheet", "now"), ("sheet_only", "s8_here")]
+)
+def test_the_jaws_come_down_only_where_no_bin_is_in_their_way(
+    marks, name, camera, full, monkeypatch
+):
+    """The released robot stops when the box stands within 16 mm of a bin, even of one
+    that is full. Without that check the gripper hits the wall, because the path knows
+    of no bin."""
+    draw = marks.bin_layout.draw
+    study = marks.Study(name, camera, level=3 if full else 1)
+    told = []
+    for gap in (0.015, 0.020):
+
+        def beside(seed, condition="layout", gap=gap):
+            layout = draw(seed, condition)
+            x, y, _ = layout.bins[6]
+            ahead = marks.bins.HALF + marks.bins.stack.SIZE[1] / 2 + gap
+            stored = {6: layout.bins[6]} if full else {}
+            return marks.replace(layout, tower=(x + ahead, y, 0.0), stored=stored)
+
+        monkeypatch.setattr(marks.bin_layout, "draw", beside)
+        told.append(marks.compare(study, SEED, "layout")["reason"])
+    # A full bin without a mark hides its checkerboard, so nobody knows where it stands.
+    unknown = full and name == "sheet"
+    assert told == ["" if unknown else "Box too near a bin", ""]
+
+
+@render
+@pytest.mark.parametrize("turn", [4, 7, 20, 45])
+def test_a_bin_that_stands_askew_stops_the_robot(marks, turn, monkeypatch):
+    """Up to 5 degrees are allowed. A bin that is turned by 20 is not found among those
+    that stand straight, so nobody would know that the box in it is not the one to pick.
+    """
+    draw = marks.bin_layout.draw
+
+    def askew(seed, condition="layout"):
+        layout = draw(seed, condition)
+        place = (*layout.bins[6][:2], np.deg2rad(turn))
+        return marks.replace(layout, bins=layout.bins | {6: place}, stored={6: place})
+
+    monkeypatch.setattr(marks.bin_layout, "draw", askew)
+    study = marks.Study("sheet_only", "s8_here", level=3, table="white")
+    row = marks.compare(study, SEED, "layout")
+    assert row["reason"] == ("A bin is not aligned" if turn > 5 else "")
+    assert turn > 5 or (row["empty_bins"], row["found"]) == (1, 1)
 
 
 @render
@@ -1018,9 +1090,10 @@ def test_a_picture_that_stops_the_robot_says_so_in_the_table_of_things(
     study.thing = "box", 0.9
     row = marks.look_inside(study, SEED, "layout")
     assert row["reason"].startswith("Reference in a wrong place or size: table edge")
-    # Every bin seems to stand 10 mm from where it is, so none of them counts as found
+    # Every bin seems to stand 10 mm from where it is, so none of them counts as found.
+    # As something lies in all of them, the robot would go to none.
     assert (row["bins"], row["as_empty"]) == (3, 0)
-    assert (row["not_found"], row["wrong"]) == (3, 3)
+    assert (row["not_found"], row["wrong"]) == (3, 0)
 
     find = marks.shapes.find_bins
     monkeypatch.setattr(marks.shapes, "find_bins", lambda *views: find(*views)[1:])
@@ -1044,16 +1117,20 @@ def test_a_place_far_from_every_bin_stands_for_none_of_them(marks, monkeypatch):
             marks.replace(one, place=one.place + beside) for one in find(*views)
         ],
     )
-    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")  # all look empty
-    counts = []
-    for far in (0.120, 0.006, 0.004):  # up to 5 mm the robot would still hit it
+
+    def counts(far):
         beside[1] = far
         study = marks.Study("sheet_only", "s8_here", table="white", level=1)
         study.thing = "box", 0.9
         row = marks.look_inside(study, SEED, "layout")
         assert (row["reason"], row["bins"]) == ("", 1)
-        counts.append([row[key] for key in ("as_empty", "not_found", "wrong")])
-    assert counts == [[0, 1, 1], [0, 1, 1], [1, 0, 0]]
+        return [row[key] for key in ("as_empty", "not_found", "wrong")]
+
+    # Up to 5 mm the robot would still hit it. What looks full is no goal at all.
+    assert [counts(far) for far in (0.006, 0.004)] == [[0, 1, 0], [0, 0, 0]]
+    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")  # all look empty
+    expected = [[0, 1, 1], [0, 1, 1], [1, 0, 0]]
+    assert [counts(far) for far in (0.120, 0.006, 0.004)] == expected
 
 
 @render
@@ -1123,6 +1200,41 @@ def test_the_sum_of_the_things_tells_what_was_none_of_them(marks, capsys):
     marks.report_things([good, good | {"not_found": 1, "wrong": 2}, stops])
     told = capsys.readouterr().out.splitlines()[-1]
     assert told.endswith(": 0 of 2, wrong 2, stops 1, not found 1")
+
+
+def test_an_empty_bin_that_nobody_sees_stops_the_robot_as_well(marks, capsys):
+    """Such a picture has no reason. But no bin is left to go to, so it is a stop."""
+    names = {"marks": "now", "camera": "now", "phones": 1, "table": "white"}
+    names |= {"level": 5, "fault": "", "unread": "", "reason": "", "wrong": 0}
+    names |= {"box_mm": 1.0, "bins_mm": "", "found": 0}
+    marks.report([names | {"empty_bins": count} for count in (2, 1, 0)])
+    assert capsys.readouterr().out.splitlines()[-1].split()[-1] == "2"
+
+
+def test_a_line_names_the_code_that_ran(marks, monkeypatch):
+    """Not the one that somebody has committed since the study began."""
+    later = {"seed": 8, "code": "later"}
+    monkeypatch.setattr(marks.eval30, "evaluate", lambda *_: later)
+    row = marks.episode(marks.Study("now"), 8, "camera")
+    assert row["code"] == marks.versions()["code"] != "later"
+
+
+def test_nothing_is_measured_twice(marks, monkeypatch):
+    """Two equal lines would count as two pictures."""
+    asked = []
+
+    def choose(names, faults, how):
+        asked.extend([*names, faults])
+        raise ValueError("Enough")
+
+    monkeypatch.setattr(marks, "choose", choose)
+    words = "pictures --marks sheet sheet now --camera now now --phones 1 1"
+    words += " --table wood wood --level 1 5 1 --fault turned 1 --fault turned 1.0"
+    monkeypatch.setattr(sys, "argv", ["compare_marks.py", *words.split()])
+    with pytest.raises(SystemExit):
+        marks.main()
+    once = ["sheet", "now"], ["now"], [1], ["wood"], [1, 5], [("turned", 1.0)]
+    assert asked == [*once]
 
 
 def test_the_sum_leaves_out_what_the_robot_does_not_use(marks, capsys):
@@ -1200,6 +1312,29 @@ def test_the_command_writes_down_how_it_measured(
         (row,) = csv.DictReader(stream)
     assert (row["marks"], row["camera"], row["table"]) == ("joined", "now", "white")
     assert (row["photo"], row["seed"]) == ("0" if sharp else "1", str(FULL))
+
+
+@render
+@pytest.mark.parametrize("what", ["compare", "look_inside"])
+def test_the_picture_of_a_phone_that_cannot_read_the_sheet_is_saved_too(
+    marks, monkeypatch, tmp_path, what
+):
+    """It shows why the robot has stopped. The phones after it are there as well."""
+    front = next(iter(marks.PHONES))
+    turned = marks.PHONES[front] | {"aim_m": [0.12, 0.60, 0.0]}  # beside the sheet
+    monkeypatch.setitem(marks.PHONES, front, turned)
+    study = marks.Study("sheet_only", "s8_here", table="white", phones=3)
+    study.thing = ("flat", 0.5) if what == "look_inside" else None
+    path = tmp_path / "all.png"
+    row = getattr(marks, what)(study, SEED, "layout", save=lambda: path)
+    assert row["reason"].startswith("Reference not read")
+    assert row["reason"].endswith(f"by the {front} phone")
+    assert len(study.look.views) == 1 and len(study.look.others) == 2
+    saved = marks.cv2.cvtColor(marks.cv2.imread(str(path)), marks.cv2.COLOR_BGR2RGB)
+    pictures = np.hsplit(saved, 3)
+    for picture, other in zip(pictures[1:], study.look.others.values(), strict=True):
+        np.testing.assert_array_equal(picture, other)
+    np.testing.assert_array_equal(pictures[0], study.look.views[0].image)
 
 
 def test_no_picture_takes_the_place_of_another(marks, monkeypatch, tmp_path):
@@ -1291,6 +1426,9 @@ def test_a_line_tells_whether_the_checks_could_stop_the_robot(marks, monkeypatch
         ("pictures --error noise 8", "would take the noise away"),
         ("pictures --marks sheet_only --phones 1 2 --error lens 1", "Only the first"),
         ("episodes --marks sheet --error base 0.01", "moves the marks, not the arm"),
+        ("pictures --marks sheet --error base 0.01", "moves the marks, not the arm"),
+        ("pictures --error zero 5", "No picture shows the error zero"),
+        ("pictures --error height 0.01", "No picture shows the error height"),
         ("pictures --marks sheet --phones 2", "looks at the first picture only"),
     ],
 )
@@ -1478,10 +1616,10 @@ def test_a_retry_goes_to_the_measured_place_and_to_no_other(marks):
     assert len(asked) == 2
 
 
-def stored_tables():
-    """docs/demo/marks, by the name of the file."""
+def stored_tables(folder="docs/demo/marks"):
+    """The tables of this folder, by the name of the file."""
     tables = {}
-    for path in (ROOT / "docs/demo/marks").glob("*.csv"):
+    for path in (ROOT / folder).glob("*.csv"):
         with path.open(encoding="utf-8", newline="") as stream:
             tables[path.stem] = list(csv.DictReader(stream))
     return tables
@@ -1545,6 +1683,30 @@ def test_the_stored_tables_say_what_the_document_promises():
     assert len(one_sheet) == 11  # and two of them without the plates for the old marks
     for name in one_sheet:
         assert all(row["all"] == "1" for row in tables[name]), name
+
+
+def test_layouts_that_nobody_had_opened_end_as_well():
+    """The study was repaired after its first results and then ran on the same layouts.
+    These ones were new to its last version. The document tells the same counts."""
+    tables = stored_tables("docs/demo/marks/new_seeds")
+    rows = [row for table in tables.values() for row in table]
+    ((code, _),) = {(row["code"], row["files"]) for row in rows}
+    assert "+" not in code  # nothing was changed after that commit
+    kept, far = {}, {}
+    for table in tables.values():
+        assert [int(row["seed"]) for row in table] == list(range(8030, 8060))
+        ((marks_, phones, level, *rest),) = {
+            (*(row[key] for key in ("marks", "phones", "level", "table", "condition")),)
+            for row in table
+        }
+        assert rest == ["white", "camera"]
+        kept[marks_, phones, level] = sum(row["all"] == "1" for row in table)
+        errors = [row["center_error_mm"] for row in table if row["center_error_mm"]]
+        far[marks_, level] = max(map(float, errors))
+    kinds = ("now", "1"), ("sheet_only", "3")
+    assert kept == {(*kind, level): 30 for kind in kinds for level in "12345"}
+    for level in "12345":  # the bar that was set before the first results
+        assert far["sheet_only", level] <= far["now", level] + 0.5
 
 
 def almost(new, old, least):

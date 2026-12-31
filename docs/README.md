@@ -1,0 +1,149 @@
+# README · 책상 정리 로봇팔 v1.0
+
+07 Deployment · 16일차 · 시뮬레이션·운영 작성 · 팀 전원 검토 · 상태 작성 · v0.1 · 관련 R-06
+
+[저장소 첫 화면](../README.md) · [한 페이지 요약](one_page.md) · [운영 절차](runbook.md) · [산출물 목록](register.md)
+
+**두 층으로 쌓은 상자에서 위 상자를 빈 수납장으로 옮기는 SO-101 로봇팔의 MuJoCo 시뮬레이션입니다.** 명령 한 줄로 한 에피소드를 실행하고 결과를 한 줄로 남깁니다. 실물 로봇팔에서는 실행하지 않았습니다.
+
+이 문서대로 설치하고, 한 번 실행하고, 남은 기록을 찾아봅니다. 다른 문서를 찾으러 왔으면 [더 읽을 것](#더-읽을-것)으로 갑니다.
+
+## 필요한 것
+
+- Windows 11이나 Linux. v1.0은 Linux에서만 평가했습니다.
+- [git](https://git-scm.com/downloads)과 [uv](https://docs.astral.sh/uv/getting-started/installation/). 설치한 뒤에는 터미널을 새로 엽니다. uv가 이미 있으면 최신으로 올립니다. 공식 설치 파일로 깔았으면 `uv self update`, 패키지 관리자로 깔았으면 그 관리자(예: `pipx upgrade uv`)로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
+- Python 3.15, MuJoCo 4.1.0, NumPy 2.5.5. uv가 받으므로 따로 설치하지 않습니다([개발 환경 명세](env.md)).
+- 디스크 여유 약 1GB.
+- 화면이 없는 Linux에서는 `sudo apt update && sudo apt install libegl1 libgl1`로 그림 라이브러리를 설치합니다.
+
+## 설치 (처음 한 번)
+
+1. 저장소를 받습니다. `git clone https://github.com/Kwangseok-Won/robo-cleaner.git`
+2. 폴더로 들어갑니다. `cd robo-cleaner`
+3. 환경을 만들고 패키지를 설치합니다. `uv sync --locked`
+4. 버전을 확인합니다. `uv run --locked python -c "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"`
+
+마지막에 `4.1.0 2.5.5`가 나오면 됩니다.
+
+## 실행
+
+화면이 없는 Linux에서는 터미널을 열 때마다 `export MUJOCO_GL=egl`을 먼저 실행합니다.
+
+```bash
+uv run --locked python src/run.py --seed 200 --condition layout
+```
+
+- `--seed`는 물건의 배치를 정하는 번호입니다. 번호와 조건이 같으면 배치도 같습니다. `--condition layout`은 [30회 평가](eval.md#평가-조건)처럼 자리와 각도까지 조금씩 바꿉니다.
+- 한 번에 하나씩 실행합니다. 모든 실행이 같은 기록 파일에 씁니다.
+
+## 정상이면 이렇게 나옵니다
+
+```json
+{"seed": 200, "condition": "layout", "bin_id": 7, "episode_id": "…", "outcome": "success", "elapsed_s": 8.3, "reason": "", "safety": "clear", "environment": "core"}
+```
+
+`outcome`이 `success`면 [요구사항](requirements.md#빈-수납장-선택)을 지킨 에피소드입니다. 여기서는 위 상자를 7번 수납장에 놓았고 시뮬레이션의 시각으로 8.3초가 걸렸습니다. `episode_id`는 실행할 때마다 다릅니다. 앞에 나오는 `WARNING: Attaching a spec with an empty prefix …`는 신경 쓰지 않아도 됩니다.
+
+상태 기록은 `logs/run_200.csv`에 남습니다. 단계마다 시작한 시각(초)이 한 줄씩 적힙니다.
+
+<details>
+<summary>시드 200의 단계 15개</summary>
+
+```csv
+t_s,state
+0.0,SELECT
+0.0,standby
+0.005,unfold
+1.505,prepare
+2.505,approach
+3.505,descend
+4.105,close
+4.505,hold
+4.605,lift
+5.205,carry
+6.405,lower
+7.005,release
+7.305,retreat
+7.805,settle
+8.3,FINISH
+```
+
+`SELECT`에서 수납장을 고르고 `FINISH`에서 판정합니다. 그 사이는 팔이 움직이는 순서입니다. [단계마다 하는 일](control.md#움직이는-동안에는-왜-더-뒤처지나)
+
+</details>
+
+## 기록은 어디에 남나
+
+**`logs/`와 `results/`는 Git에 올리지 않습니다.** 없으면 실행할 때 생깁니다. 근거로 남길 기록만 골라 [`docs/demo/`](demo/)에 복사합니다.
+
+```mermaid
+flowchart LR
+    run(["src/run.py --seed 200"]) --> line["화면에 한 줄<br/>outcome과 까닭"]
+    run --> logs
+    run --> runs
+    subgraph logs["logs/"]
+        states["run_200.csv<br/>단계마다 시작한 시각"]
+        events["events.jsonl<br/>무엇을 보고 무엇을 했나"]
+        verdicts["results.csv<br/>에피소드마다 한 줄"]
+    end
+    subgraph runs["results/runs/"]
+        photos["사진<br/>집기 전과 놓은 뒤"]
+        copies["출력과 단계의 사본"]
+    end
+    line -.->|"success가 아니면"| book["운영 절차에서<br/>까닭을 찾음"]
+    logs -.-> page["실행 로그 화면에서<br/>사진과 함께 봄"]
+    runs -.-> page
+```
+
+| 파일 | 무엇이 적히나 | 다시 실행하면 |
+| --- | --- | --- |
+| `logs/run_200.csv` | 단계마다 시작한 시각. 이름의 숫자는 시드입니다 | 시드가 같으면 새 결과로 바뀜 |
+| `logs/events.jsonl` | 한 줄에 사건 하나. 사진에서 찾은 자리, 고른 수납장, 단계의 시작, 멈춘 까닭 | 뒤에 이어 적음 |
+| `logs/results.csv` | 한 줄에 에피소드 하나. 판정기가 정한 결과와 까닭 | 뒤에 이어 적음 |
+| `results/runs/<episode_id>/` | `top.png`(집기 전), `settled.png`(놓은 뒤), `summary.json`(화면에 나온 한 줄), `run_200.csv`(단계의 사본), `episode.json`(시각과 사진 목록) | 폴더가 새로 생김 |
+| `results/runs/latest.json` | 마지막으로 끝난 에피소드의 `episode.json` | 새 결과로 바뀜 |
+| `MUJOCO_LOG.TXT` | MuJoCo가 낸 경고. 지금은 위의 `WARNING` 한 줄뿐이라 보지 않아도 됩니다 | 뒤에 이어 적음 |
+
+**여러 파일을 잇는 것은 `episode_id`입니다.** 화면에 나온 ID로 `logs/events.jsonl`, `logs/results.csv`와 `results/runs/`에서 찾습니다. `logs/run_200.csv`에는 ID가 없습니다. 같은 시드를 다시 실행했으면 그 에피소드의 폴더에 있는 사본을 봅니다.
+
+성공하지 못해도 기록은 남습니다. 끝난 모습에 따라 남는 것이 다릅니다.
+
+| `outcome` | 종료 코드 | `logs/run_<시드>.csv` | `logs/results.csv` | `settled.png` |
+| --- | ---: | --- | --- | --- |
+| `success` · 상자를 놓음 | 0 | `FINISH`까지 | 한 줄 | 있음 |
+| `stop` · 집기 전에 멈춤 | 1 | `SELECT`만 | 없음 | 없음 |
+| `failure` · 움직이다가 실패함 | 1 | 멈춘 단계까지, 끝에 `FINISH` | 한 줄 | 없음 |
+| 없음 · `Episode error`가 나옴 | 2 | 지난번 결과가 그대로 있을 수 있음 | 대개 없음 | 대개 없음 |
+
+- 종료 코드는 실행한 바로 뒤에 봅니다. Linux는 `echo $?`, PowerShell은 `$LASTEXITCODE`입니다.
+- 빈 수납장이 없어서 나온 `stop`은 고장이 아니라 맞는 결과입니다. 판정할 동작이 없어서 `logs/results.csv`에는 적지 않습니다.
+- 멈춘 까닭은 [운영 절차의 표](runbook.md#멈추거나-실패하면)에서 찾습니다.
+- 상자를 집지 못하면 사진을 다시 찍습니다. 첫 번째 뒤에는 `rescan_1.png`, 두 번째 뒤에는 `rescan_2.png`가 같은 폴더에 남습니다.
+- [개발 서버](web_pages.md#열기)로 [실행 로그 화면](web_pages.md#실행하는-동안-보기)을 열면 사건과 사진을 나란히 봅니다. `--record`를 붙여 실행한 에피소드는 [3D 자세](web_pages.md#사진과-3d-자세-함께-보기)도 나옵니다.
+- 남에게 3D로 보이려면 처음부터 `--record`를 붙여 실행하고 [파일 하나로 만들어](monitoring.md#한-에피소드를-파일-하나로-만들기) 보냅니다.
+
+## Scene
+
+[`scenes/top_box.xml`](../scenes/top_box.xml)이 책상과 두 층으로 쌓은 상자입니다. 로봇은 [`models/`](../models/README.md)의 SO-101입니다. 수납장을 세 개로 늘리고 번호와 격자를 붙이는 것은 [`scripts/multi_bin.py`](../scripts/multi_bin.py)가 실행할 때 합니다. [실험별 배치](scene.md#실험별-배치)
+
+## 처음 설치 테스트에서 고친 것
+
+- 새 Ubuntu에서 실행이 끊겼습니다. 그림 라이브러리 두 개를 필요한 것에 더했습니다.
+- uv 0.11이 Python 3.15.0b4를 받았습니다. uv를 먼저 최신으로 올리게 했습니다.
+- 그림을 그리지 못하면 긴 오류가 나왔습니다. 한 줄로 줄이고 [대응 표](runbook.md#실행이-안-될-때)에 넣었습니다.
+
+만들지 않은 사람이 해 보는 테스트와 Windows에서 하는 테스트는 남아 있습니다.
+
+## 더 읽을 것
+
+| 하려는 일 | 볼 문서 |
+| --- | --- |
+| 무엇을 만들었는지 한눈에 보기 | [한 페이지 요약](one_page.md) · [읽는 순서](structure.md#처음-볼-때-읽는-순서) |
+| 매일 실행하고, 멈추면 까닭 찾기 | [운영 절차](runbook.md) |
+| 되는 것과 [알려진 문제](release.md#알려진-문제) 보기 | [릴리스 노트](release.md) · [30회 평가](eval.md) · [결함 기록](defects.md) |
+| 왜 이렇게 만들었는지 보기 | [요구사항](requirements.md) · [시스템 구조](architecture.md) · [제어 방식](control.md) · [개발 이력](history.md) |
+| 코드를 고치기 | [구조 대응표](structure.md) · [모듈을 만드는 순서](spec/README.md) · [테스트 목록](tests.md) |
+| 실물로 옮기기 | [실물 준비](setup.md) · [카메라](camera.md) · [구동과 전원](drive.md) · [PC](env.md#실물까지-움직일-pc) · [파일럿 제안](pilot.md) |
+| 브라우저로 보기 | [웹 화면](web_pages.md) · [관제 화면 검토](monitoring.md) |
+| 다음에 할 일 보기 | [로드맵](roadmap.md) |
+| 모든 문서와 버전 보기 | [산출물 목록](register.md) · [개발 기록](dev_log.md) |

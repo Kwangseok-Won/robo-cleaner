@@ -318,14 +318,17 @@ def on_table(places, slack=0.0):
     return inside.all(axis=(1, 2))
 
 
-def find_bins(views, trace=None):
-    """Every bin that the robot can reach. trace: a list for all that was tried."""
+def find_bins(views, turns="search_turn_deg", trace=None):
+    """Every bin that the robot can reach.
+
+    turns: the setting with the headings to try. trace: a list for all that was tried.
+    """
     area, step = pick.CONFIG["safety"], SETUP["search_m"]
     middle, reach = area["axis_x_m"], area["radius_max_m"]
     ahead = np.arange(middle - reach, middle + reach + step, step)
     aside = np.arange(-reach, reach + step, step)
-    turns = np.deg2rad(SETUP["search_turn_deg"])
-    grid = np.stack(np.meshgrid(ahead, aside, turns, indexing="ij"), axis=-1)
+    headings = np.deg2rad(SETUP[turns])
+    grid = np.stack(np.meshgrid(ahead, aside, headings, indexing="ij"), axis=-1)
     grid = grid.reshape(-1, 3)
     grid = grid[np.hypot(grid[:, 0] - middle, grid[:, 1]) <= reach]
     # A tile of the floor of the room is as square. The slack leads to the next place
@@ -386,7 +389,8 @@ def floor_edges(views, place):
     A thing in the bin hides the lower edge of the wall behind it, even when it is as
     white as the floor. So this is the share for the worst wall of the worst picture. A
     picture in which a wall looks lower than face_min_px tells nothing about it: its
-    upper edge would be too near to its lower one.
+    upper edge would be too near to its lower one. A wall whose inner face no picture
+    shows is not asked. From three phones these are two of the four walls of each bin.
     """
     least, high = 1.0, np.array([0, 0, bins.RIM - bins.FLOOR])
     for view in views:
@@ -405,7 +409,8 @@ def why_full(views, one):
     """Why a bin does not count as empty, or an empty text.
 
     It is empty when every picture shows nothing but its floor, when some picture shows
-    every part of the floor, and when the lower edges of the walls are there. The bin
+    every part of the floor, and when the lower edges of the walls in sight are there.
+    What stands in front of a wall or is as flat as the floor is not looked for. The bin
     has to stand in that place and in no other one as well.
     """
     seen = np.zeros((round(2000 * INNER),) * 2, bool)
@@ -473,8 +478,10 @@ def find_box(views, found, tiers):
     tiers: how many boxes stand on each other. A higher top looks larger, so an outline
     of another size is not the told box. The first picture has to show exactly one.
     Every other picture in which its outline fits makes the place more exact, and no two
-    of them may tell places that are far apart. The second value is the number of these
-    pictures and of the first.
+    of them may tell places that are far apart. One box has to fit them all as well as a
+    single one. The second value is the number of these pictures and of the first. With
+    three pictures or more a second one has to show it: from above a sheet of paper may
+    look like the top of the box.
     """
     sizes = (*bins.stack.SIZE[:2], tiers * bins.stack.SIZE[2])
     first, *others = (_boxes(view, found, sizes) for view in views)
@@ -486,11 +493,15 @@ def find_box(views, found, tiers):
         nearest = min(fits, key=lambda fit: np.linalg.norm(fit[1][:2] - box[:2]))
         outlines.append(nearest[0])
         spots.append(nearest[1][:2])
+    if len(views) > 2 and len(outlines) < 2:
+        raise ValueError("Only one picture shows the box")
     away = (np.linalg.norm(one - other) for one, other in combinations(spots, 2))
     if max(away, default=0) > SETUP["box_apart_max_m"]:
         raise ValueError("The pictures show the box in different places")
     if len(outlines) > 1:
-        box, _, _ = blocks.fit_box(outlines, sizes)
+        box, _, sure = blocks.fit_box(outlines, sizes)
+        if sure < blocks.SURE:  # in the same place, but turned in another way
+            raise ValueError("The pictures do not show one and the same box")
     return box, len(outlines)
 
 
