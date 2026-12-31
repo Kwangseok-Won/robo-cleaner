@@ -41,11 +41,36 @@ jobs:
           7z x "$env:RUNNER_TEMP\$name" "-o$env:RUNNER_TEMP\mesa" x64\opengl32.dll x64\libgallium_wgl.dll | Out-Null
           $base = uv run --locked python -c "import sys; print(sys.base_prefix)"
           Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" $base
+      - name: See what this graphics card can do
+        run: |
+          $base = uv run --locked python -c "import sys; print(sys.base_prefix)"
+          Get-ChildItem $base -Filter *.dll | Format-Table Name, Length
+          @'
+          import faulthandler, sys
+          faulthandler.enable()
+          import glfw
+          from OpenGL import GL
+          print("glfw", glfw.get_version_string(), glfw.init())
+          glfw.window_hint(glfw.VISIBLE, 0)
+          window = glfw.create_window(64, 64, "x", None, None)
+          print("window", window, glfw.get_error())
+          glfw.make_context_current(window)
+          print(GL.glGetString(GL.GL_VENDOR), GL.glGetString(GL.GL_RENDERER), GL.glGetString(GL.GL_VERSION), flush=True)
+          import mujoco
+          model = mujoco.MjModel.from_xml_string("<mujoco><worldbody><light pos='0 0 2'/><geom size='.1'/></worldbody></mujoco>")
+          data = mujoco.MjData(model); mujoco.mj_forward(model, data)
+          with mujoco.Renderer(model, 240, 320) as renderer:
+              renderer.update_scene(data)
+              print("drawn", renderer.render().mean(), flush=True)
+          '@ | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\see.py"
+          uv run --locked python "$env:RUNNER_TEMP\see.py"
+          echo "exit code $LASTEXITCODE"
       - name: Run the robot as the page says, in a Korean console
         shell: cmd
         run: |
           chcp 949
-          uv run --locked python src/run.py --seed 200 --condition layout
+          uv run --locked python -X faulthandler src/run.py --seed 200 --condition layout
+          echo exit code %ERRORLEVEL%
           type logs\run_200.csv
       - name: Compare with what the page shows
         run: uv run --locked pytest -q tests/test_readme.py
