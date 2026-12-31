@@ -590,7 +590,7 @@ class Robot:
         step[joint] = way * speed * PERIOD
         while not self.desk.wish()[0] and self.desk.held():
             goal = now.copy()  # the joint lags behind its target, and stops there
-            goal[joint] = self.data.ctrl[joint] + SETUP["ahead_periods"] * step[joint]
+            goal[joint] = (self.data.ctrl + SETUP["ahead_periods"] * step)[joint]
             if words := self.known.objection(joint, now, goal):
                 break
             self.move(step)
