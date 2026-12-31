@@ -6,9 +6,8 @@ import { request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
-import initialize from "@mujoco/mujoco";
 import { devices, expect } from "@playwright/test";
-import { PerspectiveCamera, Vector3 } from "three";
+import { ARM, EYES, mujoco, redIn as redOf, seenFrom } from "./drawn.mjs";
 import { said } from "../src/log/words.js";
 import { heard, line, many, test } from "./following.mjs";
 
@@ -469,16 +468,9 @@ test("a record that cannot be used leaves the page without photographs", async (
   await expect(panel(page).getByRole("figure")).toHaveText("사진을 읽지 못했습니다.집기 전, 위에서시뮬레이션 0.000초 · 12월 30일 13:05:06에 찍음");
 });
 
-// A desk with an arm that goes up and a red box that goes with it, instead of the robot. Every part is where
-// MuJoCo puts it. The run ends after one second.
-const ARM = `<mujoco><option timestep=".05"/><worldbody>
-  <geom type="box" size=".45 .5 .02" pos=".126 0 .38" rgba=".9 .9 .9 1"/>
-  <body pos="0 0 .45"><joint type="slide" axis="0 0 1"/><geom type="cylinder" size=".02 .05" rgba=".2 .3 .8 1"/><site name="gripperframe" pos="0 0 .06"/></body>
-  <body><freejoint/><geom name="box" type="box" size=".03 .02 .02" rgba="1 0 0 1"/></body>
-</worldbody></mujoco>`;
+// The box goes up with the arm. Every part is where MuJoCo puts it. The run ends after one second.
 const boxAt = (t) => [0.05 + 0.2 * t, 0.15 - 0.3 * t, 0.42 + 0.1 * t], topOf = (t) => boxAt(t).with(2, 0.44 + 0.1 * t);
 const TURN = Math.PI / 6; // the box, to the left as seen from above
-const mujoco = initialize();
 // wrong: the number of a pose that is changed, as in the record of another model. wait: seconds before it carries.
 // thing: another red one in the place of the box, which is grey then, and what it needs.
 async function recorded({ wrong, change, last = 20, wait = 0, thing, assets = "" } = {}) {
@@ -503,32 +495,7 @@ async function recorded({ wrong, change, last = 20, wait = 0, thing, assets = ""
 const PAPER = picture(Array.from({ length: 8 }, (_, line) => Array.from({ length: 8 }, (_, i) => (line < 4 && i < 4 ? [255, 0, 0] : [230, 230, 230]))));
 const told = (t, stage, jaws) => `${t.toFixed(3)}초, ${stage} 단계. 상자에 닿은 턱 ${jaws}개`;
 const drawing = (page) => panel(page).getByRole("img", { name: /^3D로 그린 로봇과 책상\. / });
-// The middle of all that is red in the drawing, in its pixels, how much that is, and how its longer side is turned.
-async function redIn(page) {
-  const picture = (await drawing(page).screenshot({ animations: "disabled" })).toString("base64");
-  return page.evaluate(async (data) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
-    pen.drawImage(image, 0, 0);
-    const { data: rgb } = pen.getImageData(0, 0, image.width, image.height);
-    const all = [];
-    for (let i = 0; i < rgb.length; i += 4) if (rgb[i] > 110 && rgb[i + 1] < 70 && rgb[i + 2] < 70) all.push([(i / 4) % image.width, Math.floor(i / 4 / image.width)]);
-    const mean = (of) => all.reduce((sum, one) => sum + of(...one), 0) / all.length, x = mean((u) => u), y = mean((_, v) => v);
-    const turned = Math.atan2(2 * mean((u, v) => (u - x) * (y - v)), mean((u) => (u - x) ** 2) - mean((_, v) => (v - y) ** 2)) / 2;
-    return { count: all.length, x, y, turned, width: image.width, height: image.height };
-  }, picture);
-}
-const EYES = { 비스듬히: [0.765, -0.316, 0.967], 위에서: [0.126, -0.001, 1.36], 옆에서: [0.126, -0.84, 0.62], 앞에서: [0.97, 0, 0.62] };
-// Where a point has to appear when somebody looks from there.
-function seenFrom(eye, [x, y, z], { width, height }) {
-  const camera = new PerspectiveCamera(40, width / height, 0.01, 5);
-  camera.up.set(0, 0, 1);
-  camera.position.set(...eye);
-  camera.lookAt(0.126, 0, 0.496);
-  camera.updateMatrixWorld();
-  const there = new Vector3(x, y, z).project(camera);
-  return [(there.x + 1) / 2 * width, (1 - there.y) / 2 * height];
-}
+const redIn = (page) => redOf(page, drawing(page));
 
 test("the poses of a run are drawn where MuJoCo has them, at every time and from every side", async ({ page, serve, folder }) => {
   writeFileSync(join(folder, "events.jsonl"), good("a"));

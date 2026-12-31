@@ -1,6 +1,7 @@
 // Parts of the pages that are put together while they are built.
 import { execFileSync } from "node:child_process";
 import { createReadStream, fstatSync, openSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { request as ask } from "node:http";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -9,14 +10,16 @@ import { groupsOf } from "./src/eval/tables.js";
 
 const ROOT = new URL("../../", import.meta.url);
 export const PAGES = { "index.html": "소개", "eval.html": "평가", "settings.html": "설정 비교", "log.html": "실행 로그" };
+// Only the server for development has this one. It moves a robot that listens to this computer alone.
+const HERE = { "control.html": "웹 제어" };
 
 // The same icon, name and links above every page. A page says <!-- header --> where they go.
 export const header = {
   name: "header",
   transformIndexHtml: {
     order: "pre",
-    handler(html, { path }) {
-      const links = Object.entries(PAGES).map(([file, name]) => {
+    handler(html, { path, server }) {
+      const links = Object.entries({ ...PAGES, ...(server && HERE) }).map(([file, name]) => {
         const here = path.endsWith(file) ? ' aria-current="page"' : "";
         return `<a href="./${file}"${here}>${name}</a>`;
       });
@@ -42,6 +45,18 @@ export const header = {
     }, true);
   </script>`);
     },
+  },
+};
+
+// A page of another site cannot read what is here, but it could hold a connection or show a page in a frame that nobody
+// sees. The browser says where a request comes from. From elsewhere only a link leads here, to a window of its own.
+export const guard = {
+  name: "guard",
+  configureServer({ middlewares }) {
+    middlewares.use(({ headers }, response, next) => {
+      const foreign = ["cross-site", "same-site"].includes(headers["sec-fetch-site"]);
+      if (foreign && headers["sec-fetch-dest"] !== "document") response.writeHead(403).end(); else next();
+    });
   },
 };
 
@@ -320,6 +335,27 @@ export const follow = (file = new URL("logs/events.jsonl", ROOT), runs = new URL
       send();
       const timer = setInterval(send, 200);
       request.on("close", () => clearInterval(timer));
+    });
+  },
+});
+
+// While developing, the control page asks scripts/web_control.py through this server. Nothing is decided here: that
+// program looks at the page from which every command comes, and at what it asks for.
+export const robot = (port = 8768) => ({
+  name: "robot",
+  configureServer({ middlewares }) {
+    middlewares.use("/robot", (request, response) => {
+      const { url: path, method, headers } = request;
+      const asked = ask({ host: "127.0.0.1", port, path, method, headers }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        pipeline(answer, response, () => {}); // a program that breaks off ends the answer for the page as well
+      });
+      asked.on("error", () => { // it does not run, or it has just ended
+        if (response.headersSent) response.destroy();
+        else response.writeHead(502, { "content-type": "application/json" }).end("{}");
+      });
+      response.on("close", () => asked.destroy()); // so the program notices at once when a page has gone
+      request.pipe(asked);
     });
   },
 });

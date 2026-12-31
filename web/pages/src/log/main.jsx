@@ -34,20 +34,32 @@ function useEvents(source) {
   const [state, setState] = useState({});
   useEffect(() => {
     if (import.meta.env.DEV && source === "now") {
-      const stream = new EventSource("./events");
-      let first; // what comes first on a connection tells of every run that has ended, and not only of the last changes
-      stream.onopen = () => { first = true; };
       const own = (old) => (old.source === source ? old : {}); // and nothing of the record before
-      stream.onmessage = ({ data }) => {
-        const { start, lines = [], error, ended, quiet } = JSON.parse(data), all = first;
-        first = false;
-        setState((old) => {
-          const { run = 0, events: told, ended: known, still } = own(old), before = (!start && told) || [], events = [...before, ...parse(lines, before.at(-1))];
-          return { source, error, run: run + (start ? 1 : 0), ended: { __proto__: null, ...(!all && known), ...ended }, events, still: quiet ? events.length : start ? 0 : still };
-        });
+      let stream, first;
+      // A browser opens six connections to a server at most. A page that nobody sees keeps none, or a few of them would
+      // leave none to the stop button of control.html.
+      const listen = () => {
+        stream?.close();
+        if (document.hidden) return;
+        stream = new EventSource("./events");
+        stream.onopen = () => { first = true; };
+        stream.onmessage = ({ data }) => {
+          // What comes first on a connection tells the whole log and of every run that has ended, and not only the news.
+          const { start, lines = [], error, ended, quiet } = JSON.parse(data), all = first;
+          first = false;
+          setState((old) => {
+            const { run = 0, events: told = [], ended: known, still } = own(old);
+            // The terminal may have those lines already. Then they stay, and so does the place of its reader.
+            const same = start && told.length > 0 && told.every(({ line }, i) => line === lines[i]), anew = start && !same;
+            const before = anew ? [] : told, events = [...before, ...parse(same ? lines.slice(told.length) : lines, before.at(-1))];
+            return { source, error, run: run + (anew ? 1 : 0), ended: { __proto__: null, ...(!all && known), ...ended }, events, still: quiet ? events.length : anew ? 0 : still };
+          });
+        };
+        stream.onerror = () => setState((old) => ({ ...own(old), source, lost: true }));
       };
-      stream.onerror = () => setState((old) => ({ ...own(old), source, lost: true }));
-      return () => stream.close();
+      listen();
+      document.addEventListener("visibilitychange", listen);
+      return () => { document.removeEventListener("visibilitychange", listen); stream?.close(); };
     }
     let wanted = true;
     const show = (next) => { if (wanted) setState({ source, ...next }); };
