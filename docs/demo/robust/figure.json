@@ -1,6 +1,7 @@
 {
   "title": "외란을 넣은 팔에서 요구사항을 모두 지킨 에피소드",
   "note": "시드 500–599 가운데 상자를 옮겨야 하는 92회입니다. 점은 지킨 비율, 선은 95% 신뢰구간입니다. 속이 찬 점이 신경망을 더한 제어기입니다.",
+  "push_s": 0.1,
   "controls": [
     { "name": "v1.0", "folder": "v1.0", "control": "" },
     { "name": "v1.0 + 신경망", "folder": "learned_released", "control": "learned released" },
