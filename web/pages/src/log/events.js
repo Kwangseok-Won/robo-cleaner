@@ -68,25 +68,38 @@ const isUnsafe = ({ safety, fallen }) => safety === "violation" || fallen?.lengt
 // The robot gives every episode a UUID. Its first eight signs are enough for a person.
 const shortOf = (id) => /^[0-9a-f]{8}(?=(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$)/.exec(id)?.[0] ?? id;
 export const wentWell = ({ state, unsafe }) => !unsafe && (state === "success" || state === ""); // or it still runs
-// The log is written before the record of a run. So it cannot tell that the record could not be stored, nor that
-// the program broke off. `ended` has what the records say, by the names of the runs, and told what the log says.
-// A run without a verdict has the reason of the judge in its record as well, so nothing was lost there. A run that
-// has no record, or one that nobody can read, was lost if its log has an end. Otherwise it goes on or broke off, as
-// the log says.
+// The log is written before the record of a run. So it cannot tell that the record could not be stored, nor why the
+// program broke off. `record` has what the record says, and told what the log says.
 const DONE = ["success", "failure", "indeterminate", "stop", "halt"];
+const LOST = {
+  __proto__: null,
+  // The robot writes ERROR for a run without a verdict as well, with the reason of the judge. Nothing was lost there.
+  ERROR: ({ state, reason }, why) => state !== "error" && !(state === "indeterminate" && reason === why),
+  STOP: ({ state }) => ["success", "cut"].includes(state),
+  // Nobody can tell more than the log. If it has no end either, the run goes on or broke off.
+  NONE: ({ state }) => DONE.includes(state),
+  BROKEN: ({ state }) => DONE.includes(state),
+};
 function lostOf(own, record) {
-  const { status, reason } = record ?? {};
-  const lost = ["NONE", "BROKEN"].includes(status) ? DONE.includes(own.state) : status === "ERROR" && own.state !== "error" && reason !== own.reason;
-  const why = said(reason ?? "");
+  const { status, reason = "" } = record ?? {}, lost = LOST[status]?.(own, reason), why = said(reason);
   return lost ? { state: "error", word: EVENTS.error, reason: status === "BROKEN" ? `episode.json을 읽지 못함(${why})` : why, told: own } : own;
 }
 // follows: whether a robot may still write to this log. Then its newest episode can go on, and no other one, as
-// long as it has no record.
-export function episodesOf(events, follows, ended = {}) {
-  const all = new Map(), newest = follows ? events.findLast(({ broken }) => !broken)?.episode_id : undefined;
-  for (const event of events.filter(({ episode_id }) => episode_id)) {
-    if (!all.has(event.episode_id)) all.set(event.episode_id, []);
-    all.get(event.episode_id).push(event);
+// long as it has no record. ended: what the server tells of the runs, by their names. A run stores its record behind
+// the end of its log. So the record may still come, but not when another run has begun since then or when nobody has
+// written for a while. still: how many events were there when that was so.
+export function episodesOf(events, follows, ended = {}, still = 0) {
+  const all = new Map(), last = new Map(), newest = follows ? events.findLast(({ broken }) => !broken)?.episode_id : undefined;
+  let over = still; // nothing more comes from a run whose last event stands before this one
+  for (const [i, event] of events.entries()) {
+    const id = event.episode_id;
+    if (!id) continue;
+    if (!all.has(id)) {
+      all.set(id, []);
+      over = Math.max(i, still);
+    }
+    all.get(id).push(event);
+    last.set(id, i);
   }
   const alike = new Map(); // how many IDs begin with the same eight signs
   for (const id of all.keys()) alike.set(id.slice(0, 8), (alike.get(id.slice(0, 8)) ?? 0) + 1);
@@ -94,10 +107,10 @@ export function episodesOf(events, follows, ended = {}) {
     // The robot counts its events. One that comes late stays where it is in the log, but the count tells what came last.
     // An event that was written twice is still one.
     const order = [...new Map(own.filter(({ broken }) => !broken).map((event) => [event.line, event])).values()].sort((a, b) => a.seq - b.seq);
-    const twin = alike.get(id.slice(0, 8)) > 1, record = ended[id];
+    const twin = alike.get(id.slice(0, 8)) > 1, record = ended[id]?.status === "NONE" && last.get(id) >= over ? undefined : ended[id];
     // Whatever comes at the end, a violation stays one.
     const goesOn = id === newest && (!record || record.status === "NONE");
-    return { id, twin, short: twin ? id : shortOf(id), events: own, order, unsafe: order.some(isUnsafe), ...lostOf(ending(order, goesOn), record) };
+    return { id, twin, short: twin ? id : shortOf(id), events: own, order, record, unsafe: order.some(isUnsafe), ...lostOf(ending(order, goesOn), record) };
   });
 }
 

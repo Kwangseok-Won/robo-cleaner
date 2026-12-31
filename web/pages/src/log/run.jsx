@@ -31,22 +31,22 @@ function Photo({ id, name, sim_time_s, captured_at, saved, stamp }) {
   return (
     <figure>
       {lost ? <p role="alert">사진을 읽지 못했습니다.</p> : <a href={file} target="_blank" rel="noreferrer"><img src={file} alt={`${title} 찍은 사진`} onError={() => setLost(true)} /></a>}
-      <figcaption>{title}<br />{saved ? `${clock.format(new Date(saved))}에 저장함` : `시뮬레이션 ${sim_time_s.toFixed(3)}초 · ${clock.format(new Date(captured_at))}에 찍음`}</figcaption>
+      <figcaption>{title}<br />{saved !== undefined ? `${clock.format(new Date(saved))}에 저장함` : `시뮬레이션 ${sim_time_s.toFixed(3)}초 · ${clock.format(new Date(captured_at))}에 찍음`}</figcaption>
     </figure>
   );
 }
 
-// one: the episode of the log. ended: what its record says, once it is there. at: when something went wrong.
-export default function Run({ one: { id, state, word }, ended, at, back }) {
+// one: the episode of the log, with what its record says once it is there. at: when something went wrong.
+export default function Run({ one: { id, state, word, record }, at, back }) {
   const [{ broken, recorded, lost, photos, error }, setLeft] = useState({});
-  const over = Boolean(ended?.status) && word !== "진행 중";
+  const over = Boolean(record) && word !== "진행 중";
   useEffect(() => {
     setLeft({}); // the record may have changed, and what belongs to it as well
     if (!over) return;
     const quit = new AbortController();
     load(id, quit.signal).then(setLeft, ({ message }) => { if (!quit.signal.aborted) setLeft({ error: message }); });
     return () => quit.abort();
-  }, [id, over, ended?.status, ended?.stamp]);
+  }, [id, over, record?.status, record?.stamp]);
   let what, none;
   if (broken) none = <>기록(<code>episode.json</code>)이 없습니다. 도중에 끝났거나 결과를 저장하지 못한 실행입니다.{photos.length > 0 && " 남은 사진만 보입니다."}</>;
   else if (lost) none = <><code>{lost}</code> 파일이 없어서 자세를 그리지 않습니다. 에피소드를 다시 기록해 주세요.</>;
@@ -62,7 +62,7 @@ export default function Run({ one: { id, state, word }, ended, at, back }) {
     what = (
       <>
         {broken || lost || !recorded ? <p className="none">{none}</p> : <Boundary fallback={failed}><Suspense fallback={wait}><Poses id={id} at={at} back={back} /></Suspense></Boundary>}
-        <div className="photos">{photos.map((photo) => <Photo key={photo.name} id={id} stamp={ended.stamp} {...photo} />)}</div>
+        <div className="photos">{photos.map((photo) => <Photo key={photo.name} id={id} stamp={record.stamp} {...photo} />)}</div>
       </>
     );
   }

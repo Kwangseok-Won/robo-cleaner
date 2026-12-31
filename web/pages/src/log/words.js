@@ -5,6 +5,7 @@ const KOREAN = [
   [/^No episode\.json$/, "episode.json 없음"],
   [/^Record of another episode$/, "다른 에피소드의 기록"],
   [/^Record without a result$/, "결과가 적혀 있지 않은 기록"],
+  [/^Record with a reason that is no text$/, "까닭이 글이 아닌 기록"],
   [/^Photograph without a time$/, "찍은 때가 적혀 있지 않은 사진"],
   [/^(\S+) is not as it was stored$/, "$1 파일이 저장한 그대로가 아님"],
   [/^(\S+) belongs to another episode$/, "$1은 다른 에피소드의 것"],

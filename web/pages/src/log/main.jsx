@@ -39,11 +39,11 @@ function useEvents(source) {
       stream.onopen = () => { first = true; };
       const own = (old) => (old.source === source ? old : {}); // and nothing of the record before
       stream.onmessage = ({ data }) => {
-        const { start, lines = [], error, ended } = JSON.parse(data), all = first;
+        const { start, lines = [], error, ended, quiet } = JSON.parse(data), all = first;
         first = false;
         setState((old) => {
-          const { run = 0, events, ended: known } = own(old), before = (!start && events) || [];
-          return { source, error, run: run + (start ? 1 : 0), ended: { ...(!all && known), ...ended }, events: [...before, ...parse(lines, before.at(-1))] };
+          const { run = 0, events: told, ended: known, still } = own(old), before = (!start && told) || [], events = [...before, ...parse(lines, before.at(-1))];
+          return { source, error, run: run + (start ? 1 : 0), ended: { __proto__: null, ...(!all && known), ...ended }, events, still: quiet ? events.length : start ? 0 : still };
         });
       };
       stream.onerror = () => setState((old) => ({ ...own(old), source, lost: true }));
@@ -87,14 +87,14 @@ function Summary({ state: { source, events, lost, failed, error }, episodes, one
 function Trouble({ one, onShow }) {
   const { event, stage, first, times, after, done, still } = troubleOf(one), { reason } = event, places = placesOf(reason);
   // What only the record of a run says stands in the same table as a program that broke off.
-  const { told } = one, title = `${troubleIn(one)} 곳`, help = (!one.unsafe && HELP[told ? "cut" : one.state]) || FIRST;
+  const { told } = one, why = one.reason ? <code>{one.reason}</code> : "까닭은 기록에 없습니다.", title = `${troubleIn(one)} 곳`, help = (!one.unsafe && HELP[told ? "cut" : one.state]) || FIRST;
   const todo = <a href={`${RUNBOOK}#${help}`}>할 일</a>;
   // The log ends as if nothing had happened, and only the record of the run says that something went wrong.
   if (told && wentWell({ ...one, ...told })) {
     return (
       <section className="trouble" aria-label={title}>
         <p><strong>{title}</strong> 로봇이 끝낸 뒤 결과를 저장할 때입니다. 로그에 남은 결과는 ‘{told.word}’입니다.</p>
-        <p><code>{one.reason}</code> {todo}</p>
+        <p>{why} {todo}</p>
       </section>
     );
   }
@@ -109,7 +109,7 @@ function Trouble({ one, onShow }) {
         {one.unsafe && " 안전 위반이 있었습니다."}
       </p>
       {first && <p>로봇은 {first.sim_time_s.toFixed(3)}초, {nameOf(first.stage)} 단계에서 멈췄습니다{first.reason && <>(<code>{first.reason}</code>)</>}.</p>}
-      {told && <p>{told.state === "cut" ? "프로그램이 도중에 끝났습니다." : "이어서 결과를 저장하지 못했습니다."} <code>{one.reason}</code></p>}
+      {told && <p>{told.state === "cut" ? "프로그램이 도중에 끝났습니다." : "이어서 결과를 저장하지 못했습니다."} {why}</p>}
       <p>
         {reason ? <><code>{reason}</code> <button type="button" onClick={() => onShow(event)}>그 줄 보기</button></> : told ? "" : "까닭은 기록에 없습니다."}{" "}
         {todo}
@@ -153,7 +153,7 @@ function Log() {
   const [sought, setSought] = useState(""), [found, setFound] = useState("");
   const find = useRef(null);
   const state = useEvents(source);
-  const episodes = useMemo(() => episodesOf(state.events ?? [], source === "now", state.ended), [state.events, state.ended]);
+  const episodes = useMemo(() => episodesOf(state.events ?? [], source === "now", state.ended, state.still), [state.events, state.ended, state.still]);
   // An address may have only the beginning of an ID. If more than one begins like that, it opens none.
   const begin = wanted ? episodes.filter(({ id }) => id.startsWith(wanted)) : [];
   const one = begin.find(({ id }) => id === wanted) ?? (begin.length === 1 ? begin[0] : undefined);
@@ -230,7 +230,7 @@ function Log() {
       <div className="beside">
         {Run && source === "now" && one && (
           <Boundary key={one.id} fallback={<p className="none" role="alert">사진과 자세를 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>}>
-            <Suspense fallback={<p className="none">사진과 자세를 불러오는 중입니다.</p>}><Run one={one} ended={state.ended[one.id]} {...beginOf(one)} /></Suspense>
+            <Suspense fallback={<p className="none">사진과 자세를 불러오는 중입니다.</p>}><Run one={one} {...beginOf(one)} /></Suspense>
           </Boundary>
         )}
         <div>
