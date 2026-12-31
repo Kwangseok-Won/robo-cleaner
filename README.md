@@ -50,7 +50,8 @@ MuJoCo에서 자동 선택 52건을 모두 통과했고,
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
   - uv는 먼저 최신으로 올립니다. 오래된 uv는 Python 3.15의 테스트 판을 받습니다.
   - Python과 [나머지 패키지](docs/env.md)는 uv가 받습니다.
-- `sudo apt update && sudo apt install libegl1 libgl1` for headless rendering on Linux.
+- `sudo apt update && sudo apt install libegl1 libgl1` for headless rendering on Ubuntu or Debian.
+  - `apt`가 없는 Linux에서는 `libEGL.so.1`과 `libGL.so.1`이 든 패키지를 설치합니다.
 - 약 1GB 디스크 여유 공간
 
 **Installation** · 저장소를 받고, 폴더로 들어가 설치한 뒤 버전을 확인합니다.

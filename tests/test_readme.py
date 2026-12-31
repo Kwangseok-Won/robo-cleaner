@@ -11,10 +11,18 @@ import shlex
 import subprocess
 import sys
 import tomllib
+from datetime import datetime
+from itertools import groupby
 
+import cv2
+import numpy as np
 import pytest
 
 from robo_cleaner.config import ROOT
+
+with pytest.MonkeyPatch.context() as patch:
+    patch.syspath_prepend(ROOT / "scripts")
+    import bin_layout
 
 
 def read(name):
@@ -26,6 +34,7 @@ RUN = "uv run --locked python src/run.py "
 SHOW = "import mujoco, numpy; print(mujoco.__version__, numpy.__version__)"
 SAME = "--seed", "200", "--condition", "layout"
 FAIL = "--error", "soft", "0.982"  # then the box turns, and the arm stops
+MISS = "--error", "height", "0.02"  # then the jaws close above the box, twice
 # A Wayland desktop is found in XDG_RUNTIME_DIR, even without WAYLAND_DISPLAY.
 SCREENS = "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "MUJOCO_GL"
 render = pytest.mark.skipif(
@@ -114,6 +123,17 @@ def left_in(directory):
     return {path.relative_to(directory).as_posix(): path.read_bytes() for path in files}
 
 
+def photographs(files, folder):
+    """When each photograph of this episode was taken. All of them can be looked at."""
+    listed = json.loads(files[f"{folder}episode.json"])["photos"].values()
+    times = {f"results/runs/{one['path']}": one["sim_time_s"] for one in listed if one}
+    assert times.keys() == {name for name in files if name.endswith(".png")}
+    for name in times:
+        image = cv2.imdecode(np.frombuffer(files[name], np.uint8), cv2.IMREAD_COLOR)
+        assert image is not None and image.std() > 0, name
+    return {name.removeprefix(folder): time for name, time in times.items()}
+
+
 def rows_of(path):
     """The rows of a table that is there. Its heading and empty lines do not count."""
     if not path.exists():
@@ -125,6 +145,18 @@ def rows_of(path):
 def events_of(directory):
     lines = (directory / "logs/events.jsonl").read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines]
+
+
+def test_the_repository_refuses_what_a_run_leaves():
+    """The two folders, a file that would take their place, and the log of MuJoCo."""
+    assert "**`logs/`와 `results/`는 Git에 올리지 않습니다.**" in GUIDE
+    hook = r"- id: no-run-files\n(?: {8}.*\n)*? {8}files: '(.+)'"
+    (refused,) = re.findall(hook, read(".pre-commit-config.yaml"))
+    left = {file.strip("`") for file, *_ in table(GUIDE, "파일")}
+    for path in {*left, "logs", "results", "Logs/run_200.csv", "mujoco_log.txt"}:
+        assert re.search(refused, path), path
+    for path in ("docs/demo/day11/logs/results.csv", "logs.md", "results_1.csv"):
+        assert not re.search(refused, path), path
 
 
 def test_both_pages_install_in_the_same_way():
@@ -200,7 +232,8 @@ def test_a_run_prints_and_leaves_what_the_guide_tells(tmp_path):
 @render
 def test_a_second_run_keeps_or_replaces_what_the_guide_tells(tmp_path):
     """The same seed, but another end. So the new record differs from the old one."""
-    old = printed(launch(tmp_path, *SAME))["episode_id"]
+    first = printed(launch(tmp_path, *SAME))
+    old = first["episode_id"]
     before = left_in(tmp_path)
     new = printed(launch(tmp_path, *SAME, *FAIL))["episode_id"]
     now = left_in(tmp_path)
@@ -219,6 +252,17 @@ def test_a_second_run_keeps_or_replaces_what_the_guide_tells(tmp_path):
             assert again == "폴더가 새로 생김" and own and not own & set(before)
             kept = {name for name in before if name.startswith(path)}
             assert kept and all(now[name] == before[name] for name in kept)
+    judged = rows_of(tmp_path / "logs/results.csv")
+    assert [row["episode_id"] for row in judged] == [old, new]
+    # The very same command: the same layout and result, but an episode of its own.
+    again = printed(launch(tmp_path, *SAME))
+    third = again.pop("episode_id")
+    assert third not in (old, new) and again.items() < first.items()
+    later = left_in(tmp_path)
+    both = tuple(f"results/runs/{key}/" for key in (old, new))
+    assert all(later[name] == now[name] for name in now if name.startswith(both))
+    one, other = (later[f"results/runs/{key}/top.png"] for key in (old, third))
+    assert one == other
 
 
 @render
@@ -238,17 +282,18 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     assert line["outcome"] == outcome
     key = line["episode_id"]
 
-    seen = [row["state"] for row in rows_of(tmp_path / f"logs/run_{options[1]}.csv")]
-    lines = block(GUIDE, "csv", "t_s,").split()
-    whole = [line.split(",")[1] for line in lines[1:]]
+    # Every stage begins when the guide says so, up to the one that failed.
+    written = (tmp_path / f"logs/run_{options[1]}.csv").read_text().split()
+    whole, end = block(GUIDE, "csv", "t_s,").split(), f"{line['elapsed_s']},FINISH"
     if outcome == "success":
-        assert seen == whole and steps == "`FINISH`까지"
+        assert written == whole and steps == "`FINISH`까지"
     elif outcome == "stop":
-        assert seen == ["SELECT"] and steps == "`SELECT`만"
+        assert written == whole[:2] and steps == "`SELECT`만"
     else:
-        assert seen[-1] == "FINISH" and seen[:-1] == whole[: len(seen) - 1]
-        assert "unfold" in seen[:-1] and len(seen) < len(whole)
+        assert written == [*whole[: len(written) - 1], end]
+        assert 4 < len(written) < len(whole)
         assert steps == "멈춘 단계까지, 끝에 `FINISH`"
+    seen = [row.split(",")[1] for row in written[1:]]
 
     # What the row does not tell is there after every end.
     folder = f"results/runs/{key}/"
@@ -261,19 +306,45 @@ def test_every_end_leaves_what_the_guide_tells(tmp_path, outcome, options):
     # Windows ends the line in the file as well with two characters.
     kept = files[f"{folder}summary.json"].decode().splitlines()
     assert kept == process.stdout.splitlines()
+    record = json.loads(files[f"{folder}episode.json"])
+    begun, ended = (record[name] for name in ("started_at", "finished_at"))
+    assert datetime.fromisoformat(begun) < datetime.fromisoformat(ended)
+    assert record["episode_id"] == key
+    assert files["results/runs/latest.json"] == files[f"{folder}episode.json"]
+    # Before the grasp, and when the box stands still in the bin.
+    taken = photographs(files, folder)
+    assert taken.pop("top.png") == 0
+    last = {"settled.png": line["elapsed_s"]}
+    assert taken == pytest.approx(last if photo == "있음" else {})
     rows = rows_of(tmp_path / "logs/results.csv")
-    judged = [(row["episode_id"], row["outcome"], row["reason"]) for row in rows]
-    assert judged == [(key, outcome, line["reason"])] * {"한 줄": 1, "없음": 0}[verdict]
+    assert len(rows) == {"한 줄": 1, "없음": 0}[verdict]
+    for row in rows:
+        assert row == {name: str(line[name]) for name in row}
+        assert {"episode_id", "outcome", "reason"} <= row.keys()
     assert photo in ("있음", "없음")
 
     # What the table says of the events: the places, the bin, the stages and the reason.
     first, *_ = events = events_of(tmp_path)
     assert first["bin_id"] == line["bin_id"]
-    assert ("bins" in first) is (outcome != "stop")
-    assert [*dict.fromkeys(event["stage"] for event in events)] == seen
+    if outcome != "stop":  # the places from the photograph lie where the bins stand
+        layout = bin_layout.draw(int(options[1]), options[3]).bins
+        assert first["bins"].keys() == {str(number) for number in layout}
+        for number, (x, y, _) in layout.items():
+            assert first["bins"][str(number)] == pytest.approx((x, y), abs=0.003)
+    assert [stage for stage, _ in groupby(event["stage"] for event in events)] == seen
     assert {event["episode_id"] for event in events} == {key}
     assert line["reason"] in {event["reason"] for event in events}
     assert bool(line["reason"]) is (outcome != "success")
+
+
+@render
+def test_every_missed_grasp_leaves_the_photograph_that_the_guide_names(tmp_path):
+    line = printed(launch(tmp_path, *SAME, *MISS))
+    assert line["reason"] == "empty_grasp"
+    taken = photographs(left_in(tmp_path), f"results/runs/{line['episode_id']}/")
+    told = re.findall(r"`(rescan[^`]*)`", GUIDE)
+    assert sorted(taken, key=taken.get) == ["top.png", *told]
+    assert len({*taken.values()}) == 3
 
 
 @render
@@ -292,3 +363,4 @@ def test_an_error_leaves_what_the_guide_tells(tmp_path):
         assert now[name] == before[name]
     (own,) = {path.parent.name for path in tmp_path.glob("results/runs/*/*")} - {old}
     assert not (tmp_path / "results/runs" / own / "settled.png").exists()
+    assert now["results/runs/latest.json"] == now[f"results/runs/{own}/episode.json"]

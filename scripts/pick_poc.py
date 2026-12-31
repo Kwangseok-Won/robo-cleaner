@@ -230,7 +230,9 @@ def drive_stage(
                     speed = 6 * u * (1 - u) / duration * (goal - start)
                     acceleration = (6 - 12 * u) / duration**2 * (goal - start)
                     try:
-                        extra = np.asarray(correct(command, speed, acceleration))
+                        # A copy: whatever is done to it, the plan stays as it is
+                        extra = correct(command.copy(), speed, acceleration)
+                        extra = np.asarray(extra)
                     except ValueError as fault:  # a matrix without an answer as well
                         raise MotionError("Unsafe correction") from fault
                     real = extra.shape == (5,) and extra.dtype.kind in "iuf"

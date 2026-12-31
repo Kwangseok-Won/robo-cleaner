@@ -597,6 +597,7 @@ WRONG = [
     (("zero", "0.5", "play"), "Every error needs a name and a size"),
     (("push", "5", "zero", "1", "push", "5"), "The same error twice: push"),
     (("together", "1", "play", "0.5"), "The same error twice: play"),
+    (("zero", "0.5", "soft", "1"), "soft 1 leaves no servo whose zero could be wrong"),
     (("together", "2"), "Size of soft is not from 0 to 1"),
 ]
 # argparse takes this one for an option when more errors may follow.

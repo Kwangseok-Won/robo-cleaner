@@ -17,6 +17,9 @@
         "pflannery.vscode-versionlens",
         "redhat.vscode-xml",
         "mermaidchart.vscode-mermaid-chart",
-        "assettoollabs.mesh-viewer-vscode"
+        "assettoollabs.mesh-viewer-vscode",
+        "vstirbu.vscode-mermaid-preview",
+        "trytriplex.triplex-vsce",
+        "ms-playwright.playwright"
     ]
 }
