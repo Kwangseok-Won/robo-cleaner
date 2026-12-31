@@ -680,6 +680,7 @@ def guard_code_spans(lines, edited):
     fence = title = html_end = ordered = None
     touched = ambiguous = markup = False
     depth = None
+    quoted = False
     paragraph_start = True
     tick_lines = 0
     for i, line in enumerate(lines):
@@ -711,6 +712,12 @@ def guard_code_spans(lines, edited):
         html_block = not line.startswith(b"    ") and HTML_START.match(
             line.lstrip(b" ")
         )
+        # Markdown permits omission of every quote marker on continuation
+        # lines. Protect the whole quoted paragraph, including nested lists.
+        if not fence and re.match(rb" {0,3}>", line):
+            quoted = True
+        elif boundary or following or fence or html_block:
+            quoted = False
         if not fence:
             depth = list_depth(
                 line,
@@ -758,7 +765,10 @@ def guard_code_spans(lines, edited):
         tick_lines += b"`" in line
         ambiguous |= unclosed or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
-        check(not (depth and i in edited and not item), "List continuation conflict.")
+        check(
+            not ((depth or quoted) and i in edited and not item),
+            "List continuation conflict.",
+        )
     return title
 
 

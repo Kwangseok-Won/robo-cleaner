@@ -2959,6 +2959,11 @@ def test_list_continuation_is_not_independent_prose(helper, tmp_path, marker):
         b"1. Prepare\n   - Item\n\n   Safety rules",
         b"1. Prepare\n\n   # Heading\n\n   Safety rules",
         b"1. Prepare\n\n   <!-- note -->\n\n   Safety rules",
+        b"> 1. Prepare",
+        b">1) Prepare",
+        b"  > > - Prepare",
+        b"Intro\n> 1. Prepare\n>\n>    Safety rules",
+        b"> 1. Prepare\n> Read this",
     ],
 )
 def test_indented_second_paragraph_keeps_list_continuation(helper, tmp_path, intro):
@@ -2997,8 +3002,9 @@ def test_noninitial_number_cannot_interrupt_prose(helper, tmp_path):
     assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
 
 
-def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path):
-    base = b"1. Prepare\nRead the instructions\n\nFirst line\nSecond line\n"
+@pytest.mark.parametrize("intro", [b"1. Prepare", b"> 1. Prepare", b"> plain quote"])
+def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path, intro):
+    base = intro + b"\nRead the instructions\n\nFirst line\nSecond line\n"
     result = helper["combine"](
         "AGENTS.md",
         base,
