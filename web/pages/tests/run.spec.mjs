@@ -224,6 +224,31 @@ test("a width stays for the other episodes, also when the browser stores nothing
   await expect(handle).toHaveAttribute("aria-valuenow", "30");
 });
 
+test("without a mouse the first line in the window stays while a finger shares the width", async ({ browser, serve, folder }) => {
+  // Beside the photographs every third line needs more than one row, and in other places when it gets less room.
+  writeFileSync(join(folder, "events.jsonl"), Array.from({ length: 200 }, (_, i) => of("a", i / 10, "carry", "started", { seq: i + 1, reason: i % 3 ? "" : "one two three ".repeat(6) })).join(""));
+  leave(folder, "a", "ERROR", { photos: { top: [RED, 0], settled: [GREEN, 1] } });
+  const page = await browser.newPage({ ...devices["iPad Pro 11 landscape"], defaultBrowserType: undefined });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(panel(page).getByRole("figure")).toHaveCount(2);
+  const line = page.locator('.xterm-rows > [data-line="87"]'), rows = () => page.locator(".xterm-rows > div").count(), upper = async () => Math.abs((await line.boundingBox()).y) < 3;
+  await expect(async () => { // as soon as the photographs have their place
+    await line.evaluate((one) => scrollBy(0, one.getBoundingClientRect().top));
+    await page.waitForTimeout(200);
+    expect(await upper()).toBe(true);
+  }).toPass();
+  const { x } = await page.getByRole("separator", { name: "사진과 자세의 너비" }).boundingBox(), touch = await page.context().newCDPSession(page), before = await rows();
+  const send = (type, ...right) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: right.map((right) => ({ x: x + 8 + right, y: 400 })) });
+  await send("touchStart", 0);
+  for (const [from, to] of [[0, 160], [160, 0]]) {
+    for (let step = 1; step <= 8; step++) await send("touchMove", from + (to - from) * step / 8);
+    await expect.poll(async () => (await rows()) > before).toBe(to > 0); // there are more of them above that line as well
+    await expect.poll(upper, `${to}`).toBe(true);
+  }
+  await send("touchEnd");
+  await page.close();
+});
+
 test("photographs come when the run has ended, without a new page", async ({ page, serve, folder }) => {
   const file = join(folder, "events.jsonl"), [first, second, last] = good("a").split(/(?<=\n)/);
   mkdirSync(join(dirname(folder), "results/runs", idOf("0")), { recursive: true }); // one that broke off before its end

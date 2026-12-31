@@ -44,7 +44,8 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     // It is known until the terminal is emptied, or breaks the lines at another width.
     let numbers = [], next = 0;
     const forget = () => { numbers = []; next = 0; };
-    term.parser.registerEscHandler({ final: "c" }, () => { forget(); return false; });
+    let read = {}, match = []; // the row that a reader has come to, and the place of the search
+    term.parser.registerEscHandler({ final: "c" }, () => { forget(); read = {}; match = []; return false; });
     const numberUntil = (row) => {
       const { active } = term.buffer, last = written.current ? active.baseY + active.cursorY : -1; // nothing is written below it
       while (numbers.length <= Math.min(row, last)) numbers.push(active.getLine(numbers.length).isWrapped ? "" : begins.current[next++]);
@@ -55,11 +56,13 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       for (let i = start; i <= end && rows[i]; i++) rows[i].dataset.line = numbers[viewportY + i] ?? "";
     });
     // A place in the text, to find it again when the lines are broken at another width. It counts the letters before it in
-    // its line, because a wide one that does not fit in a row leaves the last column empty.
+    // its line, because a wide one that does not fit in a row leaves the last column empty. Below the text is no place,
+    // because a lower terminal loses the empty rows there.
     const hold = ({ x, y }) => {
       const { active } = term.buffer, allIn = (row) => active.getLine(row).translateToString(true).length;
       const before = (x, row) => active.getLine(row).translateToString(false, 0, x).length;
-      let first = y, letters = before(x, y);
+      let first = Math.min(y, active.baseY + active.cursorY), letters = before(first < y ? term.cols : x, first);
+      if (active.getLine(first + 1)?.isWrapped) letters = Math.min(letters, allIn(first));
       while (active.getLine(first).isWrapped) letters += allIn(--first);
       const line = term.registerMarker(first - active.baseY - active.cursorY);
       return () => {
@@ -70,23 +73,36 @@ export default function Screen({ id, lines, follow, find, onFound }) {
         return { x: column, y: row };
       };
     };
+    // What is marked: its first place and the one behind it, or none.
+    const marked = () => { const { start, end } = term.getSelectionPosition() ?? {}; return start ? [start, end] : []; };
+    const mark = ([start, end]) => { if (start) term.select(start.x, start.y, (end.y - start.y) * term.cols + end.x - start.x); else term.clearSelection(); };
     // In a lower window xterm.js would keep the last line. A reader keeps the first one, except at the end of a run.
     // What is marked would be lost, or be another text, and the search would go on from there.
     fit.current = () => {
       // There is always room for three digits. So the text of a run does not move before its thousandth line.
       place.current.style.setProperty("--digits", Math.max(3, `${written.current}`.length));
-      const { cols, rows } = size.proposeDimensions() ?? {};
-      if (!cols || (!FINGER.matches && cols === term.cols && rows === term.rows)) return;
-      const now = term.buffer.active, atEnd = running.current && now.viewportY === now.baseY, { start, end } = term.getSelectionPosition() ?? {};
-      const [top, ...marked] = [{ x: 0, y: now.viewportY }, ...(start ? [start, end] : [])].map(hold);
-      if (cols !== term.cols) forget();
+      const { cols, rows } = size.proposeDimensions() ?? {}, now = term.buffer.active;
+      const high = () => (FINGER.matches ? now.baseY + now.cursorY + 1 : rows), anew = cols !== term.cols;
+      if (!cols || (!anew && high() === term.rows)) return;
+      const atEnd = running.current && now.viewportY === now.baseY;
+      // At the end of a log a higher terminal shows more above the row that a reader has come to. In a lower one that is the
+      // first one again. Without a mouse the page scrolls, and the first one is that at the upper edge of the window.
+      let at = now.viewportY === read.shown ? read.first : now.viewportY;
+      const upper = () => place.current.querySelector(".xterm-rows").firstElementChild.getBoundingClientRect(), { top, height } = upper();
+      const within = FINGER.matches && top < 0 && -top < height * term.rows; // the window begins in the text
+      if (within) at = Math.round(-top / height);
+      const held = [[{ x: 0, y: at }], marked(), match].map((places) => places.map(hold));
+      if (anew) forget();
       term.resize(cols, term.rows);
-      term.resize(cols, FINGER.matches ? now.baseY + now.cursorY + 1 : rows);
+      term.resize(cols, high());
+      const [[{ y }], own, found] = held.map((places) => places.map((find) => find())), first = atEnd ? now.baseY : y;
       // xterm.js 6 scrolls from where it was in the old size. Far above the top it finds its place again.
-      const first = top().y, [from, until] = marked.map((find) => find());
       term.scrollLines(-1e6);
-      term.scrollLines(atEnd ? now.baseY : first);
-      if (from) term.select(from.x, from.y, (until.y - from.y) * cols + until.x - from.x);
+      term.scrollLines(first);
+      read = { first, shown: now.viewportY };
+      if (within && anew) scrollBy(0, upper().top + y * upper().height);
+      match = found;
+      mark(own);
     };
     const keys = {
       ArrowUp: () => term.scrollLines(-1), ArrowDown: () => term.scrollLines(1),
@@ -126,9 +142,30 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     };
     // The index is -1 behind the last one that it counts.
     search.onDidChangeResults(({ resultIndex, resultCount }) => {
+      match = marked();
       const count = `${resultCount}곳${resultCount === MANY ? " 이상" : ""}`;
       onFound(!resultCount ? "없음" : resultIndex < 0 ? count : `${count} 가운데 ${resultIndex + 1}번째`);
     });
+    // 0.2 seconds after another text or size it looks again, from what is marked on, and marks the match there. But by then
+    // somebody may have marked something else, or nothing. So it gets its own place back, only for as long as it looks.
+    // Whoever is just marking has to let go first, because xterm.js would not follow the mouse any further.
+    let marking = false, again;
+    const press = ({ type, button }) => {
+      if (button) return;
+      marking = type === "mousedown";
+      if (!marking) { again?.(); again = undefined; }
+    };
+    place.current.addEventListener("mousedown", press);
+    addEventListener("mouseup", press);
+    const { findPrevious } = search;
+    search.findPrevious = (text, options, late) => { // the last one comes only from the addon itself
+      if (late && marking) { again = () => search.findPrevious(text, options, late); return false; }
+      const own = marked(), before = match;
+      if (late && before.length) mark(before);
+      const found = findPrevious.call(search, text, options, late);
+      if (late && (own.length || before.length)) mark(own);
+      return found;
+    };
     // Behind the text that is still on its way. Otherwise it would go on in the old one, and end at the last match.
     // With the lines of an event it goes there, wherever the match before was and even if the text stands there in another way.
     // Those lines are only on the screen where somebody asked for them. By now it may show another record.
@@ -137,7 +174,8 @@ export default function Screen({ id, lines, follow, find, onFound }) {
       if (lines && on !== shown.current) return;
       const [first, end] = lines?.map(rowOf) ?? [];
       if (lines) term.select(0, first, 1);
-      if (!text) { search.clearDecorations(); onFound(""); return; }
+      else if (!term.hasSelection()) mark(match); // somebody has clicked it away
+      if (!text) { search.clearDecorations(); match = []; onFound(""); return; }
       search[back ? "findPrevious" : "findNext"](text, { decorations: MARKS, incremental: typing });
       let row = term.getSelectionPosition()?.start.y;
       if (lines && !(row >= first && row < end)) {
@@ -153,7 +191,8 @@ export default function Screen({ id, lines, follow, find, onFound }) {
     let late;
     const observer = new ResizeObserver(() => { clearTimeout(late); late = setTimeout(() => fit.current()); });
     observer.observe(place.current);
-    return () => { observer.disconnect(); clearTimeout(late); term.dispose(); };
+    observer.observe(place.current.querySelector(".xterm-screen")); // a row gets another height when somebody zooms
+    return () => { observer.disconnect(); clearTimeout(late); removeEventListener("mouseup", press); term.dispose(); };
   }, []);
   useEffect(() => {
     terminal.current.write("\x1bc", () => fit.current()); // behind the text that is still on its way. reset() would come before it

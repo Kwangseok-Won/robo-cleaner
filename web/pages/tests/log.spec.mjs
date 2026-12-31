@@ -547,6 +547,39 @@ test("the first line stays when the window changes", async ({ log }) => {
     await expect.poll(top).not.toContain(line);
     expect((await change(1280, 860)).slice(0, 60)).toBe(line);
   }
+
+  // At the end of a log a higher terminal shows more above that line. A lower one begins with it again.
+  await log.getByLabel("원문 보기").uncheck();
+  await toEnd(log, 441);
+  const last = tidy(await top());
+  expect(await change(1280, 1000)).not.toBe(last);
+  expect((await numbered(log)).at(-1)[0]).toBe(441);
+  expect(await change(1280, 860)).toBe(last);
+  expect(await change(1280, 700)).toBe(last);
+  // Where somebody was in one record says nothing about the next one.
+  await log.setViewportSize({ width: 1280, height: 600 });
+  await open(log, "day11");
+  await terminal(log).press("End");
+  await expect.poll(top).not.toBe(rowsOf("day11")[0]);
+  await change(1280, 1000); // all of it is there now
+  await record(log).selectOption("day12");
+  await expect.poll(top).toBe(rowsOf("day12")[0]);
+  expect(await change(1280, 700)).toBe(rowsOf("day12")[0]);
+});
+
+test("all rows have room when somebody zooms", async ({ log }) => {
+  await open(log, "day12");
+  await handle(log).press("ArrowUp"); // a height that is as many pixels of the page as before, while the rows get higher or lower
+  const session = await log.context().newCDPSession(log), look = () => log.evaluate(() => {
+    const { bottom, height } = [...document.querySelectorAll(".xterm-rows > div")].at(-1).getBoundingClientRect();
+    return { row: height, room: (document.querySelector(".screen").getBoundingClientRect().bottom - 10 - bottom) / height };
+  });
+  for (const deviceScaleFactor of [0.8, 1, 0.67, 1.1, 1]) { // the window gets as many more pixels of the page as they get smaller
+    const { row } = await look();
+    await session.send("Emulation.setDeviceMetricsOverride", { width: Math.round(1280 / deviceScaleFactor), height: Math.round(860 / deviceScaleFactor), deviceScaleFactor, mobile: false });
+    await expect.poll(async () => (await look()).row).not.toBe(row);
+    await expect.poll(async () => { const { room } = await look(); return room > -0.05 && room < 1; }, `${deviceScaleFactor}`).toBe(true); // for less than one more
+  }
 });
 
 // Opens the page with another log in the place of the first record.
@@ -595,6 +628,27 @@ test("in every picture the numbers belong to their lines, and the first line sta
   await expect.poll(async () => (await numbered(page)).at(-1)[0]).toBe(3000);
 });
 
+test("at the end of a long log the wheel is no more work than at its beginning", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await openWith(page, long(10_000));
+  await expect.poll(async () => (await numbered(page))[0]).toEqual([1, ["에피소드 a"]]);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Profiler.enable");
+  await session.send("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
+  // How many functions are called while the wheel turns. The time would depend on the computer.
+  const calls = async (down) => {
+    await drawn(page);
+    await session.send("Profiler.takePreciseCoverage"); // it counts from here
+    for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, down); await drawn(page); }
+    const { result } = await session.send("Profiler.takePreciseCoverage");
+    return result.flatMap(({ functions }) => functions).reduce((sum, { ranges: [{ count }] }) => sum + count, 0);
+  };
+  await page.locator(".screen").hover();
+  const first = await calls(90);
+  await toEnd(page, 10_000);
+  expect(await calls(-90)).toBeLessThan(1.3 * first);
+});
+
 test("every line has one number, and that is the same on a phone and in the view of the file", async ({ browser }) => {
   const wide = await browser.newPage(tablet), narrow = await browser.newPage(phone), plain = (rows) => tidy(rows.join(" ")).replaceAll(" · ", " ");
   for (const id of ["ros2", "bin8"]) { // the second one begins with 1 again
@@ -606,6 +660,8 @@ test("every line has one number, and that is the same on a phone and in the view
       await page.getByLabel("원문 보기").check();
       await expect.poll(async () => (await numbered(page)).map(([, rows]) => rows.join("")), id).toEqual(rowsOf(id, true));
       expect((await numbered(page)).map(([number]) => number)).toEqual(all);
+      // A row that goes on with a line has no empty box in the place of a number. A phone would be busy with thousands of them.
+      expect(await page.locator(".xterm-rows > div").evaluateAll((all) => [...new Set(all.filter((row) => !row.dataset.line).map((row) => getComputedStyle(row, "::before").content))])).toEqual(["none"]);
       await page.getByLabel("원문 보기").uncheck();
     }
   }
@@ -714,7 +770,7 @@ test("the numbers look like the text and leave it all of the other room", async 
     const { like, size: own, level, letter, left, gap, begins, free, wide } = await look(), what = `${width} ${count}`;
     expect([like, own, Math.abs(level) < 1, wide], what).toEqual([true, size, true, 0]);
     expect(gap, what).toBeGreaterThanOrEqual(7);
-    expect(begins, what).toBeGreaterThanOrEqual(6);
+    expect(begins, what).toBeCloseTo(gap, 0); // no more room than the digits need, with as much before them as behind
     // No letter is cut, or lies below the bar for scrolling, which has 14 pixels. One more would not fit.
     expect(free, what).toBeGreaterThanOrEqual(14);
     expect(free, what).toBeLessThan(14 + 5 + letter);
@@ -770,6 +826,85 @@ test("what was found or marked stays marked when the terminal gets another size"
     await later();
     expect(await copied(), `${width}`).toBe(mine);
   }
+  // An empty column at the end of a row is no letter for somebody who marks the row to its end.
+  for (const width of [700, 707]) {
+    await log.setViewportSize({ width, height: 860 });
+    await later();
+    const [left, right, y] = await log.locator(".xterm-rows > div").nth(3).evaluate((row) => { const { left, right, top, height } = row.getBoundingClientRect(); return [left + 101, right + 20, top + height / 2]; });
+    await log.mouse.move(left, y);
+    await log.mouse.down();
+    await log.mouse.move(right, y, { steps: 5 });
+    await log.mouse.up();
+    const row = await copied();
+    expect(row.length, `${width}`).toBeGreaterThan(20);
+    await handle(log).press("ArrowDown");
+    await later();
+    expect(await copied(), `${width}`).toBe(row);
+    await handle(log).press("Enter");
+  }
+});
+
+test("a text that somebody marks beyond the last line stays marked in a lower terminal", async ({ log, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copied = async () => {
+    await log.evaluate(() => navigator.clipboard.writeText("nothing"));
+    await terminal(log).press("ControlOrMeta+c");
+    return (await log.evaluate(() => navigator.clipboard.readText())).trimEnd(); // without the empty rows below the text
+  };
+  for (const lower of [() => handle(log).press("Home"), () => log.setViewportSize({ width: 1280, height: 660 })]) {
+    await log.setViewportSize({ width: 1280, height: 900 });
+    await open(log, "day12/0a5f8449");
+    const shown = await rows(log), text = shown.slice(0, shown.findLastIndex(Boolean) + 1);
+    expect(shown.length).toBeGreaterThan(text.length + 2);
+    const [from, to] = await log.locator(".xterm-rows > div").evaluateAll((all) => [all[0], all.at(-1)].map((one) => { const { left, top, height } = one.getBoundingClientRect(); return [left + 1, top + height / 2]; }));
+    await log.mouse.move(...from);
+    await log.mouse.down();
+    await log.mouse.move(to[0] + 300, to[1], { steps: 5 });
+    await log.mouse.up();
+    expect(await copied()).toBe(text.join("\n"));
+    await lower();
+    await expect.poll(async () => (await rows(log)).length).toBeLessThan(text.length);
+    await drawn(log);
+    expect((await rows(log))[0]).toBe(shown[0]);
+    expect(await copied()).toBe(text.join("\n"));
+    await handle(log).press("Enter");
+  }
+});
+
+test("the search keeps its place when something else is marked, or nothing any more", async ({ log, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const found = log.getByRole("search").getByRole("status"), mark = log.locator(".xterm-selection > div"), later = () => log.waitForTimeout(400); // the search looks again after 0.2 seconds
+  await open(log, "day12");
+  await log.getByLabel("찾기").fill("안전 위반 없음");
+  for (let i = 2; i <= 5; i++) {
+    await press(log, "다음");
+    await expect(found).toHaveText(`25곳 가운데 ${i}번째`);
+  }
+  // A click takes the mark away.
+  const row = async (i) => { const { x, y, height } = await log.locator(".xterm-rows > div").nth(i).boundingBox(); return [x + 1, y + height / 2]; };
+  await log.mouse.click(...await row(3));
+  await expect(mark).toHaveCount(0);
+  await pull(log, handle(log), [0, 60]);
+  await log.setViewportSize({ width: 500, height: 860 }); // with more rows above it
+  await later();
+  await expect(found).toHaveText("25곳 가운데 5번째");
+  await expect(mark).toHaveCount(0);
+  await log.setViewportSize({ width: 1280, height: 860 });
+  await press(log, "다음");
+  await expect(found).toHaveText("25곳 가운데 6번째");
+  // Two lines are marked to copy them, and the terminal is made higher before that.
+  await terminal(log).press("Home");
+  await drawn(log);
+  const wanted = (await rows(log)).slice(3, 5).join("\n"), last = await row(4);
+  await log.mouse.move(...await row(3));
+  await log.mouse.down();
+  await log.mouse.move(last[0] + 900, last[1], { steps: 5 });
+  await log.mouse.up();
+  await handle(log).press("ArrowDown");
+  await later();
+  await terminal(log).press("ControlOrMeta+c");
+  expect(await log.evaluate(() => navigator.clipboard.readText())).toBe(wanted);
+  await expect(found).toHaveText("25곳 가운데 6번째");
 });
 
 test("no line is cut in a narrow window, also not the last one", async ({ log, browser }) => {
@@ -1073,6 +1208,17 @@ test("a phone shows all lines and opens no keyboard", async ({ browser }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await drawn(page);
   expect(await seen()).toContain(first);
+  // As the lines are in the file, nearly each of them needs other rows then. The first one in the window stays all the same.
+  await page.getByLabel("원문 보기").check();
+  await expect.poll(async () => (await numbered(page)).length).toBe(441);
+  await drawn(page);
+  const upper = () => page.locator(".xterm-rows > div").evaluateAll((all) => all.find((row) => Math.abs(row.getBoundingClientRect().top) < 3)?.dataset.line);
+  await page.locator('.xterm-rows > [data-line="150"]').evaluate((one) => scrollBy(0, one.getBoundingClientRect().top));
+  expect(await upper()).toBe("150");
+  for (const [width, height] of [[390, 664], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(upper, `${width}`).toBe("150");
+  }
   await page.close();
 });
 
@@ -1171,6 +1317,18 @@ test("without a mouse the keys move the page, and a finger can read a small term
   });
   expect(stopped).toEqual([true, false]);
   await laptop.close();
+});
+
+test("the browser draws no scroll bar behind the terminal, which has its own", async ({ playwright, browserName }) => {
+  const browser = await playwright[browserName].launch({ ignoreDefaultArgs: ["--hide-scrollbars"] }); // as for a visitor. The other tests have none
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await page.goto(new URL("/log.html#day12", test.info().project.use.baseURL).href);
+  await expect.poll(() => words(page)).not.toEqual([]);
+  const wide = (one) => one.offsetWidth - one.clientWidth;
+  expect(await page.locator(".xterm-viewport").evaluate(wide)).toBe(0);
+  await page.locator(".xterm-viewport").evaluate((one) => { one.style.scrollbarWidth = "auto"; });
+  expect(await page.locator(".xterm-viewport").evaluate(wide)).toBeGreaterThan(5); // this browser does show them
+  await browser.close();
 });
 
 test("every colour can be read", async ({ log }) => {

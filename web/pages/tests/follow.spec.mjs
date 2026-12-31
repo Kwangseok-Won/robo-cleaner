@@ -179,6 +179,41 @@ test("a run stays at its end while somebody moves the edge of the terminal, and 
   expect(await begin()).toBe(place);
 });
 
+test("somebody marks lines while the robot writes, also with a word in the search field", async ({ page, context, serve, folder }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const file = join(folder, "events.jsonl"), all = page.locator(".xterm-rows > div"), found = page.getByRole("search").getByRole("status");
+  await page.setViewportSize({ width: 1280, height: 800 }); // with room for all of the lines
+  writeFileSync(file, many("a", 9));
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect.poll(async () => (await words(page)).length).toBe(10);
+  await page.getByLabel("찾기").fill("운반");
+  await expect(found).toHaveText("9곳 가운데 1번째");
+  let count = 9;
+  const writes = async () => { // the search looks again 0.2 seconds behind a new line
+    appendFileSync(file, line("a", count++, "carry"));
+    await expect.poll(async () => (await words(page)).length).toBe(count + 1);
+    await page.waitForTimeout(300);
+  };
+  const wanted = (await all.evaluateAll((all) => all.slice(3, 6).map((row) => row.textContent.replaceAll("\u00a0", " ").trimEnd()))).join("\n");
+  const [top, middle, bottom] = await all.evaluateAll((all) => [[3, 1], [4, 200], [5, 900]].map(([row, right]) => { const { left, top, height } = all[row].getBoundingClientRect(); return [left + right, top + height / 2]; }));
+  for (const [from, to] of [[top, bottom], [bottom, top]]) {
+    await page.evaluate(() => navigator.clipboard.writeText("nothing"));
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await writes();
+    await page.mouse.move(...middle, { steps: 3 });
+    await writes();
+    await page.mouse.move(...to, { steps: 3 });
+    await page.mouse.up();
+    await expect(found).toHaveText(`${count}곳 가운데 1번째`); // it has looked again by now
+    await page.getByRole("textbox", { name: "실행 로그" }).press("ControlOrMeta+c");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(wanted);
+  }
+  await page.mouse.down({ button: "right" }); // its menu may take the release away
+  await writes();
+  await expect(found).toHaveText(`${count}곳 가운데 1번째`);
+});
+
 test("an episode in which two grasps were empty leads to its end, and not to the first try", async ({ page, serve, folder }) => {
   // What a robot wrote that twice closed its jaws beside the box.
   const go = (attempt, start, stages) => stages.map(([stage, time]) => line("a", start + time, stage, "started", { attempt, reason: stage === "retry" ? "empty_grasp" : "" })).join("");

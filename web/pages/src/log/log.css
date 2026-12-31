@@ -47,8 +47,9 @@
 /* FitAddon takes this space into account, but not the space of .screen. On the left are the numbers of the lines. */
 .screen { --gap: 12px; --start: calc(2 * var(--gap) + var(--digits, 3) * 1ch) }
 .screen .xterm { padding: 10px 4px 10px var(--start) }
-/* No text of the page: nobody marks, copies or finds a number, and no screen reader tells it. */
-.screen .xterm-rows > div::before {
+/* No text of the page: nobody marks, copies or finds a number, and no screen reader tells it. A row without one gets no
+   box, because a phone shows thousands of them. */
+.screen .xterm-rows > div[data-line]:not([data-line=""])::before {
   content: attr(data-line); content: attr(data-line) / "";
   position: absolute; right: calc(100% + var(--gap)); color: #8ca3b5;
 }
@@ -57,7 +58,7 @@
 .screen .xterm-scrollable-element { margin-left: calc(-1 * var(--start)); padding-left: var(--start) }
 /* What a screen reader marks lies on the text. */
 .screen .xterm .xterm-accessibility:not(.debug) { top: 10px; left: var(--start) }
-.screen .xterm .xterm-viewport { background: none }
+.screen .xterm .xterm-viewport { background: none; scrollbar-width: none } /* xterm.js draws a bar of its own on it */
 .screen:focus-within { outline: 3px solid #4c93d8 }
 /* Without a mouse the terminal is as high as the log. The search stays in the window, or nobody gets to it. */
 @media not (any-pointer: fine) {
