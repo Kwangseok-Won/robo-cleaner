@@ -19,7 +19,8 @@ export const test = base.extend({
       server = await start(file, port, join(folder, "vite"));
       return server.httpServer.address().port;
     };
-    serve.stop = () => server.close();
+    serve.stop = () => server.close(); // and when it is there again, Vite loads the page anew
+    serve.cut = () => server.httpServer.closeAllConnections(); // the page stays, and connects again
     await use(serve);
     await server?.close();
   },
