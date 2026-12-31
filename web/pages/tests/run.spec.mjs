@@ -117,7 +117,7 @@ test("in a wide window somebody shares the width between a run and its log", asy
   });
   await open();
   const { left: first, right } = await look(), whole = first + 16 + right, share = (left) => 100 * (left + 8) / whole; // where the middle of the gap is
-  expect(right / first).toBeCloseTo(6 / 5, 1);
+  expect(right / first).toBeCloseTo(6 / 5, 2);
   const is = (left) => async () => {
     await expect.poll(async () => { const { left: own, share: told, gap, fits, wide } = await look(); return [Math.abs(own - left) < 2, Math.abs(told - share(left)) < 1, gap, fits, wide]; }, `${left}`).toEqual([true, true, 16, true, 0]);
   };
@@ -150,6 +150,78 @@ test("in a wide window somebody shares the width between a run and its log", asy
   await is(first)();
   await page.getByRole("combobox", { name: "에피소드" }).selectOption(""); // all of them have no photographs
   await expect(handle).toHaveCount(0);
+});
+
+test("the handle between a run and its log is there for every eye and every hand, and gets in no way", async ({ page, serve, folder }) => {
+  const problems = [], names = ["top", "rescan_1", "rescan_2", "rescan_3", "rescan_4", "rescan_5", "settled"]; // so the page is longer than the window
+  page.on("pageerror", ({ message }) => problems.push(message));
+  writeFileSync(join(folder, "events.jsonl"), Array.from({ length: 80 }, (_, i) => of("a", i / 10, "carry", "started", { seq: i + 1 })).join(""));
+  leave(folder, "a", "ERROR", { photos: Object.fromEntries(names.map((name, i) => [name, [RED, i]])) });
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(panel(page).getByRole("figure")).toHaveCount(names.length);
+  await expect(page.locator(".xterm-rows")).toContainText("운반");
+  const handle = page.getByRole("separator", { name: "사진과 자세의 너비" }), scrolled = () => page.evaluate(() => scrollY);
+  const gap = () => page.evaluate(() => [document.querySelector(".run").getBoundingClientRect().right, document.querySelector(".screen").getBoundingClientRect().left]);
+  await expect(handle).toHaveCSS("cursor", "ew-resize");
+  // A hand gets all of the gap and some of what is on its left, but nothing of the terminal.
+  const [left, right] = await gap(), taken = await handle.evaluate((one, left) => Array.from({ length: 80 }, (_, i) => Math.round(left) - 30 + i).filter((x) => document.elementFromPoint(x, 500) === one), left);
+  expect([taken.length >= 24, taken[0] <= left, Math.abs(taken.at(-1) - right) < 2]).toEqual([true, true, true]);
+  // The grip stands in the middle of the gap, wherever the page is.
+  const grip = async () => {
+    const x = Math.ceil(left), y = Math.max(0, Math.ceil((await handle.boundingBox()).y)), data = (await page.screenshot({ clip: { x, y, width: Math.floor(right) - x, height: 620 - y } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      pen.drawImage(image, 0, 0);
+      const { data: rgb } = pen.getImageData(0, 0, image.width, image.height), dark = [];
+      for (let i = 0; i < rgb.length; i += 4) if (rgb[i] < 140) dark.push([(i / 4) % image.width, Math.floor(i / 4 / image.width)]);
+      const [x, y] = [0, 1].map((side) => dark.map((one) => one[side])), long = (all) => Math.max(...all) - Math.min(...all) + 1;
+      return { wide: long(x), high: long(y), off: Math.abs((Math.max(...x) + Math.min(...x) + 1) / 2 - image.width / 2) };
+    }, data);
+  };
+  for (const down of [0, 1e6]) {
+    await page.evaluate((down) => scrollTo(0, down), down);
+    const { wide, high, off } = await grip();
+    expect([wide >= 3 && wide <= 5, high >= 40 && high <= 50, off <= 1], `${down}`).toEqual([true, true, true]);
+  }
+  await page.evaluate(() => scrollTo(0, 0));
+  // At the very edge of the terminal the wheel still moves the lines, and not the page.
+  const first = () => page.locator(".xterm-rows > div").first().getAttribute("data-line");
+  await page.getByRole("textbox", { name: "실행 로그" }).press("Home");
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(first).toBe("1");
+  await page.mouse.move(right + 1, 500);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(first).not.toBe("1");
+  expect(await scrolled()).toBe(0);
+  // Its keys move nothing but the handle.
+  await handle.evaluate((one) => one.focus({ preventScroll: true }));
+  const told = Number(await handle.getAttribute("aria-valuenow"));
+  await page.keyboard.press("ArrowRight");
+  await expect(handle).toHaveAttribute("aria-valuetext", `${told + 2}퍼센트`);
+  expect(await scrolled()).toBe(0);
+  // When it has gone, the window can still get another size.
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+  await expect(handle).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await expect(page.getByRole("separator", { name: "터미널 높이" })).toHaveAttribute("aria-valuemax", `${700 - 96}`);
+  expect(problems).toEqual([]);
+});
+
+test("a width stays for the other episodes, also when the browser stores nothing", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
+  for (const sign of "ab") leave(folder, sign, "PASS", { photos: { top: [RED, 0] } });
+  await page.addInitScript(() => { // as when somebody has forbidden all data of the page
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Access is denied", "SecurityError"); } });
+  });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  const handle = page.getByRole("separator", { name: "사진과 자세의 너비" });
+  await handle.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "30");
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+  await expect(handle).toHaveCount(0);
+  await choose(page, "b");
+  await expect(handle).toHaveAttribute("aria-valuenow", "30");
 });
 
 test("photographs come when the run has ended, without a new page", async ({ page, serve, folder }) => {
@@ -572,6 +644,8 @@ test("the poses of a run are drawn where MuJoCo has them, at every time and from
   }
   await time.press("ArrowLeft"); // one pose back
   await expect(left.getByText(told(0.95, "운반", 2))).toBeVisible();
+  // The handle beside it takes nothing of its end, where somebody finds the last pose.
+  expect(await time.evaluate((one) => { const { right, top, height } = one.getBoundingClientRect(); return document.elementFromPoint(right - 2, top + height / 2) === one; })).toBe(true);
   // A mouse turns it, and the poses stay.
   const { x, y, width, height } = await drawing(page).boundingBox(), before = await redIn(page);
   await page.mouse.move(x + width / 2, y + height / 2);

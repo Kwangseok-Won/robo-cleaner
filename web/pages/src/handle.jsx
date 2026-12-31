@@ -1,6 +1,7 @@
 // A handle that gives a part of the page more or less room: somebody drags it, or presses the arrow keys while it has the focus.
 // It is the window splitter of the ARIA Authoring Practices, but Enter or a double click brings the first size back.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 // No pane gets higher than the window without a row of buttons and the handle itself, or than it is on its own in a low window.
 const [REST, LOW] = [96, 260]; // px
@@ -8,27 +9,30 @@ const [REST, LOW] = [96, 260]; // px
 // which fits in another window as well. The CSS has the size that they begin with.
 const KINDS = {
   height: {
-    orientation: "horizontal", axis: "clientY", less: "ArrowUp", more: "ArrowDown", step: 40, unit: "픽셀",
+    orientation: "horizontal", axis: "clientY", side: "top", less: "ArrowUp", more: "ArrowDown", step: 40, unit: "픽셀",
     part: (handle) => handle.previousElementSibling, read: (part) => part.offsetHeight, pixels: () => 1,
     property: "height", css: (size) => `min(${size}px, max(${LOW}px, 100svh - ${REST}px))`,
     least: 160, most: () => Math.max(LOW, innerHeight - REST), absurd: 5000,
   },
   share: {
-    orientation: "vertical", axis: "clientX", less: "ArrowLeft", more: "ArrowRight", step: 2, unit: "퍼센트",
+    orientation: "vertical", axis: "clientX", side: "left", less: "ArrowLeft", more: "ArrowRight", step: 2, unit: "퍼센트",
     part: (handle) => handle.parentElement, read: (part) => Number(getComputedStyle(part).getPropertyValue("--share")), pixels: (part) => part.clientWidth / 100,
     property: "--share", css: String,
     least: 30, most: () => 70, absurd: 70,
   },
 };
 
-// A size stays for the next visit if the browser keeps it. What is found there may be broken.
+// A size stays as long as the page is open, and for the next visit if the browser keeps it. What is found there may be broken.
+const chosen = new Map();
 function recall(key, { least, absurd }) {
+  if (chosen.has(key)) return chosen.get(key);
   try {
     const size = Number(localStorage.getItem(key));
     return size >= least && size <= absurd ? size : null;
   } catch { return null; }
 }
 function store(key, size) {
+  chosen.set(key, size);
   try {
     if (size === null) localStorage.removeItem(key); else localStorage.setItem(key, size);
   } catch { /* the next visit begins with the first size */ }
@@ -36,42 +40,69 @@ function store(key, size) {
 
 // pane: the ID of the part whose size it tells. keep: the name of that size in the storage.
 export function Handle({ kind = "height", name, pane, keep }) {
-  const { orientation, axis, less, more, step, unit, part, read, pixels, property, css, least, most } = KINDS[kind], key = `robo-cleaner.${keep}`;
-  const handle = useRef(null), drag = useRef(null);
+  const { orientation, axis, side, less, more, step, unit, part, read, pixels, property, css, least, most } = KINDS[kind], key = `robo-cleaner.${keep}`;
+  const handle = useRef(null), drag = useRef({}); // id: the pointer that holds it now
   const [size, setSize] = useState(() => recall(key, KINDS[kind])); // null as long as nobody has chosen one
   const [now, setNow] = useState(least), [high, setHigh] = useState(most);
   const look = () => {
     setNow(read(part(handle.current)));
     setHigh(most());
   };
+  const inSight = () => { if (kind === "height") handle.current?.scrollIntoView({ block: "nearest" }); };
   useLayoutEffect(() => {
     part(handle.current).style.setProperty(property, size === null ? "" : css(size));
     store(key, size);
     look();
-    // Whoever moves it down must not lose it below the window.
-    if (kind === "height" && document.activeElement === handle.current) handle.current.scrollIntoView({ block: "nearest" });
+    // Whoever moves it down with the keys must not lose it below the window.
+    if (drag.current.id === undefined && document.activeElement === handle.current) inSight();
   }, [size]);
+  const change = (wish) => setSize(Math.round(10 * Math.min(Math.max(wish, least), most())) / 10);
+  // The size that brings the handle to a place in the window, wherever the page has gone in the meantime.
+  const sizeAt = (at) => (at - part(handle.current).getBoundingClientRect()[side]) / pixels(part(handle.current));
+  const pull = () => {
+    const own = drag.current;
+    // The page would slide down as soon as it got shorter at its end. So that has to wait until the hand lets go.
+    document.body.style.minHeight = `${document.body.offsetHeight}px`;
+    change(sizeAt(own.at) + own.off);
+  };
+  // No hand gets below a window that fills the screen. At its lower edge the page moves on, as for somebody who marks a text.
+  const goOn = () => {
+    const { from, at } = drag.current, edge = innerHeight - 4;
+    if (at <= Math.max(from, edge) || handle.current.getBoundingClientRect().bottom <= edge) return;
+    scrollBy(0, 4);
+    flushSync(pull); // in the same picture, or the handle would tremble
+  };
+  const letGo = () => {
+    clearInterval(drag.current.timer);
+    drag.current.id = undefined;
+    document.body.style.minHeight = "";
+  };
   useEffect(() => { // the window changes the size as well, and so does what stands above
     const observer = new ResizeObserver(look);
     observer.observe(part(handle.current));
     addEventListener("resize", look);
-    return () => { observer.disconnect(); removeEventListener("resize", look); };
+    return () => { observer.disconnect(); removeEventListener("resize", look); letGo(); };
   }, []);
-  const change = (wish) => setSize(Math.round(10 * Math.min(Math.max(wish, least), most())) / 10);
   const events = {
-    onPointerDown(event) {
-      if (!event.isPrimary || event.button) return;
-      handle.current.setPointerCapture(event.pointerId); // it may be faster than the handle
-      drag.current = { id: event.pointerId, from: event[axis], last: event[axis], size: now };
+    onPointerDown({ isPrimary, button, pointerId, [axis]: at }) {
+      if (!isPrimary || button) return;
+      letGo(); // of the mouse, if a finger takes it as well
+      handle.current.setPointerCapture(pointerId); // it may be faster than the handle
+      drag.current = { id: pointerId, from: at, at, off: now - sizeAt(at), timer: kind === "height" && setInterval(goOn, 16) };
     },
     onPointerMove({ pointerId, [axis]: at }) {
       const own = drag.current;
-      if (pointerId !== own?.id || at === own.last) return; // a press alone chooses nothing
-      own.last = at;
-      change(own.size + (at - own.from) / pixels(part(handle.current)));
+      if (pointerId !== own.id || at === own.at) return; // a press alone chooses nothing
+      own.at = at;
+      own.pulled ||= Math.abs(at - own.from) > 4; // and not only trembled
+      pull();
     },
-    onLostPointerCapture() { drag.current = null; },
-    onDoubleClick() { setSize(null); },
+    onLostPointerCapture() {
+      letGo();
+      if (drag.current.pulled) inSight();
+    },
+    onDragStart(event) { event.preventDefault(); }, // the browser would take what is marked on the page along
+    onDoubleClick() { if (!drag.current.pulled) setSize(null); }, // a click may come right before a pull
     onKeyDown(event) {
       const wish = { __proto__: null, [less]: now - step, [more]: now + step, Home: least, End: most(), Enter: null }[event.key];
       if (wish === undefined || event.ctrlKey || event.altKey || event.metaKey) return; // those keys belong to the browser

@@ -59,7 +59,7 @@ footer a { color: inherit }
 
 /* src/handle.jsx. A strip along the edge that it moves. The grip in it is made of borders, because a contrast theme takes
    every other colour away. */
-.handle { position: relative; z-index: 1; height: 24px; touch-action: none; user-select: none; cursor: ns-resize }
+.handle { position: relative; height: 24px; touch-action: none; user-select: none; cursor: ns-resize }
 .handle::before {
   content: ""; position: absolute; top: 4px; left: calc(50% - 22px); width: 44px;
   border: 2px solid var(--muted); border-radius: 2px;

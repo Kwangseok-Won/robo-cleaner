@@ -46,7 +46,8 @@ for (const [id, one] of Object.entries(PANES)) {
     };
     await is(first)();
     // The hand goes far away from the handle, and the pane does not go on where it has an end.
-    await pull(page, handle, [0, 90, is(first + 90)], [300, 5000, is(860 - REST)], [-200, -5000, is(LEAST)], [0, -70, is(first - 70)]);
+    await pull(page, handle, [0, 60, is(first + 60)], [-200, -5000, is(LEAST)], [300, 5000, is(860 - REST)]);
+    await pull(page, handle, [0, first - 70 - (860 - REST), is(first - 70)]);
     await handle.hover({ position: { x: 90, y: 3 } }); // nobody holds it any more
     await is(first - 70)();
     // The text has all of the pane, and the whole rows of the terminal do.
@@ -58,6 +59,7 @@ for (const [id, one] of Object.entries(PANES)) {
     expect(inside).toBeGreaterThan(first - 70 - 21 - row);
     await handle.dblclick();
     await is(first)();
+    expect(await page.evaluate(() => getSelection().type)).toBe("None"); // and nothing of the page is marked
     // Now it goes with the window again.
     await page.setViewportSize({ width: 1280, height: 640 });
     await is(firstHeight[id](640))();
@@ -74,6 +76,66 @@ for (const [id, one] of Object.entries(PANES)) {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.locator(".troubled button").first().click();
     await is(860 - 486)();
+  });
+
+  test(`the handle stays under the hand, and at the edge of the window the page goes on: ${id}`, async ({ page }) => {
+    const handle = await open(page, one), first = firstHeight[id](860), most = 860 - REST, height = () => heightOf(page, one);
+    await page.evaluate(() => scrollTo(0, 1e6)); // where the page would slide down as soon as it got shorter
+    const middle = () => handle.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(); return (top + bottom) / 2; });
+    let from = await middle();
+    const at = (y) => expect.poll(async () => Math.abs(await middle() - y), `${y}`).toBeLessThan(1);
+    const under = (down) => [0, down, async () => {
+      await expect.poll(height, `${down}`).toBe(first + down);
+      await at(from + down);
+    }];
+    await pull(page, handle, under(50), under(-40), under(-230), under(-90));
+    const end = () => page.evaluate(() => Math.round(document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector("footer").getBoundingClientRect().bottom + scrollY)));
+    expect(await end()).toBeCloseTo(0); // no empty room stays below the page
+    // No hand gets below a window that fills the screen. After a pull to its edge the handle can be taken again.
+    from = await middle();
+    await pull(page, handle, [0, 859 - from]);
+    await expect(handle).toBeInViewport({ ratio: 1 });
+    // And as long as the hand stays there the pane grows. The handle is under it in every picture, and does not tremble.
+    from = await middle();
+    const growing = async () => {
+      await at(859);
+      expect(await page.evaluate((most) => new Promise((done) => {
+        const handle = document.querySelector(".handle"), away = [];
+        requestAnimationFrame(function look() {
+          const { top, bottom } = handle.getBoundingClientRect();
+          if (handle.previousElementSibling.offsetHeight === most || away.length > 600) return done(Math.max(...away));
+          away.push(Math.abs((top + bottom) / 2 - 859));
+          requestAnimationFrame(look);
+        });
+      }), most)).toBeLessThan(1);
+    };
+    const grown = async () => {
+      await expect.poll(height).toBe(most);
+      await page.waitForTimeout(200);
+      expect(await middle()).toBeGreaterThan(830); // the page goes no further than it has to
+    };
+    await pull(page, handle, [0, 859 - from, growing], [0, 700 - from, () => at(700)], [0, 859 - from, grown]);
+    await expect(handle).toBeInViewport({ ratio: 1 });
+    expect(await end()).toBeCloseTo(0);
+  });
+
+  test(`what is marked on the page does not stop a pull, and neither does a click right before it: ${id}`, async ({ page }) => {
+    const handle = await open(page, one), first = firstHeight[id](860), is = (height) => expect.poll(() => heightOf(page, one)).toBe(height);
+    await page.locator("h1").click();
+    await page.keyboard.press("ControlOrMeta+a"); // as for copying all of it
+    expect((await page.evaluate(() => getSelection().toString())).length).toBeGreaterThan(200);
+    await handle.scrollIntoViewIfNeeded();
+    await pull(page, handle, [0, -100]);
+    await is(first - 100);
+    // The browser takes a click and the pull behind it for a double click. A hand may tremble in one that is meant as such.
+    for (const [down, height] of [[-60, first - 160], [2, first]]) {
+      const { x, y, width } = await handle.boundingBox(), at = [x + width / 2, y + 12];
+      await page.mouse.click(...at);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.move(at[0], at[1] + down, { steps: 3 });
+      await page.mouse.up({ clickCount: 2 });
+      await is(height);
+    }
   });
 
   test(`the keyboard moves the handle as well: ${id}`, async ({ page }) => {
@@ -108,7 +170,7 @@ for (const [id, one] of Object.entries(PANES)) {
     await press("Enter", first);
     expect(await kept(page)).toBe(0);
     // With another key they belong to the browser. Alt and an arrow go back to the page before.
-    await page.keyboard.press("Control+Home");
+    for (const other of ["Alt+ArrowUp", "Alt+Home", "Meta+ArrowUp", "Control+ArrowUp", "Control+Home"]) await page.keyboard.press(other);
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     expect(await heightOf(page, one)).toBe(first);
   });
@@ -124,18 +186,27 @@ for (const [id, one] of Object.entries(PANES)) {
       await expect(handle).toHaveAttribute("aria-valuemax", `${most}`);
     };
     await is(first, 1000 - REST);
-    await pull(page, handle, [0, 200]);
-    await is(first + 200, 1000 - REST);
+    await pull(page, handle, [0, 5000]);
+    await is(1000 - REST, 1000 - REST);
     handle = await open(page, one);
-    await is(first + 200, 1000 - REST);
+    await is(1000 - REST, 1000 - REST);
     for (const height of [300, 600]) {
       await page.setViewportSize({ width: 1280, height });
       await is(Math.max(LOW, height - REST), Math.max(LOW, height - REST));
     }
     handle = await open(page, one); // in a window that is low from the beginning
     await is(600 - REST, 600 - REST);
+    // Whoever moves it there begins with the height that is seen, and not with the one that was chosen before.
+    for (const [act, less] of [[() => handle.press("ArrowUp"), 40], [() => pull(page, handle, [0, -60]), 60]]) {
+      await page.setViewportSize({ width: 1280, height: 1000 });
+      await handle.press("End");
+      await is(1000 - REST, 1000 - REST);
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await is(600 - REST, 600 - REST);
+      await act();
+      await is(600 - REST - less, 600 - REST);
+    }
     await page.setViewportSize({ width: 1280, height: 1000 });
-    await is(first + 200, 1000 - REST);
     await handle.dblclick();
     await is(first, 1000 - REST);
     handle = await open(page, one);
@@ -169,6 +240,7 @@ for (const [id, one] of Object.entries(PANES)) {
       const taken = Array.from({ length: 60 }, (_, i) => document.elementFromPoint(left + width / 3, top - 10 + i)).filter((there) => there === one).length;
       return {
         taken, whole: width === document.querySelector(pane).getBoundingClientRect().width,
+        onPage: top + parseFloat(grip.top) > document.querySelector(pane).getBoundingClientRect().bottom, // and not on the pane, which has another colour
         front: grip.borderTopColor, back: getComputedStyle(document.documentElement).backgroundColor, thick: 2 * parseFloat(grip.borderTopWidth), long: parseFloat(grip.width),
         space: Math.round(document.querySelector(below).getBoundingClientRect().top - document.querySelector(pane).getBoundingClientRect().bottom),
       };
@@ -176,8 +248,8 @@ for (const [id, one] of Object.entries(PANES)) {
     await page.mouse.move(5, 5);
     for (const forcedColors of ["none", "active"]) { // the second one is a contrast theme of Windows
       await page.emulateMedia({ forcedColors });
-      const { taken, whole, front, back, thick, long, space } = await look();
-      expect([taken >= 24, whole, space]).toEqual([true, true, one.space]);
+      const { taken, whole, onPage, front, back, thick, long, space } = await look();
+      expect([taken >= 24, whole, onPage, space]).toEqual([true, true, true, one.space]);
       expect([thick >= 4, long >= 40]).toEqual([true, true]);
       expect(contrast(front, back)).toBeGreaterThan(3); // it is no text
     }
@@ -188,6 +260,37 @@ for (const [id, one] of Object.entries(PANES)) {
     expect((await look()).front).not.toBe(front); // it answers
   });
 }
+
+test("the grip of the terminal lies on no outline, whatever has the focus", async ({ page }) => {
+  await open(page, PANES.log);
+  await page.setViewportSize({ width: 420, height: 860 }); // the search field is right below it here
+  const look = () => page.evaluate(() => {
+    const handle = document.querySelector(".handle"), { top, borderTopWidth, borderBottomWidth } = getComputedStyle(handle, "::before"), upper = handle.getBoundingClientRect().top + parseFloat(top);
+    const [screen, search] = [".screen", "#sought"].map((one) => {
+      const part = document.querySelector(one), { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(part), wide = outlineStyle === "none" ? 0 : parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      return { focus: wide > 0, top: part.getBoundingClientRect().top - wide, bottom: part.getBoundingClientRect().bottom + wide };
+    });
+    return { focus: [screen.focus, search.focus], above: upper - screen.bottom, below: search.top - upper - parseFloat(borderTopWidth) - parseFloat(borderBottomWidth) };
+  });
+  for (const [name, focus] of [[PANES.log.inside, [true, false]], ["찾기", [false, true]]]) {
+    await page.getByLabel(name).focus();
+    const { above, below, ...now } = await look();
+    expect(now).toEqual({ focus });
+    expect(above, name).toBeGreaterThan(0.5);
+    expect(below, name).toBeGreaterThan(-0.5);
+  }
+});
+
+test("the terminal and the settings keep heights of their own", async ({ page }) => {
+  for (const [id, other] of [["log", "eval"], ["eval", "log"]]) {
+    const handle = await open(page, PANES[id]);
+    await handle.press("ArrowDown");
+    await expect.poll(() => heightOf(page, PANES[id])).toBe(firstHeight[id](860) + 40);
+    await open(page, PANES[other]);
+    expect(await heightOf(page, PANES[other])).toBe(firstHeight[other](860));
+    await page.evaluate(() => localStorage.clear());
+  }
+});
 
 test("a reader keeps the first line of the settings while they get another height", async ({ page }) => {
   const handle = await open(page, PANES.eval), scroller = page.locator(".cm-scroller");
@@ -210,20 +313,46 @@ test("a reader keeps the first line of the settings while they get another heigh
 test("a finger moves the handle of the settings, and the page stays", async ({ browser }) => {
   const page = await browser.newPage(phone), handle = await open(page, PANES.eval);
   const { x, y, width, height } = await handle.boundingBox(), first = await heightOf(page, PANES.eval), at = await page.evaluate(() => scrollY);
+  expect(height).toBeGreaterThanOrEqual(40); // a finger is thicker than a mouse
   const touch = await page.context().newCDPSession(page);
-  const send = (type, right, down) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: right === undefined ? [] : [{ x: x + width / 2 + right, y: y + height / 2 + down }] });
-  await send("touchStart", 0, 0);
-  for (let step = 1; step <= 7; step++) await send("touchMove", 3 * step, 10 * step);
-  await expect.poll(() => heightOf(page, PANES.eval)).toBe(first + 70);
-  for (let step = 1; step <= 5; step++) await send("touchMove", 21, 70 - 10 * step);
-  await send("touchEnd");
+  const send = (type, ...fingers) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map(([right, down], id) => ({ x: x + width / 2 + right, y: y + height / 2 + down, id })) });
+  await send("touchStart", [0, 0]);
+  for (let step = 1; step <= 4; step++) await send("touchMove", [3 * step, 10 * step]);
+  await expect.poll(() => heightOf(page, PANES.eval)).toBe(first + 40);
+  for (let step = 1; step <= 4; step++) await send("touchMove", [12, 40 - 5 * step]);
   await expect.poll(() => heightOf(page, PANES.eval)).toBe(first + 20);
+  // Another finger on the handle changes nothing as long as the first one holds it.
+  await send("touchStart", [12, 20], [90, 20]);
+  for (let step = 1; step <= 4; step++) await send("touchMove", [12, 20], [90, 20 - 20 * step]);
+  await send("touchEnd");
+  await page.waitForTimeout(100);
+  expect(await heightOf(page, PANES.eval)).toBe(first + 20);
   expect(await page.evaluate(() => scrollY)).toBe(at);
   // Everywhere else a finger moves the page or what is in it, as before.
   expect(await page.evaluate(() => [...document.querySelectorAll("*")].filter((one) => getComputedStyle(one).touchAction !== "auto").map((one) => one.className))).toEqual(["handle"]);
   await handle.tap();
   await handle.tap();
   await expect.poll(() => heightOf(page, PANES.eval)).toBe(first);
+  await page.close();
+});
+
+test("nothing goes on by itself after a mouse and a finger have held the handle together", async ({ browser }) => {
+  const page = await browser.newPage(phone), handle = await open(page, PANES.eval), touch = await page.context().newCDPSession(page);
+  await handle.press("Home");
+  await handle.evaluate((one) => scrollBy(0, one.getBoundingClientRect().bottom + 20 - innerHeight)); // a little above the edge
+  const { x, y, height } = await handle.boundingBox(), high = page.viewportSize().height;
+  const finger = (type, ...at) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: at.map((down) => ({ x: x + 200, y: down })) });
+  await page.mouse.move(x + 60, y + height / 2);
+  await page.mouse.down();
+  await finger("touchStart", y + height / 2);
+  await finger("touchMove", high - 1); // there the pane goes on growing
+  await finger("touchEnd");
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const left = await heightOf(page, PANES.eval);
+  expect(left).toBeGreaterThan(LEAST);
+  await page.waitForTimeout(300);
+  expect(await heightOf(page, PANES.eval)).toBe(left);
   await page.close();
 });
 

@@ -12,7 +12,8 @@
 .screen { height: clamp(260px, 100svh - 390px, 560px); border-radius: 12px; background: #10263a; overflow: clip; margin-bottom: 12px }
 /* A contrast theme would also show the text that lies there for a screen reader. */
 .screen { forced-color-adjust: none }
-/* One half of its handle lies on the empty edge of the terminal, and the other one in the space below. */
+/* A hand needs more than the 12px below the terminal, so the handle begins 10px higher, on the empty edge of it. Its grip
+   lies below that, between the outlines that the terminal and the search get with the focus. */
 .screen + .handle { margin: -22px 0 -2px }
 .screen + .handle::before { top: 14px }
 /* The search stays in the window below these as well. */
@@ -26,8 +27,9 @@
 .beside > .handle { display: none }
 @media (min-width: 1000px) {
   .beside:has(.poses, figure) { display: grid; grid-template-columns: calc(var(--share) * 1% - 8px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 16px }
-  .beside:has(.poses, figure) > .handle { display: block; grid-area: 1 / 1 / 3; justify-self: end; width: 24px; height: auto; margin-right: -20px; outline-offset: -7px; cursor: ew-resize }
+  .beside:has(.poses, figure) > .handle { display: block; grid-area: 1 / 1 / 3; justify-self: end; width: 16px; height: auto; margin-right: -16px; cursor: ew-resize }
   .beside > .handle::before { position: sticky; display: block; top: 50svh; left: auto; width: 0; height: 44px; margin: 40px auto 0 } /* in the window, however long the photographs are */
+  .beside > .handle::after { content: ""; position: absolute; inset: 0 0 0 -8px } /* wide enough for a hand, but not over the terminal, where the wheel moves the lines */
   .run { grid-area: 1 / 1 / 3 } .beside > :last-child { grid-column: 2 }
   .run:has(.poses) { display: contents }
   .poses { grid-area: 1 / 1 / 3 } .poses + .photos { grid-area: 2 / 2 }
@@ -36,7 +38,7 @@
 .none { padding: 10px 14px; color: var(--muted); background: #e9f0f5; border-radius: 12px; margin-bottom: 12px }
 .poses canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 60svh; border-radius: 12px; background: #e3ecf2; cursor: grab }
 .poses p { margin: 8px 0 2px; font-variant-numeric: tabular-nums }
-.poses input { display: block; width: 100%; height: 28px; margin: 0 0 8px; accent-color: var(--brand) }
+.poses input { position: relative; z-index: 1; display: block; width: 100%; height: 28px; margin: 0 0 8px; accent-color: var(--brand) } /* its end is not below the handle */
 .photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px }
 .poses + .photos { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) }
 .photos figure { margin: 0 } .photos img { display: block; width: 100%; border-radius: 9px }
@@ -56,7 +58,7 @@
 /* What a screen reader marks lies on the text. */
 .screen .xterm .xterm-accessibility:not(.debug) { top: 10px; left: var(--start) }
 .screen .xterm .xterm-viewport { background: none }
-.screen:focus-within { outline: 3px solid #4c93d8; outline-offset: 2px }
+.screen:focus-within { outline: 3px solid #4c93d8 }
 /* Without a mouse the terminal is as high as the log. The search stays in the window, or nobody gets to it. */
 @media not (any-pointer: fine) {
   .screen { height: auto !important; min-height: 8rem } /* whatever stands above or beside it */
