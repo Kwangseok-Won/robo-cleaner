@@ -72,6 +72,7 @@ search_deg = 14.0  # and how far turned
 search_step_deg = 2.0
 near_px = 8.0
 starts = 8
+starts_grown = 4  # and so many of them for a mark of another size
 straight_px = 4
 reach_px = [12, 12, 6, 6, 3, 3]  # how far beside the outline an edge is looked for, round by round
 slope_min = 6.0
@@ -131,7 +132,8 @@ seam_mm = 3  # a line narrower than that beside a wall is where the wall meets t
 # unless it is darker than shadow_deep_min
 sharp_per_mm = 0.04  # if their brightness changes by more than this share within a millimetre
 sharp_mm = 4  # along so much of their outline. Farther things throw softer shadows
-floor_seen_min = 0.93  # of the floor without beside_wall_m that has to be in sight
+floor_seen_min = 0.90  # of the floor without beside_wall_m that has to be in sight. The
+# phone of somebody who hangs it by eye saw 92 % or more, in 5000 layouts
 face_px = 8.0  # a wall that looks lower than that tells nothing about its lower edge
 face_points_min = 8  # a wall with fewer points of its lower edge in sight is not asked
 face_share_min = 0.4  # of the lower edge that every wall that is asked has to show

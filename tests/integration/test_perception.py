@@ -200,23 +200,33 @@ def test_the_shadows_would_look_like_a_thing_without_the_rule(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("side", "lamp"),
+    ("side", "lamp", "bright"),
     [
-        ((1, 0), (1.0, 0.0)),
-        ((-1, 0), (1.0, 0.0)),
-        ((0, 1), (0.0, -1.2)),
-        ((0, -1), (0.0, -1.2)),
+        ((1, 0), (1.0, 0.0), 0.45),
+        ((-1, 0), (1.0, 0.0), 0.45),
+        ((0, 1), (0.0, -1.2), 0.45),
+        ((0, -1), (0.0, -1.2), 0.15),
     ],
 )
-def test_a_stick_along_a_wall_is_no_shadow(side, lamp):
-    """R6: one that is 8 mm thick and grey, at the wall that is in the shade and at the
-    one across from it."""
+def test_a_stick_along_a_wall_is_no_shadow(side, lamp, bright):
+    """R6: one that is 8 mm thick, at the wall that is in the shade and at the one
+    across from it. In deep shade a grey one looks like the shade, a black one does not.
+    """
     away = np.array(side) * (shapes.INNER - 0.009)
     turn = np.pi / 2 if side[0] else 0.0
-    stick = put_into(8, (0.090, 0.008, 0.008), [0.45, 0.45, 0.45, 1], turn, away)
+    stick = put_into(8, (0.090, 0.008, 0.008), [*[bright] * 3, 1], turn, away)
     photo, joints, _, _ = draw(1102, lamp_at(*lamp), rebuild=stick)
     desk = look(photo, joints)
     assert desk.empty == (1, 3) and "floor look different" in desk.bins[1].why
+
+
+def test_the_phone_may_see_a_far_bin_from_the_side():
+    """R6: hung by eye it is 4 cm beside its place. The near walls of that bin hide 8 %
+    of its floor, more than in nearly every other layout."""
+    photo, joints, _, layout = draw(1238)
+    desk = look(photo, joints)
+    all_in_place(desk, layout)
+    assert desk.empty == (1, 2, 3)
 
 
 def test_a_bin_between_two_headings_that_are_tried_is_found():

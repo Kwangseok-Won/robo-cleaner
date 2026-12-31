@@ -222,8 +222,13 @@ def find_robot(view, told, arm):
         if best.good >= 1:
             break
     seen = best.good >= 1
-    reaches = ARM["reach_px"][-2:] if seen else ARM["reach_px"]
-    grown = fit(view, arm, best.sheet, reaches, free=4)
+    if seen:
+        grown = fit(view, arm, best.sheet, ARM["reach_px"][-2:], free=4)
+    else:  # the size may be what is wrong. Then the best place is no good start either
+        for sheet in (best.sheet, *likely[: ARM["starts_grown"]]):
+            grown = fit(view, arm, sheet, free=4)
+            if grown.good >= 1:
+                break
     off = grown.sheet[3]
     # With few edges in sight the size is not sure enough to blame the print
     if abs(off) > ARM["print_off_max"] + 3 * grown.doubt and grown.good >= 1:
