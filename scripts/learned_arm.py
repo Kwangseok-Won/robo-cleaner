@@ -11,7 +11,7 @@ controller drives alone.
 scripts/learn_correction.py makes the weights in models/correction/. They were learned
 in the simulation and say nothing about a real arm.
 
-Usage (from the repository root), on top of scripts/steady_arm.py and of v1.0:
+Usage (from the repository root), on top of scripts/steady_arm.py and of v0.9.1:
     uv run --locked python scripts/eval30.py --error together 1 --control learned
     uv run --locked python scripts/eval30.py --error soft 0.9 --control learned released
 """
@@ -254,7 +254,7 @@ class LearnedArm:
 def settings(below):
     """The settings to which a network on this controller belongs, as text for its file.
 
-    On top of the steady arm its table counts as well. v1.0 does not read that one.
+    On top of the steady arm its table counts as well. v0.9.1 does not read that one.
     """
     tables = ("learned_arm", "steady_arm") if below == "steady" else ("learned_arm",)
     return json.dumps({table: pick.CONFIG[table] for table in tables})

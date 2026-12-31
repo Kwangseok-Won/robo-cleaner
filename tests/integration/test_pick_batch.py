@@ -45,7 +45,7 @@ def steps_until(jobs, stage):
     return round(sum(seconds for _, seconds, _ in moves[: last + 1]) / 0.005)
 
 
-# v1.0 and the rival, on arms with which they fail in several stages, and on good ones.
+# v0.9.1 and the rival, on arms that make them fail in several stages, and on good ones.
 FRESH = [
     ((), "", (1003, 1005)),
     (("steady",), "together 1", (1003, 1008, 1023)),

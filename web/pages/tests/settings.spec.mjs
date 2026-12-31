@@ -9,7 +9,7 @@ import { files } from "./tables.mjs";
 const FILE = "config/robo_cleaner.toml";
 
 // The commits of the evaluations with different settings, oldest first. docs/fixes.md
-const names = { "0ff44ad": "v0.9", "9e3e8f7": "D-01", "815e1b9": "D-06, D-02", "75519c0": "D-03, v1.0", "2d62c28": "v1.0에 오차를 넣음", now: "지금의 설정" };
+const names = { "0ff44ad": "v0.9", "9e3e8f7": "D-01", "815e1b9": "D-06, D-02", "75519c0": "D-03, v0.9.1", "2d62c28": "v0.9.1에 오차를 넣음", now: "지금의 설정" };
 const ids = Object.keys(names);
 // The present settings of these tests are those of an old commit, so a later change of the file breaks none of them.
 const commit = (id) => (id === "now" ? "cf2d726" : id);
@@ -432,7 +432,7 @@ for (const [who, what] of [["a pen that cannot hover", "any-hover"], ["a finger 
 test("the evaluation page leads to the pair of its settings", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const link = (where) => where.getByRole("link", { name: "앞 설정과 나란히 비교" });
-  const pairs = { "day13/fix2_layout/107": "9e3e8f7/815e1b9", "day13/v10_new_layout/200": "815e1b9/75519c0", "day14/none/200": "75519c0/2d62c28" };
+  const pairs = { "day13/fix2_layout/107": "9e3e8f7/815e1b9", "day13/v091_new_layout/200": "815e1b9/75519c0", "day14/none/200": "75519c0/2d62c28" };
   for (const [episode, pair] of Object.entries(pairs)) {
     await page.goto("about:blank");
     await page.goto(`/eval.html#${episode}`);

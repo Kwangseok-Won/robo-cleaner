@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 805" width="960" height="805" font-family="'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img">
-<title>14일차 · v1.0에 오차를 한 가지씩 넣은 결과</title>
+<title>14일차 · v0.9.1에 오차를 한 가지씩 넣은 결과</title>
 <rect width="960" height="805" fill="#ffffff"/>
-<text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">14일차 · v1.0에 오차를 한 가지씩 넣은 결과</text>
+<text x="24.0" y="34.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">14일차 · v0.9.1에 오차를 한 가지씩 넣은 결과</text>
 <text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">한 칸이 한 에피소드이고 시드 200–229입니다. 오른쪽 숫자는 요구사항을 모두 지킨 횟수입니다.</text>
 <g><title>안착</title><rect x="214.0" y="75.0" width="16.0" height="16" rx="3" fill="#0aac23"/><g fill="none" stroke="#ffffff" stroke-width="2"><circle cx="222.0" cy="83.0" r="3.2"/></g></g>
 <text x="236.0" y="88.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">안착</text>

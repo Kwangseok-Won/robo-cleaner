@@ -19,15 +19,15 @@
 <text x="860.0" y="92.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
 <text x="860.0" y="804.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
 <text x="24.0" y="117.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">오차 없음</text>
-<g><title>오차 없음 · v1.0: 92/92, 96-100 %</title>
+<g><title>오차 없음 · v0.9.1: 92/92, 96-100 %</title>
 <path d="M839.5 112.0L860.0 112.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="860.0" cy="112.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="116.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="116.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="117.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
-<g><title>오차 없음 · v1.0 + 신경망: 90/92, 92-99 %</title>
+<g><title>오차 없음 · v0.9.1 + 신경망: 90/92, 92-99 %</title>
 <path d="M821.2 129.0L856.9 129.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="848.9" cy="129.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="133.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="133.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="134.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">90/92</text>
 <g><title>오차 없음 · 고전 보정: 92/92, 96-100 %</title>
 <path d="M839.5 146.0L860.0 146.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -40,15 +40,15 @@
 <text x="334.0" y="167.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">고전 보정 + 신경망</text>
 <text x="936.0" y="168.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
 <text x="24.0" y="199.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">서보가 55분의 1로 무름</text>
-<g><title>서보가 55분의 1로 무름 · v1.0: 0/92, 0-4 %</title>
+<g><title>서보가 55분의 1로 무름 · v0.9.1: 0/92, 0-4 %</title>
 <path d="M348.0 194.0L368.5 194.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.0" cy="194.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="198.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="198.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="199.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">0/92</text>
-<g><title>서보가 55분의 1로 무름 · v1.0 + 신경망: 0/92, 0-4 %</title>
+<g><title>서보가 55분의 1로 무름 · v0.9.1 + 신경망: 0/92, 0-4 %</title>
 <path d="M348.0 211.0L368.5 211.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.0" cy="211.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="215.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="215.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="216.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">0/92</text>
 <g><title>서보가 55분의 1로 무름 · 고전 보정: 92/92, 96-100 %</title>
 <path d="M839.5 228.0L860.0 228.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -61,15 +61,15 @@
 <text x="334.0" y="249.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">고전 보정 + 신경망</text>
 <text x="936.0" y="250.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
 <text x="24.0" y="281.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">기어가 ±0.5° 헛돎</text>
-<g><title>기어가 ±0.5° 헛돎 · v1.0: 0/92, 0-4 %</title>
+<g><title>기어가 ±0.5° 헛돎 · v0.9.1: 0/92, 0-4 %</title>
 <path d="M348.0 276.0L368.5 276.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.0" cy="276.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="280.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="280.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="281.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">0/92</text>
-<g><title>기어가 ±0.5° 헛돎 · v1.0 + 신경망: 88/92, 89-98 %</title>
+<g><title>기어가 ±0.5° 헛돎 · v0.9.1 + 신경망: 88/92, 89-98 %</title>
 <path d="M805.5 293.0L851.3 293.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="837.7" cy="293.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="297.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="297.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="298.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">88/92</text>
 <g><title>기어가 ±0.5° 헛돎 · 고전 보정: 90/92, 92-99 %</title>
 <path d="M821.2 310.0L856.9 310.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -82,15 +82,15 @@
 <text x="334.0" y="331.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">고전 보정 + 신경망</text>
 <text x="936.0" y="332.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
 <text x="24.0" y="363.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">팔이 2mm 낮음</text>
-<g><title>팔이 2mm 낮음 · v1.0: 4/92, 2-11 %</title>
+<g><title>팔이 2mm 낮음 · v0.9.1: 4/92, 2-11 %</title>
 <path d="M356.7 358.0L402.5 358.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="370.3" cy="358.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="362.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="362.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="363.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">4/92</text>
-<g><title>팔이 2mm 낮음 · v1.0 + 신경망: 91/92, 94-100 %</title>
+<g><title>팔이 2mm 낮음 · v0.9.1 + 신경망: 91/92, 94-100 %</title>
 <path d="M829.8 375.0L859.0 375.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="854.4" cy="375.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="379.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="379.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="380.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">91/92</text>
 <g><title>팔이 2mm 낮음 · 고전 보정: 92/92, 96-100 %</title>
 <path d="M839.5 392.0L860.0 392.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -104,15 +104,15 @@
 <text x="936.0" y="414.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
 <text x="24.0" y="445.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">관절 영점이 틀림</text>
 <text x="24.0" y="462.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">표준편차 0.5°</text>
-<g><title>관절 영점이 틀림 · v1.0: 62/92, 57-76 %</title>
+<g><title>관절 영점이 틀림 · v0.9.1: 62/92, 57-76 %</title>
 <path d="M641.3 440.0L737.7 440.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="693.0" cy="440.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="444.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="444.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="445.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">62/92</text>
-<g><title>관절 영점이 틀림 · v1.0 + 신경망: 72/92, 69-85 %</title>
+<g><title>관절 영점이 틀림 · v0.9.1 + 신경망: 72/92, 69-85 %</title>
 <path d="M700.2 457.0L785.6 457.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="748.7" cy="457.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="461.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="461.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="462.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">72/92</text>
 <g><title>관절 영점이 틀림 · 고전 보정: 66/92, 62-80 %</title>
 <path d="M664.5 474.0L757.2 474.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -126,15 +126,15 @@
 <text x="936.0" y="496.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">65/92</text>
 <text x="24.0" y="527.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">여덟 가지를 조금씩</text>
 <text x="24.0" y="544.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">이 조건으로 판단</text>
-<g><title>여덟 가지를 조금씩 · v1.0: 10/92, 6-19 %</title>
+<g><title>여덟 가지를 조금씩 · v0.9.1: 10/92, 6-19 %</title>
 <path d="M378.8 522.0L444.6 522.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="403.7" cy="522.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="526.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="526.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="527.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">10/92</text>
-<g><title>여덟 가지를 조금씩 · v1.0 + 신경망: 63/92, 58-77 %</title>
+<g><title>여덟 가지를 조금씩 · v0.9.1 + 신경망: 63/92, 58-77 %</title>
 <path d="M647.0 539.0L742.6 539.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="698.6" cy="539.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="543.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="543.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="544.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">63/92</text>
 <g><title>여덟 가지를 조금씩 · 고전 보정: 80/92, 79-92 %</title>
 <path d="M750.3 556.0L821.0 556.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -148,15 +148,15 @@
 <text x="936.0" y="578.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">83/92</text>
 <text x="24.0" y="620.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">덧붙여 본 조건</text>
 <text x="24.0" y="645.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">팔이 2mm 높음</text>
-<g><title>팔이 2mm 높음 · v1.0: 92/92, 96-100 %</title>
+<g><title>팔이 2mm 높음 · v0.9.1: 92/92, 96-100 %</title>
 <path d="M839.5 640.0L860.0 640.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="860.0" cy="640.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="644.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="644.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="645.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
-<g><title>팔이 2mm 높음 · v1.0 + 신경망: 92/92, 96-100 %</title>
+<g><title>팔이 2mm 높음 · v0.9.1 + 신경망: 92/92, 96-100 %</title>
 <path d="M839.5 657.0L860.0 657.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="860.0" cy="657.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="661.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="661.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="662.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">92/92</text>
 <g><title>팔이 2mm 높음 · 고전 보정: 78/92, 76-91 %</title>
 <path d="M737.4 674.0L812.5 674.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -170,15 +170,15 @@
 <text x="936.0" y="696.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">87/92</text>
 <text x="24.0" y="727.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">여덟 가지를 조금씩</text>
 <text x="24.0" y="744.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">서보만 55분의 1로 무름</text>
-<g><title>여덟 가지를 조금씩 · v1.0: 0/92, 0-4 %</title>
+<g><title>여덟 가지를 조금씩 · v0.9.1: 0/92, 0-4 %</title>
 <path d="M348.0 722.0L368.5 722.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.0" cy="722.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/></g>
-<text x="334.0" y="726.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0</text>
+<text x="334.0" y="726.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1</text>
 <text x="936.0" y="727.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">0/92</text>
-<g><title>여덟 가지를 조금씩 · v1.0 + 신경망: 0/92, 0-4 %</title>
+<g><title>여덟 가지를 조금씩 · v0.9.1 + 신경망: 0/92, 0-4 %</title>
 <path d="M348.0 739.0L368.5 739.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.0" cy="739.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="334.0" y="743.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v1.0 + 신경망</text>
+<text x="334.0" y="743.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">v0.9.1 + 신경망</text>
 <text x="936.0" y="744.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">0/92</text>
 <g><title>여덟 가지를 조금씩 · 고전 보정: 66/92, 62-80 %</title>
 <path d="M664.5 756.0L757.2 756.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
