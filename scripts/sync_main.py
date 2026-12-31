@@ -606,11 +606,17 @@ def escaped(line, pos):
     return (pos - start) % 2 == 1
 
 
-def inline_context(line, markup=False):
-    """Mask complete single-line code spans before scanning for HTML openers."""
+def inline_context(line, markup, span_width):
+    """Mask code spans and keep scanning after a multiline span closes."""
     width = start = 0
     visible = bytearray(line)
-    for match in re.finditer(rb"`+", line):
+    ticks = re.finditer(rb"`+", line)
+    closing = None
+    if span_width:
+        closing = next((m for m in ticks if len(m[0]) == span_width), None)
+        if closing:
+            visible[: closing.end()] = b" " * closing.end()
+    for match in ticks:
         size = len(match[0])
         if width == size:
             # The first tick may be literal inside a link title or attribute.
@@ -624,7 +630,7 @@ def inline_context(line, markup=False):
         elif not width:
             width = size - escaped(line, match.start())
             start = match.end() - width
-    return visible, width, start
+    return visible, width, start, bool(closing)
 
 
 HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>", b"<!": b">"}
@@ -918,20 +924,21 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
             continue
         if not fence and not following and not quote_end:
             prior_markup = markup and not boundary
-            visible, width, start = inline_context(line, prior_markup)
+            visible, width, start, closed = inline_context(
+                line, prior_markup, span_width
+            )
             unclosed = bool(width)
             inline_html = not raw_html
             text = bytearray(line)
             html_end = pending_literal(visible, prose=inline_html, mask=text)
             # Only a matched run can turn an apparent display delimiter back
             # into a code example. Unclosed spans still protect their paragraph.
-            if span_width:
-                if any(len(m[0]) == span_width for m in re.finditer(rb"`+", line)):
-                    span_width = 0
-                    math = False
+            if closed:
+                span_width = 0
+                math = False
             # A literal tick in a title, attribute or comment cannot cancel
             # a genuine math block when another tick occurs in the formula.
-            elif (
+            if (
                 width
                 and not (math or raw_html or title)
                 and text[start] == ord("`")
