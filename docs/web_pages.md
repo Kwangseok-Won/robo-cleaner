@@ -1,6 +1,6 @@
 # 웹 화면 열어 보기
 
-16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.7 · 관련 R-02–R-06
+16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.8 · 관련 R-02–R-06
 
 [관제 화면 검토](monitoring.md) · [두 에피소드 비교](review.md#8번-안착과-운반-실패-비교하기) · [빈 수납장 선택](multi_bin.md) · [30회 평가](eval.md) · [구조 대응표](structure.md)
 
@@ -24,6 +24,8 @@ npm run dev --prefix web/pages
 ```
 
 브라우저에서 [http://127.0.0.1:8766](http://127.0.0.1:8766)을 엽니다. 화면은 위쪽의 이름으로 옮겨 다닙니다. `Ctrl+C`로 끕니다.
+
+코드를 고쳤으면 `npm run lint --prefix web/pages`로 쓰지 않는 가져오기와 흔한 실수를 먼저 찾습니다. PR에서도 같은 검사를 하고, 비교 화면은 끝을 `web/compare`로 바꿉니다.
 
 `npm run build --prefix web/pages`는 `web/pages/dist/`에 완성된 화면을 만듭니다. 이 폴더를 정적 파일 서버에 올리면 그대로 열립니다. 파일을 더블 클릭하면 브라우저가 코드를 막아 열리지 않습니다. SO-101 모델의 라이선스 원문은 화면 아래에, npm 패키지의 라이선스는 `licenses.md`에 함께 들어갑니다. `@react-three/fiber`, `@react-three/rapier`와 `@dimforge/rapier3d-compat`은 배포된 패키지에 원문이 없어 이름만 적힙니다. 밖에 공개하기 전에 각 저장소의 원문을 더합니다.
 

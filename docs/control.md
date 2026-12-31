@@ -1,6 +1,6 @@
 # 제어 방식 · 사진에서 모터까지
 
-16일차 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.3 · 관련 R-02–R-05
+16일차 · 개발·시뮬레이션 작성 · QA 검토 · 상태 작성 · v0.4 · 관련 R-02–R-05
 
 [동작 설계](behavior.md) · [구동과 전원](drive.md) · [시스템 구조](architecture.md) · [파일럿 제안](pilot.md) · [외란에 강한 제어](robust_control.md) · [재는 코드](../scripts/check_control.py) · [테스트](../tests/integration/test_control.py)
 
@@ -59,6 +59,36 @@ flowchart TD
 
 - 이렇게 작은 까닭은 시뮬레이션의 서보가 단단해서입니다. 준비 자세의 어깨는 [0.3552N·m](drive.md#어깨가-블록-하나를-버틸-수-있나)를 내야 하는데, 0.020°만 벌어지면 그 힘이 나옵니다.
 - [실물을 어림한 값](drive.md#실물-팔의-처짐과-흔들림)처럼 55분의 1로 무르면 같은 힘에 1.1°가 벌어집니다. 그렇게 무른 팔로는 30회 동안 [상자를 하나도 옮기지 못했습니다](pilot.md#넣어-본-오차).
+
+<details>
+<summary>이 식만 따로 풀어 보기 · GNU Octave</summary>
+
+위의 두 각도는 로봇 없이 관절 하나의 식만 풀어도 나옵니다. [GNU Octave](https://octave.org/)는 문법이 MATLAB과 비슷한 무료 프로그램입니다. 아래를 `one_joint.m`으로 저장하고 `octave-cli one_joint.m`으로 실행합니다.
+
+```matlab
+P = 998.22; I = 0; D = 2.731;       % N m/rad, N m/(rad s), N m s/rad
+limit = 2.94; weight = 0.3552;      % N m, the most of the motor, what it has to hold
+inertia = 0.06; dt = 0.001;         % kg m^2 (assumed), s
+angle = 0; speed = 0; missing = 0;  % the goal is 0 rad
+for k = 1:3000                      % 3 s
+  missing = missing - angle * dt;
+  torque = -P * angle + I * missing - D * speed;
+  torque = max(-limit, min(limit, torque));
+  speed = speed + (torque - weight) / inertia * dt;
+  angle = angle + speed * dt;
+end
+fprintf("%.3f degrees from the goal\n", abs(angle) * 180 / pi);
+```
+
+| 바꿔 볼 곳 | 목표와의 차이 |
+| --- | ---: |
+| 그대로 | 0.020° |
+| 무른 서보 · `P = 998.22 / 55` | 1.121° |
+| 무른 서보에 적분을 더함 · 위와 함께 `I = 60` | 0.000° |
+
+관성은 가정한 값이고, 관절이 멈춰 선 각도는 관성을 바꿔도 같습니다. 관성을 많이 줄이면 `dt`도 함께 줄여야 합니다. `inertia = 0.001`이면 `dt = 0.001`에서는 계산이 흔들려 0.091°가 나오고, `dt = 0.0001`로 줄여야 0.020°가 됩니다. Octave 8.4로 풀었고 [Scilab](https://www.scilab.org/software/xcos) 2024.0으로도 둘째 줄이 같았습니다. Scilab에 든 Xcos로는 같은 식을 블록으로 그릴 수 있지만 해 보지 않았습니다. 혼자 식을 익힐 때만 쓰고 프로젝트의 코드와 평가에는 쓰지 않습니다. 여섯 관절이 함께 움직이고 물건에 닿는 힘은 MuJoCo가 계산합니다.
+
+</details>
 
 ### 움직이는 동안에는 왜 더 뒤처지나
 

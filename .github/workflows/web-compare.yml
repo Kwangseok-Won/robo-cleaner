@@ -4,6 +4,8 @@ on:
     paths:
       # The page, the server and everything the two recorded episodes come from.
       - web/compare/**
+      - web/.oxlintrc.json
+      - .node-version
       - scripts/**
       - src/**
       - config/**
@@ -27,7 +29,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Install uv and the libraries that draw without a screen
         run: |
@@ -39,6 +41,7 @@ jobs:
       - name: Compare every sample without a browser
         run: |
           npm ci --prefix web/compare --ignore-scripts
+          npm run lint --prefix web/compare
           npm test --prefix web/compare
       - name: Open the page in Chromium
         working-directory: web/compare

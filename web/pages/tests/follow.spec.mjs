@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { readReasons } from "../plugins.js";
-import { event, heard, line, many, test, words } from "./following.mjs";
+import { heard, line, many, test, words } from "./following.mjs";
 import { root } from "./git.mjs";
 
 const pages = fileURLToPath(new URL("..", import.meta.url));
@@ -282,7 +282,7 @@ test("an episode that a person stopped or held is none that failed", async ({ pa
   for (const [i, reason, ...rows] of [[1, "operator_stop", "중단 operator_stop", "멈춤 operator_stop"], [2, "operator_lost", "중단 operator_lost", "멈춤 operator_lost"], [3, "operator_pause", "잠깐 멈춤 operator_pause", "이어서 움직임"]]) {
     await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: i });
     await expect(place.locator("p")).toHaveText(["멈춘 곳 5.500초, 운반(carry) 단계를 시작하고 0.500초 뒤입니다. 들기 단계까지는 마쳤습니다.", new RegExp(`^${reason} 그 줄 보기 할 일`)]);
-    await expect.poll(async () => (await words(page)).filter((row) => /^5\.500초/.test(row))).toEqual(rows.map((row) => `5.500초 운반 ${row}`));
+    await expect.poll(async () => (await words(page)).filter((row) => row.startsWith("5.500초"))).toEqual(rows.map((row) => `5.500초 운반 ${row}`));
   }
 });
 

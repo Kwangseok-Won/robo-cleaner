@@ -5,7 +5,7 @@ import { PAGES } from "../plugins.js";
 import { contrast } from "./contrast.mjs";
 import { diff, git, root } from "./git.mjs";
 import { serve } from "./served.mjs";
-import { day14, files, fixes, fresh, main } from "./tables.mjs";
+import { files, fixes, fresh, main } from "./tables.mjs";
 
 const layouts = JSON.parse(await readFile(new URL("web/pages/src/eval/layouts.json", root), "utf8"));
 const { boxes } = JSON.parse(await readFile(new URL("web/pages/src/intro/scene.json", root), "utf8"));

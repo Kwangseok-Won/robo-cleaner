@@ -13,7 +13,7 @@ let count = 0, cut = false;
 line.on("robot:told", ({ id, ...answer }) => waiting.get(id)?.(answer));
 line.on("vite:ws:disconnect", () => { // Vite loads the page anew as soon as its server is there again
   cut = true;
-  for (const end of [...waiting.values()]) end({ words: "개발 서버에 닿지 않았습니다." });
+  for (const end of waiting.values()) end({ words: "개발 서버에 닿지 않았습니다." });
 });
 // What the program answers: its status and what it tells. Without a status there are words for why nobody knows more.
 const call = (command) => new Promise((done) => {

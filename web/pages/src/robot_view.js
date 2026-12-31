@@ -78,7 +78,7 @@ export function viewOf(canvas) {
       if (qpos?.length !== model.nq) return {};
       data.qpos.set(qpos);
       mj.mj_kinematics(model, data);
-      return { box: [...data.geom_xpos.slice(box, box + 3)], tip: [...data.site_xpos.slice(tip, tip + 3)] };
+      return { box: [...data.geom_xpos.subarray(box, box + 3)], tip: [...data.site_xpos.subarray(tip, tip + 3)] };
     },
     show(qpos) {
       data.qpos.set(qpos);

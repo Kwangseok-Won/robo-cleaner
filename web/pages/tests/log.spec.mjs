@@ -162,7 +162,7 @@ test("an episode that went wrong tells when, at which stage and which line of co
       const [file, line] = name.split(":"), { shared } = Object.values(found).flat().find((place) => place.name === name);
       expect([link, words]).toEqual(shared ? [`https://github.com/Kwangseok-Won/robo-cleaner/blob/${commit}/${file}#L${line}`, name] : [undefined, `${name} (이 PC의 파일)`]);
       // The line of code has the words of the reason, with {…} for what differs from episode to episode.
-      const code = git("show", `HEAD:${file}`).split("\n")[line - 1], first = reason.split(/[\[\d]| at /)[0].trim();
+      const code = git("show", `HEAD:${file}`).split("\n")[line - 1], first = reason.split(/[[\d]| at /)[0].trim();
       expect(code, `${name} ${reason}`).toContain(`"${first}`);
     }
   }

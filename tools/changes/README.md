@@ -5,7 +5,7 @@
 
 ## 한 번 준비하기
 
-CI는 Node.js 24.22.3을 사용합니다. 로컬에서는 [지원하는 Node.js 버전](package.json)과 npm을 준비하고 저장소 맨 위에서 실행합니다.
+CI는 [.node-version](../../.node-version)에 적은 Node.js 24.22.3을 사용합니다. 로컬에서는 [지원하는 Node.js 버전](package.json)과 npm을 준비하고 저장소 맨 위에서 실행합니다.
 
 ```bash
 npm ci --prefix tools/changes --ignore-scripts

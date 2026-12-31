@@ -4,6 +4,7 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
+    "lint": "oxlint -c ../.oxlintrc.json",
     "test": "node verify.mjs",
     "test:browser": "playwright test --project=chromium",
     "test:edge": "playwright test --project=msedge"
@@ -15,6 +16,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "oxlint": "1.98.0"
   }
 }
