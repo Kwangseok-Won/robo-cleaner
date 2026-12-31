@@ -2,6 +2,7 @@
 # and docker/check.sh hashes the same files in the checkout and compares the lists.
 # A change to any of them means the image must be built again.
 pyproject.toml
+LICENSE
 uv.lock
 .python-version
 docker/Dockerfile

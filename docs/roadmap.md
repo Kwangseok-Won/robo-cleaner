@@ -262,7 +262,7 @@ rosbridge 4.3.0과 Foxglove bridge 3.7.0이 Lyrical의 apt 저장소에 있는 �
   - 파일이 OpenUSD 형식입니다. MuJoCo가 [USD를 읽는 기능](https://mujoco.readthedocs.io/en/stable/OpenUSD/importing.html)은 아직 실험 단계이고, 그 패키지(`mujoco[usd]`)는 이 프로젝트의 Python 3.15에 설치되지 않습니다.
   - **라이선스가 물건마다 다릅니다.** 올린 쪽이 고르며 상업적으로 쓸 수 없는 것도 있습니다. [목록](https://huggingface.co/datasets/nvidia/simready-central-library)에 붙은 Apache-2.0은 목록에만 적용됩니다. 저장소에 넣기 전에 그 물건의 카드와 파일에 적힌 라이선스에서 고쳐서 다시 배포해도 되는지, 출처를 어디에 적는지 확인합니다.
   - 로봇팔, 집게와 창고 설비가 중심입니다. 컵이나 수납함처럼 책상에 놓는 물건이 있는지는 확인하지 못했습니다.
-- 이름이 YOLO여도 라이선스는 다릅니다. Ultralytics의 YOLO를 쓰면 유료 라이선스를 사지 않는 한 이 저장소 전체를 AGPL-3.0으로 공개해야 합니다([안내](https://www.ultralytics.com/license)). [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)는 Apache-2.0이고 지금 쓰는 OpenCV로 바로 돌아갑니다.
+- 이름이 YOLO여도 라이선스는 다릅니다. Ultralytics의 YOLO는 [AGPL-3.0](https://www.ultralytics.com/license)이고 [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)는 Apache-2.0입니다. 이 저장소를 [AGPL-3.0-or-later로 공개](licenses.md)하므로 둘 다 쓸 수 있습니다. YOLOX는 지금 쓰는 OpenCV로 바로 돌아갑니다.
 
 **목표물 기준.** 집어도 되는 물건을 어떻게 정할지입니다. 1단계는 마커로 정하고 신경망을 쓰지 않습니다. 모양이 다양해지면 **사진으로 등록한 물건만 집고 나머지는 모두 ‘미분류’로 두는 방법**부터 해 봅니다.
 
@@ -282,7 +282,7 @@ rosbridge 4.3.0과 Foxglove bridge 3.7.0이 Lyrical의 apt 저장소에 있는 �
 - **기준은 실제 카메라로 찍은 내 사진으로 정합니다.** 물건마다 등록용과 별도로 찍은 20장 가운데 가장 낮은 점수를 기준으로 삼습니다. 그다음 등록하지 않은 물건을 100가지쯤 보여 주고 통과하는 것이 있으면 기준을 올립니다. 시뮬레이션에서 정한 기준은 실제 사진에 맞지 않습니다.
 - **기준에 못 미치면 집지 않습니다.** 미분류 물건에도 추적 이름은 붙입니다. 지금의 설계에서는 이름이 비면 에피소드가 멈춥니다.
 - 지금 쓰는 OpenCV로 돌아가고, 물건 하나에 CPU로 0.1초쯤 걸립니다.
-- 가중치에는 [별도 라이선스](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md)가 붙습니다. 저장소에는 올리지 않고 내려받는 방법, 라이선스 링크와 “Built with DINOv3” 표시를 둡니다. 쓰기 어려우면 Apache-2.0인 [DINOv2](https://github.com/facebookresearch/dinov2)를 씁니다. 비슷한 물건을 조금 더 헷갈립니다.
+- DINOv3에는 쓰임을 막는 [별도 라이선스](https://ai.meta.com/resources/models-and-libraries/dinov3-license/)가 붙어 있어 AGPL로 공개하는 이 저장소와 [묶어서 배포할 수 없습니다](licenses.md#dinov3만-따로-두는-까닭). 저장소와 Docker 이미지에는 넣지 않고, 쓰는 사람이 직접 받습니다. 받는 방법, 라이선스 링크와 “Built with DINOv3” 표시를 둡니다. 쓰기 어려우면 Apache-2.0인 [DINOv2](https://github.com/facebookresearch/dinov2)를 씁니다. 비슷한 물건을 조금 더 헷갈립니다.
 
 **위치 재기.** [Scene v0의 방법](vision.md#물건은-어디에-있나)은 빨강, 초록, 파랑을 찾아 상자에 맞추므로 그대로 쓸 수 없습니다.
 

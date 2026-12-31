@@ -4,6 +4,7 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!LICENSE
 !config/robo_cleaner.toml
 !ros2/robo_cleaner_interfaces/CMakeLists.txt
 !ros2/robo_cleaner_interfaces/package.xml
