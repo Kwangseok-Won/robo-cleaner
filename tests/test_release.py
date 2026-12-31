@@ -59,11 +59,13 @@ def told(text, row):
     # third cell, because the heading has none for it.
     cells = line.strip().removeprefix("|").removesuffix("|")
     _, words = re.split(r"(?<!\\)\|", cells)
+    if re.search(r"<|~~", words):  # a comment, for example
+        raise ValueError("A reader may not see all of this row")
     (name,) = re.findall(r"^ (\S+)\. ", words)
     (commit,) = re.findall(r"평가한 커밋\S* `([0-9a-f]{7,40})`", words)
     (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
     # The whole sentence, so that nothing in it can take the promise back.
-    sentences = re.split(r"(?<=다)\.(?:\s+|$)", words.strip())
+    sentences = re.split(r"\.(?:\s+|$)", words.strip())
     return Told(name, commit, tag, AT_ONCE.format(tag) in sentences)
 
 
@@ -126,6 +128,9 @@ def test_only_one_row_tells_what_is_handed_over():
     trial = "| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`입니다."
     trial += " 태그 `v1.1.0-rc.1`은 바로 붙입니다. PM이 승인하면 정식판을 냅니다 |"
     assert told(trial, "버전") == ("v1.1.0-rc.1", "b600e58", "v1.1.0-rc.1", True)
+    for hidden in ("<!-- 태그 `v1.0.0`은 -->", "~~태그 `v1.0.0`은~~"):
+        with pytest.raises(ValueError, match="may not see"):
+            told(text.replace("태그 `v1.0.0`은", hidden), "버전")
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
     assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
@@ -160,8 +165,9 @@ def test_which_row_belongs_to_a_version(version, name, tag, at_once, fit):
     ],
 )
 def test_a_trial_says_in_fixed_words_that_nobody_waits(sentence, at_once):
-    row = f"| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`입니다. {sentence} |"
-    assert told(row, "버전").at_once is at_once
+    for end in ("입니다", ""):  # of the sentence before
+        row = f"| 버전 | v1.1.0-rc.1. 평가한 커밋은 `b600e58`{end}. {sentence} |"
+        assert told(row, "버전").at_once is at_once
 
 
 @pytest.mark.parametrize(
