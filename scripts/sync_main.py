@@ -659,6 +659,7 @@ def guard_code_spans(lines, edited):
     last = max(edited, default=-1)
     fence = title = html_end = ordered = None
     touched = ambiguous = markup = False
+    in_item = False
     tick_lines = 0
     for i, line in enumerate(lines):
         heading = re.match(rb" {0,3}#{1,6}(?:[ \t\n]|$)", line)
@@ -693,6 +694,7 @@ def guard_code_spans(lines, edited):
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
             tick_lines = 0
+            in_item = False
             html_end = pending_literal(line)
             continue
         visible, unclosed = inline_context(line)
@@ -701,6 +703,7 @@ def guard_code_spans(lines, edited):
             html_end = pending_literal(visible)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
+                in_item |= bool(item or marker)
                 ambiguous |= unclosed
                 continue
         previous, fence = fence, following
@@ -708,6 +711,12 @@ def guard_code_spans(lines, edited):
             check(i not in edited, "Edit inside a code block.")
         elif heading and line.startswith(b"#") and i <= last:
             title = line
+        # Unindented text can be a lazy continuation of a list item.
+        # Only the dedicated list checks can merge items during fallback.
+        if previous or fence or heading or rule or not line.strip():
+            in_item = False
+        elif item or marker:
+            in_item = True
         if previous or fence or boundary:
             touched = ambiguous = markup = False
             tick_lines = 0
@@ -726,6 +735,7 @@ def guard_code_spans(lines, edited):
         tick_lines += b"`" in line
         ambiguous |= unclosed or (markup and tick_lines > 1)
         check(not (ambiguous and touched), "Ambiguous Markdown code span.")
+        check(not (in_item and i in edited and not item), "List continuation conflict.")
     return title
 
 

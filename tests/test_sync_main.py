@@ -2937,6 +2937,43 @@ def test_later_indented_fence_does_not_block_prose(helper, tmp_path):
     assert result == b"One line\nTwo line\n\n    ~~~\n"
 
 
+@pytest.mark.parametrize("marker", [b"1.", b"1)", b"8.", b"-", b"*", b"+"])
+def test_list_continuation_is_not_independent_prose(helper, tmp_path, marker):
+    base = marker + b" Prepare\nUse low speed\nNear people\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"full"),
+            base.replace(b"people", b"children"),
+            tmp_path,
+        )
+
+
+def test_numbered_list_clean_git_merge_does_not_need_fallback(helper, tmp_path):
+    base = b"1. One\n2. Two\n3. Three\n4. Four\n5. Five\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"One", b"First"),
+        base.replace(b"Five", b"Last"),
+        tmp_path,
+    )
+    assert result == base.replace(b"One", b"First").replace(b"Five", b"Last")
+
+
+def test_list_continuation_ends_before_separate_paragraph(helper, tmp_path):
+    base = b"1. Prepare\nRead the instructions\n\nFirst line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
 def test_list_link_does_not_join_separate_inline_code_items(helper, tmp_path):
     base = b"- [Docs](guide.md)\n- Run `one`\n- Run `two`\n"
     result = helper["combine"](
