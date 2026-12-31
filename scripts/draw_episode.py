@@ -27,14 +27,13 @@ import argparse
 import hashlib
 import html
 import json
-import os
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import mujoco as mj
+import new_file
 import numpy as np
 import viser
 from mjviser import ViserMujocoScene
@@ -190,24 +189,6 @@ def draw(folder, contacts=False):
     return page.replace("<title>Viser</title>", title)
 
 
-def save(page, out):
-    """Write the page, unless another file has come there while it was drawn.
-
-    It is whole before it gets its name. So nothing is left of it if the disk is full.
-    """
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=out.parent) as own:
-        ready = Path(own) / "page.html"
-        ready.write_text(page, encoding="utf-8", newline="\n")
-        # Neither of them takes the place of a file that is there, as replace() does.
-        give = os.rename if os.name == "nt" else os.link
-        try:
-            give(ready, out)
-        except OSError:  # on some memory sticks and servers a file has one name only
-            with out.open("xb") as stream:  # but not over another file
-                stream.write(ready.read_bytes())
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -243,7 +224,7 @@ def main():
     # A link may lead to another episode before this one is drawn.
     folder = folder.resolve()
     out = args.out or folder / "episode.html"
-    if os.path.lexists(out):
+    if new_file.is_taken(out):
         parser.error(f"{out} is there, and it stays. Give a new name with --out")
     try:
         with redirect_stdout(StringIO()):  # viser tells the address of its server
@@ -251,7 +232,7 @@ def main():
     except (KeyError, OSError, TypeError, ValueError, mj.FatalError) as broken:
         parser.exit(1, f"{folder} cannot be drawn: {broken}\n")
     try:
-        save(page, out)
+        new_file.save(out, page.encode())
     except OSError as fault:
         parser.exit(1, f"{out} cannot be written: {fault}\n")
     print(f"{out.as_posix()} ({len(page) / 1e6:.1f} MB)")

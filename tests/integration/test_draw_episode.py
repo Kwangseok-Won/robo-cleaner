@@ -228,9 +228,7 @@ def meanwhile(tmp_path, monkeypatch, place, name, what, when=("open",)):
     monkeypatch.setenv("PLACE", str(place))
 
 
-@pytest.mark.parametrize(
-    "moment", [("model.mjb",), ("page.html", ("os.link", "os.rename"))]
-)
+@pytest.mark.parametrize("moment", [("model.mjb",), ("new", ("os.link", "os.rename"))])
 def test_a_file_that_comes_while_the_page_is_drawn_stays(
     draw, small, tmp_path, monkeypatch, moment
 ):
@@ -271,7 +269,7 @@ def test_a_memory_stick_gets_a_page_as_well(draw, small, tmp_path, monkeypatch):
     """On some of them a file cannot have a second name."""
     place = tmp_path / "stick/page.html"
     what = 'raise PermissionError("Operation not permitted")'
-    meanwhile(tmp_path, monkeypatch, place, "page.html", what, ("os.link", "os.rename"))
+    meanwhile(tmp_path, monkeypatch, place, "new", what, ("os.link", "os.rename"))
     done = draw(small, "--out", place)
     assert done.stdout.startswith(f"{place.as_posix()} ("), done.stderr
     assert "<title>1 failure: Lost grip</title>" in place.read_text(encoding="utf-8")
