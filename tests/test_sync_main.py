@@ -962,6 +962,61 @@ def interrupt_checkout(local, monkeypatch, at_merge):
     return old
 
 
+@pytest.mark.parametrize("keep", ["none", "existing", "late", "empty", "locked"])
+def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
+    local, upstream = clones
+    assets = local / "assets"
+    if keep == "existing":
+        assets.mkdir()
+    incoming = upstream / "assets/icons/a"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_bytes(b"icon\n")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Introduce nested path")
+
+    def interrupted(new):
+        (assets / "icons").mkdir(parents=True)
+        if keep != "empty":
+            (assets / "icons/a").write_bytes(incoming.read_bytes())
+        if keep == "late":
+            (assets / ".local").write_bytes(b"local")
+
+    old = interrupt_checkout(local, monkeypatch, interrupted)
+    if keep == "locked":
+        rmdir = Path.rmdir
+
+        def locked(path):
+            if path.absolute() == assets / "icons":
+                raise PermissionError("Sharing violation")
+            return rmdir(path)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "rmdir", locked)
+            with pytest.raises(PermissionError):
+                runpy.run_path(HELPER)["recover"]()
+        assert (local / ".git/robo-cleaner-pending.json").exists()
+    assert b"Recovered" in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert not (assets / "icons/a").exists()
+    if keep == "empty":
+        # No incoming file was observed here. The folder may be the user's.
+        assert (assets / "icons").is_dir()
+        return
+    assert not (assets / "icons").exists()
+    if keep == "late":
+        assert (assets / ".local").read_bytes() == b"local"
+    elif keep == "existing":
+        assert assets.is_dir()
+    else:
+        assert not assets.exists()
+        git(upstream, "rm", "-qr", "assets")
+        (upstream / "assets").write_bytes(b"file\n")
+        git(upstream, "add", "assets")
+        git(upstream, "commit", "-qm", "Replace folder with file")
+        assert b"Fast-forwarded" in scheduled(local)
+        assert assets.read_bytes() == b"file\n"
+
+
 @pytest.mark.parametrize("foreign", [False, True])
 def test_interrupted_checkout_with_new_index(editable_files, monkeypatch, foreign):
     local, upstream = editable_files
@@ -1853,7 +1908,10 @@ def test_many_incoming_ignore_files_without_related_local_rules(clones, unrelate
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX umask and execute bits")
-def test_rollback_respects_private_executable_umask(editable_files, monkeypatch):
+@pytest.mark.parametrize("mask,mode", [(0o077, 0o700), (0o022, 0o700), (0o022, 0o600)])
+def test_rollback_respects_private_executable_umask(
+    editable_files, monkeypatch, mask, mode
+):
     local, upstream = editable_files
     name = "private.sh"
     path = local / name
@@ -1863,7 +1921,9 @@ def test_rollback_respects_private_executable_umask(editable_files, monkeypatch)
     git(upstream, "add", "--chmod=+x", name)
     git(upstream, "commit", "-qm", "Private executable")
     git(local, "pull", "-q", "--ff-only")
-    path.chmod(0o700)
+    if mode == 0o600:
+        git(local, "config", "core.fileMode", "false")
+    path.chmod(mode)
     git(upstream, "rm", name)
     git(upstream, "commit", "-qm", "Remove private executable")
     old = interrupt_checkout(local, monkeypatch, lambda new: path.unlink())
@@ -1873,12 +1933,71 @@ def test_rollback_respects_private_executable_umask(editable_files, monkeypatch)
         [sys.executable, "-I", HELPER, "--scheduled"],
         cwd=local,
         check=True,
-        umask=0o077,
+        umask=mask,
     )
     assert not (local / ".git/robo-cleaner-pending.json").exists()
     assert git(local, "rev-parse", "HEAD") == old
     assert path.read_bytes() == original
-    assert path.stat().st_mode & 0o777 == 0o700
+    assert path.stat().st_mode & 0o777 == mode
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+@pytest.mark.parametrize("deleted", [True, False])
+def test_rollback_keeps_private_permissions(clones, monkeypatch, deleted):
+    local, upstream = clones
+    note = local / "note.md"
+    note.chmod(0o600)
+    if deleted:
+        git(upstream, "rm", "note.md")
+        git(upstream, "commit", "-qm", "Remove private document")
+
+    def checkout(new):
+        if deleted:
+            note.unlink()
+        else:
+            # Git replaces the original inode with one using the checkout umask.
+            note.write_bytes(b"new\n")
+            note.chmod(0o644)
+
+    old = interrupt_checkout(local, monkeypatch, checkout)
+    subprocess.run(
+        [sys.executable, "-I", HELPER, "--scheduled"],
+        cwd=local,
+        check=True,
+        umask=0o022,
+    )
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+    assert git(local, "rev-parse", "HEAD") == old
+    assert note.read_bytes() == b"old\n"
+    assert note.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires POSIX file permissions")
+def test_private_overlap_permissions(editable_files, monkeypatch):
+    local, upstream = editable_files
+    guide = local / "guide.md"
+    mine = b"# Local\n\nContent\n\nOld footer\n"
+    guide.write_bytes(mine)
+    guide.chmod(0o600)
+    (upstream / "guide.md").write_bytes(b"# Guide\n\nContent\n\nNew footer\n")
+    git(upstream, "commit", "-qam", "Footer update")
+    old = interrupt_checkout(local, monkeypatch, lambda new: None)
+    assert guide.stat().st_mode & 0o777 == 0o600
+
+    for _ in range(2):
+        subprocess.run(
+            [sys.executable, "-I", HELPER, "--scheduled"],
+            cwd=local,
+            check=True,
+            umask=0o022,
+        )
+        assert guide.stat().st_mode & 0o777 == 0o600
+        if git(local, "rev-parse", "HEAD") == old:
+            assert guide.read_bytes() == mine
+    assert git(local, "rev-parse", "HEAD") == git(upstream, "rev-parse", "HEAD")
+    assert guide.read_bytes() == mine.replace(b"Old footer", b"New footer")
+    for saved in (local / ".git/robo-cleaner-backups").glob("*/0/local"):
+        assert saved.stat().st_mode & 0o077 == 0
 
 
 @pytest.mark.parametrize(
@@ -2187,6 +2306,25 @@ def test_unsigned_merge_refusals_do_not_accumulate_backups(clones):
     assert git(local, "rev-parse", "HEAD") == target
 
 
+def test_unsigned_merge_preserves_edits_without_repeated_backup(editable_files):
+    local, upstream = editable_files
+    git(local, "config", "merge.verifySignatures", "true")
+    edit = local / ".gitignore"
+    mine = b"cache/\nprivate/\n"
+    edit.write_bytes(mine)
+    (upstream / ".gitignore").write_bytes(b"cache/\nother/\n")
+    git(upstream, "commit", "-qam", "Change rules")
+    old = git(local, "rev-parse", "HEAD")
+    for _ in range(2):
+        assert b"PAUSED" in scheduled(local)
+        assert git(local, "rev-parse", "HEAD") == old
+        assert edit.read_bytes() == mine
+        assert not list((local / ".git/robo-cleaner-backups").glob("*"))
+    git(local, "config", "--unset", "merge.verifySignatures")
+    assert b"Fast-forwarded" in scheduled(local)
+    assert edit.read_bytes() == b"cache/\nother/\nprivate/\n"
+
+
 def test_named_unset_filter_pauses_before_overlapping_edit(editable_files):
     local, upstream = editable_files
     # Both "-filter" and "filter=unset" are reported as "unset" by check-attr.
@@ -2212,3 +2350,44 @@ def test_named_unset_filter_pauses_before_overlapping_edit(editable_files):
     assert git(local, "rev-parse", "HEAD") == old
     assert not git(local, "diff", "--cached", "--name-only")
     assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
+def test_parent_removal_cannot_enable_an_existing_nested_exception(clones):
+    local, upstream = clones
+    (upstream / "out").mkdir()
+    (upstream / ".gitignore").write_bytes(b"*.log\nout/\n")
+    (upstream / "out/.gitignore").write_bytes(b"!run.log\n")
+    git(upstream, "add", "-f", ".gitignore", "out/.gitignore")
+    git(upstream, "commit", "-qm", "Ignore output directory and logs")
+    git(local, "pull", "-q", "--ff-only")
+    old = git(local, "rev-parse", "HEAD")
+    nested = local / "out/.gitignore"
+    nested.write_bytes(b"!run.log\ncache/\n")
+    (local / "out/run.log").write_bytes(b"hidden\n")
+    assert git(local, "check-ignore", "out/run.log") == b"out/run.log"
+    (upstream / ".gitignore").write_bytes(b"*.log\n")
+    git(upstream, "commit", "-qam", "Track output directory")
+    assert b"Competing ignore rules." in scheduled(local)
+    assert git(local, "rev-parse", "HEAD") == old
+    assert git(local, "check-ignore", "out/run.log") == b"out/run.log"
+    assert nested.read_bytes() == b"!run.log\ncache/\n"
+
+
+def test_different_markdown_moves_do_not_duplicate_one_rule(helper, tmp_path):
+    base = b"# Pending\nrule\n\n# Allow\na\nb\nc\n\n# Deny\nd\ne\nf\n"
+    removed = base.replace(b"rule\n", b"")
+    local = removed.replace(b"# Allow\n", b"# Allow\nrule\n")
+    remote = removed.replace(b"# Deny\n", b"# Deny\nrule\n")
+    with pytest.raises(helper["PauseError"], match="Duplicated Markdown line"):
+        helper["combine"]("policy.md", base, local, remote, tmp_path)
+
+
+@pytest.mark.parametrize("pairs", [1, 2])
+def test_agents_prose_uses_the_normal_markdown_merge(helper, tmp_path, pairs):
+    base = b"# Start\nfirst\nsecond\n"
+    if pairs == 2:
+        base += b"\n# Other\nalpha\nbeta\ngamma\ndelta\n\n# End\nthird\nfourth\n"
+    local = base.replace(b"first", b"one").replace(b"third", b"three")
+    remote = base.replace(b"second", b"two").replace(b"fourth", b"four")
+    expected = local.replace(b"second", b"two").replace(b"fourth", b"four")
+    assert helper["combine"]("AGENTS.md", base, local, remote, tmp_path) == expected

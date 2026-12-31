@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import csv
+import errno
 import hashlib
 import json
 import os
@@ -88,17 +89,20 @@ def folder(p):
     return p.is_dir() and not p.is_symlink() and not p.is_junction()
 
 
-def new_file(path, data):
-    with path.open("xb") as fp:
+def new_file(path, data, *, mode=0o666):
+    with open(path, "xb", opener=lambda p, flags: os.open(p, flags, mode)) as fp:
         fp.write(data)
         fp.flush()
         os.fsync(fp.fileno())
     check(path.read_bytes() == data, "File verification failed.")
 
 
-def publish(path, data):
+def publish(path, data, *, mode=None):
     temp = path.with_name(path.name + "." + uuid.uuid4().hex)
-    new_file(temp, data)
+    if mode is None:
+        new_file(temp, data)
+    else:
+        new_file(temp, data, mode=mode)
     os.replace(temp, path)
 
 
@@ -308,10 +312,13 @@ def guard_ignore(old, new, incoming, dirty):
 
     def adds_only(name, commit):
         before, after = read(name, old), read(name, commit)
+        # Removing a parent exclusion can activate even a pre-existing exception
+        # in the local child. Check all its rules, not just the appended lines.
+        rules = after[len(before) :] if commit else after
         return (
             (not before or before.endswith(b"\n"))
             and after.startswith(before)
-            and b"\n!" not in (b"\n" + after[len(before) :])
+            and b"\n!" not in (b"\n" + rules)
         )
 
     # Appending plain rules cannot expose anything, even in ignored directories.
@@ -659,6 +666,9 @@ def check_markdown(old, local, remote, result):
     for line in base:
         if not left[line] or not right[line]:
             check(not merged[line], "Removed Markdown line reappeared.")
+        elif base[line] == left[line] == right[line] == 1:
+            # A common deletion with two different destinations merges cleanly.
+            check(merged[line] <= 1, "Duplicated Markdown line after competing moves.")
 
 
 def combine(name, base, mine, other, scratch):
@@ -708,8 +718,14 @@ def combine(name, base, mine, other, scratch):
         except subprocess.CalledProcessError as exc:
             if not markdown or not 1 <= exc.returncode <= 127:
                 raise PauseError("Overlapping text edits.") from None
-            if key_name == "agents.md":
-                check(exc.returncode == 1, "Multiple list conflicts.")
+            if (
+                key_name == "agents.md"
+                and exc.returncode == 1
+                and any(
+                    a != b and a.startswith(b"- ") and b.startswith(b"- ")
+                    for a, b in zip(old.splitlines(), local.splitlines(), strict=False)
+                )
+            ):
                 result = replace_bullet(old, local, remote)
             else:
                 result = merge_markdown(old, local, remote)
@@ -802,7 +818,7 @@ def matches(path, expected):
         return False
     digest, executable = expected
     with path.open("rb") as stream:
-        if os.name != "nt":
+        if os.name != "nt" and executable is not None:
             mode = os.fstat(stream.fileno()).st_mode
             # Git tracks the owner bit. Even a group-only change on an
             # ordinary file is a user edit that a rollback must preserve.
@@ -890,8 +906,35 @@ def checkout_config():
     return digest.hexdigest()
 
 
+def missing_parents(old, new):
+    """Record only absent parents of incoming additions, never local folders."""
+    absent = set()
+    for name in names(*CHANGED, "--diff-filter=A", old, new, "--"):
+        for parent in safe_path(name).parents:
+            try:
+                parent.lstat()
+            except FileNotFoundError:
+                absent.add(parent.as_posix())
+            else:
+                break
+    return sorted(absent)
+
+
+def checkout_permissions(old, new):
+    """Git's tree omits private read/write bits. Save them before checkout."""
+    modes = {}
+    if os.name == "posix":
+        for name in sorted(names(*CHANGED, "--diff-filter=a", old, new, "--")):
+            path = safe_path(name)
+            check(ordinary(path), f"Check permissions of {name}.")
+            modes[name] = path.stat().st_mode & 0o777
+    return modes
+
+
 def snapshot(old, new, edits):
     config = checkout_config()
+    missing_dirs = missing_parents(old, new)
+    permissions = checkout_permissions(old, new)
     STORE.mkdir(exist_ok=True)
     check(folder(STORE), "Unexpected backup location.")
     batch = uuid.uuid4().hex
@@ -905,7 +948,7 @@ def snapshot(old, new, edits):
         for field, content in zip(
             ("local", "base", "incoming", "merged"), data, strict=True
         ):
-            new_file(slot / field, content)
+            new_file(slot / field, content, mode=0o600)
             hashes[field] = hashlib.sha256(content).hexdigest()
         records.append({"path": name, "hashes": hashes})
     manifest = {
@@ -914,6 +957,8 @@ def snapshot(old, new, edits):
         "new": new,
         "files": records,
         "checkout": config,
+        "missing_dirs": missing_dirs,
+        "permissions": permissions,
     }
     raw = json.dumps(manifest, indent=2).encode()
     new_file(root / "index.json", raw)
@@ -930,8 +975,23 @@ def verify_backup(slot, hashes, key):
     return data
 
 
-def restore_file(slot, record, arrived, head, started):
+def original_mode(permissions, name):
+    if os.name != "posix":
+        return 0o777
+    mode = permissions.get(name)
+    check(type(mode) is int and 0 <= mode <= 0o777, f"Check saved mode of {name}.")
+    return mode
+
+
+def check_mode(path, mode):
+    # Re-check on retries too. A saved copy may have changed since it was created.
+    if os.name == "posix":
+        check(not path.stat().st_mode & 0o7777 & ~mode, "Check recovery permissions.")
+
+
+def restore_file(slot, record, arrived, head, started, permissions):
     path = safe_path(record["path"])
+    mode = original_mode(permissions, record["path"]) & 0o666
     hashes = record["hashes"]
     expected = verify_backup(slot, hashes, "incoming" if arrived else "base")
     desired = verify_backup(slot, hashes, "merged" if arrived else "local")
@@ -979,6 +1039,7 @@ def restore_file(slot, record, arrived, head, started):
         ):
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
+            check_mode(saved, mode)
             move(saved, safe_path(record["path"]))
             return
         if (
@@ -994,6 +1055,7 @@ def restore_file(slot, record, arrived, head, started):
                 put_back_late_save(archive)
             ready()
             check(rev("HEAD") == head, "Checkout changed during recovery.")
+            check_mode(temp, mode)
             move(temp, safe_path(record["path"]))
             return
         new_file(held, b"missing")
@@ -1007,8 +1069,9 @@ def restore_file(slot, record, arrived, head, started):
         raise PauseError("New edit during sync.")
     check_replaceable(path, record["path"])
     if not os.path.lexists(temp):
-        publish(temp, desired)
+        publish(temp, desired, mode=mode)
     check(ordinary(temp) and temp.read_bytes() == desired, "Check saved replacement.")
+    check_mode(temp, mode)
     ready()
     check(rev("HEAD") == head, "Checkout changed during recovery.")
     try:
@@ -1032,7 +1095,7 @@ def fast_forward(new):
     )
 
 
-def checkout_digest(commit, name, base=None):
+def checkout_digest(commit, name, base=None, *, mode=None):
     """Hash Git's checkout representation on disk, with its EOL conversion."""
     entry = git("ls-tree", "-z", commit, "--", name)
     attrs = git("check-attr", "-z", "filter", "working-tree-encoding", "--", name)
@@ -1048,9 +1111,12 @@ def checkout_digest(commit, name, base=None):
             "cat-file", "--filters", f"--path={name}", f"{commit}:{name}", stdout=stream
         )
         stream.seek(0)
-        executable = entry.startswith(b"100755 ")
+        # For the rollback copy check_mode enforces the original local bits.
+        # With core.fileMode=false they can differ from the tree's owner bit.
+        executable = entry.startswith(b"100755 ") if base is None else None
         expected = hashlib.file_digest(stream, "sha256").digest(), executable
         if base is not None:
+            # Never add access via the recovery process's more permissive umask.
             if not os.path.lexists(base):
                 stream.seek(0)
                 # Partial writes must not look like a completed base on retry.
@@ -1063,7 +1129,7 @@ def checkout_digest(commit, name, base=None):
                         | getattr(os, "O_BINARY", 0)
                     )
                     # Apply the process umask at creation, including execute bits.
-                    fd = os.open(staged, flags, 0o777 if executable else 0o666)
+                    fd = os.open(staged, flags, mode)
                     with os.fdopen(fd, "wb") as saved:
                         shutil.copyfileobj(stream, saved)
                         saved.flush()
@@ -1071,10 +1137,11 @@ def checkout_digest(commit, name, base=None):
                     check(matches(staged, expected), f"Check copy of {name}.")
                     move(staged, base)
             check(matches(base, expected), f"Check saved base of {name}.")
+            check_mode(base, mode)
         return expected
 
 
-def undo_path(old, new, name, slot, added, deleted, clean, attributes):
+def undo_path(old, new, name, slot, added, deleted, clean, attributes, permissions):
     """Resume a single rollback, including a stop between its two moves."""
     path = safe_path(name)
     record, archive, base = slot / "path", slot / "incoming", slot / "base"
@@ -1129,7 +1196,8 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
             new_file(staged / "path", name.encode())
             staged.rename(slot)
     if not added:
-        previous = checkout_digest(old, name, base)
+        mode = original_mode(permissions, name)
+        previous = checkout_digest(old, name, base, mode=mode)
     ready()
     check(rev("HEAD") == old, "Checkout changed during recovery.")
     safe_path(name)
@@ -1152,10 +1220,11 @@ def undo_path(old, new, name, slot, added, deleted, clean, attributes):
             safe_path(name)
         check(not os.path.lexists(path), f"New edit in {name}.")
         check(matches(base, previous), "Checkout backup changed.")
+        check_mode(base, mode)
         move(base, path)
 
 
-def undo_checkout(old, new, root, edited):
+def undo_checkout(old, new, root, edited, permissions):
     """Archive only complete checkout files. Never remove a partial or later save."""
     changed = names(*CHANGED, old, new, "--")
     added = names(*CHANGED, "--diff-filter=A", old, new, "--")
@@ -1216,6 +1285,7 @@ def undo_checkout(old, new, root, edited):
                 name in deleted,
                 clean,
                 attributes,
+                permissions,
             )
             new_file(done, name.encode())
         except PauseError as exc:
@@ -1224,6 +1294,29 @@ def undo_checkout(old, new, root, edited):
             failures.append(access_error(name, exc))
     if failures:
         raise PauseError(" ".join(failures[:3]))
+
+
+def prune_checkout_dirs(root, manifest):
+    """Remove only empty parents of files actually archived during rollback."""
+    missing = set(manifest["missing_dirs"])
+    if not missing:
+        return
+    old, new = manifest["old"], manifest["new"]
+    candidates = set()
+    for name in names(*CHANGED, "--diff-filter=A", old, new, "--"):
+        token = hashlib.sha256((old + new + name).encode()).hexdigest()
+        slot = root / ("undo-" + token[:16])
+        if folder(slot) and ordinary(slot / "incoming"):
+            candidates.update(p for p in Path(name).parents if p.as_posix() in missing)
+    for parent in sorted(candidates, key=lambda p: len(p.parts), reverse=True):
+        path = safe_path(parent.as_posix())
+        if folder(path):
+            # Atomic empty-only removal. Leave late saves and occupied folders.
+            try:
+                path.rmdir()
+            except OSError as exc:
+                if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                    raise
 
 
 def resume_index(old, new, attempted):
@@ -1267,6 +1360,8 @@ def recover():
         "Check the backup index.",
     )
     old, new = manifest["old"], manifest["new"]
+    permissions = manifest.get("permissions")
+    check(isinstance(permissions, dict), "Check saved checkout permissions.")
     check(
         all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (old, new)),
         "Unexpected revision.",
@@ -1316,7 +1411,7 @@ def recover():
                     "Check recovery marker.",
                 )
                 continue
-            restore_file(slot, record, arrived, head, started)
+            restore_file(slot, record, arrived, head, started, permissions)
             new_file(done, token)
         except OSError as exc:
             pending.append(f"{i} ({access_error(record['path'], exc)})")
@@ -1333,7 +1428,7 @@ def recover():
     if not arrived:
         edited = {entry["path"] for entry in manifest["files"]}
         if started:
-            undo_checkout(old, new, root, edited)
+            undo_checkout(old, new, root, edited, permissions)
         elif attempted:
             # A refusal and a partial checkout can have the same exit code.
             # Never move unowned files, even on the next retry.
@@ -1343,6 +1438,8 @@ def recover():
             )
     check(not pending, f"Check backup {batch}, slots {', '.join(pending)}.")
     check(rev("HEAD") == head and JOURNAL.read_bytes() == raw, "Checkout changed.")
+    if started and not arrived:
+        prune_checkout_dirs(root, manifest)
     completed = root / ("applied.json" if arrived else "restored.json")
     move(JOURNAL, completed)
     if attempted and not started and not arrived and not manifest["files"]:
@@ -1365,6 +1462,20 @@ def recover():
 
 
 def advance(old, new, overlap, scheduled):
+    # Avoid moving user edits and filling the backup store on every retry of
+    # an unsigned tip. Git still enforces its trust policy during the merge.
+    if (
+        scheduled
+        and overlap
+        and git(
+            "config", "--bool", "--default", "false", "--get", "merge.verifySignatures"
+        )
+        == b"true\n"
+    ):
+        try:
+            git("verify-commit", new)
+        except subprocess.CalledProcessError as exc:
+            raise PauseError("Cannot verify the incoming commit signature.") from exc
     edits = prepare(old, new, overlap)
     ready()
     check(
@@ -1379,7 +1490,7 @@ def advance(old, new, overlap, scheduled):
         for i, (name, (local, base, _, _)) in enumerate(edits.items()):
             path = safe_path(name)
             slot = root / str(i)
-            new_file(slot / "clean", base)
+            new_file(slot / "clean", base, mode=path.stat().st_mode & 0o666)
             swap(path, local, slot / "clean", slot / "original")
         ready()
         check(

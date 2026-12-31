@@ -14,8 +14,8 @@ permissions:
 jobs:
   windows-sync:
     runs-on: windows-2025
-    # Recovery tests create disposable clones and start Git many times on Windows.
-    timeout-minutes: 15
+    # The smaller recovery suite already needed 13+ minutes on Windows.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
