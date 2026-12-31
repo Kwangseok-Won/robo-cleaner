@@ -151,7 +151,7 @@ QA의 테스트, 명세, 사람의 승인, 코드, pytest, 명세로 점검, 기
 - `web/pages/`의 [화면](docs/web_pages.md)을 바꾸면 `npm run test:browser --prefix web/pages`를 실행합니다. 수납장의 자리나 동작 시간을 바꾸면 `uv run --locked python scripts/record_intro.py`로 소개 Scene을, 30회 평가를 더하면 `uv run --locked python scripts/record_layouts.py`로 배치를 다시 기록합니다. 소개 Scene의 결과는 실험 결과로 쓰지 않습니다.
 - R-05의 상판 경계는 각 Scene의 `desk`에서 계산합니다. 탁자를 바꾸면 [경계 테스트](tests/integration/test_table_workspace.py), 기존 34건과 맨 위 상자 12건을 다시 확인합니다.
 - [수납장 선택](tests/integration/test_multi_bin.py)에서 테두리 번호와 빈자리를 사진으로 판정합니다. 초기 배치에만 쓰는 수납장 좌표와 점유 목록을 제어 입력으로 넘기지 않습니다. 모두 찼을 때는 집기 전에 멈춰야 합니다.
-- 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), README의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
+- 기능 표나 흐름을 바꾸면 [기능 분해서](docs/functions.md)의 다른 절, [기능 블록도](docs/img/function_blocks.svg)와 그 대체 글(alt text), [문서 안내](docs/README.md)의 "기능" 열, [개념 설계서](docs/concept.md)의 F 번호를 함께 대조합니다.
 - 코드는 영어로 씁니다. 식별자, 주석, docstring, 출력 문자열(도움말과 오류 메시지 포함)이 대상이고 코드 파일 이름은 ASCII snake_case입니다. 문서와 README의 설명은 한국어로 씁니다.
 - 개인 실습은 [자습서 브랜치](https://github.com/Kwangseok-Won/robo-cleaner/tree/tutorials/robot-simulation/tutorials)에서 이어 갑니다. 팀 프로젝트의 `main`에는 실습 파일을 넣지 않습니다.
 - 저장소 루트에서 Python 3.15와 uv를 사용합니다. 패키지 버전과 실행 환경은 [개발 환경 명세](docs/env.md)에서 확인합니다.
@@ -223,7 +223,7 @@ Scene v0 검사는 첫 줄이 `5 0.5`이고 모든 항목이 PASS여야 합니�
 ## 일차와 버전
 
 - 작성한 일차와 개정한 내용을 구분합니다. 뒤에 얻은 실험 결과는 실험한 일차의 문서에 적습니다. 기준을 바꾼 이유는 [개발 기록](docs/dev_log.md)에 남깁니다. 프로젝트 문서는 현재 파일로 가는 상대 링크를 씁니다.
-- 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), README의 일차별 링크를 함께 확인합니다.
+- 상태가 작성인 문서도 변경하면 버전을 올립니다. 문서 머리말, [산출물 목록](docs/register.md), [문서 안내](docs/README.md)의 일차별 링크를 함께 확인합니다.
 - v0.1 이후 개정본에는 초안 표시를 남기지 않습니다. 검토나 승인을 받기 전까지 상태는 작성입니다. [개발 기준](docs/wbs.md#개발-기준)의 버전도 산출물 목록과 맞춥니다.
 
 ## README 작성

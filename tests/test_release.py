@@ -62,7 +62,7 @@ def wrong(note, register, guide, version):
     tag, called = tag_of(version), names(version)
     (title,) = re.findall(r"\A# (.*) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (.*?) 릴리스 노트 \|", register, re.MULTILINE)
-    (guided,) = re.findall(r"\A# README · .* (\S+)$", guide, re.MULTILINE)
+    (guided,) = re.findall(r"\A# robo-cleaner · .* (\S+)$", guide, re.MULTILINE)
     fits = {
         "title": title in called,
         "register": entry in called,
@@ -120,7 +120,7 @@ def pages(name, tag, when):
 시험판은 `v1.1.0-rc.1`처럼 씁니다.
 """
     entry = f"| 없음 | {name} 릴리스 노트 | Release Note |\n"
-    return note, entry, f"# README · SO-101 {name}\n\nv9.9.9\n"
+    return note, entry, f"# robo-cleaner · SO-101 {name}\n\nv9.9.9\n"
 
 
 @pytest.mark.parametrize(
@@ -171,7 +171,7 @@ def test_a_trial_waits_for_nobody(when):
 def test_the_documents_tell_the_version_of_the_package():
     """Who raises one of them has to raise the others. The tag that they name is the one
     to set. Whether Git has that tag is not looked at."""
-    pages = "docs/release.md", "docs/register.md", "docs/README.md"
+    pages = "docs/release.md", "docs/register.md", "README.md"
     assert wrong(*map(read, pages), version()) == []
 
 

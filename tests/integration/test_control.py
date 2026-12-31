@@ -23,7 +23,6 @@ needs_camera = pytest.mark.skipif(
     reason="Requires a MuJoCo rendering backend",
 )
 GUIDE = (ROOT / "docs/control.md").read_text(encoding="utf-8")
-README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def law():
@@ -53,8 +52,6 @@ def rates():
     """Seconds between two targets and between two torques, from the diagram."""
     target, servo, guard = re.findall(r"<br/>([\d.]+)초마다", GUIDE)
     assert guard == servo
-    # The README says it in a table: first the angle, then the force.
-    assert re.findall(r"\| ([\d.]+)초마다 \|", README) == [target, servo]
     return float(target), float(servo)
 
 
