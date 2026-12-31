@@ -2902,6 +2902,8 @@ def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
         (b"![Action]", b"Set"),
         (b'[ref](url "`") [go]', b"Set`"),
         (b"Text <!-- note\nend --> [go]", b"Set"),
+        (b"Read [guide](url[). [go]", b"Set"),
+        (b"Use <em title=[>guide</em>. [go]", b"Set"),
     ],
 )
 def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix, label):
@@ -3080,6 +3082,16 @@ def test_markup_and_backticks_on_separate_lines_stay_ambiguous(helper, tmp_path)
 @pytest.mark.parametrize(
     "before,after",
     [
+        (b"Read [guide](url[).\n", b" ends with ].\n"),
+        (b"Read [guide](url_(path)[).\n", b" ends with ].\n"),
+        (b'Read [guide](url[ "title").\n', b" ends with ].\n"),
+        (b"Read ![guide](\nurl[).\n", b" ends with ].\n"),
+        (b"Read [guide](url[\n).\n", b" ends with ].\n"),
+        (b"Use <em title=[>guide</em>.\n", b" ends with ].\n"),
+        (b"Use <em title=[\nlang=en>guide</em>.\n", b" ends with ].\n"),
+        (b"Read <https://example.org/[>.\n", b" ends with ].\n"),
+        (b"[guide]: url[\n", b" ends with ].\n"),
+        (b"[guide]:\nurl[\n", b" ends with ].\n"),
         (b"Read [guide](url), type `[`.\n", b" ends with ].\n"),
         (b"Use <em>guide</em> then ``[``.\n", b" ends with ].\n"),
         (b'Read [guide](url "`"), type `[`.\n', b" ends with ].\n"),

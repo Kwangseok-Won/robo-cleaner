@@ -684,6 +684,9 @@ def mask_inline_literals(line, state, math, definition):
     """Hide code and quoted text from reference checks once the literal closes."""
     start = 0
     width, depth, quote = state
+    markup_start = None
+    closed_previous = False
+    destination = 0 if depth == REFERENCE_DESTINATION else None
     # Positive depth counts link parentheses. Tags and reference definitions
     # end at a different delimiter or on a new line without a title.
     if depth == LINK_DESTINATION:
@@ -742,21 +745,40 @@ def mask_inline_literals(line, state, math, definition):
                     depth -= 1
                     if not depth:
                         math = False
+            if not depth:
+                # Keep the closing bracket of the link label and the prose
+                # following the destination or HTML tag visible.
+                if markup_start is None:
+                    closed_previous = True
+                begin = markup_start or 0
+                line[begin : match.end()] = b" " * (match.end() - begin)
+                markup_start = None
         elif token.startswith(b"`"):
             width = len(token) - literal
             start = match.end() - width
         elif not literal:
             if token == b"](":
+                markup_start = match.end()
                 depth = 1 if NON_SPACE.search(line, match.end()) else LINK_DESTINATION
             elif token == b"]:" and match.start() == definition:
+                destination = match.end()
                 depth = (
                     REFERENCE_TITLE
                     if NON_SPACE.search(line, match.end())
                     else REFERENCE_DESTINATION
                 )
             elif token.startswith(b"<") and len(token) > 1:
+                markup_start = match.start()
                 depth = HTML_TAG_CONTEXT
-    return (width, depth, quote), math
+    if destination is not None:
+        # Bare destinations in reference definitions end at whitespace.
+        address = NON_SPACE.search(line, destination)
+        if address:
+            end = address.start()
+            while end < len(line) and line[end] > 32:
+                end += 1
+            line[address.start() : end] = b" " * (end - address.start())
+    return (width, depth, quote), math, closed_previous, markup_start
 
 
 def raw_html_after(line, active, paragraph_start):
@@ -908,7 +930,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
     tick_lines = 0
     label = None
     last_edit = -1
-    defining = False
+    defining = label_in_markup = False
     math = raw_html = inline_html = False
     span = (0, 0, None)
     for i, line in enumerate(lines):
@@ -1032,7 +1054,7 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
         paragraph_start = bool(not line.strip() or block or fence)
         if boundary or fence or following or html_block or raw_html:
             label = None
-            defining = False
+            defining = label_in_markup = False
             span = (0, 0, None)
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
@@ -1055,7 +1077,14 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                     span[1] == REFERENCE_TITLE and not span[2]
                 )
                 defining, definition = definition_marker(line, defining, can_start)
-                span, math = mask_inline_literals(text, span, math, definition)
+                span, math, closed, opening = mask_inline_literals(
+                    text, span, math, definition
+                )
+                # A bracket on an earlier line is ambiguous until the link
+                # or tag actually closes. Never discard one from prior prose.
+                if closed and label_in_markup:
+                    label = None
+                    label_in_markup = False
                 # A tick in a closed title may leave an odd raw tick count.
                 unclosed = unclosed and b"`" in text
                 # A shortcut reference can be just [label]. Look beyond the
@@ -1063,6 +1092,8 @@ def guard_code_spans(lines, edited, *, html_tags=frozenset()):
                 if i in edited:
                     last_edit = i
                 label = reference_start(line, text, label, i, last_edit, definition)
+                if label == i:
+                    label_in_markup = opening is not None and b"[" in text[opening:]
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed
