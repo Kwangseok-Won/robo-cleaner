@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Boundary } from "../boundary.jsx";
 import { mount } from "../mount.js";
-import { episodesOf, linesOf, nameOf, parse, spotOf, troubleOf } from "./events.js";
+import { episodesOf, linesOf, nameOf, parse, spotOf, troubleOf, wentWell } from "./events.js";
 import { placesOf } from "./places.js";
+import { said } from "./words.js";
 
 const Screen = lazy(() => import("./screen.jsx"));
+const Run = import.meta.env.DEV && lazy(() => import("./run.jsx"));
 
 const STORED = import.meta.glob("../../../../docs/demo/{day11/logs/events,bin8_events,recheck,ros2_events,day12/events}.jsonl", { query: "?raw", import: "default" });
 const SOURCES = {
@@ -33,12 +35,15 @@ function useEvents(source) {
   useEffect(() => {
     if (import.meta.env.DEV && source === "now") {
       const stream = new EventSource("./events");
+      let first; // what comes first on a connection tells of every run that has ended, and not only of the last changes
+      stream.onopen = () => { first = true; };
       const own = (old) => (old.source === source ? old : {}); // and nothing of the record before
       stream.onmessage = ({ data }) => {
-        const { start, lines = [], error } = JSON.parse(data);
+        const { start, lines = [], error, ended, quiet } = JSON.parse(data), all = first;
+        first = false;
         setState((old) => {
-          const { run = 0, events } = own(old), before = (!start && events) || [];
-          return { source, error, run: run + (start ? 1 : 0), events: [...before, ...parse(lines, before.at(-1))] };
+          const { run = 0, events: told, ended: known, still } = own(old), before = (!start && told) || [], events = [...before, ...parse(lines, before.at(-1))];
+          return { source, error, run: run + (start ? 1 : 0), ended: { __proto__: null, ...(!all && known), ...ended }, events, still: quiet ? events.length : start ? 0 : still };
         });
       };
       stream.onerror = () => setState((old) => ({ ...own(old), source, lost: true }));
@@ -65,7 +70,7 @@ function countOf(lines, events) {
 function Summary({ state: { source, events, lost, failed, error }, episodes, one }) {
   if (failed) return <p role="alert">기록을 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>;
   if (lost) return <p role="status">개발 서버와 끊겼습니다. 다시 켜지면 이어집니다.</p>;
-  if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({error}). 읽을 수 있게 되면 이어집니다.</p>;
+  if (error) return <p role="status"><code>logs/events.jsonl</code>을 읽지 못했습니다({said(error)}). 읽을 수 있게 되면 이어집니다.</p>;
   if (!events) return <p role="status">기록을 불러오는 중입니다.</p>;
   if (!events.length && source !== "now") return <p role="status">기록이 비어 있습니다.</p>;
   if (!events.length) return <p role="status">아직 기록이 없습니다. 다른 터미널에서 <code>uv run --locked robo-cleaner</code>를 실행하면 여기에 나옵니다.</p>;
@@ -81,7 +86,18 @@ function Summary({ state: { source, events, lost, failed, error }, episodes, one
 // The log is there to find where something went wrong, so this tells when, at which stage and why, and where to look.
 function Trouble({ one, onShow }) {
   const { event, stage, first, times, after, done, still } = troubleOf(one), { reason } = event, places = placesOf(reason);
-  const title = { stop: "멈춘 곳", halt: "멈춘 곳", cut: "기록이 끊긴 곳" }[one.state] ?? "문제가 난 곳"; // to stop before the grasp is often right
+  // What only the record of a run says stands in the same table as a program that broke off.
+  const { told } = one, why = one.reason ? <code>{one.reason}</code> : "까닭은 기록에 없습니다.", title = `${troubleIn(one)} 곳`, help = (!one.unsafe && HELP[told ? "cut" : one.state]) || FIRST;
+  const todo = <a href={`${RUNBOOK}#${help}`}>할 일</a>;
+  // The log ends as if nothing had happened, and only the record of the run says that something went wrong.
+  if (told && wentWell({ ...one, ...told })) {
+    return (
+      <section className="trouble" aria-label={title}>
+        <p><strong>{title}</strong> 로봇이 끝낸 뒤 결과를 저장할 때입니다. 로그에 남은 결과는 ‘{told.word}’입니다.</p>
+        <p>{why} {todo}</p>
+      </section>
+    );
+  }
   // The runbook and the code call a stage as the robot does.
   const own = nameOf(stage) !== stage && <>(<code>{stage}</code>)</>;
   const when = times.map((ends) => `${ends.map((time) => time.toFixed(3)).join("–")}초`).join(" 또는 ") + (times[0]?.length > 1 ? " 사이" : "");
@@ -93,9 +109,10 @@ function Trouble({ one, onShow }) {
         {one.unsafe && " 안전 위반이 있었습니다."}
       </p>
       {first && <p>로봇은 {first.sim_time_s.toFixed(3)}초, {nameOf(first.stage)} 단계에서 멈췄습니다{first.reason && <>(<code>{first.reason}</code>)</>}.</p>}
+      {told && <p>{told.state === "cut" ? "프로그램이 도중에 끝났습니다." : "이어서 결과를 저장하지 못했습니다."} {why}</p>}
       <p>
-        {reason ? <><code>{reason}</code> <button type="button" onClick={() => onShow(event)}>그 줄 보기</button></> : "까닭은 기록에 없습니다."}{" "}
-        <a href={`${RUNBOOK}#${(!one.unsafe && HELP[one.state]) || FIRST}`}>할 일</a>
+        {reason ? <><code>{reason}</code> <button type="button" onClick={() => onShow(event)}>그 줄 보기</button></> : told ? "" : "까닭은 기록에 없습니다."}{" "}
+        {todo}
         {places.length > 0 && (
           <span>
             이 까닭을 적는 코드
@@ -107,7 +124,13 @@ function Trouble({ one, onShow }) {
   );
 }
 
-const wentWell = ({ state, unsafe }) => !unsafe && (state === "success" || state === ""); // or it still runs
+const troubleIn = (one) => ({ stop: "멈춘", halt: "멈춘", cut: "기록이 끊긴" }[(one.told ?? one).state] ?? "문제가 난"); // to stop before the grasp is often right
+// Where the 3D view of a run begins, and the name of the button that leads back there. For a failure that only the
+// judge saw, the log knows no more than its stage. If the start of that is lost as well, there is no time at all.
+function beginOf(one) {
+  const [from, until] = (!wentWell(one) && troubleOf(one).times.at(-1)) || [0, 0], known = until === undefined;
+  return { at: from, back: known ? `${troubleIn(one)} 때` : from ? "그 단계의 처음" : "처음" };
+}
 // How often a replay has started and when, and how many events are there by now.
 const ALL = { count: 0, from: 0, shown: Infinity };
 const LONGEST = 2 ** 31 - 1; // ms. A longer wait would end at once
@@ -130,7 +153,7 @@ function Log() {
   const [sought, setSought] = useState(""), [found, setFound] = useState("");
   const find = useRef(null);
   const state = useEvents(source);
-  const episodes = useMemo(() => episodesOf(state.events ?? [], source === "now"), [state.events]);
+  const episodes = useMemo(() => episodesOf(state.events ?? [], source === "now", state.ended, state.still), [state.events, state.ended, state.still]);
   // An address may have only the beginning of an ID. If more than one begins like that, it opens none.
   const begin = wanted ? episodes.filter(({ id }) => id.startsWith(wanted)) : [];
   const one = begin.find(({ id }) => id === wanted) ?? (begin.length === 1 ? begin[0] : undefined);
@@ -204,17 +227,26 @@ function Log() {
           ))}
         </p>
       )}
-      <Suspense fallback={<p className="wait">터미널을 불러오는 중입니다.</p>}>
-        <Screen id={screen} lines={lines} follow={follow} find={find} onFound={setFound} />
-      </Suspense>
-      <p className="spoken" role="status">{follow && linesOf(events.slice(0, shown).slice(-1), raw).at(-1)?.replace(/\x1b\[\d+m/g, "")}</p>
-      <form className="tools" role="search" onSubmit={(event) => { event.preventDefault(); seek(sought); }}>
-        <label htmlFor="sought">찾기</label>
-        <input id="sought" type="search" value={sought} onChange={(event) => { setSought(event.target.value); seek(event.target.value, false, true); }} />
-        <button type="button" disabled={!sought} onClick={() => seek(sought, true)}>이전</button>
-        <button disabled={!sought}>다음</button>
-        <output>{sought && found}</output>
-      </form>
+      <div className="beside">
+        {Run && source === "now" && one && (
+          <Boundary key={one.id} fallback={<p className="none" role="alert">사진과 자세를 불러오지 못했습니다. 새로 고침을 눌러 다시 시도해 주세요.</p>}>
+            <Suspense fallback={<p className="none">사진과 자세를 불러오는 중입니다.</p>}><Run one={one} {...beginOf(one)} /></Suspense>
+          </Boundary>
+        )}
+        <div>
+          <Suspense fallback={<p className="wait">터미널을 불러오는 중입니다.</p>}>
+            <Screen id={screen} lines={lines} follow={follow} find={find} onFound={setFound} />
+          </Suspense>
+          <p className="spoken" role="status">{follow && linesOf(events.slice(0, shown).slice(-1), raw).at(-1)?.replace(/\x1b\[\d+m/g, "")}</p>
+          <form className="tools" role="search" onSubmit={(event) => { event.preventDefault(); seek(sought); }}>
+            <label htmlFor="sought">찾기</label>
+            <input id="sought" type="search" value={sought} onChange={(event) => { setSought(event.target.value); seek(event.target.value, false, true); }} />
+            <button type="button" disabled={!sought} onClick={() => seek(sought, true)}>이전</button>
+            <button disabled={!sought}>다음</button>
+            <output>{sought && found}</output>
+          </form>
+        </div>
+      </div>
     </>
   );
 }

@@ -1,5 +1,7 @@
 // What a run writes to logs/events.jsonl, as lines for a person. docs/spec/logger.md has the fields.
 // The tables have no prototype, so a word like "constructor" is not found in them.
+import { said } from "./words.js";
+
 const STAGES = {
   __proto__: null, SCAN: "촬영", SELECT: "수납장 선택", standby: "대기", unfold: "팔 펴기", prepare: "준비", approach: "접근",
   descend: "하강", close: "집기", hold: "유지", lift: "들기", carry: "운반", lower: "내리기", release: "놓기",
@@ -65,12 +67,39 @@ function ending(order, goesOn) {
 const isUnsafe = ({ safety, fallen }) => safety === "violation" || fallen?.length > 0;
 // The robot gives every episode a UUID. Its first eight signs are enough for a person.
 const shortOf = (id) => /^[0-9a-f]{8}(?=(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$)/.exec(id)?.[0] ?? id;
-// follows: whether a robot may still write to this log. Then its newest episode can go on, and no other one.
-export function episodesOf(events, follows) {
-  const all = new Map(), newest = follows ? events.findLast(({ broken }) => !broken)?.episode_id : undefined;
-  for (const event of events.filter(({ episode_id }) => episode_id)) {
-    if (!all.has(event.episode_id)) all.set(event.episode_id, []);
-    all.get(event.episode_id).push(event);
+export const wentWell = ({ state, unsafe }) => !unsafe && (state === "success" || state === ""); // or it still runs
+// The log is written before the record of a run. So it cannot tell that the record could not be stored, nor why the
+// program broke off. `record` has what the record says, and told what the log says.
+const DONE = ["success", "failure", "indeterminate", "stop", "halt"];
+const LOST = {
+  __proto__: null,
+  // The robot writes ERROR for a run without a verdict as well, with the reason of the judge. Nothing was lost there.
+  ERROR: ({ state, reason }, why) => state !== "error" && !(state === "indeterminate" && reason === why),
+  STOP: ({ state }) => ["success", "cut"].includes(state),
+  // Nobody can tell more than the log. If it has no end either, the run goes on or broke off.
+  NONE: ({ state }) => DONE.includes(state),
+  BROKEN: ({ state }) => DONE.includes(state),
+};
+function lostOf(own, record) {
+  const { status, reason = "" } = record ?? {}, lost = LOST[status]?.(own, reason), why = said(reason);
+  return lost ? { state: "error", word: EVENTS.error, reason: status === "BROKEN" ? `episode.json을 읽지 못함(${why})` : why, told: own } : own;
+}
+// follows: whether a robot may still write to this log. Then its newest episode can go on, and no other one, as
+// long as it has no record. ended: what the server tells of the runs, by their names. A run stores its record behind
+// the end of its log. So the record may still come, but not when another run has begun since then or when nobody has
+// written for a while. still: how many events were there when that was so.
+export function episodesOf(events, follows, ended = {}, still = 0) {
+  const all = new Map(), last = new Map(), newest = follows ? events.findLast(({ broken }) => !broken)?.episode_id : undefined;
+  let over = still; // nothing more comes from a run whose last event stands before this one
+  for (const [i, event] of events.entries()) {
+    const id = event.episode_id;
+    if (!id) continue;
+    if (!all.has(id)) {
+      all.set(id, []);
+      over = Math.max(i, still);
+    }
+    all.get(id).push(event);
+    last.set(id, i);
   }
   const alike = new Map(); // how many IDs begin with the same eight signs
   for (const id of all.keys()) alike.set(id.slice(0, 8), (alike.get(id.slice(0, 8)) ?? 0) + 1);
@@ -78,14 +107,20 @@ export function episodesOf(events, follows) {
     // The robot counts its events. One that comes late stays where it is in the log, but the count tells what came last.
     // An event that was written twice is still one.
     const order = [...new Map(own.filter(({ broken }) => !broken).map((event) => [event.line, event])).values()].sort((a, b) => a.seq - b.seq);
-    const twin = alike.get(id.slice(0, 8)) > 1;
+    const twin = alike.get(id.slice(0, 8)) > 1, record = ended[id]?.status === "NONE" && last.get(id) >= over ? undefined : ended[id];
     // Whatever comes at the end, a violation stays one.
-    return { id, twin, short: twin ? id : shortOf(id), events: own, order, unsafe: order.some(isUnsafe), ...ending(order, id === newest) };
+    const goesOn = id === newest && (!record || record.status === "NONE");
+    return { id, twin, short: twin ? id : shortOf(id), events: own, order, record, unsafe: order.some(isUnsafe), ...lostOf(ending(order, goesOn), record) };
   });
 }
 
 // Where an episode went wrong: the event that says so, the stage and when, and the last stage that was finished.
-export function troubleOf({ order, reason, state }) {
+export function troubleOf(one) {
+  const { order, unsafe, told } = one, { reason, state } = told ?? one;
+  if (told && wentWell({ state, unsafe })) { // only its record says so, and that has no time
+    const event = order.at(-1);
+    return { event, stage: "FINISH", times: [[event.sim_time_s]] };
+  }
   // The robot stops, or goes to STOP, and what comes after repeats the reason. A try before may have failed
   // for the same one, but that was not the end. A log may also give no reason, and then a stop in another
   // stage than the judge names is not the reason either.

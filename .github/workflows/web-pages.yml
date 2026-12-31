@@ -4,6 +4,7 @@ on:
     paths:
       # docker-check.yml compares what is stored when the code of the experiment changes.
       - web/pages/**
+      - web/compare/shapes.js  # The 3D view of a run takes its shapes from there.
       - models/**
       - docs/demo/day1[2-4]/**
       - tests/integration/test_record_*.py

@@ -25,14 +25,16 @@ async function loadModel(mj, record, bytes) {
     const hex = Array.from(digest, x => x.toString(16).padStart(2, "0")).join("");
     if (hex !== record.model_sha256) throw Error("Model checksum mismatch");
   }
-  const vfs = new mj.MjVFS();
+  // MjVFS.addBuffer() would take the 70 MB byte by byte, for many seconds.
+  const file = "/model.mjb", none = new mj.MjVFS();
+  mj.FS.writeFile(file, new Uint8Array(bytes), {canOwn: true});
   try {
-    vfs.addBuffer("model.mjb", new Uint8Array(bytes));
-    const model = mj.MjModel.mj_loadModel("model.mjb", vfs);
+    const model = mj.MjModel.mj_loadModel(file, none);
     if (model.nq !== record.nq) throw Error("Model qpos dimension mismatch");
     return model;
   } finally {
-    vfs.delete();
+    none.delete();
+    mj.FS.unlink(file);
   }
 }
 

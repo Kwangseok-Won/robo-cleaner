@@ -13,8 +13,27 @@
 /* A contrast theme would also show the text that lies there for a screen reader. */
 .screen { forced-color-adjust: none }
 /* The search stays in the window below these as well. */
-.troubled ~ .screen { height: clamp(220px, 100svh - 434px, 560px) }
-.trouble ~ .screen { height: clamp(200px, 100svh - 486px, 560px) }
+.troubled ~ .beside .screen { height: clamp(220px, 100svh - 434px, 560px) }
+.trouble ~ .beside .screen { height: clamp(200px, 100svh - 486px, 560px) }
+/* The poses of a run on the left, its log on the right and its photographs below that. In a narrow window all of
+   them are below each other. Without poses the photographs are on the left, and larger. Without both, the log
+   keeps the whole width. */
+.beside, .beside > *, .run > * { min-width: 0 }
+@media (min-width: 1000px) {
+  .beside:has(.poses, figure) { display: grid; grid-template-columns: 5fr 6fr; grid-template-rows: auto 1fr; gap: 0 16px }
+  .run { grid-area: 1 / 1 / 3 } .beside > :last-child { grid-column: 2 }
+  .run:has(.poses) { display: contents }
+  .poses { grid-area: 1 / 1 / 3 } .poses + .photos { grid-area: 2 / 2 }
+  main .beside:has(.poses) .screen { height: clamp(200px, 100svh - 624px, 420px) }
+}
+.none { padding: 10px 14px; color: var(--muted); background: #e9f0f5; border-radius: 12px; margin-bottom: 12px }
+.poses canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 60svh; border-radius: 12px; background: #e3ecf2; cursor: grab }
+.poses p { margin: 8px 0 2px; font-variant-numeric: tabular-nums }
+.poses input { display: block; width: 100%; height: 28px; margin: 0 0 8px; accent-color: var(--brand) }
+.photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px }
+.poses + .photos { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) }
+.photos figure { margin: 0 } .photos img { display: block; width: 100%; border-radius: 9px }
+.photos figcaption { margin-top: 4px; font-size: .84rem; color: var(--muted) }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 /* FitAddon takes this space into account, but not the space of .screen. */
 .screen .xterm { padding: 10px 4px 10px 12px }
@@ -22,7 +41,7 @@
 .screen:focus-within { outline: 3px solid #4c93d8; outline-offset: 2px }
 /* Without a mouse the terminal is as high as the log. The search stays in the window, or nobody gets to it. */
 @media not (any-pointer: fine) {
-  .wrap .screen { height: auto; min-height: 8rem }
+  .screen { height: auto !important; min-height: 8rem } /* whatever stands above or beside it */
   [role=search] { position: sticky; bottom: 0; margin: 0; padding-block: 8px; background: #f4f7f9 }
 }
 input[type=search] { font: inherit; font-size: 1rem; border: 1px solid var(--edge); border-radius: 9px; min-height: 40px; padding: 0 12px; flex: 0 1 18em; min-width: 6em }
