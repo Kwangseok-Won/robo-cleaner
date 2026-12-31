@@ -43,7 +43,14 @@
 
 - **이름이 같아도 부품이 다릅니다.** [한국 사양서](https://storage-asset.msi.com/specSheet/kr/nb/Cyborg%2017%20B2RWEKG-053XKR.pdf)의 제품은 Core 5 210H와 RTX 5050에 메모리가 8GB이고 운영 체제가 없습니다. [미국 사양서](https://storage-asset.msi.com/specSheet/us/nb/Cyborg%2017%20B2RWFKG-067US.pdf)의 제품은 Core 9 270H와 RTX 5060에 16GB이고 Windows 11 Home이 들어 있습니다. 제품에 적힌 전체 모델명(예: `B2RWEKG-053XKR`)으로 확인합니다.
 - **Docker 안에서 모터 제어 보드에 명령을 보내려면 USB를 넘겨야 합니다.** WSL 2는 USB 장치를 바로 보지 못합니다. [usbipd-win](https://learn.microsoft.com/windows/wsl/connect-usb)으로 넘기거나, 보드에 명령을 보내는 부분만 Windows의 Python에서 돌립니다. 둘 다 아직 해 보지 않았습니다.
-- **Linux에서는 PC가 잠든 시간을 로봇이 모릅니다.** 명령이 2초 끊기면 멈추는 [감시](../scripts/bin_guard.py)는 Python의 `time.monotonic()`으로 시간을 잽니다. 이 시계는 [Windows에서는 잠든 시간까지 세지만](https://learn.microsoft.com/windows/win32/sysinfo/acquiring-high-resolution-time-stamps) [Linux에서는 세지 않습니다](https://man7.org/linux/man-pages/man2/clock_gettime.2.html). 그래서 Linux PC에서는 깨어난 팔이 하던 움직임을 그대로 이어 갈 수 있습니다. 실물에 명령을 보내는 코드는 잠든 시간도 세는 `CLOCK_BOOTTIME`을 써야 합니다. 시뮬레이션에서 프로그램을 2.6초 세워 [`command_timeout`](runbook.md#움직이다가-실패했을-때)으로 멈추는 것은 확인했고, PC를 재워 보지는 않았습니다.
+- **PC가 잠들거나 프로그램이 멎으면 정지 명령도 보내지 못합니다.** 감시하는 코드가 같은 PC에 있기 때문입니다. 그동안 팔이 서 있을지, 상자를 계속 물고 있을지는 모터 제어 보드와 서보에 달렸고 아직 확인하지 않았습니다. 실물을 쓰기 전에 **PC 없이도 멈추는지** 확인합니다.
+  - **목표까지 다 가서 선 것은 멈춘 것이 아닙니다.** 위치를 맞추는 서보는 선이 빠져도 마지막에 받은 목표까지 계속 갈 수 있습니다.
+  - 준비 · 손이 닿는 곳에 [비상 정지](runbook.md#비상-정지)를, 팔 아래에 [받칠 것](drive.md#실물-서보와-전원)을 두고 상자 없이 합니다. 서보의 속도 한계를 낮추고, 가까운 목표로 손끝이 1초에 10mm로 가는지 먼저 봅니다.
+  - 시험 · 손끝이 100mm쯤 떨어진 목표를 한 번만 보내고, 절반쯤 갔을 때 USB 선을 뽑습니다. 프로그램을 세워서, 그리고 PC를 2초 넘게 재웠다 깨워서도 같은 시험을 합니다. 먼 목표를 한 번에 보내는 것은 이 시험에서만입니다. 평소에는 [조금씩 보냅니다](drive.md#실물-팔의-처짐과-흔들림).
+  - 통과 · 그때부터 2초 안에, 손끝이 20mm를 넘게 더 가지 않고 목표에 닿기 전에 멈춥니다. 멈춘 뒤에는 팔과 집게가 제힘으로 그 자세를 지킵니다. 힘이 풀려 받칠 것에 얹히거나, 깨어난 뒤 이어서 움직이면 통과가 아닙니다. 2초는 [명령이 끊겼을 때의 제한(S-03)](risk.md#어느-상태에서-누가-막을까)과 같습니다. 두 값 모두 잠정이고 PM과 QA가 정합니다.
+  - 통과하지 못하면 멈추는 장치를 따로 붙이고 다시 시험합니다. 그 전에는 쓰지 않습니다. 목표를 0.02초마다 조금씩 보내서 덜 가고 서는 것은 스스로 멈추는 기능이 아닙니다.
+  - 통과해도 상자를 계속 물고 있는지는 모릅니다. 상자를 들기 전에 따로 확인합니다.
+- **Linux에서는 PC가 잠든 시간을 로봇이 모릅니다.** 명령이 2초 끊기면 멈추는 [감시](../scripts/bin_guard.py)는 Python의 `time.monotonic()`으로 시간을 잽니다. 이 시계는 [Windows에서는 잠든 시간까지 세지만](https://learn.microsoft.com/windows/win32/sysinfo/acquiring-high-resolution-time-stamps) [Linux에서는 세지 않습니다](https://man7.org/linux/man-pages/man2/clock_gettime.2.html). 그래서 Linux PC에서는 깨어난 팔이 하던 움직임을 그대로 이어 갈 수 있습니다. Linux에서 실물에 명령을 보내는 코드는 잠든 시간도 세는 `CLOCK_BOOTTIME`을 써야 합니다. Windows의 Python에는 이 시계가 없으므로 `time.monotonic()`을 그대로 씁니다. WSL 2와 Docker 안의 프로그램은 Windows PC에서도 Linux의 시계를 씁니다. 시뮬레이션에서 프로그램을 2.6초 세워 [`command_timeout`](runbook.md#움직이다가-실패했을-때)으로 멈추는 것은 확인했고, PC를 재워 보지는 않았습니다.
 - USB의 위치와 절전은 [설명서](https://download-2.msi.com/archive/mnu_exe/nb/MS-15Q3_MS-2613_MS-17U3_v1.0_English.pdf)의 2-10–2-12쪽과 3-8쪽에 있습니다. 이 설명서는 15, 16, 17인치를 함께 다루고 제품 이름을 적지 않았습니다. 17인치의 가로와 세로, 단자가 사양서와 같아서 같은 제품으로 봤습니다.
 
 바퀴를 단 뒤 로봇에 싣는 컴퓨터는 [로드맵의 5단계](roadmap.md#5단계-바퀴와-충전)에서 봅니다.
