@@ -389,9 +389,10 @@ claude --mcp-config web/compare/mcp.json
 | [noVNC](https://github.com/novnc/noVNC) 1.7 | 프로그램의 창을 브라우저에서 보고 만지기 | 넣지 않았습니다. RViz 2의 창을 웹에서 보는 후보입니다. | RViz 2를 웹에서 볼 때입니다([2-2단계](roadmap.md#2-2단계-웹에서-제어하기)). VNC 서버와 [websockify](https://github.com/novnc/websockify)가 함께 필요합니다. 창을 통째로 조종하게 되므로 보기만 할 때는 `view_only`를 켭니다. |
 | [libvirt](https://libvirt.org/)와 [SPICE](https://www.spice-space.org/) | 가상 머신을 만들고 그 화면을 멀리서 보기 | 쓸 곳이 없습니다. 이 프로젝트는 [컨테이너](../docker/README.md)로 돌리고 가상 머신은 쓰지 않습니다. | 데스크톱이 든 가상 머신을 나눠 줄 때입니다. |
 | [Zenoh](https://github.com/eclipse-zenoh/zenoh#language-support) 1.10 | 여러 컴퓨터의 프로그램끼리 자료를 주고받기. ROS 2의 통신(DDS)을 대신할 수도 있습니다 | 넣지 않았습니다. [2-2단계](roadmap.md#2-2단계-웹에서-제어하기)의 첫 화면은 브라우저와 MuJoCo가 한 PC에 있고, 브라우저는 Zenoh에 바로 붙지 못합니다. [까닭을 아래에 적었습니다](#zenoh를-지금-쓰지-않는-까닭). | ROS 2 작업 노드를 두 컴퓨터로 나누고 그 사이가 Wi-Fi일 때입니다. [ROS 색인](https://index.ros.org/p/rmw_zenoh_cpp/)에 Lyrical용 `rmw_zenoh_cpp` 0.10이 있습니다. 같은 Wi-Fi에서 DDS와 함께 재고 고릅니다. |
+| [OpenSearch의 에이전트 스킬](https://github.com/opensearch-project/opensearch-agent-skills)과 [MCP 서버](https://docs.opensearch.org/latest/ai-agent-integrations/mcp-server/index/) 0.12 | 검색 서버에 모은 로그를 에이전트가 찾고 묶기. 자주 나오는 오류, 평소와 다른 값과 느린 구간 | 넣지 않았습니다. 지금의 로그는 파일 하나이고, 서버 없이 [명령 한 줄](#opensearch를-지금-쓰지-않는-까닭)로 까닭과 단계별로 셉니다. | 여러 PC나 로봇의 로그를 한곳에 모으거나, ROS 2 노드마다 나뉜 로그를 시각으로 이어 볼 때입니다. |
 
 - **Observable의 스킬**은 Observable 사이트의 에이전트에게 줄 지침을 적은 [노트북](https://observablehq.com/@observablehq/skills)입니다. 저장소에서 일하는 에이전트에게는 [작업 지침](../AGENTS.md)이 그 일을 합니다. [11월 13일 배포](https://observablehq.com/@observablehq/release-notes-2026-11-13)는 노트북의 이전 판 보기와 새 채팅에 스킬을 붙이는 주소(`?skill=`)를 더했고, Plot의 변경은 적혀 있지 않습니다. 결과를 Observable 노트북으로 공개할 때 다시 봅니다.
-- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh는 12월 31일에 봤습니다.
+- CVAT, CloudCompare, perception_open3d, MoveIt Visual Tools, CesiumJS, MSW, noVNC, libvirt와 SPICE는 설치해 보지 않았습니다. 12월 30일에는 perception_open3d와 MoveIt Visual Tools, 그리고 표에서 MSW부터 SPICE까지 확인했습니다. Zenoh와 OpenSearch는 12월 31일에 봤습니다. OpenSearch도 설치해 보지 않았습니다.
 
 #### Zenoh를 지금 쓰지 않는 까닭
 
@@ -401,6 +402,23 @@ claude --mcp-config web/compare/mcp.json
 - **속도는 지금의 문제가 아닙니다.** 비교한 글에서 두 컴퓨터 사이의 지연은 Zenoh 13–41µs, DDS 37µs, MQTT 45µs, Kafka 81µs입니다. 가장 느린 Kafka도 멈추기의 한도인 0.5초에 견주면 6천분의 1이 안 됩니다. 우리가 한 컴퓨터 안에서 명령을 보내고 되돌려받으니 Zenoh는 0.045ms, HTTP는 0.109ms였습니다(1,000번의 중앙값). 비교한 글은 Zenoh를 만든 곳이 2023년에 0.7의 후보판으로 쟀고, Wi-Fi와 끊긴 연결, 보안은 다루지 않습니다.
 - **연결이 살아 있다는 표시로 멈출 때를 정하면 늦습니다.** 상대 프로그램을 끄니 1ms 만에 알렸지만, 켜 둔 채 멎게 하니 기본 설정으로 8.5초가 걸렸습니다. 무엇으로 연결하든 로봇이 마지막 명령을 받은 때부터 직접 시간을 잽니다.
 - **기본 설정은 열려 있습니다.** 모든 주소에서 접속을 받고 멀티캐스트로 주변의 프로그램을 찾습니다. 한 컴퓨터에서만 쓰려면 듣는 주소를 `127.0.0.1`로 바꾸고 찾기를 끕니다. IPv6가 없는 컴퓨터에서는 기본 설정으로 시작하지 못했습니다.
+
+#### OpenSearch를 지금 쓰지 않는 까닭
+
+에이전트 스킬은 에이전트에게 주는 지침이고, MCP 서버는 에이전트가 OpenSearch에 묻는 통로입니다. 로그는 OpenSearch에 따로 넣어야 합니다. 저장소의 스킬과 스크립트, MCP 서버의 문서를 읽었습니다.
+
+**지금은 파일에 바로 묻는 편이 간단합니다.** 로봇이 어느 단계에서 왜 자주 멈추는지는 저장소 루트에서 아래 명령으로 셉니다. [DuckDB](https://duckdb.org/)가 파일을 읽기만 하고 끝나므로 켜 둘 서버가 없습니다.
+
+```bash
+uvx --from duckdb-cli==2.0.1 duckdb -c "select reason, stage, count(distinct episode_id) as episodes from 'logs/events.jsonl' where event = 'stopped' group by all order by episodes desc"
+```
+
+[12일차 평가](demo/day12/events.jsonl)의 30회에서는 `No empty bin`이 `SELECT`에서 3회로 가장 많습니다. 이 기록을 되풀이해 만든 10,020회(사건 127,588건, 26MB)도 0.5초 안팎에 셌습니다. 판정기만 찾은 실패는 `judged` 사건의 `fault_stage`에 있습니다. 한 에피소드를 자세히 볼 때는 [실행 로그](web_pages.md#실행-로그)를 씁니다.
+
+- **서버를 켜 두어야 합니다.** 로그 분석 스킬은 켜져 있는 OpenSearch에 묻기만 합니다. [Docker 안내](https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/)는 메모리를 4GB 이상 주라고 하고, [로그를 넣는 안내](https://docs.opensearch.org/latest/observing-your-data/log-ingestion/)는 Fluent Bit, Data Prepper와 Dashboards를 함께 띄웁니다.
+- **로컬로 띄우는 스크립트는 그대로 쓰지 않습니다.** [기본값](https://github.com/opensearch-project/opensearch-agent-skills/blob/main/skills/opensearch-skills/scripts/start_opensearch.sh)이 로그인을 끄고 포트 9200과 9600을 모든 네트워크 주소로 엽니다. 같은 Wi-Fi의 누구나 읽고 지울 수 있습니다. 데이터를 둘 볼륨도 없어 다시 띄우면 사라집니다. 쓰려면 포트 앞에 `127.0.0.1:`을 붙이고 볼륨을 더합니다.
+- **MCP 서버는 처음부터 지우는 일까지 합니다.** 기본으로 켜진 `GenericOpenSearchApiTool`이 모든 API를 부릅니다. `OPENSEARCH_SETTINGS_ALLOW_WRITE=false`로 쓰기를 끄고 필요한 도구만 켭니다.
+- **스킬은 MCP 서버가 없으면 `.mcp.json` 같은 에이전트의 설정 파일에 스스로 적어 넣습니다.** 먼저 물어보라는 말은 없습니다. 써 볼 때는 다른 폴더에서 합니다.
 
 #### 물리 엔진을 바꾸면 결과가 달라지는지
 
