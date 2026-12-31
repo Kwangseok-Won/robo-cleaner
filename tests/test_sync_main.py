@@ -2887,6 +2887,123 @@ def test_literal_tick_cannot_hide_an_html_comment(helper, tmp_path, prefix):
         )
 
 
+@pytest.mark.parametrize("prefix", [b"[Action]", b"", b"![Action]"])
+def test_multiline_reference_label_is_not_prose(helper, tmp_path, prefix):
+    # Both edits resolve independently. Their combination has no definition.
+    base = (
+        prefix + b"[Set\nlow\nspeed\nmode]\n\n"
+        b"[Set low speed mode]: /original\n"
+        b"[Set high speed mode]: /local\n"
+        b"[Set low torque mode]: /remote\n"
+    )
+    with pytest.raises(helper["PauseError"], match="reference"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"\nlow\n", b"\nhigh\n"),
+            base.replace(b"\nspeed\n", b"\ntorque\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        b'[Set\nlow\nspeed\nmode`]: /guide "title`"\n',
+        b"[Set \\]\nlow\nspeed\nmode]: /guide\n",
+    ],
+)
+def test_multiline_reference_definition_is_not_prose(helper, tmp_path, base):
+    with pytest.raises(helper["PauseError"], match="reference"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"low", b"high"),
+            base.replace(b"speed", b"torque"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        b"$$\nf(x,y)=\nx\n$$\n",
+        b"  $$\t\nf(x,y)=\nx\n  $$\t\n",
+        b"<em>Formula</em>\n$$\nf(x,y)=\nx\n$$\n",
+        b"$$\n\n$$$\nf(x,y)=\nx\n$$\n",
+    ],
+)
+def test_display_math_is_not_prose(helper, tmp_path, base):
+    with pytest.raises(helper["PauseError"], match="math"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"f(x,y)", b"f(x)"),
+            base.replace(b"\nx\n", b"\nx+y\n"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        b"[Action][Set\nmode]\n\n[Set mode]: /guide\n\n",
+        b"Read [a](url) and [b](url).\n",
+        b"Open \\[ for an example.\n",
+        b"---\nprice: |\n  $$\n---\n",
+        b"~~~\n$$\n~~~\n",
+        b"<!--\n$$\n-->\n",
+        b"<div>\n$$\n</div>\n\n",
+        b"$$\nf(x)=\nx\n$$\n\n",
+        b"Write \\<!-- to start.\n\n",
+        b"Write " + b"\\" * 3 + b"<!-- to start.\n\n",
+    ],
+)
+def test_markdown_examples_leave_separate_prose_editable(helper, tmp_path, prefix):
+    base = prefix + b"First line\nSecond line\n"
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == prefix + b"One line\nTwo line\n"
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (b"<div>\nText \\<!--", b"-->\n</div>"),
+        (b"$$\n~~~txt\n$$", b"~~~"),
+        (b"$$\n<!--\n$$", b"-->"),
+    ],
+)
+def test_math_and_escapes_do_not_hide_literals(helper, tmp_path, before, after):
+    base = before + b"\nFirst line\nSecond line\n" + after + b"\n"
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("prefix", [b"\\" * 2, b"\\" * 4, b"\\<!-- then "])
+def test_unescaped_comment_opener_still_protects_edits(helper, tmp_path, prefix):
+    base = b"Text " + prefix + b"<!--\nFirst line\nSecond line\n-->\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
 @pytest.mark.parametrize("underline", [b"===", b"---", b"  -\t", b"   == "])
 def test_multiline_setext_heading_is_not_prose(helper, tmp_path, underline):
     base = b"Allow\nvisitors\n" + underline

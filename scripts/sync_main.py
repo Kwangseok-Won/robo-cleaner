@@ -590,6 +590,14 @@ MARKUP = re.compile(
 )
 
 
+def escaped(line, pos):
+    """An odd run of immediately preceding backslashes escapes punctuation."""
+    start = pos
+    while start and line[start - 1] == ord("\\"):
+        start -= 1
+    return (pos - start) % 2 == 1
+
+
 def inline_context(line, markup=False):
     """Mask complete single-line code spans before scanning for HTML openers."""
     width = start = 0
@@ -606,16 +614,15 @@ def inline_context(line, markup=False):
             visible[start : match.end()] = b" " * (match.end() - start)
             width = 0
         elif not width:
-            pos = match.start()
-            while pos and line[pos - 1] == ord("\\"):
-                pos -= 1
-            width = size - (match.start() - pos) % 2
+            width = size - escaped(line, match.start())
             start = match.end() - width
     return visible, bool(width)
 
 
 HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>"}
 HTML_START = re.compile(b"|".join(map(re.escape, HTML_END)))
+HTML_TAG = re.compile(rb" {0,3}</?[a-zA-Z][a-zA-Z0-9-]*(?=[\s/>]|$)")
+STANDALONE_TAG = re.compile(rb" {0,3}</?[a-zA-Z][a-zA-Z0-9-]*/?>[ \t]*\n?")
 HTML_CODE = re.compile(
     rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
     rb"(?=[\s/>]|$)",
@@ -623,7 +630,7 @@ HTML_CODE = re.compile(
 )
 
 
-def pending_literal(line, closing=None):
+def pending_literal(line, closing=None, *, prose=False):
     """Consume HTML literals in order, including any after a terminator."""
     pos = 0
     while True:
@@ -635,8 +642,8 @@ def pending_literal(line, closing=None):
         match = HTML_START.search(line, pos)
         if not match:
             return None
-        closing = HTML_END[match[0]]
         pos = match.end()
+        closing = None if prose and escaped(line, match.start()) else HTML_END[match[0]]
 
 
 def has_html_code(data):
@@ -654,7 +661,7 @@ def has_html_code(data):
                 continue
             candidate = fence_after(None, line)
             if not candidate:
-                closing = pending_literal(inline_context(line)[0])
+                closing = pending_literal(inline_context(line)[0], prose=True)
             fence = candidate
         else:
             inside |= bool(HTML_CODE.search(line))
@@ -734,6 +741,25 @@ def list_depth(line, depth, after_blank, block, starts_item):
     return None if after_blank else depth
 
 
+def reference_start(line, visible, start, index, last_edit):
+    """Track possible reference labels, including shortcut links and definitions."""
+    for bracket in re.finditer(rb"[][]", line):
+        pos = bracket.start()
+        if escaped(line, pos):
+            continue
+        if bracket[0] == b"[":
+            if visible[pos] == ord("["):
+                start = index
+        elif start is not None:
+            # Backticks in the label and title can mask a real closing bracket.
+            check(
+                start == index or last_edit < start,
+                "Edit inside a multiline reference label.",
+            )
+            start = None
+    return start
+
+
 def guard_code_spans(lines, edited):
     """Check edited paragraphs and return the enclosing section for list edits."""
     last = max(edited, default=-1)
@@ -746,6 +772,9 @@ def guard_code_spans(lines, edited):
     paragraph_start = True
     paragraph = 0
     tick_lines = 0
+    label = None
+    last_edit = -1
+    math = raw_html = possible_html = False
     for i, line in enumerate(lines):
         heading = ATX_HEADING.match(line)
         # A list can interrupt prose only with content, and an ordered
@@ -779,6 +808,19 @@ def guard_code_spans(lines, edited):
             html_end = pending_literal(line, html_end)
             continue
         following = fence_after(fence, line)
+        if not fence:
+            # Keep escapes literal in possible HTML blocks. Only a stand-alone
+            # tag at a paragraph boundary is enough to rule out display math.
+            if not line.strip():
+                raw_html = possible_html = False
+            elif HTML_TAG.match(line):
+                possible_html = True
+                if paragraph_start and STANDALONE_TAG.fullmatch(line):
+                    raw_html = True
+            # Track math independently so it cannot mask code or comments.
+            if not raw_html and re.fullmatch(rb" {0,3}\$\$[ \t]*\n?", line):
+                math = not math
+            check(not math or i not in edited, "Edit inside a math block.")
         html_block = not line.startswith(b"    ") and HTML_START.match(
             line.lstrip(b" ")
         )
@@ -819,6 +861,8 @@ def guard_code_spans(lines, edited):
                 section.pop()
             section.append((level, lines[paragraph : i + 1]))
         paragraph_start = bool(not line.strip() or block or fence)
+        if boundary or fence or following or html_block:
+            label = None
         if not fence and html_block:
             check(i not in edited, "Edit inside HTML.")
             touched = ambiguous = markup = False
@@ -827,7 +871,12 @@ def guard_code_spans(lines, edited):
             continue
         if not fence and not following and not quote_end:
             visible, unclosed = inline_context(line, markup and not boundary)
-            html_end = pending_literal(visible)
+            # A shortcut reference can be just [label]. Look up to its closing
+            # bracket, including lines after the last edit in this paragraph.
+            if i in edited:
+                last_edit = i
+            label = reference_start(line, visible, label, i, last_edit)
+            html_end = pending_literal(visible, prose=not possible_html)
             if html_end:
                 check(i not in edited, "Edit inside HTML.")
                 ambiguous |= unclosed
