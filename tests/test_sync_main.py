@@ -1052,15 +1052,15 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
 
     old = interrupt_checkout(local, monkeypatch, interrupted)
     if keep in ("locked", "parent_file"):
-        rmdir = Path.rmdir
+        rmdir = os.rmdir
 
-        def locked(path):
-            if path.absolute() == assets / "icons":
+        def locked(path, *, dir_fd=None):
+            if Path(path).name == "icons":
                 raise PermissionError("Sharing violation")
-            return rmdir(path)
+            return rmdir(path, dir_fd=dir_fd)
 
         with monkeypatch.context() as patch:
-            patch.setattr(Path, "rmdir", locked)
+            patch.setattr(os, "rmdir", locked)
             with pytest.raises(PermissionError):
                 runpy.run_path(HELPER)["recover"]()
         assert (local / ".git/robo-cleaner-pending.json").exists()
@@ -1094,6 +1094,38 @@ def test_rollback_new_checkout_directories(clones, monkeypatch, keep):
         assert assets.read_bytes() == b"file\n"
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Needs POSIX directory descriptors")
+def test_prune_does_not_follow_a_swapped_parent(clones, monkeypatch):
+    local, upstream = clones
+    assets = local / "assets"
+    outside = local.parent / "outside"
+    (outside / "icons").mkdir(parents=True)
+    (upstream / "assets/icons").mkdir(parents=True)
+    (upstream / "assets/icons/a").write_bytes(b"icon")
+    git(upstream, "add", "assets")
+    git(upstream, "commit", "-qm", "Add nested icon")
+
+    def checkout(new):
+        (assets / "icons").mkdir(parents=True)
+        (assets / "icons/a").write_bytes(b"icon")
+
+    interrupt_checkout(local, monkeypatch, checkout)
+    rmdir = os.rmdir
+
+    def replace_after_check(path, *, dir_fd=None):
+        if Path(path).name == "icons":
+            assets.rename(local / "moved")
+            assets.symlink_to(outside, target_is_directory=True)
+        return rmdir(path, dir_fd=dir_fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rmdir", replace_after_check)
+        runpy.run_path(HELPER)["recover"]()
+    assert assets.is_symlink() and (outside / "icons").is_dir()
+    assert not (local / "moved/icons").exists()
+    assert not (local / ".git/robo-cleaner-pending.json").exists()
+
+
 @pytest.mark.parametrize("state", ["removed", "absent", "occupied"])
 def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
     local, upstream = clones
@@ -1115,12 +1147,12 @@ def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
     interrupt_checkout(local, monkeypatch, interrupted)
     recover = runpy.run_path(HELPER)["recover"]
     prune = recover.__globals__["prune_checkout_dirs"]
-    rmdir = Path.rmdir
+    rmdir = os.rmdir
 
-    def lock_parent(path):
-        if path.absolute() == assets:
+    def lock_parent(path, *, dir_fd=None):
+        if Path(path).absolute() == assets:
             raise PermissionError("Sharing violation")
-        return rmdir(path)
+        return rmdir(path, dir_fd=dir_fd)
 
     def before_pruning(root, manifest):
         if state == "absent":
@@ -1128,7 +1160,7 @@ def test_retry_prunes_only_unfinished_directories(clones, monkeypatch, state):
         if state == "occupied":
             (icons / ".local").write_bytes(b"local")
         with monkeypatch.context() as patch:
-            patch.setattr(Path, "rmdir", lock_parent)
+            patch.setattr(os, "rmdir", lock_parent)
             prune(root, manifest)
 
     recover.__globals__["prune_checkout_dirs"] = before_pruning
@@ -1199,17 +1231,17 @@ def test_interrupted_prune_checks_directory_identity(clones, monkeypatch, stop):
     interrupt_checkout(local, monkeypatch, checkout)
     replacement = local / "private"
     replacement.mkdir()
-    rmdir = Path.rmdir
+    rmdir = os.rmdir
 
-    def interrupted(path):
-        if path.absolute() == assets:
+    def interrupted(path, *, dir_fd=None):
+        if Path(path).absolute() == assets:
             if stop == "after":
-                rmdir(path)
+                rmdir(path, dir_fd=dir_fd)
             raise SystemExit
-        return rmdir(path)
+        return rmdir(path, dir_fd=dir_fd)
 
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "rmdir", interrupted)
+        patch.setattr(os, "rmdir", interrupted)
         with pytest.raises(SystemExit):
             runpy.run_path(HELPER)["recover"]()
     if stop == "replace":
@@ -2830,6 +2862,57 @@ def test_inline_comment_cannot_hide_a_multiline_span(helper, tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    "opening,closing", [(b"<!--", b"-->"), (b"<?", b"?>"), (b"<![CDATA[", b"]]>")]
+)
+def test_second_html_literal_on_closing_line_is_protected(
+    helper, tmp_path, opening, closing
+):
+    base = (
+        b"Text <!-- first\nend --> <!-- closed --> "
+        + opening
+        + b"\nFirst line\nSecond line\n"
+        + closing
+        + b"\n"
+    )
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("fence", [b"```", b"~~~"])
+@pytest.mark.parametrize("before", [True, False])
+def test_fenced_generic_is_not_literal_html(helper, tmp_path, fence, before):
+    code = fence + b"java\nList<Code> values;\n" + fence + b"\n"
+    prose = b"First line\nSecond line\n"
+    base = code + prose if before else prose + code
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"First", b"One"),
+        base.replace(b"Second", b"Two"),
+        tmp_path,
+    )
+    assert result == base.replace(b"First", b"One").replace(b"Second", b"Two")
+
+
+def test_code_tags_outside_a_fence_still_pause(helper, tmp_path):
+    base = b"```java\nList<Code> a;\n```\n<code>\nFirst line\nSecond line\n</code>\n"
+    with pytest.raises(helper["PauseError"], match="HTML"):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"First", b"One"),
+            base.replace(b"Second", b"Two"),
+            tmp_path,
+        )
+
+
 def test_comment_fence_cannot_hide_real_code_block(helper, tmp_path):
     base = b"<!--\n~~~\n-->\n\n~~~\nrate = 1\nprint(0)\n~~~\n"
     with pytest.raises(helper["PauseError"]):
@@ -2908,6 +2991,43 @@ def test_numbered_list_needs_a_unique_anchor(helper, tmp_path, prefix):
             base.replace(b"two", b"second"),
             tmp_path,
         )
+
+
+@pytest.mark.parametrize(
+    "prefix, suffix",
+    [
+        (b"8. Prepare\n", b""),
+        (b"1. Prepare\n", b""),
+        (b"", b"8. Save\n"),
+        (b"", b"4. Save\n1. Restart\n"),
+        (b"", b"4) Save\n"),
+    ],
+)
+def test_numbered_list_requires_a_continuous_run(helper, tmp_path, prefix, suffix):
+    base = prefix + b"1. Check\n2. Start\n3. Finish\n" + suffix
+    with pytest.raises(helper["PauseError"]):
+        helper["combine"](
+            "AGENTS.md",
+            base,
+            base.replace(b"Start", b"Begin"),
+            base.replace(b"Finish", b"End"),
+            tmp_path,
+        )
+
+
+@pytest.mark.parametrize("boundary", [b"\n", b"## Steps\n"])
+def test_numbered_list_checks_the_whole_local_run(helper, tmp_path, boundary):
+    prefix = b"8. Prepare\n" + boundary + b"1. Check\n2. Verify\n"
+    suffix = b"5. Save\n" + boundary + b"1. Restart\n"
+    base = prefix + b"3. Start\n4. Finish\n" + suffix
+    result = helper["combine"](
+        "AGENTS.md",
+        base,
+        base.replace(b"Start", b"Begin"),
+        base.replace(b"Finish", b"End"),
+        tmp_path,
+    )
+    assert result == prefix + b"3. Begin\n4. End\n" + suffix
 
 
 def test_unmatched_run_does_not_hide_multiline_code(helper):

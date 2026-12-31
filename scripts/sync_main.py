@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -600,12 +601,61 @@ def inline_context(line):
     return visible, bool(width)
 
 
+HTML_END = {b"<!--": b"-->", b"<?": b"?>", b"<![CDATA[": b"]]>"}
+HTML_START = re.compile(b"|".join(map(re.escape, HTML_END)))
+HTML_CODE = re.compile(
+    rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
+    rb"(?=[\s/>]|$)",
+    re.IGNORECASE,
+)
+
+
+def pending_literal(line, closing=None):
+    """Consume HTML literals in order, including any after a terminator."""
+    pos = 0
+    while True:
+        if closing:
+            end = line.find(closing, pos)
+            if end < 0:
+                return closing
+            pos = end + len(closing)
+        match = HTML_START.search(line, pos)
+        if not match:
+            return None
+        closing = HTML_END[match[0]]
+        pos = match.end()
+
+
+def has_html_code(data):
+    """Ignore potential HTML tags only inside clearly closed Markdown fences."""
+    if not HTML_CODE.search(data):
+        return False
+    fence = closing = None
+    inside = False
+    for line in data.splitlines():
+        if not fence:
+            if HTML_CODE.search(line):
+                return True
+            if closing:
+                closing = pending_literal(line, closing)
+                continue
+            candidate = fence_after(None, line)
+            if not candidate:
+                closing = pending_literal(inline_context(line)[0])
+            fence = candidate
+        else:
+            inside |= bool(HTML_CODE.search(line))
+            fence = fence_after(fence, line)
+            if not fence:
+                inside = False
+    return inside
+
+
 NUMBERED = re.compile(rb"^( {0,3})([0-9]{1,9})([.)])[ \t]+(?=\S)")
 
 
 def guard_code_spans(lines, edited):
     """Check each edited paragraph in context, up to its next boundary."""
-    literals = ((b"<!--", b"-->"), (b"<?", b"?>"), (b"<![CDATA[", b"]]>"))
     last = max(edited, default=-1)
     fence = title = html_end = ordered = None
     touched = ambiguous = markup = False
@@ -627,36 +677,33 @@ def guard_code_spans(lines, edited):
             break
         # A top-level HTML block interrupts prose even when it closes on
         # the same line. Its contents cannot open a Markdown code span.
-        if not fence and not html_end and re.match(rb" {0,3}<", line):
-            block = line.lstrip(b" ")
-            literal = next(
-                (pair for pair in literals if block.startswith(pair[0])), None
-            )
-            if literal:
-                opening, closing = literal
-                check(i not in edited, "Edit inside HTML.")
-                touched = ambiguous = markup = False
-                tick_lines = 0
-                if closing not in block[len(opening) :]:
-                    html_end = closing
-                continue
-        visible, unclosed = inline_context(line)
-        if not fence and not html_end:
-            for opening, closing in literals:
-                if visible.rfind(opening) > visible.rfind(closing):
-                    html_end = closing
-                    break
-        elif html_end and html_end in line:
-            html_end = None
-            check(i not in edited, "Edit inside HTML.")
-            continue
         if html_end:
+            check(i not in edited, "Edit inside HTML.")
             check(
-                i not in edited and b"~~~" not in line and b"```" not in line,
+                b"~~~" not in line and b"```" not in line,
                 "Ambiguous HTML or Markdown fence.",
             )
+            html_end = pending_literal(line, html_end)
             continue
-        previous, fence = fence, fence_after(fence, line)
+        if (
+            not fence
+            and HTML_START.match(line.lstrip(b" "))
+            and not line.startswith(b"    ")
+        ):
+            check(i not in edited, "Edit inside HTML.")
+            touched = ambiguous = markup = False
+            tick_lines = 0
+            html_end = pending_literal(line)
+            continue
+        visible, unclosed = inline_context(line)
+        following = fence_after(fence, line)
+        if not fence and not following:
+            html_end = pending_literal(visible)
+            if html_end:
+                check(i not in edited, "Edit inside HTML.")
+                ambiguous |= unclosed
+                continue
+        previous, fence = fence, following
         if previous or fence:
             check(i not in edited, "Edit inside a code block.")
         elif heading and line.startswith(b"#") and i <= last:
@@ -748,7 +795,17 @@ def numbered_edits(before, left, right, body):
     start = end + 1 - int(last[2])
     if start < body or before.count(before[start]) != 1:
         return False
-    for n, pos in enumerate(range(start, end + 1), 1):
+
+    def boundary(line):
+        return not line.strip(b" \t\r\n") or re.match(rb"^#{1,6}(?:[ \t\n]|$)", line)
+
+    # A second "1." can belong to the same list. Validate the entire run,
+    # including any unchanged items after the two edits.
+    if start > body and not boundary(before[start - 1]):
+        return False
+    for n, pos in enumerate(range(start, len(before)), 1):
+        if pos > end and boundary(before[pos]):
+            break
         row = NUMBERED.match(before[pos])
         if not row or row.groups() != (b"", str(n).encode(), last[3]):
             return False
@@ -898,13 +955,8 @@ def combine(name, base, mine, other, scratch):
                 raise PauseError("Overlapping text edits.") from None
             # The line-based fallbacks cannot distinguish raw HTML code from
             # prose. Let Git's clean merges stand, but never guess in a conflict.
-            literal = re.compile(
-                rb"</?(?:pre|code|script|style|textarea|xmp|listing|plaintext|samp|kbd)"
-                rb"(?=[\s/>]|$)",
-                re.IGNORECASE,
-            )
             check(
-                not any(literal.search(data) for data in (old, local, remote)),
+                not any(has_html_code(data) for data in (old, local, remote)),
                 "Markdown conflict with literal HTML.",
             )
             if (
@@ -1535,12 +1587,14 @@ def checkout_digest(commit, name, base=None, *, mode=None):
         return expected
 
 
-def checkout_directory(path):
+def checkout_directory(path, *, dir_fd=None):
     try:
-        info = path.lstat()
+        info = os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
     except FileNotFoundError:
         return None
-    if not info.st_ino or not folder(path):
+    if not info.st_ino or not stat.S_ISDIR(info.st_mode):
+        return None
+    if os.name == "nt" and path.is_junction():
         return None
     key = [info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
     return [key, info.st_ctime_ns, info.st_mtime_ns]
@@ -1551,7 +1605,7 @@ def pruning_record(root, path):
 
 
 @contextlib.contextmanager
-def track_checkout_parent(root, path, *, capture=False):
+def track_checkout_parent(root, path, *, capture=False, dir_fd=None):
     """Pin ancestors before capture, even if other rollbacks postpone cleanup."""
     if not path.parent.parts:
         yield
@@ -1563,7 +1617,8 @@ def track_checkout_parent(root, path, *, capture=False):
                 if not os.path.lexists(marker):
                     publish(marker, json.dumps(checkout_directory(parent)).encode())
     marker = pruning_record(root, path.parent)
-    before = checkout_directory(path.parent)
+    parent = path.parent if dir_fd is None else Path(".")
+    before = checkout_directory(parent, dir_fd=dir_fd)
     known = (
         before
         and ordinary(marker)
@@ -1573,7 +1628,7 @@ def track_checkout_parent(root, path, *, capture=False):
     # Our successful removal changes the direct parent's timestamps. Never
     # adopt a replacement or a folder already changed before the operation.
     if known:
-        after = checkout_directory(path.parent)
+        after = checkout_directory(parent, dir_fd=dir_fd)
         if after and after[0] == before[0]:
             publish(marker, json.dumps(after).encode())
 
@@ -1737,6 +1792,22 @@ def undo_checkout(old, new, root, edited, permissions):
         raise PauseError(" ".join(failures[:3]))
 
 
+@contextlib.contextmanager
+def pruning_parent(path):
+    """Keep the same parent for the final identity check, removal and stamps."""
+    if os.name != "posix":
+        yield None
+        return
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_PATH", os.O_RDONLY)
+    # O_NOFOLLOW guards only the last component of each open.
+    with contextlib.ExitStack() as stack:
+        fd = None
+        for part in (".", *path.parent.parts):
+            fd = os.open(part, flags, dir_fd=fd)
+            stack.callback(os.close, fd)
+        yield fd
+
+
 def prune_checkout_dirs(root, manifest):
     """Remove only empty parents of files actually archived during rollback."""
     missing = set(manifest["missing_dirs"])
@@ -1774,10 +1845,14 @@ def prune_checkout_dirs(root, manifest):
             # An interruption before recording our own timestamp change can
             # leave an empty folder. Never guess when its identity is unclear.
             try:
-                with track_checkout_parent(root, path):
-                    current = checkout_directory(safe_path(name))
+                with (
+                    pruning_parent(path) as fd,
+                    track_checkout_parent(root, path, dir_fd=fd),
+                ):
+                    target = safe_path(name) if fd is None else Path(path.name)
+                    current = checkout_directory(target, dir_fd=fd)
                     if current and stamp == json.dumps(current).encode():
-                        path.rmdir()
+                        os.rmdir(target, dir_fd=fd)
             except OSError as exc:
                 if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
                     raise
