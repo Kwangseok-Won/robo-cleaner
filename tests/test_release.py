@@ -15,8 +15,9 @@ FORM = rf"({NUMBER}\.{NUMBER}\.{NUMBER})(?:(?:-rc\.|rc)({NUMBER}))?"
 
 
 # How a row says that a trial gets its tag without waiting for anybody. The sentence is
-# fixed, because there are too many ways to say that something waits.
-AT_ONCE = "태그 `{}`은 바로 붙입니다"
+# fixed, because there are too many ways to say that something waits. Only the particle
+# follows the number: 은 behind rc.1, 는 behind rc.2.
+AT_ONCE = "태그 `{}`{} 바로 붙입니다"
 
 
 def read(name):
@@ -59,6 +60,8 @@ def told(text, row):
     # third cell, because the heading has none for it.
     cells = line.strip().removeprefix("|").removesuffix("|")
     _, words = re.split(r"(?<!\\)\|", cells)
+    # As a reader sees them: without the marks of a new line, a link and bold text.
+    words = re.sub(r"\*\*|\[|\]\([^)]*\)", "", re.sub(r"<br ?/?>", " ", words))
     if re.search(r"<|~~", words):  # a comment, for example
         raise ValueError("A reader may not see all of this row")
     (name,) = re.findall(r"^ (\S+)\. ", words)
@@ -66,13 +69,14 @@ def told(text, row):
     (tag,) = re.findall(r"태그\S* `(v[^`]*)`", words)
     # The whole sentence, so that nothing in it can take the promise back.
     sentences = re.split(r"\.(?:\s+|$)", words.strip())
-    return Told(name, commit, tag, AT_ONCE.format(tag) in sentences)
+    at_once = any(AT_ONCE.format(tag, particle) in sentences for particle in "은는")
+    return Told(name, commit, tag, at_once)
 
 
 def fits(row, version):
     """Whether this row belongs to the version. A trial gets its tag to be tried out, so
-    the row has to say that nobody waits for an approval."""
-    ready = row.at_once or "-" not in row.tag
+    the row has to say that nobody waits for an approval. A release must not say so."""
+    ready = row.at_once == ("-" in row.tag)
     return row.name in names(version) and row.tag == tag_of(version) and ready
 
 
@@ -131,6 +135,8 @@ def test_only_one_row_tells_what_is_handed_over():
     for hidden in ("<!-- 태그 `v1.0.0`은 -->", "~~태그 `v1.0.0`은~~"):
         with pytest.raises(ValueError, match="may not see"):
             told(text.replace("태그 `v1.0.0`은", hidden), "버전")
+    marked = "| 버전 | **v1.0**.<br />평가한 커밋은 [`b600e58`](x), 태그 **`v1.0.0`** |"
+    assert told(marked, "버전") == told(text, "버전")
     # Any particle, and a longer name of the commit.
     whole = "| 코드 | v1.1.0. 평가한 커밋이 `0123456789`이고 태그는 `v1.1.0`이다 |"
     assert told(whole, "코드") == ("v1.1.0", "0123456789", "v1.1.0", False)
@@ -142,6 +148,7 @@ def test_only_one_row_tells_what_is_handed_over():
         ("1.0.0", "v1.0", "v1.0.0", False, True),  # it waits, or it was approved
         ("1.0.0", "v1.1", "v1.0.0", False, False),
         ("1.0.0", "v1.0", "v1.0", False, False),
+        ("1.0.0", "v1.0", "v1.0.0", True, False),  # only a trial may say this
         ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", True, True),
         ("1.1.0rc1", "v1.1.0-rc.1", "v1.1.0-rc.1", False, False),
     ],
@@ -155,6 +162,8 @@ def test_which_row_belongs_to_a_version(version, name, tag, at_once, fit):
     [
         ("태그 `v1.1.0-rc.1`은 바로 붙입니다", True),
         ("태그 `v1.1.0-rc.1`은 바로 붙입니다.", True),
+        ("태그 `v1.1.0-rc.2`는 바로 붙입니다", True),
+        ("<br />태그 `v1.1.0-rc.1`은 바로 붙입니다.<br />정식판은 뒤에 냅니다", True),
         ("태그 `v1.1.0-rc.1`은 PM이 승인하면 붙입니다", False),
         ("태그 `v1.1.0-rc.1`은 PM 승인 후에만 붙입니다", False),
         ("태그 `v1.1.0-rc.1`은 승인받은 뒤에 바로 붙입니다", False),
