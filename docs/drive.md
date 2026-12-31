@@ -135,7 +135,7 @@ uvx --torch-backend cpu --python 3.13 --from "lerobot[feetech]==0.7.1" lerobot-s
 uvx --torch-backend cpu --python 3.13 --from "lerobot[feetech]==0.7.1" lerobot-calibrate --robot.type=so101_follower --robot.port=<포트> --robot.id=desk
 ```
 
-1. **포트를 찾습니다.** 보드의 전원과 USB를 연결하고 실행한 뒤 묻는 때에 USB 선을 뽑습니다. Windows는 `COM3`, Linux는 `/dev/ttyACM0`과 같은 이름이 나옵니다.
+1. **포트를 찾습니다.** 보드의 전원과 USB를 연결하고 실행한 뒤 묻는 때에 USB 선을 뽑습니다. Windows는 `COM3`, Linux는 `/dev/ttyACM0`과 같은 이름이 나옵니다. **USB를 다시 꽂고** 명령을 한 번 더 시작해, 처음에 나오는 목록에 같은 이름이 있는지 봅니다. 확인했으면 Ctrl+C로 끝냅니다. 이름이 바뀌었으면 바뀐 이름을 씁니다.
 2. **번호를 정합니다.** 보드에 서보를 **하나만** 연결하고 Enter를 누릅니다. 집게부터 하나씩 바꿔 가며 여섯 번 합니다. 서보에 적히므로 한 번만 하면 됩니다.
 3. **영점을 맞춥니다.** 모터의 힘이 빠진 채로 하므로 팔을 손으로 받칩니다. 관절을 모두 움직일 수 있는 범위의 가운데에 두고 Enter를 누른 다음, 하나씩 끝에서 끝까지 움직입니다. 손목 회전은 움직이지 않습니다.
 
