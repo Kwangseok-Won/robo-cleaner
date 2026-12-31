@@ -1,6 +1,6 @@
 # 구조 대응표: 책상 정리 로봇팔
 
-04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.39 · 관련 R-02–R-06
+04 Development · 10일차 작성 · 16일차 · 개발·QA 작성 · 팀 전원 검토 · 상태 작성 · v0.40 · 관련 R-02–R-06
 
 [시스템 구조 D06](architecture.md) · [모듈과 함수](software.md#모듈과-함수) · [동작 설계](behavior.md) · [테스트 목록 D04](tests.md) · [코드 명세](spec/README.md)
 
@@ -67,7 +67,7 @@
 | 시스템 테스트 T와 조건 테스트 C | `tests/system/` | 비어 있음. T-07은 11일차에 [통합 테스트](../tests/integration/test_bin_judgement.py)와 [두 에피소드 실행](../scripts/compare_episodes.py)으로 먼저 확인 |
 | [7일 운영과 고장 찾기](ops_report.md) | [watch_pictures.py](../scripts/watch_pictures.py), [draw_ops.py](../scripts/draw_ops.py), [16일차 결과](demo/day16/) | 있음. 에피소드마다 남은 사진에서 흐려진 칸을 찾고, 결과와 함께 그림으로 그림. 제어와 판정에는 쓰지 않음 |
 | 파일 검사 | [검사 설정](../.pre-commit-config.yaml), [check_files.py](../scripts/check_files.py), [테스트](../tests/test_check_files.py) | 있음. 모든 PR에서 파일의 이름, JSON, 충돌 표시, 줄 끝의 공백과 개인 키를 봄 |
-| 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/runbook.md`](runbook.md) | 있음. 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
+| 설치 안내와 운영 절차 | [README](../README.md#처음-한-번), [`docs/README.md`](README.md), [`docs/runbook.md`](runbook.md), [테스트](../tests/test_readme.py) | 있음. 실행하면 어디에 무엇이 남는지와, 멈춘 까닭(`reason`)마다 먼저 볼 파일과 할 일을 적음 |
 | 개발 기록 | [`docs/dev_log.md`](dev_log.md) | 있음 |
 | 실행할 때 생기는 기록 | `logs/events.jsonl`, `logs/results.csv`, `results/` | Git에서 제외. 사건은 한 줄씩, 판정기가 확정한 결과는 에피소드마다 한 행씩 저장 |
 

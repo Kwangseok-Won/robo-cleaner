@@ -17,5 +17,6 @@ jobs:
         run: |
           pipx install uv==0.13.9
           uvx pre-commit==4.7.0 run --all-files
-      - name: Test the check that is written here, and what the documents call this version
-        run: uv run --locked pytest -q tests/test_check_files.py tests/test_release.py
+      # Without a rendering backend. The tests that start the robot are skipped here.
+      - name: Test the check that is written here, and what the documents say
+        run: uv run --locked pytest -q tests/test_check_files.py tests/test_release.py tests/test_readme.py

@@ -1,6 +1,6 @@
 # 책상 정리 로봇팔 개발 기록
 
-16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.77
+16일차 · 개발 작성 · QA 검토 · 상태 작성 · v0.78
 
 [산출물 목록](register.md) · [테스트 기록과 남은 테스트](tests.md)
 
@@ -849,3 +849,15 @@
 - 보안 검사 CodeQL을 저장소 설정에서 켰습니다. 이제 PR마다 Python, JavaScript와 GitHub Actions를 봅니다. [지금 쓰는 도구](monitoring.md#현재-저장소에서-쓰는-것)
 - Jetson은 바퀴를 다는 5단계로 미뤘습니다. 링크의 글은 2023년 것이라 지금의 빠르기, 전력과 값이 다릅니다.
 - 테스트는 에이전트가 썼고 QA 검토 전입니다.
+
+## 12월 31일 · 설치부터 기록 찾기까지 한 문서로 모았습니다
+
+[docs/README.md](README.md) · [운영 절차](runbook.md) · [배포 묶음](register.md#배포-묶음)
+
+| 모듈 | 테스트 | 요청 | 첫 결과 | 검토에서 본 것 | 조치와 마지막 결과 |
+| --- | --- | --- | --- | --- | --- |
+| [docs/README.md](README.md) | [문서와 실행 8건](../tests/test_readme.py) | 15일차 교안 8–10쪽의 형식으로 `docs/README.md`를 쓰고 `logs/`에 남는 것도 확인하기 | 로봇을 돌리는 5건 가운데 1건이 실패함. 문서에 없는 `MUJOCO_LOG.TXT`가 실행한 폴더에 남음 | 설치 방법이 저장소 첫 화면과 두 곳에 있어 한쪽만 고치기 쉬움 | 그 파일을 표에 더함. 두 문서의 설치 명령, 잠근 버전과 정상 출력이 같은지, 성공·정지·실패·오류마다 적은 대로 끝나고 남는지 테스트가 대조함. 문서를 25가지로 틀리게 고쳐 모두 걸리는 것을 확인함 |
+
+- 교안의 예시문은 환경 만들기와 패키지 설치를 두 단계로 나눕니다. 여기서는 `uv sync` 하나가 둘을 합니다. 교안의 `pass`는 이 프로젝트의 `outcome`에 해당합니다.
+- 교안은 상태 기록으로 `logs/run_200.csv` 하나만 적었습니다. 실제로는 사건과 판정, 사진도 남으므로 [무엇이 어디에 남는지](README.md#기록은-어디에-남나) 그림과 표로 더했습니다. 그림은 [Mermaid](https://docs.github.com/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams#creating-mermaid-diagrams)로 그려 GitHub에서 바로 보입니다.
+- 테스트는 에이전트가 썼고 QA 검토 전입니다. 만들지 않은 사람이 설치해 보는 테스트도 남아 있습니다.

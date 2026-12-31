@@ -189,12 +189,14 @@ def test_the_documents_tell_the_version_of_the_package():
     """Who raises one of them has to raise the others. The tag that they name is the one
     to set after the approval. Whether Git has that tag is not looked at."""
     note, register = read("docs/release.md"), read("docs/register.md")
+    guide = read("docs/README.md")
     (title,) = re.findall(r"\A# (\S+) 릴리스 노트$", note, re.MULTILINE)
     (entry,) = re.findall(r"^\| \S+ \| (\S+) 릴리스 노트 \|", register, re.MULTILINE)
+    (name,) = re.findall(r"\A# README · \D+ (v\S+)$", guide, re.MULTILINE)
     row, handed = told(note, "버전"), told(register, "코드")
     assert same_commit(row.commit, handed.commit)
     assert fits(row, version()) and fits(handed, version())
-    assert {title, entry} <= names(version())
+    assert {title, entry, name} <= names(version())
 
 
 def test_the_lock_file_has_the_same_version():
