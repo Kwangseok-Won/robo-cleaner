@@ -181,14 +181,20 @@ def test_a_shadow_that_ends_softly_comes_from_far_above(wide_mm, counts):
     assert (seen > bins.BINS["floor_spot_mm2"]) == counts
 
 
-@pytest.mark.parametrize(("wide_mm", "from_wall_mm", "counts"), [
-    (2, 5, False), (3, 5, True), (2, 30, True)
-])  # fmt: skip
+@pytest.mark.parametrize(
+    ("wide_mm", "from_wall_mm", "bright", "counts"),
+    [
+        (2, 5, 0.6, False),
+        (2, 5, 0.2, True),  # the rest of a black pen
+        (3, 5, 0.6, True),
+        (2, 30, 0.6, True),
+    ],
+)
 def test_where_the_wall_meets_the_floor_there_may_be_a_narrow_line(
-    wide_mm, from_wall_mm, counts
+    wide_mm, from_wall_mm, bright, counts
 ):
     """5 mm beside a wall are not looked at. The robot may be wrong by some of them."""
     x = 1000 * (bins.INNER - FLOOR[..., 0])
     line = (x > from_wall_mm) & (x < from_wall_mm + wide_mm)
-    seen = bins.things(color(np.where(line, 0.5, 1.0)), INSIDE)
+    seen = bins.things(color(np.where(line, bright, 1.0)), INSIDE)
     assert (seen > bins.BINS["floor_spot_mm2"]) == counts

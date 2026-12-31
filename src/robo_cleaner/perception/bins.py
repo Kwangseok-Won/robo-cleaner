@@ -550,7 +550,7 @@ def things(colors, sight, slope=None):
 
     Something that lies there has a sharp outline. The shadow of the arm, of the phone
     or of a box beside the bin comes from farther above and ends softly. A narrow line
-    right beside a wall is where the wall meets the floor.
+    right beside a wall is where the wall meets the floor. A black pen is darker.
     """
     low, high = as_empty(colors, sight, slope)
     floor = np.median(colors[sight], axis=0).max()
@@ -562,6 +562,7 @@ def things(colors, sight, slope=None):
     )
     window = np.ones((2 * BINS["seam_mm"] + 1,) * 2, np.uint8)
     beside = cv2.erode(sight.astype(np.uint8), window) == 0
+    beside &= colors.max(axis=2) > BINS["shadow_deep_min"] * floor
     other = np.where(beside, wide, narrow)
     across, along = (cv2.Sobel(colors, cv2.CV_32F, *by, scale=1 / 8) for by in WAYS)
     sharp = np.hypot(across, along).max(axis=2) > BINS["sharp_per_mm"] * floor

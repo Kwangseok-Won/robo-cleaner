@@ -127,7 +127,8 @@ shadow_min = 0.03  # and this share of the light of the desk
 shadow_soft_m = 0.005  # to both sides of the end of a shadow its brightness may be in between
 shadow_deep_min = 0.4  # as a share of the lit floor. What is darker than that is a dark thing
 floor_spot_mm2 = 12  # different spots that are larger than that together are a thing
-seam_mm = 3  # a line narrower than that beside a wall is where the wall meets the floor
+seam_mm = 3  # a line narrower than that beside a wall is where the wall meets the floor,
+# unless it is darker than shadow_deep_min
 sharp_per_mm = 0.04  # if their brightness changes by more than this share within a millimetre
 sharp_mm = 4  # along so much of their outline. Farther things throw softer shadows
 floor_seen_min = 0.93  # of the floor without beside_wall_m that has to be in sight

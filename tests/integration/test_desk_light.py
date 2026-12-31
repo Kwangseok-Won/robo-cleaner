@@ -7,6 +7,7 @@ import os
 import sys
 from importlib import import_module
 
+import cv2
 import mujoco as mj
 import numpy as np
 import pytest
@@ -15,7 +16,9 @@ from robo_cleaner.config import ROOT
 
 with pytest.MonkeyPatch.context() as patch:
     patch.syspath_prepend(ROOT / "scripts")
-    bins, plain_desk = map(import_module, ("multi_bin", "plain_desk"))
+    bins, draw_desk, plain_desk, see_desk = map(
+        import_module, ("multi_bin", "draw_desk", "plain_desk", "see_desk")
+    )
 
 needs_camera = pytest.mark.skipif(
     sys.platform == "linux" and not (os.getenv("MUJOCO_GL") or os.getenv("DISPLAY")),
@@ -106,3 +109,28 @@ def test_the_arm_moves_as_before_with_its_coarser_shapes(monkeypatch):
     for name in same:
         one, other = (getattr(model, name) for model in (coarse, fine))
         np.testing.assert_allclose(one, other, rtol=1e-12, err_msg=name)
+
+
+@needs_camera
+def test_the_documents_get_their_pictures_from_here(monkeypatch, tmp_path):
+    """One of the desk from the side, and the photograph with all that was found."""
+    monkeypatch.setattr(plain_desk, "SPREAD", plain_desk.SPREAD[: 2 * plain_desk.DRAWN])
+
+    def draw(view, name, *more):
+        path = tmp_path / "그림" / name
+        words = ["draw_desk.py", "--view", view, "--out", str(path), "--width", "640"]
+        monkeypatch.setattr(sys, "argv", [*words, "--level", "1", *more])
+        draw_desk.main()
+        return cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR_RGB)
+
+    assert draw("side", "side.png").shape == (400, 640, 3)
+    found = draw("found", "found.jpg").astype(int)
+    assert found.shape == (480, 640, 3)
+    pink = np.abs(found - see_desk.PINK).max(axis=2) < 40
+    assert pink.sum() > 300  # around the box and the only bin
+    with pytest.raises(SystemExit):
+        draw("side", "side.gif")
+    assert sorted(file.name for file in (tmp_path / "그림").iterdir()) == [
+        "found.jpg",
+        "side.png",
+    ]
