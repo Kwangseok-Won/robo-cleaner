@@ -331,7 +331,7 @@ def add_thing(spec, number, kind, bright):
     shape = SETUP["thing"][kind]
     half, wall = np.array(shape["size_m"]) / 2, shapes.INNER
     turn = np.deg2rad(shape["turn_deg"])
-    reach = half[1] if abs(np.sin(turn)) < 0.5 else half[0]  # across the wall
+    reach = np.abs((np.sin(turn), np.cos(turn))) @ half[:2]  # towards the wall
     side = -1 if number % 2 else 1
     body = spec.worldbody.add_body(
         name=f"thing_{number}",
@@ -690,6 +690,13 @@ class Study:
         }
         return min(away, key=away.get)
 
+    def bin_near(self, place):
+        """The same, or None if the place is too far beside the middle of that bin."""
+        number = self.bin_at(place)
+        middle = self.model.body(body_name(number)).pos[:2]
+        near = np.linalg.norm(middle - place) <= bins.stack.STACK["center_max_m"]
+        return number if near else None
+
 
 # --- Controller: the picture, measured sizes and the joint readings only. ---
 
@@ -876,7 +883,9 @@ def doubt(view, found, corners, planned, most):
             where = f"{away:.0f} mm and {turn:.1f} deg off"
             return f"Reference or camera in a wrong place: {where}"
     off = table_off(view)
-    if off is not None and off > most:
+    if off is None:
+        return "No edge of the table in sight to check the camera with"
+    if off > most:
         cause = "Reference in a wrong place or size" if corners else "Camera moved"
         return f"{cause}: table edge {1000 * off:.1f} mm off"
     return ""
@@ -1166,8 +1175,9 @@ def compare(study, seed, condition, error=None, save=None, told=None):
 def look_inside(study, seed, condition, save=None):
     """One picture of bins in which something lies. How many of them look empty?
 
-    A bin that is not found at all is safe as well, so it is counted by itself. The
-    study goes on when a check would stop the robot, and the reason tells of it.
+    A bin that is not found at all is safe as well, so it is counted by itself. So is
+    what was found and is none of these bins. The study goes on when a check would stop
+    the robot, and the reason tells of it.
     """
     row = describe(study, condition, None)
     row |= {"thing": study.thing[0], "bright": study.thing[1], "seed": seed}
@@ -1191,14 +1201,17 @@ def look_inside(study, seed, condition, save=None):
         if save:
             pictures = [view.image for view in study.look.views] if study.look else []
             bins.save(save(), np.hstack(pictures or [study.shown(image)]))
-        with_thing = [number for number in ids if number not in layout.occupied]
-        chosen = {study.bin_at(place) for place in places}
+        with_thing = {number for number in ids if number not in layout.occupied}
+        chosen = [study.bin_near(place) for place in places]
         found = study.look.bins if study.by_shape and study.look else []
-        known = {study.bin_at(one.place[:2]) for one in found}
+        known = [study.bin_near(one.place[:2]) for one in found]
     counts = {
         "bins": len(with_thing),
-        "as_empty": len(chosen & {*with_thing}),
-        "not_found": len({*with_thing} - known) if study.by_shape else "",
+        "as_empty": len(with_thing & {*chosen}),
+        "not_found": len(with_thing - {*known}) if study.by_shape else "",
+        # A place without a bin, or a bin with a box that looks empty
+        "wrong": (known if study.by_shape else chosen).count(None)
+        + sum(number in layout.occupied for number in chosen),
     }
     return row | counts | {"reason": reason} | versions()
 
@@ -1549,7 +1562,8 @@ def report_things(rows):
         own = [row for row in rows if tuple(row[key] for key in keys) == names]
         used = [row for row in own if not row["reason"]]
         empty, count = (sum(row[key] for row in used) for key in ("as_empty", "bins"))
-        words = [f"{empty} of {count}", f"stops {len(own) - len(used)}"]
+        words = [f"{empty} of {count}", f"wrong {sum(row['wrong'] for row in used)}"]
+        words.append(f"stops {len(own) - len(used)}")
         if own[0]["not_found"] != "":
             words.append(f"not found {sum(row['not_found'] for row in used)}")
         print(*names, ":", ", ".join(words))

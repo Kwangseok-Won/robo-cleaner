@@ -154,6 +154,7 @@ def draw_cameras(figure, folder, x, top):
         for row in read(folder / figure["table"])
         if first <= int(row["seed"]) <= last
         and (row["condition"], row["phones"]) == ("camera", "1")
+        and row["level"] == str(figure["level"])
     ]
     left, right = x + figure["name_px"], WIDTH - MARGIN - figure["unread_px"]
     scale = (right - left) / ticks[-1]

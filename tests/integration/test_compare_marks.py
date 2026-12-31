@@ -337,6 +337,18 @@ def test_calibrated_once_it_stops_when_somebody_touched_the_camera(marks):
 
 
 @render
+def test_calibrated_once_it_needs_an_edge_of_the_table_in_every_picture(
+    marks, monkeypatch
+):
+    """On a floor as bright as the table nothing would tell that the camera moved."""
+    seen = iter([0.0, None])  # in the first picture, and when the reference is gone
+    monkeypatch.setattr(marks, "table_off", lambda view: next(seen))
+    why = pytest.raises(ValueError, match=r"^No edge of the table in sight")
+    with marks.Study("once").running(), why:
+        look(marks, SEED, condition="camera")
+
+
+@render
 @pytest.mark.parametrize(
     ("beside", "reason", "unread"),
     [
@@ -551,6 +563,17 @@ def test_a_camera_that_hangs_turned_stops_the_robot(marks, turn, stops):
     why = marks.doubt(view, seen, corners, planned, 0.003)
     assert why.startswith("Reference or camera in a wrong place: 0 mm and 3.5") == stops
     assert stops or why == ""
+
+
+def test_without_an_edge_of_the_table_no_picture_is_used(marks):
+    """With the reference in it or without. A sheet beside its place looks right."""
+    corners = marks.measured("sheet")
+    for floor, begins in ((40, ""), (200, "No edge of the table in sight")):
+        view = drawn_table(marks, floor, floor)
+        seen = {n: marks.blocks.in_picture(view.pose, c) for n, c in corners.items()}
+        for own in (corners, {}):
+            why = marks.doubt(view, seen, own, view.pose, 0.003)
+            assert why.startswith(begins) and bool(why) == bool(begins)
 
 
 def drawn_table(marks, floor, side):
@@ -982,6 +1005,7 @@ def test_three_phones_overlook_nothing_that_lies_in_a_bin(marks, thing):
     row = marks.look_inside(study, SEED, "camera")
     assert (row["reason"], row["bins"], row["as_empty"]) == ("", 3, 0)
     assert (row["thing"], row["bright"], row["not_found"]) == (thing, 0.9, 0)
+    assert row["wrong"] == 0
 
 
 @render
@@ -1004,7 +1028,81 @@ def test_a_picture_that_stops_the_robot_says_so_in_the_table_of_things(
     assert (fine["reason"], fine["not_found"]) == ("", 1)
     marks.report_things([row, fine, fine])
     told = capsys.readouterr().out.splitlines()[-1]
-    assert told.endswith(": 0 of 6, stops 1, not found 2")
+    assert told.endswith(": 0 of 6, wrong 0, stops 1, not found 2")
+
+
+@render
+def test_a_place_far_from_every_bin_stands_for_none_of_them(marks, monkeypatch):
+    """On the first level there is one bin only, so it is the nearest to any place."""
+    find, beside = marks.shapes.find_bins, np.array([0, 0.120, 0])
+    monkeypatch.setattr(
+        marks.shapes,
+        "find_bins",
+        lambda *views: [
+            marks.replace(one, place=one.place + beside) for one in find(*views)
+        ],
+    )
+    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")  # all look empty
+    counts = []
+    for far in (0.120, 0.006, 0.004):  # up to 5 mm the robot would still hit it
+        beside[1] = far
+        study = marks.Study("sheet_only", "s8_here", table="white", level=1)
+        study.thing = "box", 0.9
+        row = marks.look_inside(study, SEED, "layout")
+        assert (row["reason"], row["bins"]) == ("", 1)
+        counts.append([row[key] for key in ("as_empty", "not_found", "wrong")])
+    assert counts == [[0, 1, 1], [0, 1, 1], [1, 0, 0]]
+
+
+@render
+@pytest.mark.parametrize("name", ["now", "sheet_only"])
+def test_a_bin_with_a_box_that_looks_empty_is_wrong_as_well(marks, name, monkeypatch):
+    """No thing was put into it, so it is not one of those that are counted."""
+    seed = next(n for n in range(1000, 1100) if len(full_bins(marks, n)) == 1)
+    study = marks.Study(name, "s8_here", table="white")
+    study.thing = "flat", 0.5
+    row = marks.look_inside(study, seed, "layout")
+    assert (row["reason"], row["bins"], row["wrong"]) == ("", 2, 0)
+    monkeypatch.setattr(marks.shapes, "why_full", lambda *_: "")
+    monkeypatch.setattr(marks.bins, "floor_visible", lambda *_: True)
+    monkeypatch.setattr(marks.bins, "floor_center", lambda *seen: seen[2])
+    row = marks.look_inside(study, seed, "layout")
+    assert (row["bins"], row["as_empty"], row["wrong"]) == (2, 2, 1)
+
+
+def full_bins(marks, seed):
+    return marks.bin_layout.draw(seed, "layout").occupied
+
+
+@pytest.mark.parametrize("turn", [0, 20, 90, 200])
+@pytest.mark.parametrize("aside", [0.0, 0.5, 1.0])
+def test_a_thing_lies_as_far_aside_as_the_wall_lets_it(marks, turn, aside, monkeypatch):
+    """At 1 it touches the wall with its outermost corner, however it is turned."""
+    half, wall = np.array([0.030, 0.020]), marks.shapes.INNER
+    own = {"size_m": [*(2 * half), 0.010], "turn_deg": turn, "aside": aside}
+    monkeypatch.setitem(marks.SETUP["thing"], "own", own | {"round": False})
+    for number, way in ((6, 1), (7, -1)):
+        spec = marks.mj.MjSpec()
+        marks.add_thing(spec, number, "own", 0.9)
+        model = spec.compile()
+        data = marks.mj.MjData(model)
+        marks.mj.mj_forward(model, data)
+        thing = data.body(f"thing_{number}")
+        corners = np.array([(a, b, 0) for a in (-1, 1) for b in (-1, 1)])
+        corners = thing.xpos + corners * [*half, 0] @ thing.xmat.reshape(3, 3).T
+        middle, outermost = way * thing.xpos[1], (way * corners[:, 1]).max()
+        assert middle == pytest.approx(aside * (wall - (outermost - middle)))
+        assert (outermost == pytest.approx(wall)) == (aside == 1)
+
+
+@render
+def test_the_sum_of_the_things_tells_what_was_none_of_them(marks, capsys):
+    names = {"marks": "sheet_only", "phones": 1, "table": "white", "thing": "box"}
+    names |= {"camera": "s8_here", "level": 1, "bright": 0.9, "bins": 1}
+    good = names | {"as_empty": 0, "not_found": 0, "wrong": 0, "reason": ""}
+    marks.report_things([good, good | {"not_found": 1, "wrong": 2}])
+    told = capsys.readouterr().out.splitlines()[-1]
+    assert told.endswith(": 0 of 2, wrong 2, stops 0, not found 1")
 
 
 def test_the_sum_leaves_out_what_the_robot_does_not_use(marks, capsys):

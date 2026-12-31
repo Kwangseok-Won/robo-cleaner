@@ -159,11 +159,19 @@ def test_no_bin_is_looked_for_beside_the_table(shapes, poses):
     places = np.array([beside, *BINS, (-0.04, 0, 0), (-0.05, 0, 0)])
     assert shapes.on_table(places).tolist() == [False, True, True, True, True, False]
     # Between two of the places that are looked at a bin may stand at the very edge.
+    edge, step = shapes.default_workspace().lower[0] + shapes.OUTER, 0.008
+    steps = np.array([(edge - part * step, 0, 0) for part in (-0.1, 0.1, 0.9, 1.1)])
+    assert shapes.on_table(steps, step).tolist() == [True, True, True, False]
+    assert shapes.on_table(steps).tolist() == [True, False, False, False]
+
+
+@pytest.mark.parametrize(("over", "count"), [(-0.0045, 1), (0.0045, 0), (0.007, 0)])
+def test_a_bin_that_stands_out_over_the_edge_is_none(shapes, poses, over, count):
+    """The search begins on the table and ends beside it. The other three edges are
+    farther away than the arm reaches."""
     edge = shapes.default_workspace().lower[0] + shapes.OUTER
-    steps = np.array(
-        [(edge - part * shapes.SETUP["search_m"], 0, 0) for part in (0.9, 1.1)]
-    )
-    assert shapes.on_table(steps).tolist() == [True, False]
+    views = views_of(shapes, poses[:1], [(edge - over, 0.1, 0.0)])
+    assert len(shapes.find_bins(views)) == count
 
 
 def test_only_a_second_picture_unmasks_a_drawing_of_a_bin(shapes, poses):
@@ -377,6 +385,22 @@ def test_pictures_that_show_the_box_in_two_places_stop_the_robot(shapes, poses):
         second = Drawing(shapes, poses[1]).box(np.add(BOX, (far, 0, 0))).view()
         with pytest.raises(ValueError, match="show the box in different places"):
             shapes.find_box([first, second], [], 1)
+
+
+@pytest.mark.parametrize(("away", "stops"), [(0.0012, False), (0.0022, True)])
+def test_no_two_pictures_may_show_the_box_far_apart(shapes, poses, away, stops):
+    """Each of them is near to the first picture, but on another side of it."""
+    views = [
+        Drawing(shapes, pose).box(np.add(BOX, (step * away, 0, 0))).view()
+        for pose, step in zip(poses, (0, 1, -1), strict=True)
+    ]
+    for others in (views[1:2], views[2:]):  # so every pair with the first one is fine
+        assert shapes.find_box([views[0], *others], [], 1)[1] == 2
+    if stops:
+        with pytest.raises(ValueError, match="show the box in different places"):
+            shapes.find_box(views, [], 1)
+    else:
+        assert shapes.find_box(views, [], 1)[1] == 3
 
 
 def test_what_the_box_hides_is_no_thing_in_a_bin(shapes, poses):

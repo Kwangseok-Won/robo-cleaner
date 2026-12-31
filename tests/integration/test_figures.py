@@ -95,6 +95,26 @@ def test_the_cameras_tell_of_bins_that_nobody_saw_and_of_large_errors():
         marks.draw_cameras(figure | {"ticks_mm": [0, 0.7]}, DEMO / "marks", 500, 0)
 
 
+def test_the_cameras_are_compared_on_the_level_that_the_words_name(tmp_path):
+    """The table holds other levels too, and one of them alone is no substitute."""
+    marks, name = import_module("draw_marks"), "pictures.csv"
+    words = json.loads((DEMO / "marks/figure.json").read_text(encoding="utf-8"))
+    rows = marks.read(DEMO / "marks" / name)
+    five = [row for row in rows if row["level"] == "5"]
+    other = [row | {"level": "1", "box_mm": "1.2"} for row in five]
+
+    def drawn(table):
+        with (tmp_path / name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, table[0])
+            writer.writeheader()
+            writer.writerows(table)
+        return "".join(marks.draw_cameras(words["cameras"], tmp_path, 500, 0)[0])
+
+    both, alone = drawn([*rows, *other]), drawn(other)
+    assert both == drawn(five) and both.count("<g>") > 9
+    assert alone.count("<g>") == 0
+
+
 def test_own_tables_give_another_picture(tmp_path):
     """Who runs the seven days again wants to see the own results."""
     figure = DEMO / "day16/figure.json"

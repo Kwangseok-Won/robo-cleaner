@@ -11,6 +11,7 @@ of the bins and of the box are known. Nothing here knows a place.
 
 from dataclasses import dataclass, replace
 from functools import cached_property
+from itertools import combinations
 
 import cv2
 import find_blocks as blocks
@@ -305,12 +306,14 @@ def settle(views, place):
     return replace(best, beside=max(others, default=0))
 
 
-def on_table(places):
-    """For every place, whether a whole bin that stands there would be on the table."""
+def on_table(places, slack=0.0):
+    """For every place, whether a whole bin that stands there would be on the table.
+
+    slack: how many metres it may stand out.
+    """
     table = default_workspace()
     foot = np.array([(1, 1), (1, -1), (-1, 1), (-1, -1)]) * OUTER
     foot = _placed(np.column_stack((foot, np.zeros(4))), places)[..., :2]
-    slack = SETUP["search_m"]  # to the next place that is looked at
     inside = (foot >= table.lower - slack) & (foot <= table.upper + slack)
     return inside.all(axis=(1, 2))
 
@@ -325,7 +328,8 @@ def find_bins(views, trace=None):
     grid = np.stack(np.meshgrid(ahead, aside, turns, indexing="ij"), axis=-1)
     grid = grid.reshape(-1, 3)
     grid = grid[np.hypot(grid[:, 0] - middle, grid[:, 1]) <= reach]
-    grid = grid[on_table(grid)]  # a tile of the floor of the room is as square
+    # A tile of the floor of the room is as square. The slack leads to the next place
+    grid = grid[on_table(grid, step)]
     parts = [
         likeness(views, part) for part in np.array_split(grid, len(grid) // 400 + 1)
     ]
@@ -340,6 +344,7 @@ def find_bins(views, trace=None):
         if trace is not None:
             trace.append(one)
         good = one.share >= SETUP["share_min"] and one.side >= SETUP["side_min"]
+        good &= on_table([one.place])[0]  # it may have moved over the edge
         if near and alone and good:
             found.append(one)
             start = one.place
@@ -467,20 +472,23 @@ def find_box(views, found, tiers):
 
     tiers: how many boxes stand on each other. A higher top looks larger, so an outline
     of another size is not the told box. The first picture has to show exactly one.
-    Every other picture in which its outline fits makes the place more exact. The second
-    value is the number of these pictures and of the first.
+    Every other picture in which its outline fits makes the place more exact, and no two
+    of them may tell places that are far apart. The second value is the number of these
+    pictures and of the first.
     """
     sizes = (*bins.stack.SIZE[:2], tiers * bins.stack.SIZE[2])
     first, *others = (_boxes(view, found, sizes) for view in views)
     if len(first) != 1:
         raise ValueError(f"{len(first)} boxes look like the one to pick")
     ((outline, box),) = first
-    outlines = [outline]
+    outlines, spots = [outline], [box[:2]]
     for fits in filter(None, others):  # in none of them if something touches the box
-        away = [np.linalg.norm(one[:2] - box[:2]) for _, one in fits]
-        if min(away) > SETUP["box_apart_max_m"]:
-            raise ValueError("The pictures show the box in different places")
-        outlines.append(fits[np.argmin(away)][0])
+        nearest = min(fits, key=lambda fit: np.linalg.norm(fit[1][:2] - box[:2]))
+        outlines.append(nearest[0])
+        spots.append(nearest[1][:2])
+    away = (np.linalg.norm(one - other) for one, other in combinations(spots, 2))
+    if max(away, default=0) > SETUP["box_apart_max_m"]:
+        raise ValueError("The pictures show the box in different places")
     if len(outlines) > 1:
         box, _, _ = blocks.fit_box(outlines, sizes)
     return box, len(outlines)
