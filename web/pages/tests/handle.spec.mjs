@@ -196,6 +196,16 @@ for (const [id, one] of Object.entries(PANES)) {
     }
     handle = await open(page, one); // in a window that is low from the beginning
     await is(600 - REST, 600 - REST);
+    // End can reach the handle before the page has announced the new limit.
+    await handle.press("Home");
+    await is(LEAST, 600 - REST);
+    await handle.evaluate((one) => {
+      addEventListener("resize", () => one.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })), { capture: true, once: true });
+    });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await is(1000 - REST, 1000 - REST);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await is(600 - REST, 600 - REST);
     // Whoever moves it there begins with the height that is seen, and not with the one that was chosen before.
     for (const [act, less] of [[() => handle.press("ArrowUp"), 40], [() => pull(page, handle, [0, -60]), 60]]) {
       await page.setViewportSize({ width: 1280, height: 1000 });

@@ -92,7 +92,7 @@ export function Handle({ kind = "height", name, pane, keep }) {
       if (!isPrimary || button) return;
       letGo(); // of the mouse, if a finger takes it as well
       handle.current.setPointerCapture(pointerId); // it may be faster than the handle
-      drag.current = { id: pointerId, from: at, at, off: now - sizeAt(at), timer: kind === "height" && setInterval(goOn, 16) };
+      drag.current = { id: pointerId, from: at, at, off: read(part(handle.current)) - sizeAt(at), timer: kind === "height" && setInterval(goOn, 16) };
     },
     onPointerMove({ pointerId, [axis]: at }) {
       const own = drag.current;
@@ -109,7 +109,9 @@ export function Handle({ kind = "height", name, pane, keep }) {
     onDragStart(event) { event.preventDefault(); }, // the browser would take what is marked on the page along
     onDoubleClick() { if (!drag.current.pulled) change(null); }, // a click may come right before a pull
     onKeyDown(event) {
-      const wish = { __proto__: null, [less]: now - step, [more]: now + step, Home: least, End: high, Enter: null }[event.key];
+      // A key can arrive before the resize observer. Read the pane now and let change clamp End to its current limit.
+      const here = read(part(handle.current));
+      const wish = { __proto__: null, [less]: here - step, [more]: here + step, Home: least, End: Infinity, Enter: null }[event.key];
       if (wish === undefined || event.ctrlKey || event.altKey || event.metaKey) return; // those keys belong to the browser
       event.preventDefault(); // the page stays where it is
       change(wish);

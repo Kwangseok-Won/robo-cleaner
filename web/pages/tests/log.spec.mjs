@@ -613,16 +613,17 @@ test("the same part of a long line returns to the top after widening and narrowi
   await terminal(page).press("ArrowDown");
   await expect.poll(top).toBe(line.slice(80, 120));
   await columns(page, 60); // the letter at 80 is now inside the row that begins at 60
-  expect(await top()).toBe(line.slice(60, 120));
+  await expect.poll(top).toBe(line.slice(60, 120));
   await columns(page, 40);
-  expect(await top()).toBe(line.slice(80, 120));
+  await expect.poll(top).toBe(line.slice(80, 120));
   await columns(page, 60);
+  await expect.poll(top).toBe(line.slice(60, 120));
   await terminal(page).press("ArrowDown"); // after scrolling back, the reader is at 60, not 80
   await expect.poll(top).toBe(line.slice(120, 180));
   await terminal(page).press("ArrowUp");
   await expect.poll(top).toBe(line.slice(60, 120));
   await columns(page, 40);
-  expect(await top()).toBe(line.slice(40, 80));
+  await expect.poll(top).toBe(line.slice(40, 80));
 });
 
 test("spaces at a wrap count towards the selection and the search", async ({ page, context }) => {
