@@ -69,7 +69,7 @@
 | 없음 | 손목 회전 | Wrist Turn | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [wrist_place.md](wrist_place.md), [실험](../scripts/wrist_place.py), [영상](img/wrist.mp4) | R-02, R-03, R-05 |
 | 없음 | 굴리기와 복원 | Roll and Stack or Return | 04 | 시뮬레이션·개발 | QA | 작성 | v0.5 | [roll_stack.md](roll_stack.md), [실험](../scripts/roll_stack.py), [90° 영상](img/tilt_90.mp4), [180° 영상](img/tilt_180.mp4), [왕복 영상](img/return.mp4) | R-02, R-03, R-05 |
 | 없음 | 단색 상자 두 개 쌓기 | Box Stacking | 04 | 시뮬레이션·개발 | QA | 작성 | v0.3 | [stack_boxes.md](stack_boxes.md), [실험](../scripts/stack_boxes.py), [영상](img/stack_boxes.mp4), [마커](../static/stack_markers.pdf) | R-02, R-03, R-05 |
-| 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [sensor_installation.md](sensor_installation.md), [수납장 세 개와 S8+](img/s8_bins.png), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
+| 없음 | 카메라 센서 설치 가이드 | Camera Installation Guide | 04 | 시뮬레이션·개발 | QA | 작성 | v0.4 | [sensor_installation.md](sensor_installation.md), [수납장 세 개와 S8+](img/bin_view_s8_mount.png), [현장용 PDF](../static/sensor_installation.pdf) | R-02, R-03, R-05 |
 | 없음 | 실물 준비 | Physical Setup | 04 | 시뮬레이션·개발 | QA | 작성 | v0.15 | [setup.md](setup.md), [수납장 한 개와 S8+](img/s8_setup.png), [설치도](img/setup.svg), [AM7T-106MP 배치](img/am7_layout.svg), [수납장용 인쇄본](../static/bin_markers.pdf) | R-05 |
 
 일차별 변경과 확인하지 못한 항목은 [개발 기록](dev_log.md)에 남겼습니다.
