@@ -1,6 +1,6 @@
 # 카메라로 위치 구하기 · 고정 카메라 한 대로 어디까지 되나
 
-04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.9 · 관련 D03 위치 오차
+04 Development · 10일차 작성 · 11일차 준비 · 시뮬레이션·개발 작성 · QA 검토 · 상태 작성 · v0.11 · 관련 D03 위치 오차
 
 [센서 설계](sensors.md) · [기구 설계](mechanism.md) · [시스템 구조 D06](architecture.md) · [테스트 목록 D04](tests.md) · [로드맵](roadmap.md)
 
@@ -51,9 +51,21 @@ Scene v0에서는 색으로 영상의 윤곽을 나눠 **위치 오차를 측정
 
 ## 카메라는 어디에 달렸나
 
-![왼쪽은 팔이 손잡이가 달린 마커 카드를 물고 카메라에 보여 주는 모습. 블록은 로봇에서 먼 쪽 변에 치워 둠. 오른쪽은 대기 자세에서 찍은 사진에 로봇이 계산한 물건의 자리를 선으로 그린 모습](img/camera_only.png)
+**Samsung Galaxy S8+ 한 대를 화면이 위로 가게 상판과 평행하게 답니다.** 위치를 맞출 때는 [지문 센서와 플래시 사이의 후면 렌즈](https://image-us.samsung.com/SamsungUS/HHPGALAXYS8S8UNLOCKEDDSHTJUN17TFinal61817.pdf#page=2) 중심을 기준으로 합니다.
 
-오른쪽 사진의 분홍 선은 Scene 파일에 적힌 카메라 포즈로, 검은 선은 마커로 구한 카메라 포즈로 계산한 물건의 자리입니다. 이 그림은 12월 31일에 지금의 탁자([AM7T-106MP](setup.md#am7t-106mp-배치))에서 다시 그렸습니다. 10일차의 탁자는 상판이 더 깊었습니다.
+![왼쪽은 Galaxy S8+ 뒷면에서 후면 렌즈를 표시한 그림. 오른쪽은 팔 받침 B에서 앞쪽 120mm인 조준점 P의 수직 위 650mm에 렌즈를 놓고 아래로 90도 향하게 한 옆모습.](img/s8_mount.svg)
+
+팔 받침 원점 B에서 맞은편으로 **120mm** 가면 조준점 P입니다. [설치 가이드](sensor_installation.md#렌즈-높이와-각도-맞추기)대로 렌즈 중심을 P에서 **650mm** 위에 두고 수직 아래를 봅니다. 가로 4:3, 1배로 찍었을 때 사진 위쪽이 팔의 왼쪽, 사진 오른쪽이 탁자 맞은편입니다.
+
+아래는 [v1.0 목표 배치](release.md#v10의-조건)를 시뮬레이션으로 그린 모습입니다. 왼쪽은 비스듬히 본 배치이고, 오른쪽은 같은 배치를 S8+로 내려다본 모습입니다.
+
+![흰 상판 왼쪽에 노란 로봇팔이 있고, 가운데에 청록색 단색 상자와 빈 수납장이 있다. 오른쪽 끝에는 네 모서리에 흑백 마커를 하나씩 인쇄한 A4 한 장이 놓여 있다.](img/camera_only.png)
+
+**A4 한 장에 흑백으로 인쇄하면 마커 수에는 제한이 없습니다.** 그림에서는 [실험에서 쓴 배치](fewer_marks.md#실물에서-이렇게)대로 종이 네 모서리에 마커를 하나씩 두었습니다. 청록색 단색 상자와 흰 수납장에는 아무것도 붙이지 않았습니다.
+
+### 10일차에는 어떻게 보정했나
+
+아래 절차와 측정값은 집게에 물린 카드와 책상 마커 네 장을 쓴 실험 기록입니다. 당시 상판은 [지금의 상판](setup.md#am7t-106mp-배치)보다 깊었습니다.
 
 1. **카메라를 단 뒤 한 번**
    - 블록을 로봇에서 먼 쪽 변으로 치우고, 집게에 마커 카드의 손잡이를 물립니다. 정해 둔 16가지 자세로 카드를 보여 주며 찍습니다.
@@ -263,4 +275,7 @@ uv run --locked python scripts/compare_things.py --layouts 12
 uv run --locked python scripts/pick_place.py
 ```
 
-`compare_views.py`와 `find_blocks.py`에서 `--layouts`를 빼면 배치 다섯 개만 봅니다. `compare_lights.py`는 세 개, `compare_things.py`는 두 개입니다. `compare_lights.py`는 1보다 작은 수를 받지 않습니다. 위의 그림은 `find_blocks.py --layouts 1 --first 8 --bump --picture docs/img/camera_only.png`로 저장했습니다.
+`compare_views.py`와 `find_blocks.py`에서 `--layouts`를 빼면 배치 다섯 개만 봅니다. `compare_lights.py`는 세 개, `compare_things.py`는 두 개입니다. `compare_lights.py`는 1보다 작은 수를 받지 않습니다.
+
+- [목표 배치 그림](#카메라는-어디에-달렸나)은 [마커 실험 코드](../scripts/compare_marks.py)의 흰 상판과 A4 한 장(`bare`, 난이도 1, 시드 1019), 위 카메라(`s8_here`)로 그렸습니다. 흰 상판에서 종이의 윤곽이 보이도록 밝기를 조절했습니다.
+- 10일차 방식의 보정 전후를 지금의 탁자에서 비교하려면 `uv run --locked python scripts/find_blocks.py --layouts 1 --first 8 --bump --picture camera_day10.png`를 실행합니다. 오른쪽 사진에서 분홍 선은 Scene 파일에 적힌 카메라 포즈로, 검은 선은 책상 마커로 구한 포즈로 계산한 물건의 자리입니다.
