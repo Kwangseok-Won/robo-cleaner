@@ -179,6 +179,16 @@ test("a run stays at its end while somebody moves the edge of the terminal, and 
   expect(await begin()).toBe(place);
 });
 
+// A drag across three rows, stopping halfway while another line arrives.
+const threeRows = (rows) => rows.evaluateAll((all) => {
+  const chosen = all.slice(3, 6), wanted = chosen.map((row) => row.textContent.replaceAll("\u00a0", " ").trimEnd()).join("\n");
+  const [top, middle, bottom] = chosen.map((row, i) => {
+    const { left, top, height } = row.getBoundingClientRect();
+    return [left + [1, 200, 900][i], top + height / 2];
+  });
+  return { wanted, top, middle, bottom };
+});
+
 test("somebody marks lines while the robot writes, also with a word in the search field", async ({ page, context, serve, folder }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const file = join(folder, "events.jsonl"), all = page.locator(".xterm-rows > div"), found = page.getByRole("search").getByRole("status");
@@ -194,8 +204,7 @@ test("somebody marks lines while the robot writes, also with a word in the searc
     await expect.poll(async () => (await words(page)).length).toBe(count + 1);
     await page.waitForTimeout(300);
   };
-  const wanted = (await all.evaluateAll((all) => all.slice(3, 6).map((row) => row.textContent.replaceAll("\u00a0", " ").trimEnd()))).join("\n");
-  const [top, middle, bottom] = await all.evaluateAll((all) => [[3, 1], [4, 200], [5, 900]].map(([row, right]) => { const { left, top, height } = all[row].getBoundingClientRect(); return [left + right, top + height / 2]; }));
+  const { wanted, top, middle, bottom } = await threeRows(all);
   for (const [from, to] of [[top, bottom], [bottom, top]]) {
     await page.evaluate(() => navigator.clipboard.writeText("nothing"));
     await page.mouse.move(...from);
@@ -212,6 +221,33 @@ test("somebody marks lines while the robot writes, also with a word in the searc
   await page.mouse.down({ button: "right" }); // its menu may take the release away
   await writes();
   await expect(found).toHaveText(`${count}곳 가운데 1번째`);
+});
+
+test("the fourth digit of a line number waits for a mouse selection to finish", async ({ page, context, serve, folder }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const file = join(folder, "events.jsonl"), rows = page.locator(".xterm-rows > div");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  writeFileSync(file, many("a", 998)); // the episode heading makes 999 lines
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now`);
+  await expect(rows.last()).toHaveAttribute("data-line", "999");
+  const terminal = page.getByRole("textbox", { name: "실행 로그" });
+  await terminal.press("Home"); // a new line won't scroll the selection
+  await expect(rows.first()).toHaveAttribute("data-line", "1");
+  const { wanted, top, middle, bottom } = await threeRows(rows);
+  const left = async () => (await rows.first().boundingBox()).x, x = await left();
+  await page.evaluate(() => navigator.clipboard.writeText("nothing"));
+  await page.mouse.move(...top);
+  await page.mouse.down();
+  await page.mouse.move(...middle, { steps: 3 });
+  appendFileSync(file, line("a", 998, "carry"));
+  // The terminal itself has received the new line, even though it is out of sight.
+  await expect(page.locator(".xterm [aria-setsize='1000']").first()).toBeAttached();
+  expect.soft(await left()).toBe(x);
+  await page.mouse.move(...bottom, { steps: 3 });
+  await page.mouse.up();
+  await expect.poll(left).toBeGreaterThan(x);
+  await terminal.press("ControlOrMeta+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(wanted);
 });
 
 test("an episode in which two grasps were empty leads to its end, and not to the first try", async ({ page, serve, folder }) => {

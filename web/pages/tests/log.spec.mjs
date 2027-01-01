@@ -592,6 +592,59 @@ const small = (seq, sim_time_s, more) => JSON.stringify({ episode_id: "a", seq, 
 // A log with this many lines, and every one tells its own number. Each fourth of them needs more than one row.
 const long = (count) => Array.from({ length: count - 1 }, (_, i) => small(i + 1, 1, { reason: `line ${i + 2} ${"x".repeat((i + 2) % 4 ? 5 : 170)}` })).join("\n");
 
+// The first row is full of single-column letters. Leave half a letter to spare and 14 pixels for the scroll bar.
+async function columns(page, count) {
+  await page.locator(".screen").evaluate((box, count) => {
+    const row = box.querySelector(".xterm-rows > div"), style = getComputedStyle(box.querySelector(".xterm"));
+    const letter = row.clientWidth / row.textContent.length;
+    box.style.width = `${Math.round((count + 0.5) * letter) + parseInt(style.paddingLeft) + parseInt(style.paddingRight) + 14}px`;
+  }, count);
+  await expect.poll(() => page.locator(".xterm-rows > div").first().evaluate((row) => row.textContent.length)).toBe(count);
+}
+
+test("the same part of a long line returns to the top after widening and narrowing", async ({ page }) => {
+  const line = Array.from({ length: 600 }, (_, i) => String(i).padStart(4, "0")).join("");
+  await openWith(page, line);
+  await page.getByLabel("원문 보기").check();
+  const top = async () => (await rows(page))[0];
+  await expect.poll(top).toMatch(/^00000001/);
+  await columns(page, 40);
+  await terminal(page).press("ArrowDown");
+  await terminal(page).press("ArrowDown");
+  await expect.poll(top).toBe(line.slice(80, 120));
+  await columns(page, 60); // the letter at 80 is now inside the row that begins at 60
+  expect(await top()).toBe(line.slice(60, 120));
+  await columns(page, 40);
+  expect(await top()).toBe(line.slice(80, 120));
+  await columns(page, 60);
+  await terminal(page).press("ArrowDown"); // after scrolling back, the reader is at 60, not 80
+  await expect.poll(top).toBe(line.slice(120, 180));
+  await terminal(page).press("ArrowUp");
+  await expect.poll(top).toBe(line.slice(60, 120));
+  await columns(page, 40);
+  expect(await top()).toBe(line.slice(40, 80));
+});
+
+test("spaces at a wrap count towards the selection and the search", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openWith(page, "needle".padEnd(38, "x") + "  needle" + "y".repeat(200));
+  await page.getByLabel("원문 보기").check();
+  await expect.poll(async () => (await rows(page))[0]).toMatch(/^needlex/);
+  await columns(page, 40); // the second match starts after two spaces at the end of the first row
+  await page.getByLabel("찾기").fill("needle");
+  await press(page, "다음");
+  const found = page.getByRole("search").getByRole("status");
+  await expect(found).toHaveText("2곳 가운데 2번째");
+  for (const count of [60, 40]) {
+    await columns(page, count);
+    await page.waitForTimeout(300); // the search looks again after 0.2 seconds
+    await expect(found).toHaveText("2곳 가운데 2번째");
+    await page.evaluate(() => navigator.clipboard.writeText("nothing"));
+    await terminal(page).press("ControlOrMeta+c");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("needle");
+  }
+});
+
 test("in every picture the numbers belong to their lines, and the first line stays while the size changes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await openWith(page, long(3000));
@@ -1324,10 +1377,20 @@ test("the browser draws no scroll bar behind the terminal, which has its own", a
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await page.goto(new URL("/log.html#day12", test.info().project.use.baseURL).href);
   await expect.poll(() => words(page)).not.toEqual([]);
-  const wide = (one) => one.offsetWidth - one.clientWidth;
-  expect(await page.locator(".xterm-viewport").evaluate(wide)).toBe(0);
-  await page.locator(".xterm-viewport").evaluate((one) => { one.style.scrollbarWidth = "auto"; });
-  expect(await page.locator(".xterm-viewport").evaluate(wide)).toBeGreaterThan(5); // this browser does show them
+  const viewport = page.locator(".xterm-viewport"), wide = (one) => one.offsetWidth - one.clientWidth;
+  await expect(viewport).toHaveCSS("scrollbar-width", "none");
+  expect(await viewport.evaluate(wide)).toBe(0);
+  const reserved = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.cssText = "position: fixed; width: 100px; height: 100px; overflow: scroll; scrollbar-width: auto";
+    const width = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    return width;
+  });
+  if (reserved) { // overlay scroll bars take no room even when shown
+    await viewport.evaluate((one) => { one.style.scrollbarWidth = "auto"; });
+    expect(await viewport.evaluate(wide)).toBe(reserved);
+  }
   await browser.close();
 });
 
