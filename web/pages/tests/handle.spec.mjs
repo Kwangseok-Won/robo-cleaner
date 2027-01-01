@@ -292,6 +292,22 @@ test("the terminal and the settings keep heights of their own", async ({ page })
   }
 });
 
+test("the keys and the handle use the small viewport even when the address bar is out of sight", async ({ browser }) => {
+  const page = await browser.newPage(phone);
+  // The browser reports more room than 100svh when its controls go away.
+  await page.addInitScript(() => Object.defineProperty(window, "innerHeight", { get: () => document.documentElement.clientHeight + 100 }));
+  await page.setViewportSize({ width: 390, height: 600 });
+  const handle = await open(page, PANES.eval), most = 600 - REST;
+  await expect(handle).toHaveAttribute("aria-valuemax", `${most}`);
+  await handle.press("End");
+  await expect(handle).toHaveAttribute("aria-valuenow", `${most}`);
+  expect(await heightOf(page, PANES.eval)).toBe(most);
+  await page.setViewportSize({ width: 390, height: 900 }); // what was chosen there must stay
+  await expect(handle).toHaveAttribute("aria-valuemax", `${900 - REST}`);
+  expect(await heightOf(page, PANES.eval)).toBe(most);
+  await page.close();
+});
+
 test("a reader keeps the first line of the settings while they get another height", async ({ page }) => {
   const handle = await open(page, PANES.eval), scroller = page.locator(".cm-scroller");
   const first = () => scroller.evaluate((one) => {
@@ -322,11 +338,18 @@ test("a finger moves the handle of the settings, and the page stays", async ({ b
   for (let step = 1; step <= 4; step++) await send("touchMove", [12, 40 - 5 * step]);
   await expect.poll(() => heightOf(page, PANES.eval)).toBe(first + 20);
   // Another finger on the handle changes nothing as long as the first one holds it.
+  await handle.evaluate((one) => {
+    one.addEventListener("gotpointercapture", ({ pointerId }) => one.releasePointerCapture(pointerId), { once: true });
+    one.addEventListener("lostpointercapture", ({ isPrimary }) => { if (!isPrimary) one.dataset.released = "yes"; });
+  });
   await send("touchStart", [12, 20], [90, 20]);
   for (let step = 1; step <= 4; step++) await send("touchMove", [12, 20], [90, 20 - 20 * step]);
+  await expect(handle).toHaveAttribute("data-released", "yes");
+  expect(await heightOf(page, PANES.eval)).toBe(first + 20);
+  await send("touchMove", [12, 40], [90, -60]); // the first finger takes it back to where it was, still in sight
   await send("touchEnd");
   await page.waitForTimeout(100);
-  expect(await heightOf(page, PANES.eval)).toBe(first + 20);
+  expect(await heightOf(page, PANES.eval)).toBe(first + 40);
   expect(await page.evaluate(() => scrollY)).toBe(at);
   // Everywhere else a finger moves the page or what is in it, as before.
   expect(await page.evaluate(() => [...document.querySelectorAll("*")].filter((one) => getComputedStyle(one).touchAction !== "auto").map((one) => one.className))).toEqual(["handle"]);

@@ -208,6 +208,32 @@ test("the handle between a run and its log is there for every eye and every hand
   expect(problems).toEqual([]);
 });
 
+test("opening an episode again respects the width chosen in another tab", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a"));
+  leave(folder, "a", "PASS", { photos: { top: [RED, 0] } });
+  const address = `http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`, other = await page.context().newPage();
+  const handle = (tab) => tab.getByRole("separator", { name: "사진과 자세의 너비" });
+  const kept = () => page.evaluate(() => localStorage.getItem("robo-cleaner.log.share"));
+  await page.goto(address);
+  await expect(handle(page)).toBeVisible();
+  await other.goto(address);
+  await handle(other).press("Home");
+  await expect.poll(kept).toBe("30");
+  await handle(page).press("Enter"); // an explicit reset counts even if this tab still has its first width
+  expect(await kept()).toBeNull();
+  for (const [key, width] of [["End", "70"], ["Home", "30"]]) {
+    await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+    await expect(handle(page)).toHaveCount(0);
+    await handle(other).press(key);
+    await expect(handle(other)).toHaveAttribute("aria-valuenow", width);
+    await expect.poll(kept).toBe(width);
+    await choose(page, "a");
+    await expect(handle(page)).toBeVisible();
+    expect(await kept()).toBe(width);
+    await expect(handle(page)).toHaveAttribute("aria-valuenow", width);
+  }
+});
+
 test("a width stays for the other episodes, also when the browser stores nothing", async ({ page, serve, folder }) => {
   writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
   for (const sign of "ab") leave(folder, sign, "PASS", { photos: { top: [RED, 0] } });

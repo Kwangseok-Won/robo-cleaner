@@ -4,15 +4,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 // No pane gets higher than the window without a row of buttons and the handle itself, or than it is on its own in a low window.
-const [REST, LOW] = [96, 260]; // px
+const LIMIT = "max(260px, 100svh - 96px)";
 // What a handle changes. The pane above it has a height in pixels. The columns on its two sides share their width in percent,
 // which fits in another window as well. The CSS has the size that they begin with.
 const KINDS = {
   height: {
     orientation: "horizontal", axis: "clientY", side: "top", less: "ArrowUp", more: "ArrowDown", step: 40, unit: "픽셀",
     part: (handle) => handle.previousElementSibling, read: (part) => part.offsetHeight, pixels: () => 1,
-    property: "height", css: (size) => `min(${size}px, max(${LOW}px, 100svh - ${REST}px))`,
-    least: 160, most: () => Math.max(LOW, innerHeight - REST), absurd: 5000,
+    property: "height", css: (size) => `min(${size}px, ${LIMIT})`,
+    // Let the browser measure the same limit on the handle. With its address bar away innerHeight can be larger than 100svh.
+    maxHeight: LIMIT, least: 160, most: (handle) => parseFloat(getComputedStyle(handle).maxHeight), absurd: 5000,
   },
   share: {
     orientation: "vertical", axis: "clientX", side: "left", less: "ArrowLeft", more: "ArrowRight", step: 2, unit: "퍼센트",
@@ -23,40 +24,43 @@ const KINDS = {
 };
 
 // A size stays as long as the page is open, and for the next visit if the browser keeps it. What is found there may be broken.
-const chosen = new Map();
+const fallback = new Map();
 function recall(key, { least, absurd }) {
-  if (chosen.has(key)) return chosen.get(key);
+  if (fallback.has(key)) return fallback.get(key);
   try {
     const size = Number(localStorage.getItem(key));
     return size >= least && size <= absurd ? size : null;
   } catch { return null; }
 }
 function store(key, size) {
-  chosen.set(key, size);
   try {
     if (size === null) localStorage.removeItem(key); else localStorage.setItem(key, size);
-  } catch { /* the next visit begins with the first size */ }
+    fallback.delete(key);
+  } catch { fallback.set(key, size); }
 }
 
 // pane: the ID of the part whose size it tells. keep: the name of that size in the storage.
 export function Handle({ kind = "height", name, pane, keep }) {
-  const { orientation, axis, side, less, more, step, unit, part, read, pixels, property, css, least, most } = KINDS[kind], key = `robo-cleaner.${keep}`;
+  const { orientation, axis, side, less, more, step, unit, part, read, pixels, property, css, maxHeight, least, most } = KINDS[kind], key = `robo-cleaner.${keep}`;
   const handle = useRef(null), drag = useRef({}); // id: the pointer that holds it now
   const [size, setSize] = useState(() => recall(key, KINDS[kind])); // null as long as nobody has chosen one
-  const [now, setNow] = useState(least), [high, setHigh] = useState(most);
+  const [now, setNow] = useState(least), [high, setHigh] = useState(least);
   const look = () => {
     setNow(read(part(handle.current)));
-    setHigh(most());
+    setHigh(most(handle.current));
   };
   const inSight = () => { if (kind === "height") handle.current?.scrollIntoView({ block: "nearest" }); };
   useLayoutEffect(() => {
     part(handle.current).style.setProperty(property, size === null ? "" : css(size));
-    store(key, size);
     look();
     // Whoever moves it down with the keys must not lose it below the window.
     if (drag.current.id === undefined && document.activeElement === handle.current) inSight();
   }, [size]);
-  const change = (wish) => setSize(Math.round(10 * Math.min(Math.max(wish, least), most())) / 10);
+  const change = (wish) => { // only a person's choice may replace the size from another tab
+    const next = wish === null ? null : Math.round(10 * Math.min(Math.max(wish, least), most(handle.current))) / 10;
+    store(key, next);
+    setSize(next);
+  };
   // The size that brings the handle to a place in the window, wherever the page has gone in the meantime.
   const sizeAt = (at) => (at - part(handle.current).getBoundingClientRect()[side]) / pixels(part(handle.current));
   const pull = () => {
@@ -97,22 +101,23 @@ export function Handle({ kind = "height", name, pane, keep }) {
       own.pulled ||= Math.abs(at - own.from) > 4; // and not only trembled
       pull();
     },
-    onLostPointerCapture() {
+    onLostPointerCapture({ pointerId }) {
+      if (pointerId !== drag.current.id) return;
       letGo();
       if (drag.current.pulled) inSight();
     },
     onDragStart(event) { event.preventDefault(); }, // the browser would take what is marked on the page along
-    onDoubleClick() { if (!drag.current.pulled) setSize(null); }, // a click may come right before a pull
+    onDoubleClick() { if (!drag.current.pulled) change(null); }, // a click may come right before a pull
     onKeyDown(event) {
-      const wish = { __proto__: null, [less]: now - step, [more]: now + step, Home: least, End: most(), Enter: null }[event.key];
+      const wish = { __proto__: null, [less]: now - step, [more]: now + step, Home: least, End: high, Enter: null }[event.key];
       if (wish === undefined || event.ctrlKey || event.altKey || event.metaKey) return; // those keys belong to the browser
       event.preventDefault(); // the page stays where it is
-      if (wish === null) setSize(null); else change(wish);
+      change(wish);
     },
   };
   return (
     <div
-      className="handle" ref={handle} role="separator" tabIndex="0" aria-orientation={orientation} aria-label={name} aria-controls={pane}
+      className="handle" ref={handle} style={{ maxHeight }} role="separator" tabIndex="0" aria-orientation={orientation} aria-label={name} aria-controls={pane}
       aria-valuenow={Math.round(now)} aria-valuemin={Math.round(Math.min(least, now))} aria-valuemax={Math.round(Math.max(high, now))} aria-valuetext={`${Math.round(now)}${unit}`}
       title="끌거나 방향키로 크기를 바꿉니다. 두 번 누르거나 Enter를 누르면 처음 크기로 돌아갑니다." {...events}
     />
