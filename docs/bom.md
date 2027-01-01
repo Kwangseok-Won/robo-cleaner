@@ -1,6 +1,6 @@
 # 부품표 · 책상 정리 로봇팔
 
-03 Design ⑥ · 7일차 작성 · 11일차 준비 · PM 작성 · 개인 검토 · 상태 작성 · v0.12 · 관련 R-05
+03 Design ⑥ · 7일차 작성 · 11일차 준비 · PM 작성 · 개인 검토 · 상태 작성 · v0.13 · 관련 R-05
 
 부품표(bill of materials, BOM)는 [Scene D07](scene.md)과 [구동·전원 검토](drive.md), [센서 설계](sensors.md)를 연결합니다.
 
@@ -20,13 +20,29 @@
 | 서보용 전원 | 후보 전압 12V, 정격 전류 미정 | 1개 | 전원 모델 없음 | [전원](drive.md#실물-서보와-전원) |
 | 책상 고정용 클램프 | 고정점과 허용 모멘트 미정.<br />받침과 책상 사이에 무른 것을 끼우지 않습니다([이유](drive.md#실물-팔의-처짐과-흔들림)) | 2개 | 받침을 월드에 고정 | [고정 근거](drive.md#받침을-고정하는-이유),<br />[원 부품표](https://github.com/TheRobotStudio/SO-ARM100/blob/main/README.md#L94-L104) |
 | 위 카메라 | 일반 컬러 카메라, 세로 화각 50°, 640 × 480픽셀 후보.<br />프로그램으로 노출을 바꿀 수 있고, 자동 초점, 자동 노출, 자동 화이트밸런스를 끌 수 있어야 합니다.<br />깊이 카메라는 쓰지 않습니다.<br />기종은 S8+로 먼저 확인한 뒤 [후보](camera.md#로봇에-계속-달아-둘-카메라)에서 고릅니다 | 1대 | `top` | [센서](sensors.md) |
-| 위 카메라의 거치대 | 책상에서 0.65–0.75m 위에 단단히 고정.<br />로봇의 책상에 달아도 됩니다 | 1개 | 거치대 모델 없음. `top`의 자리만 고정 | [카메라 실험](vision.md#실물-웹캠으로-옮길-때) |
+| 위 카메라의 거치대 | 책상에서 0.65–0.75m 위에 단단히 고정.<br />로봇의 책상에 달아도 됩니다 | 1개 | 거치대 모델 없음. `top`의 자리만 고정 | [카메라 실험](vision.md#실물-웹캠으로-옮길-때) · [S8+용 구매 후보](#수직-지주식-거치대-구매-후보) |
 | 보조 카메라와 거치대 | 정면은 Galaxy S7 edge, 오른쪽은 Galaxy Grand Max.<br />책상에서 0.62m와 0.88m 위에 고정.<br />정면은 책상 밖이라 받침이 따로 필요합니다 | 각 1대와 1개 | 없음. [시점 실험](../scripts/bin_views.py)이 `top`을 옮겨 가며 그림 | [설치 가이드](sensor_installation.md#렌즈-높이와-각도-맞추기) |
 | 마커 카드와 책상 마커 | AprilTag 36h11.<br />카드의 검은 사각형 60mm, 책상용 50mm.<br />카드에는 집게가 무는 손잡이(45 × 20 × 15mm)를 붙입니다 | 카드 1장,<br />책상용 4장 | [실험 코드](../scripts/find_blocks.py)가 Scene에 더함 | [카메라 실험](vision.md) |
 | 손목 카메라 | 세로 화각 61° | 미정.<br />쓸지 정하지 않았습니다 | `wrist_cam` | [센서](sensors.md#어떤-센서로-위치를-구하나) |
 | 테스트용 블록 | 각 0.1kg,<br />긴 블록 2개, 높은 블록 2개, 윗면이 정사각형인 블록 1개 | 5개 | `block_long_*`,<br />`block_tall_*`,<br />`block_square_0` | [Scene](scene.md#구성표) |
 | 수납장 | 안쪽 11 × 11cm, 벽 높이 3cm | 2개 | `bin_right`, `bin_left` | [Scene](scene.md#구성표) |
 | 회의용 탁자 | 아모스아인스가구 AM7T-106MP<br />가로 1,000 × 깊이 600 × 높이 720mm, 파티클보드 두께 23mm | 1개 | [공통 상판과 바닥](scene.md#공통-탁자). 다리와 부속품은 생략 | [규격과 고정 조건](setup.md#am7t-106mp-배치) |
+
+## 수직 지주식 거치대 구매 후보
+
+[v1.0 기본안](setup.md#수직-지주식-거치대)은 두께 **23mm**인 상판에 지주를 고정합니다. 휴대전화를 끼운 상태에서 지주부터 고정점까지 **수평 약 514mm**, 상판부터 후면 렌즈까지 **높이 650mm**를 함께 맞출 수 있어야 그림을 재현할 수 있습니다.
+
+2027년 1월 1일에 확인한 쿠폰 적용 전 판매가입니다. 아래 합계에는 휴대전화 집게를 한 개씩 넣었습니다. 배송비, 해외 구매 시 부과되는 세금과 추가 연결 부품 비용은 별도입니다. 구매하거나 실물로 조립한 제품은 없습니다.
+
+| 국내 판매처와 구매 링크 | 표시가 합계 | 구성과 확인할 점 |
+| --- | ---: | --- |
+| [울란지 LS01 지주](https://m.gmarket.co.kr/vi/product/3699634095) 25,000원 + [본젠 KM-220F 가로봉·KM-191G 클램프](https://www.10x10.co.kr/shopping/category_prd.asp?itemid=5396517) 48,800원 + [울란지 ST-06S 집게](https://item.gmarket.co.kr/Item?goodscode=3455371302) 11,000원 | **84,800원** | 그림과 같은 일자 가로봉을 구성할 때의 부품 견적입니다. [봉 길이 470–1,540mm](https://m.danawa.com/product/product.html?code=17776223), [클램프 고정 범위 13–55mm](https://www.ssg.com/item/itemView.ssg?itemId=1000022224946)입니다. 지주에 물릴 부분의 지름, 집게 연결용 헤드와 편심 하중을 확인해야 합니다. |
+| [울란지 LS01 지주](https://m.gmarket.co.kr/vi/product/3699634095) 25,000원 + [LS04 보조 암](https://m.gmarket.co.kr/vi/product/3699663663) 24,000원 + [ST-06S 집게](https://item.gmarket.co.kr/Item?goodscode=3455371302) 11,000원 | **60,000원** | 수직 지주에 [255mm와 355mm 두 부분으로 된 보조 암](https://www.photospecialist.com/products/ulanzi-vijim-ls04-adjustable-arm-with-ball-head-for-ls-series)을 답니다. 관절을 조였을 때 실제 수평 거리와 처짐을 확인합니다. |
+
+- [LS01](https://ulanzi.w3j.com.tw/w3erpNet/Shop/Prod/ProdList.aspx?intInum=17686)은 지주 길이 370–960mm, 상판 클램프 최대 50mm입니다. [ST-06S](https://www.ulanzi.com/products/ulanzi-st-06s-multi-function-phone-holder)는 1/4인치 나사에 고정하며 폭 약 61–89mm를 잡습니다. [S8+](https://news.samsung.com/us/galaxy-s8-galaxy-s8-unlocked-samsung-pre-orders-begin-u-s/)는 폭 73.4mm, 무게 173g입니다. 케이스를 끼우면 폭과 무게를 다시 잽니다.
+- **해외 배송 비교용**으로 [NEEWER ST008](https://neewer.com/en-kr/products/neewer-st008-overhead-camera-desk-mount-66603284)은 한국 원화 판매가 134,000원입니다. ST-06S를 더하면 **145,000원**입니다. 지주 335–955mm, 긴 가로봉 315–565mm, 상판 클램프 최대 90mm입니다. 한국 배송 가능 여부와 최종 금액은 주문 전에 확인합니다.
+
+**주문 전 판매처에 확인합니다.** 본젠 가로봉 430g, 클램프 530g과 S8+만 합쳐도 1,133g입니다. 집게와 연결 부품도 더해야 합니다. LS01의 표기 하중 1.5kg만으로는 가로봉을 옆으로 뻗었을 때의 허용 하중을 알 수 없습니다. 각 구성에서 지주부터 집게까지 실제로 514mm가 나오는지, 그 거리에서 견딜 수 있는지 확인합니다. [상판 아래 공간과 팔의 동선](setup.md#실물에-고정하기-전)도 따로 확인합니다.
 
 ## 실물 확인이 필요한 것
 
