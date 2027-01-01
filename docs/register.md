@@ -1,6 +1,6 @@
 # 산출물 목록: 책상 정리 로봇팔
 
-16일차 · 상태 작성 · v0.92
+16일차 · 상태 작성 · v0.93
 
 - 수납과 쌓기 · [수납장에 넣기](requirements.md#단색-상자-한-개), [빈 수납장 선택](requirements.md#빈-수납장-선택), [상자 두 개 쌓기](requirements.md#상자-두-개-쌓기)
 - 회전과 탑 · [손목 회전](requirements.md#손목-회전), [굴리기와 복원](requirements.md#굴려-쌓기), [맨 위 상자](requirements.md#맨-위-상자만-옮기기), [공중 회전](requirements.md#공중에서-기울이기와-뒤집기), [탑 실험](requirements.md#탑-실험)
@@ -36,7 +36,7 @@
 | 없음 | 제어 방식 | Control Approach | 04 | 개발·시뮬레이션 | QA | 작성 | v0.5 | [control.md](control.md), [재는 코드](../scripts/check_control.py), [테스트](../tests/integration/test_control.py) | R-02–R-05 |
 | 없음 | 구조 대응표 | Repository Structure Map | 04 | 개발·QA | 팀 전원 | 작성 | v0.45 | [structure.md](structure.md) | R-02–R-06 |
 | 없음 | 코드 명세 | Module Specifications | 04 | 개발·QA | 팀 전원 | 작성 | v0.17 | [모듈을 만드는 순서](spec/README.md),<br />[명세 양식](spec/_template.md), [점검표 양식](spec/_check_template.md),<br />[config.md](spec/config.md), [이전 판정 함수 철회](spec/judge.md), [sim.md](spec/sim.md), [로거 명세](spec/logger.md), [구현](../src/robo_cleaner/logging/logger.py), [U-09](../tests/unit/test_logger.py), [실행기 명세](spec/run.md), [실행기](../src/robo_cleaner/run.py), [인수 검사](../tests/integration/qa_run.py) | R-02–R-06 |
-| 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.10 | [vision.md](vision.md),<br />[v1.0 목표 배치와 위 카메라 시야](img/camera_only.png) | 없음 |
+| 없음 | 카메라 실험 | Vision Experiment | 04 | 시뮬레이션·개발 | QA | 작성 | v0.11 | [vision.md](vision.md),<br />[S8+ 후면 렌즈 설치도](img/s8_mount.svg),<br />[v1.0 목표 배치와 위 카메라 시야](img/camera_only.png) | 없음 |
 | 없음 | 실물 카메라 확인 | Camera Check | 04 | 시뮬레이션·개발 | QA | 작성 | v0.9 | [camera.md](camera.md),<br />[인쇄할 종이와 결과 그림](img/camera_check.png) | 없음 |
 | 없음 | 통합과 데모 | Integration and Demo | 04 | 개발·시뮬레이션 | QA | 작성 | v0.17 | [integration.md](integration.md), [실행기 측정값](demo/day11/launcher.json), [한 에피소드 영상](demo/day11/bin8.mp4), [경로와 단계](demo/day11/path.svg), [로그](demo/day11/logs/), [두 번의 대조](demo/day11/repeat.json),<br />[안착·정지 비교](img/bin_demo.mp4), [I-04와 T-07](tests.md#i-04와-t-07-판정-및-기록-검증), [사건](demo/bin8_events.jsonl), [결과](demo/bin8_results.csv), [ROS 2 검증](tests.md#ros-2-서비스에서-i-04와-t-07-검증), [요청별 보고서](demo/ros2_judge.json), [사건](demo/ros2_events.jsonl), [결과](demo/ros2_results.csv) | R-02–R-06 |
 | 없음 | 30회 평가 | Evaluation Report | 05 | QA·운영 | PM | 작성 | v0.6 | [eval.md](eval.md), [평가 도구](../scripts/eval30.py), [배치](../scripts/bin_layout.py), [그림](img/eval_day12.svg),<br />[배치만 바꾼 30회](demo/day12/layout.csv), [카메라](demo/day12/camera.csv), [따뜻한 빛](demo/day12/warm.csv), [차가운 빛](demo/day12/cold.csv), [빛 25%](demo/day12/dim.csv), [사건 기록](demo/day12/events.jsonl) | R-02–R-06 |
