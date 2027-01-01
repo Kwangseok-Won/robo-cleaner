@@ -66,5 +66,5 @@ export default function Run({ one: { id, state, word, record }, at, back }) {
       </>
     );
   }
-  return <section className="run" aria-label="사진과 자세">{what}</section>;
+  return <section className="run" id="run" aria-label="사진과 자세">{what}</section>;
 }

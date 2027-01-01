@@ -180,15 +180,16 @@ function detail({ event, reason, bin_id, asked_bin, empty, next_stage, attempt, 
   ].filter(Boolean);
 }
 
-// The lines of an event on the screen. A narrow screen has the details below.
-function ownLines(one, raw, narrow) {
+// The line of an event on the screen. A narrow one has the details in rows below, each in its own if together they need
+// more than the 33 columns of a small phone. They still belong to this line, so its number is the same on every screen.
+function ownLine(one, raw, narrow) {
   const { sim_time_s, stage, event, outcome, broken, line } = one;
-  if (raw) return [plain(line)];
-  if (broken) return [paint(YELLOW, `읽을 수 없는 줄 · ${line}`)];
+  if (raw) return plain(line);
+  if (broken) return paint(YELLOW, `읽을 수 없는 줄 · ${line}`);
   const colour = isUnsafe(one) ? RED : COLOURS[outcome] ?? COLOURS[event] ?? (one.reason ? YELLOW : 0), parts = detail(one), more = parts.join(" · ");
   const start = paint(GREY, `${sim_time_s.toFixed(3)}초 `.padStart(10)) + paint(CYAN, pad(nameOf(stage), 13));
-  if (narrow) return [start + paint(colour, EVENTS[event] ?? event), ...(cells(more) > 34 ? parts : [more]).filter(Boolean).map((part) => paint(colour, `  ${part}`))];
-  return [start + paint(colour, more ? pad(EVENTS[event] ?? event, 11) + more : EVENTS[event] ?? event)];
+  if (narrow) return [start + paint(colour, EVENTS[event] ?? event), ...(cells(more) > 31 ? parts : [more]).filter(Boolean).map((part) => paint(colour, `  ${part}`))].join("\r\n");
+  return start + paint(colour, more ? pad(EVENTS[event] ?? event, 11) + more : EVENTS[event] ?? event);
 }
 // All lines, with a title above every episode. names: the short name of an ID, or all of it when another one begins like it.
 export function linesOf(events, raw, narrow, names) {
@@ -198,11 +199,11 @@ export function linesOf(events, raw, narrow, names) {
     const title = episode_id === (events[i - 1]?.episode_id ?? "") ? [] : [...(i ? [""] : []), paint(BOLD, `에피소드 ${names?.get(episode_id) ?? shortOf(episode_id)}`)];
     if (seq > next) title.push(paint(YELLOW, `건너뛴 순번 ${next}${seq - 1 > next ? `–${seq - 1}` : ""}`));
     if (seq >= next) numbers.set(episode_id, seq);
-    return [...title, ...ownLines(one, raw, narrow)];
+    return [...title, ownLine(one, raw, narrow)];
   });
 }
-// Where the lines of one of the events are: the first one and the one behind them. And its reason as it stands there.
+// Where the line of one of the events is, and the one behind it. And its reason as it stands there.
 export function spotOf(events, one, raw, narrow) {
   const end = linesOf(events.slice(0, events.indexOf(one) + 1), raw, narrow).length;
-  return { lines: [end - ownLines(one, raw, narrow).length, end], words: plain(raw ? JSON.stringify(one.reason).slice(1, -1) : one.reason) };
+  return { lines: [end - 1, end], words: plain(raw ? JSON.stringify(one.reason).slice(1, -1) : one.reason) };
 }

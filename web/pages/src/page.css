@@ -56,6 +56,17 @@ footer a { color: inherit }
   border: solid var(--edge); border-width: 0 1px 1px 0;
 }
 .tip[data-side^=bottom] i { bottom: auto; top: 6px; border-width: 1px 0 0 1px }
+
+/* src/handle.jsx. A strip along the edge that it moves. The grip in it is made of borders, because a contrast theme takes
+   every other colour away. */
+.handle { position: relative; height: 24px; touch-action: none; user-select: none; cursor: ns-resize }
+.handle::before {
+  content: ""; position: absolute; top: 4px; left: calc(50% - 22px); width: 44px;
+  border: 2px solid var(--muted); border-radius: 2px;
+}
+.handle:is(:hover, :active, :focus-visible)::before { border-color: var(--brand) }
+.handle:focus-visible { outline: 3px solid #4c93d8; outline-offset: -3px; border-radius: 9px }
+
 /* Leads to settings.html. src/compare/main.jsx has the same condition. */
 @media not ((min-width: 900px) and (any-pointer: fine) and (any-hover: hover)) { .desktop { display: none } }
 @media (max-width: 550px) {

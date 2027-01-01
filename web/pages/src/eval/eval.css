@@ -69,8 +69,10 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px }
 .tools label { font-weight: 600; font-size: .9rem }
-.settings { border: 1px solid var(--edge); border-radius: 12px; overflow: clip; background: white }
-.settings .cm-editor { height: min(440px, 62svh); font-size: 13px }
+.settings { height: calc(min(440px, 62svh) + 2px); border: 1px solid var(--edge); border-radius: 12px; overflow: clip; background: white }
+.settings + .handle { margin-bottom: -24px } /* there is room for it below the section, and for a thick finger as well */
+@media (any-pointer: coarse) { .settings + .handle { height: 40px; margin-bottom: -40px } }
+.settings .cm-editor { height: 100%; font-size: 13px }
 .settings .cm-editor.cm-focused { outline: 3px solid #4c93d8; outline-offset: -3px }
 .settings .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.6 }
 .settings .cm-gutters { background: #f5f8fa; color: #4a6072; border-right: 1px solid var(--edge) }

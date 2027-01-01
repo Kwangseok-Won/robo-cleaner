@@ -10,6 +10,7 @@ import { devices, expect } from "@playwright/test";
 import { ARM, EYES, mujoco, redIn as redOf, seenFrom } from "./drawn.mjs";
 import { said } from "../src/log/words.js";
 import { heard, line, many, test } from "./following.mjs";
+import { pull } from "./pull.mjs";
 
 const idOf = (sign) => `${sign.repeat(8)}-0000-4000-8000-000000000000`;
 const at = "2026-12-30T04:05:06.789+00:00"; // 13:05:06 in Seoul
@@ -98,6 +99,180 @@ test("an episode shows its own photographs and nothing of the one before", async
   await page.getByRole("combobox", { name: "에피소드" }).selectOption({ index: 1 });
   await expect(page.getByRole("region", { name: "문제가 난 곳" }).or(page.locator(".screen")).first()).toBeVisible();
   await expect(left).toHaveCount(0);
+});
+
+test("in a wide window somebody shares the width between a run and its log", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
+  for (const sign of "ab") leave(folder, sign, "PASS", { photos: { top: [RED, 0], settled: [GREEN, 1] } });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const address = `http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`, handle = page.getByRole("separator", { name: "사진과 자세의 너비" });
+  const open = async () => { await page.goto("about:blank"); await page.goto(address); await expect(panel(page).getByRole("figure")).toHaveCount(2); await expect(page.locator(".xterm-rows")).toContainText("판정"); };
+  // How wide both are, what the handle tells, and whether the text of the terminal is as wide as its room.
+  const look = () => page.evaluate(() => {
+    const [left, right, text] = [".run", ".screen", ".xterm-screen"].map((one) => document.querySelector(one).getBoundingClientRect());
+    return {
+      left: left.width, right: right.width, share: Number(document.querySelector(".beside > .handle").ariaValueNow), gap: Math.round(right.left - left.right),
+      fits: text.right <= right.right - 14 && text.right > right.right - 28, wide: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  await open();
+  const { left: first, right } = await look(), whole = first + 16 + right, share = (left) => 100 * (left + 8) / whole; // where the middle of the gap is
+  expect(right / first).toBeCloseTo(6 / 5, 2);
+  const is = (left) => async () => {
+    await expect.poll(async () => { const { left: own, share: told, gap, fits, wide } = await look(); return [Math.abs(own - left) < 2, Math.abs(told - share(left)) < 1, gap, fits, wide]; }, `${left}`).toEqual([true, true, 16, true, 0]);
+  };
+  await is(first)();
+  await expect(handle).toHaveAttribute("aria-orientation", "vertical");
+  await expect(panel(page)).toHaveId(await handle.getAttribute("aria-controls"));
+  await pull(page, handle, [-90, 40, is(first - 90)], [5000, 0, is(0.7 * whole - 8)], [-5000, 0, is(0.3 * whole - 8)], [110, -20, is(first + 110)]);
+  await open(); // for the next visit
+  await is(first + 110)();
+  await choose(page, "b"); // and for every run
+  await is(first + 110)();
+  await page.setViewportSize({ width: 1000, height: 700 }); // the same share of a window that is less wide
+  await expect.poll(async () => { const { left, right } = await look(); return (left + 8) / (left + 16 + right); }).toBeCloseTo(share(first + 110) / 100, 2);
+  await page.setViewportSize({ width: 999, height: 700 }); // nothing stands beside the terminal any more
+  await expect(handle).toHaveCount(0);
+  await expect(page.getByRole("separator")).toHaveCount(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await handle.dblclick();
+  await is(first)();
+  for (const [key, left] of [["ArrowLeft", first - 0.02 * whole], ["ArrowRight", first], ["End", 0.7 * whole - 8], ["Home", 0.3 * whole - 8], ["Enter", first]]) {
+    await handle.press(key);
+    await is(left)();
+  }
+  await expect(handle).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab"); // it stands between the photographs and the terminal, for the keyboard as well
+  await expect(page.getByRole("textbox", { name: "실행 로그" })).toBeFocused();
+  await handle.press("Home");
+  await page.evaluate(() => { localStorage[Object.keys(localStorage)[0]] = "1000"; }); // nobody can choose that
+  await open();
+  await is(first)();
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption(""); // all of them have no photographs
+  await expect(handle).toHaveCount(0);
+});
+
+test("the handle between a run and its log is there for every eye and every hand, and gets in no way", async ({ page, serve, folder }) => {
+  const problems = [], names = ["top", "rescan_1", "rescan_2", "rescan_3", "rescan_4", "rescan_5", "settled"]; // so the page is longer than the window
+  page.on("pageerror", ({ message }) => problems.push(message));
+  writeFileSync(join(folder, "events.jsonl"), Array.from({ length: 80 }, (_, i) => of("a", i / 10, "carry", "started", { seq: i + 1 })).join(""));
+  leave(folder, "a", "ERROR", { photos: Object.fromEntries(names.map((name, i) => [name, [RED, i]])) });
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(panel(page).getByRole("figure")).toHaveCount(names.length);
+  await expect(page.locator(".xterm-rows")).toContainText("운반");
+  const handle = page.getByRole("separator", { name: "사진과 자세의 너비" }), scrolled = () => page.evaluate(() => scrollY);
+  const gap = () => page.evaluate(() => [document.querySelector(".run").getBoundingClientRect().right, document.querySelector(".screen").getBoundingClientRect().left]);
+  await expect(handle).toHaveCSS("cursor", "ew-resize");
+  // A hand gets all of the gap and some of what is on its left, but nothing of the terminal.
+  const [left, right] = await gap(), taken = await handle.evaluate((one, left) => Array.from({ length: 80 }, (_, i) => Math.round(left) - 30 + i).filter((x) => document.elementFromPoint(x, 500) === one), left);
+  expect([taken.length >= 24, taken[0] <= left, Math.abs(taken.at(-1) - right) < 2]).toEqual([true, true, true]);
+  // The grip stands in the middle of the gap, wherever the page is.
+  const grip = async () => {
+    const x = Math.ceil(left), y = Math.max(0, Math.ceil((await handle.boundingBox()).y)), data = (await page.screenshot({ clip: { x, y, width: Math.floor(right) - x, height: 620 - y } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      pen.drawImage(image, 0, 0);
+      const { data: rgb } = pen.getImageData(0, 0, image.width, image.height), dark = [];
+      for (let i = 0; i < rgb.length; i += 4) if (rgb[i] < 140) dark.push([(i / 4) % image.width, Math.floor(i / 4 / image.width)]);
+      const [x, y] = [0, 1].map((side) => dark.map((one) => one[side])), long = (all) => Math.max(...all) - Math.min(...all) + 1;
+      return { wide: long(x), high: long(y), off: Math.abs((Math.max(...x) + Math.min(...x) + 1) / 2 - image.width / 2) };
+    }, data);
+  };
+  for (const down of [0, 1e6]) {
+    await page.evaluate((down) => scrollTo(0, down), down);
+    const { wide, high, off } = await grip();
+    expect([wide >= 3 && wide <= 5, high >= 40 && high <= 50, off <= 1], `${down}`).toEqual([true, true, true]);
+  }
+  await page.evaluate(() => scrollTo(0, 0));
+  // At the very edge of the terminal the wheel still moves the lines, and not the page.
+  const first = () => page.locator(".xterm-rows > div").first().getAttribute("data-line");
+  await page.getByRole("textbox", { name: "실행 로그" }).press("Home");
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(first).toBe("1");
+  await page.mouse.move(right + 1, 500);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(first).not.toBe("1");
+  expect(await scrolled()).toBe(0);
+  // Its keys move nothing but the handle.
+  await handle.evaluate((one) => one.focus({ preventScroll: true }));
+  const told = Number(await handle.getAttribute("aria-valuenow"));
+  await page.keyboard.press("ArrowRight");
+  await expect(handle).toHaveAttribute("aria-valuetext", `${told + 2}퍼센트`);
+  expect(await scrolled()).toBe(0);
+  // When it has gone, the window can still get another size.
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+  await expect(handle).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await expect(page.getByRole("separator", { name: "터미널 높이" })).toHaveAttribute("aria-valuemax", `${700 - 96}`);
+  expect(problems).toEqual([]);
+});
+
+test("opening an episode again respects the width chosen in another tab", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a"));
+  leave(folder, "a", "PASS", { photos: { top: [RED, 0] } });
+  const address = `http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`, other = await page.context().newPage();
+  const handle = (tab) => tab.getByRole("separator", { name: "사진과 자세의 너비" });
+  const kept = () => page.evaluate(() => localStorage.getItem("robo-cleaner.log.share"));
+  await page.goto(address);
+  await expect(handle(page)).toBeVisible();
+  await other.goto(address);
+  await handle(other).press("Home");
+  await expect.poll(kept).toBe("30");
+  await handle(page).press("Enter"); // an explicit reset counts even if this tab still has its first width
+  expect(await kept()).toBeNull();
+  for (const [key, width] of [["End", "70"], ["Home", "30"]]) {
+    await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+    await expect(handle(page)).toHaveCount(0);
+    await handle(other).press(key);
+    await expect(handle(other)).toHaveAttribute("aria-valuenow", width);
+    await expect.poll(kept).toBe(width);
+    await choose(page, "a");
+    await expect(handle(page)).toBeVisible();
+    expect(await kept()).toBe(width);
+    await expect(handle(page)).toHaveAttribute("aria-valuenow", width);
+  }
+});
+
+test("a width stays for the other episodes, also when the browser stores nothing", async ({ page, serve, folder }) => {
+  writeFileSync(join(folder, "events.jsonl"), good("a") + good("b"));
+  for (const sign of "ab") leave(folder, sign, "PASS", { photos: { top: [RED, 0] } });
+  await page.addInitScript(() => { // as when somebody has forbidden all data of the page
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Access is denied", "SecurityError"); } });
+  });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  const handle = page.getByRole("separator", { name: "사진과 자세의 너비" });
+  await handle.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "30");
+  await page.getByRole("combobox", { name: "에피소드" }).selectOption("");
+  await expect(handle).toHaveCount(0);
+  await choose(page, "b");
+  await expect(handle).toHaveAttribute("aria-valuenow", "30");
+});
+
+test("without a mouse the first line in the window stays while a finger shares the width", async ({ browser, serve, folder }) => {
+  // Beside the photographs every third line needs more than one row, and in other places when it gets less room.
+  writeFileSync(join(folder, "events.jsonl"), Array.from({ length: 200 }, (_, i) => of("a", i / 10, "carry", "started", { seq: i + 1, reason: i % 3 ? "" : "one two three ".repeat(6) })).join(""));
+  leave(folder, "a", "ERROR", { photos: { top: [RED, 0], settled: [GREEN, 1] } });
+  const page = await browser.newPage({ ...devices["iPad Pro 11 landscape"], defaultBrowserType: undefined });
+  await page.goto(`http://127.0.0.1:${await serve(0)}/log.html#now/aaaaaaaa`);
+  await expect(panel(page).getByRole("figure")).toHaveCount(2);
+  const line = page.locator('.xterm-rows > [data-line="87"]'), rows = () => page.locator(".xterm-rows > div").count(), upper = async () => Math.abs((await line.boundingBox()).y) < 3;
+  await expect(async () => { // as soon as the photographs have their place
+    await line.evaluate((one) => scrollBy(0, one.getBoundingClientRect().top));
+    await page.waitForTimeout(200);
+    expect(await upper()).toBe(true);
+  }).toPass();
+  const { x } = await page.getByRole("separator", { name: "사진과 자세의 너비" }).boundingBox(), touch = await page.context().newCDPSession(page), before = await rows();
+  const send = (type, ...right) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: right.map((right) => ({ x: x + 8 + right, y: 400 })) });
+  await send("touchStart", 0);
+  for (const [from, to] of [[0, 160], [160, 0]]) {
+    for (let step = 1; step <= 8; step++) await send("touchMove", from + (to - from) * step / 8);
+    await expect.poll(async () => (await rows()) > before).toBe(to > 0); // there are more of them above that line as well
+    await expect.poll(upper, `${to}`).toBe(true);
+  }
+  await send("touchEnd");
+  await page.close();
 });
 
 test("photographs come when the run has ended, without a new page", async ({ page, serve, folder }) => {
@@ -520,6 +695,8 @@ test("the poses of a run are drawn where MuJoCo has them, at every time and from
   }
   await time.press("ArrowLeft"); // one pose back
   await expect(left.getByText(told(0.95, "운반", 2))).toBeVisible();
+  // The handle beside it takes nothing of its end, where somebody finds the last pose.
+  expect(await time.evaluate((one) => { const { right, top, height } = one.getBoundingClientRect(); return document.elementFromPoint(right - 2, top + height / 2) === one; })).toBe(true);
   // A mouse turns it, and the poses stay.
   const { x, y, width, height } = await drawing(page).boundingBox(), before = await redIn(page);
   await page.mouse.move(x + width / 2, y + height / 2);
