@@ -1,0 +1,61 @@
+marks,camera,phones,table,level,fault,photo,condition,error,told,seed,unread,reason,camera_mm,camera_deg,box_mm,box_deg,box_in,bins_mm,empty_bins,found,wrong,code,files
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,460,,,1.689,0.036,1.923,0.091,1,1.851 1.910,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,461,,,1.959,0.021,2.334,0.435,1,1.508,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,462,,,2.127,0.031,2.211,0.099,1,1.850,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,463,,,1.799,0.036,2.273,0.181,1,1.800,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,464,,,1.763,0.036,2.269,0.048,1,1.853 1.965 2.134,3,3,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,465,,,1.839,0.029,2.146,0.257,1,1.771,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,466,,,1.898,0.047,2.25,0.603,1,2.030,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,467,,,2.061,0.081,2.195,0.062,1,1.803 2.107,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,468,,,2.141,0.028,2.301,0.969,1,1.905,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.002,1,camera,,2,469,,,2.09,0.012,2.38,0.379,1,2.020 2.104,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,460,,,5.328,0.029,5.15,0.02,1,4.970 4.793,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,461,,,4.831,0.033,5.308,0.404,1,4.506,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,462,,,4.439,0.051,5.108,0.31,1,4.753,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,463,,,4.5,0.068,5.211,0.025,1,4.804,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,464,,,4.643,0.055,5.256,0.05,1,4.810 5.022 5.030,3,1,2,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,465,,,4.814,0.027,5.185,0.475,1,4.835,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,466,,,4.869,0.034,5.186,0.543,1,4.989,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,467,,,4.587,0.049,5.304,0.036,1,4.890 4.986,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,468,,,4.471,0.07,5.204,0.811,1,4.746,1,1,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.005,1,camera,,2,469,,,4.497,0.054,5.247,0.319,1,4.960 4.966,2,2,0,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,460,,,9.477,0.045,10.076,0.058,1,9.833 9.789,2,0,2,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,461,,,9.979,0.033,10.294,0.598,1,9.504,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,462,,,10.153,0.03,10.28,0.242,1,9.803,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,463,,,9.515,0.04,10.316,0.026,1,10.536,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,464,,,9.755,0.037,10.283,0.12,1,9.862 9.996 10.020,3,0,3,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,465,,,9.61,0.038,10.099,0.473,1,9.751,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,466,,,9.754,0.052,10.144,0.537,1,10.018,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,467,,,9.601,0.065,10.129,0.08,1,9.812 10.051,2,0,2,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,468,,,10.13,0.027,10.301,0.969,1,9.924,1,0,1,614e40b,be261ec a4352c2 04b69d4
+sheet_only,s8_here,1,white,5,fault moved 0.01,1,camera,,2,469,,,9.963,0.009,10.399,0.308,1,10.001 10.086,2,0,2,614e40b,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,460,,,1.649,0.039,2.168,0.208,1,1.828 2.052,2,2,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,461,,,1.98,0.017,2.301,0.46,1,1.615,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,462,,,2.146,0.033,2.212,0.123,1,1.757,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,463,,,1.759,0.042,2.348,0.016,1,2.006,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,464,,,1.765,0.038,2.368,0.089,1,1.848 1.964 1.998,3,3,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,465,,,1.802,0.034,2.119,0.587,1,1.742,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,466,,,1.886,0.05,2.157,0.549,1,2.016,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,467,,,2.033,0.083,2.147,0.061,1,1.792 2.034,2,2,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,468,,,2.133,0.029,2.3,0.973,1,1.910,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.002,1,camera,,2,469,,,2.083,0.012,2.398,0.25,1,2.037 2.130,2,2,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,460,,,5.373,0.031,5.067,0.128,1,4.972 4.837,2,2,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,461,,,4.796,0.035,5.194,0.635,1,4.422,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,462,,,4.394,0.054,5.088,0.28,1,4.630,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,463,,,4.514,0.066,5.221,0.026,1,4.860,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,464,,,4.637,0.054,5.259,0.05,1,4.816 5.017 5.035,3,1,2,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,465,,,4.818,0.028,5.209,0.246,1,4.824,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,466,,,4.896,0.034,5.27,0.595,1,4.994,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,467,,,4.593,0.049,5.321,0.167,1,4.894 5.051,2,1,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,468,,,4.471,0.069,5.203,0.797,1,4.735,1,1,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.005,1,camera,,2,469,,,4.526,0.051,5.265,0.12,1,4.968 4.983,2,2,0,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,460,,,9.52,0.041,9.989,0.065,1,9.844 9.833,2,0,2,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,461,,,10.011,0.035,10.289,0.435,1,9.521,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,462,,,10.163,0.03,10.294,0.274,1,9.824,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,463,,,9.541,0.038,10.237,0.049,1,10.523,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,464,,,9.739,0.037,10.368,0.209,1,9.871 9.989 10.017,3,0,3,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,465,,,9.599,0.039,10.227,0.108,1,9.759,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,466,,,9.772,0.052,10.041,0.574,1,10.019,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,467,,,9.547,0.07,10.123,0.073,1,9.802 9.942,2,0,2,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,468,,,10.117,0.023,10.304,0.974,1,9.940,1,0,1,614e40b+,be261ec a4352c2 04b69d4
+bare,s8_here,1,white,5,fault moved 0.01,1,camera,,2,469,,,9.987,0.008,10.392,0.323,1,10.010 10.076,2,0,2,614e40b+,be261ec a4352c2 04b69d4
